@@ -22,8 +22,10 @@ import {
   type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
+import { inferredKindsDocument } from "./annotationTypes";
 import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
+import { INFERRED_KINDS_URI } from "./inferredKinds";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
@@ -192,6 +194,8 @@ export class SparkdownAnalysis {
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
+    const inferredKinds = inferredKindsDocument(shapes);
+    if (inferredKinds) read.push(readDocument(inferredKinds));
     const readMs = performance.now() - reading;
     return this.enqueue(async () => {
       const superseded = () => ticket !== this.requested;
@@ -213,7 +217,7 @@ export class SparkdownAnalysis {
       const failed = await this.checkUnits(stats, request);
       if (failed) return failed;
       if (superseded()) return { status: "superseded", documents: [], stats };
-      return { status: "ok", documents: [...this.documents.values()].map((document) => this.publish(document)), stats };
+      return { status: "ok", documents: [...this.documents.values()].filter(({ uri }) => uri !== INFERRED_KINDS_URI).map((document) => this.publish(document)), stats };
     });
   }
 

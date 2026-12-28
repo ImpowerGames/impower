@@ -35,6 +35,7 @@ struct Unit {
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
     std::set<std::string> values;
+    std::set<std::string> named;
     bool holdsAnnotations = false;
     std::vector<AnnotationPass> passes;
     bool passesOutdated = false;
@@ -53,6 +54,7 @@ struct Unit {
     std::optional<std::string> failure;
 
     void forgetCheck();
+    std::set<std::string> kindsRead() const;
 };
 
 class Units {

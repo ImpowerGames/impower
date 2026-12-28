@@ -10,6 +10,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
@@ -79,7 +80,7 @@ const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
 const SCALAR_ANNOTATION = /^(?:[\s|?()]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:number|string|boolean|nil|true|false|StoryText)\b)+$/;
 
-const writtenType = (expected: string): string | undefined => (expected.startsWith("a") ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
+const writtenType = (expected: string): string | undefined => (expected.startsWith("a") && !isInferredKind(expected) ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
 
 function fitsWords(expr: AstExpr, type: string): boolean {
   if (type.includes("\\") || !SCALAR_ANNOTATION.test(type)) return false;
@@ -132,7 +133,7 @@ function makesList(fields: readonly ConfigField[]): boolean {
 
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
-const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
+const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !isInferredKind(written) && !written.startsWith(`a${uri}${NEXT_PART}`);
 
 const BYTES = new TextDecoder("latin1");
 

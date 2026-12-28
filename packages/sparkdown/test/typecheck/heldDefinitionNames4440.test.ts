@@ -1,0 +1,206 @@
+import { describe, expect, test } from "vitest";
+import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+
+const LIMIT = 240_000;
+const MODES = ["", STRICT];
+
+const missing = (key: string, table: string, suggestion = "") => `${key}: Key \`${key}\` not found in table \`${table}\`${suggestion && `. Did you mean \`${suggestion}\`?`}`;
+const added = (key: string, owner: string, suggestion = "") => `${key}: Cannot add property \`${key}\` to ${owner}${suggestion && `. Did you mean \`${suggestion}\`?`}`;
+
+const HERO = lines("define hero {", "  health = 3", "}", "define hero.ann {", "  declare bow = 1", "}", "define hero.bob {}");
+const FOE = lines("define foe {", "  size = 1", "}", "define foe.rat {}");
+const WEAPON = lines("define weapon {", "  power = 3", "  grip {", "    length = 1", "  }", "}", "define weapon.axe {", "  declare blade = 2", "}", "define weapon.bow {}");
+const item = (...body: string[]) => lines("define item {", ...body.map((line) => `  ${line}`), "}", "define item.sword {}");
+
+const inBothModes = async (text: string, expected: readonly string[], files: Record<string, string> = {}) => {
+  for (const mode of MODES) expect(await reports(mode + text, files), mode).toEqual(expected);
+};
+
+describe("a name read or written through a property that holds a definition (I-4440)", { timeout: LIMIT }, () => {
+  describe.each([
+    ["with a written type", "leader: hero = hero.ann"],
+    ["without one", "leader = hero.ann"],
+  ])("%s", (_, leader) => {
+    const story = HERO + item(leader);
+    const misspelt = missing("helth", "hero", "health");
+
+    test.each([
+      ["a story line", inScene("Got {item.sword.leader.helth}.")],
+      ["an `&` line", inScene("& local v = item.sword.leader.helth", "Got {v}.")],
+      ["a function", lines("function probe()", "  return item.sword.leader.helth", "end") + inScene("Got {probe()}.")],
+      ["an option", inScene("choose", "  * Ask {item.sword.leader.helth}", "    Asked.", "end")],
+      ["a condition", inScene("if item.sword.leader.helth then", "  Yes.", "end")],
+      ["a local", inScene("& local l = item.sword.leader", "Got {l.helth}.")],
+      ["a loop", inScene("for _, l in { item.sword.leader } do", "  Got {l.helth}.", "end")],
+      ["a new one", inScene("& local made = new item.sword()", "Got {made.leader.helth}.")],
+      ["brackets", inScene('Got {item.sword["leader"].helth}.')],
+      ["a definition's function", lines("define item.axe {", "  function go()", "    return item.sword.leader.helth", "  end", "}") + inScene("Axe.")],
+    ])("is reported in %s", async (_place, text) => {
+      await inBothModes(story + text, [misspelt]);
+    });
+
+    test("is reported once at a write, and a right name never is", async () => {
+      await inBothModes(story + inScene("& item.sword.leader.helth = 5"), [added("helth", "hero", "health")]);
+      await inBothModes(story + inScene("& item.sword.leader.helth += 5"), [added("helth", "hero", "health")]);
+      await inBothModes(story + inScene("& item.sword.leader.health = 5", "Got {item.sword.leader.health}."), []);
+    });
+
+    test("is not reported where one definition of the kind has it", async () => {
+      await inBothModes(story + inScene("Got {item.sword.leader.bow}."), []);
+    });
+
+    test("has the type of the kind's property", async () => {
+      const text = story + inScene('& item.sword.leader.health = "x"', "& local n: string = item.sword.leader.health");
+      expect(await reports(text)).toEqual([]);
+      expect(await reports(STRICT + text)).toEqual([wrong('"x"', "number", "string"), wrong("item.sword.leader.health", "string", "number")]);
+    });
+
+    test("a definition of another kind and a text are reported, in a define, an override and a replace", async () => {
+      const text = (block: string) => HERO + FOE + item(leader) + lines(block, "  leader = foe.rat", "}") + inScene("Sword.");
+      for (const block of ["define item.axe {", "override item.sword {", "replace item.sword {"]) await inBothModes(text(block), [wrong("foe.rat", "hero", "foe")]);
+      const [found, ...others] = await reports(story + lines("define item.axe {", '  leader = "bob"', "}") + inScene("Axe."));
+      expect(found).toMatch(/^"bob": Expected this to be 'hero', but got 'string'/);
+      expect(others).toEqual([]);
+      await inBothModes(story + lines("define hero.cid as ann {}", "define item.axe {", "  leader = hero.cid", "}") + inScene("Axe."), []);
+    });
+
+    test("a name that a block adds to the held definition is known there", async () => {
+      const text = story + lines("define item.axe {", "  leader {", "    luck = 2", "    charm { size = 1 }", "  }", "}", "define item.pike as axe {}");
+      await inBothModes(text + inScene("Got {item.axe.leader.luck}, {item.pike.leader.charm.size}, {item.axe.leader.health}."), []);
+      await inBothModes(text + inScene("Got {item.pike.leader.helth}."), [missing("helth", "pike", "health")]);
+    });
+
+    test("`nocheck` reports none", async () => {
+      expect(await reports(lines("---", "typecheck: nocheck", "---") + story + inScene("Got {item.sword.leader.helth}."))).toEqual([]);
+    });
+  });
+
+  test("kinds that name each other, or themselves, are followed as far as a path goes", async () => {
+    for (const [friend, home, owner] of [[": hero", ": place", ": hero"], ["", "", ""]]) {
+      const kinds = lines("define hero {", "  health = 1", `  friend${friend} = hero.bob`, `  home${home} = place.town`, "}", "define hero.bob {}", "define place {", `  owner${owner} = hero.bob`, "  size = 1", "}", "define place.town {}");
+      const [far, round] = ["hero.bob.friend.friend.friend.friend.friend.friend", "hero.bob.home.owner.home.owner.home.owner.home"];
+      await inBothModes(kinds + inScene(`Got {${far}.health}, {${round}.size}.`), []);
+      await inBothModes(kinds + inScene(`Got {${far}.zz}, {${round}.zz}.`), [missing("zz", "hero"), missing("zz", "place")]);
+    }
+  });
+
+  test("kinds with thousands of properties that name each other are checked", async () => {
+    const at = Array.from({ length: 40 }, (_, i) => i);
+    const kinds = at.map((i) => lines(`define k${i} {`, ...Array.from({ length: 90 }, (_, j) => `  p${j} = ${j}`), `  near = k${(i + 1) % 40}.one`, `  far = k${(i + 7) % 40}.one`, "}", `define k${i}.one {}`)).join("");
+    await inBothModes(kinds + inScene("& k0.one.near.p1 = 5", "Got {k0.one.zz}, {k0.one.near.far.zz}, {k0.one.near.far.p5}."), [missing("zz", "one"), missing("zz", "k8")]);
+  });
+
+  test("a written type that holds a kind in a list, a table, an open level or a path has its names", async () => {
+    const typed = item(
+      "list: { hero } = { hero.ann }",
+      "pair: { lead: hero } = { lead = hero.ann }",
+      "map: { [string]: hero } = { a = hero.ann }",
+      "one: typeof(hero.ann) = hero.ann",
+      "party {",
+      "  ...: hero",
+      "  first = hero.ann",
+      "}",
+    );
+    const read = (key: string) => inScene(...["list[1]", "pair.lead", "map.a", "one", "party.first"].map((path) => `Got {item.sword.${path}.${key}}.`));
+    await inBothModes(HERO + typed + read("health"), []);
+    await inBothModes(HERO + typed + inScene("Got {item.sword.map.b.zz}."), []);
+    await inBothModes(HERO + typed + read("zz"), [missing("zz", "hero"), missing("zz", "hero"), missing("zz", "hero"), missing("zz", "ann"), missing("zz", "hero")]);
+  });
+
+  test("a union has the names of each of its parts, and an optional kind those of the kind", async () => {
+    const typed = HERO + FOE + item("either: hero | foe = hero.ann", "words: hero | string = hero.ann", "maybe: hero? = hero.ann");
+    expect(await reports(typed + inScene("Got {item.sword.either.health}, {item.sword.either.size}, {item.sword.either.bow}, {item.sword.words.health}, {item.sword.words.len}, {item.sword.maybe.health}."))).toEqual([]);
+    expect(await reports(typed + inScene("Got {item.sword.either.helth}, {item.sword.words.helth}, {item.sword.maybe.helth}."))).toEqual([
+      missing("helth", "sword", "health"),
+      missing("helth", "sword", "health"),
+      missing("helth", "hero", "health"),
+    ]);
+    expect(await reports(STRICT + typed + inScene("Got {item.sword.either.helth}, {item.sword.either.bow}."))).toEqual([missing("helth", "sword", "health")]);
+  });
+
+  test("a kind with an open mark takes any name, and so does a property that starts as `nil`", async () => {
+    const bag = lines("define bag {", "  size = 1", "  ...", "}", "define bag.big {}");
+    await inBothModes(bag + item("typed: bag = bag.big", "plain = bag.big", "none = nil") + inScene("Got {item.sword.typed.zz}, {item.sword.plain.zz}, {item.sword.none.zz}."), []);
+  });
+
+  test("a key of tables that name each other too often to be followed is reported once in each mode (I-4675)", async () => {
+    const names = [0, 1, 2, 3, 4];
+    const web = lines(...names.map((name) => `type W${name} = { ${names.map((key) => `k${key}: W${key}?`).join(", ")} }`));
+    const text = web + item("look: W0? = nil") + inScene("& print(item.sword.look.k1.zz)", "& print(item.sword.look.k2.zz)");
+    for (const mode of MODES) expect((await reports(mode + text)).filter((report) => /not found/.test(report))).toEqual([missing("zz", "sword"), missing("zz", "sword")]);
+  });
+});
+
+describe("the kind that a property's first value sets (I-4440)", { timeout: LIMIT }, () => {
+  test("holds for a block's property, one that `declare` adds and one that a script adds to a built-in kind", async () => {
+    const soldier = lines("define soldier {", "  gear {", "    main = weapon.axe", "  }", "}", "override soldier {", "  declare spare = weapon.axe", "}", "override character {", "  declare weapon = weapon.axe", "}");
+    const given = lines("define soldier.kim {", "  gear {", "    main = foe.rat", "  }", "  spare = foe.rat", "}", "define character.mia {", "  weapon = foe.rat", "}");
+    const paths = ["soldier.kim.gear.main", "soldier.kim.spare", "character.mia.weapon"];
+    await inBothModes(WEAPON + FOE + soldier + given + inScene(...paths.map((path) => `Got {${path}.power}.`)), Array(3).fill(wrong("foe.rat", "weapon", "foe")));
+    await inBothModes(WEAPON + soldier + lines("define soldier.kim {}", "define character.mia {}") + inScene(...paths.map((path) => `Got {${path}.powr}.`)), Array(3).fill(missing("powr", "weapon", "power")));
+  });
+
+  test("the pictures count as one kind, and so do the sounds", async () => {
+    const kinds = lines("define filteredimage.night {}", "define synth.beep {}") + WEAPON;
+    const media = item("look = image.portrait", "voice = synth.beep");
+    const other = (look: string, voice: string) => lines("define item.axe {", `  look = ${look}`, `  voice = ${voice}`, "}");
+    await inBothModes(kinds + media + other("filteredimage.night", "audio.none") + inScene("Got {item.axe.look.ext}, {item.axe.look.image}, {item.axe.voice.shape}."), []);
+    await inBothModes(kinds + media + other("weapon.axe", "weapon.axe") + inScene("Axe."), [
+      wrong("weapon.axe", "filteredimage | image | layeredimage", "weapon"),
+      wrong("weapon.axe", "audio | layeredaudio | synth", "weapon"),
+    ]);
+  });
+
+  test("a built-in property keeps its own rule", async () => {
+    const aims = lines("define animation.a {", "  target = image.portrait", "}", "define animation.b {", '  target = "portrait"', "}");
+    await inBothModes(aims + inScene("Got {animation.a.target.zz}."), []);
+  });
+
+  test("a type alias with the kind's name in a script changes nothing", async () => {
+    await inBothModes(lines("type hero = number") + HERO + item("leader = hero.ann") + inScene("Got {item.sword.leader.zz}."), [missing("zz", "hero")]);
+  });
+});
+
+describe("edits of a held kind (I-4440)", { timeout: LIMIT }, () => {
+  test.each([": hero", ""])("a name that is added, taken away or renamed in the kind of `leader%s` is followed from another file", async (type) => {
+    const { edit, step } = livingSession({ [MAIN]: inScene("Got {item.sword.leader.friend.luck}."), [OTHER]: item(`leader${type} = hero.ann`) + lines("define hero {", "  health = 1", `  friend${type} = hero.ann`, "}", "define hero.ann {}") });
+    const unknown = [missing("luck", "hero")];
+    expect((await step()).found).toEqual(unknown);
+    edit(OTHER, "  health = 1", "  health = 1\n  luck = 1");
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "  luck = 1", "  lucky = 1");
+    expect((await step()).found).toEqual([missing("luck", "hero", "lucky")]);
+    edit(OTHER, "define hero.ann {}", "define hero.ann {\n  declare luck = 1\n}");
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "  declare luck = 1\n", "");
+    edit(OTHER, "  lucky = 1\n", "");
+    expect((await step()).found).toEqual(unknown);
+  });
+
+  test("a kind far along a path is followed, and an edit of an unrelated one checks nothing", async () => {
+    const chain = ["b", "c", "d", "e", "f", "g"].map((next, at) => lines(`define k${"abcdef"[at]} {`, `  next = k${next}.one`, "}", `define k${"abcdef"[at]}.one {}`)).join("");
+    const last = lines("define kg {", "  size = 1", "}", "define kg.one {}");
+    const { edit, step } = livingSession({ [MAIN]: inScene("Got {ka.one.next.next.next.next.next.next.luck}."), [OTHER]: chain + last + HERO });
+    expect((await step()).found).toEqual([missing("luck", "kg")]);
+    edit(OTHER, "  size = 1", "  luck = 1");
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "  health = 3", "  health = 3\n  mood = 1");
+    expect(await step()).toEqual({ found: [], checked: 0 });
+    edit(OTHER, "  luck = 1", "  size = 1");
+    expect((await step()).found).toEqual([missing("luck", "kg")]);
+  });
+
+  test("a first value of another kind, a written type and `nil` change what the property takes", async () => {
+    const { edit, step } = livingSession({ [MAIN]: HERO + FOE + item("leader = hero.ann") + lines("define item.axe {", "  leader = foe.rat", "}") + inScene("Got {item.sword.leader.health}.") });
+    expect((await step()).found).toEqual([wrong("foe.rat", "hero", "foe")]);
+    edit(MAIN, "  leader = hero.ann", "  leader = foe.rat");
+    expect((await step()).found).toEqual([missing("health", "foe")]);
+    edit(MAIN, "  leader = foe.rat", "  leader: hero | foe = foe.rat");
+    expect((await step()).found).toEqual([]);
+    edit(MAIN, "  leader: hero | foe = foe.rat", "  leader = nil");
+    expect((await step()).found).toEqual([]);
+    edit(MAIN, "  leader = nil", "  leader = hero.ann");
+    expect((await step()).found).toEqual([wrong("foe.rat", "hero", "foe")]);
+  });
+});

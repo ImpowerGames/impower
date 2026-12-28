@@ -4,6 +4,7 @@ import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
+import { inferredKindType, isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { storyTextOf } from "../../../display/storyParts";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape, WrittenNames } from "../../types/definitionTypes";
@@ -295,6 +296,7 @@ export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   read: ProjectReadView;
   found: Map<string, string>;
   ownNames: Map<string, string>;
+  isKind(name: string): boolean;
 }
 
 const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
@@ -369,6 +371,12 @@ const propertyType = (types: PropertyTypes, type: string, name: string, property
   return found;
 };
 
+const kindSetBy = (types: PropertyTypes, type: string, declaredIn: string, path: readonly string[], [first, ...others]: ReadonlySet<string>): string | undefined => {
+  if (!first?.startsWith("r") || others.length > 0) return undefined;
+  const kind = first.slice(1);
+  return types.isKind(kind) && !isBuiltinAt(types.read, type, [declaredIn], path) ? inferredKindType(kind) : undefined;
+};
+
 const typeWritten = (
   types: PropertyTypes,
   type: string,
@@ -395,8 +403,11 @@ const typeWritten = (
     ...read.get(EXPECTED_SELECTOR_TYPES, at).map(namedType),
     ...(isTime(type, path) ? [SCALAR_CODES["number"]!, SCALAR_CODES["string"]!] : []),
   ];
+  const given = typeDeclared ? [typeDeclared] : declared.map(typeOfValue);
+  const inferred = optional ? undefined : kindSetBy(types, type, declaredIn, path, new Set([...given, ...others]));
+  if (inferred) return inferred;
   if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
-  const found = [...new Set([...(typeDeclared ? [typeDeclared] : declared.map(typeOfValue)), ...others])];
+  const found = [...new Set([...given, ...others])];
   if (found.includes(ANY_TYPE)) return "";
   return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
@@ -421,6 +432,24 @@ const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: s
   if (maker !== undefined) lines.push(`C${maker}`);
 };
 
+const fieldNames = (value: unknown): string[] =>
+  value === null || typeof value !== "object" || Array.isArray(value) || ownValue(value, "$type") !== undefined ? [] : Object.keys(value).filter((key) => !UNWRITABLE.test(key));
+
+const writeFields = (lines: string[], values: readonly unknown[]): void => {
+  for (const key of new Set(values.flatMap(fieldNames))) {
+    const held = values.map((value) => ownValue(value, key));
+    const nested = held.some((value) => fieldNames(value).length > 0);
+    lines.push(`${nested ? "N" : "P"}${key}`);
+    if (nested) writeFields(lines, held);
+  }
+  lines.push("E");
+};
+
+const changesToHeld = (read: ProjectReadView, type: string, name: string, path: readonly string[], written: string): unknown[] =>
+  isInferredKind(written) || (written.startsWith("a") && knownDefinitionProperties(read, type, name, path, true).written?.open)
+    ? chainNames(read, type, name).map((link) => path.reduce(ownValue, read.entry(type, link)))
+    : [];
+
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
   const open = openTypeOf(types, type, openMarks, path);
@@ -436,8 +465,11 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     }
     const written = propertyType(types, type, name, property, at, nested, open) || (nested ? "" : functionType(types, type, name, at));
     if (written) lines.push(`T${written}`);
-    lines.push(`${nested ? "N" : "P"}${key}`);
+    const changes = nested ? [] : changesToHeld(types.read, type, name, at, written);
+    const isChanged = changes.some((value) => fieldNames(value).length > 0);
+    lines.push(`${nested || isChanged ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at);
+    if (isChanged) writeFields(lines, changes);
   }
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
@@ -485,7 +517,7 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     }
     declaredIn = property!.owner.name ?? KIND_DEFAULTS;
     amended = property!.amended ?? false;
-    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };
+    if (written.startsWith("a") || isInferredKind(written) || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };
     if (written === ANY_TYPE || (!written && !nested)) return undefined;
     lastNamedIn = namedIn;
   }

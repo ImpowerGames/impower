@@ -23,7 +23,6 @@ import {
   type NamedIn,
   propertyOwner,
   suggestedProperty,
-  takesNewKeys,
   type WrittenSignatures,
   type WrittenTypes,
 } from "../tables/definitionProperties";
@@ -47,7 +46,6 @@ export function programDefinitions(
   storeValue: (name: string) => StoreValue | undefined,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
-  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -55,12 +53,15 @@ export function programDefinitions(
     !shadowing.has(name) &&
     !OWN_KEYWORD_KINDS.has(name) &&
     ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
+  const hasTypes = (name: string): boolean => isType(name) && !isRecursiveType(view, name);
+  const isKind = (name: string): boolean => hasTypes(name) && knownDefinitionProperties(view, name, KIND_DEFAULTS, [], true).described;
+  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>(), isKind };
   return {
     view,
     isType,
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
-    expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
-    ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
+    expectedType: (type, name, path) => (hasTypes(type) ? expectedType(types, type, name, path) : undefined),
+    ownerOf: (type, name, path) => (hasTypes(type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
     storeValue,
   };
@@ -117,7 +118,7 @@ export function undeclaredProperty(
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
-  if (knownProperty(known, type, key) || isNamedByType(known, key) || takesNewKeys(known)) return undefined;
+  if (knownProperty(known, type, key) || isNamedByType(known, key) || known.open) return undefined;
   const problem =
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`

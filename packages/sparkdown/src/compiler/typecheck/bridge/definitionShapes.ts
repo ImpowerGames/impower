@@ -1,5 +1,6 @@
 import { AstExprGlobal, AstExprSparkdownNew, AstStatExpr, AstTypeReference, visitAst, type AstNode } from "../luau/Ast";
 import { armFlowOf } from "../luau/DataFlowGraph";
+import { inferredKindsIn, kindsNamedIn } from "./inferredKinds";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
 const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
@@ -42,13 +43,16 @@ export const typeNamesIn = (root: AstNode): ReadonlySet<string> => namesIn(root)
 
 export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
   const read = new Map<string, string>();
+  const add = (name: string) => {
+    if (read.has(name) || !shapes.isType(name)) return;
+    const shape = shapes.shapeOf(name);
+    if (shape === undefined) return;
+    read.set(name, shape);
+    inferredKindsIn(shape).flatMap(kindsNamedIn).forEach(add);
+  };
   for (const unit of units) {
     const names = [unit.root, ...storyExpressions(unit)].map(namesIn);
-    for (const name of names.flatMap(({ globals, types }) => [...globals.map((global) => global.name), ...types])) {
-      if (read.has(name) || !shapes.isType(name)) continue;
-      const shape = shapes.shapeOf(name);
-      if (shape !== undefined) read.set(name, shape);
-    }
+    names.flatMap(({ globals, types }) => [...globals.map((global) => global.name), ...types]).forEach(add);
   }
   return new Map([...read].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
