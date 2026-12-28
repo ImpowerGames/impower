@@ -803,6 +803,11 @@ function makeWorld() {
           return fail(`error: failed to delete '${t.path}': Permission denied`, 255);
         }
         if (t.blockedFirst) return fail(`error: failed to delete '${t.path}': Filename too long`, 255);
+        if (t.leaves) {
+          Object.assign(onDisk(t.path), { size: 0, gutted: ["held", "unreadable"].includes(t.leaves) });
+          if (t.leaves === "unreadable") t.unreadable = [["node_modules", "EACCES"]];
+          return ok();
+        }
         w.disk.delete(t.path.toLowerCase());
         w.removed.push(t.branch);
         return ok();
@@ -878,6 +883,7 @@ function makeWorld() {
     isLink: (p) => w.linkTargets?.has(path.resolve(p).toLowerCase()) === true,
     unlinkLinks: (p) => {
       const t = onDisk(p)?.tree;
+      if (t?.leaves === "links held") throw Object.assign(new Error("EPERM: operation not permitted, unlink"), { code: "EPERM" });
       w.unlinked.push(path.resolve(p));
       const count = t?.links?.length ?? 0;
       if (t) t.links = [];
@@ -1540,6 +1546,36 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       return found;
     };
   };
+  await step("a worktree whose directory git leaves behind while reporting success is finished, and is failed with what remains when it cannot be", async () => {
+    const leaving = (leaves) => {
+      const pw = makeWorld();
+      const at = R("impower.worktrees/fix/107-links-left");
+      addTree(pw, { path: at, branch: "fix/107-links-left", leaves, links: [["node_modules/a", path.join(at, "packages", "a")], [".claude/skills", path.join(at, ".agents", "skills")]] });
+      return { pw, at };
+    };
+    const { pw, at } = leaving("links");
+    expectRows((await run(mainFn, pw, MAIN, "--apply", "--root", MAIN)).out, [["fix/107-links-left", "removed", "git worktree remove reported success but left the directory with 2 links in it; they were unlinked, targets untouched, and the directory was removed directly"]]);
+    assert.ok(!pw.disk.has(at.toLowerCase()), "the directory a removed row names is still there");
+    assert.ok(!pw.branches.has("fix/107-links-left"), "the branch is still there");
+    for (const [leaves, freed, remains] of [["held", "12.0 GB", "(EPERM); 0 B remain there; once"], ["links held", "12.0 GB", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there; once"], ["unreadable", "11.0 GB", "(EPERM); 0 B remain there, and 1 directory or link inside it could not be read (node_modules: EACCES); once"]]) {
+      const { pw: stuck, at: left } = leaving(leaves);
+      const r = await run(mainFn, stuck, MAIN, "--apply", "--root", MAIN);
+      assert.equal(r.status, 1, r.out);
+      assert.ok(r.out.includes(`, freeing ${freed};`), `${leaves}: the freed space is not ${freed}:\n${r.out}`);
+      expectRows(r.out, [["fix/107-links-left", "failed", "git worktree remove reported success but left", remains.replaceAll("/", path.sep), "the branch stays until then"]]);
+      assert.ok(stuck.disk.has(left.toLowerCase()), `${leaves}: the directory went`);
+      assert.ok(stuck.branches.has("fix/107-links-left"), `${leaves}: the branch of a directory still there was deleted`);
+      expectRows((await run(mainFn, stuck, MAIN)).out, [[rel(left), "keep", "(not a worktree)", "failed to remove it", "its branch fix/107-links-left is still local"]]);
+    }
+    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly; its branch fix/107-links-left stays"], ["held", 1, "git worktree remove reported success but left"]]) {
+      const { pw: named, at: dir } = leaving(leaves);
+      const r = await run(mainFn, named, MAIN, "--apply", "--root", MAIN, "--remove", dir);
+      assert.equal(r.status, status, r.out);
+      assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
+      assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
+      assert.ok(named.branches.has("fix/107-links-left"), `${leaves}: --remove deleted the branch`);
+    }
+  });
   await step("a leftover keeps its place in the log when the rename test could not rename it back, and gets none where the file system gives no creation time", async () => {
     const at = path.join(OTHER, "fix", "106-gutted");
     const left = async (identity) => {
@@ -2773,7 +2809,9 @@ try {
   await control("--remove takes a tree that is in use", [["if (holds.length) die(", "if (false) die("]], ["--remove refuses a tree a process is using", "--remove refuses a tree whose dev servers are up", "--remove refuses when the processes cannot be listed"]);
   await control("--remove takes a tree holding a link that leads outside it", [["if (blocked) die(", "if (false) die("]], ["--remove refuses a link that leads outside the tree", "--remove refuses a directory it cannot read"]);
   await control("--remove takes the default branch's worktree", [["if (entry?.branch && ctx.defaultBranches.has(entry.branch)) die(", "if (false) die("]], ["--remove refuses the default branch's worktree"]);
-  await control("--remove follows the links inside", [["unlinked = deps.unlinkLinks(abs);", "unlinked = 0;"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
+  await control("--remove follows the links inside", [["unlinked = deps.unlinkLinks(abs);\n  } catch (err) {", "unlinked = 0;\n  } catch (err) {"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
+  await control("a directory git leaves while reporting success is called removed", [["if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);", "if (rm.status === 0) return null;"]], ["a worktree whose directory git leaves behind"]);
+  await control("the links in a directory git leaves are not unlinked first", [["unlinked = deps.unlinkLinks(abs);\n    deps.removeDir(abs);", "deps.removeDir(abs);"]], ["a worktree whose directory git leaves behind"]);
   await control("--remove deletes the branch", [["const what = live ? \"worktree\" : \"directory\";", "if (entry?.branch) deps.exec(\"git\", [\"branch\", \"-D\", entry.branch], ctx.mainRoot); const what = live ? \"worktree\" : \"directory\";"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
 } finally {
   fs.rmSync(controls, { recursive: true, force: true });
@@ -3192,6 +3230,21 @@ try {
     assert.ok(!fs.existsSync(path.dirname(applied)) && fs.existsSync(elsewhere), "the empty type directory stays, or the folder went with it");
     assert.ok(!branches().includes("chore/75-elsewhere"), "the branch is still there");
     assert.ok(!git(mainRoot, "worktree", "list", "--porcelain").includes("75-elsewhere"), "git still lists the worktree");
+  });
+
+  await check("as a command, --apply leaves no directory of a merged worktree that holds links into itself", () => {
+    mergedWorktree("chore/78-links-inside", true);
+    const at = wt("chore/78-links-inside");
+    const real = path.join(at, ".deep", "real");
+    fs.mkdirSync(real, { recursive: true });
+    fs.writeFileSync(path.join(real, "f.txt"), "x");
+    fs.mkdirSync(path.join(at, "node_modules"));
+    for (const name of ["a", "b"]) fs.symlinkSync(real, path.join(at, "node_modules", name), "junction");
+    const r = cli(mainRoot, "--apply", "--root", mainRoot);
+    assert.equal(r.status, 0, r.out);
+    assert.match(rowOf(r.out, "78-links-inside"), /^removed\s/);
+    assert.ok(!fs.existsSync(at), `${at} was reported removed and is still there`);
+    assert.ok(!branches().includes("chore/78-links-inside"), "the branch is still there");
   });
 
   await check("as a command, --apply keeps a merged worktree that holds another one, whose uncommitted work stays", () => {
