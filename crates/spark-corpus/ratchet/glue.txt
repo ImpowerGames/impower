@@ -1,0 +1,3 @@
+a-non-glued-multi-line-block-dialogue-still-keeps-its-line-breaks
+touching-joins-mid-body-lines-within-a-block-dialogue
+trailing-joins-mid-body-lines-within-a-block-dialogue

@@ -51,6 +51,7 @@ import { getScriptReferences } from "./utils/providers/getScriptReferences";
 import { getFileRenameEdits } from "./utils/providers/getFileRenameEdits";
 import { getFoldingRanges } from "./utils/providers/getFoldingRanges";
 import { getHover } from "./utils/providers/getHover";
+import { hoverWithType } from "./utils/providers/typeHover";
 import { getOffsetSourceLocation } from "./utils/providers/getOffsetSourceLocation";
 import { answerPreviewLine } from "./utils/providers/answerPreviewLine";
 import { getDefinition } from "./utils/providers/getDefinition";
@@ -258,7 +259,7 @@ try {
         () => getAnnotatedScripts(uri, program?.scripts, workspace),
       ),
     );
-    return result;
+    return hoverWithType(result, document, tree, params.position, (maxLength) => workspace.typeInTime(uri, params.position, maxLength));
   });
 
   connection.onCompletion(async (params) => {

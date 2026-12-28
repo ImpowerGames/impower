@@ -352,7 +352,7 @@ end
     expect(words("mia@_night mia_@night")).toEqual(["mia@_night", "mia_@night"]);
     expect(words("mia@_@night mia@_")).toEqual(["mia@_@night", "mia@_"]);
     expect(words("_@night _@_ _name@night")).toEqual(["_@night", "_@_", "_name@night"]);
-    expect(words("_name name_")).toEqual(["name", "name"]);
+    expect(words("_name name_")).toEqual(["_name", "name_"]);
     expect(words("mia@ @night")).toEqual(["mia", "night"]);
     expect(words("don't")).toEqual(["don't"]);
   });

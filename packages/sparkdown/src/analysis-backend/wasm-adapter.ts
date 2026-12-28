@@ -14,7 +14,7 @@ interface WorkerResult { id: number; body: string; initializationMs: number; che
 type NativeDiagnostic = Omit<AnalysisDiagnostic, "documentVersion">;
 interface NativeResult {
   status: AnalysisStatus; message?: string; diagnostics?: NativeDiagnostic[];
-  checkedModules?: number; modules?: string[]; type?: string | null; truncated?: boolean; timings: AnalysisTiming;
+  checkedModules?: number; modules?: string[]; type?: string | null; truncated?: boolean; written?: boolean; timings: AnalysisTiming;
   units?: Array<{ unit: string; diagnostics: NativeDiagnostic[]; undeclared: AnalysisUndeclaredProperty[]; unchecked?: AnalysisUnitDiagnostics["unchecked"] }>;
   context?: AnalysisCompletionContext; entries?: AnalysisCompletion[];
   checkedUnits?: number; reusedUnits?: number; parsedModules?: number; decodedUnits?: number;
@@ -60,7 +60,7 @@ interface NativeQuery<T> {
   options: AnalysisRequest | undefined;
   read: (r: NativeResult) => T;
 }
-const readType = (r: NativeResult) => ({ type: r.type ?? null, truncated: r.truncated ?? false });
+const readType = (r: NativeResult) => ({ type: r.type ?? null, truncated: r.truncated ?? false, written: r.written ?? false });
 const readCompletions = (r: NativeResult) => ({ context: r.context ?? ("unknown" as const), entries: r.entries ?? [] });
 class WasmProject implements AnalysisProject {
   private readonly sessionId = crypto.randomUUID();
