@@ -14,32 +14,26 @@ struct NodeAt : AstVisitor {
     using AstVisitor::visit;
     const Position at;
     AstNode* node = nullptr;
-    AstExpr* keyed = nullptr;
+    AstExpr* named = nullptr;
 
     explicit NodeAt(Position at)
         : at(at) {}
 
     bool visit(AstNode* entered) override {
-        if (!entered->location.contains(at)) return false;
-        node = entered;
+        if (entered->location.contains(at) && (!node || node->location.encloses(entered->location))) node = entered;
         return true;
     }
     bool visit(AstType* type) override { return visit(static_cast<AstNode*>(type)); }
     bool visit(AstTypePack*) override { return true; }
     bool visit(AstStatFunction* stat) override {
-        if (!visit(static_cast<AstNode*>(stat))) return false;
-        if (stat->name->location.contains(at)) stat->name->visit(this);
-        else stat->func->visit(this);
-        return false;
+        auto path = stat->name->as<AstExprIndexName>();
+        if ((path ? path->indexLocation : stat->name->location).contains(at)) named = stat->func;
+        return visit(static_cast<AstNode*>(stat));
     }
     bool visit(AstExprTable* table) override {
-        if (!visit(static_cast<AstNode*>(table))) return false;
         for (const auto& item : table->items)
-            if (item.kind == AstExprTable::Item::Kind::Record && item.key->location.contains(at)) {
-                keyed = item.value;
-                return false;
-            }
-        return true;
+            if (item.kind == AstExprTable::Item::Kind::Record && item.key->location.contains(at)) named = item.value;
+        return visit(static_cast<AstNode*>(table));
     }
 };
 
@@ -169,7 +163,7 @@ std::optional<TypeAt> typeIn(const ReadPart& part, const Module& module, const S
     if (!scope) scope = scopeAround(module, position, part.scope);
     if (declared.annotated) declared.annotated->annotation->visit(&at);
     else part.root->visit(&at);
-    if (at.keyed) return found(expressionType(module, at.keyed));
+    if (at.named) return found(expressionType(module, at.named));
     if (!at.node) return std::nullopt;
     if (auto type = at.node->asType()) return found(writtenType(module, *scope, kinds, arena, type), true);
     AstExpr* expression = at.node->asExpr();

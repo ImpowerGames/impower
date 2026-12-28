@@ -5,8 +5,8 @@ import { lines } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 
-const typeAt = async (marked: string): Promise<string> => {
-  const answer = await askType(marked);
+const typeAt = async (marked: string, uri?: string): Promise<string> => {
+  const answer = await askType(marked, uri);
   return answer.status === "ok" ? answer.type : answer.status;
 };
 
@@ -78,6 +78,19 @@ describe("the type at a place (I-4230)", () => {
     ).toEqual({ name: "none", "name, not read": "none", "in a table": "none", qualified: "none", generic: "T", builtin: "string" });
   }, LIMIT);
 
+  it("is that of the function written there, where one name is declared twice", async () => {
+    const file = (at: string) =>
+      lines("local t = {}", "function f(a: number) return a end", "print(f)", "function t.g(a: number) return a end", "function f(a: string) return a end", "function t.g(a: string) return a end", "return t").replace(at, `¦${at}`);
+    const types: Record<string, string> = {};
+    for (const at of ["f(a: number", "f(a: string", "g(a: string"]) types[at] = await typeAt(file(at), "inmemory:///main.luau");
+    expect(types).toEqual({ "f(a: number": "(number) -> number", "f(a: string": "(string) -> string", "g(a: string": "(string) -> string" });
+  }, LIMIT);
+
+  it("reaches the code below a statement that Sparkdown does not read", async () => {
+    const file = lines("class Point", "  public x", "end", "local function run(f) f() end", "run(function ()", "  local kept = 1", "  print(¦kept)", "end)");
+    expect(await typeAt(file, "inmemory:///main.luau")).toBe("number");
+  }, LIMIT);
+
   it("finds a type's name in the scope where it stands, not in another one", async () => {
     const generics = (body: string) => lines("scene start", "  local function wrap<T>(x: T)", "    return x", "  end", ...body.split("\n"), "end");
     const aliases = (inside: string, outside: string) => lines("function run(a)", "  if a then", "    type Local = { x: number }", `    ${inside}`, "  end", `  ${outside}`, "end");
@@ -90,6 +103,7 @@ describe("the type at a place (I-4230)", () => {
         "a block's alias, outside": aliases("print(a)", "local b: ¦Local = a"),
         "a scene's alias, in a story line": lines("scene start(p)", "  type Near = { x: number }", "  A {(p :: ¦Near).x}.", "end"),
         "a misspelt name, in a story line": lines("scene start(p)", "  type Near = { x: number }", "  A {(p :: ¦Naer).x}.", "end"),
+        "a generic, in another one's default": lines("type Pair<A, B = ¦A> = { first: A, second: B }"),
         "an alias, in a branch with `...`": lines("type Point = { x: number }", "scene start", "  branch inner(p: ¦Point, ...)", "    & print(p)", "  end", "end"),
       }),
     ).toEqual({
@@ -100,6 +114,7 @@ describe("the type at a place (I-4230)", () => {
       "a block's alias, outside": "none",
       "a scene's alias, in a story line": "{ x: number }",
       "a misspelt name, in a story line": "none",
+      "a generic, in another one's default": "A",
       "an alias, in a branch with `...`": "{ x: number }",
     });
   }, LIMIT);
