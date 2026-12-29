@@ -19,10 +19,12 @@ import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { beatOffset, heldPose, pictureLineAnimations, withEntries, type AnimationContext } from "../utils/lineAnimations";
+import { pictureLineAnimations, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
+import { recordPictures, shownPicture } from "../utils/pictureRecords";
 import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
 import type { ImagePort } from "./ImagePort";
+import { SentPictures, type PictureRequest } from "./SentPictures";
 
 export interface ImageParts {
   readonly store: UIStateStore;
@@ -75,18 +77,7 @@ interface PictureWriteOptions {
   departing?: boolean;
   beat?: number;
   revealLayer?: boolean;
-  tracked?: boolean;
-}
-
-interface SentEvent {
-  event: ImageInstruction;
-  id?: string | number;
-  params: { time?: number };
-}
-
-interface SentPictures {
-  before: ImageState[];
-  events: SentEvent[];
+  sent?: (requests: PictureRequest[]) => void;
 }
 
 interface PictureWrite extends PictureWriteOptions {
@@ -106,18 +97,18 @@ interface PictureReveal {
   later: LaterArrivals<Element>;
 }
 
+interface PictureDraw extends Pick<PictureWriteOptions, "beat" | "sent"> {
+  targetEls: Element[];
+  writing: Element[];
+  arriving: Element[];
+  leaves: boolean;
+  later: LaterArrivals<Element>;
+  exits: boolean;
+}
+
 type PictureContent = NonNullable<WriteImageInstruction["content"]>;
 
-type PictureRequest = ReturnType<typeof WriteImageMessage.type.request>;
-
 type StyleWriteOptions = [departing?: boolean, beat?: number];
-
-const dueAt = ({ event, params }: SentEvent): number => (params.time ?? 0) + (event.after ?? 0) * 1000;
-
-const bringsPicture = ({ event }: SentEvent): boolean => event.control === "show" && Boolean(event.assets?.length);
-
-const lastPicture = (events: readonly ImageState[] | undefined): ImageState | undefined =>
-  events?.findLast((e) => e.control === "show" && e.assets?.length);
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
@@ -127,9 +118,19 @@ export class ImageChannel {
 
   readonly emptied = new EmptiedPictures();
 
-  protected readonly _undrawn = new Set<string>();
-
-  protected readonly _sent = new Map<string, SentPictures>();
+  protected readonly _sent = new SentPictures({
+    simulating: () => this.simulating(),
+    now: () => this._port.context()?.system?.now() ?? 0,
+    context: () => this._port.context() as AnimationContext,
+    wordsTime: (time) => this._parts.motions.wordsTime(time),
+    record: (target) => ownEntry(this._state.image, target) ?? [],
+    dropLeft: (target, from) => this._parts.composer.dropLeftPictures(target, from),
+    redraw: (target, sequence, kept) =>
+      void this.applyChanges(target, sequence, true, {
+        elements: this.pictureElements(target).filter((el) => !kept(el)),
+        revealLayer: false,
+      }),
+  });
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
@@ -225,161 +226,17 @@ export class ImageChannel {
   }
 
   recorded(previous: ImageState[], sequence: ImageInstruction[]): ImageState[] {
-    let state = previous;
-    let travelStart = -Infinity;
-    for (const event of sequence) {
-      const targetingContent = Boolean(event.assets?.length);
-      if (!targetingContent && event.control === "animate" && event.to) {
-        const shown = state.findLast((e) => e.control === "show" && e.assets?.length);
-        const start = event.after ?? 0;
-        if (shown && start >= travelStart) {
-          shown.at = event.to;
-          travelStart = start;
-        }
-        if (!event.with) {
-          continue;
-        }
-      }
-      if (targetingContent) {
-        if (event.control === "show") {
-          travelStart = -Infinity;
-          state = state.filter(
-            (e) => !(e.control === "hide" && !e.assets?.length),
-          );
-          state = state.filter((e) => !e.assets?.length);
-        }
-        state.push({
-          control: event.control,
-          with: event.with,
-          assets: event.assets,
-          over: 0,
-          ...(event.control === "show" && event.at ? { at: event.at } : {}),
-          ...(event.morph ? { morph: event.morph } : {}),
-          ...(event.speaker !== undefined ? { speaker: event.speaker } : {}),
-          ...(event.loop ? { loop: true } : {}),
-          ...(event.once ? { once: true } : {}),
-          ...(event.mute ? { mute: true } : {}),
-        });
-      } else {
-        if (event.control === "hide") {
-          travelStart = -Infinity;
-          for (const e of state) {
-            delete e.at;
-          }
-        }
-        if (event.control !== "animate") {
-          state = state.filter((e) => e.assets?.length || e.control === "animate");
-        }
-        state.push({
-          control: event.control,
-          with: event.with,
-          over: 0,
-        });
-      }
-    }
-    return state;
+    return recordPictures(previous, sequence);
   }
 
   settleSent(): void {
-    this._sent.clear();
-  }
-
-  protected visibleAt(target: string, from: number): ImageState | undefined {
-    const sent = this._sent.get(target);
-    return this.shownEvent(
-      sent
-        ? this.recorded(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) < from).map(({ event }) => event))
-        : (ownEntry(this._state.image, target) ?? []),
-    );
-  }
-
-  protected openSent(target: string): void {
-    const { before, events } = this._sent.get(target) ?? { before: structuredClone(ownEntry(this._state.image, target) ?? []), events: [] };
-    const now = this.now();
-    const pending = events.findIndex((e) => dueAt(e) >= now);
-    const past = events.splice(0, pending < 0 ? events.length : pending);
-    this._sent.set(target, { before: this.recorded(before, past.map(({ event }) => event)), events });
-  }
-
-  protected noteSent(target: string, sequence: ImageInstruction[], time: number | undefined, requests: PictureRequest[] = []): void {
-    const events = pictureParts(sequence, false).flatMap((part, i) => {
-      const { id, params } = requests[i] ?? { params: { time: part.startsWithLine ? time : this._parts.motions.wordsTime(time) } };
-      return part.sequence.map((event) => ({ event, id, params }));
-    });
-    this._sent.get(target)?.events.push(...events);
-  }
-
-  protected takeBack(target: string, from: number, kept: (element: Element) => boolean = () => false): boolean {
-    if (this.simulating()) {
-      return false;
-    }
-    const left = this._parts.composer.dropLeftPictures(target, from);
-    const sent = this._sent.get(target);
-    const early = sent?.events.filter((e) => bringsPicture(e) && dueAt(e) >= from) ?? [];
-    if (sent) {
-      sent.events = sent.events.filter((e) => !early.includes(e));
-    }
-    if (early.every(({ id }) => id !== undefined && left.includes(id))) {
-      return left.length > 0;
-    }
-    const visible = this.visibleAt(target, from);
-    void this.applyChanges(target, visible ? [this.standing(visible)] : null, true, {
-      elements: this.pictureElements(target).filter((el) => !kept(el)),
-      revealLayer: false,
-    });
-    return true;
-  }
-
-  protected standing({ with: played, ...picture }: ImageState): ImageState {
-    const pose = heldPose(this._port.context() as AnimationContext, withEntries({ with: played }));
-    return { ...picture, ...(pose.length > 0 ? { with: pose } : {}) };
-  }
-
-  protected now(): number {
-    return this._port.context()?.system?.now() ?? 0;
-  }
-
-  protected startOf(event: ImageInstruction, time: number | undefined): number {
-    const line = event.startsWithLine ? time : this._parts.motions.wordsTime(time);
-    return (line ?? 0) + (event.after ?? 0) * 1000;
-  }
-
-  protected withUndrawn(target: string, sequence: ImageInstruction[], before: readonly ImageState[], time: number | undefined, kept: (element: Element) => boolean): ImageInstruction[] {
-    if (this.simulating()) {
-      return sequence;
-    }
-    const opening = sequence.find((e) => e.control !== "animate");
-    if (opening?.control === "hide" && !opening.assets?.length && this.takeBack(target, this.startOf(opening, time), kept)) {
-      this._undrawn.add(target);
-    }
-    const at = this._undrawn.has(target) ? sequence.findIndex((e) => e.control === "show") : -1;
-    const show = sequence[at];
-    if (!show) {
-      return sequence;
-    }
-    this._undrawn.delete(target);
-    const picture = show.assets?.length
-      ? undefined
-      : lastPicture(this.recorded(structuredClone([...before]), sequence.slice(0, at)));
-    if (!picture) {
-      return sequence;
-    }
-    const { after, startsWithLine, place } = show;
-    const drawn: ImageInstruction = {
-      ...this.standing(picture),
-      ...(after != null ? { after } : {}),
-      ...beatOffset(show),
-      ...(startsWithLine ? { startsWithLine } : {}),
-      ...(place ? { place } : {}),
-    };
-    return [...sequence.slice(0, at), drawn, ...sequence.slice(at)];
+    this._sent.settle();
   }
 
   forget(targets: readonly string[], emptied: readonly string[]): void {
     for (const target of targets) {
-      this.takeBack(target, this.now());
-      this._undrawn.delete(target);
-      this._sent.delete(target);
+      this._sent.takeBack(target);
+      this._sent.forget(target);
       delete this._state.image?.[target];
       delete this._clearedPictures?.[target];
       delete this._clearedStyleShows?.[target];
@@ -401,8 +258,7 @@ export class ImageChannel {
 
   async restore(target: string, within?: (element: Element) => boolean) {
     if (!within) {
-      this._undrawn.delete(target);
-      this._sent.delete(target);
+      this._sent.forget(target);
     }
     const state = ownEntry(this._state.image, target);
     if (state) {
@@ -444,28 +300,14 @@ export class ImageChannel {
 
   showing(): { target: string; content: NonNullable<WriteImageInstruction["content"]>; at?: string }[] {
     return Object.entries(this._state.image ?? {}).flatMap(([target, events]) => {
-      const shown = this.shownEvent(events);
+      const shown = shownPicture(events);
       const content = shown ? this.resolve([shown], true)[0]?.content : undefined;
       return content ? [{ target, content, ...(shown?.at ? { at: shown.at } : {}) }] : [];
     });
   }
 
-  shownEvent(events: readonly ImageInstruction[]): ImageInstruction | undefined {
-    let shown: ImageInstruction | undefined;
-    for (const event of events) {
-      if (event.assets?.length) {
-        if (event.control === "show") {
-          shown = event;
-        }
-      } else if (event.control === "hide") {
-        shown = undefined;
-      }
-    }
-    return shown?.assets?.length ? shown : undefined;
-  }
-
   shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string; morph?: string } | undefined {
-    const shown = this.shownEvent(events);
+    const shown = shownPicture(events);
     return shown?.assets?.length
       ? { assets: shown.assets, ...(shown.at ? { at: shown.at } : {}), ...(shown.morph ? { morph: shown.morph } : {}) }
       : undefined;
@@ -482,9 +324,8 @@ export class ImageChannel {
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
         if (fully) {
-          this.takeBack(target, this.now(), (element) => kept.has(element));
-          this._undrawn.delete(target);
-          this._sent.delete(target);
+          this._sent.takeBack(target, undefined, (element) => kept.has(element));
+          this._sent.forget(target);
           delete this._state.image?.[target];
           this._parts.styleImages.forgetStyleImageShows(target, kept);
         }
@@ -529,7 +370,7 @@ export class ImageChannel {
         if (state) {
           this._state.image ??= {};
           setOwnEntry(this._state.image, target, state);
-          this._sent.delete(target);
+          this._sent.restart(target);
           drawn = this.applyChanges(target, state, true, { elements: this._port.withoutEmptiedLive(target) });
         }
         this._parts.styleImages.redrawStyleImageHolders(target, ownEntry(holders, target) ?? {});
@@ -679,7 +520,7 @@ export class ImageChannel {
     target: string,
     sequence: ImageInstruction[] | null,
     instant: boolean,
-    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true, tracked = false }: PictureWriteOptions = {},
+    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true, sent }: PictureWriteOptions = {},
   ) {
     const targetEls = elements ?? this.pictureElements(target);
     const animateOnly = this.supersede(targetEls, sequence, instant);
@@ -701,21 +542,25 @@ export class ImageChannel {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
     if (writing.length === 0) {
-      if (tracked) {
-        this.noteSent(target, sequence ?? [], time);
-      }
+      sent?.([]);
       return;
     }
-    const exit = exits && !instant && sequence?.some(timed) ? this._parts.timeline.beginExit(writing) : undefined;
+    await this.draw(write, { targetEls, writing, arriving, leaves: leaving.length > 0, later, exits, beat, sent });
+  }
+
+  protected draw(
+    write: PictureWrite,
+    { targetEls, writing, arriving, leaves, later, exits, beat, sent }: PictureDraw,
+  ): Promise<unknown> {
+    const timedExit = exits && !write.instant && write.sequence?.some((e) => this._port.timedPicture(e));
+    const exit = timedExit ? this._parts.timeline.beginExit(writing) : undefined;
     this._parts.composer.flush();
     this.present(arriving, later);
     const plays = this.plays(write, writing, arriving);
-    const requests = this.requests(write, writing, later, { exit, leaves: leaving.length > 0, plays });
-    if (tracked) {
-      this.noteSent(target, sequence ?? [], time, requests);
-    }
+    const requests = this.requests(write, writing, later, { exit, leaves, plays });
+    sent?.(requests);
     this.noteForBeat(write, targetEls, writing, plays);
-    await Promise.all(requests.map((request) => this.send(request, exit, beat)));
+    return Promise.all(requests.map((request) => this.send(request, exit, beat)));
   }
 
   protected supersede(targetEls: Element[], sequence: ImageInstruction[] | null, instant: boolean): boolean {
@@ -912,8 +757,7 @@ export class ImageChannel {
   }
 
   async clear(target: string) {
-    this._undrawn.delete(target);
-    this._sent.delete(target);
+    this._sent.forget(target);
     this.saveState(target, null);
     this._parts.styleImages.forgetStyleImageShows(target);
     if (!this.simulating()) {
@@ -967,13 +811,8 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
-    const drawn = this.withUndrawn(target, sequence, ownEntry(this._state.image, target) ?? [], time, (el) => pinnedViews.has(el));
-    const tracked = !instant && !this.simulating();
-    if (tracked) {
-      this.openSent(target);
-    } else {
-      this._sent.delete(target);
-    }
+    const drawn = this._sent.withUndrawn(target, sequence, time, (el) => pinnedViews.has(el));
+    const sent = this.track(target, drawn, instant, time);
     this.saveState(target, sequence);
     const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
     if (replaces) {
@@ -981,34 +820,48 @@ export class ImageChannel {
     } else {
       this._parts.styleImages.followStyleImageShows(target, sequence);
     }
-    if (this._state.pictureCleared) {
-      const indexed = target.includes("#");
-      const numbered = indexed ? this._port.picturePlace(target) : undefined;
-      const places = new Set(
-        !replaces
-          ? this._parts.catalog.markedPaths(target)
-          : indexed
-            ? [numbered]
-            : [...this._parts.catalog.contentPlaces(target, "all").values()].flat(),
-      );
-      const cleared = this._state.pictureCleared.filter((path) => !places.has(path.split("|")[0]));
-      this._state.pictureCleared =
-        replaces && indexed && numbered === undefined ? this._parts.clears.refilled(cleared, target) : cleared;
-      if (this._state.pictureCleared.length === 0) {
-        delete this._state.pictureCleared;
-      }
-    }
+    this.refill(target, replaces);
     if (!this.simulating()) {
       const exits = onScreen && !pictureShown(ownEntry(this._state.image, target));
       if (replaces || !styled) {
-        await this.applyChanges(target, drawn, instant, { time, view, exits, tracked });
+        await this.applyChanges(target, drawn, instant, { time, view, exits, sent });
         return;
       }
       const rest = this.pictureElements(target).filter((el) => !pinnedViews.has(el));
       await Promise.all([
         ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
-        ...(rest.length > 0 ? [this.applyChanges(target, drawn, instant, { time, view, exits, elements: rest, tracked })] : []),
+        ...(rest.length > 0 ? [this.applyChanges(target, drawn, instant, { time, view, exits, elements: rest, sent })] : []),
       ]);
+    }
+  }
+
+  protected track(target: string, sequence: ImageInstruction[], instant: boolean, time: number | undefined): PictureWriteOptions["sent"] {
+    if (instant || this.simulating()) {
+      this._sent.restart(target);
+      return undefined;
+    }
+    this._sent.open(target);
+    return (requests) => this._sent.note(target, sequence, time, requests);
+  }
+
+  protected refill(target: string, replaces: boolean): void {
+    if (!this._state.pictureCleared) {
+      return;
+    }
+    const indexed = target.includes("#");
+    const numbered = indexed ? this._port.picturePlace(target) : undefined;
+    const places = new Set(
+      !replaces
+        ? this._parts.catalog.markedPaths(target)
+        : indexed
+          ? [numbered]
+          : [...this._parts.catalog.contentPlaces(target, "all").values()].flat(),
+    );
+    const cleared = this._state.pictureCleared.filter((path) => !places.has(path.split("|")[0]));
+    this._state.pictureCleared =
+      replaces && indexed && numbered === undefined ? this._parts.clears.refilled(cleared, target) : cleared;
+    if (this._state.pictureCleared.length === 0) {
+      delete this._state.pictureCleared;
     }
   }
 
