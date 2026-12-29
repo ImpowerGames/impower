@@ -59,6 +59,19 @@ const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYW
 
 const isHeldKeyframes = ({ isHeld, type, path }: Level): boolean => isHeld && holdsKeyframes(type, path);
 
+export type DefinitionPlace = Pick<Level, "type" | "name" | "path">;
+
+export const definitionPlacesAt = (
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  { type, name, amends }: { type: string; name: string; amends?: boolean },
+  path: readonly string[],
+): readonly DefinitionPlace[] => {
+  if (path.length === 0) return [{ type, name, path }];
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  return isRecursiveType(view, type) ? [{ type, name, path }] : levelsAt(view, type, name, path, amends === true);
+};
+
 const TYPED_DOTS =/^\s*([.]{1,3})$/;
 
 export const typedOpenMark = (entryBefore: string): string | undefined => TYPED_DOTS.exec(entryBefore)?.[1];
