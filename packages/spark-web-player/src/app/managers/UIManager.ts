@@ -1183,8 +1183,8 @@ export default class UIManager extends Manager {
     const elapsed = time.elapsedTime;
     const seen = this._morphClockSeen;
     this._morphClockSeen = elapsed;
-    const now = this.presentNow();
-    const since = this._morphResumedAt === undefined ? Infinity : (now - this._morphResumedAt) / 1000;
+    const now = this.onTimeline(this.presentNow());
+    const since = now === undefined || this._morphResumedAt === undefined ? Infinity : (now - this._morphResumedAt) / 1000;
     this._morphResumedAt = undefined;
     this._morphClockAt = now;
     if (seen !== undefined && elapsed > seen) {
@@ -1400,8 +1400,8 @@ export default class UIManager extends Manager {
     if (this._heldAt != null) {
       this._lag += now - this._heldAt;
       this._heldAt = undefined;
-      this._morphResumedAt = now;
-      this._morphClockAt = now;
+      this._morphResumedAt = this.onTimeline(now);
+      this._morphClockAt = this._morphResumedAt;
       this._unfired.resume();
     }
     this._hold.resume(now);
@@ -3452,6 +3452,10 @@ export default class UIManager extends Manager {
 
   protected presentNow(): number {
     return this.preciseNow(this.documentNow());
+  }
+
+  protected onTimeline(now: number): number | undefined {
+    return this.app.overlay?.ownerDocument.timeline ? now : undefined;
   }
 
   protected _inFrame = false;
