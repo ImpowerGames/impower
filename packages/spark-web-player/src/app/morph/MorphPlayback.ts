@@ -2199,7 +2199,7 @@ export class MorphLayer {
       (still.departs ??= new Map()).set(index, entry);
       for (const part of entry.parts) if (part.source) this.acquireDeparture(still, index, entry, part, part.source);
     }
-    this.repaintStill(still, first);
+    this.repaintStill(still, first, image.span);
   }
 
   protected turnSource(from: { layer: MorphLayer; image: ImageState }): DepartureSource | undefined {
@@ -2381,9 +2381,9 @@ export class MorphLayer {
       });
   }
 
-  protected repaintStill(still: StillPicture, index: number) {
+  protected repaintStill(still: StillPicture, first: number, span = 1) {
     for (const view of still.canvases ?? []) {
-      if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
+      if (view.still && view.segment.layers.some((layer) => layer >= first && layer < first + span)) this.paintStill(view, view.still, still);
     }
     this.checkDrawn();
   }

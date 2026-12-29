@@ -327,7 +327,7 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     return p;
   };
 
-  test("a turning change prepared ahead shows the frame on screen when it is let go, not the one from when it was prepared (#3119)", async () => {
+  const preparedTurn = async (options: { blend?: string; unpainted?: boolean } = {}) => {
     const recorded = await midChange();
     recorded.playback.advance(FRAME);
     const mounted = vi.spyOn(recorded.playback, "mount");
@@ -346,12 +346,30 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     image.className = "image";
     const target = image.appendChild(p.h.overlay.ownerDocument.createElement("span"));
     target.className = "instance";
+    if (options.blend) target.style.setProperty("background-blend-mode", options.blend);
     p.h.overlay.appendChild(image);
+    if (options.unpainted) {
+      p.playback.advance(FRAME);
+      p.playback.advance(FRAME);
+      (p.layer() as unknown as { images: { canvas: { painted?: string } }[] }).images[0]!.canvas.painted = undefined;
+    }
     const prepared = p.playback.mount(target, content, background, kind, base, undefined, pictures, true);
     await vi.waitFor(() => expect(p.edgesIn(target)).toEqual([12, 20]), { timeout: 20_000 });
     p.playback.advance(FRAME);
-    p.playback.advance(FRAME);
+    if (!options.unpainted) p.playback.advance(FRAME);
     expect({ departing: p.edges(), prepared: p.edgesIn(target) }).toEqual({ departing: [12, 20, 80], prepared: [12, 20] });
+    return { p, target, prepared };
+  };
+
+  test("a turning change prepared ahead shows the frame on screen when it is let go, not the one from when it was prepared (#3119)", async () => {
+    const { p, target, prepared } = await preparedTurn();
+    prepared.release();
+    expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
+  });
+
+  test("a turning change prepared while the departing canvas is cleared shows only the frame on screen when it is let go, on every canvas its blend modes split it into (#3119)", async () => {
+    const { p, target, prepared } = await preparedTurn({ blend: "multiply, normal", unpainted: true });
+    expect(target.querySelector(":scope > span.morph")!.shadowRoot!.querySelectorAll("canvas")).toHaveLength(2);
     prepared.release();
     expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
   });
