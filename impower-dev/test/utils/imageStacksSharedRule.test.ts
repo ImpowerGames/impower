@@ -4,7 +4,6 @@ import { byRasterOrder, rasterLayerOfPath } from "@impower/sparkdown/src/attribu
 import { describe, expect, it } from "vitest";
 import { imageStacks, isStacked } from "../../src/modules/spark-editor/utils/imageStacks";
 import { fileRows } from "../../src/modules/spark-editor/utils/imageVariants";
-import { reportText } from "../../../packages/sparkdown/test/reportText";
 
 const P = "Assets/Images/Portraits";
 

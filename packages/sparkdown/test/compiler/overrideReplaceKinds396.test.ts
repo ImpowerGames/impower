@@ -322,7 +322,7 @@ describe("an unknown type checking mode", () => {
   const modeLines = (text: string): number[] =>
     Object.values(compile(text).diagnostics ?? {})
       .flat()
-      .filter(({ code }) => code === "UnknownTypecheckMode")
+      .filter(({ code }) => code === "unknown-typecheck-mode")
       .map(({ range }) => range.start.line);
   const DEFINED = 'define config.typecheck {\n  mode = "slow"\n}\n';
 
@@ -341,7 +341,7 @@ describe("an unknown type checking mode", () => {
     const files = { [MAIN_URI]: main + SCENE, [OTHER]: other };
     const { program } = programCompiler(files, { seedBuiltinsIntoStory: true }).compile();
     return Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
-      list.filter(({ code }) => code === "UnknownTypecheckMode").map(({ range }) => [uri, range.start.line]),
+      list.filter(({ code }) => code === "unknown-typecheck-mode").map(({ range }) => [uri, range.start.line]),
     );
   };
   const modeBlock = (word: string, mode: string) => `${word} config.typecheck {\n  mode = "${mode}"\n}\n`;

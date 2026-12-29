@@ -26,8 +26,7 @@ async function reportsAfterWriting(element: string, target: string): Promise<str
   await flushMicrotasks(30);
   return h.messages
     .filter((m: any) => m?.method === "game/runtimeError")
-    .map((m: any) => String(m.params?.message ?? ""))
-    .filter((message) => message === undeclaredTargetMessage(target));
+    .map((m: any) => String(m.params?.message ?? ""));
 }
 
 describe("a write to a target no layout element is named after (#2552)", () => {

@@ -313,7 +313,7 @@ export function placeTypeDiagnostics(
 }
 
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
-  (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === modeDiagnostics.UnknownTypecheckMode.code ? [range] : []));
+  (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === modeDiagnostics["unknown-typecheck-mode"].code ? [range] : []));
 
 const publish = (program: SparkProgram, uri: string, diagnostic: SparkDiagnostic): void => void ((program.diagnostics ??= {})[uri] ??= []).push(diagnostic);
 

@@ -10,8 +10,6 @@ export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
 export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
-export const UNCLOSED_SCENE_CODE = "unclosed-scene";
-export const UNCLOSED_BRANCH_CODE = "unclosed-branch";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";
 

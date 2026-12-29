@@ -43,7 +43,7 @@ const reportedModes = (text: string) => {
   } as never);
   const compiled = compiler.compile({ textDocument: { uri } } as never).program;
   return (compiled.diagnostics?.[uri] ?? [])
-    .filter((d) => d.code === "UnknownTypecheckMode")
+    .filter((d) => d.code === "unknown-typecheck-mode")
     .map((d) => (reportText(d)));
 };
 
@@ -103,7 +103,7 @@ describe("completion of a front matter typecheck value (I-663)", () => {
       expect(reportedModes(script(`typecheck: ${label}`))).toEqual([]);
     }
     expect(reportedModes(script("typecheck: bogus"))).toEqual([
-      coded("UnknownTypecheckMode", { mode: "\"bogus\"", modes: labels.map((label) => `"${label}"`).join(", ") }),
+      coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: labels.map((label) => `"${label}"`).join(", ") }),
     ]);
   });
 

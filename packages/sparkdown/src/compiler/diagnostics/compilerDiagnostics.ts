@@ -97,8 +97,6 @@ export function buildDiagnostic(
 
 const FILE_START: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
-export const ASSET_COLLISION_CODES: readonly string[] = Object.keys(assetDiagnostics);
-
 export function assetCollisionReport({ type, name, files }: AssetCollision, reportedOn?: string): { report: Reported; relatedInformation: RelatedPlace[] } {
   const paths = files.map(({ path }) => path);
   return {
