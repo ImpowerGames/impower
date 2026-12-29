@@ -47,6 +47,7 @@ import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getSlotListHover } from "./slotListHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
+import { getSelectorCombinatorHover } from "./selectorCombinatorHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getStartAfterHover } from "./startAfterHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
@@ -591,6 +592,10 @@ export const getHover = async (
     const selectorAttributeHover = getSelectorAttributeHover(document, tree, position);
     if (selectorAttributeHover) {
       return selectorAttributeHover;
+    }
+    const selectorCombinatorHover = getSelectorCombinatorHover(document, tree, position);
+    if (selectorCombinatorHover) {
+      return selectorCombinatorHover;
     }
     const synthFieldHover = getSynthFieldHover(document, tree, position, program, config);
     if (synthFieldHover) {
