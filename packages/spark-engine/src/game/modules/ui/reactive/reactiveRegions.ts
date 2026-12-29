@@ -109,6 +109,7 @@ export interface CastEntryView {
   written: Map<string, string>;
   marks: string;
   entry?: CastEntry;
+  readonly timed: Set<string>;
   leaving?: CastEntry;
 }
 

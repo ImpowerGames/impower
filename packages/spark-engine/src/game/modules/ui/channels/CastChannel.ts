@@ -273,6 +273,13 @@ export class CastChannel {
       }
     }
     view.entry = entry;
+    for (const write of writes.filter(({ kind }) => kind === "image")) {
+      if (this.hidesInTime(write)) {
+        view.timed.add(write.target);
+      } else {
+        view.timed.delete(write.target);
+      }
+    }
     this.mark(view, entry, cast);
     this.sync(view, entry, writes, instant, time, rewrite);
     if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
@@ -289,9 +296,9 @@ export class CastChannel {
     return pictureHide(events, (e) => this._port.timedPicture(e));
   }
 
-  protected stillLeaving({ group }: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
+  protected stillLeaving({ group, timed }: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
     const cut = [...hidden].some((target) => target === entry.speaker || ownEntry(entry.image, target));
-    return !cut && this._parts.timeline.exitsWithin(collectNodes(group));
+    return !cut && timed.size > 0 && this._parts.timeline.exitsWithin(collectNodes(group));
   }
 
   protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {
@@ -323,7 +330,7 @@ export class CastChannel {
     const scope = makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
     const template = this._parts.recorder.templateOf(mount.node, entry, mount.key);
     const group = template ? this._parts.reconciler.mountChildren(mount.element, [template], scope, null) : [];
-    return { group, scope, written: new Map(), marks: "" };
+    return { group, scope, timed: new Set(), written: new Map(), marks: "" };
   }
 
   protected mark(view: CastEntryView, entry: CastEntry, cast: CastState | undefined): void {

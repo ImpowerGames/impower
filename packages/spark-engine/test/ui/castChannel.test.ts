@@ -344,13 +344,18 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     }
   });
 
-  test("stays until its exit ends when its words kept it for a line and a later line drops it", () => {
-    for (const exiting of [true, false]) {
+  test("stays until its exit ends when its words kept it for a line and a later line drops it, and goes at once when the hide had no time", () => {
+    for (const [image, exiting, stays] of [
+      [hides(), true, true],
+      [hides(), false, false],
+      [hides({}), true, false],
+    ] as const) {
       const mia = cardOf(0, "mia", { text: { dialogue: says("Goodbye.") } });
       const t = castOf([mia]);
       const mount = t.mount();
-      mia.image = { portrait: hides() };
-      t.queue({ image: hides(), exits: true });
+      mia.image = { portrait: hides({}) };
+      t.queue({ image, exits: true });
+      t.record({ portrait: image });
       t.now.exiting = true;
       t.channel.show(false);
       t.took();
@@ -359,8 +364,8 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       t.queue({ kind: "text", target: "dialogue", text: null, dropped: mia });
       t.now.exiting = exiting;
       t.channel.show(false);
-      expect([...mount.views.keys()].sort()).toEqual(exiting ? [0, 1] : [1]);
-      expect(t.took("text")).toEqual(exiting ? [["text", true, "dialogue2", null, false, undefined, 0]] : []);
+      expect([...mount.views.keys()].sort()).toEqual(stays ? [0, 1] : [1]);
+      expect(t.took("text")).toEqual(stays ? [["text", true, "dialogue2", null, false, undefined, 0]] : []);
       t.endExits();
       expect([...mount.views.keys()]).toEqual([1]);
     }
@@ -385,6 +390,8 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       const mia = cardOf(0, "mia");
       const t = castOf([mia]);
       const mount = t.mount();
+      t.queue({ image: hides(), exits: true });
+      t.channel.show(false);
       t.record({ portrait: hides({}) });
       if (drop) {
         t.channel[drop]();
