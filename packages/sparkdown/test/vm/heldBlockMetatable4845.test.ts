@@ -8,7 +8,7 @@ type Vm = ReturnType<typeof vmOf>["vm"];
 const STORY = script(
   "define weapon { power = 1, marks { a = 5, b = 6, deep { x = 1, y = 2 } } }",
   "define weapon.axe { }",
-  "define bag { item = weapon.axe }",
+  "define bag { store item = weapon.axe }",
   "define bag.one { item = weapon.axe }",
   "override bag.one { item { marks { a = 7 } } }",
   "scene start",
