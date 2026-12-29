@@ -8,8 +8,9 @@ import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
-import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
+import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
+import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
 
 const norm = (p) => {
@@ -95,6 +96,7 @@ const unreadIn = (scan, dir) => `${n(scan.unreadable.length, "directory or link"
 const MAX_EXEC_BUFFER = 64 * 1024 * 1024;
 const GIT_CONCURRENCY = 8;
 const GH_CONCURRENCY = 4;
+const FETCH_TIMEOUT_MS = 120_000;
 
 function createLimiter(limit) {
   let active = 0;
@@ -290,6 +292,7 @@ export const liveDeps = {
   runningApply,
   driverHome: () => driverHome(),
   tmpdir: () => systemTemp(),
+  reviewerSlotRoot: () => machineSlotRoot,
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
   lstat: (p) => fs.lstatSync(p),
   realpath: (p) => fs.realpathSync.native(p),
@@ -1159,6 +1162,11 @@ export function strayDirs(entries, root, listDirs) {
   return strays;
 }
 
+function typeFolders(entries, root, listDirs) {
+  const registered = entries.map((e) => path.resolve(e.path));
+  return listDirs(root).map((name) => path.join(root, name)).filter((p) => !registered.some((r) => samePath(r, p)) && registered.some((r) => isUnder(r, p)));
+}
+
 const PROBE_SUFFIX = ".removing";
 
 const parseLog = (log) => {
@@ -1518,7 +1526,7 @@ async function removeOne(target, ctx, deps, entries, record) {
   }
 
   const what = live ? "worktree" : "directory";
-  const why = `${what} ${rel} removed by name${entry?.branch ? `; its branch ${entry.branch} stays` : ""}`;
+  const why = `${what} ${rel} removed by name${entry?.branch ? `; its branch ${entry.branch} is judged once it is gone` : ""}`;
   logged("removing", why);
   let unlinked = 0;
   try {
@@ -1538,7 +1546,70 @@ async function removeOne(target, ctx, deps, entries, record) {
     notes.unshift("not a registered worktree");
   }
   removeEmptyParent(abs, typeFolder(entry ?? known ?? { path: abs }, ctx), ctx, deps, notes);
-  return finish("removed", [...notes, entry?.branch ? `its branch ${entry.branch} stays` : ""].filter(Boolean).join("; "), scan.bytes);
+  return finish("removed", [...(live ? [`${what} removed by name`] : []), ...notes].join("; "), scan.bytes);
+}
+
+function pullRequestsOf(branch, ctx, deps) {
+  const repo = githubRepo(ctx, deps);
+  if (!repo) return { numbers: [], err: "origin is not a GitHub repository" };
+  const query = `repos/{owner}/{repo}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | "\\(.number) \\(.head.ref)"'], ctx.mainRoot, 60_000);
+  if (r.status !== 0) return { numbers: [], err: r.err || r.out || "no output" };
+  return { numbers: r.out.split(/\r?\n/).map((line) => /^(\d+) (.+)$/.exec(line.trim())).filter((m) => m?.[2] === branch).map((m) => Number(m[1])) };
+}
+
+const recordNames = (dir, checkout, deps) => {
+  try {
+    return samePath(JSON.parse(deps.readFile(path.join(dir, CHECKOUT_OWNER_FILE))).checkout, checkout);
+  } catch {
+    return false;
+  }
+};
+
+async function cleanLeftoversOf(entry, ctx, deps, record) {
+  const log = deps.log;
+  const abs = path.resolve(entry.path);
+  const rel = path.relative(path.dirname(ctx.mainRoot), abs);
+  const { branch } = entry;
+  const stays = [];
+  let failed = 0;
+  const collect = (result, label) => {
+    failed += result.failed;
+    for (const r of result.rows) if (r.decision !== "removed") stays.push(label(r));
+  };
+  const keep = (label, target, why) => {
+    log(`${"kept".padEnd(DECISION_WIDTH)}  ${label}  ${why}`);
+    record({ decision: "kept", ...target, why });
+    stays.push(label);
+  };
+  if (branch) {
+    const fetched = tryExec(deps, "git", ["fetch", "origin", "main"], ctx.mainRoot, FETCH_TIMEOUT_MS);
+    if (fetched.status !== 0) log(`origin/main could not be fetched (${fetched.err || fetched.out || "no output"}); the branch is judged by what the last fetch left`);
+  }
+  ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
+  const { entries, reason } = registeredWorktrees(ctx, deps);
+  if (branch) {
+    const holder = entries.find((e) => e.branch === branch);
+    const tip = tryExec(deps, "git", ["rev-parse", "--verify", "-q", `refs/heads/${branch}`], ctx.mainRoot);
+    const unread = tip.status === 0 || tip.status === 1 ? null : `its tip could not be read (${tip.err || tip.out || "no output"})`;
+    const why = reason ?? (holder ? `the worktree ${path.resolve(holder.path)} holds it` : unread);
+    if (why) keep(`its branch ${branch}`, { branch }, why);
+    else if (tip.status === 0) collect(settleBranches([{ branch, tip: tip.out, ...classifyBranch(branch, tip.out, ctx, deps) }], ctx, deps, true, record), (r) => `its branch ${r.branch}`);
+  }
+  const others = entries.map((e) => ({ entry: e, decision: "kept" }));
+  collect(await cleanDriverDirs(ctx, deps, true, record, [...others, { entry, decision: "removed" }], abs), (r) => `its driver directory ${r.name}`);
+  const jobRoot = jobRootOf(ctx.mainRoot);
+  if (branch && deps.listDirs(jobRoot).some((name) => /^pr-\d+$/.test(name))) {
+    const { numbers, err } = pullRequestsOf(branch, ctx, deps);
+    if (err) keep("its review job directory, if it has one", { path: jobRoot }, `which pull request has the head ${branch} could not be read (${err})`);
+    else collect(await cleanJobsAsync(ctx, deps, true, record, new Set(numbers.map((number) => `pr-${number}`))), (r) => `its review job directory ${r.name}`);
+  }
+  const summary = stays.length ? `${rel} is removed; still there, for the reasons above: ${stays.join(", ")}.` : `${rel} is removed; no branch, driver directory or review job directory of it stays.`;
+  log("");
+  log(summary);
+  record({ summary });
+  return failed ? 1 : 0;
 }
 
 const RUNS_SCRIPT = /clean-worktrees\.mjs"?\s.*--remove\b/;
@@ -1682,13 +1753,13 @@ export function recordedCheckout(dir, deps) {
   }
 }
 
-export async function cleanDriverDirs(ctx, deps, apply, record, rows) {
+export async function cleanDriverDirs(ctx, deps, apply, record, rows, only = null) {
   const home = deps.driverHome?.();
   if (!home) return { failed: 0, rows: [] };
-  const names = deps.listDirs(home);
-  if (!names.length) return { failed: 0, rows: [] };
   const env = { IMPOWER_DRIVER_HOME: home };
   const hashes = (p) => checkoutSpellings(p).map((s) => path.basename(checkoutDir(s, env)));
+  const names = deps.listDirs(home).filter((name) => !only || hashes(only).includes(name) || recordNames(path.join(home, name), only, deps));
+  if (!names.length) return { failed: 0, rows: [] };
   const worktrees = rows.filter((r) => !r.stray);
   const goes = (r) => (apply ? r.decision === "removed" : r.decision === "remove");
   const owner = new Map();
@@ -2080,9 +2151,9 @@ export function cleanJobs(ctx, deps, apply, record) {
   return settleJobs(root, names, verdicts, ctx, deps, apply, record);
 }
 
-async function cleanJobsAsync(ctx, deps, apply, record) {
+async function cleanJobsAsync(ctx, deps, apply, record, only = null) {
   const root = jobRootOf(ctx.mainRoot);
-  const names = deps.listDirs(root);
+  const names = deps.listDirs(root).filter((name) => !only || only.has(name));
   if (!names.length) return { failed: 0, rows: [] };
   deps.log("");
   deps.log(`review job directories under ${root}:`);
@@ -2467,9 +2538,18 @@ export function classifyRootFile(file, deps, ctx) {
   return { remove: true, reason: `a file under the worktrees root, where only worktrees live, last written ${hours(age)} ago` };
 }
 
-export function cleanRootFiles(ctx, deps, apply, record) {
-  const names = deps.listFiles?.(ctx.root) ?? [];
-  if (!names.length) return { failed: 0, rows: [] };
+export function cleanRootFiles(ctx, deps, apply, record, entries) {
+  const files = [ctx.root, ...typeFolders(entries, ctx.root, deps.listDirs)].flatMap((folder) => {
+    const names = deps.listFiles?.(folder) ?? [];
+    if (!names.length) return [];
+    const atRoot = folder === ctx.root;
+    const nesting = nestingIn(folder, ctx, deps, apply);
+    if (!atRoot && nesting.around) return [];
+    const itself = itselfReason(folder, ctx, deps, apply, nesting);
+    const blocked = itself && `${atRoot ? "the worktrees root" : folder} cannot be cleaned: ${itself}`;
+    return names.map((name) => ({ file: path.join(folder, name), blocked }));
+  });
+  if (!files.length) return { failed: 0, rows: [] };
   const log = deps.log;
   log("");
   log(`files under ${ctx.root}:`);
@@ -2477,10 +2557,9 @@ export function cleanRootFiles(ctx, deps, apply, record) {
   let failed = 0;
   let removable = 0;
   let bytes = 0;
-  const itself = itselfReason(ctx.root, ctx, deps, apply);
-  for (const name of names) {
-    const file = path.join(ctx.root, name);
-    const verdict = unless(classifyRootFile(file, deps, ctx), () => itself && `the worktrees root cannot be cleaned: ${itself}`);
+  for (const { file, blocked } of files) {
+    const name = path.relative(ctx.root, file);
+    const verdict = unless(classifyRootFile(file, deps, ctx), () => blocked);
     let size = null;
     try { size = deps.lstat(file).size; } catch { size = null; }
     let decision = verdict.remove ? "remove" : "keep";
@@ -2496,6 +2575,9 @@ export function cleanRootFiles(ctx, deps, apply, record) {
         try {
           deps.removeFile(file);
           decision = "removed";
+          const notes = [];
+          removeEmptyParent(file, ctx.root, ctx, deps, notes);
+          why = [why, ...notes].join("; ");
         } catch (err) {
           failed++;
           decision = "failed";
@@ -2507,7 +2589,7 @@ export function cleanRootFiles(ctx, deps, apply, record) {
     rows.push({ name, decision, why, size });
     log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
   }
-  log(`${n(names.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${names.length - removable} kept.`);
+  log(`${n(files.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${files.length - removable} kept.`);
   return { failed, rows };
 }
 
@@ -2882,11 +2964,14 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
 
   if (remove) {
     ctx.processes = deps.processes();
-    return removeOne(remove, ctx, deps, entries, record);
+    const named = entries.find((e) => samePath(e.path, remove));
+    const status = await removeOne(remove, ctx, deps, entries, record);
+    return status === 0 && named ? cleanLeftoversOf(named, ctx, deps, record) : status;
   }
 
   log("fetching origin with --prune ...");
   gitOrDie(deps, ["fetch", "--prune", "origin"], mainRoot);
+  const listedAtStart = entries;
   if (apply) {
     const dropped = pruneDeadRecords(entries, ctx, deps);
     if (dropped.pruned.length) {
@@ -2995,7 +3080,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
   const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
-  const rootFiles = cleanRootFiles(ctx, deps, apply, record);
+  const rootFiles = cleanRootFiles(ctx, deps, apply, record, listedAtStart);
   ctx.worktreeInventory = worktreeInventory(ctx, deps);
   const going = apply ? [] : [...leaving, ...removable.map((r) => r.entry)];
   ctx.nestingInventory = without(ctx.worktreeInventory, going);
@@ -3005,7 +3090,8 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
-  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;
+  const launchers = deps.reviewerSlotRoot ? await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, apply, record, formatBytes) : { failed: 0 };
+  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {

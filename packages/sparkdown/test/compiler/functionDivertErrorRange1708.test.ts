@@ -64,7 +64,7 @@ describe("divert to a function (#1708)", () => {
     const ds = compileDiagnostics(
       "function f(x)\n  return x\nend\n\nscene start\n  {f()}\nend\n",
     );
-    const d = ds.find((x) => x.message.includes("requires 1 argument"));
+    const d = ds.find((x) => x.message.includes("Function call to `f` requires 1 argument"));
     expect(d, JSON.stringify(ds)).toBeDefined();
     expect(d!.range.start.line).toBe(5);
   });

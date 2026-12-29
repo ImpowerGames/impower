@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -127,6 +127,7 @@ import {
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { componentSlotCompletion, fillCompletion, holdsFill } from "./componentSlotHelp";
 import {
   getSlotListCompletions,
   holdsLayouts,
@@ -1417,12 +1418,18 @@ const addSparkleBodyCompletions = (
   editedName: string,
   namesBesideCursor: readonly string[],
   owner: string | undefined,
+  offersFill: boolean,
 ) => {
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
+  } else if (type === "component") {
+    completions.set("slot", componentSlotCompletion());
+  }
+  if (offersFill) {
+    completions.set("fill", fillCompletion());
   }
   const content = contentElementCompletion();
   completions.set(content.label, content);
@@ -2342,6 +2349,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }
@@ -3539,6 +3551,7 @@ const completionsAt = (
         braceDefine.name,
         edited ? elementNamesBesideCursor(edited.node, documentCursorOffset, read) : [],
         templatedOwnerOf(braceBlock, read),
+        holdsFill(tree, documentCursorOffset, braceBlock, program, read),
       );
       return buildCompletions();
     }
@@ -3621,7 +3634,8 @@ const completionsAt = (
         config,
         braceDefine,
         blockPath,
-        lineText.slice(position.character),
+        lineText,
+        position,
         fieldStart?.form !== "table",
       );
       if (settingCursor) {

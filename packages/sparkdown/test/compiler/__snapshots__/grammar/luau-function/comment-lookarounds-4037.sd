@@ -1,0 +1,77 @@
+function conditions(a, b, f, t)
+  if a and -- why
+    b then
+    b = 1
+  elseif not --[[c]]
+a then
+    b = 2
+  elseif 1 + --[[ c
+    d ]] -- e
+    -- f
+    2 == 3 then
+    b = 3
+  end
+  if f
+    { 1 } then
+    b = 4
+  elseif f -- c
+    "x" then
+    b = 5
+  end
+  if a and -- c
+    if b then true else false then
+    b = 6
+  end
+  if (t)--[[c]]["k"] == 7 then
+    b = (t) --[[c]] .k--[=[d]=]["k"]
+  end
+  if a :: -- c
+    any then
+    b = 7
+  end
+  return b
+end
+
+function arms(c)
+local s = "--"; local x = if (c)then
+1
+else 2
+local y = if (--[[ note ]] c)then -- (c)then
+1
+else 2
+  if c then
+    x = if y then 1 else 2 -- and then
+  else
+    x = 3 -- (and)then
+  end
+  return x
+end
+
+function attributes()
+  @native local --[[c]] function k(x: number)
+    return x
+  end
+  @[native] local--[==[c]==]function m()
+  end
+  return k(1)
+end
+
+function paths(t)
+  return t --[=========[c]=========] . k --[[d]] --[==========[e]==========] ["k"]
+end
+
+define filteredimage.a1 {
+  image = filteredimage --[[note]] . missing
+}
+
+define filteredimage.a2 {
+  image = filteredimage --[=========[note]=========] . missing
+}
+
+store t = { k = { k = 7 } }
+store kept = (t)--[[c]]["k"].k
+
+scene start
+  Kept {(t) --[[c]] ["k"].k}.
+  & kept = 1 + (t)--[[c]].k--[[d]]["k"]
+end

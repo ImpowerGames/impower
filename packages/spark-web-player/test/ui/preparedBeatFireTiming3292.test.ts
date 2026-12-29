@@ -113,6 +113,39 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(during.playState).toBe("running");
   });
 
+  test.each([
+    ["a frame that comes after it", 1050, 1000, 1000],
+    ["a frame drawn before it", 1050, 1080, 1080],
+  ])("the batch's animations start at the time the words were told, in %s (I-4732)", (_, now, told, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const during = animated();
+    during.timeline = { currentTime: 1000 } as never;
+    during.startTime = 1000;
+    void hold.add(during);
+    during.timeline = { currentTime: now } as never;
+    hold.open(told);
+    expect(during.playState).toBe("running");
+    expect(during.startTime).toBe(starts);
+  });
+
+  test("a game pause that comes after the told time leaves out the time before the pause when the game resumes (I-4732)", () => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const during = animated();
+    during.timeline = { currentTime: 1000 } as never;
+    during.startTime = 1000;
+    void hold.add(during);
+    during.startTime = null;
+    during.timeline = { currentTime: 1050 } as never;
+    hold.pause();
+    hold.open(1000);
+    expect(during.playState).toBe("paused");
+    during.timeline = { currentTime: 1550 } as never;
+    hold.resume();
+    expect(during.startTime).toBe(1500);
+  });
+
   test("releasing the hold while the batch is prepared starts the batch's animations", () => {
     const hold = new AnimationHold();
     hold.gate();

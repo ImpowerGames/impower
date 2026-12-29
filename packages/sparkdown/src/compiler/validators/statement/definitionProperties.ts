@@ -5,6 +5,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import type { SourceSpan } from "../../lower/define/structSource";
 import { amendKeywordNode, amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { defineHeader, defineWrittenKindNode, isConfigDefineKind, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { hasFixedFields } from "../../syntax/fixedFields";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
@@ -18,20 +19,16 @@ import { isRemovedUiSetting } from "../script/configUiScaling";
 import { amendHeaderProblem } from "../syntax/amendHeaderForm";
 import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
-  hasFixedFields,
   isRecursiveType,
   ITEM,
   knownDefinitionProperties,
   type KnownProperty,
-  knownProperty,
   type PropertyOwner,
 } from "../tables/definitionProperties";
-import { heldKinds, isDescribed, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
+import { declaredAt, heldKinds, isDescribed, type KeyedField, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
 import { fallsOnWhole, hasOwnValue, inheritedFrom } from "../tables/ownValues";
 
 const NIL_CHANGES_NOTHING_CODE = "nil-changes-nothing";
-
-type KeyedField = Exclude<ConfigField, { kind: "item" }>;
 
 interface CheckedDefinition {
   read: ProjectReadView;
@@ -115,8 +112,9 @@ function checkLevel(
   }
 }
 
-function declaredBefore({ known, type, amends, isHeld }: Level, key: string): KnownProperty | undefined {
-  const property = knownProperty(known, type, key);
+function declaredBefore(level: Level, key: string): KnownProperty | undefined {
+  const { amends, isHeld } = level;
+  const property = declaredAt(level, key);
   const isDeclaredHere = !isHeld && property?.ownedHere && (!amends || property.amended);
   return isDeclaredHere ? undefined : property;
 }
@@ -128,7 +126,7 @@ function checkField(
   tables: readonly string[],
   isBesideItems: boolean,
 ): void {
-  const isKnown = levels.some((level) => namesKey(level, field.key));
+  const isKnown = levels.some((level) => namesKey(level, field));
   if (field.declared) {
     const property = levels.flatMap((level) => declaredBefore(level, field.key) ?? [])[0];
     if (!property) return;
@@ -153,9 +151,9 @@ function checkNil(
 ): void {
   const path = [...levels[0]!.path, key];
   if (declared || value.kind !== "scalar" || value.reported || !isNil(value.expr)) return;
-  if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM) || levels.some(({ isHeld, known }) => isHeld && known.described)) return;
+  if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM) || levels.some(({ isHeld, known, fixed }) => isHeld && (known.described || fixed))) return;
   if (overrides && (hasOwnValue(read, type, name, path) || fallsOnWhole(read, type, name, path))) return;
-  const property = knownProperty(levels[0]!.known, type, key);
+  const property = declaredAt(levels[0]!, key);
   const written = path.map(luauKeyText).join(".");
   const definition = ownerText({ type, name });
   const source = inheritedFrom(read, type, name, path, property && (property.owner.name ?? KIND_DEFAULTS));
@@ -216,9 +214,11 @@ function unknownProperty(
   const modifiers = modifiersFrom === undefined ? "" : text(modifiersFrom, keySpan.from);
   const suggestion = suggestedIn(read, levels, key);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
-  const close = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const isPosition = written.startsWith("(");
+  const near = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const close = isPosition ? near.map((name) => `(${name})`) : near;
   const placed = suggestion?.blocks ? [nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key))] : close;
-  const [match, ...others] = close.map(keyInBrackets ? quoteLuauString : luauKeyText);
+  const [match, ...others] = isPosition ? close : close.map(keyInBrackets ? quoteLuauString : luauKeyText);
   const data: UnknownPropertyData = {
     ...(match === undefined ? {} : closeMatchDataOf(key, match, others)),
     unknownProperty: {

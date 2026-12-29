@@ -152,6 +152,16 @@ describe.each([
     }
   });
 
+  test("is no warning at a setting of a morph that a property holds", async () => {
+    const grow = lines("define morph.grow {", '  method = "match"', '  spread = "1px"', "  keyframes {", '    (from) { screen { state = "off" } }', '    (to) { screen { state = "on" } }', "  }", "  timing { duration = 1 }", "}");
+    const heroes = grow + lines("define hero {", "  p = morph.grow", "}", "define hero.ann {", "}");
+    for (const line of ["method = nil", "spread = nil", "timing { duration = nil }"]) {
+      for (const change of ["override hero", "override hero.ann", "define hero.bob"]) {
+        expect([line, change, await reports(head + heroes + lines(`${change} {`, `  p { ${line} }`, "}") + inScene("Hi."))]).toEqual([line, change, []]);
+      }
+    }
+  });
+
   test("in one definition at a key that only the written type names", async () => {
     const atlas = lines("define atlas {", "  map: { [string]: number } = {}", "}");
     const own = lines("define atlas.town {", "  map = { a = 1 }", "}");
