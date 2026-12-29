@@ -30,3 +30,8 @@ scene start
   & n = 1
   Done.
 end
+
+function dotted(): Mod.
+  Foo
+  print(1)
+end

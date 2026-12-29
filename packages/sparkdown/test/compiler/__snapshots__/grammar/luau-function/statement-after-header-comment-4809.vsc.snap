@@ -1,4 +1,4 @@
-text.source.sparkdown [0..470]
+text.source.sparkdown [0..516]
  ├─ meta.function.luau [0..24]
  │   ├─ keyword.control.luau [0..8]: "function"
  │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
@@ -367,4 +367,37 @@ text.source.sparkdown [0..470]
  │   └─ markup.raw.punctuation.sd [464..465]: "."
  ├─ Newline [465..466]: "\n"
  ├─ keyword.control.end.luau [466..469]: "end"
- └─ Newline [469..470]: "\n"
+ ├─ Newline [469..470]: "\n"
+ ├─ Newline [470..471]: "\n"
+ ├─ meta.function.luau [471..494]
+ │   ├─ keyword.control.luau [471..479]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [479..480]: " "
+ │   ├─ entity.name.function.luau [480..486]: "dotted"
+ │   ├─ meta.parameter.luau [486..488]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [486..487]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [487..488]: ")"
+ │   ├─ keyword.operator.type.luau [488..489]: ":"
+ │   ├─ punctuation.whitespace.optional.sd [489..490]: " "
+ │   └─ meta.embedded.block.luau [490..494]
+ │       ├─ entity.name.type.luau [490..493]: "Mod"
+ │       └─ meta.template.expression.accessor.sd [493..494]: "."
+ ├─ Newline [494..495]: "\n"
+ ├─ meta.function.luau [495..500]
+ │   └─ meta.embedded.block.luau [495..500]
+ │       ├─ punctuation.whitespace.extra.sd [495..497]: "  "
+ │       └─ entity.name.type.luau [497..500]: "Foo"
+ ├─ Newline [500..501]: "\n"
+ ├─ meta.function.luau [501..511]
+ │   └─ meta.function.body.luau [501..511]
+ │       └─ meta.embedded.block.luau [501..511]
+ │           ├─ punctuation.whitespace.extra.sd [501..503]: "  "
+ │           ├─ support.function.luau [503..508]: "print"
+ │           └─ meta.parameter.luau [508..511]
+ │               ├─ punctuation.definition.template-expression.begin.sd [508..509]: "("
+ │               ├─ constant.numeric.decimal.luau [509..510]: "1"
+ │               └─ punctuation.definition.template-expression.end.sd [510..511]: ")"
+ ├─ Newline [511..512]: "\n"
+ ├─ meta.function.luau [512..515]
+ │   └─ meta.embedded.block.luau [512..515]
+ │       └─ keyword.control.end.luau [512..515]: "end"
+ └─ Newline [515..516]: "\n"

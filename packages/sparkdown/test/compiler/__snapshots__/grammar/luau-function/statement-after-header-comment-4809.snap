@@ -1,4 +1,4 @@
-sparkdown [0..470]
+sparkdown [0..516]
  ├─ LuauFunctionDefinition [0..60]
  │   ├─ LuauFunctionDefinition_begin [0..9]
  │   │   ├─ LuauFunctionDefinition_begin_c1 0
@@ -1093,4 +1093,107 @@ sparkdown [0..470]
  │   └─ SceneBlock_end [466..469]
  │       └─ SceneBlock_end_c1 [466..469]
  │           └─ LuauEndKeyword [466..469]: "end"
- └─ Newline [469..470]: "\n"
+ ├─ Newline [469..470]: "\n"
+ ├─ Newline [470..471]: "\n"
+ ├─ LuauFunctionDefinition [471..515]
+ │   ├─ LuauFunctionDefinition_begin [471..480]
+ │   │   ├─ LuauFunctionDefinition_begin_c1 471
+ │   │   │   └─ OptionalWhitespace 471
+ │   │   ├─ LuauFunctionDefinition_begin_c2 471
+ │   │   ├─ LuauFunctionDefinition_begin_c3 471
+ │   │   ├─ LuauFunctionDefinition_begin_c5 [471..479]
+ │   │   │   └─ LuauFunctionKeyword [471..479]: "function"
+ │   │   └─ LuauFunctionDefinition_begin_c6 [479..480]
+ │   │       └─ OptionalWhitespace [479..480]: " "
+ │   ├─ LuauFunctionDefinition_content [480..512]
+ │   │   ├─ LuauFunctionDeclarationName [480..486]
+ │   │   │   ├─ LuauFunctionDeclarationName_c1 [480..486]
+ │   │   │   │   └─ LuauFunctionName [480..486]: "dotted"
+ │   │   │   └─ LuauFunctionDeclarationName_c2 486
+ │   │   ├─ LuauFunctionParameters [486..488]
+ │   │   │   ├─ LuauFunctionParameters_begin [486..487]
+ │   │   │   │   └─ LuauFunctionParameters_begin_c1 [486..487]
+ │   │   │   │       └─ PunctuationParenOpen [486..487]: "("
+ │   │   │   └─ LuauFunctionParameters_end [487..488]
+ │   │   │       └─ LuauFunctionParameters_end_c1 [487..488]
+ │   │   │           └─ PunctuationParenClose [487..488]: ")"
+ │   │   ├─ LuauFunctionReturnType [488..501]
+ │   │   │   ├─ LuauFunctionReturnType_begin [488..490]
+ │   │   │   │   ├─ LuauFunctionReturnType_begin_c1 [488..489]
+ │   │   │   │   │   └─ LuauTypeOperator [488..489]: ":"
+ │   │   │   │   └─ LuauFunctionReturnType_begin_c2 [489..490]
+ │   │   │   │       └─ OptionalWhitespace [489..490]: " "
+ │   │   │   ├─ LuauFunctionReturnType_content [490..501]
+ │   │   │   │   └─ LuauTypeLiteral [490..501]
+ │   │   │   │       ├─ LuauTypeLiteral_begin 490
+ │   │   │   │       ├─ LuauTypeLiteral_content [490..501]
+ │   │   │   │       │   └─ LuauNamedTypeReference [490..501]
+ │   │   │   │       │       ├─ LuauNamedTypeReference_begin [490..493]
+ │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [490..493]
+ │   │   │   │       │       │   │   └─ LuauTypeName [490..493]
+ │   │   │   │       │       │   │       ├─ LuauTypeName_c1 490
+ │   │   │   │       │       │   │       ├─ LuauTypeName_c2 490
+ │   │   │   │       │       │   │       ├─ LuauTypeName_c3 [490..493]: "Mod"
+ │   │   │   │       │       │   │       ├─ LuauTypeName_c4 493
+ │   │   │   │       │       │   │       ├─ LuauTypeName_c5 493
+ │   │   │   │       │       │   │       └─ LuauTypeName_c6 493
+ │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 493
+ │   │   │   │       │       │   └─ LuauNamedTypeReference_begin_c3 493
+ │   │   │   │       │       ├─ LuauNamedTypeReference_content [493..501]
+ │   │   │   │       │       │   ├─ LuauNamedTypeQualification [493..500]
+ │   │   │   │       │       │   │   ├─ LuauNamedTypeQualification_begin [493..494]
+ │   │   │   │       │       │   │   │   └─ LuauNamedTypeQualification_begin_c1 [493..494]
+ │   │   │   │       │       │   │   │       └─ LuauAccessorOperator [493..494]: "."
+ │   │   │   │       │       │   │   ├─ LuauNamedTypeQualification_content [494..497]
+ │   │   │   │       │       │   │   │   ├─ Newline [494..495]: "\n"
+ │   │   │   │       │       │   │   │   └─ ExtraWhitespace [495..497]: "  "
+ │   │   │   │       │       │   │   └─ LuauNamedTypeQualification_end [497..500]
+ │   │   │   │       │       │   │       ├─ LuauNamedTypeQualification_end_c1 [497..500]
+ │   │   │   │       │       │   │       │   └─ LuauQualifiedTypeFinalName [497..500]
+ │   │   │   │       │       │   │       │       ├─ LuauQualifiedTypeFinalName_c1 [497..500]: "Foo"
+ │   │   │   │       │       │   │       │       ├─ LuauQualifiedTypeFinalName_c2 500
+ │   │   │   │       │       │   │       │       └─ LuauQualifiedTypeFinalName_c3 500
+ │   │   │   │       │       │   │       ├─ LuauNamedTypeQualification_end_c2 500
+ │   │   │   │       │       │   │       └─ LuauNamedTypeQualification_end_c3 500
+ │   │   │   │       │       │   └─ Newline [500..501]: "\n"
+ │   │   │   │       │       └─ LuauNamedTypeReference_end 501
+ │   │   │   │       └─ LuauTypeLiteral_end 501
+ │   │   │   └─ LuauFunctionReturnType_end 501
+ │   │   └─ LuauFunctionBody [501..512]
+ │   │       ├─ LuauFunctionBody_begin 501
+ │   │       ├─ LuauFunctionBody_content [501..512]
+ │   │       │   ├─ ExtraWhitespace [501..503]: "  "
+ │   │       │   ├─ LuauAccessPath [503..511]
+ │   │       │   │   ├─ LuauAccessPath_begin 503
+ │   │       │   │   ├─ LuauAccessPath_content [503..511]
+ │   │       │   │   │   └─ LuauAccessPart [503..511]
+ │   │       │   │   │       └─ LuauFunctionCall [503..511]
+ │   │       │   │   │           ├─ LuauFunctionCall_begin [503..508]
+ │   │       │   │   │           │   ├─ LuauFunctionCall_begin_c1 [503..508]
+ │   │       │   │   │           │   │   └─ LuauStdLibFunctions [503..508]: "print"
+ │   │       │   │   │           │   └─ LuauFunctionCall_begin_c2 508
+ │   │       │   │   │           ├─ LuauFunctionCall_content [508..511]
+ │   │       │   │   │           │   └─ LuauFunctionCallParameters [508..511]
+ │   │       │   │   │           │       ├─ LuauFunctionCallParameters_begin [508..509]
+ │   │       │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [508..509]
+ │   │       │   │   │           │       │       └─ PunctuationParenOpen [508..509]: "("
+ │   │       │   │   │           │       ├─ LuauFunctionCallParameters_content [509..510]
+ │   │       │   │   │           │       │   └─ LuauNumericDecimal [509..510]
+ │   │       │   │   │           │       │       ├─ LuauNumericDecimal_c1 [509..510]: "1"
+ │   │       │   │   │           │       │       └─ LuauNumericDecimal_c2 510
+ │   │       │   │   │           │       └─ LuauFunctionCallParameters_end [510..511]
+ │   │       │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [510..511]
+ │   │       │   │   │           │               └─ PunctuationParenClose [510..511]: ")"
+ │   │       │   │   │           └─ LuauFunctionCall_end 511
+ │   │       │   │   └─ LuauAccessPath_end 511
+ │   │       │   │       └─ LuauAccessPath_end_c1 511
+ │   │       │   └─ Newline [511..512]: "\n"
+ │   │       └─ LuauFunctionBody_end 512
+ │   └─ LuauFunctionDefinition_end [512..515]
+ │       ├─ LuauFunctionDefinition_end_c1 512
+ │       │   └─ OptionalWhitespace 512
+ │       ├─ LuauFunctionDefinition_end_c2 [512..515]
+ │       │   └─ LuauEndKeyword [512..515]: "end"
+ │       ├─ LuauFunctionDefinition_end_c3 515
+ │       └─ LuauFunctionDefinition_end_c5 515
+ └─ Newline [515..516]: "\n"

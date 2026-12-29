@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
-import { testCompiler } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { officialSyntaxErrors } from "./officialSyntax";
@@ -107,44 +106,50 @@ describe("a type or a value goes on over such a comment", () => {
   });
 });
 
-describe("a statement that is read as part of a function's header is reported", () => {
-  const DROPPED = "function f(a): Mod.\n  Foo\n  pr(2)\n  pr(3)\nend";
-  const headerReports = (code: string) => {
-    const text = script([code]);
-    const compiler = testCompiler();
-    compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-    const { program } = compiler.compile({ textDocument: { uri: URI } });
-    const lines = text.split("\n");
-    return Object.values(program.diagnostics ?? {})
-      .flat()
-      .filter((d) => d.code === "statement-in-function-header")
-      .map((d) => lines[d.range.start.line]!.slice(d.range.start.character));
-  };
+const DOTTED: [code: string, logged: string][] = [
+  ["function f(a): Mod.\n  Foo\n  pr(2)\nend", "2;"],
+  ["function f(a): Mod.\n  Foo pr(2)\n  pr(3)\nend", "2;3;"],
+  ["function f(a): Mod.\n  Foo\n  --[[c]] pr(2)\nend", "2;"],
+  ["function f(a): Mod. --[[c]] Foo --[[c\n]]pr(2)\nend", "2;"],
+  ["function f(a): Mod.\n  --[[c]] Foo<number>\n  pr(2)\nend", "2;"],
+  ["function f(a): Mod.\n  Foo\n  <number>\n  pr(2)\nend", "2;"],
+  ["function f(a): Mod.\n  Foo\n  --[[c]] | nil\n  pr(2)\nend", "2;"],
+  ["function f(a)\n  local x: Mod.\n  Foo\n  --[[c]] pr(2)\nend", "2;"],
+  ["function f(a)\n  local x = m :: Mod.\n  number + 1 pr(x)\nend", "6;"],
+];
 
-  test.each([
-    ["a function", DROPPED],
-    ["a function value", `function f(a)\n  local g = ${DROPPED.replace(" f(", "(")}\n  g(1)\nend`],
-    ["a function in a function", `function f(a)\n  local ${DROPPED.replace(" f(", " g(")}\n  g(1)\nend`],
-    ["a function in a table", `function f(a)\n  local t = {}\n  ${DROPPED.replace(" f(", " t.g(")}\n  t.g(1)\nend`],
-  ])("in %s", (_, code) => {
-    expect(headerReports(code)).toEqual(["pr(2)"]);
+describe("a type whose name is on the line after its dot ends as one written on one line does", () => {
+  test.for(DOTTED)("`%s`", ([code, logged], context) => {
+    expect(play([code], context)).toEqual(played(line(logged)));
   });
+});
 
-  test("a header that Luau refuses keeps Luau's errors alone", () => {
-    const code = "function f(b: ...number): Mod.\n  Foo\n  pr(2)\n  pr(3)\nend";
-    expect(officialSyntaxErrors(code)).not.toEqual([]);
-    expect(headerReports(code)).toEqual([]);
-  });
-
-  test("a header that is read whole gives none", () => {
-    for (const type of [...NAMED, ...OTHER]) expect(headerReports(`function f(a): ${type}\n  --[[c]] pr(2)\nend`), type).toEqual([]);
-  });
+test("a statement on the first line of a define's method runs", (context) => {
+  const text = `${HEAD}define Box {
+  function hi(a): number
+    --[[c]] pr(2)
+    return 1
+  end
+  function ho(a): Mod.
+    Foo
+    pr(3)
+    return 1
+  end
+}
+scene start
+  & Box:hi(1)
+  & Box:ho(1)
+  Log {log}
+end
+`;
+  const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
+  expect({ errors: errorMessages, output: story.ContinueMaximally() }).toEqual({ errors: [], output: "Log 2;3;\n" });
 });
 
 describe("the editors", () => {
   test("read the same scopes", async () => {
     const functions = [...NAMED, ...OTHER].flatMap((type, i) => COMMENTS.map((comment, j) => `function f${i}_${j}(a): ${type}\n  ${comment}${STATEMENTS[(i + j) % STATEMENTS.length]![0]}\nend`));
-    const others = [...AFTER_A_TYPE.map(([code]) => `function f(a)\n  ${code}\nend`), ...GOING_ON.map(([code]) => code)];
+    const others = [...AFTER_A_TYPE.map(([code]) => `function f(a)\n  ${code}\nend`), ...[...GOING_ON, ...DOTTED].map(([code]) => code)];
     const result = await compareEnginesFull(`${[...functions, ...others].join("\n")}\nscene start\n  Done.\nend\n`);
     expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
   });
@@ -154,6 +159,7 @@ describe("the editors", () => {
     ["function f(): number\n--[[a\n", "]]do", " pr(2) end\nend\n"],
     ["function f(): number\n  --[[a]] ", "| nil", "\n  pr(2)\nend\n"],
     ["function f()\n  n = 1 :: number\n  ", "--[[a]] ", "n = 2\nend\n"],
+    ["function f(): Mod.\n  ", "Foo\n  pr", "(2)\nend\n"],
   ])("read an edited line as a new parse does: %j", (before, typed, after) => {
     const [head, tail] = [`${HEAD}${before}`, `${after}scene start\n  Done.\nend\n`];
     const editor = new Editor(openRegistry(URI, head + tail), URI, head + tail);

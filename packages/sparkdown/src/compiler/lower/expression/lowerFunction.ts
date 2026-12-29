@@ -676,25 +676,35 @@ export function capturedPlaces(
   );
 }
 
+function headerEnd(node: SyntaxNode): number {
+  const content = node.getChild("LuauFunctionDefinition_content");
+  const body = content?.getChild("LuauFunctionBody");
+  if (body) return body.from;
+  let end = node.from;
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name !== "LuauComment" && FUNCTION_BODY_SKIP.has(part.name)) end = part.to;
+  }
+  return end;
+}
+
 export function reportStatementsInHeader(
   func: AstExprFunction,
   node: SyntaxNode,
   source: LuauSource,
   ctx: LowerContext,
 ): void {
-  const content = getFunctionBodyContent(node);
-  if (content?.name !== "LuauFunctionBody_content") return;
+  const end = headerEnd(node);
   const misread = source.errors.some((error) => {
     const at = offsetAt(error.location.begin, ctx);
-    return at >= node.from && at < content.from;
+    return at >= node.from && at < end;
   });
   if (misread) return;
   for (const { location } of func.body.body) {
     const { from, to } = rangeOf(location, ctx);
-    if (from >= content.from) return;
+    if (from >= end) return;
     ctx.diagnostics?.push({
       report: report(functionDiagnostics["statement-in-function-header"]),
-      source: makeSource(from, Math.min(to, content.from), ctx),
+      source: makeSource(from, Math.min(to, end), ctx),
     });
   }
 }
