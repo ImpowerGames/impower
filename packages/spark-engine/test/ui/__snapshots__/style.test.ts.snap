@@ -3393,6 +3393,7 @@ exports[`style > style + variables construction stream 1`] = `
             "color": "black",
             "display": "block",
             "inset": "0",
+            "padding": "inherit",
             "position": "absolute",
             "text_stroke": "1",
             "text_wrap": "wrap",

@@ -1323,6 +1323,7 @@ define style.stroke {
   text_wrap = "wrap"
   position = "absolute"
   inset = 0
+  padding = "inherit"
   text_stroke = 1
   color = "black"
   white_space = "pre-line"

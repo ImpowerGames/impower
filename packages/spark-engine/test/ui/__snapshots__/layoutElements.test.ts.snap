@@ -3820,6 +3820,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "color": "black",
                   "display": "block",
                   "inset": "0",
+                  "padding": "inherit",
                   "position": "absolute",
                   "text_stroke": "1",
                   "text_wrap": "wrap",
