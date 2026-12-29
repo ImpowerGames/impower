@@ -117,10 +117,10 @@ const ALTERNATORS: [head: string, bars: [string, string, string]][] = [
   ["plural count", ["| zero => ", "| one => ", "| other => "]],
 ];
 
-const arm = (bar: string, first: string, ...later: string[]) => [
-  `    ${bar}${first}`,
-  ...later.map((line) => (bar.includes("=>") ? "        " : "      ") + line),
-];
+const arm = (bar: string, first: string, ...later: string[]) =>
+  bar.endsWith("=> ") && later.length > 0
+    ? [`    ${bar.trimEnd()}`, ...[first, ...later].map((line) => `        ${line}`)]
+    : [`    ${bar}${first}`, ...later.map((line) => (bar.includes("=>") ? "        " : "      ") + line)];
 
 describe("formatting the lines of an alternator's arm", () => {
   test("leaves an arm with a second option as the guide writes it", () => {
@@ -164,7 +164,8 @@ describe("formatting the lines of an alternator's arm", () => {
       "        GUIDE:",
       "          Welcome.",
       "        Narration.",
-      "    | angry => It thunders.",
+      "    | angry =>",
+      "        It thunders.",
       "        It pours.",
       "    | other => Other.",
       "  end",
@@ -292,7 +293,8 @@ describe("formatting the lines of an alternator's arm", () => {
       "choose",
       "    * Stay",
       "    match who",
-      '        | "a" => * Buy a horse',
+      '        | "a" =>',
+      "                * Buy a horse",
       "                    It neighs.",
       "                * Buy a saddle",
       '        | "b" => * Buy a mule',
