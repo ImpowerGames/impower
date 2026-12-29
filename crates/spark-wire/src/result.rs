@@ -22,7 +22,7 @@
 //! | stop | kind 0 for a beat, then the beat; or kind 3 for ended, then ending (0 none, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag |
 //! | beat | list of parts, list of tags as bytes, list of values |
 //! | part | kind 0 for text, then the text as bytes |
-//! | value | kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
+//! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
 //! | diagnostic | severity (0 error), message as bytes, address as an optional address |
 //! | declaration diagnostic | a diagnostic, then declaration as an address and global as a `u32` |
 //! | condition | site as an address, value as a flag |
@@ -143,6 +143,13 @@ fn write_beat(writer: &mut Writer, beat: &Beat) {
 
 fn write_value(writer: &mut Writer, value: &SurfaceValue) {
     match value {
+        SurfaceValue::Nil => writer.u8(0),
+        SurfaceValue::Bool(false) => writer.u8(1),
+        SurfaceValue::Bool(true) => writer.u8(2),
+        SurfaceValue::Number(number) => {
+            writer.u8(3);
+            writer.f64(*number);
+        }
         SurfaceValue::String(string) => {
             writer.u8(4);
             writer.bytes(string);
@@ -331,6 +338,44 @@ mod tests {
         assert_eq!(
             run(&result),
             [&[0][..], &parts, &tags, &display, &ready_bytes(), &rest].concat()
+        );
+    }
+
+    #[test]
+    fn a_value_of_each_kind_is_its_kind_and_what_the_kind_holds() {
+        let values = vec![
+            SurfaceValue::Nil,
+            SurfaceValue::Bool(false),
+            SurfaceValue::Bool(true),
+            SurfaceValue::Number(1.5),
+            SurfaceValue::Number(-0.0),
+            SurfaceValue::Number(f64::NAN),
+        ];
+        let beat = Beat {
+            parts: Vec::new(),
+            tags: Vec::new(),
+            display: vec![SurfaceValue::List(values)],
+        };
+        let result = RunResult {
+            stop: Stop::Beat { beat },
+            standing: ready(),
+            steps: 0,
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            draws: 0,
+            ambient_reads: 0,
+        };
+
+        let display = [
+            &[1, 0, 0, 0, 5, 6, 0, 0, 0, 0, 1, 2][..],
+            &[3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+            &[3, 0, 0, 0, 0, 0, 0, 0, 0x80],
+            &[3, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f],
+        ]
+        .concat();
+        assert_eq!(
+            run(&result),
+            [&[0][..], &[0; 8], &display, &ready_bytes(), &[0; 24]].concat()
         );
     }
 

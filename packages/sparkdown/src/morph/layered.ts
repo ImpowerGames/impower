@@ -1,4 +1,5 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
+import { fileNameOfUri } from "../attributes/filePath";
 import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
 import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
@@ -162,12 +163,7 @@ export interface LayeredSizeWarning {
 
 const fileLabel = (file: LayeredMorphFile) => {
   if (!file.uri) return file.name;
-  const leaf = file.uri.slice(file.uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf;
-  }
+  return fileNameOfUri(file.uri);
 };
 
 const sizeLabel = (size: LayeredMorphSize) => `${size.width}×${size.height}`;

@@ -20,7 +20,26 @@ PASS  git repo  — C:\...\impower.worktrees\impower\issue-214-fix-455354
 PASS  node_modules  — esbuild and vitest both run
 ```
 
-Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs`, from the main checkout, dry run only), before this task's worktree exists. Routine preflight does not require or authorize broad apply. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup.
+Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs`, from the main checkout, without `--apply`), before this task's worktree exists. No preflight requires or authorizes the broad apply, which is `--apply` without `--remove`. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup.
+
+### Remove finished worktrees
+
+A resolve-issue session ends before its pull request merges, so its worktree waits for a later session. A coordinated writer, whose brief names a coordinator, skips this section: its coordinator cleans up each ticket after the merge.
+
+When the dry run says its fetch of origin failed, remove nothing and report that: its rows come from old refs, which can miss commits pushed since, and `--remove` does not check for them.
+
+Otherwise a stand-alone session, for each worktree row the dry run marks `remove`, one at a time from the main checkout:
+
+1. Read the ignored paths its row names and move out any file worth keeping, such as a local settings file; leave the worktree and report it when you cannot tell.
+2. Remove it by name, which also takes its branch, driver directory and review job directory, each only when nothing still needs it:
+
+   ```bash
+   node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --remove <absolute-worktree>
+   ```
+
+3. Read its rows before the next one. A directory that no longer exists was removed by another session: go on.
+
+Act on worktree rows only. `--remove` does not ask whether a branch has merged, so never name a `keep` row, a directory that is not a worktree, or anything the run lists under other locations. A refusal or failure stays a recovery blocker for that worktree: leave it and never force it. Report in the handoff what was removed and what a guard kept, with its reason.
 
 ---
 
@@ -75,6 +94,6 @@ If postinstall or the standalone installer refuses a copied canonical skills dir
 
 | Symptom | Action |
 | --- | --- |
-| `git worktree remove` reports `Directory not empty` | Use clean-worktrees `--remove <path>` (unmerged too; keeps the branch), which refuses external targets. Never bypass refusal with recursive deletion. |
+| `git worktree remove` reports `Directory not empty` | Use clean-worktrees `--remove <path>` (unmerged too; keeps an unmerged branch), which refuses external targets. Never bypass refusal with recursive deletion. |
 
 ---

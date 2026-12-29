@@ -5,5 +5,5 @@ define morph.blink {
     (from) { eyes { state = "open" } }
     (to) { eyes { state = eyes.closed } }
   }
-  clips { { between { "eyelash-right" }, targets { "a", "b" } } }
+  clips { { between { "eyelash_right" }, targets { "a", "b" } } }
 }

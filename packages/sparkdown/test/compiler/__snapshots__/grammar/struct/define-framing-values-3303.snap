@@ -58,8 +58,10 @@ sparkdown [0..59]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [28..29]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [29..32]
  │   │       │   │   │       │       │       │   └─ UnitValue [29..32]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [29..31]: "60"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [31..32]: "%"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [29..31]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [29..31]: "60"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [31..32]
+ │   │       │   │   │       │       │       │           └─ UnitName [31..32]: "%"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [32..33]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [32..33]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [32..33]: "\""

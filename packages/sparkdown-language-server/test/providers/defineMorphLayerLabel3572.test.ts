@@ -42,16 +42,16 @@ describe("layer labels complete in define-form morph layers (I-3572)", () => {
     expect(before.endsWith("(eyelash-left) { ")).toBe(true);
   });
 
-  test("a partly typed hyphenated label is replaced by the parenthesised form", () => {
-    expect(acceptLabel("eye|", "eyelash-left").text).toBe(layers("(eyelash-left) {  }"));
+  test("a partly typed reserved word label is replaced by the parenthesised form", () => {
+    expect(acceptLabel("en|", "end").text).toBe(layers("(end) {  }"));
   });
 
   test("an already typed opening parenthesis is kept once", () => {
-    expect(acceptLabel("(eye|", "eyelash-left").text).toBe(layers("(eyelash-left) {  }"));
+    expect(acceptLabel("(en|", "end").text).toBe(layers("(end) {  }"));
   });
 
   test("an already typed pair of parentheses is kept once", () => {
-    expect(acceptLabel("(eye|)", "eyelash-left").text).toBe(layers("(eyelash-left) {  }"));
+    expect(acceptLabel("(en|)", "end").text).toBe(layers("(end) {  }"));
   });
 
   test("a Luau reserved word label is inserted in parentheses", () => {

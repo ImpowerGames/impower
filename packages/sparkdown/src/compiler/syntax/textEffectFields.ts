@@ -1,3 +1,5 @@
+export const TEXT_EFFECT_FIELDS: ReadonlySet<string> = new Set(["keyframes", "timing"]);
+
 export const TEXT_EFFECT_KEYFRAME_FIELDS: ReadonlySet<string> = new Set([
   "translate",
   "rotate",

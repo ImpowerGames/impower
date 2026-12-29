@@ -6,13 +6,12 @@ import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessa
 import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import { writesOnReached } from "../utils/lineClock";
-import { arrivesInTurn, removesInTurn } from "../utils/togetherMotions";
+import { arrivesInTurn, dropsPage } from "../utils/togetherMotions";
 import type { AnsweredStarts, BeatWait, Composition } from "./Composition";
 
 export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
-  turnsWords(): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
   inside(element: Element, roots: WeakSet<Element>): boolean;
@@ -26,6 +25,8 @@ interface HeldText {
 
 const writeOf = (message: IMessage): WriteTextParams | undefined =>
   WriteTextMessage.type.isRequest(message as RequestMessage) ? (message as RequestMessage<string, WriteTextParams>).params : undefined;
+
+const startsNow = (write: WriteTextParams | undefined): boolean => write?.instant === false && write.time !== undefined;
 
 export class WordWaits {
   protected _texts = new WeakMap<IMessage, HeldText>();
@@ -78,6 +79,10 @@ export class WordWaits {
     };
   }
 
+  entersLater(elements: readonly Element[], staged: WeakSet<Element> | undefined): boolean {
+    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
+  }
+
   textOf(write: IMessage): WaitingText | undefined {
     return this._texts.get(write)?.text;
   }
@@ -104,10 +109,10 @@ export class WordWaits {
     const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
     const texts = held.filter((message) => !later.includes(message));
     if (c.beat !== beat) {
-      beat.entersAfterLeave ||= c.messages.some((message) => writeOf(message)?.instant === false);
+      beat.entersAfterLeave ||= c.messages.some((message) => startsNow(writeOf(message)));
       return texts.length > 0 ? this.request(beat, texts, { line: beat.time + this._port.settledStoryLag() - beat.lag, entry: true }) : undefined;
     }
-    beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
+    beat.turns &&= beat.motions.some(dropsPage);
     if (texts.some((text) => this.waitsForPage(text))) {
       return this.request(beat, texts);
     }
@@ -154,8 +159,7 @@ export class WordWaits {
   }
 
   protected enters(write: IMessage, { staged }: BeatWait): boolean {
-    const { elements } = this._texts.get(write)!;
-    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
+    return this.entersLater(this._texts.get(write)!.elements, staged);
   }
 
   protected waitsForPage(write: IMessage): boolean {
