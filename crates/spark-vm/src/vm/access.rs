@@ -361,7 +361,7 @@ impl Story {
         Err(Raised::IndexChain.into())
     }
 
-    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next. The table of globals gives the library function of the key's name, which stands behind a script's globals as Luau's library stands behind its own.
+    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next. The table of globals gives the library function of the key's name, which stands behind a script's globals as Luau's library stands behind its own, until a script sets the table's metatable.
     fn index_handler(&mut self, base: Value, key: Value) -> Result<Indexed, Fault> {
         match base {
             Value::Table(table) => {
@@ -413,9 +413,9 @@ impl Story {
         held.map_or(Value::Nil, |held| held.get(key))
     }
 
-    /// The library function that the table of globals gives under `key`, where `table` is that table and the library holds a function of the key's name.
+    /// The library function that the table of globals gives under `key`, where `table` is that table, the library stands behind it and holds a function of the key's name.
     fn library_global(&self, table: TableId, key: Value) -> Option<Value> {
-        if !self.globals.is_table(table) {
+        if !self.globals.is_table(table) || !self.globals.gives_library() {
             return None;
         }
         let Value::String(name) = key else {
@@ -542,7 +542,7 @@ impl Story {
         }
     }
 
-    /// Gives `table` the metatable `metatable`, or none.
+    /// Gives `table` the metatable `metatable`, or none. The table of globals gives no library function of its own from then on: Luau's reaches its library through the metatable it begins with, which the script's takes the place of.
     pub(crate) fn set_metatable(
         &mut self,
         table: TableId,
@@ -551,6 +551,9 @@ impl Story {
         match self.heap.table_mut(table) {
             Ok(mut held) => {
                 held.set_metatable(metatable);
+                if self.globals.is_table(table) {
+                    self.globals.note_metatable();
+                }
                 Ok(())
             }
             Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
@@ -913,6 +916,145 @@ mod tests {
         assert_eq!(written("kept"), gives(&[number(10.0)]));
         assert_eq!(written("helper"), gives(&[number(10.0)]));
         assert_eq!(with_asking_globals(&cleared), gives(&[text("asked kept")]));
+        assert_eq!(read("_G.pcall"), gives(&[text("asked pcall")]));
+    }
+
+    /// What `main` returns for `code` once `before` has run, beside the function `helper` and with the global `kept` holding 1.
+    fn after(before: &[Code], code: &[Code]) -> Returned {
+        beside_helper(&[
+            Statement::new(&[Code::Int(1), Code::set("kept")]),
+            Statement::new(before),
+            Statement::new(code),
+        ])
+    }
+
+    #[test]
+    fn the_table_of_globals_gives_the_library_s_functions_until_a_script_sets_its_metatable() {
+        let kind = |name: &str| [Code::get(name), Code::call_std("type", 1), Code::Return];
+        let given = |metatable: Code| {
+            let set = Code::call_std("setmetatable", 2);
+            [Code::get("_G"), metatable, set, Code::Pop]
+        };
+        let untouched = [Code::Nil, Code::Pop];
+        let frozen = [Code::get("_G"), Code::call_std("freeze", 1), Code::Pop];
+        let empty = given(Code::MakeTable { pairs: 0 });
+        let none = given(Code::Nil);
+        let none_and_frozen = [none.as_slice(), frozen.as_slice()].concat();
+        let kept = [Code::get("_G.kept"), Code::Return];
+        let (function, nil) = (gives(&[text("function")]), gives(&[text("nil")]));
+
+        assert_eq!(after(&untouched, &kind("_G.pcall")), function);
+        assert_eq!(after(&frozen, &kind("_G.pcall")), function);
+        assert_eq!(after(&empty, &kind("_G.pcall")), nil);
+        assert_eq!(after(&empty, &kind("pcall")), function);
+        assert_eq!(after(&empty, &kind("_G.helper")), function);
+        assert_eq!(after(&empty, &kept), gives(&[number(1.0)]));
+        assert_eq!(after(&none, &kind("_G.pcall")), nil);
+        assert_eq!(after(&none, &kind("pcall")), function);
+        assert_eq!(after(&none, &kind("_G.helper")), function);
+        assert_eq!(after(&none_and_frozen, &kind("_G.pcall")), nil);
+    }
+
+    /// What `main` returns for `code` once the table of globals has a metatable whose `__index` is the table `answers` and whose `__newindex` is the table `store`, both locals of `main`. `answers` holds 42 under `answer` and the string `shadow` under `helper` and `kept`, `store` holds nothing, and the global `kept` holds 1.
+    fn with_tables_behind_globals(code: &[Code]) -> Returned {
+        let shadow = |name: &str| [Code::str(name), Code::str("shadow")];
+        let answers = [
+            [Code::str("answer"), Code::Int(42)].as_slice(),
+            &shadow("helper"),
+            &shadow("kept"),
+            &[Code::MakeTable { pairs: 3 }, Code::local("answers")],
+        ]
+        .concat();
+        beside_helper(&[
+            Statement::new(&[Code::Int(1), Code::set("kept")]),
+            Statement::new(&[Code::MakeTable { pairs: 0 }, Code::local("store")]),
+            Statement::new(&answers),
+            Statement::new(&[
+                Code::get("_G"),
+                Code::str("__index"),
+                Code::get("answers"),
+                Code::str("__newindex"),
+                Code::get("store"),
+                Code::MakeTable { pairs: 2 },
+                Code::call_std("setmetatable", 2),
+                Code::Pop,
+            ]),
+            Statement::new(code),
+        ])
+    }
+
+    #[test]
+    fn a_global_the_story_does_not_hold_is_read_through_a_table_that_is_the_index_of_its_table() {
+        let read = |name: &str| with_tables_behind_globals(&[Code::get(name), Code::Return]);
+        let kind = [Code::get("helper"), Code::call_std("type", 1), Code::Return];
+
+        assert_eq!(read("answer"), gives(&[number(42.0)]));
+        assert_eq!(read("_G.answer"), gives(&[number(42.0)]));
+        assert_eq!(
+            with_tables_behind_globals(&kind),
+            gives(&[text("function")])
+        );
+        assert_eq!(read("kept"), gives(&[number(1.0)]));
+        assert_eq!(read("nowhere"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read("answer.x"), raises("attempt to index number with 'x'"));
+    }
+
+    #[test]
+    fn a_write_to_a_global_that_holds_nothing_goes_to_a_table_that_is_the_newindex_of_its_table() {
+        let returned = |code: &[&[Code]], values: u32| {
+            let code = [code.concat(), Vec::from([Code::Pack(values), Code::Return])].concat();
+            with_tables_behind_globals(&code)
+        };
+        let nil = || SurfaceValue::Nil;
+        let set = |value: i32, name: &str| [Code::Int(value), Code::set(name)];
+        let placed = |key: Code, value: i32| {
+            let value = Code::Int(value);
+            [Code::get("_G"), key, value, Code::StoreIndex]
+        };
+        let both = |name: &str| [Code::get(name), Code::get(&alloc::format!("store.{name}"))];
+        let raw = |name: &str| {
+            let read = Code::call_std("rawget", 2);
+            [Code::get("_G"), Code::str(name), read]
+        };
+        let at_one = |table: &str| [Code::get(table), Code::Int(1), Code::Index];
+        let kind = Code::call_std("type", 1);
+        let kind = [Code::get("pcall"), kind, Code::get("store.pcall")];
+        let cleared = [Code::Nil, Code::set("kept")];
+
+        assert_eq!(
+            returned(&[&set(5, "fresh"), &both("fresh"), &raw("fresh")], 3),
+            gives(&[nil(), number(5.0), nil()])
+        );
+        assert_eq!(
+            returned(&[&set(6, "kept"), &both("kept")], 2),
+            gives(&[number(6.0), nil()])
+        );
+        assert_eq!(
+            returned(&[&set(7, "answer"), &both("answer")], 2),
+            gives(&[number(42.0), number(7.0)])
+        );
+        assert_eq!(
+            returned(&[&placed(Code::str("placed"), 8), &both("placed")], 2),
+            gives(&[nil(), number(8.0)])
+        );
+        assert_eq!(
+            returned(
+                &[&placed(Code::Int(1), 9), &at_one("_G"), &at_one("store")],
+                2
+            ),
+            gives(&[nil(), number(9.0)])
+        );
+        assert_eq!(
+            returned(&[&placed(Code::str("pcall"), 10), &kind, &raw("pcall")], 3),
+            gives(&[text("function"), number(10.0), nil()])
+        );
+        assert_eq!(
+            returned(
+                &[&cleared, &set(11, "kept"), &both("kept"), &raw("kept")],
+                3
+            ),
+            gives(&[text("shadow"), number(11.0), nil()])
+        );
     }
 
     #[test]

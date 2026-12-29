@@ -27,6 +27,7 @@ pub(crate) struct Globals {
     by_name: BTreeMap<StringId, GlobalSlot>,
     shadowing: u64,
     table: Option<TableId>,
+    metatable_set: bool,
 }
 
 impl Globals {
@@ -151,6 +152,16 @@ impl Globals {
     pub(crate) fn is_guarded(&self, heap: &Heap) -> bool {
         let table = self.table.and_then(|table| heap.table(table));
         table.is_some_and(|table| table.is_frozen() || table.metatable().is_some())
+    }
+
+    /// Notes that a script gave the table of globals a metatable, or took its metatable away.
+    pub(crate) const fn note_metatable(&mut self) {
+        self.metatable_set = true;
+    }
+
+    /// Whether the library stands behind the table of globals, so that the table gives the library function of a name it holds nothing under. Luau's table of globals reaches its library through the metatable it begins with, so the library stands there until a script gives the table a metatable or takes its metatable away, and from then on the table gives only what the script's metatable gives.
+    pub(crate) const fn gives_library(&self) -> bool {
+        !self.metatable_set
     }
 }
 
@@ -303,5 +314,17 @@ mod tests {
 
         assert_eq!(globals.table(&mut heap), table);
         assert!(globals.is_table(table));
+    }
+
+    #[test]
+    fn the_library_stands_behind_the_table_of_globals_until_its_metatable_is_set() {
+        let mut heap = Heap::new();
+        let mut globals = Globals::new(&[], &mut heap);
+        globals.table(&mut heap);
+        assert!(globals.gives_library());
+
+        globals.note_metatable();
+
+        assert!(!globals.gives_library());
     }
 }
