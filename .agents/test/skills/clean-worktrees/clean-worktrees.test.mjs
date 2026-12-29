@@ -11,7 +11,7 @@ import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
 const SCRIPT = path.join(here, "clean-worktrees.mjs");
-const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps, outsideReason, ticketFolder } = await import(pathToFileURL(SCRIPT));
+const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, classifyDirectRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps, outsideReason, ticketFolder } = await import(pathToFileURL(SCRIPT));
 const liveDepsListDirs = liveDeps.listDirs;
 const WIN = process.platform === "win32";
 const skip = (name, reason) => console.log(`SKIP: ${name} (Windows only: ${reason})`);
@@ -3310,6 +3310,34 @@ try {
     }
   });
 
+  await check("job removal unlinks a link whose target is gone and finishes when another removal takes a link first", () => {
+    const dir = path.join(scratch, "dangling-job");
+    const scope = path.join(dir, "round-1", "base-regression", "node_modules", "@impower");
+    const target = path.join(scratch, "dangling-job-target");
+    const link = path.join(scope, "codemirror-vscode-language");
+    const taken = path.join(scope, "taken-first");
+    fs.mkdirSync(scope, { recursive: true });
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, link, "junction");
+    fs.symlinkSync(target, taken, "junction");
+    fs.rmdirSync(target);
+    assert.ok(fs.lstatSync(link).isSymbolicLink() && !fs.existsSync(link), "the fixture's link is not dangling");
+
+    const unlink = fs.unlinkSync;
+    let takenAttempts = 0;
+    try {
+      fs.unlinkSync = (file, ...args) => {
+        if (file === taken && ++takenAttempts === 1) unlink(file, ...args);
+        return unlink(file, ...args);
+      };
+      assert.equal(removeJobDir(dir), 1);
+    } finally {
+      fs.unlinkSync = unlink;
+    }
+    assert.equal(takenAttempts, 1);
+    assert.ok(!fs.existsSync(dir), "job directory with a dangling link remained");
+  });
+
   await check("final job removal retries a transient directory read and rescans a nonempty directory", () => {
     const dir = path.join(scratch, "retry-final-job");
     const nested = path.join(dir, "nested");
@@ -3362,6 +3390,13 @@ try {
     fs.mkdirSync(path.join(deadJob, "probe"), { recursive: true });
     fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid, start: "1" }) + "\n");
     fs.symlinkSync(path.join(outside, "node_modules"), path.join(deadJob, "probe", "node_modules"), "junction");
+    const goneTarget = path.join(scratch, "gone-junction-target");
+    const danglingLink = path.join(deadJob, "round-1", "node_modules", "@impower", "codemirror-vscode-language");
+    fs.mkdirSync(path.dirname(danglingLink), { recursive: true });
+    fs.mkdirSync(goneTarget);
+    fs.symlinkSync(goneTarget, danglingLink, "junction");
+    fs.rmdirSync(goneTarget);
+    assert.ok(fs.lstatSync(danglingLink).isSymbolicLink() && !fs.existsSync(danglingLink), "the fixture's link is not dangling");
     const liveJob = path.join(jobs, "test-live");
     fs.mkdirSync(liveJob, { recursive: true });
     fs.writeFileSync(path.join(liveJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid }) + "\n");
@@ -3374,7 +3409,7 @@ try {
     assert.match(dry.out, /^keep\s+pr-5\s+the state of #5 could not be read/m);
     assert.ok(fs.existsSync(deadJob), "the dry run removed a job directory");
     const applied = cli(mainRoot, "--apply", "--root", mainRoot);
-    assert.match(applied.out, /^removed\s+test-dead\s+.*1 link unlinked first, targets untouched/m);
+    assert.match(applied.out, /^removed\s+test-dead\s+.*2 links unlinked first, targets untouched/m);
     assert.match(applied.out, /^kept\s+test-live/m);
     assert.match(applied.out, /^kept\s+pr-5/m);
     assert.ok(!fs.existsSync(deadJob), "--apply left the removable job directory");
@@ -3790,9 +3825,28 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   make(path.join(suites, "live-owner"), { "run.json": run({ active: true, owner: { pid: LIVE } }) });
   make(path.join(suites, "live-child"), { "run.json": run({ active: false, owner: { pid: 9102 }, attempts: [{ status: "running", child: { pid: LIVE } }] }) });
   make(path.join(suites, "no-run-json"));
+  const ago = (file, ms) => fs.utimesSync(file, new Date(NOW_MS - ms), new Date(NOW_MS - ms));
+  const direct = (name, record, ageMs) => {
+    const dir = make(path.join(tmp, `impower-suite-direct-${name}`), record ? { "run.json": run(record), "output.log": "log" } : {});
+    if (record) ago(path.join(dir, "run.json"), ageMs);
+  };
+  direct("done", { active: false, owner: { pid: LIVE } }, 30 * HOUR);
+  direct("dead", { active: true, owner: { pid: 9104 } }, 30 * HOUR);
+  direct("young", { active: false, owner: { pid: 9105 } }, 2 * HOUR);
+  direct("active", { active: true, owner: { pid: LIVE } }, 30 * HOUR);
+  direct("child", { active: false, owner: { pid: 9106 }, attempts: [{ status: "running", child: { pid: LIVE } }] }, 30 * HOUR);
+  direct("named", { active: false, owner: { pid: 9107 } }, 30 * HOUR);
+  direct("norun");
+  fs.writeFileSync(path.join(tmp, "unrelated-old", "inner.log"), "12345");
+  ago(path.join(tmp, "unrelated-old", "inner.log"), 5 * HOUR);
+  ago(path.join(tmp, "unrelated-old"), 48 * HOUR);
+  fs.writeFileSync(path.join(tmp, "loose.txt"), "123");
+  ago(path.join(tmp, "loose.txt"), 72 * HOUR);
+  fs.writeFileSync(path.join(tmp, ".gitignore"), "*");
+  const retainedTmp = [...["young", "active", "child", "named", "norun"].map((name) => `impower-suite-direct-${name}`), "unrelated-old", "loose.txt", ".gitignore"];
   const lines = [];
   const recorded = [];
-  const processes = [{ pid: 777, name: "node.exe", cmd: `node inspect.mjs "${path.join(tmp, "redgreen-named", "red.log")}"` }];
+  const processes = [{ pid: 777, name: "node.exe", cmd: `node inspect.mjs "${path.join(tmp, "redgreen-named", "red.log")}"` }, { pid: 778, name: "node.exe", cmd: `node read.mjs "${path.join(tmp, "impower-suite-direct-named", "output.log")}"` }];
   const deps = {
     ...liveDeps,
     now: () => new Date(NOW_MS).toISOString(),
@@ -3811,7 +3865,17 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(decisionOf("redgreen-young"), /^keep\s+redgreen-young\s.*written 2\.0 h ago, under the 24\.0 h threshold/);
       assert.match(decisionOf("redgreen-named"), /^keep\s+redgreen-named\s.*its path is on the command line of pid 777 \(node\.exe\)/);
       assert.match(decisionOf("redgreen-running"), /^keep\s+redgreen-running\s.*its owner\.json names pid 4343, which is running/);
-      assert.equal(decisionOf("unrelated-old"), "", "a directory not named redgreen-* was listed");
+      assert.match(decisionOf("impower-suite-direct-done"), /^remove\s+\S+\s+\d+ B\s+a finished test-suite run, last written 30\.0 h ago/);
+      assert.match(decisionOf("impower-suite-direct-dead"), /^remove\s.*coordinator pid 9104 is dead, last written 30\.0 h ago/);
+      assert.match(decisionOf("impower-suite-direct-young"), /^keep\s.*its run\.json was written 2\.0 h ago, under the 24\.0 h threshold/);
+      assert.match(decisionOf("impower-suite-direct-active"), /^keep\s.*its coordinator pid 4343 is running/);
+      assert.match(decisionOf("impower-suite-direct-child"), /^keep\s.*child is still running \(pid 4343\)/);
+      assert.match(decisionOf("impower-suite-direct-named"), /^keep\s.*its path is on the command line of pid 778/);
+      assert.match(decisionOf("impower-suite-direct-norun"), /^keep\s.*its run\.json could not be read/);
+      assert.match(decisionOf("unrelated-old"), /^keep\s+unrelated-old\s+5 B\s+last written 5\.0 h ago; no rule covers it/);
+      assert.match(decisionOf("loose.txt"), /^keep\s+loose\.txt\s+3 B\s+last written 72\.0 h ago; no rule covers it/);
+      assert.ok(!lines.some((l) => l.includes(".gitignore")), "the .gitignore the redirection writes was listed");
+      assert.ok(lines.includes("2 other entries (8 B), all kept."), lines.join("\n"));
       assert.match(decisionOf("finished"), /^remove\s+finished\s.*a finished test-suite run/);
       assert.match(decisionOf("dead-owner"), /^remove\s+dead-owner\s.*coordinator pid 9101 is dead/);
       assert.match(decisionOf("live-owner"), /^keep\s+live-owner\s.*its coordinator pid 4343 is running/);
@@ -3827,11 +3891,11 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       lines.length = 0;
       const result = await cleanScratch(ctx, deps, true, (r) => recorded.push(r));
       assert.equal(result.failed, 0, lines.join("\n"));
-      for (const d of [path.join(tmp, "redgreen-old"), path.join(suites, "finished"), path.join(suites, "dead-owner")]) assert.ok(!fs.existsSync(d), `the removable ${d} is still there`);
-      for (const d of [path.join(tmp, "redgreen-young"), path.join(tmp, "redgreen-named"), path.join(tmp, "redgreen-running"), path.join(tmp, "unrelated-old"), path.join(suites, "live-owner"), path.join(suites, "live-child"), path.join(suites, "no-run-json")]) assert.ok(fs.existsSync(d), `the apply run removed the retained ${d}`);
-      assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "redgreen-old"]);
-      assert.deepEqual(recorded.filter((r) => r.decision === "removing").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "redgreen-old"]);
-      assert.equal(recorded.filter((r) => r.decision === "kept").length, 6);
+      for (const d of [path.join(tmp, "redgreen-old"), path.join(tmp, "impower-suite-direct-done"), path.join(tmp, "impower-suite-direct-dead"), path.join(suites, "finished"), path.join(suites, "dead-owner")]) assert.ok(!fs.existsSync(d), `the removable ${d} is still there`);
+      for (const d of [path.join(tmp, "redgreen-young"), path.join(tmp, "redgreen-named"), path.join(tmp, "redgreen-running"), ...retainedTmp.map((name) => path.join(tmp, name)), path.join(suites, "live-owner"), path.join(suites, "live-child"), path.join(suites, "no-run-json")]) assert.ok(fs.existsSync(d), `the apply run removed the retained ${d}`);
+      assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"]);
+      assert.deepEqual(recorded.filter((r) => r.decision === "removing").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"]);
+      assert.equal(recorded.filter((r) => r.decision === "kept").length, 13);
     });
 
     await check("a scratch removal that throws is a failed row, counted, with the directory's state", async () => {
@@ -3851,6 +3915,9 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(verdict.reason, /the processes on this machine could not be listed/);
       const run = classifyTestRun(path.join(suites, "live-child"), { ...deps, pidAlive: () => false }, { mainRoot, processes: { ok: false, err: "fixture" } });
       assert.equal(run.remove, false);
+      const direct = classifyDirectRun(path.join(tmp, "impower-suite-direct-named"), deps, { mainRoot, processes: { ok: false, err: "fixture" } });
+      assert.equal(direct.remove, false);
+      assert.match(direct.reason, /the processes on this machine could not be listed/);
     });
 
     await check("a reused pid with a different recorded start is treated as dead for redgreen snapshots and test-suite runs", () => {

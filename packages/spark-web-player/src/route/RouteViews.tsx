@@ -199,6 +199,7 @@ const ROUTE_TEXT_CLASS =
 
 const ROUTE_KIND_COLOURS: Record<RouteKind, string> = {
   pinned: "text-accent",
+  played: "text-accent",
   auto: "text-muted",
   forced: "text-warning",
   clipped: "text-warning",

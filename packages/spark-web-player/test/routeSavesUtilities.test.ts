@@ -69,7 +69,7 @@ const values = (): StartingValuesViewState => ({
 const routeState = (extra: Partial<RouteViewState> = {}): RouteViewState => ({
   route: route(),
   open: true,
-  toggles: { pinned: true, auto: false, forced: true, clipped: true },
+  toggles: { pinned: true, played: true, auto: false, forced: true, clipped: true },
   tab: "route",
   values: values(),
   pins: [{ uri: URI, line: 8, offer: 1 }],
