@@ -244,3 +244,44 @@ describe("a prepared batch fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([]);
   });
 });
+
+describe("a pause while a prepared batch waits to fire keeps the time it had left (I-4806)", () => {
+  const paused = async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    const ui = t.ui as unknown as UIManager;
+    const at = (time: number) => {
+      (document.timeline as unknown as { currentTime: number }).currentTime = time;
+      t.frame(time);
+    };
+    const params = { messages: [] };
+    t.ui.applyBatch(params, [], new Map());
+    at(1005);
+    ui.onPause();
+    return { t, ui, at, params };
+  };
+
+  test("it does not fire while the game is paused, by a frame or by its time limit", async () => {
+    const { t, at } = await paused();
+    at(1017);
+    at(1200);
+    vi.advanceTimersByTime(1000);
+    expect(t.fired).toEqual([]);
+  });
+
+  test("it fires after the game goes on, once the time it had left has passed", async () => {
+    const { t, ui, at, params } = await paused();
+    at(1305);
+    ui.onUnpause();
+    at(1310);
+    expect(t.fired).toEqual([]);
+    at(1317);
+    expect(t.fired).toEqual([params]);
+  });
+
+  test("a message that must show at once still fires it", async () => {
+    const { t, params } = await paused();
+    t.ui.flushPendingBatch(true);
+    expect(t.fired).toEqual([params]);
+  });
+});

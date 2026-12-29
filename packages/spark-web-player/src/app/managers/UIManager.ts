@@ -30,6 +30,7 @@ import {
 } from "../../../../spark-dom/src/utils/textEffectStylesheet";
 import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/ui/types/AnimationTiming";
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
+import { presentTime } from "../../../../spark-dom/src/utils/presentTime";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
@@ -126,7 +127,7 @@ import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
-import { WordStarts } from "./WordStarts";
+import { nextFire, WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -840,6 +841,8 @@ export default class UIManager extends Manager {
     displayTime: (time) => this.getDisplayTime(time),
     clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
     waits: (animation) => this._hold.waits(animation),
+    restartsAt: (animation) => this._hold.restartsAt(animation),
+    firesAt: () => this._unfired?.begins(),
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
@@ -1166,16 +1169,26 @@ export default class UIManager extends Manager {
     morphs?.setSession(`play:${++playSessions}`);
     this.endSpeech();
     this._morphClockSeen = undefined;
+    this._morphClockAt = undefined;
+    this._morphResumedAt = undefined;
   }
 
   protected _morphClockSeen?: number;
+
+  protected _morphClockAt?: number;
+
+  protected _morphResumedAt?: number;
 
   override onUpdate(time: Clock) {
     const elapsed = time.elapsedTime;
     const seen = this._morphClockSeen;
     this._morphClockSeen = elapsed;
+    const now = this.presentNow();
+    const since = this._morphResumedAt === undefined ? Infinity : (now - this._morphResumedAt) / 1000;
+    this._morphResumedAt = undefined;
+    this._morphClockAt = now;
     if (seen !== undefined && elapsed > seen) {
-      this.morphs?.advance(elapsed - seen);
+      this.morphs?.advance(Math.min(elapsed - seen, since));
     }
     this.settleMovies();
   }
@@ -1371,21 +1384,28 @@ export default class UIManager extends Manager {
 
   override onPause() {
     if (this._heldAt == null) {
-      this._heldAt = this.documentNow();
+      this._heldAt = this.presentNow();
+      if (this._morphClockAt !== undefined) {
+        this.morphs?.advance((this._heldAt - this._morphClockAt) / 1000);
+      }
     }
-    this._hold.pause();
+    this._hold.pause(this._heldAt);
+    this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
-    this.morphs?.setPaused(true);
     this.pauseMovies();
   }
 
   override onUnpause() {
+    const now = this.presentNow();
     if (this._heldAt != null) {
-      this._lag += this.documentNow() - this._heldAt;
+      this._lag += now - this._heldAt;
+      this._unfired?.resume(now, this._heldAt);
       this._heldAt = undefined;
+      this._morphResumedAt = now;
+      this._morphClockAt = now;
     }
-    this._hold.resume();
-    this.morphs?.setPaused(false);
+    this._hold.resume(now);
+    this.morphs?.setPaused(false, now);
     this._speech?.clips?.retime();
     this.resumeMovies();
     this._wordStarts.resume();
@@ -3418,12 +3438,12 @@ export default class UIManager extends Manager {
   }
 
   protected preciseNow(now: number): number {
-    const view = this.app.overlay?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined;
-    const Timeline = view?.DocumentTimeline;
-    if (!view || typeof Timeline !== "function" || !(view.document.timeline instanceof Timeline)) {
-      return now;
-    }
-    return Math.max(now, view.performance.now());
+    const doc = this.app.overlay?.ownerDocument;
+    return presentTime(now, doc?.timeline, (doc?.defaultView ?? null) as (Window & typeof globalThis) | null);
+  }
+
+  protected presentNow(): number {
+    return this.preciseNow(this.documentNow());
   }
 
   protected _inFrame = false;
@@ -3530,7 +3550,7 @@ export default class UIManager extends Manager {
     }
     const shown = this.getDisplayTime(params.time);
     const painted = this.documentNow();
-    const missed = this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
+    const missed = this._heldAt != null || this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
@@ -3760,10 +3780,14 @@ export default class UIManager extends Manager {
     this._wordStarts.start(params, !this._unfired);
   }
 
-  protected _unfired?: { fire: () => void; drop: () => void };
+  protected _unfired?: { fire: () => void; drop: () => void; begins: () => number; resume: (now: number, heldAt: number) => void };
 
   protected armFire(params: BatchElementsParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const armedAt = this.presentNow();
+    let due = armedAt + PREPARED_FRAME_MS;
+    let begins = nextFire(this.documentNow(), armedAt);
+    let shifted = false;
     const settled = () => {
       if (this._unfired !== unfired) {
         return false;
@@ -3780,11 +3804,18 @@ export default class UIManager extends Manager {
     const fire = () => {
       if (settled()) {
         this._batchMarks.fired(params);
-        this._hold.open();
+        const since = this.documentNow() - begins;
+        this._hold.open(shifted && since >= 0 && since < PREPARED_FRAME_MS ? begins : undefined);
         this.morphs?.open(this._inFrame);
       }
     };
-    const unfired = { fire, drop };
+    const resume = (now: number, heldAt: number) => {
+      begins += now - Math.max(heldAt, armedAt);
+      due = begins - 1;
+      shifted = true;
+      arm();
+    };
+    const unfired = { fire, drop, begins: () => begins, resume };
     this._unfired = unfired;
     const view = this.app.overlay?.ownerDocument.defaultView;
     if (now || !view?.requestAnimationFrame) {
@@ -3792,14 +3823,13 @@ export default class UIManager extends Manager {
       return;
     }
     const fireThenDrain = () => {
-      if (this._unfired === unfired) {
+      if (this._unfired === unfired && this._heldAt == null) {
         fire();
         setTimeout(() => this.drainWaiting(), 0);
       }
     };
-    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
     const frame = (time: number) => {
-      if (this._unfired !== unfired) {
+      if (this._unfired !== unfired || this._heldAt != null) {
         return;
       }
       if (time < due) {
@@ -3808,8 +3838,14 @@ export default class UIManager extends Manager {
       }
       this.inFrame(fireThenDrain);
     };
-    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
-    view.requestAnimationFrame(frame);
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+      view.requestAnimationFrame(frame);
+    };
+    if (this._heldAt == null) {
+      arm();
+    }
   }
 
   protected _batchOps: readonly IMessage[] = [];
@@ -4961,7 +4997,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenceRequests.playing,
+      () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );

@@ -1520,12 +1520,14 @@ export class MorphPlayback {
     for (const waiter of due) waiter.resolve();
   }
 
-  setPaused(paused: boolean) {
+  setPaused(paused: boolean, at?: number) {
     if (this.paused === paused) return;
+    if (paused && at !== undefined && this.frameTime !== undefined) this.advance(at / 1000 - this.frameTime);
     this.paused = paused;
     this.frameTime = undefined;
     if (paused) this.stopFrames();
     else this.schedule();
+    if (this.frame !== undefined && at !== undefined) this.frameTime = at / 1000;
   }
 
   setEnabled(enabled: boolean) {
@@ -1585,7 +1587,7 @@ export class MorphPlayback {
       this.frame = undefined;
       const seconds = now / 1000;
       const last = this.frameTime;
-      this.frameTime = seconds;
+      this.frameTime = Math.max(seconds, last ?? seconds);
       if (!this.clockOwner && !this.paused) this.advance(last === undefined ? 0 : Math.max(0, seconds - last));
       this.schedule();
     });

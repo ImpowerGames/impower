@@ -1,3 +1,4 @@
+import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
 import { assetFiles, flush } from "./playerBoot";
 import { boot as bootPage, click, holdLines, letGo, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
@@ -25,6 +26,7 @@ export interface Fault {
   refuse?: boolean;
   busy?: number;
   pause?: number;
+  pauseAfter?: number;
   late?: number;
   behind?: number;
   stall?: number;
@@ -118,6 +120,10 @@ let latency = 0;
 
 let beat: number | undefined;
 
+let still = false;
+
+const PAUSE_MS = 300;
+
 const BEFORE_SOUND_MS = 150;
 
 const soundSoon = (time: number): number | undefined =>
@@ -163,6 +169,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   overdue = undefined;
   lateStarts = 0;
   framesBehind = 0;
+  still = false;
   assetFiles.length = 0;
   addDrawings(drawings);
   await bootPage(source, css, true, (booting) => {
@@ -184,6 +191,16 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
         if (fault.pause && messages.some(({ method }: any) => method === "ui/start-words")) {
           holdGame(true);
           setTimeout(() => holdGame(false), fault.pause);
+        }
+        if (fault.pauseAfter !== undefined && messages.some(({ method }: any) => method === "ui/start-words")) {
+          setTimeout(() => {
+            still = true;
+            holdGame(true);
+            setTimeout(() => {
+              holdGame(false);
+              still = false;
+            }, PAUSE_MS);
+          }, fault.pauseAfter);
         }
         if (fault.overdue && !overdue && message?.method === "ui/batch" && message.params.time != null) {
           overdue = { due: message.params.time + latency, give: () => to(message) };
@@ -257,6 +274,14 @@ export interface Followed {
   heard: number[];
   start: number;
   framesBehind: number;
+  held: number[];
+}
+
+export interface Pause {
+  at: number;
+  ms: number;
+  busyBefore?: number;
+  busyAfter?: number;
 }
 
 const holdGame = (paused: boolean) => {
@@ -317,7 +342,7 @@ const pressLate = async (ms: number) => {
   await flush(30);
 };
 
-async function follow(selector: string, ms: number, pause?: { at: number; ms: number }): Promise<Followed> {
+async function follow(selector: string, ms: number, pause?: Pause): Promise<Followed> {
   await settle();
   told = [];
   speaker = playerOver(1).player;
@@ -325,26 +350,33 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
   const seen = [{ at: 0, ran: 0, places: places(selector), bends: 0 }];
   await press();
   let paused: "no" | "yes" | "over" = pause ? "no" : "over";
-  let still = { at: start, places: JSON.stringify(seen[0]!.places) };
+  const held: number[] = [];
+  let last = { at: start, places: JSON.stringify(seen[0]!.places) };
   const done = () => {
     const sounds = speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency);
-    return paused === "over" && sounds.length > 0 && performance.now() - Math.max(still.at, ...sounds) > STILL_MS + (pause?.ms ?? 0);
+    return paused === "over" && sounds.length > 0 && performance.now() - Math.max(last.at, ...sounds) > STILL_MS + (pause?.ms ?? 0);
   };
   while (performance.now() - start < ms && !done()) {
     const at = performance.now() - start;
     if (paused === "no" && at >= pause!.at) {
       paused = "yes";
+      spend(pause!.busyBefore ?? 0);
+      held.push(performance.now() - start);
+      last.at = performance.now();
       holdGame(true);
-    } else if (paused === "yes" && at >= pause!.at + pause!.ms) {
+    } else if (paused === "yes" && performance.now() - start - held[0]! >= pause!.ms) {
       paused = "over";
+      spend(pause!.busyAfter ?? 0);
+      held.push(performance.now() - start);
+      last.at = performance.now();
       holdGame(false);
     }
     const drawn = paused === "yes" ? await new Promise(requestAnimationFrame) : await step(16);
     seen.push({ at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft() });
     const now = JSON.stringify(seen.at(-1)!.places);
-    still = now === still.places ? still : { at: performance.now(), places: now };
+    last = now === last.places ? last : { at: performance.now(), places: now };
   }
-  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start, framesBehind };
+  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start, framesBehind, held };
 }
 
 const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);
@@ -397,7 +429,7 @@ async function watch(before: string, ms: number, clicks: readonly number[] = [],
       left.shift();
       await press();
     }
-    const now = await step(Math.max(1, performance.now() - previous));
+    const now = still ? await new Promise<number>(requestAnimationFrame) : await step(Math.max(1, performance.now() - previous));
     previous = now;
     seen.push(see(now - start, before));
   }
@@ -440,6 +472,37 @@ const answersWhileHidden = async (ms: number): Promise<boolean> => {
   }
 };
 
+async function heldMotion(busyBefore: number, busyAfter: number): Promise<{ held: number; frames: number[] }> {
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const el = document.body.appendChild(document.createElement("div"));
+  const animation = new Animation(new KeyframeEffect(el, { opacity: [0, 1] }, { duration: 2000, fill: "both" }));
+  const hold = new AnimationHold();
+  animation.startTime = document.timeline.currentTime;
+  void hold.add(animation);
+  const shown = () => Number(getComputedStyle(el).opacity) * 2000;
+  for (let i = 0; i < 5; i += 1) {
+    await frame();
+  }
+  await new Promise((done) => setTimeout(done, 0));
+  spend(busyBefore);
+  hold.pause();
+  for (let i = 0; i < 6; i += 1) {
+    await frame();
+  }
+  const held = shown();
+  await new Promise((done) => setTimeout(done, 0));
+  spend(busyAfter);
+  hold.resume();
+  const frames: number[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    await frame();
+    frames.push(shown() - held);
+  }
+  hold.release();
+  el.remove();
+  return { held, frames };
+}
+
 const leave = (): void => game.clickedToContinue();
 
 const textIn = (selector: string): string => letters(selector).text;
@@ -458,6 +521,7 @@ const text = (): string => letters(".box .dialogue, .box .action").text;
   giveBack,
   lateStarts: () => lateStarts,
   leave,
+  heldMotion,
   watch,
   text,
   textIn,

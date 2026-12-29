@@ -27,11 +27,15 @@ export interface WordStartsHost {
   displayTime(time: number): number | undefined;
   clockTime(shown: number): number;
   waits(animation: globalThis.Animation): boolean;
+  restartsAt(animation: globalThis.Animation): number | undefined;
+  firesAt(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
 }
+
+export const nextFire = (now: number, precise: number): number => now + FRAME_MS * Math.ceil((precise - now) / FRAME_MS + 1);
 
 type AskRequest = RequestMessage<string, StartWordsParams>;
 
@@ -107,8 +111,8 @@ export class WordStarts {
       return;
     }
     const now = this._host.now();
-    const missed = (this._host.preciseNow(now) - now) / FRAME_MS;
-    const fires = now + FRAME_MS * (fired ? Math.floor(missed) : Math.ceil(missed + 1));
+    const precise = this._host.preciseNow(now);
+    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (this._host.firesAt() ?? nextFire(now, precise));
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
       answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
@@ -198,6 +202,10 @@ export class WordStarts {
 
   protected end(animation: globalThis.Animation, now: number, fires: number): number {
     const waits = this._host.waits(animation);
+    const restarts = this._host.restartsAt(animation);
+    if (restarts !== undefined) {
+      return endAfter(animation, now, restarts, true);
+    }
     return endAfter(animation, now, waits ? fires : now + FRAME_MS, waits);
   }
 }
