@@ -1,9 +1,9 @@
-import { writtenParts } from "../../../sparkdown/src/display/storyParts";
 import { ScreenplayToken } from "../types/ScreenplayToken";
+import { typedParts } from "./typedParts";
 
 const INDENT = "  ";
 
-const written = (t: ScreenplayToken): string => (t.styled ? writtenParts(t.styled) : (t.text ?? ""));
+const written = (t: ScreenplayToken): string => (t.styled ? typedParts(t.styled) : (t.text ?? ""));
 
 const cleanMultiline = (raw: string): string[] => {
   const lines = raw.split("\n");
