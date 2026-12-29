@@ -336,9 +336,11 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       ["mia", hides({}), [1]],
       ["mia", hides(), [0, 1]],
       ["sam", hides({}), [0, 1]],
+      ["portrait", [...hides({}), show("sam@sad")], [1]],
+      ["badge", hides({}), [0, 1]],
     ] as const) {
       const { t, shown } = hiding();
-      t.record({ [target]: image });
+      t.record({ [target]: [...image] });
       t.channel.show(false);
       expect(shown()).toEqual(cards);
     }
@@ -369,6 +371,13 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       t.endExits();
       expect([...mount.views.keys()]).toEqual([1]);
     }
+  });
+
+  test("gives way to a card that a later line shows and hides in time for the same character", () => {
+    const { t, shown } = hiding();
+    t.queue({ id: 2, image: [show("mia@sad"), ...hides()], exits: true, dropped: cardOf(2, "mia") });
+    t.channel.show(false);
+    expect(shown()).toEqual([1, 2]);
   });
 
   test("is drawn for a picture that the same line shows and hides in time", () => {

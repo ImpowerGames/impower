@@ -110,7 +110,7 @@ export class CastChannel {
       return;
     }
     for (const [target, events] of Object.entries(instructions.image ?? {})) {
-      if (this.hides(events) === "plain") {
+      if (events.some((e) => this.hides([e]) === "plain")) {
         this._hiddenAtOnce.add(target);
       }
     }
@@ -211,6 +211,7 @@ export class CastChannel {
     const own = pending.filter((write) => write.key === mount.key && !entries.some(({ id }) => id === write.id));
     const dropped = new Map(own.flatMap(({ id, dropped }) => (dropped ? [[id, dropped] as const] : [])));
     const timed = new Set(own.filter((write) => this.hidesInTime(write)).map(({ id }) => id));
+    const drawn = new Set([...entries, ...[...timed].map((id) => dropped.get(id))].map((entry) => entry?.speaker));
     for (const id of new Set([...mount.views.keys(), ...timed])) {
       if (entries.some((entry) => entry.id === id)) {
         continue;
@@ -221,10 +222,8 @@ export class CastChannel {
         delete running?.leaving;
         continue;
       }
-      if (entries.some(({ speaker }) => speaker === entry.speaker)) {
-        if (running) {
-          this.remove(mount, id, running, true);
-        }
+      if (running && !timed.has(id) && drawn.has(entry.speaker)) {
+        this.remove(mount, id, running, true);
         continue;
       }
       const writes = own.filter((write) => write.id === id);
@@ -296,9 +295,16 @@ export class CastChannel {
     return pictureHide(events, (e) => this._port.timedPicture(e));
   }
 
-  protected stillLeaving({ group, timed }: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
-    const cut = [...hidden].some((target) => target === entry.speaker || ownEntry(entry.image, target));
-    return !cut && timed.size > 0 && this._parts.timeline.exitsWithin(collectNodes(group));
+  protected stillLeaving(view: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
+    const cut = [...view.timed].filter((target) => hidden.has(entry.speaker) || hidden.has(target));
+    if (cut.length === view.timed.size || !this._parts.timeline.exitsWithin(collectNodes(view.group))) {
+      return false;
+    }
+    for (const target of cut) {
+      view.timed.delete(target);
+      this.apply(view, entry, { id: entry.id, kind: "image", target, image: null }, true);
+    }
+    return true;
   }
 
   protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {
