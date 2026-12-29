@@ -365,6 +365,7 @@ await check("a pacing run keeps its VS Code profile in the system temp folder, h
   const project = path.join(scratch, "pacing-project");
   const evidence = path.join(scratch, "report".padEnd(40, "r"), "run-1");
   fs.mkdirSync(project, { recursive: true });
+  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({ type: "commonjs" }));
   fs.writeFileSync(path.join(project, "index.js"), 'require("node:fs").writeFileSync(require("node:path").join(__dirname, "args.json"), JSON.stringify(process.argv)); setTimeout(() => {}, 60_000);');
   const run = await runOnce({ code: process.execPath, timeout: 3000 }, { project, file: "main.sd", line: 1 }, evidence);
   const args = JSON.parse(fs.readFileSync(path.join(project, "args.json"), "utf8"));
