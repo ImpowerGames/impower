@@ -106,8 +106,10 @@ sparkdown [0..193]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [59..60]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [60..63]
  │   │       │   │   │       │       │       │   └─ UnitValue [60..63]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..61]: "8"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [61..63]: "px"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..61]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [60..61]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [61..63]
+ │   │       │   │   │       │       │       │           └─ UnitName [61..63]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [63..64]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [63..64]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [63..64]: "\""
