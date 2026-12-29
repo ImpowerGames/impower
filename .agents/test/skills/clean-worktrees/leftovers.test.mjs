@@ -61,6 +61,7 @@ const cleanup = async (argv, over = {}) => {
     ...liveDeps,
     cwd: () => mainRoot,
     tmpdir: () => temp,
+    reviewerSlotRoot: () => path.join(scratch, "slots"),
     driverHome: () => path.join(scratch, "driver"),
     processes: () => ({ ok: true, list: [] }),
     exec: (cmd, args, ...rest) => answer(cmd, args) ?? liveDeps.exec(cmd, args, ...rest),
