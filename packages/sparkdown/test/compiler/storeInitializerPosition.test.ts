@@ -115,3 +115,22 @@ describe("store initialized from another variable", () => {
     expect(initializerDiagnostics(source)).toHaveLength(0);
   });
 });
+
+describe("a store misplaced in a scene, initialized from a name the scene declares too (I-4026)", () => {
+  const startingValueErrors = (...body: string[]) =>
+    errorsOf({ main: ["store a = 5", "store t = { x = 5 }", "scene start", ...body, "end", ""].join("\n") }).filter((line) => /starting-value-/.test(line));
+
+  test.each([
+    ["a local below it", ["  store b = a", "  local a = 7", "  Got {b} {a}."]],
+    ["a local below it, by its field", ["  store b = t.x", "  local t = { x = 7 }", "  Got {b} {t.x}."]],
+    ["a local of an arm in braces above it", ["  Shown {cycle | local a = 1 a | 2 end}.", "  store b = a", "  Got {b}."]],
+  ])("has no error about its value, past %s", (_name, body) => {
+    expect(startingValueErrors(...body)).toEqual([]);
+  });
+
+  test("is told that a local above it has no value yet", () => {
+    expect(startingValueErrors("  local a = 7", "  store b = a", "  Got {b} {a}.")).toEqual([
+      `main.sd 4:12-4:13 ${coded("starting-value-running", { name: "a", store: "b" })}`,
+    ]);
+  });
+});

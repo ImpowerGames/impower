@@ -29,6 +29,8 @@ import {
   MemoizedMultiAssignment,
   memoAssignmentOf,
   memoMultiOf,
+  placedIdentifier,
+  placedIdentifiers,
   type MemoAssignment,
   type MemoMultiAssignment,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MemoizedAssignment";
@@ -216,12 +218,12 @@ export const standInFor = (
       const assignment =
         part.kind === "multi"
           ? new MultiVariableAssignment(
-              part.names.map((name) => new Identifier(name)),
+              placedIdentifiers(part),
               [],
               part.local,
             )
           : new VariableAssignment({
-              variableIdentifier: new Identifier(part.name),
+              variableIdentifier: placedIdentifier(part.name, part.place),
               isTemporaryNewDeclaration: part.local,
             });
       statement.AddContent(assignment);

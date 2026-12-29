@@ -211,7 +211,7 @@ describe("language at every cursor position: vscode-textmate and the tree reader
   });
 
   for (const luauFile of [false, true]) {
-    describe(luauFile ? ".luau root" : ".sd root", () => {
+    describe(luauFile ? ".sdm root" : ".sd root", () => {
       for (const fixture of FIXTURES) {
         test(fixture.name, async () => {
           const { source, divergences } = await compareLanguages(fixture.source, { luauFile });

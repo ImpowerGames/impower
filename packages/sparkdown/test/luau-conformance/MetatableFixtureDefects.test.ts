@@ -314,9 +314,9 @@ local t = setmetatable({}, { __index = function()
 end })
 local m = t.missing
 local ok, err = pcall(function() error("Error") end)
-assert(string.find(err, "tm.luau:9: Error") ~= nil)
+assert(string.find(err, "tm.sdm:9: Error") ~= nil)
 `,
-      "tm.luau",
+      "tm.sdm",
     );
   });
 });

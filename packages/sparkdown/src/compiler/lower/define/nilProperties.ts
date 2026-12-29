@@ -64,6 +64,7 @@ export function clearedKeys(entries: readonly ObjectExpressionEntry[]): ClearedK
   for (const { key, value } of entries) {
     const name = writtenKeyText(key);
     if (name === null) continue;
+    delete cleared[name];
     if (value instanceof NullExpression) setStructField(cleared, name, true);
     else if (isFields(value)) {
       const inner = clearedKeys(value.entries);
@@ -86,7 +87,7 @@ function ownValue(expr: Expression): OwnValues {
 }
 
 export function ownValuesOf(properties: readonly DefineProperty[], methods: readonly { name: string }[]): OwnValues {
-  if (properties.some(({ key }) => key)) return true;
+  if (properties.some(({ key, numberKey }) => key && numberKey === undefined)) return true;
   const own: OwnValues = {};
   for (const property of properties) setStructField(own, property.name, isEmptyDeclared(property) ? {} : ownValue(property.expr));
   for (const { name } of methods) setStructField(own, name, true);

@@ -10,6 +10,7 @@ import {
   isPinned,
   ordinal,
   pinChange,
+  routeDecisionsOf,
   stopIsPinned,
   unpinChange,
 } from "@impower/spark-web-player/src/route/routeView";
@@ -22,7 +23,7 @@ const NO_MARKS: SetEditorRouteMarksParams = { choices: [], forced: [] };
 
 const choicesOf = (view: HostedRouteView): PreviewRouteDecision[] => {
   const seen = new Set<string>();
-  return (view.route?.decisions ?? []).filter((decision) => {
+  return routeDecisionsOf(view).filter((decision) => {
     if (!decision.options) {
       return false;
     }
@@ -54,7 +55,7 @@ export const routeMarks = (
     line: decision.location.range.start.line,
     icon: decision.kind === "pinned" ? "pinned" : "auto",
     title: choiceTitle(decision),
-    text: choiceSentence(decision, route.target),
+    text: choiceSentence(decision, route.target, view),
     options: (decision.options ?? []).map((option) => ({
       text: option.text,
       taken:

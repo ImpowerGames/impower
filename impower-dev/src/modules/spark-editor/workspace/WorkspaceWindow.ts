@@ -73,8 +73,14 @@ import {
   SetRoutePinsMessage,
   type RoutePin,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
-import type { ChangeRoutePinsParams } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
-import { changedRoutePins } from "@impower/spark-editor-protocol/src/utils/changedRoutePins";
+import type {
+  ChangeRoutePinsParams,
+  ChangeRoutePinsResult,
+} from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
+import {
+  changedRoutePins,
+  type RoutePinsByScript,
+} from "@impower/spark-editor-protocol/src/utils/changedRoutePins";
 import { DidCollapsePreviewPaneMessage } from "@impower/spark-editor-protocol/src/protocols/window/DidCollapsePreviewPaneMessage";
 import { DidExpandPreviewPaneMessage } from "@impower/spark-editor-protocol/src/protocols/window/DidExpandPreviewPaneMessage";
 import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/window/ShowDocumentMessage";
@@ -86,6 +92,7 @@ import {
   failureOf,
   type EditorEditKind,
 } from "./applyEditorEdit";
+import { routePinsOf, withScriptPins } from "./route/routePinsByScript";
 import {
   Color,
   ColorInformation,
@@ -1392,46 +1399,58 @@ export default class WorkspaceWindow {
     }
   }
 
-  getRoutePins(): RoutePin[] {
-    return Object.entries(this.store.debug.routePins ?? {}).flatMap(
-      ([uri, pins]) => pins.map(({ line, offer }) => ({ uri, line, offer })),
-    );
+  getRouteChoices(): { pins: RoutePin[]; played: RoutePin[] } {
+    const { routePins, playedChoices } = this.store.debug;
+    return {
+      pins: routePinsOf(routePins),
+      played: routePinsOf(playedChoices),
+    };
   }
 
-  protected storeRoutePins(
-    routePins: Record<string, { line: number; offer: number }[]>,
+  protected storeRouteChoices(
+    choices: { routePins: RoutePinsByScript; playedChoices: RoutePinsByScript },
     fromPreview: boolean,
   ) {
     this.update({
       ...this.store,
-      debug: { ...this.store.debug, routePins },
+      debug: { ...this.store.debug, ...choices },
     });
-    const pins = this.getRoutePins();
+    const lists = this.getRouteChoices();
     if (fromPreview) {
-      sendProtocolMessage(SetEditorRoutePinsMessage.type.request({ pins }));
+      sendProtocolMessage(SetEditorRoutePinsMessage.type.request(lists));
     }
-    sendProtocolMessage(SetRoutePinsMessage.type.request({ pins }));
+    sendProtocolMessage(SetRoutePinsMessage.type.request(lists));
   }
 
-  changeRoutePins(change: ChangeRoutePinsParams): RoutePin[] {
-    this.storeRoutePins(
-      changedRoutePins(this.store.debug.routePins ?? {}, change),
+  changeRoutePins(change: ChangeRoutePinsParams): ChangeRoutePinsResult {
+    const { routePins, playedChoices } = this.store.debug;
+    this.storeRouteChoices(
+      {
+        routePins: changedRoutePins(routePins ?? {}, change),
+        playedChoices: changedRoutePins(
+          playedChoices ?? {},
+          change.played ?? {},
+        ),
+      },
       true,
     );
-    return this.getRoutePins();
+    return this.getRouteChoices();
   }
 
   protected handleChangedEditorRoutePins = (
     message: ChangedEditorRoutePinsMessage.Notification,
   ) => {
-    const { textDocument, pins } = message.params;
-    const routePins = { ...this.store.debug.routePins };
-    if (pins.length > 0) {
-      routePins[textDocument.uri] = pins;
-    } else {
-      delete routePins[textDocument.uri];
-    }
-    this.storeRoutePins(routePins, false);
+    const { textDocument, pins, played } = message.params;
+    const { routePins, playedChoices } = this.store.debug;
+    this.storeRouteChoices(
+      {
+        routePins: withScriptPins(routePins, textDocument.uri, pins),
+        playedChoices: played
+          ? withScriptPins(playedChoices, textDocument.uri, played)
+          : (playedChoices ?? {}),
+      },
+      false,
+    );
   };
 
   getPaneState(pane: PaneType) {
@@ -1507,6 +1526,7 @@ export default class WorkspaceWindow {
         highlightLines: number[] | undefined;
         startingValueLines: number[];
         routePins: { line: number; offer: number }[] | undefined;
+        playedChoices: { line: number; offer: number }[] | undefined;
       })
     | undefined {
     const projectId = this.store.project.id;
@@ -1528,6 +1548,7 @@ export default class WorkspaceWindow {
             highlightLines: this.store.debug?.highlights?.[uri],
             startingValueLines: placeLinesOf(this.startingValues, uri),
             routePins: this.store.debug?.routePins?.[uri],
+            playedChoices: this.store.debug?.playedChoices?.[uri],
           };
         }
       }

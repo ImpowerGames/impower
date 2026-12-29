@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileTyped } from "../typecheck/compiledTypes";
 
-const SNIPPET_URI = "inmemory:///snip.luau";
+const SNIPPET_URI = "inmemory:///snip.sdm";
 const source = "do ".repeat(595) + "local a = 1" + " end".repeat(595);
 
 function configureCompiler(text: string) {
@@ -22,7 +22,7 @@ function configureCompiler(text: string) {
         uri: SNIPPET_URI,
         type: "script",
         name: "snip",
-        ext: "luau",
+        ext: "sdm",
         text,
         version: 1,
         languageId: "sparkdown",
