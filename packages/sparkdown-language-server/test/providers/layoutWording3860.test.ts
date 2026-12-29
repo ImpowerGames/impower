@@ -115,7 +115,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds an element named"],
+    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
     ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
     ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
@@ -207,7 +207,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
 
   it.each([
     ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that holds an element named"],
+    ["aside", "goes to every open layout that holds a `content` for it or an element named `aside`"],
   ])("hover on `%s` calls it a layout", async (word, prose) => {
     const value = await hoverAt(STORY, word);
     expect(value).toContain(prose);

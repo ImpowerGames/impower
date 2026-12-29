@@ -339,7 +339,7 @@ layout sheet {
 A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
 
 ```
-define style.card {
+define style.poster {
   height = "100%"
   (@screen_size(sm)) { width = "100%" }
   (> text) {
