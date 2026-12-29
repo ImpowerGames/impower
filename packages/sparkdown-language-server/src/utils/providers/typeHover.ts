@@ -1,9 +1,10 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { ERROR_TYPE } from "@impower/sparkdown/src/compiler/typecheck";
 import type { TypeAtResult } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { MarkupContent, MarkupKind, type Hover, type Position } from "vscode-languageserver";
 import { isKindAfterNew } from "./newDefinitions";
-import { ERROR_TYPE, readableType } from "./typeText";
+import { readableType } from "./typeText";
 
 interface Hovered {
   as: "name" | "kind" | "operator";

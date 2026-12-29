@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { withoutErrorTypes } from "../../src/compiler/typecheck/bridge/errorTypeText";
 import type { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/SparkdownAnalysis";
 import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
@@ -55,7 +56,6 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
   fuzz_missing_follow_table_freeze: ASSIGNED_NAME,
   fuzzer_simplify_table_indexer: ASSIGNED_NAME,
   type_remover_heap_use_after_free: ASSIGNED_NAME,
-  fuzzer_missing_type_pack_follow: ASSIGNED_NAME,
   fuzz_avoid_singleton_union: ASSIGNED_NAME,
   fuzzer_avoid_emplacing_blocked_types_you_dont_own: ASSIGNED_NAME,
   fuzzer_attach_polarity_to_ret_free_type: ASSIGNED_NAME,
@@ -80,7 +80,7 @@ function plain(source: string): string[] {
   try {
     return result.diagnostics
       .filter(({ code }) => code !== "UnknownRequire")
-      .map(({ line, column, code, message }) => written(line, column, code, inScriptLines(message)));
+      .map(({ line, column, code, message }) => written(line, column, code, inScriptLines(withoutErrorTypes(message))));
   } finally {
     result.dispose!();
   }
