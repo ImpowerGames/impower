@@ -19,7 +19,7 @@ if (!Range.prototype.getClientRects) {
 }
 
 const SD_URI = "file:///main.sd";
-const LUAU_URI = "file:///module.luau";
+const LUAU_URI = "file:///module.sdm";
 
 const languageExtension = (uri: string) =>
   vscodeLanguage({
@@ -285,7 +285,7 @@ describe("auto-closing pairs in the web editor follow the language at the cursor
   });
 });
 
-describe("a .luau document", () => {
+describe("a .sdm document", () => {
   it("indents after `if a then`", () => {
     const editor = parsedView("if a then|\n", LUAU_URI);
     expect(pressEnter(editor)).toBe("if a then\n  |\n");

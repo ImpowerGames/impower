@@ -127,7 +127,7 @@ const sparkdown = async (lines: string[]) => (await sparkdownCompletions(["scene
 const luau = async (lines: string[]) => (await luauCompletions(["local function f()", ...lines.map((line) => line.replace(/^& /, "")), "end", ""].join("\n"))).entries;
 const LANGUAGES = [
   ["a scene", sparkdown],
-  ["a `.luau` file", luau],
+  ["a `.sdm` file", luau],
 ] as const;
 
 const typesOf = (entries: Record<string, TypedCompletion>, names: string[]) => Object.fromEntries(names.map((name) => [name, entries[name]?.type]));

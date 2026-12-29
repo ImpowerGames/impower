@@ -852,13 +852,10 @@ layout settings {
     ui.setMotion(true);
     const [screen] = ui.findIds("screen");
     h.reset();
-    let lineEnded = false;
-    void ui.beginBeat(0, undefined, 0, true)!.then(() => {
-      lineEnded = true;
-    });
+    ui.beginBeat(0, undefined, 0, true);
     ui.beginCompose();
     await ui.applyLayoutInstructions(
-      [{ control: "open", name: "menu", to: ["settings"], using: "screenfade", over: 2 }],
+      [{ control: "open", name: "menu", to: ["settings"], using: "screenfade", over: 2, wait: true }],
       false,
     );
     await ui.endCompose();
@@ -869,25 +866,20 @@ layout settings {
         h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
       }
     };
-    return { h, ui, screen, answer, lineEnded: () => lineEnded };
+    return { h, ui, screen, answer };
   };
 
-  test("`open … to … using screenfade` starts both halves with the pulse on main's screen, and the line holds until all three have ended", async () => {
-    const { h, ui, screen, answer, lineEnded } = await composedSwap(false);
+  test("`open … to … using screenfade` starts both halves with the pulse on main's screen, and a `wait` holds the line for all three", async () => {
+    const { h, ui, screen } = await composedSwap(false);
     expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
       expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),
     ]);
     expect(effects(h).map((a) => a.name).sort()).toEqual(["blackpulse", "waitin", "waitout"]);
-    answer("waitout");
-    await flushMicrotasks(40);
-    expect(lineEnded()).toBe(false);
-    answer("waitin");
-    await flushMicrotasks(40);
-    expect(lineEnded()).toBe(false);
-    answer("blackpulse");
-    await flushMicrotasks(40);
-    expect(lineEnded()).toBe(true);
+    const [asked] = wire(h.messages).filter((m: any) => m?.method === "ui/start-words");
+    expect([...asked.params.texts[0].until].sort()).toEqual(effects(h).map((a) => a.element).sort());
+    expect(ui.holding).toBe(true);
     ui.setMotion(false);
+    expect(ui.holding).toBe(false);
   });
 
   test("`open … to … using screenfade` plays no part on a layer inside the departing layout", async () => {

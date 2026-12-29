@@ -230,6 +230,26 @@ describe("a store's line that names a store reads as a cold compile after edits 
       [0, 1, 1, 1, 0],
     ],
     [
+      "the store it reads in an `or` moved below it, then back above",
+      { main: `${A}${OTHER}store b = a or 0\n\n${SHOWS}` },
+      [
+        { file: "main", find: `${A}${OTHER}store b = a or 0\n`, replace: `${OTHER}store b = a or 0\n${A}` },
+        { file: "main", find: `store b = a or 0\n${A}`, replace: `${A}store b = a or 0\n` },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "a field it reads made to read a store below, in another script, then not",
+      { main: `store b = note.page\n${A}\n${SHOWS}`, other: NOTE },
+      [
+        { file: "other", find: "page = 1", replace: "page = a" },
+        { file: "main", find: A, replace: "" },
+        { file: "other", find: NOTE.replace("1", "a"), replace: `${NOTE.replace("1", "a")}${A}` },
+        { file: "other", find: "page = a", replace: "page = 1" },
+      ],
+      [0, 0, 0, 1, 0],
+    ],
+    [
       "a line written above both, then deleted",
       { main: `${B}${A}\n${SHOWS}` },
       [
@@ -286,6 +306,23 @@ describe("a store's line that names a store reads as a cold compile after edits 
   ])("%s", (_name, project, edits, expected) => {
     const steps = afterEdits(project, edits);
     expect(steps.map(({ fresh }) => refusals(fresh))).toEqual(expected);
+    for (const { incremental, fresh } of steps) {
+      expect(incremental).toEqual(fresh);
+    }
+  });
+
+  test.each([
+    ["a store", "store b = a()"],
+    ["a table in a store", "store b = { v = a() }"],
+    ["a define the store names", "define note { page = a() }\nstore b = note.page"],
+  ])("lines written above and below a call in %s, then deleted", (_name, call) => {
+    const intro = lines("scene intro", "  First.", "end");
+    const above: Edit = { file: "main", find: "First.", replace: "First.\n  Second." };
+    const below: Edit = { file: "main", find: "{b}.", replace: "{b}.\n  Last." };
+    const undone = ({ file, find, replace }: Edit): Edit => ({ file, find: replace, replace: find });
+    const project = { main: `${intro}\n${call}\nstore a = function() return 3 end\n\n${SHOWS}` };
+    const steps = afterEdits(project, [above, below, undone(above), undone(below)]);
+    expect(steps.map(({ fresh }) => refusals(fresh))).toEqual([1, 1, 1, 1, 1]);
     for (const { incremental, fresh } of steps) {
       expect(incremental).toEqual(fresh);
     }

@@ -1,7 +1,7 @@
-sparkdown [0..608]
- ├─ SceneBlock [0..607]
+sparkdown [0..489]
+ ├─ SceneBlock [0..488]
  │   ├─ SceneBlock_begin 0
- │   ├─ SceneBlock_content [0..604]
+ │   ├─ SceneBlock_content [0..485]
  │   │   ├─ Scene [0..11]
  │   │   │   ├─ Scene_begin [0..6]
  │   │   │   │   ├─ Scene_begin_c1 0
@@ -611,7 +611,7 @@ sparkdown [0..608]
  │   │   │   │       └─ ActionLineEnd_end 223
  │   │   │   └─ ImplicitAction_end 223
  │   │   ├─ Newline [223..224]: "\n"
- │   │   ├─ LuauSparkdownSequentialAlternatorBlock [224..336]
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock [224..268]
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [224..231]
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [224..226]
  │   │   │   │   │   └─ OptionalWhitespace [224..226]: "  "
@@ -621,7 +621,7 @@ sparkdown [0..608]
  │   │   │   │   │   └─ LuauControlKeyword [226..231]: "queue"
  │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 231
  │   │   │   │       └─ OptionalWhitespace 231
- │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [231..331]
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [231..263]
  │   │   │   │   ├─ Newline [231..232]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [232..238]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [232..236]
@@ -629,872 +629,600 @@ sparkdown [0..608]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [236..237]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [237..238]
  │   │   │   │   │       └─ OptionalWhitespace [237..238]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [238..262]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [238..244]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 238
+ │   │   │   │   ├─ Divert [238..246]
+ │   │   │   │   │   ├─ Divert_begin [238..240]
+ │   │   │   │   │   │   ├─ Divert_begin_c1 238
  │   │   │   │   │   │   │   └─ OptionalWhitespace 238
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 238
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 238
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [238..243]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [238..243]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [243..244]
- │   │   │   │   │   │       └─ OptionalWhitespace [243..244]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [244..258]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [244..246]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 244
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [244..245]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [245..246]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [245..246]: " "
- │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm [246..255]
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_begin 246
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_content [246..255]
- │   │   │   │   │   │   │   │   └─ ArmDivert [246..255]
- │   │   │   │   │   │   │   │       ├─ ArmDivert_begin [246..248]
- │   │   │   │   │   │   │   │       │   ├─ ArmDivert_begin_c1 246
- │   │   │   │   │   │   │   │       │   │   └─ OptionalWhitespace 246
- │   │   │   │   │   │   │   │       │   └─ ArmDivert_begin_c2 [246..248]
- │   │   │   │   │   │   │   │       │       └─ DivertMark [246..248]: "->"
- │   │   │   │   │   │   │   │       ├─ ArmDivert_content [248..255]
- │   │   │   │   │   │   │   │       │   ├─ DivertTarget [248..250]
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [248..249]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [248..249]
- │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [248..249]: " "
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_content [249..250]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertPath [249..250]
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 249
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [249..250]
- │   │   │   │   │   │   │   │       │   │   │       │   └─ DivertPart [249..250]
- │   │   │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [249..250]: "A"
- │   │   │   │   │   │   │   │       │   │   │       └─ DivertPath_end 250
- │   │   │   │   │   │   │   │       │   │   └─ DivertTarget_end 250
- │   │   │   │   │   │   │   │       │   ├─ ExtraWhitespace [250..251]: " "
- │   │   │   │   │   │   │   │       │   ├─ ArmUnknown [251..254]: "> y"
- │   │   │   │   │   │   │   │       │   └─ ExtraWhitespace [254..255]: " "
- │   │   │   │   │   │   │   │       └─ ArmDivert_end 255
- │   │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm_end 255
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [255..257]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 255
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [255..256]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [256..257]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [256..257]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [257..258]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 257
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [257..258]
- │   │   │   │   │   │       │   └─ Word [257..258]: "b"
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 258
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [258..262]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [258..259]
- │   │   │   │   │       │   └─ OptionalWhitespace [258..259]: " "
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [259..262]
- │   │   │   │   │       │   └─ LuauEndKeyword [259..262]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 262
- │   │   │   │   ├─ Newline [262..263]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [263..269]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [263..267]
- │   │   │   │   │   │   └─ ExtraWhitespace [263..267]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [267..268]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [268..269]
- │   │   │   │   │       └─ OptionalWhitespace [268..269]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [269..298]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [269..275]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 269
- │   │   │   │   │   │   │   └─ OptionalWhitespace 269
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 269
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 269
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [269..274]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [269..274]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [274..275]
- │   │   │   │   │   │       └─ OptionalWhitespace [274..275]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [275..294]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [275..277]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 275
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [275..276]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [276..277]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [276..277]: " "
- │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm [277..291]
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_begin 277
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_content [277..291]
- │   │   │   │   │   │   │   │   └─ ArmDivert [277..291]
- │   │   │   │   │   │   │   │       ├─ ArmDivert_begin [277..279]
- │   │   │   │   │   │   │   │       │   ├─ ArmDivert_begin_c1 277
- │   │   │   │   │   │   │   │       │   │   └─ OptionalWhitespace 277
- │   │   │   │   │   │   │   │       │   └─ ArmDivert_begin_c2 [277..279]
- │   │   │   │   │   │   │   │       │       └─ DivertMark [277..279]: "->"
- │   │   │   │   │   │   │   │       ├─ ArmDivert_content [279..291]
- │   │   │   │   │   │   │   │       │   ├─ DivertTarget [279..281]
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [279..280]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [279..280]
- │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [279..280]: " "
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_content [280..281]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertPath [280..281]
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 280
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [280..281]
- │   │   │   │   │   │   │   │       │   │   │       │   └─ DivertPart [280..281]
- │   │   │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [280..281]: "a"
- │   │   │   │   │   │   │   │       │   │   │       └─ DivertPath_end 281
- │   │   │   │   │   │   │   │       │   │   └─ DivertTarget_end 281
- │   │   │   │   │   │   │   │       │   └─ ArmTunnel [281..291]
- │   │   │   │   │   │   │   │       │       ├─ ArmTunnel_begin [281..284]
- │   │   │   │   │   │   │   │       │       │   ├─ ArmTunnel_begin_c1 [281..282]
- │   │   │   │   │   │   │   │       │       │   │   └─ OptionalWhitespace [281..282]: " "
- │   │   │   │   │   │   │   │       │       │   └─ ArmTunnel_begin_c2 [282..284]
- │   │   │   │   │   │   │   │       │       │       └─ DivertMark [282..284]: "->"
- │   │   │   │   │   │   │   │       │       ├─ ArmTunnel_content [284..291]
- │   │   │   │   │   │   │   │       │       │   ├─ DivertTarget [284..286]
- │   │   │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [284..285]
- │   │   │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [284..285]
- │   │   │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [284..285]: " "
- │   │   │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [285..286]
- │   │   │   │   │   │   │   │       │       │   │   │   └─ DivertPath [285..286]
- │   │   │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 285
- │   │   │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_content [285..286]
- │   │   │   │   │   │   │   │       │       │   │   │       │   └─ DivertPart [285..286]
- │   │   │   │   │   │   │   │       │       │   │   │       │       └─ DivertPartName [285..286]: "b"
- │   │   │   │   │   │   │   │       │       │   │   │       └─ DivertPath_end 286
- │   │   │   │   │   │   │   │       │       │   │   └─ DivertTarget_end 286
- │   │   │   │   │   │   │   │       │       │   ├─ ExtraWhitespace [286..287]: " "
- │   │   │   │   │   │   │   │       │       │   ├─ ArmUnknown [287..290]: "> y"
- │   │   │   │   │   │   │   │       │       │   └─ ExtraWhitespace [290..291]: " "
- │   │   │   │   │   │   │   │       │       └─ ArmTunnel_end 291
- │   │   │   │   │   │   │   │       └─ ArmDivert_end 291
- │   │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm_end 291
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [291..293]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 291
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [291..292]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [292..293]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [292..293]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [293..294]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 293
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [293..294]
- │   │   │   │   │   │       │   └─ Word [293..294]: "c"
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 294
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [294..298]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [294..295]
- │   │   │   │   │       │   └─ OptionalWhitespace [294..295]: " "
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [295..298]
- │   │   │   │   │       │   └─ LuauEndKeyword [295..298]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 298
- │   │   │   │   ├─ Newline [298..299]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [299..305]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [299..303]
- │   │   │   │   │   │   └─ ExtraWhitespace [299..303]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [303..304]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [304..305]
- │   │   │   │   │       └─ OptionalWhitespace [304..305]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [305..330]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [305..311]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 305
- │   │   │   │   │   │   │   └─ OptionalWhitespace 305
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 305
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 305
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [305..310]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [305..310]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [310..311]
- │   │   │   │   │   │       └─ OptionalWhitespace [310..311]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [311..326]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [311..313]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 311
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [311..312]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [312..313]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [312..313]: " "
- │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm [313..323]
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_begin 313
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_content [313..323]
- │   │   │   │   │   │   │   │   └─ ArmDivert [313..323]
- │   │   │   │   │   │   │   │       ├─ ArmDivert_begin [313..315]
- │   │   │   │   │   │   │   │       │   ├─ ArmDivert_begin_c1 313
- │   │   │   │   │   │   │   │       │   │   └─ OptionalWhitespace 313
- │   │   │   │   │   │   │   │       │   └─ ArmDivert_begin_c2 [313..315]
- │   │   │   │   │   │   │   │       │       └─ DivertMark [313..315]: "->"
- │   │   │   │   │   │   │   │       ├─ ArmDivert_content [315..323]
- │   │   │   │   │   │   │   │       │   ├─ DivertTarget [315..317]
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [315..316]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [315..316]
- │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [315..316]: " "
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_content [316..317]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertPath [316..317]
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 316
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [316..317]
- │   │   │   │   │   │   │   │       │   │   │       │   └─ DivertPart [316..317]
- │   │   │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [316..317]: "a"
- │   │   │   │   │   │   │   │       │   │   │       └─ DivertPath_end 317
- │   │   │   │   │   │   │   │       │   │   └─ DivertTarget_end 317
- │   │   │   │   │   │   │   │       │   └─ ArmTunnel [317..323]
- │   │   │   │   │   │   │   │       │       ├─ ArmTunnel_begin [317..320]
- │   │   │   │   │   │   │   │       │       │   ├─ ArmTunnel_begin_c1 [317..318]
- │   │   │   │   │   │   │   │       │       │   │   └─ OptionalWhitespace [317..318]: " "
- │   │   │   │   │   │   │   │       │       │   └─ ArmTunnel_begin_c2 [318..320]
- │   │   │   │   │   │   │   │       │       │       └─ DivertMark [318..320]: "->"
- │   │   │   │   │   │   │   │       │       ├─ ArmTunnel_content [320..323]
- │   │   │   │   │   │   │   │       │       │   ├─ DivertTarget [320..322]
- │   │   │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [320..321]
- │   │   │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [320..321]
- │   │   │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [320..321]: " "
- │   │   │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [321..322]
- │   │   │   │   │   │   │   │       │       │   │   │   └─ DivertPath [321..322]
- │   │   │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 321
- │   │   │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_content [321..322]
- │   │   │   │   │   │   │   │       │       │   │   │       │   └─ DivertPart [321..322]
- │   │   │   │   │   │   │   │       │       │   │   │       │       └─ DivertPartName [321..322]: "b"
- │   │   │   │   │   │   │   │       │       │   │   │       └─ DivertPath_end 322
- │   │   │   │   │   │   │   │       │       │   │   └─ DivertTarget_end 322
- │   │   │   │   │   │   │   │       │       │   └─ ExtraWhitespace [322..323]: " "
- │   │   │   │   │   │   │   │       │       └─ ArmTunnel_end 323
- │   │   │   │   │   │   │   │       └─ ArmDivert_end 323
- │   │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm_end 323
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [323..325]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 323
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [323..324]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [324..325]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [324..325]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [325..326]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 325
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [325..326]
- │   │   │   │   │   │       │   └─ Word [325..326]: "c"
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 326
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [326..330]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [326..327]
- │   │   │   │   │       │   └─ OptionalWhitespace [326..327]: " "
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [327..330]
- │   │   │   │   │       │   └─ LuauEndKeyword [327..330]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 330
- │   │   │   │   └─ Newline [330..331]: "\n"
- │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [331..336]
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [331..333]
- │   │   │       │   └─ OptionalWhitespace [331..333]: "  "
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [333..336]
- │   │   │       │   └─ LuauEndKeyword [333..336]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 336
- │   │   ├─ Newline [336..337]: "\n"
- │   │   ├─ ImplicitAction [337..367]
- │   │   │   ├─ ImplicitAction_begin [337..339]
- │   │   │   │   └─ ImplicitAction_begin_c1 [337..339]
- │   │   │   │       └─ OptionalWhitespace [337..339]: "  "
- │   │   │   ├─ ImplicitAction_content [339..367]
- │   │   │   │   └─ ActionLineEnd [339..367]
- │   │   │   │       ├─ ActionLineEnd_begin 339
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 339
- │   │   │   │       │       └─ OptionalWhitespace 339
- │   │   │   │       ├─ ActionLineEnd_content [339..367]
- │   │   │   │       │   ├─ TextChunk [339..340]
- │   │   │   │       │   │   ├─ TextChunk_begin 339
- │   │   │   │       │   │   ├─ TextChunk_content [339..340]
- │   │   │   │       │   │   │   └─ Word [339..340]: "x"
- │   │   │   │       │   │   └─ TextChunk_end 340
- │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [340..365]
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [340..349]
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [340..341]
- │   │   │   │       │   │   │   │   └─ Whitespace [340..341]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [341..343]
- │   │   │   │       │   │   │   │   └─ AlternatorGlue [341..343]: ".."
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [343..344]
- │   │   │   │       │   │   │   │   └─ ExtraWhitespace [343..344]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 344
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 344
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [344..349]
- │   │   │   │       │   │   │   │   └─ LuauControlKeyword [344..349]: "queue"
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 349
- │   │   │   │       │   │   │       └─ OptionalWhitespace 349
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [349..362]
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [349..350]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 349
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [349..350]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 350
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 350
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [350..360]
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 350
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [350..360]
- │   │   │   │       │   │   │   │   │   └─ ArmDivert [350..360]
- │   │   │   │       │   │   │   │   │       ├─ ArmDivert_begin [350..352]
- │   │   │   │       │   │   │   │   │       │   ├─ ArmDivert_begin_c1 350
- │   │   │   │       │   │   │   │   │       │   │   └─ OptionalWhitespace 350
- │   │   │   │       │   │   │   │   │       │   └─ ArmDivert_begin_c2 [350..352]
- │   │   │   │       │   │   │   │   │       │       └─ DivertMark [350..352]: "->"
- │   │   │   │       │   │   │   │   │       ├─ ArmDivert_content [352..360]
- │   │   │   │       │   │   │   │   │       │   ├─ DivertTarget [352..354]
- │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_begin [352..353]
- │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [352..353]
- │   │   │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [352..353]: " "
- │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_content [353..354]
- │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertPath [353..354]
- │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_begin 353
- │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_content [353..354]
- │   │   │   │       │   │   │   │   │       │   │   │       │   └─ DivertPart [353..354]
- │   │   │   │       │   │   │   │   │       │   │   │       │       └─ DivertPartName [353..354]: "A"
- │   │   │   │       │   │   │   │   │       │   │   │       └─ DivertPath_end 354
- │   │   │   │       │   │   │   │   │       │   │   └─ DivertTarget_end 354
- │   │   │   │       │   │   │   │   │       │   ├─ ExtraWhitespace [354..355]: " "
- │   │   │   │       │   │   │   │   │       │   └─ ArmUnknown [355..360]: "> y z"
- │   │   │   │       │   │   │   │   │       └─ ArmDivert_end 360
- │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 360
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [360..361]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 360
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [360..361]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 361
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 361
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [361..362]
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 361
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [361..362]
- │   │   │   │       │   │   │       │   └─ Word [361..362]: "b"
- │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 362
- │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [362..365]
- │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [362..363]
- │   │   │   │       │   │       │   └─ ExtraWhitespace [362..363]: " "
- │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [363..365]
- │   │   │   │       │   │           └─ AlternatorGlue [363..365]: ".."
- │   │   │   │       │   └─ TextChunk [365..367]
- │   │   │   │       │       ├─ TextChunk_begin 365
- │   │   │   │       │       ├─ TextChunk_content [365..367]
- │   │   │   │       │       │   ├─ Space [365..366]: " "
- │   │   │   │       │       │   └─ Word [366..367]: "z"
- │   │   │   │       │       └─ TextChunk_end 367
- │   │   │   │       └─ ActionLineEnd_end 367
- │   │   │   └─ ImplicitAction_end 367
- │   │   ├─ Newline [367..368]: "\n"
- │   │   ├─ LuauSparkdownSequentialAlternatorBlock [368..469]
- │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [368..375]
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [368..370]
- │   │   │   │   │   └─ OptionalWhitespace [368..370]: "  "
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 370
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 370
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [370..375]
- │   │   │   │   │   └─ LuauControlKeyword [370..375]: "queue"
- │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 375
- │   │   │   │       └─ OptionalWhitespace 375
- │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [375..464]
- │   │   │   │   ├─ Newline [375..376]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [376..382]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [376..380]
- │   │   │   │   │   │   └─ ExtraWhitespace [376..380]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [380..381]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [381..382]
- │   │   │   │   │       └─ OptionalWhitespace [381..382]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [382..412]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [382..388]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 382
- │   │   │   │   │   │   │   └─ OptionalWhitespace 382
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 382
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 382
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [382..387]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [382..387]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [387..388]
- │   │   │   │   │   │       └─ OptionalWhitespace [387..388]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [388..408]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [388..390]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 388
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [388..389]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [389..390]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [389..390]: " "
- │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm [390..405]
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_begin 390
- │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_content [390..405]
- │   │   │   │   │   │   │   │   └─ ArmDivert [390..405]
- │   │   │   │   │   │   │   │       ├─ ArmDivert_begin [390..392]
- │   │   │   │   │   │   │   │       │   ├─ ArmDivert_begin_c1 390
- │   │   │   │   │   │   │   │       │   │   └─ OptionalWhitespace 390
- │   │   │   │   │   │   │   │       │   └─ ArmDivert_begin_c2 [390..392]
- │   │   │   │   │   │   │   │       │       └─ DivertMark [390..392]: "->"
- │   │   │   │   │   │   │   │       ├─ ArmDivert_content [392..405]
- │   │   │   │   │   │   │   │       │   ├─ DivertTarget [392..394]
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [392..393]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [392..393]
- │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [392..393]: " "
- │   │   │   │   │   │   │   │       │   │   ├─ DivertTarget_content [393..394]
- │   │   │   │   │   │   │   │       │   │   │   └─ DivertPath [393..394]
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 393
- │   │   │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [393..394]
- │   │   │   │   │   │   │   │       │   │   │       │   └─ DivertPart [393..394]
- │   │   │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [393..394]: "A"
- │   │   │   │   │   │   │   │       │   │   │       └─ DivertPath_end 394
- │   │   │   │   │   │   │   │       │   │   └─ DivertTarget_end 394
- │   │   │   │   │   │   │   │       │   ├─ ExtraWhitespace [394..395]: " "
- │   │   │   │   │   │   │   │       │   ├─ ArmUnknown [395..404]: "> blend x"
- │   │   │   │   │   │   │   │       │   └─ ExtraWhitespace [404..405]: " "
- │   │   │   │   │   │   │   │       └─ ArmDivert_end 405
- │   │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm_end 405
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [405..407]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 405
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [405..406]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [406..407]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [406..407]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [407..408]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 407
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [407..408]
- │   │   │   │   │   │       │   └─ Word [407..408]: "b"
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 408
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [408..412]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [408..409]
- │   │   │   │   │       │   └─ OptionalWhitespace [408..409]: " "
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [409..412]
- │   │   │   │   │       │   └─ LuauEndKeyword [409..412]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 412
- │   │   │   │   ├─ Newline [412..413]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [413..419]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [413..417]
- │   │   │   │   │   │   └─ ExtraWhitespace [413..417]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [417..418]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [418..419]
- │   │   │   │   │       └─ OptionalWhitespace [418..419]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [419..439]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [419..425]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 419
- │   │   │   │   │   │   │   └─ OptionalWhitespace 419
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 419
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 419
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [419..424]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [419..424]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [424..425]
- │   │   │   │   │   │       └─ OptionalWhitespace [424..425]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [425..435]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [425..427]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 425
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [425..426]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [426..427]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [426..427]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [427..435]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 427
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [427..435]
- │   │   │   │   │   │       │   └─ ArmDivert [427..435]
- │   │   │   │   │   │       │       ├─ ArmDivert_begin [427..429]
- │   │   │   │   │   │       │       │   ├─ ArmDivert_begin_c1 427
- │   │   │   │   │   │       │       │   │   └─ OptionalWhitespace 427
- │   │   │   │   │   │       │       │   └─ ArmDivert_begin_c2 [427..429]
- │   │   │   │   │   │       │       │       └─ DivertMark [427..429]: "->"
- │   │   │   │   │   │       │       ├─ ArmDivert_content [429..435]
- │   │   │   │   │   │       │       │   ├─ DivertTarget [429..431]
- │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [429..430]
- │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [429..430]
- │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [429..430]: " "
- │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [430..431]
- │   │   │   │   │   │       │       │   │   │   └─ DivertPath [430..431]
- │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 430
- │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_content [430..431]
- │   │   │   │   │   │       │       │   │   │       │   └─ DivertPart [430..431]
- │   │   │   │   │   │       │       │   │   │       │       └─ DivertPartName [430..431]: "A"
- │   │   │   │   │   │       │       │   │   │       └─ DivertPath_end 431
- │   │   │   │   │   │       │       │   │   └─ DivertTarget_end 431
- │   │   │   │   │   │       │       │   ├─ ExtraWhitespace [431..432]: " "
- │   │   │   │   │   │       │       │   └─ ArmUnknown [432..435]: "> y"
- │   │   │   │   │   │       │       └─ ArmDivert_end 435
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 435
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [435..439]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [435..436]
- │   │   │   │   │       │   └─ OptionalWhitespace [435..436]: " "
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [436..439]
- │   │   │   │   │       │   └─ LuauEndKeyword [436..439]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 439
- │   │   │   │   ├─ Newline [439..440]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [440..446]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [440..444]
- │   │   │   │   │   │   └─ ExtraWhitespace [440..444]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [444..445]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [445..446]
- │   │   │   │   │       └─ OptionalWhitespace [445..446]: " "
- │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [446..463]
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [446..452]
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 446
- │   │   │   │   │   │   │   └─ OptionalWhitespace 446
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 446
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 446
- │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [446..451]
- │   │   │   │   │   │   │   └─ LuauControlKeyword [446..451]: "queue"
- │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [451..452]
- │   │   │   │   │   │       └─ OptionalWhitespace [451..452]: " "
- │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [452..460]
- │   │   │   │   │   │   ├─ LuauAlternatorSeparator [452..454]
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 452
- │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [452..453]: "|"
- │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [453..454]
- │   │   │   │   │   │   │       └─ OptionalWhitespace [453..454]: " "
- │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [454..460]
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 454
- │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [454..460]
- │   │   │   │   │   │       │   └─ ArmDivert [454..460]
- │   │   │   │   │   │       │       ├─ ArmDivert_begin [454..456]
- │   │   │   │   │   │       │       │   ├─ ArmDivert_begin_c1 454
- │   │   │   │   │   │       │       │   │   └─ OptionalWhitespace 454
- │   │   │   │   │   │       │       │   └─ ArmDivert_begin_c2 [454..456]
- │   │   │   │   │   │       │       │       └─ DivertMark [454..456]: "->"
- │   │   │   │   │   │       │       ├─ ArmDivert_content [456..460]
- │   │   │   │   │   │       │       │   ├─ DivertTarget [456..458]
- │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [456..457]
- │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [456..457]
- │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [456..457]: " "
- │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [457..458]
- │   │   │   │   │   │       │       │   │   │   └─ DivertPath [457..458]
- │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 457
- │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_content [457..458]
- │   │   │   │   │   │       │       │   │   │       │   └─ DivertPart [457..458]
- │   │   │   │   │   │       │       │   │   │       │       └─ DivertPartName [457..458]: "A"
- │   │   │   │   │   │       │       │   │   │       └─ DivertPath_end 458
- │   │   │   │   │   │       │       │   │   └─ DivertTarget_end 458
- │   │   │   │   │   │       │       │   ├─ ExtraWhitespace [458..459]: " "
- │   │   │   │   │   │       │       │   └─ ArmUnknown [459..460]: ">"
- │   │   │   │   │   │       │       └─ ArmDivert_end 460
- │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 460
- │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [460..463]
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 460
- │   │   │   │   │       │   └─ OptionalWhitespace 460
- │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [460..463]
- │   │   │   │   │       │   └─ LuauEndKeyword [460..463]: "end"
- │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 463
- │   │   │   │   └─ Newline [463..464]: "\n"
- │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [464..469]
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [464..466]
- │   │   │       │   └─ OptionalWhitespace [464..466]: "  "
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [466..469]
- │   │   │       │   └─ LuauEndKeyword [466..469]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 469
- │   │   ├─ Newline [469..470]: "\n"
- │   │   ├─ ImplicitAction [470..501]
- │   │   │   ├─ ImplicitAction_begin [470..472]
- │   │   │   │   └─ ImplicitAction_begin_c1 [470..472]
- │   │   │   │       └─ OptionalWhitespace [470..472]: "  "
- │   │   │   ├─ ImplicitAction_content [472..501]
- │   │   │   │   └─ ActionLineEnd [472..501]
- │   │   │   │       ├─ ActionLineEnd_begin 472
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 472
- │   │   │   │       │       └─ OptionalWhitespace 472
- │   │   │   │       ├─ ActionLineEnd_content [472..501]
- │   │   │   │       │   ├─ TextChunk [472..473]
- │   │   │   │       │   │   ├─ TextChunk_begin 472
- │   │   │   │       │   │   ├─ TextChunk_content [472..473]
- │   │   │   │       │   │   │   └─ Word [472..473]: "x"
- │   │   │   │       │   │   └─ TextChunk_end 473
- │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [473..499]
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [473..482]
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [473..474]
- │   │   │   │       │   │   │   │   └─ Whitespace [473..474]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [474..476]
- │   │   │   │       │   │   │   │   └─ AlternatorGlue [474..476]: ".."
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [476..477]
- │   │   │   │       │   │   │   │   └─ ExtraWhitespace [476..477]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 477
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 477
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [477..482]
- │   │   │   │       │   │   │   │   └─ LuauControlKeyword [477..482]: "queue"
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 482
- │   │   │   │       │   │   │       └─ OptionalWhitespace 482
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [482..496]
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [482..483]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 482
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [482..483]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 483
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 483
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [483..494]
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 483
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [483..494]
- │   │   │   │       │   │   │   │   │   ├─ ArmDivert [483..489]
- │   │   │   │       │   │   │   │   │   │   ├─ ArmDivert_begin [483..485]
- │   │   │   │       │   │   │   │   │   │   │   ├─ ArmDivert_begin_c1 483
- │   │   │   │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace 483
- │   │   │   │       │   │   │   │   │   │   │   └─ ArmDivert_begin_c2 [483..485]
- │   │   │   │       │   │   │   │   │   │   │       └─ DivertMark [483..485]: "->"
- │   │   │   │       │   │   │   │   │   │   ├─ ArmDivert_content [485..489]
- │   │   │   │       │   │   │   │   │   │   │   ├─ DivertTarget [485..487]
- │   │   │   │       │   │   │   │   │   │   │   │   ├─ DivertTarget_begin [485..486]
- │   │   │   │       │   │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [485..486]
- │   │   │   │       │   │   │   │   │   │   │   │   │       └─ OptionalWhitespace [485..486]: " "
- │   │   │   │       │   │   │   │   │   │   │   │   ├─ DivertTarget_content [486..487]
- │   │   │   │       │   │   │   │   │   │   │   │   │   └─ DivertPath [486..487]
- │   │   │   │       │   │   │   │   │   │   │   │   │       ├─ DivertPath_begin 486
- │   │   │   │       │   │   │   │   │   │   │   │   │       ├─ DivertPath_content [486..487]
- │   │   │   │       │   │   │   │   │   │   │   │   │       │   └─ DivertPart [486..487]
- │   │   │   │       │   │   │   │   │   │   │   │   │       │       └─ DivertPartName [486..487]: "A"
- │   │   │   │       │   │   │   │   │   │   │   │   │       └─ DivertPath_end 487
- │   │   │   │       │   │   │   │   │   │   │   │   └─ DivertTarget_end 487
- │   │   │   │       │   │   │   │   │   │   │   ├─ ExtraWhitespace [487..488]: " "
- │   │   │   │       │   │   │   │   │   │   │   └─ ArmUnknown [488..489]: ">"
- │   │   │   │       │   │   │   │   │   │   └─ ArmDivert_end 489
- │   │   │   │       │   │   │   │   │   ├─ Word [489..492]: "end"
- │   │   │   │       │   │   │   │   │   ├─ Space [492..493]: " "
- │   │   │   │       │   │   │   │   │   └─ Word [493..494]: "z"
- │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 494
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [494..495]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 494
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [494..495]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 495
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 495
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [495..496]
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 495
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [495..496]
- │   │   │   │       │   │   │       │   └─ Word [495..496]: "b"
- │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 496
- │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [496..499]
- │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [496..497]
- │   │   │   │       │   │       │   └─ ExtraWhitespace [496..497]: " "
- │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [497..499]
- │   │   │   │       │   │           └─ AlternatorGlue [497..499]: ".."
- │   │   │   │       │   └─ TextChunk [499..501]
- │   │   │   │       │       ├─ TextChunk_begin 499
- │   │   │   │       │       ├─ TextChunk_content [499..501]
- │   │   │   │       │       │   ├─ Space [499..500]: " "
- │   │   │   │       │       │   └─ Word [500..501]: "z"
- │   │   │   │       │       └─ TextChunk_end 501
- │   │   │   │       └─ ActionLineEnd_end 501
- │   │   │   └─ ImplicitAction_end 501
- │   │   ├─ Newline [501..502]: "\n"
- │   │   ├─ ImplicitAction [502..532]
- │   │   │   ├─ ImplicitAction_begin [502..504]
- │   │   │   │   └─ ImplicitAction_begin_c1 [502..504]
- │   │   │   │       └─ OptionalWhitespace [502..504]: "  "
- │   │   │   ├─ ImplicitAction_content [504..532]
- │   │   │   │   └─ ActionLineEnd [504..532]
- │   │   │   │       ├─ ActionLineEnd_begin 504
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 504
- │   │   │   │       │       └─ OptionalWhitespace 504
- │   │   │   │       ├─ ActionLineEnd_content [504..532]
- │   │   │   │       │   ├─ TextChunk [504..505]
- │   │   │   │       │   │   ├─ TextChunk_begin 504
- │   │   │   │       │   │   ├─ TextChunk_content [504..505]
- │   │   │   │       │   │   │   └─ Word [504..505]: "x"
- │   │   │   │       │   │   └─ TextChunk_end 505
- │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [505..530]
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [505..514]
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [505..506]
- │   │   │   │       │   │   │   │   └─ Whitespace [505..506]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [506..508]
- │   │   │   │       │   │   │   │   └─ AlternatorGlue [506..508]: ".."
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [508..509]
- │   │   │   │       │   │   │   │   └─ ExtraWhitespace [508..509]: " "
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 509
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 509
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [509..514]
- │   │   │   │       │   │   │   │   └─ LuauControlKeyword [509..514]: "queue"
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 514
- │   │   │   │       │   │   │       └─ OptionalWhitespace 514
- │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [514..527]
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [514..515]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 514
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [514..515]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 515
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 515
- │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [515..525]
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 515
- │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [515..525]
- │   │   │   │       │   │   │   │   │   └─ ArmDivert [515..525]
- │   │   │   │       │   │   │   │   │       ├─ ArmDivert_begin [515..517]
- │   │   │   │       │   │   │   │   │       │   ├─ ArmDivert_begin_c1 515
- │   │   │   │       │   │   │   │   │       │   │   └─ OptionalWhitespace 515
- │   │   │   │       │   │   │   │   │       │   └─ ArmDivert_begin_c2 [515..517]
- │   │   │   │       │   │   │   │   │       │       └─ DivertMark [515..517]: "->"
- │   │   │   │       │   │   │   │   │       ├─ ArmDivert_content [517..525]
- │   │   │   │       │   │   │   │   │       │   ├─ DivertTarget [517..519]
- │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_begin [517..518]
- │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [517..518]
- │   │   │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [517..518]: " "
- │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_content [518..519]
- │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertPath [518..519]
- │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_begin 518
- │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_content [518..519]
- │   │   │   │       │   │   │   │   │       │   │   │       │   └─ DivertPart [518..519]
- │   │   │   │       │   │   │   │   │       │   │   │       │       └─ DivertPartName [518..519]: "A"
- │   │   │   │       │   │   │   │   │       │   │   │       └─ DivertPath_end 519
- │   │   │   │       │   │   │   │   │       │   │   └─ DivertTarget_end 519
- │   │   │   │       │   │   │   │   │       │   ├─ ExtraWhitespace [519..520]: " "
- │   │   │   │       │   │   │   │   │       │   └─ ArmUnknown [520..525]: "> {y}"
- │   │   │   │       │   │   │   │   │       └─ ArmDivert_end 525
- │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 525
- │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [525..526]
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 525
- │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [525..526]: "|"
- │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 526
- │   │   │   │       │   │   │   │       └─ OptionalWhitespace 526
- │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [526..527]
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 526
- │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [526..527]
- │   │   │   │       │   │   │       │   └─ Word [526..527]: "b"
- │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 527
- │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [527..530]
- │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [527..528]
- │   │   │   │       │   │       │   └─ ExtraWhitespace [527..528]: " "
- │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [528..530]
- │   │   │   │       │   │           └─ AlternatorGlue [528..530]: ".."
- │   │   │   │       │   └─ TextChunk [530..532]
- │   │   │   │       │       ├─ TextChunk_begin 530
- │   │   │   │       │       ├─ TextChunk_content [530..532]
- │   │   │   │       │       │   ├─ Space [530..531]: " "
- │   │   │   │       │       │   └─ Word [531..532]: "z"
- │   │   │   │       │       └─ TextChunk_end 532
- │   │   │   │       └─ ActionLineEnd_end 532
- │   │   │   └─ ImplicitAction_end 532
- │   │   ├─ Newline [532..533]: "\n"
- │   │   ├─ InlineDialogue [533..561]
- │   │   │   ├─ InlineDialogue_begin [533..541]
- │   │   │   │   ├─ InlineDialogue_begin_c1 [533..535]
- │   │   │   │   │   └─ OptionalWhitespace [533..535]: "  "
- │   │   │   │   ├─ InlineDialogue_begin_c2 [535..539]
- │   │   │   │   │   └─ DialogueCharacter [535..539]
- │   │   │   │   │       ├─ DialogueCharacter_c1 535
- │   │   │   │   │       ├─ DialogueCharacter_c2 535
- │   │   │   │   │       ├─ DialogueCharacter_c3 535
- │   │   │   │   │       ├─ DialogueCharacter_c4 [535..539]
- │   │   │   │   │       │   └─ DialogueCharacterName [535..539]
- │   │   │   │   │       │       └─ DialogueCharacterName_c1 [535..539]
- │   │   │   │   │       │           └─ Word [535..539]: "HERO"
- │   │   │   │   │       ├─ DialogueCharacter_c5 539
- │   │   │   │   │       ├─ DialogueCharacter_c6 539
- │   │   │   │   │       ├─ DialogueCharacter_c7 539
- │   │   │   │   │       ├─ DialogueCharacter_c8 539
- │   │   │   │   │       ├─ DialogueCharacter_c9 539
- │   │   │   │   │       ├─ DialogueCharacter_c10 539
- │   │   │   │   │       ├─ DialogueCharacter_c11 539
- │   │   │   │   │       ├─ DialogueCharacter_c12 539
- │   │   │   │   │       └─ DialogueCharacter_c13 539
- │   │   │   │   ├─ InlineDialogue_begin_c3 [539..540]
- │   │   │   │   │   └─ ColonSeparator [539..540]: ":"
- │   │   │   │   ├─ InlineDialogue_begin_c4 [540..541]
- │   │   │   │   │   └─ RequiredWhitespace [540..541]: " "
- │   │   │   │   └─ InlineDialogue_begin_c5 541
- │   │   │   ├─ InlineDialogue_content [541..561]
- │   │   │   │   └─ LineEnd [541..561]
- │   │   │   │       ├─ LineEnd_begin 541
- │   │   │   │       │   └─ LineEnd_begin_c1 541
- │   │   │   │       │       └─ OptionalWhitespace 541
- │   │   │   │       ├─ LineEnd_content [541..561]
- │   │   │   │       │   └─ TextChunk [541..561]
- │   │   │   │       │       ├─ TextChunk_begin 541
- │   │   │   │       │       ├─ TextChunk_content [541..561]
- │   │   │   │       │       │   ├─ Word [541..543]: "Go"
- │   │   │   │       │       │   └─ Divert [543..561]
- │   │   │   │       │       │       ├─ Divert_begin [543..546]
- │   │   │   │       │       │       │   ├─ Divert_begin_c1 [543..544]
- │   │   │   │       │       │       │   │   └─ OptionalWhitespace [543..544]: " "
- │   │   │   │       │       │       │   └─ Divert_begin_c2 [544..546]
- │   │   │   │       │       │       │       └─ DivertMark [544..546]: "->"
- │   │   │   │       │       │       ├─ Divert_content [546..561]
- │   │   │   │       │       │       │   ├─ DivertTarget [546..548]
- │   │   │   │       │       │       │   │   ├─ DivertTarget_begin [546..547]
- │   │   │   │       │       │       │   │   │   └─ DivertTarget_begin_c1 [546..547]
- │   │   │   │       │       │       │   │   │       └─ OptionalWhitespace [546..547]: " "
- │   │   │   │       │       │       │   │   ├─ DivertTarget_content [547..548]
- │   │   │   │       │       │       │   │   │   └─ DivertPath [547..548]
- │   │   │   │       │       │       │   │   │       ├─ DivertPath_begin 547
- │   │   │   │       │       │       │   │   │       ├─ DivertPath_content [547..548]
- │   │   │   │       │       │       │   │   │       │   └─ DivertPart [547..548]
- │   │   │   │       │       │       │   │   │       │       └─ DivertPartName [547..548]: "a"
- │   │   │   │       │       │       │   │   │       └─ DivertPath_end 548
- │   │   │   │       │       │       │   │   └─ DivertTarget_end 548
- │   │   │   │       │       │       │   └─ Tunnel [548..561]
- │   │   │   │       │       │       │       ├─ Tunnel_begin [548..551]
- │   │   │   │       │       │       │       │   ├─ Tunnel_begin_c1 [548..549]
- │   │   │   │       │       │       │       │   │   └─ OptionalWhitespace [548..549]: " "
- │   │   │   │       │       │       │       │   └─ Tunnel_begin_c2 [549..551]
- │   │   │   │       │       │       │       │       └─ DivertMark [549..551]: "->"
- │   │   │   │       │       │       │       ├─ Tunnel_content [551..561]
- │   │   │   │       │       │       │       │   ├─ DivertTarget [551..553]
- │   │   │   │       │       │       │       │   │   ├─ DivertTarget_begin [551..552]
- │   │   │   │       │       │       │       │   │   │   └─ DivertTarget_begin_c1 [551..552]
- │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [551..552]: " "
- │   │   │   │       │       │       │       │   │   ├─ DivertTarget_content [552..553]
- │   │   │   │       │       │       │       │   │   │   └─ DivertPath [552..553]
- │   │   │   │       │       │       │       │   │   │       ├─ DivertPath_begin 552
- │   │   │   │       │       │       │       │   │   │       ├─ DivertPath_content [552..553]
- │   │   │   │       │       │       │       │   │   │       │   └─ DivertPart [552..553]
- │   │   │   │       │       │       │       │   │   │       │       └─ DivertPartName [552..553]: "b"
- │   │   │   │       │       │       │       │   │   │       └─ DivertPath_end 553
- │   │   │   │       │       │       │       │   │   └─ DivertTarget_end 553
- │   │   │   │       │       │       │       │   ├─ ExtraWhitespace [553..554]: " "
- │   │   │   │       │       │       │       │   └─ DivertUnknown [554..561]: "> After"
- │   │   │   │       │       │       │       └─ Tunnel_end 561
- │   │   │   │       │       │       └─ Divert_end 561
- │   │   │   │       │       └─ TextChunk_end 561
- │   │   │   │       └─ LineEnd_end 561
- │   │   │   └─ InlineDialogue_end 561
- │   │   ├─ Newline [561..562]: "\n"
- │   │   ├─ LuauSparkdownSequentialAlternatorBlock [562..603]
- │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [562..569]
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [562..564]
- │   │   │   │   │   └─ OptionalWhitespace [562..564]: "  "
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 564
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 564
- │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [564..569]
- │   │   │   │   │   └─ LuauControlKeyword [564..569]: "queue"
- │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 569
- │   │   │   │       └─ OptionalWhitespace 569
- │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [569..598]
- │   │   │   │   ├─ Newline [569..570]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [570..576]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [570..574]
- │   │   │   │   │   │   └─ ExtraWhitespace [570..574]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [574..575]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [575..576]
- │   │   │   │   │       └─ OptionalWhitespace [575..576]: " "
- │   │   │   │   ├─ Divert [576..589]
- │   │   │   │   │   ├─ Divert_begin [576..578]
- │   │   │   │   │   │   ├─ Divert_begin_c1 576
- │   │   │   │   │   │   │   └─ OptionalWhitespace 576
- │   │   │   │   │   │   └─ Divert_begin_c2 [576..578]
- │   │   │   │   │   │       └─ DivertMark [576..578]: "->"
- │   │   │   │   │   ├─ Divert_content [578..589]
- │   │   │   │   │   │   ├─ DivertTarget [578..580]
- │   │   │   │   │   │   │   ├─ DivertTarget_begin [578..579]
- │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [578..579]
- │   │   │   │   │   │   │   │       └─ OptionalWhitespace [578..579]: " "
- │   │   │   │   │   │   │   ├─ DivertTarget_content [579..580]
- │   │   │   │   │   │   │   │   └─ DivertPath [579..580]
- │   │   │   │   │   │   │   │       ├─ DivertPath_begin 579
- │   │   │   │   │   │   │   │       ├─ DivertPath_content [579..580]
- │   │   │   │   │   │   │   │       │   └─ DivertPart [579..580]
- │   │   │   │   │   │   │   │       │       └─ DivertPartName [579..580]: "a"
- │   │   │   │   │   │   │   │       └─ DivertPath_end 580
- │   │   │   │   │   │   │   └─ DivertTarget_end 580
- │   │   │   │   │   │   └─ Tunnel [580..589]
- │   │   │   │   │   │       ├─ Tunnel_begin [580..583]
- │   │   │   │   │   │       │   ├─ Tunnel_begin_c1 [580..581]
- │   │   │   │   │   │       │   │   └─ OptionalWhitespace [580..581]: " "
- │   │   │   │   │   │       │   └─ Tunnel_begin_c2 [581..583]
- │   │   │   │   │   │       │       └─ DivertMark [581..583]: "->"
- │   │   │   │   │   │       ├─ Tunnel_content [583..589]
- │   │   │   │   │   │       │   ├─ DivertTarget [583..585]
- │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [583..584]
- │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [583..584]
- │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [583..584]: " "
- │   │   │   │   │   │       │   │   ├─ DivertTarget_content [584..585]
- │   │   │   │   │   │       │   │   │   └─ DivertPath [584..585]
- │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 584
- │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [584..585]
- │   │   │   │   │   │       │   │   │       │   └─ DivertPart [584..585]
- │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [584..585]: "b"
- │   │   │   │   │   │       │   │   │       └─ DivertPath_end 585
- │   │   │   │   │   │       │   │   └─ DivertTarget_end 585
- │   │   │   │   │   │       │   ├─ ExtraWhitespace [585..586]: " "
- │   │   │   │   │   │       │   └─ DivertUnknown [586..589]: "> y"
- │   │   │   │   │   │       └─ Tunnel_end 589
- │   │   │   │   │   └─ Divert_end 589
- │   │   │   │   ├─ Newline [589..590]: "\n"
- │   │   │   │   ├─ LuauAlternatorSeparator [590..596]
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [590..594]
- │   │   │   │   │   │   └─ ExtraWhitespace [590..594]: "    "
- │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [594..595]: "|"
- │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [595..596]
- │   │   │   │   │       └─ OptionalWhitespace [595..596]: " "
- │   │   │   │   ├─ ImplicitAction [596..597]
- │   │   │   │   │   ├─ ImplicitAction_begin 596
- │   │   │   │   │   │   └─ ImplicitAction_begin_c1 596
- │   │   │   │   │   │       └─ OptionalWhitespace 596
- │   │   │   │   │   ├─ ImplicitAction_content [596..597]
- │   │   │   │   │   │   └─ ActionLineEnd [596..597]
- │   │   │   │   │   │       ├─ ActionLineEnd_begin 596
- │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 596
- │   │   │   │   │   │       │       └─ OptionalWhitespace 596
- │   │   │   │   │   │       ├─ ActionLineEnd_content [596..597]
- │   │   │   │   │   │       │   └─ TextChunk [596..597]
- │   │   │   │   │   │       │       ├─ TextChunk_begin 596
- │   │   │   │   │   │       │       ├─ TextChunk_content [596..597]
- │   │   │   │   │   │       │       │   └─ Word [596..597]: "c"
- │   │   │   │   │   │       │       └─ TextChunk_end 597
- │   │   │   │   │   │       └─ ActionLineEnd_end 597
- │   │   │   │   │   └─ ImplicitAction_end 597
- │   │   │   │   └─ Newline [597..598]: "\n"
- │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [598..603]
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [598..600]
- │   │   │       │   └─ OptionalWhitespace [598..600]: "  "
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [600..603]
- │   │   │       │   └─ LuauEndKeyword [600..603]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 603
- │   │   └─ Newline [603..604]: "\n"
- │   └─ SceneBlock_end [604..607]
- │       └─ SceneBlock_end_c1 [604..607]
- │           └─ LuauEndKeyword [604..607]: "end"
- └─ Newline [607..608]: "\n"
+ │   │   │   │   │   │   └─ Divert_begin_c2 [238..240]
+ │   │   │   │   │   │       └─ DivertMark [238..240]: "->"
+ │   │   │   │   │   ├─ Divert_content [240..246]
+ │   │   │   │   │   │   ├─ DivertTarget [240..242]
+ │   │   │   │   │   │   │   ├─ DivertTarget_begin [240..241]
+ │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [240..241]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [240..241]: " "
+ │   │   │   │   │   │   │   ├─ DivertTarget_content [241..242]
+ │   │   │   │   │   │   │   │   └─ DivertPath [241..242]
+ │   │   │   │   │   │   │   │       ├─ DivertPath_begin 241
+ │   │   │   │   │   │   │   │       ├─ DivertPath_content [241..242]
+ │   │   │   │   │   │   │   │       │   └─ DivertPart [241..242]
+ │   │   │   │   │   │   │   │       │       └─ DivertPartName [241..242]: "A"
+ │   │   │   │   │   │   │   │       └─ DivertPath_end 242
+ │   │   │   │   │   │   │   └─ DivertTarget_end 242
+ │   │   │   │   │   │   ├─ DivertStrayTextSpace [242..243]
+ │   │   │   │   │   │   │   └─ DivertStrayTextSpace_c1 [242..243]
+ │   │   │   │   │   │   │       └─ Whitespace [242..243]: " "
+ │   │   │   │   │   │   └─ DivertUnknown [243..246]: "> y"
+ │   │   │   │   │   └─ Divert_end 246
+ │   │   │   │   ├─ Newline [246..247]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [247..253]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [247..251]
+ │   │   │   │   │   │   └─ ExtraWhitespace [247..251]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [251..252]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [252..253]
+ │   │   │   │   │       └─ OptionalWhitespace [252..253]: " "
+ │   │   │   │   ├─ Divert [253..262]
+ │   │   │   │   │   ├─ Divert_begin [253..255]
+ │   │   │   │   │   │   ├─ Divert_begin_c1 253
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 253
+ │   │   │   │   │   │   └─ Divert_begin_c2 [253..255]
+ │   │   │   │   │   │       └─ DivertMark [253..255]: "->"
+ │   │   │   │   │   ├─ Divert_content [255..262]
+ │   │   │   │   │   │   ├─ DivertTarget [255..257]
+ │   │   │   │   │   │   │   ├─ DivertTarget_begin [255..256]
+ │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [255..256]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [255..256]: " "
+ │   │   │   │   │   │   │   ├─ DivertTarget_content [256..257]
+ │   │   │   │   │   │   │   │   └─ DivertPath [256..257]
+ │   │   │   │   │   │   │   │       ├─ DivertPath_begin 256
+ │   │   │   │   │   │   │   │       ├─ DivertPath_content [256..257]
+ │   │   │   │   │   │   │   │       │   └─ DivertPart [256..257]
+ │   │   │   │   │   │   │   │       │       └─ DivertPartName [256..257]: "a"
+ │   │   │   │   │   │   │   │       └─ DivertPath_end 257
+ │   │   │   │   │   │   │   └─ DivertTarget_end 257
+ │   │   │   │   │   │   └─ Tunnel [257..262]
+ │   │   │   │   │   │       ├─ Tunnel_begin [257..260]
+ │   │   │   │   │   │       │   ├─ Tunnel_begin_c1 [257..258]
+ │   │   │   │   │   │       │   │   └─ OptionalWhitespace [257..258]: " "
+ │   │   │   │   │   │       │   └─ Tunnel_begin_c2 [258..260]
+ │   │   │   │   │   │       │       └─ DivertMark [258..260]: "->"
+ │   │   │   │   │   │       ├─ Tunnel_content [260..262]
+ │   │   │   │   │   │       │   └─ DivertTarget [260..262]
+ │   │   │   │   │   │       │       ├─ DivertTarget_begin [260..261]
+ │   │   │   │   │   │       │       │   └─ DivertTarget_begin_c1 [260..261]
+ │   │   │   │   │   │       │       │       └─ OptionalWhitespace [260..261]: " "
+ │   │   │   │   │   │       │       ├─ DivertTarget_content [261..262]
+ │   │   │   │   │   │       │       │   └─ DivertPath [261..262]
+ │   │   │   │   │   │       │       │       ├─ DivertPath_begin 261
+ │   │   │   │   │   │       │       │       ├─ DivertPath_content [261..262]
+ │   │   │   │   │   │       │       │       │   └─ DivertPart [261..262]
+ │   │   │   │   │   │       │       │       │       └─ DivertPartName [261..262]: "b"
+ │   │   │   │   │   │       │       │       └─ DivertPath_end 262
+ │   │   │   │   │   │       │       └─ DivertTarget_end 262
+ │   │   │   │   │   │       └─ Tunnel_end 262
+ │   │   │   │   │   └─ Divert_end 262
+ │   │   │   │   └─ Newline [262..263]: "\n"
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [263..268]
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [263..265]
+ │   │   │       │   └─ OptionalWhitespace [263..265]: "  "
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [265..268]
+ │   │   │       │   └─ LuauEndKeyword [265..268]: "end"
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 268
+ │   │   ├─ Newline [268..269]: "\n"
+ │   │   ├─ ImplicitAction [269..299]
+ │   │   │   ├─ ImplicitAction_begin [269..271]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [269..271]
+ │   │   │   │       └─ OptionalWhitespace [269..271]: "  "
+ │   │   │   ├─ ImplicitAction_content [271..299]
+ │   │   │   │   └─ ActionLineEnd [271..299]
+ │   │   │   │       ├─ ActionLineEnd_begin 271
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 271
+ │   │   │   │       │       └─ OptionalWhitespace 271
+ │   │   │   │       ├─ ActionLineEnd_content [271..299]
+ │   │   │   │       │   ├─ TextChunk [271..272]
+ │   │   │   │       │   │   ├─ TextChunk_begin 271
+ │   │   │   │       │   │   ├─ TextChunk_content [271..272]
+ │   │   │   │       │   │   │   └─ Word [271..272]: "x"
+ │   │   │   │       │   │   └─ TextChunk_end 272
+ │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [272..297]
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [272..281]
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [272..273]
+ │   │   │   │       │   │   │   │   └─ Whitespace [272..273]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [273..275]
+ │   │   │   │       │   │   │   │   └─ AlternatorGlue [273..275]: ".."
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [275..276]
+ │   │   │   │       │   │   │   │   └─ ExtraWhitespace [275..276]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 276
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 276
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [276..281]
+ │   │   │   │       │   │   │   │   └─ LuauControlKeyword [276..281]: "queue"
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 281
+ │   │   │   │       │   │   │       └─ OptionalWhitespace 281
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [281..294]
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [281..282]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 281
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [281..282]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 282
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 282
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [282..292]
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 282
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [282..292]
+ │   │   │   │       │   │   │   │   │   └─ ArmDivert [282..292]
+ │   │   │   │       │   │   │   │   │       ├─ ArmDivert_begin [282..284]
+ │   │   │   │       │   │   │   │   │       │   ├─ ArmDivert_begin_c1 282
+ │   │   │   │       │   │   │   │   │       │   │   └─ OptionalWhitespace 282
+ │   │   │   │       │   │   │   │   │       │   └─ ArmDivert_begin_c2 [282..284]
+ │   │   │   │       │   │   │   │   │       │       └─ DivertMark [282..284]: "->"
+ │   │   │   │       │   │   │   │   │       ├─ ArmDivert_content [284..292]
+ │   │   │   │       │   │   │   │   │       │   ├─ DivertTarget [284..286]
+ │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_begin [284..285]
+ │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [284..285]
+ │   │   │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [284..285]: " "
+ │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_content [285..286]
+ │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertPath [285..286]
+ │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_begin 285
+ │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_content [285..286]
+ │   │   │   │       │   │   │   │   │       │   │   │       │   └─ DivertPart [285..286]
+ │   │   │   │       │   │   │   │   │       │   │   │       │       └─ DivertPartName [285..286]: "A"
+ │   │   │   │       │   │   │   │   │       │   │   │       └─ DivertPath_end 286
+ │   │   │   │       │   │   │   │   │       │   │   └─ DivertTarget_end 286
+ │   │   │   │       │   │   │   │   │       │   ├─ ExtraWhitespace [286..287]: " "
+ │   │   │   │       │   │   │   │   │       │   └─ ArmUnknown [287..292]: "> y z"
+ │   │   │   │       │   │   │   │   │       └─ ArmDivert_end 292
+ │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 292
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [292..293]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 292
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [292..293]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 293
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 293
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [293..294]
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 293
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [293..294]
+ │   │   │   │       │   │   │       │   └─ Word [293..294]: "b"
+ │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 294
+ │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [294..297]
+ │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [294..295]
+ │   │   │   │       │   │       │   └─ ExtraWhitespace [294..295]: " "
+ │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [295..297]
+ │   │   │   │       │   │           └─ AlternatorGlue [295..297]: ".."
+ │   │   │   │       │   └─ TextChunk [297..299]
+ │   │   │   │       │       ├─ TextChunk_begin 297
+ │   │   │   │       │       ├─ TextChunk_content [297..299]
+ │   │   │   │       │       │   ├─ Space [297..298]: " "
+ │   │   │   │       │       │   └─ Word [298..299]: "z"
+ │   │   │   │       │       └─ TextChunk_end 299
+ │   │   │   │       └─ ActionLineEnd_end 299
+ │   │   │   └─ ImplicitAction_end 299
+ │   │   ├─ Newline [299..300]: "\n"
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock [300..350]
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [300..307]
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [300..302]
+ │   │   │   │   │   └─ OptionalWhitespace [300..302]: "  "
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 302
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 302
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [302..307]
+ │   │   │   │   │   └─ LuauControlKeyword [302..307]: "queue"
+ │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 307
+ │   │   │   │       └─ OptionalWhitespace 307
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [307..345]
+ │   │   │   │   ├─ Newline [307..308]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [308..314]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [308..312]
+ │   │   │   │   │   │   └─ ExtraWhitespace [308..312]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [312..313]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [313..314]
+ │   │   │   │   │       └─ OptionalWhitespace [313..314]: " "
+ │   │   │   │   ├─ Divert [314..328]
+ │   │   │   │   │   ├─ Divert_begin [314..316]
+ │   │   │   │   │   │   ├─ Divert_begin_c1 314
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 314
+ │   │   │   │   │   │   └─ Divert_begin_c2 [314..316]
+ │   │   │   │   │   │       └─ DivertMark [314..316]: "->"
+ │   │   │   │   │   ├─ Divert_content [316..328]
+ │   │   │   │   │   │   ├─ DivertTarget [316..318]
+ │   │   │   │   │   │   │   ├─ DivertTarget_begin [316..317]
+ │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [316..317]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [316..317]: " "
+ │   │   │   │   │   │   │   ├─ DivertTarget_content [317..318]
+ │   │   │   │   │   │   │   │   └─ DivertPath [317..318]
+ │   │   │   │   │   │   │   │       ├─ DivertPath_begin 317
+ │   │   │   │   │   │   │   │       ├─ DivertPath_content [317..318]
+ │   │   │   │   │   │   │   │       │   └─ DivertPart [317..318]
+ │   │   │   │   │   │   │   │       │       └─ DivertPartName [317..318]: "A"
+ │   │   │   │   │   │   │   │       └─ DivertPath_end 318
+ │   │   │   │   │   │   │   └─ DivertTarget_end 318
+ │   │   │   │   │   │   ├─ DivertStrayTextSpace [318..319]
+ │   │   │   │   │   │   │   └─ DivertStrayTextSpace_c1 [318..319]
+ │   │   │   │   │   │   │       └─ Whitespace [318..319]: " "
+ │   │   │   │   │   │   └─ DivertUnknown [319..328]: "> blend x"
+ │   │   │   │   │   └─ Divert_end 328
+ │   │   │   │   ├─ Newline [328..329]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [329..335]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [329..333]
+ │   │   │   │   │   │   └─ ExtraWhitespace [329..333]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [333..334]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [334..335]
+ │   │   │   │   │       └─ OptionalWhitespace [334..335]: " "
+ │   │   │   │   ├─ Divert [335..344]
+ │   │   │   │   │   ├─ Divert_begin [335..337]
+ │   │   │   │   │   │   ├─ Divert_begin_c1 335
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 335
+ │   │   │   │   │   │   └─ Divert_begin_c2 [335..337]
+ │   │   │   │   │   │       └─ DivertMark [335..337]: "->"
+ │   │   │   │   │   ├─ Divert_content [337..344]
+ │   │   │   │   │   │   ├─ DivertTarget [337..339]
+ │   │   │   │   │   │   │   ├─ DivertTarget_begin [337..338]
+ │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [337..338]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [337..338]: " "
+ │   │   │   │   │   │   │   ├─ DivertTarget_content [338..339]
+ │   │   │   │   │   │   │   │   └─ DivertPath [338..339]
+ │   │   │   │   │   │   │   │       ├─ DivertPath_begin 338
+ │   │   │   │   │   │   │   │       ├─ DivertPath_content [338..339]
+ │   │   │   │   │   │   │   │       │   └─ DivertPart [338..339]
+ │   │   │   │   │   │   │   │       │       └─ DivertPartName [338..339]: "A"
+ │   │   │   │   │   │   │   │       └─ DivertPath_end 339
+ │   │   │   │   │   │   │   └─ DivertTarget_end 339
+ │   │   │   │   │   │   ├─ DivertStrayTextSpace [339..340]
+ │   │   │   │   │   │   │   └─ DivertStrayTextSpace_c1 [339..340]
+ │   │   │   │   │   │   │       └─ Whitespace [339..340]: " "
+ │   │   │   │   │   │   └─ DivertUnknown [340..344]: ">end"
+ │   │   │   │   │   └─ Divert_end 344
+ │   │   │   │   └─ Newline [344..345]: "\n"
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [345..350]
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [345..347]
+ │   │   │       │   └─ OptionalWhitespace [345..347]: "  "
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [347..350]
+ │   │   │       │   └─ LuauEndKeyword [347..350]: "end"
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 350
+ │   │   ├─ Newline [350..351]: "\n"
+ │   │   ├─ ImplicitAction [351..382]
+ │   │   │   ├─ ImplicitAction_begin [351..353]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [351..353]
+ │   │   │   │       └─ OptionalWhitespace [351..353]: "  "
+ │   │   │   ├─ ImplicitAction_content [353..382]
+ │   │   │   │   └─ ActionLineEnd [353..382]
+ │   │   │   │       ├─ ActionLineEnd_begin 353
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 353
+ │   │   │   │       │       └─ OptionalWhitespace 353
+ │   │   │   │       ├─ ActionLineEnd_content [353..382]
+ │   │   │   │       │   ├─ TextChunk [353..354]
+ │   │   │   │       │   │   ├─ TextChunk_begin 353
+ │   │   │   │       │   │   ├─ TextChunk_content [353..354]
+ │   │   │   │       │   │   │   └─ Word [353..354]: "x"
+ │   │   │   │       │   │   └─ TextChunk_end 354
+ │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [354..380]
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [354..363]
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [354..355]
+ │   │   │   │       │   │   │   │   └─ Whitespace [354..355]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [355..357]
+ │   │   │   │       │   │   │   │   └─ AlternatorGlue [355..357]: ".."
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [357..358]
+ │   │   │   │       │   │   │   │   └─ ExtraWhitespace [357..358]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 358
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 358
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [358..363]
+ │   │   │   │       │   │   │   │   └─ LuauControlKeyword [358..363]: "queue"
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 363
+ │   │   │   │       │   │   │       └─ OptionalWhitespace 363
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [363..377]
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [363..364]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 363
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [363..364]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 364
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 364
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [364..375]
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 364
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [364..375]
+ │   │   │   │       │   │   │   │   │   ├─ ArmDivert [364..370]
+ │   │   │   │       │   │   │   │   │   │   ├─ ArmDivert_begin [364..366]
+ │   │   │   │       │   │   │   │   │   │   │   ├─ ArmDivert_begin_c1 364
+ │   │   │   │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace 364
+ │   │   │   │       │   │   │   │   │   │   │   └─ ArmDivert_begin_c2 [364..366]
+ │   │   │   │       │   │   │   │   │   │   │       └─ DivertMark [364..366]: "->"
+ │   │   │   │       │   │   │   │   │   │   ├─ ArmDivert_content [366..370]
+ │   │   │   │       │   │   │   │   │   │   │   ├─ DivertTarget [366..368]
+ │   │   │   │       │   │   │   │   │   │   │   │   ├─ DivertTarget_begin [366..367]
+ │   │   │   │       │   │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [366..367]
+ │   │   │   │       │   │   │   │   │   │   │   │   │       └─ OptionalWhitespace [366..367]: " "
+ │   │   │   │       │   │   │   │   │   │   │   │   ├─ DivertTarget_content [367..368]
+ │   │   │   │       │   │   │   │   │   │   │   │   │   └─ DivertPath [367..368]
+ │   │   │   │       │   │   │   │   │   │   │   │   │       ├─ DivertPath_begin 367
+ │   │   │   │       │   │   │   │   │   │   │   │   │       ├─ DivertPath_content [367..368]
+ │   │   │   │       │   │   │   │   │   │   │   │   │       │   └─ DivertPart [367..368]
+ │   │   │   │       │   │   │   │   │   │   │   │   │       │       └─ DivertPartName [367..368]: "A"
+ │   │   │   │       │   │   │   │   │   │   │   │   │       └─ DivertPath_end 368
+ │   │   │   │       │   │   │   │   │   │   │   │   └─ DivertTarget_end 368
+ │   │   │   │       │   │   │   │   │   │   │   ├─ ExtraWhitespace [368..369]: " "
+ │   │   │   │       │   │   │   │   │   │   │   └─ ArmUnknown [369..370]: ">"
+ │   │   │   │       │   │   │   │   │   │   └─ ArmDivert_end 370
+ │   │   │   │       │   │   │   │   │   ├─ Word [370..373]: "end"
+ │   │   │   │       │   │   │   │   │   ├─ Space [373..374]: " "
+ │   │   │   │       │   │   │   │   │   └─ Word [374..375]: "z"
+ │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 375
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [375..376]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 375
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [375..376]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 376
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 376
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [376..377]
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 376
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [376..377]
+ │   │   │   │       │   │   │       │   └─ Word [376..377]: "b"
+ │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 377
+ │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [377..380]
+ │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [377..378]
+ │   │   │   │       │   │       │   └─ ExtraWhitespace [377..378]: " "
+ │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [378..380]
+ │   │   │   │       │   │           └─ AlternatorGlue [378..380]: ".."
+ │   │   │   │       │   └─ TextChunk [380..382]
+ │   │   │   │       │       ├─ TextChunk_begin 380
+ │   │   │   │       │       ├─ TextChunk_content [380..382]
+ │   │   │   │       │       │   ├─ Space [380..381]: " "
+ │   │   │   │       │       │   └─ Word [381..382]: "z"
+ │   │   │   │       │       └─ TextChunk_end 382
+ │   │   │   │       └─ ActionLineEnd_end 382
+ │   │   │   └─ ImplicitAction_end 382
+ │   │   ├─ Newline [382..383]: "\n"
+ │   │   ├─ ImplicitAction [383..413]
+ │   │   │   ├─ ImplicitAction_begin [383..385]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [383..385]
+ │   │   │   │       └─ OptionalWhitespace [383..385]: "  "
+ │   │   │   ├─ ImplicitAction_content [385..413]
+ │   │   │   │   └─ ActionLineEnd [385..413]
+ │   │   │   │       ├─ ActionLineEnd_begin 385
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 385
+ │   │   │   │       │       └─ OptionalWhitespace 385
+ │   │   │   │       ├─ ActionLineEnd_content [385..413]
+ │   │   │   │       │   ├─ TextChunk [385..386]
+ │   │   │   │       │   │   ├─ TextChunk_begin 385
+ │   │   │   │       │   │   ├─ TextChunk_content [385..386]
+ │   │   │   │       │   │   │   └─ Word [385..386]: "x"
+ │   │   │   │       │   │   └─ TextChunk_end 386
+ │   │   │   │       │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [386..411]
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [386..395]
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [386..387]
+ │   │   │   │       │   │   │   │   └─ Whitespace [386..387]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [387..389]
+ │   │   │   │       │   │   │   │   └─ AlternatorGlue [387..389]: ".."
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [389..390]
+ │   │   │   │       │   │   │   │   └─ ExtraWhitespace [389..390]: " "
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 390
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 390
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [390..395]
+ │   │   │   │       │   │   │   │   └─ LuauControlKeyword [390..395]: "queue"
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 395
+ │   │   │   │       │   │   │       └─ OptionalWhitespace 395
+ │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [395..408]
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [395..396]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 395
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [395..396]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 396
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 396
+ │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [396..406]
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 396
+ │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [396..406]
+ │   │   │   │       │   │   │   │   │   └─ ArmDivert [396..406]
+ │   │   │   │       │   │   │   │   │       ├─ ArmDivert_begin [396..398]
+ │   │   │   │       │   │   │   │   │       │   ├─ ArmDivert_begin_c1 396
+ │   │   │   │       │   │   │   │   │       │   │   └─ OptionalWhitespace 396
+ │   │   │   │       │   │   │   │   │       │   └─ ArmDivert_begin_c2 [396..398]
+ │   │   │   │       │   │   │   │   │       │       └─ DivertMark [396..398]: "->"
+ │   │   │   │       │   │   │   │   │       ├─ ArmDivert_content [398..406]
+ │   │   │   │       │   │   │   │   │       │   ├─ DivertTarget [398..400]
+ │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_begin [398..399]
+ │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [398..399]
+ │   │   │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [398..399]: " "
+ │   │   │   │       │   │   │   │   │       │   │   ├─ DivertTarget_content [399..400]
+ │   │   │   │       │   │   │   │   │       │   │   │   └─ DivertPath [399..400]
+ │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_begin 399
+ │   │   │   │       │   │   │   │   │       │   │   │       ├─ DivertPath_content [399..400]
+ │   │   │   │       │   │   │   │   │       │   │   │       │   └─ DivertPart [399..400]
+ │   │   │   │       │   │   │   │   │       │   │   │       │       └─ DivertPartName [399..400]: "A"
+ │   │   │   │       │   │   │   │   │       │   │   │       └─ DivertPath_end 400
+ │   │   │   │       │   │   │   │   │       │   │   └─ DivertTarget_end 400
+ │   │   │   │       │   │   │   │   │       │   ├─ ExtraWhitespace [400..401]: " "
+ │   │   │   │       │   │   │   │   │       │   └─ ArmUnknown [401..406]: "> {y}"
+ │   │   │   │       │   │   │   │   │       └─ ArmDivert_end 406
+ │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 406
+ │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [406..407]
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 406
+ │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [406..407]: "|"
+ │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 407
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 407
+ │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [407..408]
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 407
+ │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [407..408]
+ │   │   │   │       │   │   │       │   └─ Word [407..408]: "b"
+ │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 408
+ │   │   │   │       │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [408..411]
+ │   │   │   │       │   │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [408..409]
+ │   │   │   │       │   │       │   └─ ExtraWhitespace [408..409]: " "
+ │   │   │   │       │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [409..411]
+ │   │   │   │       │   │           └─ AlternatorGlue [409..411]: ".."
+ │   │   │   │       │   └─ TextChunk [411..413]
+ │   │   │   │       │       ├─ TextChunk_begin 411
+ │   │   │   │       │       ├─ TextChunk_content [411..413]
+ │   │   │   │       │       │   ├─ Space [411..412]: " "
+ │   │   │   │       │       │   └─ Word [412..413]: "z"
+ │   │   │   │       │       └─ TextChunk_end 413
+ │   │   │   │       └─ ActionLineEnd_end 413
+ │   │   │   └─ ImplicitAction_end 413
+ │   │   ├─ Newline [413..414]: "\n"
+ │   │   ├─ InlineDialogue [414..442]
+ │   │   │   ├─ InlineDialogue_begin [414..422]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [414..416]
+ │   │   │   │   │   └─ OptionalWhitespace [414..416]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [416..420]
+ │   │   │   │   │   └─ DialogueCharacter [416..420]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 416
+ │   │   │   │   │       ├─ DialogueCharacter_c2 416
+ │   │   │   │   │       ├─ DialogueCharacter_c3 416
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [416..420]
+ │   │   │   │   │       │   └─ DialogueCharacterName [416..420]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [416..420]
+ │   │   │   │   │       │           └─ Word [416..420]: "HERO"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 420
+ │   │   │   │   │       ├─ DialogueCharacter_c6 420
+ │   │   │   │   │       ├─ DialogueCharacter_c7 420
+ │   │   │   │   │       ├─ DialogueCharacter_c8 420
+ │   │   │   │   │       ├─ DialogueCharacter_c9 420
+ │   │   │   │   │       ├─ DialogueCharacter_c10 420
+ │   │   │   │   │       ├─ DialogueCharacter_c11 420
+ │   │   │   │   │       ├─ DialogueCharacter_c12 420
+ │   │   │   │   │       └─ DialogueCharacter_c13 420
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [420..421]
+ │   │   │   │   │   └─ ColonSeparator [420..421]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [421..422]
+ │   │   │   │   │   └─ RequiredWhitespace [421..422]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 422
+ │   │   │   ├─ InlineDialogue_content [422..442]
+ │   │   │   │   └─ LineEnd [422..442]
+ │   │   │   │       ├─ LineEnd_begin 422
+ │   │   │   │       │   └─ LineEnd_begin_c1 422
+ │   │   │   │       │       └─ OptionalWhitespace 422
+ │   │   │   │       ├─ LineEnd_content [422..442]
+ │   │   │   │       │   └─ TextChunk [422..442]
+ │   │   │   │       │       ├─ TextChunk_begin 422
+ │   │   │   │       │       ├─ TextChunk_content [422..442]
+ │   │   │   │       │       │   ├─ Word [422..424]: "Go"
+ │   │   │   │       │       │   └─ Divert [424..442]
+ │   │   │   │       │       │       ├─ Divert_begin [424..427]
+ │   │   │   │       │       │       │   ├─ Divert_begin_c1 [424..425]
+ │   │   │   │       │       │       │   │   └─ OptionalWhitespace [424..425]: " "
+ │   │   │   │       │       │       │   └─ Divert_begin_c2 [425..427]
+ │   │   │   │       │       │       │       └─ DivertMark [425..427]: "->"
+ │   │   │   │       │       │       ├─ Divert_content [427..442]
+ │   │   │   │       │       │       │   ├─ DivertTarget [427..429]
+ │   │   │   │       │       │       │   │   ├─ DivertTarget_begin [427..428]
+ │   │   │   │       │       │       │   │   │   └─ DivertTarget_begin_c1 [427..428]
+ │   │   │   │       │       │       │   │   │       └─ OptionalWhitespace [427..428]: " "
+ │   │   │   │       │       │       │   │   ├─ DivertTarget_content [428..429]
+ │   │   │   │       │       │       │   │   │   └─ DivertPath [428..429]
+ │   │   │   │       │       │       │   │   │       ├─ DivertPath_begin 428
+ │   │   │   │       │       │       │   │   │       ├─ DivertPath_content [428..429]
+ │   │   │   │       │       │       │   │   │       │   └─ DivertPart [428..429]
+ │   │   │   │       │       │       │   │   │       │       └─ DivertPartName [428..429]: "a"
+ │   │   │   │       │       │       │   │   │       └─ DivertPath_end 429
+ │   │   │   │       │       │       │   │   └─ DivertTarget_end 429
+ │   │   │   │       │       │       │   └─ Tunnel [429..442]
+ │   │   │   │       │       │       │       ├─ Tunnel_begin [429..432]
+ │   │   │   │       │       │       │       │   ├─ Tunnel_begin_c1 [429..430]
+ │   │   │   │       │       │       │       │   │   └─ OptionalWhitespace [429..430]: " "
+ │   │   │   │       │       │       │       │   └─ Tunnel_begin_c2 [430..432]
+ │   │   │   │       │       │       │       │       └─ DivertMark [430..432]: "->"
+ │   │   │   │       │       │       │       ├─ Tunnel_content [432..442]
+ │   │   │   │       │       │       │       │   ├─ DivertTarget [432..434]
+ │   │   │   │       │       │       │       │   │   ├─ DivertTarget_begin [432..433]
+ │   │   │   │       │       │       │       │   │   │   └─ DivertTarget_begin_c1 [432..433]
+ │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [432..433]: " "
+ │   │   │   │       │       │       │       │   │   ├─ DivertTarget_content [433..434]
+ │   │   │   │       │       │       │       │   │   │   └─ DivertPath [433..434]
+ │   │   │   │       │       │       │       │   │   │       ├─ DivertPath_begin 433
+ │   │   │   │       │       │       │       │   │   │       ├─ DivertPath_content [433..434]
+ │   │   │   │       │       │       │       │   │   │       │   └─ DivertPart [433..434]
+ │   │   │   │       │       │       │       │   │   │       │       └─ DivertPartName [433..434]: "b"
+ │   │   │   │       │       │       │       │   │   │       └─ DivertPath_end 434
+ │   │   │   │       │       │       │       │   │   └─ DivertTarget_end 434
+ │   │   │   │       │       │       │       │   ├─ ExtraWhitespace [434..435]: " "
+ │   │   │   │       │       │       │       │   └─ DivertUnknown [435..442]: "> After"
+ │   │   │   │       │       │       │       └─ Tunnel_end 442
+ │   │   │   │       │       │       └─ Divert_end 442
+ │   │   │   │       │       └─ TextChunk_end 442
+ │   │   │   │       └─ LineEnd_end 442
+ │   │   │   └─ InlineDialogue_end 442
+ │   │   ├─ Newline [442..443]: "\n"
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock [443..484]
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [443..450]
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [443..445]
+ │   │   │   │   │   └─ OptionalWhitespace [443..445]: "  "
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 445
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 445
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [445..450]
+ │   │   │   │   │   └─ LuauControlKeyword [445..450]: "queue"
+ │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 450
+ │   │   │   │       └─ OptionalWhitespace 450
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [450..479]
+ │   │   │   │   ├─ Newline [450..451]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [451..457]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [451..455]
+ │   │   │   │   │   │   └─ ExtraWhitespace [451..455]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [455..456]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [456..457]
+ │   │   │   │   │       └─ OptionalWhitespace [456..457]: " "
+ │   │   │   │   ├─ Divert [457..470]
+ │   │   │   │   │   ├─ Divert_begin [457..459]
+ │   │   │   │   │   │   ├─ Divert_begin_c1 457
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 457
+ │   │   │   │   │   │   └─ Divert_begin_c2 [457..459]
+ │   │   │   │   │   │       └─ DivertMark [457..459]: "->"
+ │   │   │   │   │   ├─ Divert_content [459..470]
+ │   │   │   │   │   │   ├─ DivertTarget [459..461]
+ │   │   │   │   │   │   │   ├─ DivertTarget_begin [459..460]
+ │   │   │   │   │   │   │   │   └─ DivertTarget_begin_c1 [459..460]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [459..460]: " "
+ │   │   │   │   │   │   │   ├─ DivertTarget_content [460..461]
+ │   │   │   │   │   │   │   │   └─ DivertPath [460..461]
+ │   │   │   │   │   │   │   │       ├─ DivertPath_begin 460
+ │   │   │   │   │   │   │   │       ├─ DivertPath_content [460..461]
+ │   │   │   │   │   │   │   │       │   └─ DivertPart [460..461]
+ │   │   │   │   │   │   │   │       │       └─ DivertPartName [460..461]: "a"
+ │   │   │   │   │   │   │   │       └─ DivertPath_end 461
+ │   │   │   │   │   │   │   └─ DivertTarget_end 461
+ │   │   │   │   │   │   └─ Tunnel [461..470]
+ │   │   │   │   │   │       ├─ Tunnel_begin [461..464]
+ │   │   │   │   │   │       │   ├─ Tunnel_begin_c1 [461..462]
+ │   │   │   │   │   │       │   │   └─ OptionalWhitespace [461..462]: " "
+ │   │   │   │   │   │       │   └─ Tunnel_begin_c2 [462..464]
+ │   │   │   │   │   │       │       └─ DivertMark [462..464]: "->"
+ │   │   │   │   │   │       ├─ Tunnel_content [464..470]
+ │   │   │   │   │   │       │   ├─ DivertTarget [464..466]
+ │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [464..465]
+ │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [464..465]
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [464..465]: " "
+ │   │   │   │   │   │       │   │   ├─ DivertTarget_content [465..466]
+ │   │   │   │   │   │       │   │   │   └─ DivertPath [465..466]
+ │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 465
+ │   │   │   │   │   │       │   │   │       ├─ DivertPath_content [465..466]
+ │   │   │   │   │   │       │   │   │       │   └─ DivertPart [465..466]
+ │   │   │   │   │   │       │   │   │       │       └─ DivertPartName [465..466]: "b"
+ │   │   │   │   │   │       │   │   │       └─ DivertPath_end 466
+ │   │   │   │   │   │       │   │   └─ DivertTarget_end 466
+ │   │   │   │   │   │       │   ├─ ExtraWhitespace [466..467]: " "
+ │   │   │   │   │   │       │   └─ DivertUnknown [467..470]: "> y"
+ │   │   │   │   │   │       └─ Tunnel_end 470
+ │   │   │   │   │   └─ Divert_end 470
+ │   │   │   │   ├─ Newline [470..471]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [471..477]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [471..475]
+ │   │   │   │   │   │   └─ ExtraWhitespace [471..475]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [475..476]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [476..477]
+ │   │   │   │   │       └─ OptionalWhitespace [476..477]: " "
+ │   │   │   │   ├─ ImplicitAction [477..478]
+ │   │   │   │   │   ├─ ImplicitAction_begin 477
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 477
+ │   │   │   │   │   │       └─ OptionalWhitespace 477
+ │   │   │   │   │   ├─ ImplicitAction_content [477..478]
+ │   │   │   │   │   │   └─ ActionLineEnd [477..478]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 477
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 477
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 477
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [477..478]
+ │   │   │   │   │   │       │   └─ TextChunk [477..478]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 477
+ │   │   │   │   │   │       │       ├─ TextChunk_content [477..478]
+ │   │   │   │   │   │       │       │   └─ Word [477..478]: "c"
+ │   │   │   │   │   │       │       └─ TextChunk_end 478
+ │   │   │   │   │   │       └─ ActionLineEnd_end 478
+ │   │   │   │   │   └─ ImplicitAction_end 478
+ │   │   │   │   └─ Newline [478..479]: "\n"
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [479..484]
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [479..481]
+ │   │   │       │   └─ OptionalWhitespace [479..481]: "  "
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [481..484]
+ │   │   │       │   └─ LuauEndKeyword [481..484]: "end"
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 484
+ │   │   └─ Newline [484..485]: "\n"
+ │   └─ SceneBlock_end [485..488]
+ │       └─ SceneBlock_end_c1 [485..488]
+ │           └─ LuauEndKeyword [485..488]: "end"
+ └─ Newline [488..489]: "\n"

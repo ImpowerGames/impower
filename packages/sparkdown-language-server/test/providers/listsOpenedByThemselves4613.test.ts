@@ -14,7 +14,7 @@ const typedBefore = (source: string) => source[source.indexOf("@1") - 1]!;
 const inScript = (source: string, trigger?: string) => labelsAt(source, { trigger });
 
 const inLuau = (source: string, trigger?: string): string[] => {
-  const uri = "file:///proj/helpers.luau";
+  const uri = "file:///proj/helpers.sdm";
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
   documents.set({ textDocument: { uri, text: source.replace("@1", ""), version: 1, languageId: "luau" } });
   const document = documents.get(uri)!;

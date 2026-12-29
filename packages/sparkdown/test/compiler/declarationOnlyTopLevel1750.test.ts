@@ -12,7 +12,7 @@ import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 const OTHER = "file://proj/scripts/other.sd";
-const HELPERS = "file://proj/helpers.luau";
+const HELPERS = "file://proj/helpers.sdm";
 const NEWLINE = String.fromCharCode(10);
 const lines = (...text: string[]) => text.join(NEWLINE) + NEWLINE;
 

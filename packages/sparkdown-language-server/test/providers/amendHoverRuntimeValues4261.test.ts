@@ -184,6 +184,11 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     expect((await shown(body)).sort()).toEqual(lines);
   });
 
+  it("shows the numbered items of the definition's own body, and what the script wrote for a run-time one (I-4842)", async () => {
+    expect((await shown(define("[1] = 7\n  [2] = v"))).sort()).toEqual(['["1"] = 7', "[2] = v", "price = 1", "size = 2"]);
+    expect((await shown(define("[1] = v") + "\n\n" + override("[1] = 9"))).sort()).toEqual(['["1"] = 9', "price = 1", "size = 2"]);
+  });
+
   it("keeps a run-time value of the kind in the list", async () => {
     expect((await shown("", "item")).sort()).toEqual(["price = v", "size = 2"]);
     expect((await shown("", "item.plain")).sort()).toEqual(["price = v", "size = 2"]);

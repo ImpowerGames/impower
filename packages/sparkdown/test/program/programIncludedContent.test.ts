@@ -50,7 +50,7 @@ const projectFiles = (texts: Record<string, string>, luau: Record<string, string
     uri,
     type: "script",
     name: uri.split("/").at(-1)!.split(".")[0]!,
-    ext: "luau",
+    ext: "sdm",
     text,
     version: 1,
     languageId: "luau",
@@ -136,7 +136,7 @@ describe("a script other than main", () => {
         context,
         { [MAIN]: lines("store counter = 0", "run start", "", "scene start", "  Main {counter}.", "end") },
         [],
-        { "file://proj/start.luau": "counter = 7\n" },
+        { "file://proj/start.sdm": "counter = 7\n" },
       ).beats,
     ).toEqual(["Main 7.\n"]);
   });
@@ -160,7 +160,7 @@ describe("a script other than main", () => {
       ),
       [SECOND]: lines("scene S", "  In S {bump()}.", "  -> .more", "  branch more", "    More.", "  end", "end"),
     };
-    const luau = { "file://proj/start.luau": "counter = 7\n" };
+    const luau = { "file://proj/start.sdm": "counter = 7\n" };
     const program = compileProgram(texts, luau);
     expect(reported(program)).toEqual([]);
     const root = program.chunks!;
@@ -227,7 +227,7 @@ describe("a script other than main", () => {
         "end",
       ),
     };
-    const luau = { "file://proj/start.luau": "total = total + 1\n" };
+    const luau = { "file://proj/start.sdm": "total = total + 1\n" };
     const program = compileProgram(texts, luau);
     expect(reported(program)).toEqual([]);
     const root = program.chunks!;
@@ -639,7 +639,7 @@ describe("an edit to main's `run` lines", () => {
 
   const letters = Object.fromEntries(
     ["a", "b", "c", "d"].map((name) => [
-      `file://proj/lib/${name}.luau`,
+      `file://proj/lib/${name}.sdm`,
       `log = log .. "${name.toUpperCase()}"\n`,
     ]),
   );
@@ -738,7 +738,7 @@ describe("an edit to main's `run` lines", () => {
   });
 
   it("runs as a cold compile does once the file a block-body run line names is added, and again once it is removed", () => {
-    const A = "file://proj/lib/a.luau";
+    const A = "file://proj/lib/a.sdm";
     const added = { [A]: letters[A]! };
     const s = session(
       {

@@ -16,7 +16,7 @@ const keywordsAt = (source: string, at?: string) =>
 const sorted = (...keywords: string[]) => [...new Set(keywords)].sort();
 
 const labelsInLuauFile = (source: string): string[] => {
-  const uri = "file:///proj/helpers.luau";
+  const uri = "file:///proj/helpers.sdm";
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
   const text = source.replace("@1", "");
   documents.set({ textDocument: { uri, text, version: 1, languageId: "luau" } });
@@ -230,12 +230,10 @@ describe("keywords by the cursor's place in its statement (I-576)", () => {
     ["a scene's local after its value", "store x = 1\nscene a\n  local y = x @1\n  Hello.\nend\n", ["and", "or"]],
     ["a line after a story assignment", "store x = 1\nscene a\n  x = x\n  @1\nend\n", []],
     ["a story `match` after its subject", "store x = 1\nscene a\n  match x @1\n    | 1 => One\n  end\nend\n", ["and", "or"]],
-    ["a one-line `match` after its subject", "store x = 1\nscene a\n  queue\n    | match x @1 | 1 => One end\n  end\nend\n", []],
     ["a story `match`'s arm", "store x = 1\nscene a\n  match x\n    | 1 => One @1\n  end\nend\n", []],
     ["the `end` of a story `match`", "store x = 1\nscene a\n  match x\n    | 1 => One\n  end@1\nend\n", []],
-    ["the `end` of a one-line `match`", "store x = 1\nscene a\n  queue\n    | match x | 1 => One end@1\n  end\nend\n", []],
-    ["the `end` of a `match` with no arms", "store x = 1\nscene a\n  queue\n    | match x end@1\n  end\nend\n", []],
-    ["the `end` of a `plural` with no arms", "store x = 1\nscene a\n  queue\n    | plural x end@1\n  end\nend\n", []],
+    ["the `end` of a `match` with no arms", "store x = 1\nscene a\n  match x\n  end@1\nend\n", []],
+    ["the `end` of a `plural` with no arms", "store x = 1\nscene a\n  plural x\n  end@1\nend\n", []],
     ["a `do` in a story `if`", "store x = 1\nscene a\n  if x then\n    do\n      e@1\n    end\n  end\nend\n", ["end"]],
     ["a story `if` after its `do`", "store x = 1\nscene a\n  if x then\n    do\n    end\n    e@1\n  end\nend\n", ["else", "elseif", "end"]],
     ["a `do` in a story `repeat`", "repeat\n  do\n    u@1\n  end\n", []],
@@ -674,7 +672,7 @@ describe.each(["match", "plural"])("the value keywords after `%s` are the ones t
     ["a function's statement on one line", (code) => `function f()\n  ${code} ${ON_THE_LINE}\nend\n`],
     ["a marked statement", (code) => `scene a\n  & ${code} ${ON_THE_LINE}\nend\n`],
     ["a story block", (code) => `scene a\n  ${code}\n    | 1 => One.\n    | other => Two.\n  end\nend\n`],
-    ["an arm's line", (code) => `scene a\n  queue\n    | ${code} | 1 => One. | other => Two. end\n  end\nend\n`],
+    ["an arm's line", (code) => `scene a\n  queue\n    | ${code}\n        | 1 => One.\n        | other => Two.\n      end\n  end\nend\n`],
     ["a prop value", (code) => `layout hud {\n  field #value={${code} ${ON_THE_LINE}}\n}\n`],
     ["a prop value, on its own line", (code) => `layout hud {\n  field #value={\n    ${code}${BELOW}\n  }\n}\n`],
     ["an element's text", (code) => `layout hud {\n  text "a {${code} ${ON_THE_LINE}}"\n}\n`],

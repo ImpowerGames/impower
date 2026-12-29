@@ -105,6 +105,20 @@ variables:
     - '{{LINE_COMMAND}}'
     - '{{WS}}'
 
+  LINE_COMMAND_OPENER:
+    - \[\[
+    - '[(][(]'
+
+  # lookaround: LuauAlternatorSeparator has read an arm's mark, so an image or a
+  # sound after it is not at a line's start, and ImplicitAction would play it as
+  # an empty line of text. LuauSparkdownOptionBody tries the line at any place of
+  # the arm's line, so only the text behind tells the arm's start. The opener is
+  # asked for first, which keeps the lookbehind from every other character
+  # (GRAMMAR.md §16.5).
+  ASSET_LINE_START:
+    - ^{{#OptionalWhitespace}}
+    - (?={{LINE_COMMAND_OPENER}}){{AFTER_ALTERNATOR_ARM_SEPARATOR}}
+
   TEXT_DIRECTIVE_CONTROLLED_BODY: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#TextDirectiveBody>{{TEXT_DIRECTIVE_BODY}})
 
   TEXT_DIRECTIVE_INSIDE:
@@ -150,13 +164,13 @@ repository:
     patterns: [ImageLine, AudioLine, ImageAndAudioLine]
 
   ImageLine:
-    match: ^{{#OptionalWhitespace}}(?<#ImageCommand|#ExtraWhitespace>{{LINE_IMAGE_COMMAND}}{{IMAGE_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
+    match: '{{ASSET_LINE_START}}(?<#ImageCommand|#ExtraWhitespace>{{LINE_IMAGE_COMMAND}}{{IMAGE_LINE_PART}}*)(?<#EndOfLine>{{EOL}})'
 
   AudioLine:
-    match: ^{{#OptionalWhitespace}}(?<#AudioCommand|#ExtraWhitespace>{{LINE_AUDIO_COMMAND}}{{AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
+    match: '{{ASSET_LINE_START}}(?<#AudioCommand|#ExtraWhitespace>{{LINE_AUDIO_COMMAND}}{{AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})'
 
   ImageAndAudioLine:
-    match: ^{{#OptionalWhitespace}}(?<#ImageCommand|#AudioCommand|#ExtraWhitespace>{{LINE_COMMAND}}{{IMAGE_AND_AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
+    match: '{{ASSET_LINE_START}}(?<#ImageCommand|#AudioCommand|#ExtraWhitespace>{{LINE_COMMAND}}{{IMAGE_AND_AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})'
 
   # lookaround: Punctuation, which takes an opener with no closer on its line as
   # text. Its begin is tried first in DisplayText so that a closed directive is

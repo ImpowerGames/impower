@@ -8,7 +8,10 @@ import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
 import { RunRecord } from "../classes/RunRecord";
-import { HISTORY_REASONS } from "../constants/HISTORY_REASONS";
+import {
+  HISTORY_REASONS,
+  type HistoryReason,
+} from "../constants/HISTORY_REASONS";
 import type { DocumentLocation } from "../types/DocumentLocation";
 import type { Instructions } from "../types/Instructions";
 import type { RunMenu } from "../types/PreviewRoute";
@@ -26,6 +29,7 @@ const CHECKPOINT_BASE_INTERVAL = 50;
 
 export interface RollHost {
   readonly destroyed: boolean;
+  readonly ended: boolean;
   readonly whenDestroyed: Promise<void>;
   readonly connection: Pick<Connection, "beginEpoch" | "emit">;
   readonly ui: Pick<
@@ -176,10 +180,27 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
       canStepOut,
       rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
       rollForwardRefusal: canRollForward ? null : HISTORY_REASONS.rollForward,
+      skipForwardRefusal: this.skipForwardRefusal,
       stepRefusal: behindLatest ? HISTORY_REASONS.step : null,
       stepOutRefusal: canStepOut ? null : HISTORY_REASONS.stepOut,
       heldChoices: run.heldChoices,
     };
+  }
+
+  get skipForwardRefusal(): HistoryReason | null {
+    const run = this._run;
+    if (run.canRollForward) {
+      return null;
+    }
+    if (this._host.ended) {
+      return HISTORY_REASONS.skipEnded;
+    }
+    if (!run.current) {
+      return HISTORY_REASONS.rollForward;
+    }
+    return run.current.shown.choices?.length
+      ? HISTORY_REASONS.skipChoice
+      : null;
   }
 
   noteShownChoices(instructions: Instructions | null): void {

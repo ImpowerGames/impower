@@ -52,10 +52,10 @@ describe("FunctionUnused for a local function", () => {
   });
 });
 
-describe("FunctionUnused in a .luau file reached by run (I-1369)", () => {
+describe("FunctionUnused in a .sdm file reached by run (I-1369)", () => {
   const lintsOf = (snippet: string) =>
-    diagnoseFilesDetailed({ "main.sd": 'run "snip"\n', "snip.luau": snippet })
-      .filter((d) => d.file === "snip.luau")
+    diagnoseFilesDetailed({ "main.sd": 'run "snip"\n', "snip.sdm": snippet })
+      .filter((d) => d.file === "snip.sdm")
       .map((d) => `${d.range!.start.line}:${d.range!.start.character} ${d.code}`)
       .sort();
 
@@ -72,12 +72,12 @@ describe("FunctionUnused in a .luau file reached by run (I-1369)", () => {
 
   test("a call at the file's top level is a use of a .sd script's function", () => {
     const main = 'run "snip"\nfunction helper()\nend\n';
-    expect(programUnused({ "main.sd": main, "snip.luau": "print(1)\n" })).toEqual([`main.sd: ${message("helper")}`]);
-    expect(programUnused({ "main.sd": main, "snip.luau": "helper()\n" })).toEqual([]);
+    expect(programUnused({ "main.sd": main, "snip.sdm": "print(1)\n" })).toEqual([`main.sd: ${message("helper")}`]);
+    expect(programUnused({ "main.sd": main, "snip.sdm": "helper()\n" })).toEqual([]);
   });
 
   test("a call in a .sd script is a use of the file's function", () => {
-    expect(programUnused({ "main.sd": 'run "snip"\n& g()\n', "snip.luau": "function g()\nend\n" })).toEqual([]);
+    expect(programUnused({ "main.sd": 'run "snip"\n& g()\n', "snip.sdm": "function g()\nend\n" })).toEqual([]);
   });
 });
 
