@@ -535,7 +535,7 @@ class DefinitionValues {
   private knownValue(expr: AstExpr): AstExpr | undefined {
     if (globalAt(expr) === undefined) return undefined;
     const types = this.startingTypes(expr);
-    if (!types?.some((type) => !(type instanceof AstTypeOptional))) return undefined;
+    if (!types?.some((type) => isTextType(type) || type instanceof AstTypeSingletonBool)) return undefined;
     const value = valueOfTypes(expr.location, types);
     return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
   }
@@ -634,7 +634,7 @@ class DefinitionValues {
     const global = globalAt(expr);
     if (global === undefined || this.document.ownGlobals.has(global) || this.document.definitions.isType(global)) return undefined;
     const starting = this.storeValue(expr);
-    if (this.around.statement === undefined && starting?.type !== "t") return undefined;
+    if (this.around.statement === undefined && starting?.type !== "t" && this.startingTypes(expr)?.length !== 1) return undefined;
     if (starting?.type !== undefined || starting?.holdsNumber) return this.reading.readsNumbers && starting.holdsNumber ? "number" : SCALAR_NAMES[starting.type ?? ""];
     const assigned = this.assigned(path, written);
     if (!assigned || !SCALARS.has(assigned.typeOf)) return undefined;

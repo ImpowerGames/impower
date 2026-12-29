@@ -157,6 +157,7 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
       const stores = TYPES + lines('store may_be: Mood? = "calm"', 'store loose: any = "slow"', 'store wide: string | { duration: number } = "slow"', 'store mixed: Mood | number = "calm"');
       const text = (type: string, value: string) => kind(`mood: ${type} = nil :: any`) + inScene(`& print(new hero({ mood = ${value} }))`);
       for (const [type, value] of [["Mood?", "may_be"], ["Mood", "loose"], ["{ duration: number }", "loose"], ["{ duration: number }", "wide"], ["Mood | number", "mixed"]] as const) expect(await inBothModes(text(type, value), { [OTHER]: stores })).toEqual([]);
+      expect(await inBothModes(text("string", "many"), { [OTHER]: lines("store many = 5") })).toEqual([wrong("many", "string", "number")]);
       expect(await inBothModes(text("Opt", "mixed"), { [OTHER]: stores })).toEqual(await inBothModes(stores.replace(TYPES, "") + text("Opt", "mixed")));
     });
 
