@@ -3,7 +3,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
 import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt } from "../../syntax/fixedFields";
-import { isKeyframePosition } from "../../syntax/keyframePositions";
+import { holdsKeyframes, isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { inferredKindType, isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { storyTextOf } from "../../../display/storyParts";
@@ -496,8 +496,7 @@ const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner
   return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
-const optionalFields = (type: string, path: readonly string[], known: readonly KnownProperty[]): string[] =>
-  (fixedFieldsIn(type, path)?.names ?? []).filter((name) => !known.some(({ key }) => key === name));
+export const readableFields = (type: string, path: readonly string[]): readonly string[] => (holdsKeyframes(type, path) ? [] : (fixedFieldsIn(type, path)?.names ?? []));
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
@@ -522,7 +521,7 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (nested) writeShape(lines, types, inner, type, name, at);
     if (changes.length > 0) writeFields(lines, changes);
   }
-  lines.push(...optionalFields(type, path, properties).map((key) => `P${key}`));
+  lines.push(...readableFields(type, path).filter((name) => !properties.some(({ key }) => key === name)).map((key) => `P${key}`));
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
     lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");

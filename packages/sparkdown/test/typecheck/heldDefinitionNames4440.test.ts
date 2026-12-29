@@ -264,6 +264,21 @@ describe("a name read or written through a property that holds a definition (I-4
     await inBothModes(text + inScene('& hero.bob.p.spred = "1px"'), [added("spred", "morph", "spread")]);
   });
 
+  test("the positions of a morph's and a text effect's keyframes are no names to read, and none is suggested", async () => {
+    const keyframes = "  keyframes { (from) { opacity = 0 }; (to) { opacity = 1 } }";
+    const text = lines("define texteffect.bounce {", keyframes, "}", "define morph.grow {", '  method = "match"', '  keyframes { (from) { screen { state = "off" } }; (to) { screen { state = "on" } } }', "}", "define hero {", "  p = morph.grow", "}", "define hero.ann {}");
+    expect(await reports(text + inScene("Got {texteffect.bounce.keyframes.to}, {morph.grow.keyframes.from}, {hero.ann.p.keyframes.from}, {hero.ann.p.keyframes.frm}."))).toEqual([missing("to", "bounce"), missing("from", "grow"), missing("from", "morph"), missing("frm", "morph")]);
+    await inBothModes(text + inScene("& morph.grow.keyframes.from = 1"), ["from: Cannot add property `from` to morph `grow`"]);
+    await inBothModes(text + inScene("Got {morph.grow.keyframes[1].offset}, {texteffect.bounce.keyframes[1].opacity}."), []);
+  });
+
+  test("a misspelt name of any part of a union has a suggestion, whichever part is first", async () => {
+    const kinds = HERO + lines("define framing.close {", "  zoom = 2", "}", "define morph.grow {", '  method = "match"', "}");
+    for (const [first, second, value] of [["framing", "hero", "framing.close"], ["hero", "framing", "hero.ann"], ["morph", "hero", "morph.grow"], ["hero", "morph", "hero.ann"]] as const)
+      expect(await reports(kinds + item(`p: ${first} | ${second} = ${value}`) + inScene("Got {item.sword.p.helth}."))).toEqual([missing("helth", `${first} | ${second}`, "health")]);
+    expect(await reports(kinds + item("p: hero | morph = hero.ann") + inScene("Got {item.sword.p.metod}."))).toEqual([missing("metod", "hero | morph", "method")]);
+  });
+
   test("a key that one part of a union has and one definition of the other allows is no mistake in `strict`", async () => {
     for (const [name, body] of [["big", "..."], ["saw", "declare health = 1"]]) {
       const text = HERO + lines("define tool {", "  size = 1", "}", `define tool.${name} {`, `  ${body}`, "}") + item(`either: tool | hero = tool.${name}`);

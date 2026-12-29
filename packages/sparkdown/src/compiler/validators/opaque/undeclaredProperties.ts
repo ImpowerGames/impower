@@ -18,7 +18,6 @@ import {
   definitionTypeShape,
   type ExpectedType,
   expectedType,
-  fixedFieldsIn,
   functionCounts,
   isNamedByType,
   isRecursiveType,
@@ -29,6 +28,7 @@ import {
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
+  readableFields,
   suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
@@ -96,9 +96,9 @@ function suggestedKeys(
   inBrackets: boolean,
   namedByType: readonly string[] = [],
 ): string[] {
-  const suggestion = hasFixedFields || fixedFieldsIn(type, path)?.names.length
+  const suggestion = hasFixedFields
     ? suggestedFixedField(type, path, key)
-    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
+    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType, ...readableFields(type, path)])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];
