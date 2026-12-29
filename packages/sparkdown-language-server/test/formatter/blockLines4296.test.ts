@@ -1,5 +1,6 @@
+import { CaseProgram } from "@impower/sparkdown/test/corpus/CaseProgram";
+import { CorpusStory } from "@impower/sparkdown/test/corpus/CorpusStory";
 import { compileScript, recordedScript, storyRun, type RecordingContext } from "@impower/sparkdown/test/program/programHarness";
-import { testStory } from "@impower/sparkdown/test/engineUnderTest";
 import { beforeAll, describe, expect, test } from "vitest";
 import { formatSource, formatTyped } from "./formatSource";
 
@@ -247,8 +248,9 @@ const BRACES: Script[] = [
 beforeAll(() => {
   const text = script(scene("match n", "  | 1 =>", "      It pours.", "end"));
   expect(formatSource(text)).toBe(text);
-  const { program } = compileScript(text);
-  expect(storyRun(testStory(program.chunks!)).beats).not.toEqual([]);
+  definitionsOf(text);
+  const files = new Map([["main.sd", text]]);
+  expect(storyRun(new CorpusStory(new CaseProgram(files), files)).beats).not.toEqual([]);
 }, 120_000);
 
 describe("Format Document gives each line of a block its own line (I-4296)", () => {
