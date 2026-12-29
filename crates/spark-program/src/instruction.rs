@@ -46,6 +46,8 @@ pub enum Constant {
     True,
     /// False.
     False,
+    /// What stands in the table of an `override` for a property that the block clears.
+    Cleared,
 }
 
 /// The mark a [`Instruction::Run`] writes among a line's parts. An index is one of the program's pool of the mark's kind.
