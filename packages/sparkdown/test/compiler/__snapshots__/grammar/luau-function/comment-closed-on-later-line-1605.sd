@@ -30,6 +30,9 @@ scene start
 ]]print(c)
   local d: number --[[ c
   d ]] print(1)
+  local e, --[[ c
+]]f = 1, 2 --[[ d
+]]local g = 3 print(g)
   & n = player --[[ c
 ]] . mood
   & n = 1

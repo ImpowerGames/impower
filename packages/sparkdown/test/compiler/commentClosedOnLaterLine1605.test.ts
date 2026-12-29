@@ -71,7 +71,7 @@ const PLACES: Place[] = [
 const COMMENTS = ["--[[a\n]]", "--[[a\n  b]]", "--[[a\n\n\n  b [1] ]]", "--[=[a\n]] ]=]", "--[====[a\n]====]"];
 
 const DECLARED = ["1", '"s"', "m", "m + 1", "-m", "not m", "#log", 'log .. "x"', "m :: number", "{ 1 }", "player.mood", "pr(1)", "m == 5 and 2"];
-const DECLARATIONS = [...DECLARED.map((value) => `local x = ${value}`), "local x: number = 1", "local x, y = 1, 2", "local x: number"];
+const DECLARATIONS = [...DECLARED.map((value) => `local x = ${value}`), "local x: number = 1", "local x, y = 1, m + 2", "local x: number"];
 const ASSIGNMENTS = ["n = 1", "n = m", "n += 1", "n = m + 1", "player.mood = 1"];
 const FOLLOWING = ["pr(2)", "local z = 2", "if m == 5 then pr(2) end", "do pr(2) end"];
 
@@ -144,6 +144,41 @@ describe("a statement after such a comment on a scene's line (I-1605)", () => {
   test("it runs", (context) => {
     const text = SCENE("local x = 1 --[[a\n]]pr(2)\n  local y = m --[[a\n  b]] pr(3)\n  local z = 1 --[[a\n]]local w = z + 3 --[[b\n]]pr(w)");
     expect(play(text, context)).toEqual({ errors: [], output: "Log 2;3;4; n 0.\n" });
+  });
+
+  const LINES: [line: string, logged: string][] = [
+    ["local x = 1 --[[a\n]]local y = 3 pr(y)", "3;"],
+    ["local x = 1 --[[a\n]] local y = 3 pr(y)", "3;"],
+    ["local x = 1 --[[a\n]]--[[b]]local y = 3 pr(y)", "3;"],
+    ["local x = 1 --[[a\n]]pr(2) local y = 3 pr(y)", "2;3;"],
+    ["local x = 1 --[[a\n]]local y = 3 --[[b\n]]local z = 4 pr(y + z)", "7;"],
+    ["local x = 1 --[[a\n]]; local y = 3 pr(y)", "3;"],
+    ["local x = 1 --[[a\n]]+ 1 pr(x)", "2;"],
+    ["local x = m --[[a\n]]and 2 pr(x)", "2;"],
+    ["local x = 1 --[[a]] --[[b\n]] pr(3)", "3;"],
+    ["local x = 1 --[[a\n]](pr)(2)", "2;"],
+  ];
+
+  test.for(LINES)("the statements after the first run too: %j", ([line, logged], context) => {
+    expect(play(SCENE(line), context)).toEqual({ errors: [], output: `Log ${logged} n 0.\n` });
+  });
+
+  const UNFINISHED: [line: string, logged: string][] = [
+    ["local x, --[[a\n]]y = 1, 2 pr(x + y)", "3;"],
+    ["local x, y = 1, --[[a\n]]m pr(y)", "5;"],
+    ["local x: number, --[[a\n]]y: number = 1, 2 pr(y)", "2;"],
+    ["local --[[a\n]]y = 2 pr(y)", "2;"],
+    ["local x = --[[a\n]]m pr(x)", "5;"],
+    ["local x: --[[a\n]]number = 2 pr(x)", "2;"],
+    ["local x --[[a\n]]= m pr(x)", "5;"],
+  ];
+
+  test.for(UNFINISHED)("a declaration goes on after a comment that follows no value: %j", ([line, logged], context) => {
+    for (const write of [SCENE, AMP]) {
+      expect(errorsOf(write(line))).toEqual([]);
+      expect(["", "--[[a]]"].map((comment) => shapeOf(write(line.replace("--[[a\n]]", comment))))).toContain(shapeOf(write(line)));
+    }
+    expect(play(SCENE(line), context)).toEqual({ errors: [], output: `Log ${logged} n 0.\n` });
   });
 
   test("story text that begins with closing brackets stays text", (context) => {

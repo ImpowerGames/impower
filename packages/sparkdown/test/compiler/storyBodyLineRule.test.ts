@@ -210,14 +210,13 @@ describe("a block comment after a story declaration's keyword stays in the decla
 });
 
 describe("a block comment after a story declaration's target is never story text (#1207)", () => {
-  test.for<[string, string, string?]>([
+  test.for<[string, string]>([
     ["an untyped target", "local a --[[b]]display(1)"],
     ["a space before the call", "local a --[[b]] display(1)"],
     ["a typed target", "local a: number --[[b]]display(1)"],
     ["a target list", "local a, b --[[c]]display(1)"],
-    ["a comment that spans lines", "local a --[[b\n]]", "display(1)"],
-  ])("%s", ([_name, declaration, call = ""], context) => {
-    const statement = declaration + call;
+    ["a comment that spans lines", "local a --[[b\n]]display(1)"],
+  ])("%s", ([_name, statement], context) => {
     const source = inScene(`${statement}\nAfter.\n`);
     const { errors, output } = run(source, context);
     expect(errors).toEqual([]);
@@ -227,7 +226,7 @@ describe("a block comment after a story declaration's target is never story text
     expect(topNodes(source).find((node) => node.from === from)).toEqual({
       name: "LuauSparkdownVariableDefinition",
       from,
-      to: from + written.length - call.length,
+      to: from + written.length,
     });
   });
 

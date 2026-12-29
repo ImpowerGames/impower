@@ -1058,16 +1058,20 @@ variables:
   # lookaround: `Action` reads a line that begins with closing brackets as story text. Only the statement whose comment they close knows them for a comment's, and that comment ends before them with the statement still open, so the statement steps past its own end there and `LuauTypeTrailingBlockCommentClose` among its patterns reads them. Ordering cannot give them to it, since an end is tried before the patterns. A statement is at that place for no other reason: the end of its line ends it before.
   LUAU_NOT_AT_COMMENT_CLOSE: (?!{{LUAU_COMMENT_CLOSE_BEFORE_CODE}})
   LUAU_STORY_STATEMENT_LINE_START: (?:^{{LUAU_NOT_AT_COMMENT_CLOSE}})
-  LUAU_STORY_DECLARATION_STOP: (?:{{LUAU_STORY_STATEMENT_LINE_START}}|{{LUAU_NOT_AT_COMMENT_CLOSE}}{{WS}}*(?:$|[&;)\]}]))
   LUAU_LINE_TO_EARLIER_COMMENT_CLOSE: (?:^(?:[^\[\n]|\[[^\[\]\n]*\])*\]=*\])
   # lookaround: `LuauPropertyIndexer` and `LuauString` end in the same brackets as a comment from an earlier line, which `LuauTypeTrailingBlockCommentClose` reads. The line behind tells them apart, since it opens no bracket for the comment's. The statement after the comment is `LuauSparkdownFollowingStatement`'s on a scene's line, which `Action` would read as text, and the rule that held the comment has closed by then, so no order or end can carry the choice. The first check keeps a long line of prose cheap.
   LUAU_EARLIER_COMMENT_CLOSE_BEHIND: (?:(?<=\])(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}))
+  # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`, further along the line. A line that such a close begins is Luau's to its end, as one that a declaration begins is, and `Action` would read the rest of it as story text.
+  LUAU_EARLIER_COMMENT_LINE_BEHIND: (?:(?<=\][^\n]*)(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}[^\n]*))
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, whose second check keeps the text after a block's opener for `Action`.
+  LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND: (?:{{LUAU_EARLIER_COMMENT_LINE_BEHIND}}(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*))
+  LUAU_STORY_CODE_LINE_BEHIND: (?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_EARLIER_COMMENT_LINE_BEHIND}})
+  # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`. A `(` right after the close begins a statement, and further along the line it is `Action`'s.
+  LUAU_STORY_STATEMENT_AT_COMMENT_CLOSE: (?:(?={{WS}}*(?:{{LUAU_STORY_FOLLOWING_START}}|[(])){{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}})
   # lookaround: `LuauAccessPath` ended before the comment, whose first line cannot show that a member follows its close, so the member is told by the brackets behind it. `LuauAccessPath` reads a member after an index itself, and no other value that ends in them has one. An index is left out: `LuauTableIndexDeclaration` begins the same way after a comment.
   LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?:(?=[.]{{WS}}*{{LUAU_WORD}})(?<=\]=*\]{{WS}}*))
   # lookaround: `LuauComment` begins at the same comment, as `LuauCommentedPropertyAccess` says.
   LUAU_COMMENTED_MEMBER_START: (?:(?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)|{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}})
-  # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`. `LuauSparkdownExplicitExpression` would read the statement into the declaration.
-  LUAU_STATEMENT_AFTER_EARLIER_COMMENT: (?:(?={{LUAU_STATEMENT_CODE_AHEAD}}|[(]){{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}})
   # lookaround: `LuauThenKeyword` and the other keywords that end every rule around a value are not a statement's, so the comment before one reads its own brackets. `LuauTypeTrailingBlockCommentClose` is read by a body, and a condition or a clause is none.
   LUAU_STATEMENT_AFTER_CLOSE_AHEAD: (?:(?!{{LUAU_GLUED_KEYWORD}}){{LUAU_STATEMENT_CODE_AHEAD}})
   # lookaround: as for `LUAU_STATEMENT_AFTER_CLOSE_AHEAD`, after a type.
@@ -1566,7 +1570,7 @@ repository:
   # and `LuauSparkdownExplicitStatement` an `&`.
   LuauSparkdownFollowingStatement:
     variantOf: LuauSparkdownExplicitStatement
-    begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})|{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}|{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|(?={{WS}}*(?:{{LUAU_STORY_FOLLOWING_START}}|[(])){{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}})({{WS}}*)"
+    begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})|{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}|{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_CODE_LINE_BEHIND}}|{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND}}|{{LUAU_STORY_STATEMENT_AT_COMMENT_CLOSE}})({{WS}}*)"
     beginCaptures:
       1:
         patterns:
@@ -1622,7 +1626,6 @@ repository:
         patterns:
           - { include: "#LuauReassignmentTargets" }
     patterns:
-      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
@@ -1632,7 +1635,11 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "{{LUAU_NOT_AT_COMMENT_CLOSE}}(?:{{LUAU_REASSIGNMENT_END}})|{{LUAU_STATEMENT_AFTER_EARLIER_COMMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|(?={{WS}}*[&])"
+    end: "({{LUAU_COMMENT_CLOSE_BEFORE_CODE}})|{{LUAU_REASSIGNMENT_END}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|(?={{WS}}*[&])"
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkdownCommentClose" }
 
   LuauReassignmentTargets:
     patterns:
@@ -3743,8 +3750,8 @@ repository:
           - { include: "#LuauComment" }
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
+      - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitTargetTypeCast" }
       - { include: "#LuauSparkdownVariableAssignment" }
@@ -3754,7 +3761,11 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?={{LUAU_STORY_DECLARATION_STOP}})|{{LUAU_STATEMENT_AFTER_EARLIER_COMMENT}}|(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})|(?={{WS}}*{{LUAU_DECLARATION_STOP}})|{{LUAU_COMMENT_BEFORE_ASSIGNMENT}}|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_STATEMENT_AFTER_TYPE}}"
+    end: "({{LUAU_COMMENT_CLOSE_BEFORE_CODE}})|(?={{BEAT}})|(?=^|{{WS}}*(?:$|[&;)\\]}]))|(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})|(?={{WS}}*{{LUAU_DECLARATION_STOP}})|{{LUAU_COMMENT_BEFORE_ASSIGNMENT}}|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_STATEMENT_AFTER_TYPE}}"
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkdownCommentClose" }
 
   LuauVariableDefinitionValue:
     patterns:
@@ -3858,7 +3869,7 @@ repository:
       - { include: "#LuauSparkdownExplicitTypeAnnotationOperation" }
       - { include: "#LuauSparkdownAssignmentOperation" }
       - { include: "#LuauFunctionDefinition" }
-    end: (?={{BEAT}})|(?=^|$|{{WS}}|[,;)\]}&])|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|(?<=\]=*\])(?={{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STATEMENT_AFTER_TYPE}}
+    end: (?={{BEAT}})|(?=^|$|{{WS}}|[,;)\]}&])|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|(?<=\]=*\]{{WS}}*)(?={{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STATEMENT_AFTER_TYPE}}
 
   LuauSparkdownControlBlock:
     patterns:
@@ -9225,6 +9236,10 @@ repository:
       1:
         patterns:
           - { include: "#LuauCommentMark" }
+
+  LuauSparkdownCommentClose:
+    variantOf: LuauTypeTrailingBlockCommentClose
+    match: (\]=*\])
 
   LuauDivertTargetType:
     tag: standard(typeName)
