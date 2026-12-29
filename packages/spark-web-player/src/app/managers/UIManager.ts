@@ -34,6 +34,7 @@ import { presentTime } from "../../../../spark-dom/src/utils/presentTime";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
+import { BendClock } from "./BendClock";
 import { scrollEnd } from "../utils/scrollEnd";
 import { streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
@@ -842,7 +843,7 @@ export default class UIManager extends Manager {
     waits: (animation) => this._hold.waits(animation),
     restartsAt: (animation) => this._hold.restartsAt(animation),
     firesAt: () => this._unfired.firesAt(),
-    bendsFrom: () => this._morphResumedAt,
+    bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
@@ -1168,28 +1169,17 @@ export default class UIManager extends Manager {
     morphs?.attachClock(this);
     morphs?.setSession(`play:${++playSessions}`);
     this.endSpeech();
-    this._morphClockSeen = undefined;
-    this._morphClockAt = undefined;
-    this._morphResumedAt = undefined;
+    this._bendClock.clear();
   }
 
-  protected _morphClockSeen?: number;
-
-  protected _morphClockAt?: number;
-
-  protected _morphResumedAt?: number;
+  protected readonly _bendClock = new BendClock({
+    advance: (seconds) => this.morphs?.advance(seconds),
+    timed: () => Boolean(this.app.overlay?.ownerDocument.timeline),
+    now: () => this.presentNow(),
+  });
 
   override onUpdate(time: Clock) {
-    const elapsed = time.elapsedTime;
-    const seen = this._morphClockSeen;
-    this._morphClockSeen = elapsed;
-    const now = this.onTimeline(this.presentNow());
-    const since = now === undefined || this._morphResumedAt === undefined ? Infinity : (now - this._morphResumedAt) / 1000;
-    this._morphResumedAt = undefined;
-    this._morphClockAt = now;
-    if (seen !== undefined && elapsed > seen) {
-      this.morphs?.advance(Math.min(elapsed - seen, since));
-    }
+    this._bendClock.update(time.elapsedTime);
     this.settleMovies();
   }
 
@@ -1385,9 +1375,7 @@ export default class UIManager extends Manager {
   override onPause() {
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
-      if (this._morphClockAt !== undefined) {
-        this.morphs?.advance((this._heldAt - this._morphClockAt) / 1000);
-      }
+      this._bendClock.pause(this._heldAt);
     }
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
@@ -1400,8 +1388,7 @@ export default class UIManager extends Manager {
     if (this._heldAt != null) {
       this._lag += now - this._heldAt;
       this._heldAt = undefined;
-      this._morphResumedAt = this.onTimeline(now);
-      this._morphClockAt = this._morphResumedAt;
+      this._bendClock.resume(now);
       this._unfired.resume();
     }
     this._hold.resume(now);
@@ -3468,10 +3455,6 @@ export default class UIManager extends Manager {
 
   protected presentNow(): number {
     return this.preciseNow(this.documentNow());
-  }
-
-  protected onTimeline(now: number): number | undefined {
-    return this.app.overlay?.ownerDocument.timeline ? now : undefined;
   }
 
   protected _inFrame = false;
