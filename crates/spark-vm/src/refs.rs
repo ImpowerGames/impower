@@ -232,9 +232,9 @@ enum Kept {
 /// ```
 #[derive(Debug, Default)]
 pub struct Refs {
-    tables: BTreeSet<TableId>,
     functions: Arena<Function>,
     ids: BTreeMap<Function, FunctionId>,
+    given: BTreeSet<Kept>,
     holds: BTreeMap<Kept, u32>,
     handed: BTreeSet<Kept>,
 }
@@ -255,7 +255,7 @@ impl Refs {
         let value = heap.single(value);
         if let Some(function) = Function::of(value).filter(|function| function.is_held(heap)) {
             let id = self.id_of(function);
-            self.handed.insert(Kept::Function(id));
+            self.give(Kept::Function(id));
             return ValueRef::Function(id);
         }
         let scalar = match value {
@@ -269,8 +269,7 @@ impl Refs {
                 return parts.unwrap_or(ValueRef::Scalar(Scalar::Nil));
             }
             Value::Table(table) if heap.table(table).is_some() => {
-                self.tables.insert(table);
-                self.handed.insert(Kept::Table(table));
+                self.give(Kept::Table(table));
                 return ValueRef::Table(table);
             }
             Value::Nil
@@ -322,18 +321,16 @@ impl Refs {
     /// The table an id names, or `None` when the id is stale: the VM did not give it since the story's tables were last replaced, or the heap no longer holds the table.
     #[must_use]
     pub fn table(&self, heap: &Heap, table: TableId) -> Option<TableId> {
-        let given = self.tables.contains(&table);
+        let given = self.given.contains(&Kept::Table(table));
         (given && heap.table(table).is_some()).then_some(table)
     }
 
-    /// The function value an id names, or `None` when the id is stale.
+    /// The function value an id names, or `None` when the id is stale: the VM did not give it since the story's tables were last replaced, or the heap no longer holds the function.
     #[must_use]
     pub fn function(&self, heap: &Heap, function: FunctionId) -> Option<Value> {
-        let held = self
-            .functions
-            .get(function.0)
-            .filter(|held| held.is_held(heap))?;
-        Some(held.value())
+        let given = self.given.contains(&Kept::Function(function));
+        let held = self.functions.get(function.0).filter(|_| given);
+        Some(held.filter(|held| held.is_held(heap))?.value())
     }
 
     /// Keeps the table or function `reference` names for the caller, so that its id stays good across runs even when nothing in the story reaches it. Holds are counted: each is ended by one [`Refs::release`]. `false` for a stale id, and `true`, with nothing to keep, for a reference that names neither a table nor a function.
@@ -472,9 +469,8 @@ impl Refs {
         })
     }
 
-    /// Forgets every table and function that `heap` freed, after a collection. A freed function's id is stale from then on, as a freed table's is at once.
+    /// Forgets every table and function that `heap` freed, after a collection. A freed function's id is stale from then on, as a freed table's is at once, and no later function is given it.
     pub fn forget_freed(&mut self, heap: &Heap) {
-        self.tables.retain(|table| heap.table(*table).is_some());
         for key in self.functions.keys() {
             let freed = |function: &Function| !function.is_held(heap);
             if let Some(function) = self.functions.get(key).copied().filter(freed) {
@@ -482,11 +478,16 @@ impl Refs {
                 self.ids.remove(&function);
             }
         }
+        let functions = &self.functions;
+        self.given.retain(|kept| match kept {
+            Kept::Table(table) => heap.table(*table).is_some(),
+            Kept::Function(function) => functions.contains(function.0),
+        });
     }
 
     /// Begins another story, as the operation that replaces a story's tables does: every hold has ended, nothing is handed out, and every id that was given is stale from now on.
     ///
-    /// A table or a function of the story before may live on, where a snapshot keeps it, and no operation here answers for it until one gives it again, as the first to read it does after a restore has put it back in the story. A table then leaves under the id it had, which is the table's for as long as it lives, and a function under a new one.
+    /// A table or a function of the story before may live on, where a snapshot keeps it, and no operation here answers for it until one gives it again, as the first to read it does after a restore has put it back in the story. It then leaves under the id it had, which is its own for as long as it lives.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -507,11 +508,15 @@ impl Refs {
     /// assert_eq!(refs.entries(&heap, before), Some(vec![]));
     /// ```
     pub fn begin_story(&mut self) {
-        self.tables.clear();
-        self.functions.clear();
-        self.ids.clear();
+        self.given.clear();
         self.holds.clear();
         self.handed.clear();
+    }
+
+    /// Notes that an operation gives the id of `kept` to code outside the VM: the id is good from now on, and what it names is kept until the script next runs.
+    fn give(&mut self, kept: Kept) {
+        self.given.insert(kept);
+        self.handed.insert(kept);
     }
 
     /// The id of `function`, which is the one it was given before while it has one.
@@ -546,7 +551,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{
-        Argument, EntryKey, FunctionId, Refs, Scalar, SetEntryError, TableEntry, ValueRef,
+        Argument, EntryKey, FunctionId, Kept, Refs, Scalar, SetEntryError, TableEntry, ValueRef,
     };
     use crate::heap::{Closure, Heap, Table, TableId, Tracking, Userdata};
     use crate::literal::{Literal, LiteralEntry, LiteralTable};
@@ -908,7 +913,8 @@ mod tests {
     }
 
     #[test]
-    fn a_function_that_comes_back_after_the_story_s_tables_were_replaced_is_given_a_new_id() {
+    fn a_function_that_comes_back_after_the_story_s_tables_were_replaced_leaves_under_the_id_it_had()
+     {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
         let function = closure(&mut heap);
@@ -917,9 +923,14 @@ mod tests {
 
         refs.begin_story();
 
-        let after = [function, symbol].map(|value| refs.ref_of(&heap, value));
-        assert!(before.iter().all(|given| !after.contains(given)));
+        let stale = before.clone().map(Argument::from);
         assert!(before.iter().all(|stale| !refs.hold(&heap, stale)));
+        for stale in &stale {
+            assert_eq!(refs.resolve(&mut heap, stale), None);
+        }
+
+        let after = [function, symbol].map(|value| refs.ref_of(&heap, value));
+        assert_eq!(after, before);
         assert!(after.iter().all(|given| refs.hold(&heap, given)));
     }
 
@@ -950,19 +961,21 @@ mod tests {
     }
 
     #[test]
-    fn a_collection_forgets_the_tables_it_freed_and_keeps_the_ids_of_the_rest_good() {
+    fn a_collection_forgets_what_it_freed_and_keeps_the_ids_of_the_rest_good() {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
         let [kept, freed] = [(); 2].map(|()| table(&mut heap));
-        for given in [kept, freed] {
-            refs.ref_of(&heap, Value::Table(given));
+        let function = closure(&mut heap);
+        for given in [Value::Table(kept), Value::Table(freed), function] {
+            refs.ref_of(&heap, given);
         }
         refs.begin_run();
 
         heap.collect(&Value::Table(kept));
         refs.forget_freed(&heap);
 
-        assert_eq!(refs.tables.iter().copied().collect::<Vec<_>>(), [kept]);
+        let given: Vec<Kept> = refs.given.iter().copied().collect();
+        assert_eq!(given, [Kept::Table(kept)]);
         assert_eq!(refs.table(&heap, kept), Some(kept));
         assert_eq!(refs.table(&heap, freed), None);
     }
