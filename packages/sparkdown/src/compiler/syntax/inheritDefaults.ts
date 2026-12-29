@@ -1,5 +1,6 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { setStructField } from "../../program/StructDefinition";
+import type { ClearedKeys } from "../types/definitionTypes";
 import { ResolvedContextValue } from "./contextEntries";
 import { mergedBlock } from "../types/mergedBlock";
 
@@ -12,6 +13,17 @@ export function writtenKeys(struct: Record<string, unknown>): Record<string, unk
     if (!key.startsWith("$")) setStructField(keys, key, isStructMap(value) && !(value instanceof ResolvedContextValue) ? writtenKeys(value) : true);
   }
   return keys;
+}
+
+export function withoutCleared(struct: Record<string, unknown>, cleared: ClearedKeys): Record<string, unknown> {
+  const kept: Record<string, unknown> = { ...struct };
+  for (const [key, inner] of Object.entries(cleared)) {
+    if (!Object.hasOwn(kept, key)) continue;
+    const value = kept[key];
+    if (inner === true) delete kept[key];
+    else if (isStructMap(value) && value["$name"] === undefined) setStructField(kept, key, withoutCleared(value, inner));
+  }
+  return kept;
 }
 
 export const styleSpelling = (key: string): string | null => {

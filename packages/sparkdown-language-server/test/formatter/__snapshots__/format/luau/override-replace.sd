@@ -27,8 +27,8 @@ column {
     slot
 }
 }
-replace component   card( title ,size ) {
+replace component   card( label ,size ) {
 row {
-text content #kind=title
+text label
 }
 }

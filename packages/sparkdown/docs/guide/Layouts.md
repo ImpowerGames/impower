@@ -123,7 +123,7 @@ replace layout textbox {
 
 Every `content` of the line's kind in an open layout takes the line, whatever classes it carries. A class on a `content` is only for its style: `content.dialogue` in `layout phone` takes no dialogue lines. The line's words go into the `text` directly inside the `content`; a `content` that holds no `text` shows and hides with the line and draws no words. `#variant`, `#speaker` and `#clear` work on a `content` as on any element that takes lines.
 
-An element named after a built-in kind, such as `dialogue { text }`, takes no lines. The editor reports it as an error with the `content` to write in its place: `content { text }` in `layout dialogue`, and `content #kind=dialogue { text }` in any other layout. `dialogue`, `action`, `title`, `heading` and `transitional` are names of layouts, not of elements.
+An element named after a built-in kind, such as `dialogue { text }`, takes no lines. The editor reports it as an error. Write `content #kind=dialogue { text }` in its place, or only `content { text }` in `layout dialogue`. `dialogue`, `action`, `title`, `heading` and `transitional` are names of layouts, not of elements.
 
 A layout's style reaches its `content` by name, and `(#kind=dialogue)` picks the ones written with that `#kind`:
 

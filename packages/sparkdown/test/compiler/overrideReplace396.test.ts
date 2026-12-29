@@ -217,9 +217,9 @@ const REPLACED_HUD = `replace layout hud {
 }
 `;
 
-const CARD = `component card(title) {
+const CARD = `component card(label) {
   column {
-    text content #kind=title
+    text label
   }
 }
 `;
@@ -249,9 +249,9 @@ describe("replace on layouts and components", () => {
 
   test("a component of another file, with its parameters", () => {
     const program = compile(
-      `replace component card(title) {
+      `replace component card(label) {
   row {
-    text content #kind=title
+    text label
   }
 }
 `,

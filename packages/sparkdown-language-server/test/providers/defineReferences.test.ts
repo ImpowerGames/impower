@@ -121,14 +121,14 @@ replace layout hud {
 });
 
 describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
-  const source = `component tile(title) {
-  text content #kind=title
+  const source = `component tile(label) {
+  text label
 }
-component card(title) {
-  text content #kind=title
+component card(label) {
+  text label
 }
-replace component card(title) as tile {
-  text content #kind=title
+replace component card(label) as tile {
+  text label
 }
 define style.plain {
   color = "red"
