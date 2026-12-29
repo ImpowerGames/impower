@@ -1,3 +1,4 @@
+import type { ImageSizeAnswer } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { InitializeMessage } from "@impower/spark-editor-protocol/src/protocols/InitializeMessage";
@@ -327,7 +328,7 @@ export function installWorkspaceWorker(
 
     override async getFileImageSize(
       uri: string,
-    ): Promise<{ width: number; height: number } | null | undefined> {
+    ): Promise<ImageSizeAnswer | undefined> {
       return connection.sendRequest(ExecuteCommandMessage.type, {
         command: "sparkdown.getFileImageSize",
         arguments: [uri],
