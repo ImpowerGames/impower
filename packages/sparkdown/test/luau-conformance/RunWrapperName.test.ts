@@ -169,7 +169,7 @@ describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
   });
 
   test("prints the wrapper's function value by the file's name, before and after a save", () => {
-    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
     const main = `${EXTERNALS}scene start
   run hold
   First line.
@@ -266,7 +266,7 @@ end
   ])(
     "keeps the name of an author's function spelled like the wrapper $shape",
     ({ hold, call, label }) => {
-      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
       const named = (text: string) => text.split("WRAPPER").join(wrapper);
       const { recorded, paths } = probe([
         {
@@ -318,7 +318,7 @@ end
   test.each(["an execution snapshot", "the state's JSON"])(
     "prints a carried wrapper value by the running program's name after restoring %s",
     (carrier) => {
-      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fa_2fhelper_2eluau__";
+      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fa_2fhelper_2esdm__";
       const mainWith = (runs: string) =>
         `${EXTERNALS}scene start\n  run hold\n  First line.\n  run show\n${runs}  done\nend\n`;
       const files = [
@@ -417,7 +417,7 @@ end
   });
 
   test("keeps a wrapper and an author function of the shown name apart as table keys", () => {
-    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
     const keys = `local t = {}
 t[__run_helper__] = 1
 t[__run_helper] = 2

@@ -1,51 +1,51 @@
-text.source.sparkdown [0..122]
- ├─ meta.import.run.sd [0..24]
+text.source.sparkdown [0..120]
+ ├─ meta.import.run.sd [0..23]
  │   ├─ keyword.control.definition.run.sd [0..3]: "run"
  │   ├─ punctuation.whitespace.required.sd [3..4]: " "
- │   └─ string.run.luau.sd [4..24]
- │       └─ string.quoted.run.luau.sd [4..24]: "\"scripts/start.sdm\""
- ├─ Newline [24..25]: "\n"
- ├─ meta.import.run.sd [25..44]
- │   ├─ keyword.control.definition.run.sd [25..28]: "run"
- │   ├─ punctuation.whitespace.required.sd [28..29]: " "
- │   └─ string.run.luau.sd [29..44]
- │       └─ string.quoted.run.luau.sd [29..44]: "'scripts/start'"
- ├─ Newline [44..45]: "\n"
- ├─ meta.import.run.sd [45..62]
- │   ├─ keyword.control.definition.run.sd [45..48]: "run"
- │   ├─ punctuation.whitespace.required.sd [48..49]: " "
- │   └─ string.run.luau.sd [49..62]
- │       └─ string.unquoted.run.luau.sd [49..62]: "scripts/start"
- ├─ Newline [62..63]: "\n"
- ├─ meta.import.run.sd [63..94]
- │   ├─ keyword.control.definition.run.sd [63..66]: "run"
- │   ├─ punctuation.whitespace.required.sd [66..67]: " "
- │   ├─ string.run.luau.sd [67..89]
- │   │   ├─ string.quoted.run.luau.sd [67..87]: "\"scripts/start.sdm\""
- │   │   └─ punctuation.whitespace.extra.sd [87..89]: "  "
- │   └─ comment.line.sd [89..94]
- │       └─ entity.tag.sd [89..94]
- │           └─ comment.line.sd [89..94]
- │               └─ entity.tag.sd [89..94]
- │                   ├─ punctuation.definition.comment.sd [89..90]
- │                   │   └─ comment.line.sd [89..90]
- │                   │       └─ entity.tag.begin.sd [89..90]: "#"
- │                   └─ punctuation.definition.comment.content.sd [90..94]
- │                       └─ punctuation.definition.comment.content.sd [90..94]: " tag"
- ├─ Newline [94..95]: "\n"
- ├─ meta.import.run.sd [95..121]
- │   ├─ keyword.control.definition.run.sd [95..98]: "run"
- │   ├─ punctuation.whitespace.required.sd [98..99]: " "
- │   ├─ string.run.luau.sd [99..116]
- │   │   ├─ string.quoted.run.luau.sd [99..114]: "'scripts/start'"
- │   │   └─ punctuation.whitespace.extra.sd [114..116]: "  "
- │   └─ comment.line.sd [116..121]
- │       └─ entity.tag.sd [116..121]
- │           └─ comment.line.sd [116..121]
- │               └─ entity.tag.sd [116..121]
- │                   ├─ punctuation.definition.comment.sd [116..117]
- │                   │   └─ comment.line.sd [116..117]
- │                   │       └─ entity.tag.begin.sd [116..117]: "#"
- │                   └─ punctuation.definition.comment.content.sd [117..121]
- │                       └─ punctuation.definition.comment.content.sd [117..121]: " tag"
- └─ Newline [121..122]: "\n"
+ │   └─ string.run.luau.sd [4..23]
+ │       └─ string.quoted.run.luau.sd [4..23]: "\"scripts/start.sdm\""
+ ├─ Newline [23..24]: "\n"
+ ├─ meta.import.run.sd [24..43]
+ │   ├─ keyword.control.definition.run.sd [24..27]: "run"
+ │   ├─ punctuation.whitespace.required.sd [27..28]: " "
+ │   └─ string.run.luau.sd [28..43]
+ │       └─ string.quoted.run.luau.sd [28..43]: "'scripts/start'"
+ ├─ Newline [43..44]: "\n"
+ ├─ meta.import.run.sd [44..61]
+ │   ├─ keyword.control.definition.run.sd [44..47]: "run"
+ │   ├─ punctuation.whitespace.required.sd [47..48]: " "
+ │   └─ string.run.luau.sd [48..61]
+ │       └─ string.unquoted.run.luau.sd [48..61]: "scripts/start"
+ ├─ Newline [61..62]: "\n"
+ ├─ meta.import.run.sd [62..92]
+ │   ├─ keyword.control.definition.run.sd [62..65]: "run"
+ │   ├─ punctuation.whitespace.required.sd [65..66]: " "
+ │   ├─ string.run.luau.sd [66..87]
+ │   │   ├─ string.quoted.run.luau.sd [66..85]: "\"scripts/start.sdm\""
+ │   │   └─ punctuation.whitespace.extra.sd [85..87]: "  "
+ │   └─ comment.line.sd [87..92]
+ │       └─ entity.tag.sd [87..92]
+ │           └─ comment.line.sd [87..92]
+ │               └─ entity.tag.sd [87..92]
+ │                   ├─ punctuation.definition.comment.sd [87..88]
+ │                   │   └─ comment.line.sd [87..88]
+ │                   │       └─ entity.tag.begin.sd [87..88]: "#"
+ │                   └─ punctuation.definition.comment.content.sd [88..92]
+ │                       └─ punctuation.definition.comment.content.sd [88..92]: " tag"
+ ├─ Newline [92..93]: "\n"
+ ├─ meta.import.run.sd [93..119]
+ │   ├─ keyword.control.definition.run.sd [93..96]: "run"
+ │   ├─ punctuation.whitespace.required.sd [96..97]: " "
+ │   ├─ string.run.luau.sd [97..114]
+ │   │   ├─ string.quoted.run.luau.sd [97..112]: "'scripts/start'"
+ │   │   └─ punctuation.whitespace.extra.sd [112..114]: "  "
+ │   └─ comment.line.sd [114..119]
+ │       └─ entity.tag.sd [114..119]
+ │           └─ comment.line.sd [114..119]
+ │               └─ entity.tag.sd [114..119]
+ │                   ├─ punctuation.definition.comment.sd [114..115]
+ │                   │   └─ comment.line.sd [114..115]
+ │                   │       └─ entity.tag.begin.sd [114..115]: "#"
+ │                   └─ punctuation.definition.comment.content.sd [115..119]
+ │                       └─ punctuation.definition.comment.content.sd [115..119]: " tag"
+ └─ Newline [119..120]: "\n"
