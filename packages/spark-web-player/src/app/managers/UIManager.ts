@@ -5028,6 +5028,10 @@ export default class UIManager extends Manager {
       this._waitingBatches.push({ messages: [], direct: { msg }, ...(follows === undefined ? {} : { follows }) });
       return;
     }
+    if (follows !== undefined && !this._runningDirect) {
+      this.runDirect({ msg });
+      return;
+    }
     if (msg.method.startsWith("ui/")) {
       this.morphs?.requestRelayout();
     }

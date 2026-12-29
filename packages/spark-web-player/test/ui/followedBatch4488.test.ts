@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
+import { AudioClock } from "../../src/app/AudioClock";
+import UIManager from "../../src/app/managers/UIManager";
+import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
+import { captureProperty, restoreProperty, type SavedProperty } from "./domGlobalsRegistry";
+import { flushMicrotasks } from "./domTestHarness";
+import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+
+const MARK = "data-stream-from";
+
+const update = (attributes: Record<string, string | null>) => UpdateElementMessage.type.request({ element: "entry", attributes, breakpoints: {} });
+
+const line = (beat: number, time?: number) =>
+  BatchElementsMessage.type.notification({
+    beat,
+    messages: [
+      update({ [MARK]: `origin ${beat}`, "data-line": `${beat}` }),
+      WriteTextMessage.type.request({ target: "dialogue", instructions: [{ control: "show", text: `Line ${beat}`, after: 0, over: 0 }], instant: false, ...(time === undefined ? {} : { time }) } as never),
+    ],
+    ...(time === undefined ? {} : { time }),
+  });
+
+const unmark = (follows?: number) => BatchElementsMessage.type.notification({ messages: [update({ [MARK]: null })], ...(follows === undefined ? {} : { follows }) });
+
+const makePage = async () => {
+  timeline.currentTime = 0;
+  const overlay = document.createElement("div");
+  overlay.innerHTML = `<div class="dialogue"><div class="text"></div></div>`;
+  document.body.appendChild(overlay);
+  const ui = new UIManager({ previewing: false, overlay, audioClock: new AudioClock(0, () => 0), emit: () => {} } as never);
+  MorphPlayback.for(overlay).configure({ requestFrame: () => 0, cancelFrame: () => {} });
+  ui.onUpdate({ elapsedTime: 0 } as never);
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+  await ui.onReceiveRequest(CreateElementMessage.type.request({ parent: null, element: "entry", type: "div", name: "entry", breakpoints: {} } as never));
+  const pass = async (ms: number) => {
+    timeline.currentTime += ms;
+    for (const callback of frames.splice(0)) {
+      callback(timeline.currentTime);
+    }
+    ui.onUpdate({ elapsedTime: timeline.currentTime / 1000 } as never);
+    await vi.advanceTimersByTimeAsync(ms);
+    await flushMicrotasks(20);
+  };
+  const send = async (...messages: object[]) => {
+    messages.forEach((message) => ui.onReceiveNotification(message as never));
+    await flushMicrotasks(20);
+  };
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await pass(20);
+    }
+  };
+  const entry = ui.getElement("entry") as HTMLElement;
+  return { pass, send, settle, shown: () => entry.getAttribute("data-line"), marked: () => entry.getAttribute(MARK), held: () => (overlay as any).__sdBatch?.params.beat as number | undefined };
+};
+
+let savedCSS: SavedProperty | undefined;
+let savedTimeline: SavedProperty | undefined;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  savedCSS = captureProperty(globalThis, "CSS");
+  savedTimeline = captureProperty(document as any, "timeline");
+  animations.length = 0;
+  vi.stubGlobal("Animation", TimedAnimation);
+  vi.stubGlobal("KeyframeEffect", TimedEffect);
+  Object.defineProperty(document, "timeline", { configurable: true, value: timeline });
+  (globalThis as any).CSS ??= {};
+  (globalThis as any).CSS.escape ??= (value: string) => value;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  restoreProperty(globalThis, "CSS", savedCSS);
+  restoreProperty(document as any, "timeline", savedTimeline);
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("a change that follows a line the player holds (I-4488)", () => {
+  test("waits for the line and comes after it", async () => {
+    const page = await makePage();
+    await page.send(line(1, 300), unmark(1));
+    expect([page.held(), page.shown()]).toEqual([1, null]);
+    await page.pass(200);
+    expect([page.held(), page.shown()]).toEqual([1, null]);
+    await page.pass(110);
+    await page.settle();
+    expect([page.held(), page.shown(), page.marked()]).toEqual([undefined, "1", null]);
+  });
+
+  test("leaves the next line held when it comes after its own line has shown", async () => {
+    const page = await makePage();
+    await page.send(line(1));
+    await page.settle();
+    expect([page.shown(), page.marked()]).toEqual(["1", "origin 1"]);
+    await page.send(line(2, 600), unmark(1));
+    expect([page.held(), page.shown(), page.marked()]).toEqual([2, "1", null]);
+    await page.pass(500);
+    await page.settle();
+    expect([page.held(), page.shown(), page.marked()]).toEqual([undefined, "2", "origin 2"]);
+  });
+
+  test("does not keep the next line waiting behind it", async () => {
+    const page = await makePage();
+    await page.send(line(1, 300), unmark(1), line(2));
+    await page.settle();
+    expect([page.held(), page.shown(), page.marked()]).toEqual([undefined, "2", "origin 2"]);
+  });
+
+  test("a change that follows nothing still shows the held line at once", async () => {
+    const page = await makePage();
+    await page.send(line(1, 300), unmark());
+    expect([page.held(), page.shown(), page.marked()]).toEqual([undefined, "1", null]);
+  });
+});
