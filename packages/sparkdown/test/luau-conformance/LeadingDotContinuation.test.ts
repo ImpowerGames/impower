@@ -276,6 +276,7 @@ test.for<[string, string]>([
   ["alias", "type A = types.ui\n  .Button\nreturn 1"],
   ["cast", "local y = 1 :: types.ui\n  .Button\nreturn y"],
   ["type split over two lines", "local x: types\n  .ui\n  .Button = 3\nreturn x"],
+  ["type split after its first dot", "local x: types.\n  ui\n  .Button = 3\nreturn x"],
 ])("a continued %s with a second module prefix is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
