@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
 import { blockFields, continues, definitionNamedBy, fieldChanges, fieldOf } from "../definitionBlocks";
+import { entriesOf, isList, numberedItems } from "../tableEntries";
 import { changedDefinitionOf, definitionNameField, isDefinitionField } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
@@ -56,18 +57,6 @@ export const scalarOf = (value: InkObject | null | undefined): Scalar | undefine
     return one.value;
   }
   return undefined;
-};
-
-const isList = (map: ReadonlyMap<string, unknown>): boolean => {
-  if (map.size === 0) {
-    return false;
-  }
-  for (let i = 1; i <= map.size; i += 1) {
-    if (!map.has(String(i))) {
-      return false;
-    }
-  }
-  return true;
 };
 
 const copyName = (definition: ObjectValue): ValueMap =>
@@ -132,13 +121,9 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
   const map = blockFields(table);
   const path = new Set(within).add(table);
   if (isList(map)) {
-    const list: Value[] = [];
-    for (let i = 1; i <= map.size; i += 1) {
-      list.push(copyEntry(table, String(i), map.get(String(i)), path) ?? null);
-    }
-    return list;
+    return numberedItems(map).map((item, i) => copyEntry(table, String(i + 1), item, path) ?? null);
   }
-  return copyMap(table, path, () => true, map);
+  return copyMap(table, path, () => true, new Map(entriesOf(map)));
 };
 
 export const copyFields = (

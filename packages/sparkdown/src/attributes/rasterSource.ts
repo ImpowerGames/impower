@@ -1,4 +1,5 @@
 import type { File } from "../compiler/types/programTypes";
+import { pathOfUri, readSpaces } from "./filePath";
 import { buildAttributeVocabulary } from "./index";
 import type { AttributeDiagnostic, AttributeLayerInput, AttributeVocabulary } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";
@@ -24,13 +25,13 @@ export interface RasterLayerPath {
 const isAssets = (part: string) => part.toLowerCase() === "assets";
 
 const numberedFolderOf = (segment: string): RasterLayerFolder | undefined => {
-  const match = /^(\d+) (.+)$/.exec(segment.replaceAll("%20", " "));
+  const match = /^(\d+) (.+)$/.exec(readSpaces(segment));
   const order = match ? Number(match[1]) : NaN;
   return match && Number.isSafeInteger(order) ? { segment, order, name: match[2]! } : undefined;
 };
 
 const layerFileOf = (filename: string): { order: number; name: string } | undefined => {
-  const match = /^(\d+) (.+)\.([^.]+)$/.exec(filename.replaceAll("%20", " "));
+  const match = /^(\d+) (.+)\.([^.]+)$/.exec(readSpaces(filename));
   if (!match || !RASTER_EXTENSION.test(match[3]!)) return undefined;
   const order = Number(match[1]);
   return Number.isSafeInteger(order) ? { order, name: match[2]! } : undefined;
@@ -60,7 +61,7 @@ export const rasterLayerOfPath = (path: string): RasterLayerPath | undefined => 
 export const strayLayerFolderOf = (path: string): string | undefined => {
   const { parts, filename, index, folders } = placeOf(path);
   if (!folders.length || !layerFileOf(filename) || index < 0 || !isAssets(parts[index]!)) return undefined;
-  return folders[0]!.segment.replaceAll("%20", " ");
+  return readSpaces(folders[0]!.segment);
 };
 
 export const byRasterOrder = (
@@ -70,11 +71,7 @@ export const byRasterOrder = (
 
 const pathOfFile = (file: File): string | undefined => {
   if (file.type !== "image" || !RASTER_EXTENSION.test(file.ext)) return undefined;
-  try {
-    return decodeURIComponent(new URL(file.uri).pathname);
-  } catch {
-    return undefined;
-  }
+  return pathOfUri(file.uri);
 };
 
 export const rasterLayerOfFile = (file: File): RasterLayerPath | undefined => {
@@ -179,7 +176,8 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     const { parts, index, folders } = placeOf(`${directory}/`);
     const entries = portraits.get(parts.slice(0, index + 1).join("/"));
     if (!entries) return undefined;
-    const folder = folders.at(-1)?.segment.replaceAll("%20", " ");
+    const segment = folders.at(-1)?.segment;
+    const folder = segment === undefined ? undefined : readSpaces(segment);
     return { portrait: entries[0]!.layer.folder, ...(folder === undefined ? {} : { folder }) };
   };
   const images: Record<string, any> = Object.create(null);
@@ -208,7 +206,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     origins[portrait] = entries[0]!.file.uri;
     const labels = new Map<string, { label: string; firstFile: string }>();
     const inputs = rasterLayerInputs(entries.map((entry) => entry.layer), (key, folder, index) =>
-      labels.set(key, { label: folder.segment.replaceAll("%20", " "), firstFile: String(index) }));
+      labels.set(key, { label: readSpaces(folder.segment), firstFile: String(index) }));
     const assets = entries.map(({ file, filename }, index) => {
       const key = String(index);
       labels.set(key, { label: filename, firstFile: key });
