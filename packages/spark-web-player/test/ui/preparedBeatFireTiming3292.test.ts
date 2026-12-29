@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import AnimationHold from "../../../spark-dom/src/classes/AnimationHold";
+import AnimationPlayer from "../../../spark-dom/src/classes/AnimationPlayer";
 import UIManager from "../../src/app/managers/UIManager";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
@@ -410,9 +411,11 @@ describe("a motion held by a pause goes on from where it stood (I-4525)", () => 
 
   test("a motion given its start during a pause stays held until the game goes on", () => {
     const { hold, motion, paint } = moving();
+    const player = new AnimationPlayer({} as never, hold);
+    (player as unknown as { _instances: { animation: Animation }[] })._instances.push({ animation: motion });
     hold.pause(1000);
     paint(1050);
-    hold.retime(motion, 950);
+    player.retime(950);
     expect(motion.playState).toBe("paused");
     expect(motion.currentTime).toBe(100);
     hold.resume(1050);
