@@ -1,6 +1,6 @@
 ---
 name: clean-worktrees
-description: Classify and remove merged idle worktrees through the guarded cleanup script. Use for requested cleanup, low-disk recovery, orchestrate-issues post-merge cleanup or the resolve-issue preflight; dry run first, never otherwise automatic after resolution.
+description: Classify and remove merged idle worktrees through the guarded cleanup script. Use for requested cleanup, low-disk recovery, orchestrate-issues post-merge cleanup or the resolve-issue preflight; dry run first.
 ---
 
 # Clean up merged worktrees
@@ -45,10 +45,11 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record)
 - the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one)
 - the filer job directories under `<main checkout>.filer-jobs`
-- redgreen snapshots and test-suite run folders under the main checkout's `.tmp/` (whose other entries it lists and keeps)
+- redgreen snapshots, test-suite runs, driver scratch and caches under the main checkout's `.tmp/` (whose other entries it lists and keeps)
 - test-suite runs under its `.git/test-suites/`
 - unrecognised folders in session scratch, listed but never removed
 - the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes
+- expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots
 - killed review launchers' `impower-codex-home-*` login copies
 
@@ -60,7 +61,7 @@ Before interpreting a row for one of these, read [other locations](references/lo
 
 Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
-Resolve-issue preflight cleans up what earlier sessions finished, before creating its own worktree. Cleanup is never a step at the end or archiving of the session that made a worktree, whose pull request has not merged then; unmerged work and other sessions remain protected.
+A stand-alone resolve-issue session leaves [a program that removes its own files once its pull request merges](references/after-merge.md); the next one's preflight finishes what that left. Cleanup is never a step at the end or archiving of the session itself; unmerged work and other sessions remain protected.
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 

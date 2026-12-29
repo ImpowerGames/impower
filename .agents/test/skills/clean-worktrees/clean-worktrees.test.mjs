@@ -7,12 +7,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { GITHUB_CACHE_AGE_MS, SCRATCH_AGE_MS, VSCODE_BUILD_AGE_MS, githubCacheDir, vscodeDataDir } from "../../../skills/drive-web-editor/scratch-locations.mjs";
+import { recoveredAgeMs } from "../../../../scripts/test-suite-process.mjs";
 import { scratchSlots } from "./fixtures/scratch-slots.mjs";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
 const SCRIPT = path.join(here, "clean-worktrees.mjs");
-const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, classifyDirectRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps, outsideReason, ticketFolder } = await import(pathToFileURL(SCRIPT));
+const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, cleanMachineScratch, classifyRedgreen, classifyTestRun, classifyDirectRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps, outsideReason, ticketFolder } = await import(pathToFileURL(SCRIPT));
 const liveDepsListDirs = liveDeps.listDirs;
 const WIN = process.platform === "win32";
 const skip = (name, reason) => console.log(`SKIP: ${name} (Windows only: ${reason})`);
@@ -2232,10 +2234,13 @@ const source = fs.readFileSync(SCRIPT, "utf8");
 const controls = fs.mkdtempSync(path.join(os.tmpdir(), "clean-worktrees-controls-"));
 const brokenCopy = async (label, cuts) => {
   let text = source.replace('"../drive-web-editor/session-dir.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "drive-web-editor", "session-dir.mjs")).href));
+  text = text.replace('"../drive-web-editor/scratch-locations.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "drive-web-editor", "scratch-locations.mjs")).href));
+  text = text.replace('"../../../scripts/test-suite-process.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "test-suite-process.mjs")).href));
   text = text.replace('"../drive-web-editor/worktree-temp.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "drive-web-editor", "worktree-temp.mjs")).href));
   text = text.replace('"../../repos.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "repos.mjs")).href));
   text = text.replace('"../../scripts/review-job-root.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "review-job-root.mjs")).href));
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
+  text = text.replace('"./after-merge-records.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "after-merge-records.mjs")).href));
   text = text.replace('"./apply-lock.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "apply-lock.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
   text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
@@ -2732,7 +2737,7 @@ try {
     ["a session's loose files go though its scratchpad is a bare repository", [[" || [\"HEAD\", \"objects\", \"refs\"].every(has)", ""]], `${path.join("session-56", "scratchpad", "(")}`],
     ["a dry run keeps a finished session's folder for a worktree the run removes first", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", ""]], "writer-50-x, whose worktree is or was this repository's"],
     ["a dry run takes a worktree the run removes first for one moved there", [["repos: scan.repos.filter(stays)", "repos: scan.repos"]], "writer-50-x, whose worktree is or was this repository's"],
-    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx), () => holdingReason(dir, scan, ctx, deps, apply))", "g.classify(dir, deps, ctx)"]], "redgreen-62, which holds what something else needs"],
+    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply))", "g.classify(dir, deps, ctx, scan)"]], "redgreen-62, which holds what something else needs"],
     ["a driver directory goes with the worktree in it", [["      if (holds) keep.push(holds);\n", ""]], "64-driver, which holds what something else needs"],
     ["a session's folder that is itself a worktree git lists is judged by what is in it", [["  if (nesting.self) return", "  if (false) return"]], "launch-54-base, which holds what something else needs"],
     ["a session's folder that is itself a copy of a worktree goes", [["return has(\".git\") || [", "return ["]], "launch-54-copy, which holds what something else needs"],
@@ -2873,7 +2878,7 @@ try {
   await control("directories that are not worktrees are not listed", [["const strayRoots = strayDirs(entries, ctx.root, deps.listDirs, ctx.emptiedFolders);", "const strayRoots = [];"]], ["no row for impower.worktrees"]);
   await control("the rows are not recorded for the next run", [["if (!row.stray) record({ decision: row.decision, ", "if (false) record({ decision: row.decision, "]], [`row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say`]);
   await control("a stray row is recorded over the removal it reports", [["if (!row.stray) record({ decision: row.decision,", "record({ decision: row.decision,"]], ["the log does not hold every worktree row, or holds a stray one", `row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say '; its branch fix/14-grabbed is still local'`]);
-  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
+  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || machine.failed || artifacts.failed || launchers.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || machine.failed || artifacts.failed || launchers.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
   await control("a tree that turned dirty after classification is removed", [["if (dirty > 0) return kept(", "if (false) return kept("]], ["fix/25-dirty-late: expected kept, got removed"]);
   await control("the older driver location is not looked at", [['".agents/skills/resolve-issue/driver.mjs"', '".agents/skills/resolve-issue/driver-elsewhere.mjs"']], ["fix/26-old-driver-up: expected keep, got remove"]);
   await control("the VS Code driver is not asked", [['  { driver: ".agents/skills/drive-vscode-web/driver.mjs", states: [".agents/skills/drive-vscode-web/.state.json", ".claude/skills/drive-vscode-web/.state.json"] },\n', ""]], ["row for fix/47-two-servers does not say 'dev servers up at http://localhost:6 (pid 1) through drive-vscode-web'"]);
@@ -3938,16 +3943,31 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   direct("child", { active: false, owner: { pid: 9106 }, attempts: [{ status: "running", child: { pid: LIVE } }] }, 30 * HOUR);
   direct("named", { active: false, owner: { pid: 9107 } }, 30 * HOUR);
   direct("norun");
+  const settled = (dir, files, ageMs) => {
+    make(dir, files, ageMs);
+    for (const name of Object.keys(files)) ago(path.join(dir, name), ageMs);
+  };
+  settled(path.join(tmp, "impower-suite-direct-stopped"), { "output.log": "log" }, 30 * HOUR);
+  settled(path.join(tmp, "impower-suite-direct-writing"), { "output.log": "log" }, 30 * HOUR);
+  ago(path.join(tmp, "impower-suite-direct-writing", "output.log"), HOUR);
+  settled(path.join(tmp, "impower-suite-direct-held"), { "output.log": "log" }, 30 * HOUR);
+  settled(path.join(tmp, "impower-suite-direct-broken"), { "run.json": "{" }, 30 * HOUR);
+  settled(path.join(suites, "stopped"), {}, 30 * HOUR);
+  settled(path.join(tmp, "node-compile-cache"), { "a.cache": "code" }, 30 * HOUR);
+  for (const name of ["tsx-someone", "playwright-artifacts-Ab12Cd", "playwright_chromiumdev_profile-Ab12Cd"]) settled(path.join(tmp, name), { "a.txt": "left" }, 30 * HOUR);
+  settled(path.join(tmp, "impower-measure-Ab12Cd"), { "main.sd": "x" }, 30 * HOUR);
+  settled(path.join(tmp, "impower-timing-Ab12Cd"), { "main.sd": "x" }, 2 * HOUR);
+  const expiredTmp = ["impower-suite-direct-stopped", "node-compile-cache", "impower-measure-Ab12Cd", "tsx-someone", "playwright-artifacts-Ab12Cd", "playwright_chromiumdev_profile-Ab12Cd"];
   fs.writeFileSync(path.join(tmp, "unrelated-old", "inner.log"), "12345");
   ago(path.join(tmp, "unrelated-old", "inner.log"), 5 * HOUR);
   ago(path.join(tmp, "unrelated-old"), 48 * HOUR);
   fs.writeFileSync(path.join(tmp, "loose.txt"), "123");
   ago(path.join(tmp, "loose.txt"), 72 * HOUR);
   fs.writeFileSync(path.join(tmp, ".gitignore"), "*");
-  const retainedTmp = [...["young", "active", "child", "named", "norun"].map((name) => `impower-suite-direct-${name}`), "unrelated-old", "loose.txt", ".gitignore"];
+  const retainedTmp = ["impower-timing-Ab12Cd", ...["young", "active", "child", "named", "norun", "writing", "held", "broken"].map((name) => `impower-suite-direct-${name}`), "unrelated-old", "loose.txt", ".gitignore"];
   const lines = [];
   const recorded = [];
-  const processes = [{ pid: 777, name: "node.exe", cmd: `node inspect.mjs "${path.join(tmp, "redgreen-named", "red.log")}"` }, { pid: 778, name: "node.exe", cmd: `node read.mjs "${path.join(tmp, "impower-suite-direct-named", "output.log")}"` }];
+  const processes = [{ pid: 777, name: "node.exe", cmd: `node inspect.mjs "${path.join(tmp, "redgreen-named", "red.log")}"` }, { pid: 778, name: "node.exe", cmd: `node read.mjs "${path.join(tmp, "impower-suite-direct-named", "output.log")}"` }, { pid: 779, name: "node.exe", cmd: `node read.mjs "${path.join(tmp, "impower-suite-direct-held")}"` }];
   const deps = {
     ...liveDeps,
     now: () => new Date(NOW_MS).toISOString(),
@@ -3973,6 +3993,15 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(decisionOf("impower-suite-direct-child"), /^keep\s.*child is still running \(pid 4343\)/);
       assert.match(decisionOf("impower-suite-direct-named"), /^keep\s.*its path is on the command line of pid 778/);
       assert.match(decisionOf("impower-suite-direct-norun"), /^keep\s.*its run\.json could not be read/);
+      assert.match(decisionOf("impower-suite-direct-stopped"), /^remove\s.*stopped before it wrote its run\.json, last written 30\.0 h ago, past the 24\.0 h limit/);
+      assert.match(decisionOf("impower-suite-direct-writing"), /^keep\s.*a run may be starting; last written 1\.0 h ago, under the 24\.0 h limit/);
+      assert.match(decisionOf("impower-suite-direct-held"), /^keep\s.*its path is on the command line of pid 779/);
+      assert.match(decisionOf("impower-suite-direct-broken"), /^keep\s.*its run\.json could not be read/);
+      assert.match(decisionOf("stopped"), /^remove\s.*stopped before it wrote its run\.json/);
+      assert.match(decisionOf("node-compile-cache"), /^remove\s.*last written 30\.0 h ago/);
+      assert.match(decisionOf("impower-measure-Ab12Cd"), /^remove\s.*driver scratch/);
+      assert.match(decisionOf("impower-timing-Ab12Cd"), /^keep\s.*last written 2\.0 h ago, under the 24\.0 h limit/);
+      for (const d of expiredTmp) assert.ok(fs.existsSync(path.join(tmp, d)), `the dry run removed ${d}`);
       assert.match(decisionOf("unrelated-old"), /^keep\s+unrelated-old\s+5 B\s+last written 5\.0 h ago; no rule covers it/);
       assert.match(decisionOf("loose.txt"), /^keep\s+loose\.txt\s+3 B\s+last written 72\.0 h ago; no rule covers it/);
       assert.ok(!lines.some((l) => l.includes(".gitignore")), "the .gitignore the redirection writes was listed");
@@ -3992,11 +4021,11 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       lines.length = 0;
       const result = await cleanScratch(ctx, deps, true, (r) => recorded.push(r));
       assert.equal(result.failed, 0, lines.join("\n"));
-      for (const d of [path.join(tmp, "redgreen-old"), path.join(tmp, "impower-suite-direct-done"), path.join(tmp, "impower-suite-direct-dead"), path.join(suites, "finished"), path.join(suites, "dead-owner")]) assert.ok(!fs.existsSync(d), `the removable ${d} is still there`);
+      for (const d of [...expiredTmp.map((name) => path.join(tmp, name)), path.join(suites, "stopped"), path.join(tmp, "redgreen-old"), path.join(tmp, "impower-suite-direct-done"), path.join(tmp, "impower-suite-direct-dead"), path.join(suites, "finished"), path.join(suites, "dead-owner")]) assert.ok(!fs.existsSync(d), `the removable ${d} is still there`);
       for (const d of [path.join(tmp, "redgreen-young"), path.join(tmp, "redgreen-named"), path.join(tmp, "redgreen-running"), ...retainedTmp.map((name) => path.join(tmp, name)), path.join(suites, "live-owner"), path.join(suites, "live-child"), path.join(suites, "no-run-json")]) assert.ok(fs.existsSync(d), `the apply run removed the retained ${d}`);
-      assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"]);
-      assert.deepEqual(recorded.filter((r) => r.decision === "removing").map((r) => path.basename(r.path)).sort(), ["dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"]);
-      assert.equal(recorded.filter((r) => r.decision === "kept").length, 13);
+      assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => path.basename(r.path)).sort(), [...expiredTmp, "stopped", "dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"].sort());
+      assert.deepEqual(recorded.filter((r) => r.decision === "removing").map((r) => path.basename(r.path)).sort(), [...expiredTmp, "stopped", "dead-owner", "finished", "impower-suite-direct-dead", "impower-suite-direct-done", "redgreen-old"].sort());
+      assert.equal(recorded.filter((r) => r.decision === "kept").length, 17);
     });
 
     await check("a scratch removal that throws is a failed row, counted, with the directory's state", async () => {
@@ -4049,6 +4078,133 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const opaqueRun = classifyTestRun(runDir, { ...baseDeps, processStart: () => { throw new Error("access denied"); } }, ctx);
       assert.equal(opaqueRun.remove, false);
       assert.match(opaqueRun.reason, /start time cannot be read/);
+    });
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+{
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-clean-machine-")));
+  console.log(`Scratch machine-wide roots: ${scratch}`);
+  const HOUR = 3_600_000;
+  const NOW_MS = Date.parse("2026-12-28T12:00:00.000Z");
+  const LIVE = 4343;
+  const REUSED = 4444;
+  const mainRoot = path.join(scratch, "repo");
+  const temp = path.join(scratch, "temp");
+  const suite = path.join(scratch, "suite");
+  const data = vscodeDataDir(temp);
+  const cache = githubCacheDir(temp);
+  const put = (file, text, ageMs) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    const at = new Date(NOW_MS - ageMs);
+    fs.utimesSync(file, at, at);
+    fs.utimesSync(path.dirname(file), at, at);
+    return file;
+  };
+  const past = SCRATCH_AGE_MS + HOUR;
+  const key = (digit) => `${digit.repeat(64)}.json`;
+  const owned = (pid, start) => JSON.stringify({ owner: { pid, start } });
+  const expired = [
+    path.dirname(put(path.join(temp, "impower-measure-Ab12Cd", "main.sd"), "x", past)),
+    path.dirname(put(path.join(temp, "impower-line-timing-out-Ab12Cd", "report.json"), "{}", past)),
+    path.dirname(put(path.join(temp, "impower-profile-Ab12Cd", "Preferences"), "{}", past)),
+    path.dirname(put(path.join(data, "projects", "34001", "main.sd"), "x", past)),
+    path.dirname(put(path.join(data, "builds", "insiders", "version"), "x", VSCODE_BUILD_AGE_MS + HOUR)),
+    put(path.join(data, "logs", "serve-34001.log"), "x", past),
+    put(path.join(cache, key("a")), "{}", GITHUB_CACHE_AGE_MS + HOUR),
+    put(path.join(suite, "recovered-dead.json"), owned(9101, "1"), recoveredAgeMs + HOUR),
+    put(path.join(suite, "recovered-waiting-reused.json"), owned(REUSED, "old"), recoveredAgeMs + HOUR),
+    put(path.join(suite, "recovered-guard-20261201-ab.json"), "cut", recoveredAgeMs + HOUR),
+  ];
+  const fresh = [
+    path.dirname(put(path.join(temp, "impower-pacing-Ab12Cd", "report.json"), "{}", HOUR)),
+    path.dirname(put(path.join(data, "projects", "34002", "main.sd"), "x", HOUR)),
+    path.dirname(put(path.join(data, "builds", "stable", "version"), "x", past)),
+    put(path.join(data, "logs", "serve-34002.log"), "x", HOUR),
+    put(path.join(cache, key("b")), "{}", past),
+    put(path.join(suite, "recovered-fresh.json"), owned(9102, "1"), past),
+  ];
+  const live = [
+    path.dirname(put(path.join(temp, "impower-profile-Live12", "Preferences"), "{}", past)),
+    path.dirname(put(path.join(data, "projects", "34003", "main.sd"), "x", past)),
+    put(path.join(data, "logs", "serve-34003.log"), "x", past),
+    put(path.join(suite, "recovered-live.json"), JSON.stringify({ owner: { pid: 9103, start: "1" }, child: { pid: LIVE, start: "7" } }), recoveredAgeMs + HOUR),
+  ];
+  const unruled = [
+    path.dirname(put(path.join(temp, "someone-elses", "a.txt"), "x", 900 * HOUR)),
+    path.dirname(put(path.join(temp, "impower-measure-notes", "a.txt"), "x", 900 * HOUR)),
+    put(path.join(suite, "reservation.json"), owned(9104, "1"), 900 * HOUR),
+    put(path.join(suite, "waiting-old.json"), owned(9105, "1"), 900 * HOUR),
+    put(path.join(cache, "notes.json"), "{}", 900 * HOUR),
+  ];
+  for (const root of ["projects", "builds", "logs"]) fs.utimesSync(path.join(data, root), new Date(NOW_MS), new Date(NOW_MS));
+  const processes = {
+    ok: true,
+    list: [
+      { pid: LIVE, name: "node.exe", start: "7", cmd: `node index.js --port 34003 --testRunnerDataDir "${path.join(data, "builds", "stable")}" "${live[1]}"` },
+      { pid: REUSED, name: "other.exe", start: "new", cmd: "other" },
+      { pid: 4545, name: "chrome.exe", start: "8", cmd: `chrome --user-data-dir=${live[0]} --type=gpu` },
+    ],
+  };
+  const lines = [];
+  const recorded = [];
+  const deps = {
+    ...liveDeps,
+    now: () => new Date(NOW_MS).toISOString(),
+    pid: () => 1,
+    pidAlive: (pid) => [LIVE, REUSED].includes(pid),
+    processStart: () => { throw new Error("the listing already holds every start time"); },
+    processes: () => processes,
+    tmpdir: () => temp,
+    suiteRoot: suite,
+    exec: (cmd, ...rest) => (cmd === "git" ? { status: 0, out: `worktree ${mainRoot}`, err: "" } : liveDeps.exec(cmd, ...rest)),
+    log: (...a) => lines.push(a.join(" ")),
+  };
+  const ctx = { mainRoot, processes };
+  const everything = [...expired, ...fresh, ...live, ...unruled];
+  const rowOf = (name) => lines.find((l) => new RegExp(`^\\S+\\s+${name}\\s`).test(l)) ?? "";
+  try {
+    await check("the machine-wide dry run lists expired and in-use scratch and removes nothing", async () => {
+      const result = await cleanMachineScratch(ctx, deps, false, (r) => recorded.push(r));
+      assert.equal(result.failed, 0);
+      for (const name of ["impower-measure-Ab12Cd", "impower-line-timing-out-Ab12Cd", "impower-profile-Ab12Cd", "34001"]) assert.match(rowOf(name), /^remove\s.*last written 25\.0 h ago, past the 24\.0 h limit/, name);
+      assert.match(rowOf("insiders"), /^remove\s.*past the 720\.0 h limit/);
+      assert.match(rowOf("impower-pacing-Ab12Cd"), /^keep\s.*last written 1\.0 h ago, under the 24\.0 h limit/);
+      assert.match(rowOf("impower-profile-Live12"), /^keep\s.*command line of pid 4545 \(chrome\.exe\)/);
+      assert.match(rowOf("34003"), /^keep\s.*command line of pid 4343/);
+      assert.match(rowOf("serve-34003\\.log"), /^keep\s.*pid 4343 \(node\.exe\) serves port 34003/);
+      assert.match(rowOf("recovered-live\\.json"), /^keep\s.*it names pid 4343, which is running/);
+      assert.ok(lines.some((l) => /^3 files: 1 to remove \(1 B\), 2 kept, 1 of them under the 24\.0 h limit\.$/.test(l)), lines.join("\n"));
+      assert.ok(lines.some((l) => /^5 files: 3 to remove \(.*\), 2 kept, 1 of them under the 168\.0 h limit\.$/.test(l)), lines.join("\n"));
+      for (const name of ["someone-elses", "impower-measure-notes", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
+      for (const p of everything) assert.ok(fs.existsSync(p), `the dry run removed ${p}`);
+      assert.equal(recorded.length, 0, "the dry run recorded a row");
+    });
+
+    await check("a file that cannot be removed is a failed row", async () => {
+      lines.length = 0;
+      const only = { ...deps, removeScratch: () => {}, removeFile: () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } };
+      const result = await cleanMachineScratch(ctx, only, true, () => {});
+      assert.equal(result.failed, 5, lines.join("\n"));
+      assert.match(rowOf("recovered-dead\\.json"), /^failed\s.*EBUSY; the file is still there/);
+    });
+
+    await check("an unlisted process table keeps every machine-wide entry", async () => {
+      const result = await cleanMachineScratch(ctx, { ...deps, processes: () => ({ ok: false, err: "fixture" }) }, true, () => {});
+      assert.equal(result.failed, 0);
+      for (const p of everything) assert.ok(fs.existsSync(p), `removed ${p}`);
+    });
+
+    await check("the machine-wide apply run removes what is expired and keeps fresh, in-use and unruled entries", async () => {
+      lines.length = 0;
+      const result = await cleanMachineScratch(ctx, deps, true, (r) => recorded.push(r));
+      assert.equal(result.failed, 0, lines.join("\n"));
+      for (const p of expired) assert.ok(!fs.existsSync(p), `the expired ${p} is still there`);
+      for (const p of [...fresh, ...live, ...unruled]) assert.ok(fs.existsSync(p), `the apply run removed the retained ${p}`);
+      assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => r.path).sort(), [...expired].sort());
     });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });

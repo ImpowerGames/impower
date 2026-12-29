@@ -9,6 +9,7 @@ import { privateLaunch } from "./measure.mjs";
 import { QUIET_LIMIT_PERCENT, quietness } from "./pacing-analysis.mjs";
 import { PACING_DEFAULTS, pacingEnvironment, readFixture, sampleCpu } from "./pacing-run.mjs";
 import { gameStateWatch } from "./pacing.mjs";
+import { browserScratch, scratchDir } from "./scratch-locations.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
@@ -28,7 +29,7 @@ export const LINE_TIMING_USAGE = [
   "  --repeat <n>           how many times each browser plays them (default 2)",
   "  --slow <n>             slow the page's own thread n times with the browser's CPU throttling, which does not reach its workers",
   `  --quiet-limit <pct>    CPU load at or over which a run is marked not quiet (default ${QUIET_LIMIT_PERCENT})`,
-  "  --out <dir>            evidence directory (default: a new temporary directory)",
+  "  --out <dir>            evidence directory (default: a new directory in the checkout's .tmp/)",
   "  --keep-frames          keep the frames read after each click",
   "  --headless             run headless; the default is a visible browser, whose frames and sound reach real devices",
 ];
@@ -211,7 +212,7 @@ export function failureOf(result, after, planned) {
 }
 
 async function runBrowser(browser, options, cases, out, report, deps) {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-line-timing-"));
+  const scratch = browserScratch("line-timing");
   const run = { browser, environment: null, quiet: null, sound: null, userAgent: null };
   report.runs.push(run);
   const played = new Set();
@@ -248,13 +249,13 @@ async function runBrowser(browser, options, cases, out, report, deps) {
         }
         await cdp.detach().catch(() => {});
       },
-      { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
+      { headless: !options.headed, launch: privateLaunch(deps, scratch.profile) },
     );
   } catch (error) {
     report.failed.push(`browser ${browser}: ${String(error?.stack ?? error)}`);
   } finally {
     run.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
-    fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    scratch.remove();
   }
 }
 
@@ -266,7 +267,7 @@ export async function lineTiming(args, deps) {
     return deps.die([error.message, "", ...LINE_TIMING_USAGE].join("\n"));
   }
   const cases = planCases(options, options.project ? null : readFixture(LINE_TIMING_FIXTURE));
-  const out = options.out ?? fs.mkdtempSync(path.join(os.tmpdir(), "impower-line-timing-out-"));
+  const out = options.out ?? scratchDir("line-timing-out");
   if (fs.existsSync(path.join(out, "report.json"))) return deps.die(`Evidence directory already used: ${out}`);
   fs.mkdirSync(out, { recursive: true });
   let commit = null;

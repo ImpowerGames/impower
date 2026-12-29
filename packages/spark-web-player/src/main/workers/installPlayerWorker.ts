@@ -14,7 +14,6 @@ import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/ga
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type {
   PreviewRoute,
-  RoutePin,
   RunMenu,
   ScriptSource,
 } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
@@ -59,6 +58,7 @@ import {
 } from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
 import { displayPreviewFrom, type DisplayPath } from "./displayPreviewFrom";
+import { HeldRouteChoices } from "./HeldRouteChoices";
 import {
   DisplayPreviewMessage,
   type DisplayPreviewParams,
@@ -224,8 +224,6 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
 
   let routeSearches = new RouteSearchLog();
 
-  let routePins: RoutePin[] = [];
-
   const searchRealRouteTo = (game: Game, to: ProgramAddress) =>
     searchRouteFor(game, to, routeSearches, {
       profilerId: compiler.profilerId,
@@ -293,7 +291,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     if (!gameState.game) {
       profile("start", profilerId + " " + "game/create");
       gameState.game = gameState.createGame({ program });
-      gameState.game.setRoutePins(routePins);
+      routeChoices.give(gameState.game);
       gameState.game.setPreviewAudio(previewAudio);
       profile("end", profilerId + " " + "game/create");
     } else if (gameState.game.program !== program) {
@@ -301,6 +299,23 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     }
     return gameState.game;
   };
+
+  const routeChoices = new HeldRouteChoices({
+    compiler,
+    game: () => gameState.game,
+    latestCompile: () => latestCompile,
+    update: createOrUpdateGame,
+    replan: () => {
+      for (const entry of displayable.values()) {
+        entry.log = new RouteSearchLog();
+      }
+      routeSearches =
+        (canonicalId && displayable.get(canonicalId)?.log) ||
+        new RouteSearchLog();
+      displayedId = undefined;
+      standing = undefined;
+    },
+  });
 
   let routingTo: { file: string; line: number } | null = null;
 
@@ -855,7 +870,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       restarted: params.restarted,
       ...PLAY_SAVES,
     });
-    running.setRoutePins(routePins);
+    routeChoices.give(running);
     profile("end", compiler.profilerId + " " + "play/create");
     if (route.shownFrom) {
       running.setStartFrom(route.shownFrom, "last");
@@ -1042,6 +1057,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     ending.game.destroy();
     ending.channel?.close();
     ending.stop();
+    routeChoices.record(lastRun);
     return { location, choices: lastRun.length };
   };
 
@@ -1073,7 +1089,10 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return;
     }
     if (PlayMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => play(message.params));
+      connection.sendResponse(message, () => ({
+        ...play(message.params),
+        ...routeChoices.report(),
+      }));
       return;
     }
     if (SetPreviewAudioMessage.type.isRequest(message)) {
@@ -1118,19 +1137,16 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return;
     }
     if (LastRunMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        return {
-          run:
-            game && !gameState.running && lastRun.length > 0
-              ? game.runMeetings(lastRun)
-              : null,
-        };
-      });
+      connection.sendResponse(message, () => ({
+        run: gameState.running ? null : routeChoices.meetingsOf(lastRun),
+      }));
       return;
     }
     if (StopPlayMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => stopPlay(message.params));
+      connection.sendResponse(message, () => ({
+        ...stopPlay(message.params),
+        ...routeChoices.report(),
+      }));
       return;
     }
     if (SaveHereMessage.type.isRequest(message)) {
@@ -1203,19 +1219,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return;
     }
     if (SetRoutePinsMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        routePins = message.params.pins;
-        gameState.game?.setRoutePins(routePins);
-        for (const entry of displayable.values()) {
-          entry.log = new RouteSearchLog();
-        }
-        routeSearches =
-          (canonicalId && displayable.get(canonicalId)?.log) ||
-          new RouteSearchLog();
-        displayedId = undefined;
-        standing = undefined;
-        return {};
-      });
+      connection.sendResponse(message, () => routeChoices.set(message.params));
       return;
     }
     if (ProgramHeldMessage.type.isRequest(message)) {

@@ -16,7 +16,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 const settings = {
-  scriptFiles: "*.{sd,luau}",
+  scriptFiles: "*.{sd,sdm}",
   imageFiles: "*.{png,jpg,jpeg,gif,webp,svg}",
   audioFiles: "*.{mp3,wav,ogg}",
   videoFiles: "*.{mp4,webm}",

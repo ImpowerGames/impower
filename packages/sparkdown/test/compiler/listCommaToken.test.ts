@@ -57,6 +57,6 @@ describe("Luau code: the type checker reports the token", () => {
   });
 
   test("the end of the file", () => {
-    expect(errors("local a, b = 1,", "inmemory:///util.luau")).toEqual([`0:15-0:15 ${missing("<eof>")}`]);
+    expect(errors("local a, b = 1,", "inmemory:///util.sdm")).toEqual([`0:15-0:15 ${missing("<eof>")}`]);
   });
 });

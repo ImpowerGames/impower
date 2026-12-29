@@ -24,7 +24,7 @@ import {
 import { describe, expect, it, test, vi } from "vitest";
 
 const SD_URI = "file:///main.sd";
-const LUAU_URI = "file:///module.luau";
+const LUAU_URI = "file:///module.sdm";
 
 const languageExtension = (uri: string) =>
   vscodeLanguage({
@@ -85,7 +85,7 @@ const FIXTURES = loadGrammarCorpus();
 describe("toggleComment on each line of the grammar fixtures", () => {
   for (const luauFile of [false, true]) {
     const uri = luauFile ? LUAU_URI : SD_URI;
-    describe(luauFile ? ".luau root" : ".sd root", () => {
+    describe(luauFile ? ".sdm root" : ".sd root", () => {
       for (const fixture of FIXTURES) {
         test(fixture.name, async () => {
           const source = fixture.source.replace(/\r\n?/g, "\n");
@@ -185,7 +185,7 @@ describe("toggleComment over a selection", () => {
   });
 });
 
-describe("a .luau document", () => {
+describe("a .sdm document", () => {
   it("toggles its first line with --", () => {
     expect(toggleLines("local x = 1\nreturn x\n", 1, 1, LUAU_URI)).toBe(
       "-- local x = 1\nreturn x\n",

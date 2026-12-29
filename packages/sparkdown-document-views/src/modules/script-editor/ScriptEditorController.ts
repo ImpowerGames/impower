@@ -117,6 +117,7 @@ import { SetEditorPinpointsMessage } from "@impower/spark-editor-protocol/src/pr
 import { SetEditorStartingValueLinesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorStartingValueLinesMessage";
 import { ChangedEditorStartingValueLinesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorStartingValueLinesMessage";
 import { setLineAnchors } from "../../cm-line-anchors/lineAnchors";
+import type { RoutePin } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { SetEditorRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorRoutePinsMessage";
 import { ChangedEditorRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorRoutePinsMessage";
 import {
@@ -177,7 +178,10 @@ import {
   toggleBreakpointAtCaret,
 } from "../../cm-breakpoints/breakpoints";
 import { setPinpoints } from "../../cm-pinpoints/pinpoints";
-import { setRoutePinsEffect } from "../../cm-route-pins/routePins";
+import {
+  setPlayedChoicesEffect,
+  setRoutePinsEffect,
+} from "../../cm-route-pins/routePins";
 import {
   setChoiceMarkersEffect,
   type ChoiceMarkerAction,
@@ -1166,12 +1170,15 @@ export class ScriptEditorController {
   ) => {
     const uri = this._textDocument?.uri;
     if (this._view && uri) {
+      const here = (pins: RoutePin[]) =>
+        pins
+          .filter((pin) => pin.uri === uri)
+          .map(({ line, offer }) => ({ line, offer }));
       this._view.dispatch({
-        effects: setRoutePinsEffect.of(
-          message.params.pins
-            .filter((pin) => pin.uri === uri)
-            .map(({ line, offer }) => ({ line, offer })),
-        ),
+        effects: [
+          setRoutePinsEffect.of(here(message.params.pins)),
+          setPlayedChoicesEffect.of(here(message.params.played ?? [])),
+        ],
       });
     }
     return SetEditorRoutePinsMessage.type.response(message.id, {});
@@ -1453,6 +1460,7 @@ export class ScriptEditorController {
       highlightLines,
       startingValueLines,
       routePins,
+      playedChoices,
       languageServerInitializeParams,
       languageServerInitializeResult,
       preserveEditor,
@@ -1573,6 +1581,7 @@ export class ScriptEditorController {
           startingValueLines,
           highlightLineNumbers: highlightLines?.map((line) => line + 1),
           routePins,
+          playedChoices,
           onChoiceMark: this.handleChoiceMark,
           onFix: this.handleFix,
           scrollToLineNumber:
@@ -1716,13 +1725,14 @@ export class ScriptEditorController {
               );
             }
           },
-          onRoutePinsChanged: (_update, pins) => {
+          onRoutePinsChanged: (_update, pins, played) => {
             const uri = this._textDocument?.uri;
             if (uri) {
               sendProtocolMessage(
                 ChangedEditorRoutePinsMessage.type.notification({
                   textDocument: { uri },
                   pins,
+                  played,
                 }),
                 this.host,
               );

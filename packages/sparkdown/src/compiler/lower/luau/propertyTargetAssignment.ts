@@ -17,11 +17,8 @@ import {
 } from "../../typecheck/luau/Ast";
 import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
-import {
-  astIdentifier,
-  lowerExpression,
-  pathNames,
-} from "../expression/lowerExpression";
+import { lowerExpression } from "../expression/lowerExpression";
+import { pathNames, readIdentifier } from "../expression/pathNames";
 import { syntheticId } from "./functionBindings";
 import type { LuauSource } from "./luauAst";
 
@@ -52,7 +49,7 @@ export function targetIdentifier(
   if (!(target instanceof AstExprGlobal || target instanceof AstExprLocal)) {
     return null;
   }
-  return astIdentifier(pathNames(target)![0]!, ctx);
+  return readIdentifier(pathNames(target)![0]!, ctx);
 }
 
 export function lowerStoreBase(
@@ -61,7 +58,7 @@ export function lowerStoreBase(
   ctx: LowerContext,
 ): Expression | null {
   if (expr instanceof AstExprGlobal || expr instanceof AstExprLocal) {
-    return new VariableReference([astIdentifier(pathNames(expr)![0]!, ctx)]);
+    return new VariableReference([readIdentifier(pathNames(expr)![0]!, ctx)]);
   }
   if (expr instanceof AstExprIndexName && expr.op === ".") {
     if (expr.index === ERROR_NAME) return lowerStoreBase(expr.expr, source, ctx);
