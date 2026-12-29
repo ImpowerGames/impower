@@ -158,6 +158,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this.setStartFrom(startFrom, previewing ? "last" : "first");
     this._breakpoints.setLines(options.breakpoints ?? []);
     this._saveValueEditor.setStartingValues(options.startingValues ?? {});
+    this._saveValueEditor.setPlayedValues(options.playedValues ?? {});
     this._breakpoints.setFunctions(options.functionBreakpoints ?? []);
     this._breakpoints.setData(options.dataBreakpoints ?? []);
     this._context = createGameContext(this, options, previewing);

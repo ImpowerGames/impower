@@ -3,15 +3,18 @@ import { SceneTracker, type SceneTransition } from "../classes/SceneTracker";
 import type { ProgramView } from "../program/ProgramView";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { sceneArrivals } from "../utils/sceneArrivals";
+import { sceneTops, type SceneTop, type SceneTops } from "../utils/sceneTops";
 import type { StoryPositions } from "../utils/storyPositions";
 
 export interface SceneHost {
   readonly observes: boolean;
+  readonly recordsArrivals: boolean;
   readonly positions: Pick<
     StoryPositions,
     "current" | "next" | "resumes" | "scene" | "stack"
   >;
   entered(transition: SceneTransition): void;
+  arrived(scene: string): void;
 }
 
 export class SceneObserver {
@@ -29,6 +32,10 @@ export class SceneObserver {
     byScene: ReadonlyMap<string, ReadonlySet<ProgramAddress>>;
   } | null = null;
 
+  protected _tops: { root: ProgramRoot; tops: SceneTops } | null = null;
+
+  protected _entering: SceneTop | null = null;
+
   constructor(view: ProgramView, host: SceneHost) {
     this._view = view;
     this._host = host;
@@ -41,6 +48,7 @@ export class SceneObserver {
 
   reset(): void {
     this._tracker.reset();
+    this._entering = null;
   }
 
   arrivals(): readonly ProgramAddress[] {
@@ -58,6 +66,12 @@ export class SceneObserver {
         addresses.push(...entries);
       }
     }
+    if (this._host.recordsArrivals) {
+      addresses.push(...this.sceneTops().jumps);
+      if (this._entering) {
+        addresses.push(this._entering.lastBinding ?? this._entering.address);
+      }
+    }
     return addresses;
   }
 
@@ -73,6 +87,14 @@ export class SceneObserver {
     return this._arrivals.byScene;
   }
 
+  protected sceneTops(): SceneTops {
+    const root = this._view.root;
+    if (this._tops?.root !== root) {
+      this._tops = { root, tops: sceneTops(root) };
+    }
+    return this._tops.tops;
+  }
+
   protected isElsewhere(scene: string | null): boolean {
     return (
       scene !== null &&
@@ -83,6 +105,35 @@ export class SceneObserver {
 
   observe(address: ProgramAddress | null | undefined): void {
     this.observeAt(address, this._view.sceneOf(address));
+    this.observeArrival(address);
+  }
+
+  protected observeArrival(address: ProgramAddress | null | undefined): void {
+    if (address == null || !this._host.observes || !this._host.recordsArrivals) {
+      return;
+    }
+    const entering = this._entering;
+    if (entering?.lastBinding === address) {
+      this._entering = null;
+      this._host.arrived(entering.scene);
+      return;
+    }
+    const { byAddress, jumps } = this.sceneTops();
+    const next = jumps.has(address) ? this._host.positions.next() : undefined;
+    const top = next === undefined ? undefined : byAddress.get(next);
+    if (top) {
+      this._entering = top;
+      if (top.lastBinding === null) {
+        this._host.arrived(top.scene);
+      }
+    } else if (!this.isBinding(address)) {
+      this._entering = null;
+    }
+  }
+
+  protected isBinding(address: ProgramAddress): boolean {
+    const { address: first, lastBinding } = this._entering ?? {};
+    return first !== undefined && lastBinding != null && address >= first && address < lastBinding;
   }
 
   observeStanding(): void {

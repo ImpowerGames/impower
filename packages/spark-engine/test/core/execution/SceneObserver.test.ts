@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SceneObserver } from "../../../src/game/core/execution/SceneObserver";
 import { ProgramView } from "../../../src/game/core/program/ProgramView";
-import { compileSrc, URI } from "../../harness/startingValuesGame";
+import { storyPositions } from "../../../src/game/core/utils/storyPositions";
+import { compileSrc, newGame, URI } from "../../harness/startingValuesGame";
 
 const SOURCE = [
   "function __helper()",
@@ -30,6 +31,7 @@ const observing = () => {
   const entered: [string, string | null][] = [];
   const observer = new SceneObserver(view, {
     observes: true,
+    recordsArrivals: false,
     positions: {
       current: () => null,
       next: () => undefined,
@@ -38,6 +40,7 @@ const observing = () => {
       stack: () => [],
     } as never,
     entered: ({ scene, previous }) => entered.push([scene, previous]),
+    arrived: () => {},
   });
   const at = (text: string): number => view.locator.addressAt(URI, lineOf(text), { functions: true })!;
   return { view, observer, entered, at };
@@ -68,5 +71,151 @@ describe("the scenes a game enters (I-4118)", () => {
     observer.observe(at("local x = 1"));
     expect(entered).toEqual([["start", null]]);
     expect(observer.current).toBe("start");
+  });
+});
+
+const MAX_RUNS = 2000;
+
+const observedStory = (lines: readonly string[]) => {
+  const { program } = compileSrc(lines.join("\n"));
+  const { vm } = newGame(program);
+  const root = program.chunks!;
+  const view = new ProgramView();
+  view.update(program);
+  const arrived: string[] = [];
+  const observer = new SceneObserver(view, {
+    observes: true,
+    recordsArrivals: true,
+    positions: storyPositions(vm, root),
+    entered: () => {},
+    arrived: (scene) => arrived.push(scene),
+  });
+  const play = (pace: "batches" | "steps"): string[] => {
+    let passed = vm.standing().previous;
+    for (let runs = 0; runs < MAX_RUNS; runs += 1) {
+      const { status } = vm.standing();
+      if (status === "stopped") {
+        return arrived;
+      }
+      if (status === "choosing") {
+        vm.choose(0);
+      }
+      vm.run(pace === "steps" ? { steps: 1 } : { breakpoints: observer.arrivals() });
+      const { previous } = vm.standing();
+      if (previous !== passed) {
+        passed = previous;
+        observer.observe(previous);
+      }
+    }
+    throw new Error(`The story did not end within ${MAX_RUNS} runs.`);
+  };
+  return { vm, root, observer, play };
+};
+
+const scene = (name: string, ...lines: string[]) => [`scene ${name}`, ...lines.map((line) => `  ${line}`), "end", ""];
+
+const CASES: readonly [ways: string, lines: readonly string[], arrivals: readonly string[]][] = [
+  ["a divert", [...scene("start", "Start.", "-> cellar"), ...scene("cellar", "Cellar.")], ["cellar"]],
+  [
+    "a divert with arguments",
+    [...scene("start", "Start.", "-> cellar(1, 2)"), ...scene("cellar(a, b)", "Cellar {a} {b}.")],
+    ["cellar"],
+  ],
+  [
+    "an option's divert",
+    [...scene("start", "choose", "  * [Go] -> cellar", "end"), ...scene("cellar", "Cellar.")],
+    ["cellar"],
+  ],
+  [
+    "a divert through a variable",
+    ["store where = -> cellar", ...scene("start", "Start.", "-> where"), ...scene("cellar", "Cellar.")],
+    ["cellar"],
+  ],
+  [
+    "a tunnel call, and not its return",
+    [...scene("start", "Start.", "-> hall"), ...scene("hall", "-> cellar ->", "Hall."), ...scene("cellar", "Cellar.", "->->")],
+    ["hall", "cellar"],
+  ],
+  [
+    "a tunnel that goes on to another scene",
+    [...scene("start", "-> cellar ->", "Start."), ...scene("cellar", "Cellar.", "->-> hall"), ...scene("hall", "Hall.")],
+    ["cellar", "hall"],
+  ],
+  [
+    "a thread, and not its end",
+    [...scene("start", "Start.", "<- cellar", "After."), ...scene("cellar", "Cellar.")],
+    ["cellar"],
+  ],
+  [
+    "a scene that diverts to its own top",
+    [
+      "store laps = 0",
+      ...scene("start", "Start.", "-> track(1)"),
+      ...scene("track(lap)", "laps += 1", "Lap {lap}.", "if lap < 3 then", "  -> track(lap + 1)", "end", "Done."),
+    ],
+    ["track", "track", "track"],
+  ],
+  [
+    "a scene that diverts to its own top with nothing shown between",
+    [
+      "store laps = 0",
+      ...scene("start", "Start.", "-> track"),
+      ...scene("track", "laps += 1", "if laps < 3 then", "  -> track", "end", "Done."),
+    ],
+    ["track", "track", "track"],
+  ],
+  [
+    "a scene that begins with a loop, once",
+    [
+      "store laps = 0",
+      ...scene("start", "Start.", "-> track"),
+      ...scene("track", "while laps < 3 do", "  laps += 1", "  Lap {laps}.", "end", "Done."),
+    ],
+    ["track"],
+  ],
+  [
+    "no divert to a branch or a label, though the label opens its scene",
+    [
+      "store laps = 0",
+      ...scene("start", "Start.", "-> hall.side"),
+      ...scene("hall", "Hall.", "branch side", "  Side.", "  -> cellar.top", "end"),
+      ...scene("cellar", "label top", "Cellar.", "laps += 1", "if laps < 3 then", "  -> cellar.top", "end"),
+    ],
+    [],
+  ],
+];
+
+describe.each(["batches", "steps"] as const)("the arrivals at a scene's top, run in %s (I-4636)", (pace) => {
+  test.each(CASES)("are reported for %s", (_, lines, arrivals) => {
+    expect(observedStory(lines).play(pace)).toEqual(arrivals);
+  });
+
+  test("leave out the scene a run starts in", () => {
+    const { vm, observer, play } = observedStory([
+      ...scene("start", "Start."),
+      ...scene("cellar(a, b)", "Cellar.", "-> hall"),
+      ...scene("hall", "Hall."),
+    ]);
+    expect(vm.start({ kind: "flow", name: "cellar", args: [1, 2] }).ok).toBe(true);
+    observer.observeStanding();
+    expect(play(pace)).toEqual(["hall"]);
+  });
+
+  test("leave out the scene a save resumes in", () => {
+    const lines = [
+      ...scene("start", "Start.", "-> cellar"),
+      ...scene("cellar", "Cellar.", "After.", "-> hall"),
+      ...scene("hall", "Hall."),
+    ];
+    const played = observedStory(lines);
+    played.vm.run();
+    expect(played.vm.run().stop.kind).toBe("beat");
+    expect(played.root.sceneAt(played.vm.standing().previous!)).toBe("cellar");
+    const saved = played.vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const { vm, observer, play } = observedStory(lines);
+    expect(vm.loadSave(saved.save).ok).toBe(true);
+    observer.observeStanding();
+    expect(play(pace)).toEqual(["hall"]);
   });
 });
