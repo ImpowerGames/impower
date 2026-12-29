@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { PictureResolver, type UIContext } from "../../src/game/modules/ui/media/PictureResolver";
+import { pictureFileName, PictureResolver, type UIContext } from "../../src/game/modules/ui/media/PictureResolver";
 import { ThemeSettings } from "../../src/game/modules/ui/media/ThemeSettings";
 import * as settings from "../../src/game/modules/ui/media/ThemeSettings";
 import * as uiModule from "../../src/game/modules/ui/classes/UIModule";
@@ -142,3 +142,11 @@ describe("ThemeSettings", () => {
     expect(uiModule.UNKNOWN_COLOR_SCHEME_MESSAGE).toBe(settings.UNKNOWN_COLOR_SCHEME_MESSAGE);
   });
 });
+
+test.each(["20 face.happy#2.png", "20 face.happy?2.png", "20 face.happy%41.png"])(
+  "names the layer file %s exactly, from a plain or an encoded URI (#2708)",
+  (name) => {
+    expect(pictureFileName({ src: "/x.png", uri: `file://local/assets/ava/${name}` })).toBe(name);
+    expect(pictureFileName({ src: "/x.png", uri: `file:///c%3A/p/${encodeURIComponent(name)}` })).toBe(name);
+  },
+);
