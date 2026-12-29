@@ -6,6 +6,9 @@ const ANY_BLOCK_OPENER = /--\[=*\[/g;
 const STRING = /"(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?|\[(=*)\[[^]*?(?:\]\1\]|$)/y;
 const INTERPOLATED_TEXT = /(?:\\[^]|[^`{\\])*([`{])?/y;
 
+const FRONT_MATTER_COMMENT_SIGN = "--";
+const TRAILING_FRONT_MATTER_COMMENT = new RegExp(String.raw`\s+${FRONT_MATTER_COMMENT_SIGN}.*$`);
+
 export interface CodeComment {
   from: number;
   to: number;
@@ -93,15 +96,15 @@ export function textBeforeComment(line: string): string {
 }
 
 export function startsFrontMatterComment(text: string, at = 0): boolean {
-  return text.startsWith(COMMENT_SIGN, at);
+  return text.startsWith(FRONT_MATTER_COMMENT_SIGN, at);
 }
 
 export function withoutFrontMatterComment(line: string): string {
-  return line.replace(/\s+--.*$/, "");
+  return line.replace(TRAILING_FRONT_MATTER_COMMENT, "");
 }
 
 export function frontMatterValueText(text: string): string {
   const line = /^[^\r\n]*/.exec(text)![0];
-  const comment = line.indexOf(COMMENT_SIGN);
+  const comment = line.indexOf(FRONT_MATTER_COMMENT_SIGN);
   return (comment < 0 ? line : line.slice(0, comment)).replace(/[ \t]+$/, "");
 }
