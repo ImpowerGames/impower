@@ -1,5 +1,10 @@
-import { UNREAD_LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
+import { hasUnreadLuauExtension, UNREAD_LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
 import * as vscode from "vscode";
+import { isWorkspaceProjectFile } from "./isWorkspaceProjectFile";
+
+export const isFileOfPattern = (pattern: string, uri: vscode.Uri): boolean =>
+  isWorkspaceProjectFile(uri) &&
+  hasUnreadLuauExtension(uri.path) === hasUnreadLuauExtension(pattern);
 
 export const getWorkspaceFilePatterns = (): [
   scriptFiles: string,
