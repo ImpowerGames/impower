@@ -29,7 +29,7 @@ define morph.blink {
     { offset = 0.4, eyes { state = "eyes.closed" } }
   }
   clips {
-    { between { "eyelash-left" }, targets { "eyeball-white-left", "pupil-left" } }
+    { between { "eyelash_left" }, targets { "eyeball_white_left", "pupil_left" } }
   }
 }
 `;

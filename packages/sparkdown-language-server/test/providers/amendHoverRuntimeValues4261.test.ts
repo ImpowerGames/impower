@@ -164,9 +164,11 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["the value a later `override` writes", `${define("price = 7")}\n\n${override("price = v")}`, ["price = v", "size = 2"]],
     ["the value of an `override` above the definition", `${override("price = v")}\n\n${define("price = 7")}`, ["price = v", "size = 2"]],
     ["a literal a later `override` writes", `${define("price = v")}\n\n${override("price = 9")}`, ["price = 9", "size = 2"]],
-    ["the old value when an `override` writes `nil`", `${define("price = 7")}\n\n${override("price = nil")}`, ["price = 7", "size = 2"]],
-    ["the old value when an `override` writes `(nil)`", `${define("price = 7")}\n\n${override("price = (nil)")}`, ["price = 7", "size = 2"]],
-    ["a run-time value an `override` writes `nil` over", `${define("price = v")}\n\n${override("price = nil")}`, ["price = v", "size = 2"]],
+    ["the default again when an `override` writes `nil`", `${define("price = 7")}\n\n${override("price = nil")}`, ["price = 1", "size = 2"]],
+    ["the default again when an `override` writes `(nil)`", `${define("price = 7")}\n\n${override("price = (nil)")}`, ["price = 1", "size = 2"]],
+    ["the default again when an `override` writes `nil` over a run-time value", `${define("price = v")}\n\n${override("price = nil")}`, ["price = 1", "size = 2"]],
+    ["a run-time value of the parent under a `nil`", `define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n  price = 7\n}\n\n${override("price = nil")}`, ["price = v", "size = 2"]],
+    ["a run-time value written after a `nil`", `${define("price = 7")}\n\n${override("price = nil")}\n\n${override("price = v")}`, ["price = v", "size = 2"]],
     ["the default again after a `replace`", `${define("price = v")}\n\nreplace ware.other {\n  size = 4\n}`, ["price = 1", "size = 4"]],
     ["a value of the parent", "define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n}", ["price = v", "size = 2"]],
     ["a literal written over the parent's value", `define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n  price = 5\n}`, ["price = 5", "size = 2"]],
@@ -180,6 +182,11 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["that a known table joins a run-time one", `${define("size = { a = v, b = 2 }")}\n\n${override("size = { b = 3 }")}`, ["price = 1", `size = { b = 3 }${OVER}`]],
   ])("shows %s", async (_name, body, lines) => {
     expect((await shown(body)).sort()).toEqual(lines);
+  });
+
+  it("shows the numbered items of the definition's own body, and what the script wrote for a run-time one (I-4842)", async () => {
+    expect((await shown(define("[1] = 7\n  [2] = v"))).sort()).toEqual(['["1"] = 7', "[2] = v", "price = 1", "size = 2"]);
+    expect((await shown(define("[1] = v") + "\n\n" + override("[1] = 9"))).sort()).toEqual(['["1"] = 9', "price = 1", "size = 2"]);
   });
 
   it("keeps a run-time value of the kind in the list", async () => {

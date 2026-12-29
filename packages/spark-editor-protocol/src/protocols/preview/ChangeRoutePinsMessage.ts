@@ -5,14 +5,19 @@ import type { RoutePin } from "./SetRoutePinsMessage";
 
 export type ChangeRoutePinsMethod = typeof ChangeRoutePinsMessage.method;
 
-export interface ChangeRoutePinsParams {
+export interface RoutePinsChange {
   add?: RoutePin[];
   remove?: RoutePin[];
   removeAll?: boolean;
 }
 
+export interface ChangeRoutePinsParams extends RoutePinsChange {
+  played?: RoutePinsChange;
+}
+
 export interface ChangeRoutePinsResult {
   pins: RoutePin[];
+  played?: RoutePin[];
 }
 
 export class ChangeRoutePinsMessage {

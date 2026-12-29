@@ -19,7 +19,7 @@ const ROOT_SWAPPED = new TextmateGrammarParser({
   patterns: [{ include: `#${GRAMMAR_DEFINITION.luauFile.rule}` }],
 });
 
-const LUAU_FILE_PARSER = createSparkdownParser("inmemory:///fixture.luau");
+const LUAU_FILE_PARSER = createSparkdownParser("inmemory:///fixture.sdm");
 
 const nodesOf = (tree: Tree) => {
   const nodes: string[] = [];
@@ -27,9 +27,9 @@ const nodesOf = (tree: Tree) => {
   return nodes;
 };
 
-describe("a .luau document is read through sparkdown-luau.language-grammar.json (I-2026)", () => {
-  test("the .luau root is the Luau grammar file, not a rewritten Sparkdown root", () => {
-    const grammar = sparkdownGrammarFor("inmemory:///fixture.luau");
+describe("a .sdm document is read through sparkdown-luau.language-grammar.json (I-2026)", () => {
+  test("the .sdm root is the Luau grammar file, not a rewritten Sparkdown root", () => {
+    const grammar = sparkdownGrammarFor("inmemory:///fixture.sdm");
     expect("start" in grammar && grammar.start.scopeName).toBe("source.sparkdown.luau");
     expect(sparkdownGrammarFor("inmemory:///main.sd")).toBe(GRAMMAR_DEFINITION);
   });

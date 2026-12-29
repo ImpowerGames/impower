@@ -13,6 +13,7 @@ use super::flow::Standing;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Severity};
+use crate::heap::Table;
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::value::Value;
 
@@ -26,7 +27,7 @@ pub enum Ending {
 }
 
 /// Why a run stopped.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Stop {
     /// The story finished a line and is ready for the next.
     Beat {
@@ -56,7 +57,7 @@ pub struct ConditionTaken {
 }
 
 /// What a run did.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RunResult {
     /// Why the run stopped.
     pub stop: Stop,
@@ -78,10 +79,13 @@ impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line or stops, and says which.
     ///
     /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending. After any run the story is no longer untouched.
+    ///
+    /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self) -> RunResult {
         let executed = self.story.executed;
         let mut diagnostics = Vec::new();
         self.story.untouched = false;
+        self.story.refs.begin_run();
         let stop = if self.story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -90,9 +94,9 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
-            self.story.line.clear();
             self.story.play(&mut self.host, &mut diagnostics)
         };
+        self.story.collect_when_wanted();
         RunResult {
             stop,
             standing: self.story.standing(),
@@ -106,7 +110,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, or the story does.
+    /// Executes instructions until the line the story is writing ends, or the story does. The line it hands back is no longer the story's, and neither are the tables the line showed.
     fn play(&mut self, host: &mut dyn Host, diagnostics: &mut Vec<Diagnostic>) -> Stop {
         loop {
             if let Some(ending) = self.step(host, diagnostics) {
@@ -116,16 +120,17 @@ impl Story {
                 };
                 return Stop::Ended {
                     ending: Some(ending),
-                    last: self.line.beat(&self.heap),
+                    last: self.line.take(&self.heap),
                     address,
                     tunnel_return: false,
                 };
             }
             if self.line.has_ended()
-                && let Some(beat) = self.line.beat(&self.heap)
+                && let Some(beat) = self.line.take(&self.heap)
             {
                 return Stop::Beat { beat };
             }
+            self.collect_when_wanted();
         }
     }
 
@@ -240,14 +245,15 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them.
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value.
     fn make_table(&mut self, pairs: u32) -> Result<(), Fault> {
         let values = self.pop((pairs as usize).saturating_mul(2))?;
         let (pairs, _) = values.as_chunks::<2>();
-        let table = self
-            .heap
-            .table(pairs.iter().map(|[key, value]| (*key, *value)));
-        self.stack.push(Value::Table(table));
+        let mut table = Table::new();
+        for [key, value] in pairs {
+            table.set(*key, *value).map_err(Fault::Table)?;
+        }
+        self.stack.push(Value::Table(self.heap.new_table(table)));
         Ok(())
     }
 

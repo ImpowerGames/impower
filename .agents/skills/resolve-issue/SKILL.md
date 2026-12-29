@@ -11,7 +11,7 @@ Run the steps below in order in a dedicated worktree. Commands are relative to t
 
 Run `node .agents/skills/drive-web-editor/driver.mjs preflight`. All checks must pass. Tooling/docs-only work with an intentionally absent install uses `preflight --tooling-only`.
 
-Then inspect [clean-worktrees](../clean-worktrees/SKILL.md) candidates from the main checkout: dry run only; routine preflight never authorizes broad apply. Blocked disk headroom requires separate, explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain recovery blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
+Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run from the main checkout. A stand-alone session [removes each removable worktree](references/worktree.md#remove-finished-worktrees) it lists by name; a coordinated writer runs the dry run only. Never run the broad apply. Blocked disk headroom requires separate, explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain recovery blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
 
 Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation).
 
@@ -21,7 +21,7 @@ Read the full body, labels and type with `gh issue view N -R <tickets> --json nu
 
 ## 2. Create the worktree
 
-Follow [worktree setup](references/worktree.md), failed removals included: never work on main or reuse another issue's worktree. After worktree creation, a repository hook names the session title derived from the branch and the rename call, and refuses shell commands until the session is renamed. All later work runs in the new worktree.
+Follow [worktree setup](references/worktree.md), failed removals included: never work on main or reuse another issue's worktree. After worktree creation, a repository hook names the session title derived from the branch and the rename call, and refuses shell commands until the session is renamed. All later work runs there.
 
 ## 3. Reproduce before you fix
 
@@ -50,7 +50,9 @@ For `vscode-sparkdown/` changes and the shared language server, invoke `/drive-v
 
 Read [commit and publishing](references/publishing.md) before publishing. Stage deliberately by path, remove only your scratch files, read the commit back, push and create a draft from its template. Include the closing reference, test evidence, limitations and any known performance cost. Read the PR back.
 
-Opening the draft starts the other workflows; Test Suite skips drafts and runs once review-pr marks the PR ready and on pushes while ready, per [commit and publishing](references/publishing.md). Without waiting, read `gh pr checks`, cite each check as passed, failed or pending (and whether package jobs ran) in Testing and verification, and fix any failure except [main's own](references/ci-evidence.md#a-failure-that-is-mains-own).
+A stand-alone session then starts the [program that removes its files after the merge](../clean-worktrees/references/after-merge.md) and names it in the handoff.
+
+The draft starts every workflow except Test Suite, which [runs while the PR is ready](references/publishing.md#7-commit-push-and-open-a-draft-pr). Without waiting, read `gh pr checks`, cite each check as passed, failed or pending (and whether package jobs ran) in Testing and verification, and fix any failure except [main's own](references/ci-evidence.md#a-failure-that-is-mains-own).
 
 ## 8. Adversarial review
 
@@ -66,10 +68,10 @@ A stand-alone session that would stop for the maintainer's decision or action fi
 
 Implementation is ready for human review only when a behavior test is red on the base and green on the fix (or the relevant tooling check proves the change); live or measured evidence is inspected and limitations disclosed; the PR carries its closing reference and verification; and review has approved its final head.
 
-Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and whether each CI check on the final head passed, failed or was pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, leave the PR unapproved and describe the remaining work and next action. Disclosing blockers does not make the implementation complete or the ticket resolved.
+Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and whether each CI check on the final head passed, failed or was pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, leave the PR unapproved and describe the remaining work and next action. Disclosing blockers completes neither the implementation nor the ticket.
 
 After review's last correction is adjudicated, just before approving the PR or asking the user to authorize more rounds, read [outstanding work](references/follow-ups.md) once: fix what this PR can carry and ticket only the rest.
 
 Before a completion or incomplete handoff, read [feedback reporting](../references/feedback-reporting.md) and post to the inbox any friction from this session that meets its bar.
 
-At completion, or when yielding for input or help, provide the normal chat handoff and invoke [notify-user](../notify-user/SKILL.md) for an optional companion alert identifying the work and next action. Use `done` when no action is needed, `user_input_needed` for a question or review/merge request, or `blocked` when progress requires help. Preserve this workflow's gates and include evidence, links and missing information in chat.
+At completion, or when yielding for input or help, give the chat handoff and invoke [notify-user](../notify-user/SKILL.md) for an optional companion alert identifying the work and next action. Use `done` when no action is needed, `user_input_needed` for a question or review/merge request, or `blocked` when progress requires help. Preserve this workflow's gates; put evidence, links and missing information in chat.

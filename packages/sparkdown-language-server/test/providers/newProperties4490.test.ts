@@ -13,7 +13,7 @@ vi.setConfig({ testTimeout: 120_000 });
 
 const MAIN = "file:///proj/main.sd";
 const OTHER = "file:///proj/other.sd";
-const LUAU = "file:///proj/main.luau";
+const LUAU = "file:///proj/main.sdm";
 const definitions = {
   optionals: DEFAULT_OPTIONAL_DEFINITIONS,
   schemas: DEFAULT_SCHEMA_DEFINITIONS,
@@ -46,7 +46,7 @@ const openAt = (marked: string, others: Record<string, string> = {}, uri = MAIN)
   const text = marked.replace("¦", "");
   const files = Object.entries({ [uri]: text, ...others }).map(([file, text]) => {
     const [, name, ext] = /([^/]+)\.(\w+)$/.exec(file)!;
-    return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "luau" ? "sparkdown-luau" : "sparkdown" };
+    return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "sdm" ? "sparkdown-luau" : "sparkdown" };
   });
   const compiler = new SparkdownCompiler();
   compiler.configure({ definitions, files } as never);
@@ -160,11 +160,11 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     expect(offered(ITEM + code).sort()).toEqual([...names].sort());
   });
 
-  test("in a `.luau` file", () => {
+  test("in a `.sdm` file", () => {
     expect(offered("local a = new item { ¦ }\n", { [MAIN]: `run "main"\n\n${ITEM}` }, LUAU).sort()).toEqual([...NAMES].sort());
   });
 
-  test("in a value of a definition of a `.luau` file, for a kind in a local of the file", () => {
+  test("in a value of a definition of a `.sdm` file, for a kind in a local of the file", () => {
     const code = "local kind = item\ndefine tool {\n  held = new kind { ¦ }\n}\n";
     expect(offered(code, { [MAIN]: `run "main"\n\n${ITEM}` }, LUAU).sort()).toEqual([...NAMES].sort());
   });

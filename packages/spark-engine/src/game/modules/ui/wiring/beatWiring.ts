@@ -132,10 +132,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     removedIds: () => removedIn(ui.timeline.retiring),
     swaps: () => ui.swaps,
     settledStoryLag: () => game().settledStoryLag(),
-    turnsWords: () => {
-      const { streams, page } = ui.stateStore.state;
-      return Object.values(streams ?? {}).some(({ beat, current, entries }) => beat === (page?.shown ?? 0) && entries.length > current);
-    },
   });
   ui.motions = new BeatMotions(ui.composer, ui.elementTree, {
     wire,

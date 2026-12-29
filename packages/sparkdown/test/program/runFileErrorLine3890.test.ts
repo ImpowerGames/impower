@@ -4,7 +4,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, MAIN_URI, programCompiler, scriptFiles } from "./programHarness";
 
-const BOOM_URI = "inmemory:///boom.luau";
+const BOOM_URI = "inmemory:///boom.sdm";
 const RUNS_BOOM = "store a = 1\nrun boom\nscene start\n  Begin.\nend\n";
 const NIL_ADD = "attempt to perform arithmetic (add) on nil and number";
 

@@ -159,6 +159,7 @@ export const wireStreams = (host: UIHost, ui: UICollaborators): void => {
       motions: ui.motions,
       composer: ui.composer,
       clears: ui.clears,
+      swaps: ui.swaps,
       settings: ui.streamSettings,
       text: ui.text,
     },

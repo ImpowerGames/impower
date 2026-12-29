@@ -77,6 +77,26 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     });
   });
 
+  test("a value of each kind is its kind and what the kind holds", () => {
+    const numbers = [
+      [3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+      [3, 0, 0, 0, 0, 0, 0, 0, 0x80],
+      [3, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f],
+    ];
+    const display = [1, 0, 0, 0, 5, 6, 0, 0, 0, 0, 1, 2, ...numbers.flat()];
+    const empty = new Array<number>(8).fill(0);
+    const rest = new Array<number>(24).fill(0);
+
+    const run = decodeRun(bytes(0, empty, display, READY_BYTES, rest));
+
+    expect(run.stop).toEqual({
+      kind: "beat",
+      beat: { parts: [], tags: [], display: [[null, false, true, 1.5, -0, NaN]] },
+    });
+    const negativeZero = run.stop.kind === "beat" ? (run.stop.beat.display[0] as number[])[4] : undefined;
+    expect(Object.is(negativeZero, -0)).toBe(true);
+  });
+
   test("a run that ended the story says how and where", () => {
     const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(16).fill(0)];
     const ended = (ending: string | null, address: number | null) => ({

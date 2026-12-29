@@ -51,7 +51,7 @@ std::string diagnostic(const Luau::TypeError& e, const std::string& missed = "")
 }
 std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
     return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +
-        ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
+        ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + (e.level.kinds.empty() ? "" : ",\"kinds\":" + listed(e.level.kinds)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
 }
 bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
     return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {

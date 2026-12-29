@@ -6,8 +6,8 @@ const URI = "file:///main.sd";
 
 const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="face.happy:default" id="happy">
-  <g data-name="eyelash-left:eyes.open:default" id="la"/>
-  <g data-name="eyelash-left:eyes.closed" id="lc"/>
+  <g data-name="eyelash_left:eyes.open:default" id="la"/>
+  <g data-name="eyelash_left:eyes.closed" id="lc"/>
   <g data-name="lips:mouth.closed:default" id="mc"/>
   <g data-name="lips:mouth.open" id="mo"/>
   <g data-name="lips:mouth.teeth" id="mt"/>

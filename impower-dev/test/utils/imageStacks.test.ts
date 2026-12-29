@@ -223,7 +223,7 @@ describe("a portrait folder with layer folders", () => {
     `${MIA}/60 face.neutral default/40 pupils eyes.open look.left.png`,
     `${MIA}/60 face.neutral default/40 lids eyes.closed.png`,
     `${MIA}/60 face.neutral default/30 mouth.png`,
-    `${MIA}/20 hair-top hat.off.png`,
+    `${MIA}/20 hair_top hat.off.png`,
     `${MIA}/10 hat.on.png`,
   ];
 
@@ -244,7 +244,7 @@ describe("a portrait folder with layer folders", () => {
       "60 face.neutral default/40 pupils eyes.open look.camera default.png",
       "60 face.neutral default/40 pupils eyes.open look.left.png",
       "60 face.neutral default/30 mouth.png",
-      "20 hair-top hat.off.png",
+      "20 hair_top hat.off.png",
       "10 hat.on.png",
     ]);
     expect(mia!.cover).toBe(`${MIA}/90 body.png`);

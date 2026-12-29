@@ -38,7 +38,7 @@ describe("a line inside a story block comment", () => {
 
 describe("a line comment written at the start of a line comments it out", () => {
   for (const luauFile of [false, true]) {
-    describe(luauFile ? ".luau root" : ".sd root", () => {
+    describe(luauFile ? ".sdm root" : ".sd root", () => {
       for (const fixture of FIXTURES) {
         test(fixture.name, async () => {
           const results = await lineCommentResults(fixture.source, { luauFile });

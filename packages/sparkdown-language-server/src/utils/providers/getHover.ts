@@ -1,6 +1,7 @@
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
+import { type SourceDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
@@ -14,6 +15,7 @@ import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
 import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { fileNameOfUri, pathOfUri } from "@impower/sparkdown/src/attributes/filePath";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -23,7 +25,7 @@ import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
@@ -47,6 +49,7 @@ import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getSlotListHover } from "./slotListHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
+import { getSelectorCombinatorHover } from "./selectorCombinatorHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getStartAfterHover } from "./startAfterHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
@@ -330,15 +333,6 @@ const getMorphClauseHover = (
   return null;
 };
 
-const leafOf = (uri: string) => {
-  const leaf = uri.slice(uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf;
-  }
-};
-
 const getPortraitFolderFiles = (
   context: SparkProgram["context"],
   root: { uri: string; assets?: unknown },
@@ -347,13 +341,8 @@ const getPortraitFolderFiles = (
   for (const asset of Object.values<any>(root.assets ?? {})) {
     const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(uri).pathname);
-    } catch {
-      return [];
-    }
-    if (rasterLayerOfPath(path)?.directory !== root.uri) return [];
+    const path = pathOfUri(uri);
+    if (path === undefined || rasterLayerOfPath(path)?.directory !== root.uri) return [];
     files.push(path.slice(root.uri.length + 1));
   }
   return files;
@@ -385,7 +374,7 @@ const getPictureFiles = (
     ...(picture.path === undefined ? [] : [picture.path]),
     ...picture.layers.map((layer) => layer.path),
   ];
-  return paths[0] === root.uri ? paths.map(leafOf) : [];
+  return paths[0] === root.uri ? paths.map(fileNameOfUri) : [];
 };
 
 const framingHover = (framing: Record<string, unknown>): string =>
@@ -427,7 +416,27 @@ const getStoryTagHover = (
   };
 };
 
-const transitionHover = (transition: Record<string, unknown>, { context, runtimeLines }: SparkProgram): string => {
+const USING_ON_SHOWN_LINES =
+  "Write it after `using` on a picture line or a screen line (`open`, `close`): the line's `over` stretches the whole transition to that length, `after` delays it and `ease` eases it.";
+
+const USING_BY_DIRECTIVE_KIND: Partial<Record<SourceDirective["kind"], string>> = {
+  load: "On a `load` line, `using` names the transition that opens and closes the loading screen for that load, in place of `loading_transition`.",
+  cutscene: "On a `play` line, `using` names the transition the cutscene arrives by, and leaves by when it ends.",
+};
+
+const directiveKindAt = (document: SparkdownDocument, tree: Tree, offset: number): SourceDirective["kind"] | undefined => {
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, 1); node; node = node.parent) {
+    const directive = readSourceDirective(node, (from, to) => document.read(from, to));
+    if (directive) return directive.kind;
+  }
+  return undefined;
+};
+
+const transitionHover = (
+  transition: Record<string, unknown>,
+  { context, runtimeLines }: SparkProgram,
+  directiveKind: SourceDirective["kind"] | undefined,
+): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
   const played = (name: string) => {
@@ -446,7 +455,7 @@ const transitionHover = (transition: Record<string, unknown>, { context, runtime
   return [
     `**transition** \`${String(transition["$name"] ?? "")}\``,
     ...(lines.length ? [lines.join("\n")] : []),
-    "Write it after `using` on a picture line or a screen line (`open`, `close`): the line's `over` stretches the whole transition to that length, `after` delays it and `ease` eases it.",
+    (directiveKind && USING_BY_DIRECTIVE_KIND[directiveKind]) ?? USING_ON_SHOWN_LINES,
   ].join("\n\n");
 };
 
@@ -592,6 +601,10 @@ export const getHover = async (
     if (selectorAttributeHover) {
       return selectorAttributeHover;
     }
+    const selectorCombinatorHover = getSelectorCombinatorHover(document, tree, position);
+    if (selectorCombinatorHover) {
+      return selectorCombinatorHover;
+    }
     const synthFieldHover = getSynthFieldHover(document, tree, position, program, config);
     if (synthFieldHover) {
       return synthFieldHover;
@@ -692,8 +705,9 @@ export const getHover = async (
     };
   }
   if (struct.$type === "transition") {
+    const directiveKind = tree ? directiveKindAt(document, tree, document.offsetAt(range.start)) : undefined;
     return {
-      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program) },
+      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program, directiveKind) },
       range,
     };
   }

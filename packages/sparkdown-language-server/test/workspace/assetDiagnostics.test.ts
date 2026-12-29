@@ -179,7 +179,7 @@ describe("asset diagnostic delivery", () => {
 
   it("leaves an open Luau file's own diagnostics to it, and publishes the story's once they are cleared", () => {
     const { workspace, publishes } = setup();
-    const luau = "file:///project/lib/helpers.luau";
+    const luau = "file:///project/lib/helpers.sdm";
     const own = { ...warning, message: "Luau's own diagnostic" };
     const story = { ...warning, message: "The story's diagnostic" };
     (workspace as any).publishDiagnostics(luau, [own], LUAU_DOCUMENT_OWNER);
