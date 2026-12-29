@@ -1312,9 +1312,11 @@ define style.text {
   user_select = "none"
   text_wrap = "wrap"
   white_space = "pre-line"
-  anchor_name = "--outlined-text"
   (>> *) {
     display = "inline"
+  }
+  (.stroke + &) {
+    anchor_name = "--outlined-text"
   }
 }
 
@@ -1332,7 +1334,7 @@ define style.stroke {
     display = "inline"
   }
   (@supports(anchor-name: --outlined-text)) {
-    (&:not(:has(~ .stroke))) {
+    (&:has(+ .text):not(:has(~ .stroke))) {
       position_anchor = "--outlined-text"
       top = "anchor(top)"
       right = "anchor(right)"

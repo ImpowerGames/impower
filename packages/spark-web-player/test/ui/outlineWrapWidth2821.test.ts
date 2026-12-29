@@ -69,6 +69,18 @@ scene start
 end
 `;
 
+const TITLE_AND_SUBTITLE = `layout main {
+  column.card {
+    stroke "Title words"
+    text "Title words"
+    text "Subtitle words"
+  }
+}
+scene start
+  Hello.
+end
+`;
+
 let outDir: string;
 let browser: Browser;
 let css: string;
@@ -166,6 +178,12 @@ test("two outlined texts in one parent each keep their own outline", async () =>
   const { strokes, texts } = await drawn(TWO_PAIRS, ".pair", DESKTOP);
   expect(texts.map((letters) => letters.length)).toEqual([10, 11]);
   expect(strokes).toEqual(texts);
+}, 60_000);
+
+test("an outline stays on its own text when a text without an outline follows", async () => {
+  const { strokes, texts } = await drawn(TITLE_AND_SUBTITLE, ".card", DESKTOP);
+  expect(texts.map((letters) => letters.length)).toEqual([10, 13]);
+  expect(strokes).toEqual(texts.slice(0, 1));
 }, 60_000);
 
 test("an offset an author gives the outline is kept", async () => {
