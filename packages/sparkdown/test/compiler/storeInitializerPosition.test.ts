@@ -64,6 +64,58 @@ describe("store initialized from another variable", () => {
     expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
   });
 
+  const IN_NOTE = "define note { page = c }\n";
+  const TWO = "function two(x)\n  return x, 2\nend\n";
+
+  test.each<[string, Record<string, string>, string]>([
+    ["the fallback of an `or`", { main: "store b = a or 0\nstore a = 10\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
+    ["a table", { main: "store b = { v = a }\nstore a = 10\n" }, `main.sd 0:16-0:17 ${early("a", "b")}`],
+    ["the key of a table", { main: "store b = { [a] = 1 }\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
+    ["arithmetic, in place of the error it raises", { main: "store b = a + 0\nstore a = 10\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
+    ["a text", { main: 'store b = "v {a}"\nstore a = 10\n' }, `main.sd 0:14-0:15 ${early("a", "b")}`],
+    ["the condition of an `if`", { main: "store b = if a then 1 else 2\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
+    ["an index", { main: 'store b = a["x"]\nstore a = { x = 1 }\n' }, `main.sd 0:10-0:11 ${early("a", "b")}`],
+    ["what a builtin is given", { main: "store b = tostring(a)\nstore a = 10\n" }, `main.sd 0:19-0:20 ${early("a", "b")}`],
+    ["what a function is given", { main: `store n, m = two(a)\nstore a = 10\n${TWO}` }, `main.sd 0:17-0:18 ${early("a", "n")}`],
+    ["a call of it", { main: "store b = a()\nstore a = function() return 3 end\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
+    ["another name of its own line, in a sum", { main: "store a, b = 1, a + 1\n" }, `main.sd 0:16-0:17 ${early("a", "b")}`],
+    ["a store of a script read later", { main: "store b = a or 0\n", other: "store a = 1\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
+    ["a define that reads the store, in a table", { main: "store b = { v = note.page }\ndefine note { page = b }\n" }, `main.sd 0:16-0:25 ${built("note", "b")}`],
+    ["itself, in an `or`", { main: "store b = b or 1\n" }, `main.sd 0:10-0:11 ${coded("starting-value-of-itself", { name: "b" })}`],
+    ["a field of a define", { main: `${IN_NOTE}store b = note.page\nstore c = 1\n` }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a field of a define, in an `or`", { main: `${IN_NOTE}store b = note.page or 0\nstore c = 1\n` }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a field of a define, with the store above the reader", { main: `${IN_NOTE}store c = 1\nstore b = note.page\n` }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a field of a define that two stores read", { main: `${IN_NOTE}store b = note.page\nstore d = note.page\nstore c = 1\n` }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a whole define", { main: `${IN_NOTE}store b = note\nstore c = 1\n` }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a field of a define that reads another define", { main: "define inner { p = c }\ndefine note { page = inner.p }\nstore b = note.page\nstore c = 1\n" }, `main.sd 0:19-0:20 ${early("c", "inner")}`],
+    ["a nested field of a define", { main: "define note { page = { x = c, y = 3 } }\nstore b = note.page.x\nstore c = 1\n" }, `main.sd 0:27-0:28 ${early("c", "note")}`],
+    ["a field that a definition inherits", { main: "define tool { power = c }\ndefine tool.axe { }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 0:22-0:23 ${early("c", "tool")}`],
+    ["a field of a definition of a kind", { main: "define tool { power = 1 }\ndefine tool.axe { power = c }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 1:26-1:27 ${early("c", "tool.axe")}`],
+    ["a field of a define above that reads the store", { main: "define note { page = b }\nstore b = note.page\n" }, `main.sd 1:10-1:19 ${coded("starting-value-of-itself", { name: "b" })}`],
+  ])("reports on a later store that a starting value reads in %s", (_, files, error) => {
+    expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
+  });
+
+  test.each([
+    ["a store above, in an `or`", "store a = 10\nstore b = a or 0\n"],
+    ["a function value that reads a later store", "store b = { f = function() return a end }\nstore a = 10\n"],
+    ["a function value with a parameter of a later store's name", "store b = { f = function(a) return a end }\nstore a = 10\n"],
+    ["a table that holds a function declared below", "store b = { f = two }\n" + TWO],
+    ["a constant declared below, in a sum", "store b = k + 1\nconst k = 2\n"],
+    ["a name nothing declares, in an `or`", "store b = nope or 1\n"],
+    ["a field beside one that reads a later store", "define note {\n  page = c\n  line = 3\n}\nstore b = note.line\nstore c = 1\n"],
+    ["a field beside one that reads a later store, by its key", 'define note {\n  page = c\n  line = 3\n}\nstore b = note["line"]\nstore c = 1\n'],
+    ["a nested field beside one that reads a later store", "define note { page = { x = c, y = 3 } }\nstore b = note.page.y\nstore c = 1\n"],
+    ["a field through a define that reads a later store elsewhere", "define inner {\n  p = 3\n  q = c\n}\ndefine note { page = inner }\nstore b = note.page.p\nstore c = 1\n"],
+    ["a field that an override fills again", `${IN_NOTE}override note { page = 2 }\nstore b = note.page\nstore c = 1\n`],
+    ["a definition that is replaced", "define tool { power = 1 }\ndefine tool.axe { power = c }\nreplace tool.axe { power = 2 }\nstore b = tool.axe\nstore c = 1\n"],
+    ["a field that a definition writes over its kind", "define tool { power = c }\ndefine tool.axe { power = 2 }\nstore b = tool.axe.power\nstore c = 1\n"],
+    ["a method that reads a later store", "define note {\n  function read()\n    return c\n  end\n}\nstore b = note\nstore c = 1\n"],
+    ["a define below, built from a store between", `store b = note.page\nstore c = 1\n${IN_NOTE}`],
+  ])("does not report on a store that starts with %s", (_, source) => {
+    expect(errorsOf({ main: `${source}\nscene start\n  Hi.\nend\n` })).toEqual([]);
+  });
+
   const DOUBLE = "function double(x)\n  return x * 2\nend\n";
   const NOTES = "define note {\n  page = 1\n}\ndefine note.first {\n  page = 1\n}\ndefine note.second {\n  page = 1\n}\n";
 

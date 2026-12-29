@@ -4,10 +4,10 @@ import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
+import { type StartingRead, startingReadsOf } from "./StartingReads";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
 import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
-import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
 import { resolutionTap } from "../ResolutionTap";
@@ -33,6 +33,13 @@ export interface StartingValue {
   readonly name: string;
   readonly declarations: readonly VariableAssignment[];
 }
+
+export interface HeldRead extends StartingRead {
+  readonly holder: VariableAssignment;
+  readonly name: string;
+}
+
+type SetBefore = (source: VariableAssignment, reader: VariableAssignment) => boolean;
 
 export class VariableAssignment extends ParsedObject {
   // Whether preparation made the assignment a statement that runs (not a
@@ -114,12 +121,11 @@ export class VariableAssignment extends ParsedObject {
   }
 
   get isRefusedStore(): boolean {
-    return (
-      this.isRefusedAsDuplicate &&
-      this.typeName === "var" &&
-      !this.isDefineDeclaration &&
-      !this.isPropertyDeclaration
-    );
+    return this.isRefusedAsDuplicate && this.isStore;
+  }
+
+  get isStore(): boolean {
+    return this.typeName === "var" && !this.isDefineDeclaration && !this.isPropertyDeclaration;
   }
 
   override get typeName() {
@@ -404,23 +410,21 @@ export class VariableAssignment extends ParsedObject {
     }
   }
 
-  public CheckStartingValue(
-    context: Story,
-    isSetBefore: (source: VariableAssignment, store: VariableAssignment) => boolean,
-  ): void {
-    const reference = asOrNull(this.expression, VariableReference);
-    if (
-      !reference ||
-      this.isConstantDeclaration ||
-      reference.isConstantReference ||
-      reference.readsVarargs ||
-      reference.NamesFunction(context)
-    ) {
-      return;
+  public CheckStartingValue(context: Story, isSetBefore: SetBefore): void {
+    if (!this.isStore || !this.expression) return;
+    const isAlone = this.expression instanceof VariableReference;
+    for (const read of startingReadsOf(this.expression)) {
+      this.CheckStartingRead(read, isAlone, context, isSetBefore);
     }
-    const source = context.StartingValueNamedBy(reference);
+  }
+
+  private CheckStartingRead(read: StartingRead, isAlone: boolean, context: Story, isSetBefore: SetBefore): void {
+    const { reference, path } = read;
+    if (reference.isConstantReference || reference.readsVarargs || reference.NamesFunction(context)) return;
+    const source = context.StartingValueNamedBy(reference, path);
     const store = this.variableName;
     if (source === null) {
+      if (!isAlone) return;
       const refusal = diagnostics[context.StartingValueRefusal(reference)];
       this.Report(report(refusal, { name: reference.name, store }), reference.diagnosticSource);
       return;
@@ -436,6 +440,31 @@ export class VariableAssignment extends ParsedObject {
     if (late) {
       const refusal = diagnostics[late.isDefineDeclaration ? "starting-value-built-later" : "starting-value-set-later"];
       this.Report(report(refusal, { name, store }), reference.diagnosticSource);
+      return;
+    }
+    this.CheckFieldsRead(read, context, isSetBefore);
+  }
+
+  private CheckFieldsRead(read: StartingRead, context: Story, isSetBefore: SetBefore): void {
+    const paths = [read.path];
+    const seen = new Set<string>();
+    for (const path of paths) {
+      if (seen.has(path.join("."))) continue;
+      seen.add(path.join("."));
+      for (const { holder, name: store, reference, path: held } of context.FieldsReadAt(path)) {
+        const source = context.StartingValueNamedBy(reference, held);
+        if (!source) continue;
+        const late = source.declarations.find((declaration) => !isSetBefore(declaration, holder));
+        if (!late) {
+          paths.push(held);
+        } else if (late === this) {
+          const refusal = report(diagnostics["starting-value-of-itself"], { name: source.name });
+          this.Report(refusal, read.reference.diagnosticSource);
+        } else if (late.isStore) {
+          const refusal = report(diagnostics["starting-value-set-later"], { name: source.name, store });
+          this.Report(refusal, reference.diagnosticSource);
+        }
+      }
     }
   }
 

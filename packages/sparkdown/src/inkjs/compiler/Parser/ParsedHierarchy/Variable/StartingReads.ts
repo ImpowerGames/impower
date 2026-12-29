@@ -1,0 +1,90 @@
+import { DivertTarget } from "../Divert/DivertTarget";
+import { ClosureExpression } from "../Expression/ClosureExpression";
+import type { Expression } from "../Expression/Expression";
+import { IndexExpression } from "../Expression/IndexExpression";
+import { NullExpression } from "../Expression/NullExpression";
+import { ObjectExpression, type ObjectExpressionKey } from "../Expression/ObjectExpression";
+import { StringExpression } from "../Expression/StringExpression";
+import { ValueCheck } from "../Expression/ValueCheck";
+import { FunctionCall } from "../FunctionCall";
+import type { ParsedObject } from "../Object";
+import { VariableReference } from "./VariableReference";
+
+type FieldPath = readonly string[];
+
+export interface StartingRead {
+  readonly reference: VariableReference;
+  readonly path: FieldPath;
+}
+
+const startsWith = (path: FieldPath, start: FieldPath): boolean =>
+  start.length <= path.length && start.every((name, at) => name === path[at]);
+
+const keyText = (key: ObjectExpressionKey): string | null => {
+  if (typeof key === "string" || typeof key === "number") return String(key);
+  return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
+};
+
+function pathReadBy(object: ParsedObject): StartingRead | null {
+  if (object instanceof VariableReference) return { reference: object, path: object.globalPath };
+  if (!(object instanceof IndexExpression)) return null;
+  const base = pathReadBy(object.baseExpression);
+  const key = keyText(object.keyExpression);
+  return base && key !== null ? { ...base, path: [...base.path, key] } : null;
+}
+
+function calleeOf(call: FunctionCall): VariableReference | null {
+  if (!call.identifier || FunctionCall.IsBuiltIn(call.name)) return null;
+  const callee = new VariableReference([call.identifier]);
+  callee.parent = call;
+  return callee;
+}
+
+export function startingReadsOf(object: ParsedObject): StartingRead[] {
+  if (object instanceof ClosureExpression || object instanceof DivertTarget || object instanceof ValueCheck) return [];
+  const read = pathReadBy(object);
+  if (read) return [read];
+  if (object instanceof FunctionCall) {
+    const callee = calleeOf(object);
+    return [...(callee ? startingReadsOf(callee) : []), ...object.args.flatMap(startingReadsOf)];
+  }
+  return object.content.flatMap(startingReadsOf);
+}
+
+export class FieldReads {
+  readonly reads: StartingRead[] = [];
+  private readonly _written: FieldPath[] = [];
+
+  constructor(private readonly _field: FieldPath) {}
+
+  addLevel(body: ObjectExpression): void {
+    const above = [...this._written];
+    if (!above.some((path) => startsWith(this._field, path))) this.addEntries(body, [], above);
+  }
+
+  private addEntries(table: ObjectExpression, within: FieldPath, above: readonly FieldPath[]): void {
+    for (const { key, value } of table.entries) {
+      const name = keyText(key);
+      if (name !== null) {
+        this.addField([...within, name], value, above);
+      } else if (startsWith(within, this._field)) {
+        this.reads.push(...startingReadsOf(key as Expression), ...startingReadsOf(value));
+      }
+    }
+  }
+
+  private addField(path: FieldPath, value: Expression, above: readonly FieldPath[]): void {
+    const isRead = startsWith(path, this._field) || startsWith(this._field, path);
+    if (!isRead || above.some((written) => startsWith(path, written))) return;
+    if (value instanceof ObjectExpression) {
+      if (value.writtenFields?.isList) this._written.push(path);
+      this.addEntries(value, path, above);
+      return;
+    }
+    if (!(value instanceof NullExpression)) this._written.push(path);
+    const alone = pathReadBy(value);
+    this.reads.push(
+      ...(alone ? [{ ...alone, path: [...alone.path, ...this._field.slice(path.length)] }] : startingReadsOf(value)),
+    );
+  }
+}
