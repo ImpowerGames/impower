@@ -62,7 +62,7 @@ define image.SAM {
   src = "https://example.com/sam.png"
 }
 
-${fades("actor", "action", "bubble", "menu", "home", "settings", "card")}
+${fades("actor", "narrated", "bubble", "menu", "home", "settings", "card")}
 
 layout phone {
   cast {
@@ -70,9 +70,9 @@ layout phone {
       portrait #clear { image }
     }
   }
-  action #clear { text }
+  content.narrated #kind=action #clear { text }
   stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
-    template.dialogue.bubble.incoming #variant=receive { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
   }
 }
 
