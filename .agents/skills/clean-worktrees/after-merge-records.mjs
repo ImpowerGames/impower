@@ -20,9 +20,24 @@ export function identityOf(pid) {
   throw new Error("Process start identity unavailable");
 }
 
+const BUSY = new Set(["EPERM", "EACCES", "EBUSY"]);
+const BUSY_FOR_MS = 5_000;
+const BUSY_PAUSE_MS = 20;
+const pause = new Int32Array(new SharedArrayBuffer(4));
+
+function whenFree(act) {
+  for (const deadline = Date.now() + BUSY_FOR_MS; ; Atomics.wait(pause, 0, 0, BUSY_PAUSE_MS)) {
+    try {
+      return act();
+    } catch (err) {
+      if (!BUSY.has(err.code) || Date.now() >= deadline) throw err;
+    }
+  }
+}
+
 const readText = (file) => {
   try {
-    return fs.readFileSync(file, "utf8");
+    return whenFree(() => fs.readFileSync(file, "utf8"));
   } catch (err) {
     if (err.code === "ENOENT") return null;
     throw err;
@@ -39,7 +54,7 @@ export function writeRecord(dir, record) {
   const next = `${file}.${randomUUID()}`;
   fs.writeFileSync(next, `${JSON.stringify(record, null, 2)}\n`);
   try {
-    fs.renameSync(next, file);
+    whenFree(() => fs.renameSync(next, file));
   } catch (err) {
     fs.rmSync(next, { force: true });
     throw err;
@@ -82,7 +97,7 @@ function setAside(dir, dead) {
   const lock = lockFileOf(dir);
   const aside = `${lock}.${randomUUID()}`;
   try {
-    fs.renameSync(lock, aside);
+    whenFree(() => fs.renameSync(lock, aside));
   } catch (err) {
     if (err.code === "ENOENT") return;
     throw err;

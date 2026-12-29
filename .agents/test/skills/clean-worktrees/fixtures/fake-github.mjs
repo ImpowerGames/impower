@@ -1,17 +1,28 @@
 import childProcess from "node:child_process";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import path from "node:path";
 
 const VARIABLE = "IMPOWER_TEST_GITHUB";
 const CLOSED_AT = "2026-01-02T03:04:05Z";
 
-export const fakeGithub = (file, source = process.env) => ({
+const STATE = /^(\d+)\.json$/;
+const states = (dir) => fs.readdirSync(dir).map((name) => Number(STATE.exec(name)?.[1] ?? 0));
+
+export function publishGithub(dir, state) {
+  const file = path.join(dir, `${Math.max(0, ...states(dir)) + 1}.json`);
+  fs.writeFileSync(`${file}.next`, JSON.stringify(state));
+  fs.renameSync(`${file}.next`, file);
+}
+
+export const fakeGithub = (dir, source = process.env) => ({
   NODE_OPTIONS: `${source.NODE_OPTIONS ?? ""} --import=${import.meta.url}`.trim(),
-  [VARIABLE]: file,
+  [VARIABLE]: dir,
 });
 
 function reply(args) {
-  const { fails, pulls = [], tickets = {} } = JSON.parse(fs.readFileSync(process.env[VARIABLE], "utf8"));
+  const dir = process.env[VARIABLE];
+  const { fails, pulls = [], tickets = {} } = JSON.parse(fs.readFileSync(path.join(dir, `${Math.max(...states(dir))}.json`), "utf8"));
   if (fails) return { status: 1, out: "", err: "gh: not signed in" };
   const [where, search] = args[1].split("?");
   const number = Number(/\/(\d+)$/.exec(where)?.[1]);

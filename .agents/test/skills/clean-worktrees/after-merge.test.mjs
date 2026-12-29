@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fakeGithub } from "./fixtures/fake-github.mjs";
+import { fakeGithub, publishGithub } from "./fixtures/fake-github.mjs";
 import { scratchSlots } from "./fixtures/scratch-slots.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -15,10 +15,11 @@ const GITHUB = "https://github.com/acme/widget.git";
 const wanted = process.argv[2] ?? "";
 const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "after-merge-")));
 console.log(`Scratch repository: ${scratch}`);
-const github = path.join(scratch, "github.json");
+const github = path.join(scratch, "github");
 const temp = path.join(scratch, "temp");
 const driverHome = path.join(scratch, "driver");
 fs.mkdirSync(temp);
+fs.mkdirSync(github);
 Object.assign(process.env, {
   TEMP: temp, TMP: temp, TMPDIR: temp, IMPOWER_DRIVER_HOME: driverHome, IMPOWER_DRIVER_SESSION: "session-a",
   GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid",
@@ -108,10 +109,7 @@ function build(base, code) {
 
 const pulls = [];
 const tickets = {};
-const publish = (fails = false) => {
-  fs.writeFileSync(`${github}.next`, JSON.stringify({ fails, pulls, tickets }));
-  fs.renameSync(`${github}.next`, github);
-};
+const publish = (fails = false) => publishGithub(github, { fails, pulls, tickets });
 
 let sessions = 0;
 function ticketIn(repo, issue, number) {
@@ -460,6 +458,17 @@ try {
       child.stdout.once("data", (d) => resolve(String(d).trim()));
     })));
     assert.deepEqual(took.sort(), ["false", "false", "false", "false", "false", "true"]);
+  });
+
+  check("a record is written although another process has it open for a moment", async () => {
+    const dir = path.join(scratch, "open-while-written");
+    fs.mkdirSync(dir);
+    writeRecord(dir, { at: 0 });
+    const holder = node("const fd = require('node:fs').openSync(process.argv[1]); process.stdout.write('open'); setTimeout(() => {}, 1000);", [path.join(dir, "record.json")]);
+    await new Promise((resolve) => holder.stdout.once("data", resolve));
+    writeRecord(dir, { at: 1 });
+    assert.deepEqual([readRecord(dir), fs.readdirSync(dir)], [{ at: 1 }, ["record.json"]]);
+    await stop(holder);
   });
 
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
