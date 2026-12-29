@@ -1695,7 +1695,7 @@ const addPlainValueCompletions = (
   const options = new Map<string, CompletionItem>();
   addConfigValueCompletions(options, program, config, type, name, path, "none", '"', range, context, new Set(), spacing);
   for (const [label, item] of options) {
-    if (item.kind !== CompletionItemKind.Constructor) {
+    if (item.kind !== CompletionItemKind.Constructor || STYLING_DEFINE_TYPES.includes(type)) {
       completions.set(label, item);
       continue;
     }

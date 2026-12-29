@@ -72,7 +72,7 @@ const offeredFirst = ({ items }: ReturnType<typeof complete>) =>
 
 describe("value completion in a block written over a property that holds a definition (I-4795)", { timeout: 60000 }, () => {
   beforeAll(() => {
-    program = compileProject(DEFINITIONS, [{ name: "cat", ext: "png", type: "image" }]);
+    program = compileProject(DEFINITIONS, ["cat", "cat-2"].map((name) => ({ name, ext: "png", type: "image" })));
   }, 300000);
 
   describe.each([
@@ -135,6 +135,14 @@ describe("value completion in a block written over a property that holds a defin
       expect(quoted.length, entry).toBeGreaterThan(0);
       expect(inHero(`look {\n    ${entry}\n  }`).labels, entry).toEqual(quoted);
     }
+  });
+
+  it.each(["image", "background_image"])("offers the pictures for `%s` of a held style as a style writes them", (property) => {
+    const texts = ({ items }: ReturnType<typeof complete>) =>
+      Object.fromEntries(items.flatMap(({ label, textEdit }) => (label.startsWith("cat") ? [[label, textEdit?.newText]] : [])));
+    const control = texts(at(`define style.card {\n  ${property} = @1\n}\n`));
+    expect(control).toEqual({ cat: '"cat"', "cat-2": '"cat-2"' });
+    expect(texts(inHero(`look {\n    ${property} = @1\n  }`))).toEqual(control);
   });
 
   it("offers the values and the numbers of a definition held by an animation", () => {
