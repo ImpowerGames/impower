@@ -46,3 +46,4 @@ sparkdown [0..42]
      │       │       └─ LuauSparkdownAssignmentOperation_end 42
      │       └─ LuauSparkdownVariableAssignment_end 42
      └─ LuauSparkdownVariableDefinition_end 42
+         └─ LuauSparkdownVariableDefinition_end_c1 42

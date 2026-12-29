@@ -444,6 +444,7 @@ describe("rolling a run back and forward", () => {
       canStepOut: false,
       rollBackRefusal: null,
       rollForwardRefusal: HISTORY_REASONS.rollForward,
+      skipForwardRefusal: null,
       stepRefusal: null,
       stepOutRefusal: HISTORY_REASONS.stepOut,
       heldChoices: [],

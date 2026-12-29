@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
-const UTIL = "file:///project/util.luau";
+const UTIL = "file:///project/util.sdm";
 
 const hostConfig = (text: string) => ({
-  files: [{ uri: UTIL, type: "script", name: "util", ext: "luau", text, version: 1, languageId: "sparkdown-luau" }],
+  files: [{ uri: UTIL, type: "script", name: "util", ext: "sdm", text, version: 1, languageId: "sparkdown-luau" }],
   workspace: "file:///project",
 });
 
@@ -28,7 +28,7 @@ const coldCompile = (text: string): SparkProgram => {
 const messages = (diagnostics: readonly { message: unknown }[] | undefined) =>
   (diagnostics ?? []).map((d) => (typeof d.message === "string" ? d.message : JSON.stringify(d.message)));
 
-describe("a .luau file in the language server (I-1320)", () => {
+describe("a .sdm file in the language server (I-1320)", () => {
   const TEXT = "local a, b = 1,\n  2\nprint(b)\nlocal = 3\n";
 
   it("reports the diagnostics a compile of the file reports", async () => {
@@ -42,7 +42,7 @@ describe("a .luau file in the language server (I-1320)", () => {
     expect(served.filter((m) => m.includes("got '2'"))).toEqual([]);
   }, 60_000);
 
-  it("publishes an open .luau document's own diagnostics, which no story entry takes over", async () => {
+  it("publishes an open .sdm document's own diagnostics, which no story entry takes over", async () => {
     const MAIN = "file:///project/main.sd";
     vi.stubGlobal("self", globalThis);
     const workspace = new TestWorkspace(silentConnection);
@@ -51,7 +51,7 @@ describe("a .luau file in the language server (I-1320)", () => {
       workspace.loadCompiler({
         files: [
           { uri: MAIN, type: "script", name: "main", ext: "sd", text: 'run "util"\n', version: 1, languageId: "sparkdown" },
-          { uri: UTIL, type: "script", name: "util", ext: "luau", text: TEXT, version: 1, languageId: "sparkdown-luau" },
+          { uri: UTIL, type: "script", name: "util", ext: "sdm", text: TEXT, version: 1, languageId: "sparkdown-luau" },
         ],
         workspace: "file:///project",
       } as never),
@@ -78,7 +78,7 @@ describe("a .luau file in the language server (I-1320)", () => {
     expect((workspace as any)._lastPublishedDiagnostics.has(UTIL)).toBe(false);
   }, 60_000);
 
-  it("recompiles the story an edit to an open .luau file changes, whose runtime report keeps the file's own diagnostics", async () => {
+  it("recompiles the story an edit to an open .sdm file changes, whose runtime report keeps the file's own diagnostics", async () => {
     const MAIN = "file:///project/main.sd";
     const STORY = 'run "util"\nfunction f()\n  score = 1\n  return score\nend\n& f()\n';
     vi.stubGlobal("self", globalThis);
@@ -86,7 +86,7 @@ describe("a .luau file in the language server (I-1320)", () => {
     const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
     const files = [
       { uri: MAIN, type: "script", name: "main", ext: "sd", text: STORY, version: 1, languageId: "sparkdown" },
-      { uri: UTIL, type: "script", name: "util", ext: "luau", text: "print(score)\n", version: 1, languageId: "sparkdown-luau" },
+      { uri: UTIL, type: "script", name: "util", ext: "sdm", text: "print(score)\n", version: 1, languageId: "sparkdown-luau" },
     ];
     await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
     Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });

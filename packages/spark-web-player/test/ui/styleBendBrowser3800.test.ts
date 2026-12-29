@@ -368,18 +368,24 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
     });
   }, 60_000);
 
+  const SILENT = ["[[show guest bunny]] Quietly.", "[[hide guest]] >", "[[show guest bunny]] Again."];
+  const WORDED = ["[[open textbox]] [[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again."];
+
   test.each([
-    ["with a picture for its arrival and one for its departure", FOLDS],
-    ["with a picture for its departure alone", HIDES],
-  ])("an element a line hides, and one shown again while it leaves, %s", async (_, pictures) => {
-    const source = GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] >", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
+    ["with a picture for its arrival and one for its departure", FOLDS, SILENT],
+    ["with a picture for its departure alone", HIDES, SILENT],
+    ["with a picture for its arrival and one for its departure, and its line's words on screen", FOLDS, WORDED],
+    ["with a picture for its departure alone, and its line's words on screen", HIDES, WORDED],
+  ])("an element a line hides, and one shown again while it leaves, %s", async (_, pictures, lines) => {
+    const source = GUEST(...lines).replace(FOLDS, pictures);
     await played(source, async (probe) => {
       await probe("advance", ".box", ".guest", 900);
       const hidden: BendSample[][] = await probe("advance", ".box", ".guest", 150);
       const [before] = hidden[0]!;
-      const faded = firstWhere(hidden, (s) => s.opacity < before!.opacity);
+      const faded = firstWhere(hidden, (s) => s.opacity < before!.opacity - 1 / 60);
       expect(faded, told(hidden)).toBeGreaterThan(0);
       expect(firstWhere(hidden, (s) => s.wide < before!.wide - 0.5), told(hidden)).toBe(faded);
+      expect(hidden.flat().filter((s) => s.pictured === 0), told(hidden)).toEqual([]);
       await probe("click");
       const again: BendSample[][] = await probe("watch", ".box", ".guest", 900);
       const shown = again.map(([sample]) => sample!).filter((s) => s.presence === "show");

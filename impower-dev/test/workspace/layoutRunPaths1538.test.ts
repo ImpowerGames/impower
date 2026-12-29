@@ -17,7 +17,7 @@ const enc = new TextEncoder();
 const JOURNAL = ".layoutMigration";
 
 const settings = {
-  scriptFiles: "*.{sd,luau}",
+  scriptFiles: "*.{sd,sdm}",
   imageFiles: "*.{png,svg}",
   audioFiles: "*.{mp3}",
   videoFiles: "*.{mp4}",
@@ -133,10 +133,10 @@ const HELPER = 'print("hi")\n';
 
 const TICKET = {
   "main.sd": lines('run "my helper"', 'run "a/helper"', 'run "b dir/helper"', "run helper"),
-  "my helper.luau": HELPER,
-  "a/helper.luau": HELPER,
-  "b dir/helper.luau": HELPER,
-  "helper.luau": HELPER,
+  "my helper.sdm": HELPER,
+  "a/helper.sdm": HELPER,
+  "b dir/helper.sdm": HELPER,
+  "helper.sdm": HELPER,
 };
 
 const TICKET_REPAIRED = lines(
@@ -150,10 +150,10 @@ const TICKET_FILES = [
   ".folders",
   ".layout",
   "main.sd",
-  "scripts/a/helper.luau",
-  "scripts/b dir/helper.luau",
-  "scripts/helper.luau",
-  "scripts/my helper.luau",
+  "scripts/a/helper.sdm",
+  "scripts/b dir/helper.sdm",
+  "scripts/helper.sdm",
+  "scripts/my helper.sdm",
 ];
 
 const migrated = async (files: Record<string, string>) => {
@@ -187,7 +187,7 @@ describe("the layout migration keeps quoted run paths working", () => {
   it("leaves a project that already has the layout marker alone", async () => {
     const root = await migrated({ ...TICKET, ".layout": "1", ".folders": "1" });
     expect(textOf(root, "main.sd")).toBe(TICKET["main.sd"]);
-    expect(stored(root)).toContain("a/helper.luau");
+    expect(stored(root)).toContain("a/helper.sdm");
   });
 
   it("leaves a script that moves together with its Luau file as it was", async () => {
@@ -195,8 +195,8 @@ describe("the layout migration keeps quoted run paths working", () => {
     const root = await migrated({
       "main.sd": "",
       "chapters/part.sd": script,
-      "chapters/helper.luau": HELPER,
-      "util.luau": HELPER,
+      "chapters/helper.sdm": HELPER,
+      "util.sdm": HELPER,
     });
     expect(textOf(root, "scripts/chapters/part.sd")).toBe(script);
   });
@@ -205,7 +205,7 @@ describe("the layout migration keeps quoted run paths working", () => {
     const root = await migrated({
       "main.sd": "",
       "assets/part.sd": lines("scene part", '  run "../tools/h"', "end"),
-      "tools/h.luau": HELPER,
+      "tools/h.sdm": HELPER,
     });
     expect(textOf(root, "scripts/part.sd")).toBe(lines("scene part", '  run "tools/h"', "end"));
   });
@@ -213,7 +213,7 @@ describe("the layout migration keeps quoted run paths working", () => {
   it("repairs a path inside a scene's nested block", async () => {
     const root = await migrated({
       "main.sd": lines("scene start", "  if true then", '    run "a/h"', "  end", "end"),
-      "a/h.luau": HELPER,
+      "a/h.sdm": HELPER,
     });
     expect(textOf(root, "main.sd")).toBe(
       lines("scene start", "  if true then", '    run "scripts/a/h"', "  end", "end"),
@@ -222,11 +222,11 @@ describe("the layout migration keeps quoted run paths working", () => {
 
   it("keeps how the author wrote the path", async () => {
     const root = await migrated({
-      "main.sd": lines('run "./a/h"', "run 'a/h'", 'run "a/h.luau"', "run './a/h.luau'"),
-      "a/h.luau": HELPER,
+      "main.sd": lines('run "./a/h"', "run 'a/h'", 'run "a/h.sdm"', "run './a/h.sdm'"),
+      "a/h.sdm": HELPER,
     });
     expect(textOf(root, "main.sd")).toBe(
-      lines('run "./scripts/a/h"', "run 'scripts/a/h'", 'run "scripts/a/h.luau"', "run './scripts/a/h.luau'"),
+      lines('run "./scripts/a/h"', "run 'scripts/a/h'", 'run "scripts/a/h.sdm"', "run './scripts/a/h.sdm'"),
     );
   });
 
@@ -245,14 +245,14 @@ describe("the layout migration keeps quoted run paths working", () => {
       '  local line = "run \'a/h\'"',
       "end",
     ];
-    const root = await migrated({ "main.sd": lines(...kept, 'run "a/h"'), "a/h.luau": HELPER });
+    const root = await migrated({ "main.sd": lines(...kept, 'run "a/h"'), "a/h.sdm": HELPER });
     expect(textOf(root, "main.sd")).toBe(lines(...kept, 'run "scripts/a/h"'));
   });
 
   it("keeps a byte order mark, CRLF and mixed line endings, and trailing spaces", async () => {
     const bom = String.fromCharCode(0xfeff);
     const text = (path: string) => `${bom}-- caf\u00e9\r\nrun "${path}"  \r\n\nrun "${path}"\r\n-- end`;
-    const root = await migrated({ "main.sd": text("a/h"), "a/h.luau": HELPER });
+    const root = await migrated({ "main.sd": text("a/h"), "a/h.sdm": HELPER });
     expect(textOf(root, "main.sd")).toBe(text("scripts/a/h"));
   });
 
@@ -311,14 +311,14 @@ describe("an interrupted layout migration finishes on the next open", () => {
 
   const FOLDER_AT_THE_MARKER = {
     "main.sd": lines('run "a/h"'),
-    "a/h.luau": HELPER,
+    "a/h.sdm": HELPER,
     ".layout/readme.txt": "mine",
   };
 
   const TWO_BATCHES = {
     "main.sd": lines('run "a/h"', 'run "b/h"'),
-    "a/h.luau": HELPER,
-    "b/h.luau": HELPER,
+    "a/h.sdm": HELPER,
+    "b/h.sdm": HELPER,
     "scripts/a": "a file in the way of the first move",
   };
 
@@ -328,14 +328,14 @@ describe("an interrupted layout migration finishes on the next open", () => {
       files: FOLDER_AT_THE_MARKER,
       steps: 8,
       main: lines('run "scripts/a/h"'),
-      after: [".folders", ".layout/readme.txt", "main.sd", "scripts/a/h.luau"],
+      after: [".folders", ".layout/readme.txt", "main.sd", "scripts/a/h.sdm"],
     },
     {
       name: "a migration in two batches",
       files: TWO_BATCHES,
       steps: 11,
       main: lines('run "scripts/a/h"', 'run "scripts/b/h"'),
-      after: [".folders", ".layout", "assets/a", "main.sd", "scripts/a/h.luau", "scripts/b/h.luau"],
+      after: [".folders", ".layout", "assets/a", "main.sd", "scripts/a/h.sdm", "scripts/b/h.sdm"],
     },
   ];
 
@@ -384,8 +384,8 @@ describe("an interrupted layout migration finishes on the next open", () => {
   it("finishes when only some files of the batch had moved", async () => {
     const root = await interruptedAtTheMoves();
     const local = root.entries.get(PROJECT) as MemoryDirectory;
-    writeMemoryFile(root, `${PROJECT}/scripts/a/helper.luau`, enc.encode(HELPER));
-    (local.entries.get("a") as MemoryDirectory).entries.delete("helper.luau");
+    writeMemoryFile(root, `${PROJECT}/scripts/a/helper.sdm`, enc.encode(HELPER));
+    (local.entries.get("a") as MemoryDirectory).entries.delete("helper.sdm");
     await open(root);
     expect(stored(root)).toEqual(TICKET_FILES);
     expect(textOf(root, "main.sd")).toBe(TICKET_REPAIRED);
@@ -393,11 +393,11 @@ describe("an interrupted layout migration finishes on the next open", () => {
 
   it("replaces a half-written copy, in an engine that moves by copying", async () => {
     const root = await interruptedAtTheMoves();
-    writeMemoryFile(root, `${PROJECT}/scripts/a/helper.luau`, enc.encode("pri"));
+    writeMemoryFile(root, `${PROJECT}/scripts/a/helper.sdm`, enc.encode("pri"));
     copyingRenames(root);
     await open(root);
     expect(stored(root)).toEqual(TICKET_FILES);
-    expect(textOf(root, "scripts/a/helper.luau")).toBe(HELPER);
+    expect(textOf(root, "scripts/a/helper.sdm")).toBe(HELPER);
     expect(textOf(root, "main.sd")).toBe(TICKET_REPAIRED);
   });
 

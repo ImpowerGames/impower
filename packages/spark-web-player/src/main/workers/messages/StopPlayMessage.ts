@@ -1,4 +1,5 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { RoutePinsChange } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 
@@ -8,9 +9,12 @@ export interface StopPlayParams {
   run?: number;
 }
 
+export type PlayedRecord = { change: RoutePinsChange } | { lost: true };
+
 export interface StopPlayResult {
   location: DocumentLocation | null;
   choices?: number;
+  played?: PlayedRecord;
 }
 
 export class StopPlayMessage {

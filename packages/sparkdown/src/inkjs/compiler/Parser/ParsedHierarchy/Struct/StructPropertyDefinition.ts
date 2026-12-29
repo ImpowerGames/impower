@@ -29,6 +29,7 @@ export class StructPropertyDefinition extends ParsedObject {
   constructor(
     identifier: Identifier,
     public readonly expression: Expression | null = null,
+    private readonly isNumbered = false,
   ) {
     super();
     this.identifier = identifier;
@@ -40,7 +41,7 @@ export class StructPropertyDefinition extends ParsedObject {
     if (this.expression === null) {
       return undefined;
     }
-    return this.ValueOf(this.expression, report);
+    return this.ValueOf(this.expression, this.isNumbered ? null : report);
   };
 
   private callsNoFunction(expression: Expression): boolean {

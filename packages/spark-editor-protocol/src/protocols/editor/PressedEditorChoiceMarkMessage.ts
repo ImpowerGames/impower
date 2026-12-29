@@ -8,6 +8,7 @@ export type PressedEditorChoiceMarkMethod =
 export type EditorChoiceMarkAction =
   | { kind: "pin"; option: number }
   | { kind: "unpin" }
+  | { kind: "forget" }
   | { kind: "route" };
 
 export interface PressedEditorChoiceMarkParams {

@@ -8,6 +8,11 @@ const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
   { patterns?: Patterns; begin?: string; beginCaptures?: unknown; end?: string }
 >;
 
+const variables = GRAMMAR_DEFINITION.variables as unknown as Record<string, string>;
+
+const expanded = (name: string): string =>
+  variables[name]!.replace(/\{\{(\w+)\}\}/g, (_, inner: string) => expanded(inner));
+
 describe("LuauVariableDefinitionValue", () => {
   test("excludes return statements, substitutes functions for declarations and `...` for keywords", () => {
     const expressions = repository["LuauExpression"]!.patterns!;
@@ -40,8 +45,8 @@ describe("the two declaration rules", () => {
     const luau = repository["LuauVariableDefinition"]!;
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
     const ws = "([^\\S\\n\\r]*)";
-    const start = "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)";
-    const end = "(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))";
+    const start = expanded("LUAU_NAME_START");
+    const end = expanded("LUAU_NAME_END");
     expect(luau.begin!.startsWith(`${ws}((?:local${end}|(?:(?:(?:store|const)${end})(?:(?=`)).toBe(true);
     expect(luau.begin!.endsWith(`)${ws}`)).toBe(true);
     expect(narrative.begin!.startsWith(`${ws}(${start}(?:store|local|const)${end})${end}${ws.slice(0, -1)}`)).toBe(true);
@@ -76,7 +81,7 @@ describe("the narrative assignment rules", () => {
     ).toEqual(narrative.patterns);
     expect(narrative.end!).toContain(NARRATIVE_CLOSERS);
     const narrativeEnd = withoutDivertStop(narrative.end!).replace(NARRATIVE_CLOSERS, CLOSERS);
-    const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\])");
+    const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\][^\\S\\n\\r]*)");
     expect(afterComment).toBeGreaterThan(0);
     const lineEnd = "|(?!\\G)$";
     expect(luau.end!).toContain(lineEnd);

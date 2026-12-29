@@ -35,7 +35,7 @@ export class DefineCellBinding extends ParsedObject {
 
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
-    reportCapture(this.variableName, this.capturedAt, this, context);
+    reportCapture(this.variableName, this.capturedAt, this, context, "");
   }
 
   public override EmitProgram(emitter: ProgramEmitter): void {

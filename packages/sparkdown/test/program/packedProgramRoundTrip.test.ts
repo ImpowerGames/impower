@@ -671,13 +671,13 @@ describe("the packed form of a program's values", () => {
         labels: { removed: [], records: [{ key: symbol, value: "a shown label" }] },
         runFiles: {
           removed: [],
-          records: [{ key: symbol, value: { uri: "inmemory://values/run.luau", label: "run.luau" } }],
+          records: [{ key: symbol, value: { uri: "inmemory://values/run.sdm", label: "run.sdm" } }],
         },
       }),
     );
     expect(root.labelOf(symbol)).toBe("a shown label");
-    expect(root.runFileOf(symbol)).toEqual({ uri: "inmemory://values/run.luau", label: "run.luau" });
-    expect(root.shownLabelOf(symbol)).toBe("run.luau");
+    expect(root.runFileOf(symbol)).toEqual({ uri: "inmemory://values/run.sdm", label: "run.sdm" });
+    expect(root.shownLabelOf(symbol)).toBe("run.sdm");
     const repacked = decodePacked(packProgram(root)).sections;
     expect(repacked.labels!.records).toEqual([{ key: symbol, value: "a shown label" }]);
     expect(repacked.runFiles!.records.map((record) => record.key)).toEqual([symbol]);

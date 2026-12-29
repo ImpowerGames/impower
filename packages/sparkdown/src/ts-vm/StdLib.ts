@@ -30,6 +30,7 @@ import {
   isPlainTable,
   isRecordTable,
   isWrittenInPlace,
+  keepBlocksLinked,
   markWritten,
   nameFieldOf,
   settleWritten,
@@ -3508,6 +3509,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       writtenIn(story)(t);
       endBlock(t, fields, writtenIn(story));
     } else {
+      if (existing && existing !== mt) keepBlocksLinked(t, writtenIn(story));
       writtenIn(story)(t);
     }
     const changed = changedDefinitionOf(t);

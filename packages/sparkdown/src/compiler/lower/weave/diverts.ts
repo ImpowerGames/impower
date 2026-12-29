@@ -1,3 +1,4 @@
+import { placedAt } from "../luau/bodyLocalReads";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -29,7 +30,8 @@ export function lowerDivertPath(
   const parts: Identifier[] = [];
   const visit = (node: SyntaxNode): void => {
     if (node.name === "DivertPartName") {
-      parts.push(divertPartIdentifier(node, ctx));
+      const part = divertPartIdentifier(node, ctx);
+      parts.push(parts.length === 0 ? placedAt(part, node.from, ctx) : part);
       return;
     }
     let child = node.firstChild;
@@ -232,7 +234,7 @@ function lowerLink(
   const { nameNode, pathNode, params, extra } = readDivertTarget(link.target);
   reportExtraText([...extra, ...stray], "target", ctx);
   const path = nameNode
-    ? [divertPartIdentifier(nameNode, ctx)]
+    ? [placedAt(divertPartIdentifier(nameNode, ctx), nameNode.from, ctx)]
     : pathNode
       ? lowerDivertPath(pathNode, ctx)
       : [];

@@ -55,25 +55,29 @@ export interface PlacedText {
 
 const holdOf = (event: TextInstruction | undefined): number => (event?.wordsAfter ?? 0) * 1000;
 
-const opening = (events: readonly TextInstruction[]): TextInstruction[] =>
-  events.filter((event) => !event.reached);
+const startsWithWords = (event: TextInstruction): boolean => Boolean(event.reached || event.afterWait);
 
-export const writesOnReached = (events: readonly TextInstruction[]): boolean => events.some((event) => event.reached);
+const opening = (events: readonly TextInstruction[]): TextInstruction[] =>
+  events.filter((event) => !startsWithWords(event));
+
+export const writesOnReached = (events: readonly TextInstruction[]): boolean => events.some(startsWithWords);
+
+export const opensLater = (events: readonly TextInstruction[]): boolean => events.length > 0 && events.every((event) => event.afterWait);
 
 const UNREACHED_S = 3600;
 
 export const openingOnly = (events: readonly TextInstruction[]): TextInstruction[] | undefined =>
   opening(events).some((event) => event.control !== "erase")
-    ? events.map((event) => (event.reached ? { ...event, after: (event.after ?? 0) + UNREACHED_S } : event))
+    ? events.map((event) => (startsWithWords(event) ? { ...event, after: (event.after ?? 0) + UNREACHED_S } : event))
     : undefined;
 
-export const openingHold = (events: readonly TextInstruction[]): number => holdOf(opening(events)[0]);
+export const openingHold = (events: readonly TextInstruction[]): number => holdOf(events.find((event) => !event.reached));
 
 export const wordsWait = (
   events: readonly TextInstruction[],
   effectEnds: (event: TextInstruction) => boolean,
 ): WordsWait | undefined => {
-  const opens = opening(events).filter((event) => event.control !== "erase");
+  const opens = events.filter((event) => !event.reached && event.control !== "erase");
   if (opens.length === 0) {
     return undefined;
   }
@@ -89,7 +93,7 @@ export const typesOverTime = (events: readonly TextInstruction[]): boolean =>
   opening(events).some((event) => event.control !== "erase" && (event.after ?? 0) > 0);
 
 const lagOf = (event: TextInstruction, clock: LineClock, waits: WordsWait | undefined): number => {
-  const start = event.reached ? clock.words : waits ? (clock[waits] ?? clock.line) : clock.line;
+  const start = startsWithWords(event) ? clock.words : waits ? (clock[waits] ?? clock.line) : clock.line;
   return Math.max(0, start - clock.line - holdOf(event));
 };
 

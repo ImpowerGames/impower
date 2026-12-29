@@ -10,6 +10,7 @@ export interface GameHistory {
   canStepOut: boolean;
   rollBackRefusal: HistoryReason | null;
   rollForwardRefusal: HistoryReason | null;
+  skipForwardRefusal: HistoryReason | null;
   stepRefusal: HistoryReason | null;
   stepOutRefusal: HistoryReason | null;
   heldChoices: number[];
@@ -43,3 +44,12 @@ export type RollResult =
   | { moved: true; restored: SettledBeat; history: GameHistory }
   | { moved: false; reason: HistoryReason; history: GameHistory }
   | { moved: false; superseded: true; history: GameHistory };
+
+export interface SkippedAhead {
+  moved: true;
+  skipped: true;
+  stopped: boolean;
+  history: GameHistory;
+}
+
+export type SkipResult = RollResult | SkippedAhead;

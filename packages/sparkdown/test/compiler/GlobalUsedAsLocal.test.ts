@@ -196,12 +196,12 @@ describe("GlobalUsedAsLocal for a global every function writes first", () => {
 });
 
 describe("GlobalUsedAsLocal over the program", () => {
-  test("a .luau file's mention of the name is a use", () => {
+  test("a .sdm file's mention of the name is a use", () => {
     const compiler = testCompiler();
     compiler.configure({
       files: [
         { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text: `run "helpers"\n${SCORE}`, version: 1, languageId: "sparkdown" },
-        { uri: "inmemory:///helpers.luau", type: "script", name: "helpers", ext: "luau", text: "print(score)\n", version: 1, languageId: "sparkdown" },
+        { uri: "inmemory:///helpers.sdm", type: "script", name: "helpers", ext: "sdm", text: "print(score)\n", version: 1, languageId: "sparkdown" },
       ],
     } as never);
     const program: SparkProgram = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } }).program;

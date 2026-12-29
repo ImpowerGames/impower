@@ -92,6 +92,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       pictureEmptied: (element, emptied) => ui.savedContent.pictureEmptied(element, emptied),
       withoutEmptiedLive: (target) => ui.savedContent.withoutEmptiedLive(target),
       holdsRoom: (element) => ui.heldRooms.holds(element),
+      keptHidden: (element) => ui.showing.keptHidden(element),
       noteHidden: (element, hidden) => ui.showing.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => ui.writeTargets.namesElements(target, elements),
@@ -142,7 +143,7 @@ export const wireStreams = (host: UIHost, ui: UICollaborators): void => {
       image: ui.image,
     },
     {
-      updateElement: (element, state) => ui.elements.updateElement(element, state),
+      updateElement: (element, state) => ui.elements.restyleElement(element, state),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
     },
   );
@@ -193,6 +194,7 @@ export const wireCasts = ({ game, context, simulating }: UIHost, ui: UICollabora
     },
     {
       simulating,
+      timedPicture: (event) => timedPicture(context(), event),
       updateElement: (element, state) => ui.elements.updateElement(element, state),
     },
   );
@@ -239,7 +241,10 @@ export const wirePatches = ({ context, simulating }: UIHost, ui: UICollaborators
     saveState: (target, style) => ui.stateStore.saveTargetState("style", target, style),
     saveEntryStyle: (target, style, waiting) => ui.streams.saveEntryStyle(target, style, waiting),
     waits: (element) => ui.streams.waits(element),
-    updateElement: (element, state) => ui.elements.updateElementUncounted(element, state),
+    updateElement: (element, state) => {
+      ui.showing.noteDisplay(element, state.style);
+      ui.elements.updateElementUncounted(element, state);
+    },
   });
   ui.attributes = new AttributesChannel(ui.stateStore, ui.elementTree, {
     simulating,

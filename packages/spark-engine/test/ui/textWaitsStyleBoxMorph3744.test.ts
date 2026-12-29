@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { StylePicturePage, styleBendRequests, styleQuestions } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
@@ -61,7 +60,7 @@ async function advanceBeat(
     for (let i = 0; i < steps; i += 1) {
       await flushMicrotasks(20);
       page.play(!options.holdBend);
-      coordinator.onUpdate({ deltaMS: 100 } as Clock);
+      (coordinator as any)._onTick?.(100);
     }
     await flushMicrotasks(30);
   };
@@ -150,8 +149,12 @@ end
     expect(h.heldWords()).toEqual([]);
   });
 
-  test("switching to a premounted layout registers ownStyleBend instead of losing the condition diff in line()", async () => {
+  test("switching to a premounted layout on a line of its own bends the box, and the next line's words wait for that bend", async () => {
     const source = `store mode = "led"
+
+define typewriter.led {
+  letter_pause = 0.04
+}
 
 define character.HERO {
   name = "HERO"
@@ -229,6 +232,9 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
+
+    await advanceBeat(h, { holdBend: true });
+    expect(h.heldWords()).toHaveLength(1);
     expect(h.startedTexts("led")).toEqual([]);
 
     await resolveBends();

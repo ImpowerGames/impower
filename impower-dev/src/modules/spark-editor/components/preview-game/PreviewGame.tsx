@@ -184,7 +184,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
 
         const preferences = createPlayerPreferenceSync(
           (message) => iframeChannelRef.current?.postMessage(message),
-          () => Workspace.window.getRoutePins(),
+          () => Workspace.window.getRouteChoices(),
         );
         const sendRequestedDefinitions = () => {
           const connection = iframeChannelRef.current;
@@ -237,9 +237,9 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             return;
           }
           if (ChangeRoutePinsMessage.type.isRequest(message)) {
-            iframeChannelRef.current?.sendResponse(message, () => ({
-              pins: Workspace.window.changeRoutePins(message.params),
-            }));
+            iframeChannelRef.current?.sendResponse(message, () =>
+              Workspace.window.changeRoutePins(message.params),
+            );
             return;
           }
           if (ListSavesMessage.type.isRequest(message)) {
