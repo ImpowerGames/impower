@@ -11,6 +11,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
@@ -50,6 +51,7 @@ import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
+import { levelsAt, namesKey, takesAnyKey } from "../tables/heldDefinitions";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
 import { givesNil, isList, listGaps } from "./definitionLists";
@@ -84,7 +86,7 @@ const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
 const SCALAR_ANNOTATION = /^(?:[\s|?()]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:number|string|boolean|nil|true|false|StoryText)\b)+$/;
 
-const writtenType = (expected: string): string | undefined => (expected.startsWith("a") ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
+const writtenType = (expected: string): string | undefined => (expected.startsWith("a") && !isInferredKind(expected) ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
 
 function fitsWords(expr: AstExpr, type: string): boolean {
   if (type.includes("\\") || !SCALAR_ANNOTATION.test(type)) return false;
@@ -131,7 +133,7 @@ const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length 
 
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
-const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
+const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !isInferredKind(written) && !written.startsWith(`a${uri}${NEXT_PART}`);
 
 const BYTES = new TextDecoder("latin1");
 
@@ -309,7 +311,7 @@ class DefinitionValues {
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
         const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList));
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList), field);
       }
     }
   }
@@ -330,14 +332,22 @@ class DefinitionValues {
     return !this.around.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
-  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean): void {
+  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean, field: ConfigField): void {
     const expected = this.expected(path);
     const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
     if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
       if (!this.table(value, expected, path, isInList)) this.fields(value, path, isOpen, isOfKind ? "kind" : held, isInList);
-    } else if (!value.reported && expected) this.value(value.expr, expected, path);
+    } else if (!value.reported && expected) {
+      if (expected.inner.length === 0 || !this.isMisnamed(field, path)) this.value(value.expr, expected, path);
+    }
     else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
+  }
+
+  private isMisnamed(field: ConfigField, path: readonly string[]): boolean {
+    if (field.kind !== "field") return false;
+    const levels = levelsAt(this.document.definitions.view, this.target.type, this.target.name, path.slice(0, -1), this.reading.amends);
+    return levels.some(({ fixed }) => fixed) && !levels.some((level) => takesAnyKey(level) || namesKey(level, field));
   }
 
   private keepFromMark(value: ConfigValue): void {

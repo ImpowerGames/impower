@@ -28,6 +28,7 @@ import {
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
+  readableFields,
   suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
@@ -90,7 +91,6 @@ export function programDefinitions(
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
   const held = heldIn(view);
-  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -98,17 +98,20 @@ export function programDefinitions(
     !shadowing.has(name) &&
     !OWN_KEYWORD_KINDS.has(name) &&
     ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
+  const hasTypes = (name: string): boolean => isType(name) && !isRecursiveType(view, name);
+  const isKind = (name: string): boolean => hasTypes(name) && knownDefinitionProperties(view, name, KIND_DEFAULTS, [], true).described;
+  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>(), isKind };
   return {
     view,
     typeNames: Object.keys(context).filter((name) => isLuauName(name) && !RESERVED.has(name) && isType(name)),
     isType,
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
-    expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
-    functionCounts: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? functionCounts(types, type, name, path) : undefined),
-    makerCounts: (type, name) => (isType(type) && !isRecursiveType(view, type) ? makerCounts(types, type, name) : undefined),
+    expectedType: (type, name, path) => (hasTypes(type) ? expectedType(types, type, name, path) : undefined),
+    functionCounts: (type, name, path) => (hasTypes(type) ? functionCounts(types, type, name, path) : undefined),
+    makerCounts: (type, name) => (hasTypes(type) ? makerCounts(types, type, name) : undefined),
     countsNamed: written.countsNamed,
     givesFunctions: written.givesFunctions,
-    ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
+    ownerOf: (type, name, path) => (hasTypes(type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
     storeValue,
     held,
@@ -123,7 +126,7 @@ function suggestedKeys(
 ): string[] {
   const suggestion = hasFixedFields
     ? suggestedFixedField(type, path, key)
-    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
+    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType, ...readableFields(type, path)])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];

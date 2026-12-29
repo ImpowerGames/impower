@@ -74,7 +74,9 @@ import {
   type DiagnosticFixHandler,
 } from "@impower/codemirror-vscode-lsp-client/src";
 import {
+  getPlayedChoices,
   getRoutePins,
+  playedChoices,
   routePins,
   setsRoutePins,
   type DocumentRoutePin,
@@ -141,6 +143,7 @@ interface EditorConfig {
   highlightLineNumbers?: number[];
   startingValueLines?: number[];
   routePins?: DocumentRoutePin[];
+  playedChoices?: DocumentRoutePin[];
   coarsePointer: boolean;
   readonly?: boolean;
   scriptMode?: ScriptModeValue | null;
@@ -174,7 +177,11 @@ interface EditorConfig {
     moves: [from: number, to: number | null][],
   ) => void;
   onHighlightsChanged?: (update: ViewUpdate, lineNumbers: number[]) => void;
-  onRoutePinsChanged?: (update: ViewUpdate, pins: DocumentRoutePin[]) => void;
+  onRoutePinsChanged?: (
+    update: ViewUpdate,
+    pins: DocumentRoutePin[],
+    played: DocumentRoutePin[],
+  ) => void;
   onChoiceMark?: ChoiceMarkerHandler;
   onFix?: DiagnosticFixHandler;
   onHeightChanged?: () => void;
@@ -262,7 +269,7 @@ const createEditorView = (
   let prevBreakpointLineNumbers = breakpointLineNumbers;
   let prevPinpointLineNumbers = pinpointLineNumbers;
   let prevHighlightLineNumbers = highlightLineNumbers;
-  let prevRoutePins = config?.routePins ?? [];
+  let prevRoutePins = [config?.routePins ?? [], config?.playedChoices ?? []];
   let notifiedViewportParsed = false;
 
   const lines = doc.replace(NEWLINE_REGEX, "\n").split("\n");
@@ -361,6 +368,7 @@ const createEditorView = (
           return decorations;
         }),
         routePins(config?.routePins ?? [], initialText),
+        playedChoices(config?.playedChoices ?? [], initialText),
         config.onChoiceMark ? choiceMarkerActions.of(config.onChoiceMark) : [],
         config.onFix ? diagnosticFixHandler.of(config.onFix) : [],
         sparkdownLanguageExtension({
@@ -465,14 +473,15 @@ const createEditorView = (
             }
           }
           if (u.transactions.some(setsRoutePins)) {
-            prevRoutePins = getRoutePins(u.state);
+            prevRoutePins = [getRoutePins(u.state), getPlayedChoices(u.state)];
           } else if (u.docChanged) {
-            const currentRoutePins = getRoutePins(u.state);
+            const pins = getRoutePins(u.state);
+            const played = getPlayedChoices(u.state);
             if (
-              JSON.stringify(currentRoutePins) !== JSON.stringify(prevRoutePins)
+              JSON.stringify([pins, played]) !== JSON.stringify(prevRoutePins)
             ) {
-              prevRoutePins = currentRoutePins;
-              onRoutePinsChanged?.(u, currentRoutePins);
+              prevRoutePins = [pins, played];
+              onRoutePinsChanged?.(u, pins, played);
             }
           }
           onViewUpdate?.(u);

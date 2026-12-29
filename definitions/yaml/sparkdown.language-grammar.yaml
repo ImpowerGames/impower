@@ -224,9 +224,6 @@ variables:
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
   SPARKLE_CONDITION_KEYWORDS: (?:if|elseif|match)
-  AFTER_LUAU_VALUE: (?:(?<=(?:[\w)}\]"'`]|\.\.\.|@/{{LUAU_REGEX_BODY}}/){{WS}}*)(?<!{{KEYWORD_START_BEHIND}}(?:and|or|not|local|store|const){{WS}}*))
-  AFTER_LUAU_UNCALLABLE_VALUE: (?<=(?:[}"'`]|\]=*\]|\.\.\.|@/{{LUAU_REGEX_BODY}}/[dgimsuvy]*|(?:^|[^\w.])\.?\d[\w.]*|{{KEYWORD_START_BEHIND}}(?:true|false|nil|end)){{WS}}*)
-  KEYWORD_START_BEHIND: (?:^|[^\w.@]|(?:^|[^\w])@)
   # lookaround: LuauIfBlock and LuauSparkdownIfBlock own an `if` that begins
   # a statement, and LuauTernaryExpression one that begins a value. Both
   # begin at the `if`, and a body tries the statement rules first, so only
@@ -375,56 +372,6 @@ repository:
     tag: content
     name: punctuation.definition.comment.content.sd
 
-  PunctuationStringDoubleQuoteOpen:
-    tag: definition(string)
-    name: punctuation.definition.string.double.begin.sd
-    match: (["])
-
-  PunctuationStringDoubleQuoteClose:
-    tag: definition(string)
-    name: punctuation.definition.string.double.end.sd
-    match: (["])
-
-  PunctuationStringSingleQuoteOpen:
-    tag: definition(string)
-    name: punctuation.definition.string.single.begin.sd
-    match: (['])
-
-  PunctuationStringSingleQuoteClose:
-    tag: definition(string)
-    name: punctuation.definition.string.single.end.sd
-    match: (['])
-
-  PunctuationStringBacktickQuoteOpen:
-    tag: definition(string)
-    name: punctuation.definition.string.backtick.begin.sd
-    match: ([`])
-
-  PunctuationStringBacktickQuoteClose:
-    tag: definition(string)
-    name: punctuation.definition.string.backtick.end.sd
-    match: ([`])
-
-  PunctuationStringBracketQuoteOpen:
-    tag: definition(string)
-    name: punctuation.definition.string.bracket.begin.sd
-    match: (\[)
-
-  PunctuationStringBracketQuoteClose:
-    tag: definition(string)
-    name: punctuation.definition.string.bracket.end.sd
-    match: (\])
-
-  PunctuationStringEqualQuoteOpen:
-    tag: definition(string)
-    name: punctuation.definition.string.equal.begin.sd
-    match: ([=]+)
-
-  PunctuationStringEqualQuoteClose:
-    tag: definition(string)
-    name: punctuation.definition.string.equal.end.sd
-    match: ([=]+)
-
   PunctuationBracketOpen:
     tag: keyword
     name: punctuation.definition.template-expression.begin.sd
@@ -434,16 +381,6 @@ repository:
     tag: keyword
     name: punctuation.definition.template-expression.end.sd
     match: (\])
-
-  PunctuationBraceOpen:
-    tag: keyword
-    name: punctuation.definition.template-expression.begin.sd
-    match: (\{)
-
-  PunctuationBraceClose:
-    tag: keyword
-    name: punctuation.definition.template-expression.end.sd
-    match: (\})
 
   PunctuationAngleOpen:
     tag: keyword

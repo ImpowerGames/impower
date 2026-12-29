@@ -67,6 +67,22 @@ describe("the marks a route puts on the script", () => {
     ]);
   });
 
+  it("says why the option was taken where the last played choice steered it", () => {
+    const unpinned = view(false);
+    const [choice, ...rest] = unpinned.route!.decisions;
+    const [mark] = routeMarks({
+      ...unpinned,
+      played: [{ uri: URI, line: 7, offer: 1 }],
+      route: {
+        ...unpinned.route!,
+        decisions: [{ ...choice!, kind: "played" }, ...rest],
+      },
+    }).choices;
+    expect(mark!.text).toBe(
+      "The preview takes the option you last played here. It is not pinned; pin it to make the preview take it every time.",
+    );
+  });
+
   it("marks an unpinned choice with the hollow pin and says the preview chose it and nothing is pinned", () => {
     const [mark] = routeMarks(view(false)).choices;
     expect(mark!.icon).toBe("auto");

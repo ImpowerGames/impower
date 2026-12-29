@@ -124,8 +124,8 @@ describe("a block with a written type has the names of the type and of its value
     expect(await timing("& item.sword.block.upper = 1")).toEqual([added("upper", "item `sword`")]);
   });
 
-  test("a type that names a kind says nothing", async () => {
-    expect(await block("{ leader: hero }", "{ leader = hero.ann }")("& print(item.sword.block.leader.helth)")).toEqual([]);
+  test("a type that names a kind has the kind's names", async () => {
+    expect(await block("{ leader: hero }", "{ leader = hero.ann }")("& print(item.sword.block.leader.helth)")).toEqual([missing("helth", "hero", "health")]);
   });
 });
 
