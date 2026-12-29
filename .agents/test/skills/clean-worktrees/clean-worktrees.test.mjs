@@ -1571,13 +1571,14 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       assert.ok(stuck.branches.has("fix/107-links-left"), `${leaves}: the branch of a directory still there was deleted`);
       expectRows((await run(mainFn, stuck, MAIN)).out, [[rel(left), "keep", "(not a worktree)", "failed to remove it", "its branch fix/107-links-left is still local"]]);
     }
-    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly; its branch fix/107-links-left stays"], ["held", 1, "git worktree remove reported success but left"]]) {
+    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly"], ["held", 1, "git worktree remove reported success but left"]]) {
       const { pw: named, at: dir } = leaving(leaves);
       const r = await run(mainFn, named, MAIN, "--apply", "--root", MAIN, "--remove", dir);
       assert.equal(r.status, status, r.out);
       assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
       assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
-      assert.ok(named.branches.has("fix/107-links-left"), `${leaves}: --remove deleted the branch`);
+      if (status === 0) expectRows(r.out, [["fix/107-links-left", "removed", "every commit on it is on origin/main"]]);
+      assert.equal(named.branches.has("fix/107-links-left"), status === 1, `${leaves}: the branch goes with its directory, and only with it`);
     }
   });
   await step("a leftover keeps its place in the log when the rename test could not rename it back, and gets none where the file system gives no creation time", async () => {
