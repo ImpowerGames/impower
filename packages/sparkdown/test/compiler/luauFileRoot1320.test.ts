@@ -12,7 +12,7 @@ import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 function nodeNames(uri: string, text: string): string[] {
   const compiler = testCompiler();
   compiler.configure({
-    files: [{ uri, type: "script", name: "util", ext: "luau", text, version: 1, languageId: "sparkdown" }],
+    files: [{ uri, type: "script", name: "util", ext: "sdm", text, version: 1, languageId: "sparkdown" }],
   });
   const names: string[] = [];
   compiler.documents.tree(uri)!.iterate({ enter: (node) => void names.push(node.name) });
@@ -21,20 +21,20 @@ function nodeNames(uri: string, text: string): string[] {
 
 const CONTINUED = "local a, b = 1,\n  2\nprint(b)\n";
 
-describe("a .luau file's top level is Luau (I-732)", () => {
+describe("a .sdm file's top level is Luau (I-732)", () => {
   test("a local list continued after a trailing comma compiles with no diagnostics", () => {
-    expect(collectDiagnostics(CONTINUED, "inmemory:///util.luau")).toEqual({ errorMessages: [], warningMessages: [] });
+    expect(collectDiagnostics(CONTINUED, "inmemory:///util.sdm")).toEqual({ errorMessages: [], warningMessages: [] });
   });
 
   test("the one-line form compiles with no diagnostics", () => {
-    expect(collectDiagnostics("local a, b = 1, 2\nprint(b)\n", "inmemory:///util.luau")).toEqual({
+    expect(collectDiagnostics("local a, b = 1, 2\nprint(b)\n", "inmemory:///util.sdm")).toEqual({
       errorMessages: [],
       warningMessages: [],
     });
   });
 
   test("the list is a Luau definition and the call a statement, not an action line", () => {
-    const names = nodeNames("inmemory:///util.luau", CONTINUED);
+    const names = nodeNames("inmemory:///util.sdm", CONTINUED);
     expect(names).toContain("LuauVariableDefinition");
     expect(names).toContain("LuauAccessPath");
     expect(names).not.toContain("LuauSparkdownVariableDefinition");
@@ -42,14 +42,14 @@ describe("a .luau file's top level is Luau (I-732)", () => {
   });
 
   test("a statement after a top-level semicolon is not reported as on the same line", () => {
-    const { errorMessages, warningMessages } = collectDiagnostics("local a; b = 1, 2\nprint(a, b)\n", "inmemory:///util.luau");
+    const { errorMessages, warningMessages } = collectDiagnostics("local a; b = 1, 2\nprint(a, b)\n", "inmemory:///util.sdm");
     expect(errorMessages).toEqual([]);
     expect(warningMessages.filter((m) => m.includes("A new statement is on the same line"))).toEqual([]);
   });
 
-  test("a return at a .luau file's top level is no error", () => {
+  test("a return at a .sdm file's top level is no error", () => {
     for (const source of ["local x = 1\nreturn x\n", "return\n"]) {
-      expect(collectDiagnostics(source, "inmemory:///util.luau").errorMessages, JSON.stringify(source)).toEqual([]);
+      expect(collectDiagnostics(source, "inmemory:///util.sdm").errorMessages, JSON.stringify(source)).toEqual([]);
     }
   });
 
@@ -64,7 +64,7 @@ describe("a .luau file's top level is Luau (I-732)", () => {
   });
 });
 
-describe("the .luau root's tree and scopes", () => {
+describe("the .sdm root's tree and scopes", () => {
   const LUAU_FILE = [
     "--!strict",
     "local a, b = 1,",
@@ -82,7 +82,7 @@ describe("the .luau root's tree and scopes", () => {
   ].join("\n");
 
   test("the tree", () => {
-    const tree = createSparkdownParser("inmemory:///util.luau").parse(LUAU_FILE);
+    const tree = createSparkdownParser("inmemory:///util.sdm").parse(LUAU_FILE);
     expect(stripAnsi(printTree(tree, LUAU_FILE))).toMatchSnapshot();
   });
 
@@ -94,18 +94,18 @@ describe("the .luau root's tree and scopes", () => {
   }
 });
 
-describe("a .luau file's Sparkdown-looking lines get the official parser's errors (I-1385)", () => {
+describe("a .sdm file's Sparkdown-looking lines get the official parser's errors (I-1385)", () => {
   const errorsIn = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.file === "snippet.luau" && d.severity === DiagnosticSeverity.Error)
+      .filter((d) => d.file === "snippet.sdm" && d.severity === DiagnosticSeverity.Error)
       .map(({ range, message }) => `${range!.start.line}:${range!.start.character}-${range!.end.line}:${range!.end.character} ${message}`)
       .sort();
   for (const snippet of ["define X {\n}\n", "define X {\n", "store x = 1\n", "-> start\n", "layout main {\n}\n"]) {
     test(JSON.stringify(snippet), () => {
       const official = officialErrorList(snippet, { luauFile: true }).sort();
       expect(official.length).toBeGreaterThan(0);
-      expect(errorsIn({ "snippet.luau": snippet })).toEqual(official);
-      expect(errorsIn({ "main.sd": 'run "snippet"\n', "snippet.luau": snippet }), "through a `run`").toEqual(official);
+      expect(errorsIn({ "snippet.sdm": snippet })).toEqual(official);
+      expect(errorsIn({ "main.sd": 'run "snippet"\n', "snippet.sdm": snippet }), "through a `run`").toEqual(official);
     });
   }
 });

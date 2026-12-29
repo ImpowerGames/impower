@@ -1,5 +1,5 @@
 {"case":"code-after-it-in-a-run-file-stays-in-the-file-s-function","marks":{"area":"type-function-declaration","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/TypeFunctionDeclaration.test.ts","test":"type function declaration > code after it in a run file stays in the file's function"}}}
-{"file":"helpers.luau","text":"local a = 5\nharness_record(a)\ntype function F(t)\n    return t\nend\nharness_record(a)\n"}
+{"file":"helpers.sdm","text":"local a = 5\nharness_record(a)\ntype function F(t)\n    return t\nend\nharness_record(a)\n"}
 {"file":"main.sd","text":"\n\nscene start\n  run \"helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 5 then\n  end\n  return 5\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}

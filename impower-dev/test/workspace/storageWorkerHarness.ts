@@ -60,7 +60,7 @@ export async function storageWorkerHarness(
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   await import("../../../packages/opfs-workspace/src/opfs-workspace");
-  const settings = { scriptFiles: "*.{sd,luau}", imageFiles: "*.png", audioFiles: "*.mp3", videoFiles: "*.mp4", fontFiles: "*.ttf" };
+  const settings = { scriptFiles: "*.{sd,sdm}", imageFiles: "*.png", audioFiles: "*.mp3", videoFiles: "*.mp4", fontFiles: "*.ttf" };
   await (globalThis as any).onmessage({ data: {
     jsonrpc: "2.0", method: "workspace/didChangeConfiguration", params: { settings },
   } });

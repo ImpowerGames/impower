@@ -13,7 +13,7 @@ function compileWithFiles(files: Array<{ uri: string; text: string }>) {
       uri: f.uri,
       type: "script",
       name: f.uri.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "main",
-      ext: f.uri.endsWith(".luau") ? "luau" : "sd",
+      ext: f.uri.endsWith(".sdm") ? "sdm" : "sd",
       text: f.text,
       version: 1,
       languageId: "sparkdown",
@@ -57,10 +57,10 @@ function messagesOf(
 describe("run statement", () => {
   test.for([
     'run "helpers"',
-    'run "helpers.luau"  # tag',
+    'run "helpers.sdm"  # tag',
     "run 'helpers'\t",
     "run helpers",
-  ])("loads a .luau file and runs its body: %s", (runLine, context) => {
+  ])("loads a .sdm file and runs its body: %s", (runLine, context) => {
     const luau = `harness_record(42)
 `;
     const main = `external harness_record(v)
@@ -72,7 +72,7 @@ end
 `;
     const { story, result, errs } = recordedWithFiles([
       { uri: "inmemory:///main.sd", text: main },
-      { uri: "inmemory:///helpers.luau", text: luau },
+      { uri: "inmemory:///helpers.sdm", text: luau },
     ], context);
     expect(errs).toEqual([]);
     expect(result.program.chunks).toBeTruthy();
@@ -86,14 +86,14 @@ end
     expect(recorded).toEqual([42]);
   });
 
-  test("errors on missing .luau file", () => {
+  test("errors on missing .sdm file", () => {
     const { errs } = compileWithFiles([
       { uri: "inmemory:///main.sd", text: `run "doesnotexist"\nscene start\n  done\nend\n` },
     ]);
     expect(errs.some((m) => m.includes("doesnotexist"))).toBe(true);
   });
 
-  test.each(["run", 'run ""', "run ''", 'run ".luau"', "run  # tag"])(
+  test.each(["run", 'run ""', "run ''", 'run ".sdm"', "run  # tag"])(
     "errors on a run with no path: %s",
     (runLine) => {
       const { errs } = compileWithFiles([
@@ -129,7 +129,7 @@ end
   test.for([
     {
       shape: "two run lines in one script",
-      helper: "inmemory:///helper.luau",
+      helper: "inmemory:///helper.sdm",
       files: [
         {
           uri: "inmemory:///main.sd",
@@ -139,7 +139,7 @@ end
     },
     {
       shape: "two paths to it in one script",
-      helper: "inmemory:///helper.luau",
+      helper: "inmemory:///helper.sdm",
       files: [
         {
           uri: "inmemory:///main.sd",
@@ -149,7 +149,7 @@ end
     },
     {
       shape: "a directory, by two paths",
-      helper: "inmemory:///lib/helper.luau",
+      helper: "inmemory:///lib/helper.sdm",
       files: [
         {
           uri: "inmemory:///main.sd",
@@ -191,7 +191,7 @@ end
           "",
         ].join("\n"),
       },
-      { uri: "inmemory:///helper.luau", text: `harness_record("helper")\n` },
+      { uri: "inmemory:///helper.sdm", text: `harness_record("helper")\n` },
     ]);
     expect(errs).toEqual([]);
     expect(recordedRun(result.program.chunks)).toEqual([
@@ -213,7 +213,7 @@ end
         uri: "inmemory:///chapters/chapter.sd",
         text: 'scene s\n  run "../helpers"\n  done\nend\n',
       },
-      { uri: "inmemory:///helpers.luau", text: "harness_record(7)\n" },
+      { uri: "inmemory:///helpers.sdm", text: "harness_record(7)\n" },
     ], context);
     expect(errs).toEqual([]);
     expect(recorded).toEqual([7]);
@@ -225,7 +225,7 @@ end
         uri: "inmemory:///main.sd",
         text: `store count = 0\nrun "helper"\n\nscene start\n  Count {count}.\nend\n`,
       },
-      { uri: "inmemory:///helper.luau", text: `count = count + 1\n` },
+      { uri: "inmemory:///helper.sdm", text: `count = count + 1\n` },
     ], context);
     expect(errs).toEqual([]);
     expect(story.ContinueMaximally()).toBe("Count 1.\n");
@@ -238,8 +238,8 @@ end
         text: `store count = 0\nrun "helper"\n\nscene start\n  Count {count}.\nend\n`,
       },
       { uri: "inmemory:///lib/chapter.sd", text: `run "helper"\n` },
-      { uri: "inmemory:///helper.luau", text: `count = count + 1\n` },
-      { uri: "inmemory:///lib/helper.luau", text: `count = count + 10\n` },
+      { uri: "inmemory:///helper.sdm", text: `count = count + 1\n` },
+      { uri: "inmemory:///lib/helper.sdm", text: `count = count + 10\n` },
     ], context);
     expect(errs).toEqual([]);
     expect(story.ContinueMaximally()).toBe("Count 11.\n");
@@ -252,11 +252,11 @@ end
         text: `external harness_record(v)\nscene start\n  run "d68kpfa1p5a91s/helper"\n  run "dux1d8u1w62cf0/helper"\n  done\nend\n`,
       },
       {
-        uri: "inmemory:///d68kpfa1p5a91s/helper.luau",
+        uri: "inmemory:///d68kpfa1p5a91s/helper.sdm",
         text: `harness_record(1)\n`,
       },
       {
-        uri: "inmemory:///dux1d8u1w62cf0/helper.luau",
+        uri: "inmemory:///dux1d8u1w62cf0/helper.sdm",
         text: `harness_record(2)\n`,
       },
     ]);
@@ -273,7 +273,7 @@ end
     ];
     const files = [
       ...["helper", "a/helper", "b/helper"].map((name, i) => ({
-        uri: `inmemory:///${name}.luau`,
+        uri: `inmemory:///${name}.sdm`,
         text: `harness_record(${i})\n`,
       })),
     ];
@@ -317,7 +317,7 @@ end
   test("names the wrapper alike cold and after an edit above a run line", () => {
     const text = `external harness_record(v)\nscene start\n  run "helper"\n  run "helper"\n  done\nend\nfunction __run_helper_2()\n  return 9\nend\nfunction __run_helper_3()\n  return 9\nend\n`;
     const helper = {
-      uri: "inmemory:///helper.luau",
+      uri: "inmemory:///helper.sdm",
       text: `harness_record(debug.info(1, "n"))\n`,
     };
     const { compiler, result: first } = compileWithFiles([
@@ -358,7 +358,7 @@ end
       `external harness_record(v)\nscene start\n${'  run "helper"\n'.repeat(runLines)}  done\nend\n`;
     const { compiler, result: first } = compileWithFiles([
       { uri: "inmemory:///main.sd", text: mainWith(2) },
-      { uri: "inmemory:///helper.luau", text: `harness_record(42)\n` },
+      { uri: "inmemory:///helper.sdm", text: `harness_record(42)\n` },
     ]);
     expect(recordedRun(first.program.chunks)).toEqual([42, 42]);
 
@@ -378,16 +378,16 @@ end
     expect(recompile("inmemory:///main.sd", mainWith(1))).toEqual([42]);
     expect(recompile("inmemory:///main.sd", mainWith(2))).toEqual([42, 42]);
     expect(
-      recompile("inmemory:///helper.luau", `harness_record(7)\n`),
+      recompile("inmemory:///helper.sdm", `harness_record(7)\n`),
     ).toEqual([7, 7]);
   });
 
   test("runs a file's new body after the file is updated", () => {
     const helper = (text: string, version: number) => ({
-      uri: "inmemory:///helper.luau",
+      uri: "inmemory:///helper.sdm",
       type: "script",
       name: "helper",
-      ext: "luau",
+      ext: "sdm",
       text,
       version,
       languageId: "sparkdown",
@@ -397,7 +397,7 @@ end
         uri: "inmemory:///main.sd",
         text: `external harness_record(v)\nscene start\n  run "helper"\n  done\nend\n`,
       },
-      { uri: "inmemory:///helper.luau", text: `harness_record(1)\n` },
+      { uri: "inmemory:///helper.sdm", text: `harness_record(1)\n` },
     ]);
     expect(recordedRun(first.program.chunks)).toEqual([1]);
     compiler.updateFile({ file: helper(`harness_record(2)\n`, 2) as never });

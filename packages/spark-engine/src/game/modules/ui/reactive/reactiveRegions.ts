@@ -10,6 +10,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Element } from "../classes/helpers/Element";
 import { isWithin } from "../tree/ElementTree";
+import type { CastEntry } from "../types/CastState";
 import type { StreamEntry } from "../types/StreamState";
 import type { PlaceLink } from "../utils/liveClears";
 import type { StreamAt } from "../utils/streamTemplate";
@@ -107,6 +108,9 @@ export interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
+  entry?: CastEntry;
+  readonly timed: Set<string>;
+  leaving?: CastEntry;
 }
 
 export interface MountedCast {

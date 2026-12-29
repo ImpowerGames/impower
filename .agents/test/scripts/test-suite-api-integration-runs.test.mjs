@@ -1,5 +1,6 @@
 // agent-tooling-timeout-ms: 3600000
 // agent-tooling-serial: shares machine-wide Vitest reservation with sibling API integration checks
+import "./fixtures/own-temp.mjs";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

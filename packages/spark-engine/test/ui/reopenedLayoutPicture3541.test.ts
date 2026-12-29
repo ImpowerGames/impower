@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { clickToContinue } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
@@ -64,7 +63,7 @@ async function play(h: UIHarness, until: string): Promise<void> {
     const coordinator = new Coordinator(h.game, beat);
     for (let i = 0; i < 10; i += 1) {
       await flushMicrotasks(20);
-      coordinator.onUpdate({ deltaMS: 100 } as Clock);
+      (coordinator as any)._onTick?.(100);
     }
     await flushMicrotasks(30);
     const words = Object.values(beat.text ?? {}).flatMap((events) => events.map((e) => e.text)).join("");

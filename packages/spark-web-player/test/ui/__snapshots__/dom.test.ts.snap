@@ -609,6 +609,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -616,11 +619,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -3661,6 +3675,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -3668,11 +3685,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -6679,6 +6707,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -6686,11 +6717,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -9815,6 +9857,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -9822,11 +9867,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -12814,6 +12870,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -12821,11 +12880,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -15854,6 +15924,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -15861,11 +15934,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -18782,6 +18866,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -18789,11 +18876,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -22056,6 +22154,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -22063,11 +22164,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -25330,6 +25442,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -25337,11 +25452,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -28604,6 +28730,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -28611,11 +28740,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {
@@ -31878,6 +32018,9 @@ spark-web-player #game .text {
   & * {
     display: inline;
   }
+  .stroke+& {
+    anchor-name: --outlined-text;
+  }
 }
 spark-web-player #game .stroke {
   display: block;
@@ -31885,11 +32028,22 @@ spark-web-player #game .stroke {
   text-wrap: wrap;
   position: absolute;
   inset: 0px;
+  padding: inherit;
   text-shadow: 1px 0px 0 var(--theme-color-black),0.6234898018587336px 0.7818314824680298px 0 var(--theme-color-black),-0.22252093395631434px 0.9749279121818236px 0 var(--theme-color-black),-0.900968867902419px 0.43388373911755823px 0 var(--theme-color-black),-0.9009688679024191px -0.433883739117558px 0 var(--theme-color-black),-0.2225209339563146px -0.9749279121818236px 0 var(--theme-color-black),0.6234898018587334px -0.7818314824680299px 0 var(--theme-color-black);
   color: var(--theme-color-black);
   white-space: pre-line;
   & * {
     display: inline;
+  }
+  @supports(anchor-name:none) {
+    &:has(+ .text):not(:has(~ .stroke)) {
+      position-anchor: --outlined-text;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      padding: 0px;
+    }
   }
 }
 spark-web-player #game .textline {

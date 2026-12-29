@@ -23,6 +23,7 @@
 .agents/test/hooks/repository-copies.test.mjs
 .agents/test/hooks/session-title.test.mjs
 .agents/test/hooks/worktree-cleanup-timeout.test.mjs
+.agents/test/own-temp.test.mjs
 .agents/test/scripts/agent-handoff-blocked-report.test.mjs
 .agents/test/scripts/agent-handoff-drain.test.mjs
 .agents/test/scripts/agent-handoff-lock.test.mjs
@@ -64,6 +65,7 @@
 .agents/test/skills/ask-maintainer/maintainer-answer.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-fallback.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-request.test.mjs
+.agents/test/skills/clean-worktrees/after-merge.test.mjs
 .agents/test/skills/clean-worktrees/apply-lock.test.mjs
 .agents/test/skills/clean-worktrees/by-name-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/clean-worktrees.test.mjs

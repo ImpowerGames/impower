@@ -310,7 +310,7 @@ describe("File types", () => {
     expect(assetType("assets/lighthouse.avif")).toBe("other");
     expect(isScriptPath("scripts/chapter.story")).toBe(false);
     await type("file-type-images", "png, avif");
-    await type("file-type-scripts", "sd, luau, story");
+    await type("file-type-scripts", "sd, sdm, story");
     expect(assetType("assets/lighthouse.avif")).toBe("image");
     expect(isScriptPath("scripts/chapter.story")).toBe(true);
     await act(async () => host!.querySelector<HTMLButtonElement>("[data-reset-all]")!.click());

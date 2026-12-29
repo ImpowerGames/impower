@@ -62,6 +62,7 @@ const historyOf = (
   };
   const host: RollHost = {
     destroyed: false,
+    ended: false,
     whenDestroyed: new Promise(() => {}),
     connection: {
       beginEpoch: () => calls.push("epoch"),
@@ -139,6 +140,21 @@ describe("the beats of a run", () => {
       heldChoices: [],
     });
     expect(history.history.rollBackRefusal).not.toBeNull();
+  });
+
+  test("let a skip go on from the newest line, but not from a menu, an ending or a run with no line", () => {
+    const { history, play } = historyOf();
+    const refusal = () => history.history.skipForwardRefusal;
+    expect(refusal()).toBe("No later played beat. Continue the story to play more.");
+    play(beat("One"));
+    expect(refusal()).toBeNull();
+    play(beat("Pick", { choices: ["a"] }));
+    expect(refusal()).toBe("Make a choice to skip on.");
+    history.run.moveTo(0);
+    expect(refusal()).toBeNull();
+    const over = historyOf({ host: { ended: true } });
+    over.play(beat("Last"));
+    expect(over.history.history.skipForwardRefusal).toBe("The story has ended.");
   });
 });
 

@@ -404,12 +404,17 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(pictures(h.messages, "backdrop")).toEqual([{ time: clock.now + LEAD, shows: ["dusk"] }]);
   });
 
-  test("a picture after an `open` that says to wait, on a row with no words, does not wait for the text that leaves", async () => {
+  test("a picture after an `open` that says to wait, on a row with no words, waits for that `open` and not for the text that leaves", async () => {
     const { h, play } = await story("  [[open panel using fade over 2s wait]] [[show backdrop dusk]]");
     const { at, beat } = await play();
     expect(beat.image!["backdrop"]![0]!.startsWithLine).toBeUndefined();
     expect(h.heldPresence().flatMap((request: any) => request.params.effects.map((effect: any) => effect.presence))).toEqual(["hide", "hide"]);
-    expect(pictures(h.messages, "backdrop")).toEqual([{ time: at, shows: ["dusk"] }]);
+    expect(pictures(h.messages, "backdrop")).toEqual([]);
+    const [ask] = h.heldWords();
+    expect(ask.params.texts).toMatchObject([{ elements: [], waits: "motion", until: h.game.module.ui.findIds("panel") }]);
+    h.releaseWords({ motion: 2000 });
+    await flushMicrotasks(40);
+    expect(pictures(h.messages, "backdrop")).toEqual([{ time: at + 2000, shows: ["dusk"] }]);
   });
 
   test.each([

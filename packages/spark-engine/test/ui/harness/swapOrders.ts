@@ -397,13 +397,13 @@ export class SwapOrder<Event extends string = SwapEvent> {
       const from = params.line ?? fires;
       const starts: Record<string, number> = {};
       const own: Record<string, number> = {};
-      for (const { elements, waits, hold = 0 } of params.texts) {
+      for (const { elements, waits, hold = 0, told: known } of params.texts) {
         const start = Math.max(from, fires);
         starts[waits] = Math.max(starts[waits] ?? 0, start);
         for (const id of elements as string[]) {
           own[id] = start;
           const element = this.page.get(id);
-          if (element?.waiting && element.waiting === held.get(id) && !again) {
+          if (!known && element?.waiting && element.waiting === held.get(id) && !again) {
             const line = numberOf(textOf(element.waiting));
             element.words = textOf(element.waiting);
             element.waiting = undefined;

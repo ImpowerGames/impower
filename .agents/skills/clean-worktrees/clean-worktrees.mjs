@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
-import { CHECKOUT_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
+import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
@@ -13,6 +13,7 @@ import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slot
 import { machineRoot, recoveredAgeMs, recoveredName } from "../../../scripts/test-suite-process.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
+import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
 
 const norm = (p) => {
@@ -1660,6 +1661,8 @@ async function removeOne(target, ctx, deps, entries, record) {
   if (changed) die(`${rel}: ${changed}; nothing was touched`);
   if (deps.dirIdentity(abs) !== dir || strangeGit()) die(`${rel} changed while it was checked: another directory or a new checkout is there now; nothing was touched`);
   const dumps = live ? refuseDirty() : [];
+  const barred = deps.barsRemoval?.(abs);
+  if (barred) die(`${barred}; nothing was touched`);
   const held = await probeHeld(abs, deps);
   if (held?.outcome === "kept") die(`${rel}: ${held.note}; nothing was touched`);
   if (held) {
@@ -1773,6 +1776,15 @@ function ancestorsOf(pid, list) {
   }
   return chain;
 }
+
+const lockOptions = (deps) => ({
+  processes: () => {
+    const listed = deps.processes();
+    if (!listed.ok) return listed;
+    const mine = ancestorsOf(deps.pid(), listed.list);
+    return { ok: true, list: listed.list.filter((p) => !mine.has(p.pid)) };
+  },
+});
 
 export function checkoutSpellings(p) {
   const r = path.resolve(p);
@@ -1898,7 +1910,7 @@ function ownWorkReason(dir, { repos, stores }, ctx, deps) {
   return repoReason(dir, { repos: [], stores: stores.filter((store) => !repos.some((repo) => samePath(path.join(repo, ".git"), store))) }, ctx, deps, { any: true });
 }
 
-function holdingReason(dir, scan, ctx, deps, fresh, judged = null) {
+function holdingReason(dir, scan, ctx, deps, fresh, { judged = null, any = true } = {}) {
   if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
   if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
   const nesting = nestingIn(dir, ctx, deps, fresh);
@@ -1906,7 +1918,7 @@ function holdingReason(dir, scan, ctx, deps, fresh, judged = null) {
   const around = itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);
   if (around) return around;
   const inside = { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) };
-  if (!judged) return repoReason(dir, inside, ctx, deps, { any: true });
+  if (!judged) return repoReason(dir, inside, ctx, deps, { any });
   if (!judged.has(dir)) judged.set(dir, ownWorkReason(dir, inside, ctx, deps));
   return judged.get(dir);
 }
@@ -2561,6 +2573,27 @@ export function classifyAged(dir, deps, ctx, scan, what, limitMs) {
 
 const aged = (what, limitMs) => (dir, deps, ctx, scan) => classifyAged(dir, deps, ctx, scan, what, limitMs);
 
+const REUSED_PID_MARGIN_MS = 60 * 60 * 1000;
+
+function startedAfterMaking(dir, holder, deps) {
+  try {
+    const madeMs = deps.lstat(dir).birthtimeMs;
+    return madeMs > 0 && Date.parse(deps.now()) - holder.age > madeMs + REUSED_PID_MARGIN_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function classifyCheckScratch(dir, deps, ctx, scan) {
+  const verdict = classifyAged(dir, deps, ctx, scan, "scratch of a tooling check that was stopped", SCRATCH_AGE_MS);
+  const pid = checkScratchPid(path.basename(dir));
+  const holder = ctx.processes.ok ? ctx.processes.list.find((p) => p.pid === pid) : null;
+  const reused = holder?.age != null && startedAfterMaking(dir, holder, deps);
+  if (!holder || reused) return verdict;
+  const running = `the check that made it (pid ${pid}) is still running`;
+  return { remove: false, reason: verdict.remove ? running : `${running}; ${verdict.reason}` };
+}
+
 export function classifyTestRun(dir, deps, ctx, scan = null) {
   let run;
   try {
@@ -2675,7 +2708,7 @@ async function cleanGroups(groups, ctx, deps, apply, record) {
       const dir = path.join(g.root, name);
       const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply));
+      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, { any: !g.ownRepositories }));
       let decision = verdict.remove ? "remove" : "keep";
       let why = verdict.reason;
       if (verdict.remove) {
@@ -2800,6 +2833,7 @@ export async function cleanMachineScratch(ctx, deps, apply, record) {
   const now = { ...ctx, processes, processStarts: processStartsOf(processes) };
   const dirs = await cleanGroups([
     { label: `driver scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => SCRATCH_NAME.test(d)), classify: aged("driver scratch", SCRATCH_AGE_MS) },
+    { label: `tooling-check scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => CHECK_SCRATCH_NAME.test(d)), classify: classifyCheckScratch, ownRepositories: true },
     { label: `VS Code projects under ${projects}`, root: projects, names: deps.listDirs(projects), classify: aged("a served project", VSCODE_PROJECT_AGE_MS) },
     { label: `VS Code builds under ${builds}`, root: builds, names: deps.listDirs(builds), classify: aged("a VS Code build, which `up` downloads again", VSCODE_BUILD_AGE_MS) },
   ], now, deps, apply, record);
@@ -3232,14 +3266,14 @@ export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli
   return { remove: true, reason: "files left at the top of a finished session's scratchpad, whose every writer directory goes" };
 }
 
-export async function cleanWriterArtifacts(ctx, deps, apply, record) {
+export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null) {
   const sessions = sessionScratches(ctx, deps);
   ctx.pointers = runPointers(ctx, deps);
   const items = [];
   for (const session of sessions) {
-    const dirs = sessionArtifactDirs(session.scratch, deps);
-    const files = deps.listFiles?.(session.scratch) ?? [];
-    const others = unrecognisedDirs(session.scratch, deps);
+    const dirs = sessionArtifactDirs(session.scratch, deps).filter((dir) => !only || only(dir, readOwner(dir, deps)));
+    const files = only ? [] : deps.listFiles?.(session.scratch) ?? [];
+    const others = only ? [] : unrecognisedDirs(session.scratch, deps);
     if (dirs.length || files.length || others.length) items.push({ ...session, dirs, files, others });
   }
   if (!items.length) return { failed: 0, rows: [] };
@@ -3251,7 +3285,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
   let bytes = 0;
   let count = 0;
   let shownRoot = null;
-  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, judged));
+  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, { judged }));
   const judgeFiles = (item, verdicts, now, fresh) => unless(classifySessionFiles(item.scratch, verdicts, deps, now, item.layout), () => itselfReason(item.scratch, now, deps, fresh));
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
@@ -3390,10 +3424,44 @@ export async function main(argv, deps = liveDeps) {
     if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
     return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
   }
-  const lock = await deps.lockApply(mainRoot, argv.join(" "), log);
+  const lock = await deps.lockApply(mainRoot, argv.join(" "), log, lockOptions(deps));
   if (lock.refused) die(lock.refused);
   try {
     return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+  } finally {
+    lock.release();
+  }
+}
+
+const recorder = (logPath, ctx, deps) => (obj) => {
+  try {
+    deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
+  } catch (err) {
+    if (!ctx.logFailed) deps.log(`the run is not being recorded in ${logPath} (${err.code ?? err.message})`);
+    ctx.logFailed = true;
+  }
+};
+
+export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch = null, writer = null, launchers = false }, deps = liveDeps) {
+  const lock = await deps.lockApply(mainRoot, "what a merged ticket left", deps.log, lockOptions(deps));
+  if (lock.refused) return { failed: 1, refused: lock.refused };
+  try {
+    const logPath = path.join(mainRoot, ".git", LOG_NAME);
+    const record = recorder(logPath, {}, deps);
+    if (launchers) return await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, true, record, formatBytes);
+    const entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], mainRoot));
+    const originHead = deps.exec("git", ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], mainRoot);
+    if (originHead.status !== 0) die(`origin/HEAD is not recorded in ${mainRoot}, so which branch is the default cannot be told beyond main; \`git remote set-head origin --auto\` records it; nothing was touched`);
+    const ctx = {
+      mainRoot,
+      root: path.join(path.dirname(mainRoot), `${path.basename(mainRoot)}.worktrees`),
+      firstParent: new Set(),
+      defaultBranches: new Set(["main", originHead.out.slice("refs/remotes/origin/".length)]),
+      ownWorktrees: ownWorktreesOf(entries, parseLog(deps.readLog(logPath))),
+    };
+    const failed = await cleanLeftoversOf({ path: worktree, branch }, ctx, deps, record);
+    const writers = await cleanWriterArtifacts(ctx, deps, true, record, writer);
+    return { failed: failed + writers.failed };
   } finally {
     lock.release();
   }
@@ -3404,15 +3472,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const { mainRoot } = ctx;
   let mainEntry = entries[0];
   const logPath = path.join(mainRoot, ".git", LOG_NAME);
-  const record = (obj) => {
-    if (!apply) return;
-    try {
-      deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
-    } catch (err) {
-      if (!ctx.logFailed) log(`the run is not being recorded in ${logPath} (${err.code ?? err.message})`);
-      ctx.logFailed = true;
-    }
-  };
+  const record = apply ? recorder(logPath, ctx, deps) : () => {};
 
   if (remove) {
     ctx.processes = deps.processes();
@@ -3555,6 +3615,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const machine = await cleanMachineScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
   const launchers = deps.reviewerSlotRoot ? await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, apply, record, formatBytes) : { failed: 0 };
+  showRecords(mainRoot, log);
   return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || machine.failed || artifacts.failed || launchers.failed ? 1 : 0;
 }
 

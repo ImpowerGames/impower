@@ -73,7 +73,7 @@ function SkipButton({
     if (reason == null) {
       onSkip?.(direction);
     }
-  });
+  }, reason != null);
   const label = direction < 0 ? "Skip back" : "Skip forward";
   return (
     <button

@@ -13,6 +13,7 @@ export interface EditorRoutePin {
 export interface ChangedEditorRoutePinsParams {
   textDocument: TextDocumentIdentifier;
   pins: EditorRoutePin[];
+  played?: EditorRoutePin[];
 }
 
 export class ChangedEditorRoutePinsMessage {

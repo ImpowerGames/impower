@@ -47,6 +47,23 @@ const view = (pinned: boolean): HostedRouteView => ({
   },
 });
 
+const playedView = (): HostedRouteView => {
+  const unpinned = view(false);
+  const [choice, ...rest] = unpinned.route!.decisions;
+  const [taken, ...others] = options;
+  return {
+    ...unpinned,
+    played: [{ uri: URI, line: 7, offer: 1 }],
+    route: {
+      ...unpinned.route!,
+      decisions: [
+        { ...choice!, kind: "played", options: [{ ...taken!, played: true }, ...others] },
+        ...rest,
+      ],
+    },
+  };
+};
+
 describe("the marks a route puts on the script", () => {
   it("marks each choice the route took and no forced condition or clipped loop", () => {
     const marks = routeMarks(view(true));
@@ -58,13 +75,42 @@ describe("the marks a route puts on the script", () => {
         title: "Choice · line 8",
         text: "The preview takes your pinned option here.",
         options: [
-          { text: "Tell the truth.", taken: true, pinned: true },
-          { text: "Show the photograph.", taken: false, pinned: false },
-          { text: "Lie.", taken: false, pinned: false },
+          { text: "Tell the truth.", taken: true, pinned: true, played: false },
+          { text: "Show the photograph.", taken: false, pinned: false, played: false },
+          { text: "Lie.", taken: false, pinned: false, played: false },
         ],
         unpin: true,
       },
     ]);
+  });
+
+  it("marks a choice the preview took because it was played, says so, and tags the option", () => {
+    const [mark] = routeMarks(playedView()).choices;
+    expect(mark).toMatchObject({
+      icon: "played",
+      text: "The preview takes the option you last played here. It is not pinned; pin it to make the preview take it every time.",
+      options: [
+        { text: "Tell the truth.", taken: true, pinned: false, played: true },
+        { text: "Show the photograph.", taken: false, pinned: false, played: false },
+        { text: "Lie.", taken: false, pinned: false, played: false },
+      ],
+      unpin: false,
+    });
+  });
+
+  it("tags the played option where a pin was followed over it, under the pin's icon", () => {
+    const [mark] = routeMarks({
+      ...view(true),
+      played: [{ uri: URI, line: 11, offer: 1 }],
+    }).choices;
+    expect(mark!.icon).toBe("pinned");
+    expect(mark!.options.map((o) => o.played)).toEqual([false, false, true]);
+  });
+
+  it("shows nothing of a played choice while the preview does not follow them", () => {
+    expect(routeMarks({ ...playedView(), played: undefined })).toEqual(
+      routeMarks(view(false)),
+    );
   });
 
   it("marks an unpinned choice with the hollow pin and says the preview chose it and nothing is pinned", () => {
@@ -107,6 +153,28 @@ describe("a press in the choice popover", () => {
       kind: "changePins",
       change: { remove: [{ uri: URI, line: 7, offer: 1 }] },
     });
+  });
+
+  it("forgets the stop's played choice and no pin", () => {
+    const pinnedToo = {
+      ...playedView(),
+      pins: [{ uri: URI, line: 11, offer: 1 }],
+      played: [
+        { uri: URI, line: 7, offer: 1 },
+        { uri: URI, line: 30, offer: 1 },
+      ],
+    };
+    expect(choiceMarkAction(pinnedToo, URI, 7, { kind: "forget" })).toEqual({
+      kind: "changePins",
+      change: { played: { remove: [{ uri: URI, line: 7, offer: 1 }] } },
+    });
+  });
+
+  it("forgets nothing where nothing was played or played choices are not followed", () => {
+    expect(choiceMarkAction(view(true), URI, 7, { kind: "forget" })).toBeNull();
+    expect(
+      choiceMarkAction({ ...playedView(), played: undefined }, URI, 7, { kind: "forget" }),
+    ).toBeNull();
   });
 
   it("opens the whole route, and ignores a line the route took no choice on", () => {

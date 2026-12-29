@@ -17,7 +17,7 @@ import { describeRoot } from "../program/describeRoot";
 
 const MAIN = "inmemory:///project/main.sd";
 const CHAPTER = "inmemory:///project/chapter.sd";
-const HELPER = "inmemory:///project/helper.luau";
+const HELPER = "inmemory:///project/helper.sdm";
 
 const MAIN_TEXT = [
   "---",
@@ -55,7 +55,7 @@ describe("CompilerWorkspace", () => {
       files: [
         { uri: MAIN, type: "script", name: "main", ext: "sd", text: MAIN_TEXT, version: 1, languageId: "sparkdown" },
         { uri: CHAPTER, type: "script", name: "chapter", ext: "sd", text: "scene extra\n  Extra.\nend\n", version: 1, languageId: "sparkdown" },
-        { uri: HELPER, type: "script", name: "helper", ext: "luau", text: "local x = 1\n", version: 1, languageId: "luau" },
+        { uri: HELPER, type: "script", name: "helper", ext: "sdm", text: "local x = 1\n", version: 1, languageId: "luau" },
       ],
     } as never);
 

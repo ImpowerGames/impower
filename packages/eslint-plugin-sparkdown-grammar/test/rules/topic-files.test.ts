@@ -419,6 +419,59 @@ test("an old rule is reported in its own file when the build refuses what it inc
   assert.deepEqual(lintFolder(files, "grammar/topic.yaml"), []);
 });
 
+test("an old copy of a topic rule reaches what its original reaches, with the replaced rules swapped", () => {
+  const files = {
+    ...FOLDER,
+    "story.yaml": `patterns:
+  - include: '#Copy'
+repository:
+  Copy:
+    variantOf: Body
+    end: c
+    replace:
+      Member: CopiedMember
+  CopiedMember:
+    match: d
+`,
+    "grammar/topic.yaml": `repository:
+  Body:
+    begin: '{{#Open}}'
+    patterns: [Member, Kept]
+    end: b
+  Open:
+    match: a
+  Member:
+    match: m
+  Kept:
+    match: k
+`,
+  };
+  const unreached = (linted: string) =>
+    lintFolder(files, linted, { "sparkdown-grammar/no-unreferenced-rule": "error" }).map((m) => m.match(/Rule `(\w+)`/)![1]);
+  assert.deepEqual(unreached("story.yaml"), []);
+  assert.deepEqual(unreached("grammar/topic.yaml"), ["Body", "Member"]);
+});
+
+test("an old copy of a topic rule with an end of its own is read with its original's patterns", () => {
+  const files = {
+    ...FOLDER,
+    "luau.yaml": `repository:
+  LuauCopy:
+    variantOf: LuauBody
+    begin: '[{](?=x)'
+    end: ([}])|$
+    replace:
+      LuauUnreadToken: LuauName
+`,
+    "grammar/topic.yaml":
+      "repository:\n  LuauBody:\n    begin: '[{]'\n    patterns: [LuauName, LuauUnreadToken]\n    end: '[}]'\n  LuauName:\n    match: x\n  LuauUnreadToken:\n    match: .\n",
+  };
+  const unread = (source: string) =>
+    lintFolder({ ...files, "luau.yaml": source }, "luau.yaml", { "sparkdown-grammar/luau-unread-token": "error" }).length;
+  assert.equal(unread(files["luau.yaml"]), 1);
+  assert.equal(unread(files["luau.yaml"].replace(/    replace:[^]*$/, "")), 0);
+});
+
 test("a grammar source that is not YAML is a finding in the files that read it", () => {
   const files = { ...FOLDER, "grammar/other.yaml": "repository: [\n" };
   for (const linted of ["story.yaml", "grammar/topic.yaml"]) {

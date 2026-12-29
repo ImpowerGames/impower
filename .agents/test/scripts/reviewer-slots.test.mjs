@@ -1,3 +1,4 @@
+import "./fixtures/own-temp.mjs";
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import {syncBuiltinESMExports} from 'node:module';

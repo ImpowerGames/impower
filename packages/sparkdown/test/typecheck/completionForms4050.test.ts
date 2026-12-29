@@ -119,7 +119,7 @@ describe("the place after a closed block at the end of a document (I-4050)", () 
   it.each(Object.entries(CLOSED))("%s in a Luau file has Luau's entries", async (_name, block) => {
     for (const place of PLACES) {
       const text = `local outer = 1\n${block}${place}`;
-      expect([place, await sparkdownCompletions(text, "inmemory:///main.luau")]).toEqual([place, await luauCompletions(text)]);
+      expect([place, await sparkdownCompletions(text, "inmemory:///main.sdm")]).toEqual([place, await luauCompletions(text)]);
     }
   }, LIMIT);
 
@@ -367,7 +367,7 @@ describe("the places without a completion (I-4050)", () => {
   }, LIMIT);
 
   it("a directive comment of a Luau file has none, where Luau names its directives", async () => {
-    expect(await askSparkdown("--!¦\nlocal n = 1\n", "inmemory:///main.luau")).toEqual({ status: "none" });
+    expect(await askSparkdown("--!¦\nlocal n = 1\n", "inmemory:///main.sdm")).toEqual({ status: "none" });
     const luau = await luauCompletions("--!¦\nlocal n = 1\n");
     expect(luau.context).toBe("hotComment");
     expect(luau.entries["strict"]).toMatchObject({ kind: "hotComment" });

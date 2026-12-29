@@ -1,3 +1,4 @@
+import "../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -68,6 +69,8 @@ try {
     ["the review launcher", "node .agents/scripts/agent-handoff.mjs --plan 'C:/jobs/plan.json'"],
     ["the filing helper", "node .agents/scripts/filer-worktree.mjs create --owner session --tooling-only"],
     ["the writer allocator", `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --parent '${pad}' --writer check --session check`],
+    ["the cleanup program after a merge", `node .agents/skills/clean-worktrees/after-merge.mjs start --pr 7 --artifacts '${writer}'`],
+    ["the pickup of what that program left", "node .agents/skills/clean-worktrees/after-merge.mjs resume"],
   ];
   for (const shell of ["bash", "powershell"]) {
     for (const [name, command] of refused) assert.match(decide(command, shell, main) ?? "", /is refused, because clean-worktrees would not remove it there.*git worktree add --detach '.*\.worktrees\/check\/.*--apply --root .* --remove /, `${shell}: ${name}: ${command}`);
