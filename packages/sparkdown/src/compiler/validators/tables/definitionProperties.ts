@@ -519,6 +519,7 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (nested) writeShape(lines, types, inner, type, name, at);
     if (changes.length > 0) writeFields(lines, changes);
   }
+  for (const key of fixedFieldsIn(type, path)?.names ?? []) if (!properties.some((property) => property.key === key)) lines.push(`P${key}`);
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
     lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");

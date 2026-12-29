@@ -258,6 +258,13 @@ describe("a name read or written through a property that holds a definition (I-4
     });
   });
 
+  test.each(["p = morph.grow", "p: morph = morph.grow"])("an optional setting of a morph is known on the morph and through `%s`", async (held) => {
+    const text = lines("define morph.grow {", '  method = "match"', '  replay { chance = "50%" }', "  keyframes {", '    (from) { screen { state = "off" } }', '    (to) { screen { state = "on" } }', "  }", "}", "define hero {", `  ${held}`, "}", "define hero.ann {", '  p { depth = "rest" }', "}", "define hero.bob {}");
+    const right = ["morph.grow", "hero.ann.p", "hero.bob.p"].map((path) => `Got {${path}.method}, {${path}.replay.chance}, {${path}.unless}.`);
+    await inBothModes(text + inScene(...right, '& hero.bob.p.method = "bend"'), []);
+    await inBothModes(text + inScene("Got {morph.grow.metod}, {hero.ann.p.metod}, {hero.bob.p.metod}."), [missing("metod", "grow"), missing("metod", "morph"), missing("metod", "morph")]);
+  });
+
   test("a key that one part of a union has and one definition of the other allows is no mistake in `strict`", async () => {
     for (const [name, body] of [["big", "..."], ["saw", "declare health = 1"]]) {
       const text = HERO + lines("define tool {", "  size = 1", "}", `define tool.${name} {`, `  ${body}`, "}") + item(`either: tool | hero = tool.${name}`);
