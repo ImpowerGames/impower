@@ -11440,7 +11440,6 @@
           ]
         },
         "2": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -11504,7 +11503,6 @@
           ]
         },
         "2": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -11548,7 +11546,6 @@
           ]
         },
         "2": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -11651,7 +11648,6 @@
           ]
         },
         "2": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -12879,11 +12875,13 @@
           ]
         },
         "2": {
-          "tag": "typeOperator",
-          "name": "keyword.operator.typecast.luau"
+          "patterns": [
+            {
+              "include": "#LuauTypeCastMark"
+            }
+          ]
         },
         "3": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -12925,7 +12923,6 @@
           "name": "keyword.operator.type.luau"
         },
         "3": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -13445,7 +13442,6 @@
           "name": "keyword.operator.assignment.luau"
         },
         "2": {
-          "emit": true,
           "patterns": [
             {
               "include": "#OptionalWhitespace"

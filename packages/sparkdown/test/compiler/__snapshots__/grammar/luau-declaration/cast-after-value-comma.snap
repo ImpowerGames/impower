@@ -56,7 +56,8 @@ sparkdown [0..95]
  │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin [15..18]
  │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c1 15
  │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 15
- │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c2 [15..17]: "::"
+ │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c2 [15..17]
+ │   │   │   │       │       │   │   │   │   └─ LuauTypeCastMark [15..17]: "::"
  │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitTypeCastOperator_begin_c3 [17..18]
  │   │   │   │       │       │   │   │       └─ OptionalWhitespace [17..18]: " "
  │   │   │   │       │       │   │   └─ LuauSparkdownExplicitTypeCastOperator_end 18
@@ -101,7 +102,8 @@ sparkdown [0..95]
  │   │       │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin [28..31]
  │   │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c1 28
  │   │       │   │   │   │   └─ OptionalWhitespace 28
- │   │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c2 [28..30]: "::"
+ │   │       │   │   │   ├─ LuauSparkdownExplicitTypeCastOperator_begin_c2 [28..30]
+ │   │       │   │   │   │   └─ LuauTypeCastMark [28..30]: "::"
  │   │       │   │   │   └─ LuauSparkdownExplicitTypeCastOperator_begin_c3 [30..31]
  │   │       │   │   │       └─ OptionalWhitespace [30..31]: " "
  │   │       │   │   └─ LuauSparkdownExplicitTypeCastOperator_end 31
