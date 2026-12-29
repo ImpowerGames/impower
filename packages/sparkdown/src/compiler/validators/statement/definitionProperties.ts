@@ -4,6 +4,7 @@ import { type ConfigField, type ConfigValue, readDefine } from "../../lower/defi
 import type { SourceSpan } from "../../lower/define/structSource";
 import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { hasFixedFields } from "../../syntax/fixedFields";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
@@ -17,17 +18,13 @@ import { isRemovedUiSetting } from "../script/configUiScaling";
 import { amendHeaderProblem } from "../syntax/amendHeaderForm";
 import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
-  hasFixedFields,
   isRecursiveType,
   ITEM,
   knownDefinitionProperties,
   type KnownProperty,
-  knownProperty,
   type PropertyOwner,
 } from "../tables/definitionProperties";
-import { heldKinds, isDescribed, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
-
-type KeyedField = Exclude<ConfigField, { kind: "item" }>;
+import { declaredAt, heldKinds, isDescribed, type KeyedField, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
 
 interface CheckedDefinition {
   read: ProjectReadView;
@@ -108,8 +105,9 @@ function checkLevel(
   }
 }
 
-function declaredBefore({ known, type, amends, isHeld }: Level, key: string): KnownProperty | undefined {
-  const property = knownProperty(known, type, key);
+function declaredBefore(level: Level, key: string): KnownProperty | undefined {
+  const { amends, isHeld } = level;
+  const property = declaredAt(level, key);
   const isDeclaredHere = !isHeld && property?.ownedHere && (!amends || property.amended);
   return isDeclaredHere ? undefined : property;
 }
@@ -124,7 +122,7 @@ function checkField(
     const property = levels.flatMap((level) => declaredBefore(level, field.key) ?? [])[0];
     if (!property) return;
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
-  } else if (!levels.some((level) => namesKey(level, field.key))) {
+  } else if (!levels.some((level) => namesKey(level, field))) {
     if (!levels.some(takesAnyKey) && !isReportedElsewhere(definition, levels[0]!.path, field.key)) {
       definition.outcomes.push(unknownProperty(definition, field, levels, tables));
     }

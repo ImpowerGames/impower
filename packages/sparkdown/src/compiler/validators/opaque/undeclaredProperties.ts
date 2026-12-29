@@ -25,6 +25,7 @@ import {
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
+  suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
   type WrittenSignatures,
@@ -77,11 +78,13 @@ export function programDefinitions(
 
 function suggestedKeys(
   view: ProjectReadView,
-  { type, path: [name, ...path], added = [], key }: UndeclaredProperty,
+  { type, path: [name, ...path], added = [], key, hasFixedFields }: UndeclaredProperty,
   inBrackets: boolean,
   namedByType: readonly string[] = [],
 ): string[] {
-  const suggestion = suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
+  const suggestion = hasFixedFields
+    ? suggestedFixedField(type, path, key)
+    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];
@@ -125,11 +128,11 @@ export function undeclaredProperty(
   code: string,
   written: string,
 ): Pick<SparkDiagnostic, "message" | "data"> | undefined {
-  const { type, path, key, kinds } = undeclared;
+  const { type, path, key, kinds, hasFixedFields } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
-  if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
+  if (!hasFixedFields && (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known)))) return undefined;
   const held = kinds?.join(" | ");
   const problem =
     code === WRITE

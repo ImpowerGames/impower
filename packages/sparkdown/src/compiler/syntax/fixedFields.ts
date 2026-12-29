@@ -1,0 +1,61 @@
+import { LIST_ITEM } from "./defineSyntax";
+import { isKeyframePosition } from "./keyframePositions";
+import { morphFieldNames, morphFieldPlaces, takesMorphName } from "./morphFieldForms";
+import { TEXT_EFFECT_FIELDS, TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "./textEffectFields";
+
+export const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
+
+export const AUTHORED_NAME = "…";
+
+type Path = readonly string[];
+
+interface FixedKind {
+  namesAt(path: Path): readonly string[];
+  places: readonly Path[];
+  takes?(path: Path, key: string, holdsNumber: boolean): boolean;
+}
+
+const kindOfFields = (fieldsIn: readonly (readonly [place: Path, names: Iterable<string>])[]): FixedKind => {
+  const fields = fieldsIn.map(([place, names]) => ({ place, names: [...names] }));
+  return {
+    namesAt: (path) => fields.find(({ place }) => place.length === path.length && place.every((segment, at) => segment === path[at]))?.names ?? [],
+    places: fields.flatMap(({ place, names }) => names.map((name) => [...place, name])),
+  };
+};
+
+const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
+  ["framing", kindOfFields([[[], FRAMING_FIELDS]])],
+  ["morph", { namesAt: morphFieldNames, places: morphFieldPlaces(AUTHORED_NAME), takes: takesMorphName }],
+  [
+    "texteffect",
+    kindOfFields([
+      [[], TEXT_EFFECT_FIELDS],
+      [["timing"], TIMELINE_TIMING_FIELDS],
+      [["keyframes", LIST_ITEM], TEXT_EFFECT_KEYFRAME_FIELDS],
+    ]),
+  ],
+]);
+
+export interface FixedFields {
+  names: readonly string[];
+  listed: boolean;
+  takes(key: string, holdsNumber?: boolean): boolean;
+}
+
+export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
+
+export const fixedFieldPlaces = (type: string): readonly Path[] => FIXED_KINDS.get(type)?.places ?? [];
+
+export const isFixedKeyframe = (type: string, path: Path, key: string): boolean =>
+  hasFixedFields(type) && path.length === 1 && path[0] === "keyframes" && isKeyframePosition(key);
+
+export const fixedFieldsAt = (type: string, path: Path): FixedFields | undefined => {
+  const kind = FIXED_KINDS.get(type);
+  if (!kind) return undefined;
+  const names = kind.namesAt(path);
+  return {
+    names,
+    listed: names.length === 0 && kind.namesAt([...path, LIST_ITEM]).length > 0,
+    takes: (key, holdsNumber = false) => names.includes(key) || (kind.takes?.(path, key, holdsNumber) ?? false),
+  };
+};
