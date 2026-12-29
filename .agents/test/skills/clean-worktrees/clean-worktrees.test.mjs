@@ -2679,7 +2679,7 @@ try {
   await sessionControl("the records a run pruned are not counted", [["r.pruned ?? (r.worktree ? [r.path] : [])", "r.worktree ? [r.path] : []"]], "writer-33-x, whose worktree is or was this repository's");
   await sessionControl("a run keeps a finished session's folder for a worktree it just removed", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", "  if (!apply) ctx.nestingInventory = without(ctx.worktreeInventory, going);\n"]], "writer-50-x, whose worktree is or was this repository's");
   await check("control: the files of a worktrees root that is itself a worktree are strays", async () => {
-    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx), () => blocked)", "classifyRootFile(file, deps, ctx)"]]);
+    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx, where), () => blocked)", "classifyRootFile(file, deps, ctx, where)"]]);
     await assert.rejects(filesOfARootThatIsAWorktree(broken), /\.git of a worktrees root that is a worktree:/);
   });
   for (const [label, cuts, test, message] of [
@@ -2837,7 +2837,7 @@ try {
   await control("a type directory that refuses to go stops the run", [[`  try {\n    deps.removeEmptyDir(parent);\n    notes.push(\`removed the empty \${rel}\`);\n  } catch (err) {\n    notes.push(\`the empty \${rel} could not be removed (\${err.code ?? err.message})\`);\n  }`, "  deps.removeEmptyDir(parent);\n  notes.push(`removed the empty ${rel}`);"]], ["perf/23-rmdir-busy: expected removed, got failed"]);
   await control("a row whose sizing fails is removed or loses its row", [[".catch(sizeError(row))", ""]], ["row for fix/24-size-throws does not say"]);
   await control("a row that throws loses the table", [[".catch(rowError(row))", ""]], ["--apply removes the merged clean ones"]);
-  await control("directories that are not worktrees are not listed", [["const strayRoots = strayDirs(entries, ctx.root, deps.listDirs);", "const strayRoots = [];"]], ["no row for impower.worktrees"]);
+  await control("directories that are not worktrees are not listed", [["const strayRoots = strayDirs(entries, ctx.root, deps.listDirs, ctx.emptiedFolders);", "const strayRoots = [];"]], ["no row for impower.worktrees"]);
   await control("the rows are not recorded for the next run", [["if (!row.stray) record({ decision: row.decision, ", "if (false) record({ decision: row.decision, "]], [`row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say`]);
   await control("a stray row is recorded over the removal it reports", [["if (!row.stray) record({ decision: row.decision,", "record({ decision: row.decision,"]], ["the log does not hold every worktree row, or holds a stray one", `row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say '; its branch fix/14-grabbed is still local'`]);
   await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
