@@ -19,9 +19,9 @@ const NAMES = [
   "body",
   "face.neutral default",
   "face.happy",
-  "hand arms.down.phone-left default",
+  "hand arms.down.phone_left default",
   "phone arms.phone",
-  "phone-left arms.phone-left",
+  "phone_left arms.phone_left",
 ];
 const vocabulary = buildAttributeVocabulary(
   NAMES.map((name) => ({ key: name, name })),
@@ -35,8 +35,8 @@ const SELECTIONS: Record<string, AttributeSelection> = {
   coatOnGlovesOff: { coat: "on", gloves: "off" },
   hatOn: { hat: "on" },
   happy: { face: "happy" },
-  phoneLeft: { arms: "phone-left" },
-  combined: { face: "happy", arms: "phone-left", hat: "on" },
+  phoneLeft: { arms: "phone_left" },
+  combined: { face: "happy", arms: "phone_left", hat: "on" },
 };
 const truthRow = (selection: AttributeSelection) => {
   const { visible } = evaluateAttributeVisibility(vocabulary, selection);
@@ -166,7 +166,7 @@ describe("buildFilteredSrc", () => {
   });
 
   it("its param survives URLSearchParams and re-parses to the same behavior", () => {
-    const selected = { coat: "on", gloves: "on", arms: "phone-left" };
+    const selected = { coat: "on", gloves: "on", arms: "phone_left" };
     const src = buildFilteredSrc(
       { src: "/file:/local/assets/x.svg?v=123", ext: "svg" },
       selected,

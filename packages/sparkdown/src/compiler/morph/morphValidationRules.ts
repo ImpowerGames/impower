@@ -174,7 +174,7 @@ export function depthProblem(value: unknown, driven: Map<string, string[]>): str
   return null;
 }
 
-const PARTNER_FORMS = "such as `partner = \"eyelash-left\"` or `partner { \"eyeball-shadow-left\", \"eyelash-left\" }`";
+const PARTNER_FORMS = "such as `partner = \"eyelash_left\"` or `partner { \"eyeball_shadow_left\", \"eyelash_left\" }`";
 
 export function partnerFormProblem(value: unknown): { item?: number; message: string } | null {
   if (parseMorphPartner(value)) return null;
@@ -198,7 +198,7 @@ export const partnerEdgeProblem = (label: string) =>
   `\`${label}\` forms an aperture in \`clips\`, so it cannot take a partner: an aperture edge pairs by its own label.`;
 
 export const PAINT_ENTRY =
-  "A `paints` entry is a `{ … }` entry with `targets { … }`, a `state` and at least one of `fill`, `stroke` and `opacity`: `{ targets { \"eyelash-left\" }, state = \"eyes.closed\", fill = \"#c9c9c9\" }`.";
+  "A `paints` entry is a `{ … }` entry with `targets { … }`, a `state` and at least one of `fill`, `stroke` and `opacity`: `{ targets { \"eyelash_left\" }, state = \"eyes.closed\", fill = \"#c9c9c9\" }`.";
 
 export function paintStateProblem(value: unknown, driven: Map<string, string[]>, start: Map<string, string>): string | null {
   const poses = [...driven].flatMap(([group, states]) => states.filter((s) => s !== start.get(group)).map((s) => `${group}.${s}`));
