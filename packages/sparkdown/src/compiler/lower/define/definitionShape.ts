@@ -41,22 +41,22 @@ function typedNames(define: SyntaxNode, level: FieldLevel, ctx: LowerContext): T
   return { ofField: (field) => namesOf(ofFields.get(field)), ofLevel: (fields) => namesOf(ofLevels.get(fields)) };
 }
 
-export function listedKeyframes(type: string, path: readonly string[], value: ConfigValue): ConfigValue {
+export function listedKeyframes(type: string, path: readonly string[], value: ConfigValue, keepsOthers = false): ConfigValue {
   if (value.kind !== "table" || path.length !== 1 || path[0] !== KEYFRAMES_KEY || !POSITIONED_KINDS.has(type)) {
     return value;
   }
   const keyed = value.fields.filter((field) => field.kind !== "item");
   if (keyed.length === 0 || keyed.length < value.fields.length) return value;
   const isPosition = (field: ConfigField) => field.kind !== "item" && isKeyframePosition(field.key);
-  const positioned = value.fields.filter(isPosition);
-  if (positioned.length === 0) {
+  if (!value.fields.some(isPosition)) {
     return { ...value, fields: [{ kind: "item", line: value.span, value }] };
   }
   return {
     ...value,
-    fields: positioned.flatMap((field): ConfigField[] =>
-      field.kind === "field" ? [{ kind: "item", line: field.line, value: field.value }] : [],
-    ),
+    fields: value.fields.flatMap((field): ConfigField[] => {
+      if (!isPosition(field)) return keepsOthers ? [field] : [];
+      return field.kind === "field" ? [{ kind: "item", line: field.line, value: field.value }] : [];
+    }),
   };
 }
 

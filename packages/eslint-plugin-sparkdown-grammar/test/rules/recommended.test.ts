@@ -20,7 +20,7 @@ test("the grammar has no findings beyond the baseline", () => {
 
 test("a new negative lookahead in the grammar is an error", () => {
   const changed = STORY.replace(
-    /^( {2}IllegalChar:\n(?: {4}.*\n)*? {4}match: )(.*)$/m,
+    /^( {2}CustomComponentName:\n(?: {4}.*\n)*? {4}match: )(.*)$/m,
     "$1(?!zz)$2",
   );
   assert.notEqual(changed, STORY, "fixture rule not found");
