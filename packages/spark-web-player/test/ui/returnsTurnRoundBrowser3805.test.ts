@@ -160,13 +160,15 @@ interface Quick {
   properties?: string[];
   busy?: number;
   last?: string;
+  during?: string;
 }
 
 const quickly = async (page: Page, selector: string, options: Quick = {}) => {
-  const { shots, turns } = await call<{ shots: Shot[]; turns: number[] }>(page, "quickly", selector, options);
+  const { shots, turns, missed } = await call<{ shots: Shot[]; turns: number[]; missed?: string }>(page, "quickly", selector, options);
   const told = shots
     .map(({ at, seen }, i) => `${i}${turns.includes(i) ? "*" : ""}: ${Math.round(at)} ${seen.map((each) => `${each.id}/${each.name}/${each.picture ?? ""}@${each.shown.toFixed(3)}${each.leaving ? "-" : ""} ${Object.values(each.look).join(";")} ${each.width.toFixed(1)}+${each.left.toFixed(1)}`).join(" | ")}`)
     .join("\n");
+  expect(missed, told).toBeUndefined();
   return { shots, turns, told };
 };
 
@@ -361,7 +363,12 @@ mia: [[show portrait mia@happy]] <speed=0>Three.`,
 sam: [[show portrait sam@calm]] <speed=0>Where to?
 mia: [[show portrait mia@angry]] Through the window, which is a long way down, so mind the ivy as you go.`;
     await inPage(stage({ lines, look: FADE.replace(`${ARRIVE_MS}ms`, "3s") }), async (page) => {
-      const { shots, told } = await quickly(page, ".actor", { clicks: 3 });
+      const { shots, turns, told } = await quickly(page, ".actor", { during: "mia" });
+      const at = turns[2]!;
+      const [mia] = shots[at - 1]!.seen.filter(({ name }) => name === "mia");
+      expect(mia!.leaving, told).toBe(false);
+      expect(mia!.shown, told).toBeLessThan(0.9);
+      expect(shots[at + 3]!.seen.map(({ id, shown }) => [id, shown]), told).toEqual([[mia!.id, 1]]);
       expect(of(shots, "mia").every((seen) => seen.length < 2), told).toBe(true);
       const end = shots.at(-1)!;
       expect(end.seen.map(({ name, shown }) => [name, shown]), told).toEqual([["mia", 1]]);

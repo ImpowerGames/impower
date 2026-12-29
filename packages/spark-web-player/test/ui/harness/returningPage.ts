@@ -67,10 +67,11 @@ const block = (ms: number) => {
 
 async function quickly(
   selector: string,
-  { clicks = 2, below = 0.7, properties = [], busy = 0, last }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string },
-): Promise<{ shots: Shot[]; turns: number[] }> {
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string },
+): Promise<{ shots: Shot[]; turns: number[]; missed?: string }> {
   const shots: Shot[] = [];
   const turns: number[] = [];
+  let missed: string | undefined;
   const start = performance.now();
   let previous = start;
   const shoot = async () => {
@@ -80,9 +81,9 @@ async function quickly(
     shots.push({ at: Number(document.timeline.currentTime), seen: elements(selector).map((el) => see(el, properties)) });
   };
   const until = async (done: () => boolean, what: string) => {
-    for (let i = 0; !done(); i += 1) {
+    for (let i = 0; !done() && !missed; i += 1) {
       if (i === 600) {
-        throw new Error(what);
+        missed = what;
       }
       await shoot();
     }
@@ -104,12 +105,17 @@ async function quickly(
   if (last) {
     await until(() => elements(last).length > 0, `${last} never came`);
   }
+  if (during) {
+    await until(() => new Set(shots.flatMap(({ seen }) => seen.filter(({ name }) => name === during).map(({ id }) => id))).size > 1, `${during} never came back`);
+    turns.push(shots.length);
+    click();
+  }
   for (let i = 0; i < 5; i += 1) {
     await shoot();
   }
   await until(() => !moving() && !shots.at(-1)!.seen.some(({ leaving }) => leaving), "the page never came to rest");
   await shoot();
-  return { shots, turns };
+  return { shots, turns, missed };
 }
 
 async function look(selector: string, properties: string[] = []): Promise<Shown[]> {
