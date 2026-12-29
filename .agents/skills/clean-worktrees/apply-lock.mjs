@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isProcessId, processExists, processIdentity } from "../../../scripts/reviewer-slots.mjs";
 
@@ -9,6 +10,10 @@ export const lockPathOf = (mainRoot) => path.join(mainRoot, ".git", LOCK_NAME);
 const TOKEN = /^[0-9a-f-]{36}$/;
 const BUSY = new Set(["EPERM", "EACCES", "EBUSY"]);
 const BUSY_TRIES = 5;
+const WRITTEN_LONG_AGO_MS = 5 * 60_000;
+const BOOT_MARGIN_MS = 60_000;
+const RECHECK_MS = 30_000;
+const HOLDS_LOCK = /(?:clean-worktrees\.mjs"?\s.*--apply\b|after-merge\.mjs"?\s+"?attempt\b)/;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let ownStart;
@@ -29,7 +34,7 @@ function readLock(file) {
     if (TOKEN.test(row.token) && isProcessId(row.pid)) return row;
   } catch {
   }
-  return { unreadable: "it names no process" };
+  return { unreadable: "it names no process", unnamed: true };
 }
 
 function isLive(holder, identify) {
@@ -46,6 +51,23 @@ export function runningApply(mainRoot, { identify = processIdentity } = {}) {
   return holder && !holder.unreadable && isLive(holder, identify) ? holder : null;
 }
 
+const writtenAt = (file) => {
+  try { return fs.statSync(file).mtimeMs; }
+  catch { return null; }
+};
+
+function abandonedLock(file, { processes, bootedAt, now }) {
+  const at = writtenAt(file);
+  if (at === null) return null;
+  const dead = { token: `unnamed-${Math.trunc(at)}`, is: () => Boolean(readLock(file)?.unnamed) && writtenAt(file) === at };
+  if (at < bootedAt - BOOT_MARGIN_MS) return dead;
+  if (!processes || now - at < WRITTEN_LONG_AGO_MS) return null;
+  const listed = processes();
+  if (!listed.ok) return null;
+  const mayHold = (p) => HOLDS_LOCK.test(p.cmd ?? "") || (/^node(?:\.exe)?$/i.test(p.name ?? "") && !p.cmd);
+  return listed.list.some((p) => p.pid !== process.pid && mayHold(p)) ? null : dead;
+}
+
 function dropDeadLock(file, dead) {
   const marker = `${file}.stale-${dead.token}`;
   try { fs.writeFileSync(marker, String(process.pid), { flag: "wx" }); }
@@ -54,7 +76,7 @@ function dropDeadLock(file, dead) {
     throw err;
   }
   try {
-    if (readLock(file)?.token === dead.token) fs.unlinkSync(file);
+    if (dead.is ? dead.is() : readLock(file)?.token === dead.token) fs.unlinkSync(file);
   } finally {
     fs.rmSync(marker, { force: true, maxRetries: 5, retryDelay: 100 });
   }
@@ -73,7 +95,7 @@ function writeLock(file, row) {
   throw failure;
 }
 
-export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, pollMs = 2000, identify = processIdentity } = {}) {
+export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, pollMs = 2000, identify = processIdentity, processes = null, bootedAt = Date.now() - os.uptime() * 1000 } = {}) {
   const file = lockPathOf(mainRoot);
   const token = randomUUID();
   let cutShort = false;
@@ -87,6 +109,7 @@ export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, poll
   const full = () => log(`the disk is full, so ${file} could not record this run; do not start another --apply until this one ends`);
   let busy = 0;
   let waitingOn = null;
+  let lookAgainAt = 0;
   for (;;) {
     let blocked;
     try {
@@ -107,10 +130,15 @@ export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, poll
     if (!blocked) {
       const holder = readLock(file);
       if (!holder) continue;
-      if (holder.unreadable || isLive(holder, identify)) blocked = { holder };
+      let abandoned = null;
+      if (holder.unnamed && Date.now() >= lookAgainAt) {
+        abandoned = abandonedLock(file, { processes, bootedAt, now: Date.now() });
+        lookAgainAt = Date.now() + RECHECK_MS;
+      }
+      if (!abandoned && (holder.unreadable || isLive(holder, identify))) blocked = { holder };
       else {
         try {
-          const marker = dropDeadLock(file, holder);
+          const marker = dropDeadLock(file, abandoned ?? holder);
           if (!marker) continue;
           blocked = { holder, marker };
         } catch (err) {
