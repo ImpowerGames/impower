@@ -3,7 +3,7 @@ import { errorsOf, programCompiler, recordedScript, scriptFiles, storyRun, type 
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
-const HELPER = `${ROOT}helper.luau`;
+const HELPER = `${ROOT}helper.sdm`;
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -33,7 +33,7 @@ const compile = (
             uri,
             type: "script",
             name: uri.split("/").at(-1)!.split(".")[0]!,
-            ext: "luau",
+            ext: "sdm",
             text,
             version: 1,
             languageId: "luau",
@@ -46,7 +46,7 @@ const compile = (
 const beatsOf = (context: RecordingContext, main: string, picks: number[] = []) => {
   const program = compile(main);
   expect(errorsOf(program)).toEqual([]);
-  const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.luau": 'trail = trail .. "H"' }, context);
+  const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.sdm": 'trail = trail .. "H"' }, context);
   const run = quiet(() => storyRun(story, picks));
   expect(run.errors).toEqual([]);
   return run.beats.map((beat) => beat.text);
@@ -174,7 +174,7 @@ describe("a run line inside a block body of a scene", () => {
       ),
       {
         [HELPER]: 'trail = trail .. "H"',
-        [`${ROOT}lib/helper.luau`]: 'trail = trail .. "L"',
+        [`${ROOT}lib/helper.sdm`]: 'trail = trail .. "L"',
       },
     );
     const errors = errorsOf(program).filter(([, message]) => message.includes("lib/helper"));

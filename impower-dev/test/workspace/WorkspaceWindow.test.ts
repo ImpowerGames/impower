@@ -350,11 +350,11 @@ describe("WorkspaceWindow store transitions", () => {
     );
   });
 
-  it("getPaneType and getPanelType route a .luau file to the logic/scripts panel", () => {
-    expect(win.getPaneType("scripts/util.luau")).toBe("logic");
-    expect(win.getPanelType("scripts/util.luau")).toBe("scripts");
-    expect(win.getPaneType("main.luau")).toBe("logic");
-    expect(win.getPanelType("main.luau")).toBe("scripts");
+  it("getPaneType and getPanelType route a .sdm file to the logic/scripts panel", () => {
+    expect(win.getPaneType("scripts/util.sdm")).toBe("logic");
+    expect(win.getPanelType("scripts/util.sdm")).toBe("scripts");
+    expect(win.getPaneType("main.sdm")).toBe("logic");
+    expect(win.getPanelType("main.sdm")).toBe("scripts");
   });
 
   it("getPaneType and getPanelType keep .sd routing and give other files no pane", () => {
@@ -364,17 +364,17 @@ describe("WorkspaceWindow store transitions", () => {
     expect(win.getPanelType("scripts/intro.sd")).toBe("scripts");
     expect(win.getPaneType("assets/hero.png")).toBeNull();
     expect(win.getPanelType("assets/hero.png")).toBeNull();
-    expect(win.getPaneType("assets/luau")).toBeNull();
-    expect(win.getPanelType("assets/luau")).toBeNull();
+    expect(win.getPaneType("assets/sdm")).toBeNull();
+    expect(win.getPanelType("assets/sdm")).toBeNull();
   });
 
-  it("openFileEditor opens a .luau file in the logic/scripts editor", () => {
-    win.openFileEditor("scripts/util.luau");
+  it("openFileEditor opens a .sdm file in the logic/scripts editor", () => {
+    win.openFileEditor("scripts/util.sdm");
     const editor = workspace.current.panes.logic.panels.scripts!.activeEditor;
     expect(editor?.open).toBe(true);
-    expect(editor?.filename).toBe("scripts/util.luau");
-    expect(win.getActiveEditorForFile("scripts/util.luau")?.filename).toBe(
-      "scripts/util.luau",
+    expect(editor?.filename).toBe("scripts/util.sdm");
+    expect(win.getActiveEditorForFile("scripts/util.sdm")?.filename).toBe(
+      "scripts/util.sdm",
     );
   });
 
@@ -1058,7 +1058,7 @@ describe("WorkspaceWindow store transitions", () => {
             ".vscode/settings.json",
             "main.sd",
             "scripts/act1.sd",
-            "scripts/util.luau",
+            "scripts/util.sdm",
             "images/cover.png",
             "audio/theme.mp3",
             ".layout",
@@ -2818,7 +2818,7 @@ describe("the story's front matter", () => {
 
   it("opens a file of a script ending added under File types in the script editor", () => {
     expect(win.getPaneType("scripts/chapter.story")).toBeNull();
-    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,luau,story}");
+    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,sdm,story}");
     try {
       expect(win.getPaneType("scripts/chapter.story")).toBe("logic");
       expect(win.getPanelType("scripts/chapter.story")).toBe("scripts");

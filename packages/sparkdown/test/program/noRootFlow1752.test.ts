@@ -11,7 +11,7 @@ function compile(uri: string, text: string, others: Record<string, string> = {})
       uri: fileUri,
       type: "script",
       name: fileUri.slice(fileUri.lastIndexOf("/") + 1).replace(/\.[^.]+$/, ""),
-      ext: fileUri.endsWith(".luau") ? "luau" : "sd",
+      ext: fileUri.endsWith(".sdm") ? "sdm" : "sd",
       text: fileText,
       version: 1,
       languageId: "sparkdown",
@@ -58,7 +58,7 @@ describe("a program has no root flow (I-1752)", () => {
   });
 });
 
-describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
+describe("a program compiled from a .sdm file runs nothing (I-1752)", () => {
   it.each([
     ["statements", "count = (count or 0) + 1\ntotal = 40 + 2\n"],
     ["an if block", "count = 1\nif true then\n  count = 3\nend\n"],
@@ -67,7 +67,7 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
     ["a return inside a block", "count = 1\nif true then\n  return 42\nend\ncount = 2\n"],
     ["a return at its end", "count = 1\nreturn count\n"],
   ])("with %s", (_, text) => {
-    const { program, errors } = compile("inmemory:///main.luau", text);
+    const { program, errors } = compile("inmemory:///main.sdm", text);
     expect(errors).toEqual([]);
     expect(program.chunks).toBeDefined();
     const story = testStory(program.chunks);
@@ -76,18 +76,18 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
   });
 
   it("reports an unfinished block by its syntax error alone", () => {
-    const { errors } = compile("inmemory:///main.luau", "while true do\n  x()\n");
+    const { errors } = compile("inmemory:///main.sdm", "while true do\n  x()\n");
     expect(errors.some((e: string) => e.includes("Expected 'end'"))).toBe(true);
     expect(errors.filter((e: string) => e.includes("compile stopped"))).toEqual([]);
   });
 
   it("runs nothing another script declares, start and a top-level run included", () => {
     const { program, errors } = compile(
-      "inmemory:///entry.luau",
+      "inmemory:///entry.sdm",
       "local n = 99\ncount = n\nif true then\n  count = 100\nend\n",
       {
         "inmemory:///main.sd": 'run "helper"\n\nstore m = 2\n\nscene start\n  Value {m}.\n  done\nend\n',
-        "inmemory:///helper.luau": "helped = 7\nif true then\n  helped = helped + 1\nend\n",
+        "inmemory:///helper.sdm": "helped = 7\nif true then\n  helped = helped + 1\nend\n",
       },
     );
     expect(errors).toEqual([]);
@@ -100,7 +100,7 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
     expect(story.canContinue).toBe(false);
   });
 
-  describe("when one compiler compiles a .luau entry and a .sd entry in turn", () => {
+  describe("when one compiler compiles a .sdm entry and a .sd entry in turn", () => {
     const SHARED = "store m = 2\n\nscene start\n  Value {m}.\n  done\nend\n";
     const compilerOf = (scripts: Record<string, string>) => {
       const compiler = testCompiler();
@@ -109,7 +109,7 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
           uri: fileUri,
           type: "script",
           name: fileUri.slice(fileUri.lastIndexOf("/") + 1).replace(/\.[^.]+$/, ""),
-          ext: fileUri.endsWith(".luau") ? "luau" : "sd",
+          ext: fileUri.endsWith(".sdm") ? "sdm" : "sd",
           text: fileText,
           version: 1,
           languageId: "sparkdown",
@@ -125,14 +125,14 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
       };
     };
     const scripts = {
-      "inmemory:///entry.luau": "",
+      "inmemory:///entry.sdm": "",
       "inmemory:///entry.sd": "",
       "inmemory:///shared.sd": SHARED,
     };
 
-    it("carries no declarations from the .luau entry's story to the .sd entry's", () => {
+    it("carries no declarations from the .sdm entry's story to the .sd entry's", () => {
       const compileEntry = compilerOf(scripts);
-      const luau = compileEntry("inmemory:///entry.luau").program;
+      const luau = compileEntry("inmemory:///entry.sdm").program;
       const sd = compileEntry("inmemory:///entry.sd").program;
       const before = testStory(luau.chunks);
       expect(before.declarationsFor(sd.chunks)).toBeNull();
@@ -140,10 +140,10 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
       expect(testStory(sd.chunks).Continue()?.trim()).toBe("Value 2.");
     });
 
-    it("carries no declarations from the .sd entry's story to the .luau entry's", () => {
+    it("carries no declarations from the .sd entry's story to the .sdm entry's", () => {
       const compileEntry = compilerOf(scripts);
       const sd = compileEntry("inmemory:///entry.sd").program;
-      const luau = compileEntry("inmemory:///entry.luau").program;
+      const luau = compileEntry("inmemory:///entry.sdm").program;
       const before = testStory(sd.chunks);
       expect(before.declarationsFor(luau.chunks)).toBeNull();
       expect(luau.changes?.chunks?.initializers).toBe(true);
@@ -153,20 +153,20 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
       const compileEntry = compilerOf({
         ...scripts,
         "inmemory:///shared.sd": 'run "helper"\n\nscene start\n  Hello.\n  done\nend\n',
-        "inmemory:///helper.luau": "missing()\n",
+        "inmemory:///helper.sdm": "missing()\n",
       });
-      expect(compileEntry("inmemory:///entry.luau").errors).toEqual([]);
+      expect(compileEntry("inmemory:///entry.sdm").errors).toEqual([]);
       const errors = compileEntry("inmemory:///entry.sd").errors;
       expect(errors.some((e: string) => e.includes("missing"))).toBe(true);
     });
   });
 
-  it("still runs a .luau file a run line loads", (context) => {
+  it("still runs a .sdm file a run line loads", (context) => {
     const main = 'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n';
     const helper = "count = 7\nif true then\n  count = count + 1\nend\n";
-    const { errors } = compile("inmemory:///main.sd", main, { "inmemory:///helper.luau": helper });
+    const { errors } = compile("inmemory:///main.sd", main, { "inmemory:///helper.sdm": helper });
     expect(errors).toEqual([]);
-    const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.luau": helper }, context);
+    const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.sdm": helper }, context);
     expect(story.Continue()?.trim()).toBe("Value 8.");
   });
 });

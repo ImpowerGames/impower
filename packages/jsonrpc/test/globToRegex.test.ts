@@ -5,7 +5,7 @@ const matches = (glob: string, uri: string) => globToRegex(glob).test(uri);
 
 describe("globToRegex", () => {
   it("does not match a file whose extension merely starts with a listed one", () => {
-    expect(matches("*.{sd,luau}", "file:///p/notes.sdx")).toBe(false);
+    expect(matches("*.{sd,sdm}", "file:///p/notes.sdx")).toBe(false);
     expect(matches("*.{sd}", "file:///p/notes.sdx")).toBe(false);
   });
 
@@ -18,7 +18,7 @@ describe("globToRegex", () => {
   });
 
   it("spans the directory part with the leading star", () => {
-    expect(matches("*.{sd,luau}", "file:///p/scripts/deep/util.luau")).toBe(
+    expect(matches("*.{sd,sdm}", "file:///p/scripts/deep/util.sdm")).toBe(
       true,
     );
   });
@@ -63,7 +63,7 @@ describe("globToRegex", () => {
   });
 
   const realPatterns: [string, string, string[], string][] = [
-    ["script", "*.{sd,luau}", ["sd", "luau"], "sdx"],
+    ["script", "*.{sd,sdm}", ["sd", "sdm"], "sdx"],
     [
       "image",
       "*.{png,apng,jpeg,jpg,gif,bmp,svg,webp}",
