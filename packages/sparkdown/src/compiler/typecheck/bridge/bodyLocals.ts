@@ -4,6 +4,7 @@ import { topLevelNodes } from "../../syntax/cstTraversal";
 import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { changedSpan } from "../../syntax/treeEdits";
+import { GLOBAL_PLACE, placeOfDepth, placeOfDepths } from "../../../program/localPlaces";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -21,13 +22,15 @@ interface Range {
   to: number;
 }
 
-type Place = "flow" | "block";
+interface Block {
+  readonly outer: Block | null;
+}
 
 interface Declaration {
   name: string;
   at: number;
   parameter: boolean;
-  place: Place;
+  block: Block | null;
   visibleFrom: number;
   to: number;
   throughCondition: boolean;
@@ -37,7 +40,7 @@ interface Declaration {
 }
 
 interface Reach {
-  place: Place;
+  block: Block | null;
   to: number;
   throughCondition: boolean;
   hidden: readonly Range[];
@@ -49,7 +52,7 @@ interface Reach {
 const EVERYWHERE = Number.POSITIVE_INFINITY;
 
 const FLOW_REACH: Reach = {
-  place: "flow",
+  block: null,
   to: EVERYWHERE,
   throughCondition: false,
   hidden: [],
@@ -80,8 +83,14 @@ interface PlacedLoop extends Range {
   slot: number;
 }
 
+interface DeclaredPlace {
+  readonly depth: number;
+  readonly hides: number;
+}
+
 interface LocalsIndex {
   declarations: Map<string, PlacedDeclaration[]>;
+  places: Map<string, readonly DeclaredPlace[]>;
   flows: Flow[];
   labels: PlacedLabel[];
   loops: PlacedLoop[];
@@ -188,17 +197,123 @@ export class BodyLocals {
     return list?.some((declared) => this.positionOf(declared) === at) ? LOCAL_BY_NAME : "";
   }
 
-  flowLocals(flowFrom: number): string[] {
+  place(name: string, at: number): string {
+    const list = this.index.declarations.get(name);
+    if (!list) return "";
+    const around = this.flowsAround(at);
+    const scene = [...around].at(-1);
+    if (scene === undefined) return "";
+    const next = this.firstAfter(list, at);
+    const i = this.shadowedBefore(list, next, at, around, scene);
+    if (i >= 0) return placeOfDepths(this.depthsFrom(this.placesOf(name, list), i));
+    const isOfScene = (declared: PlacedDeclaration | undefined) => !!declared && this.sceneOf(declared.flow) === scene;
+    return isOfScene(list[next - 1]) || isOfScene(list[next]) ? GLOBAL_PLACE : "";
+  }
+
+  declaredPlace(name: string, at: number): string {
+    const list = this.index.declarations.get(name);
+    if (!list) return "";
+    for (let i = this.firstAfter(list, at) - 1; i >= 0 && this.endOf(list[i]!.slot) >= at; i--) {
+      if (this.positionOf(list[i]!) === at) return placeOfDepth(this.placesOf(name, list)[i]!.depth);
+    }
+    return "";
+  }
+
+  flowLocals(flowFrom: number, before = EVERYWHERE): string[] {
     const flow = this.index.flows.findIndex(({ slot }) => this.startOf(slot) === flowFrom);
     if (flow < 0) return [];
     const names: string[] = [];
     for (const [name, list] of this.index.declarations) {
       const declares = list.some(
-        (declared) => declared.flow === flow && declared.declaration.place === "flow" && !declared.declaration.parameter,
+        (declared) =>
+          declared.flow === flow &&
+          declared.declaration.block === null &&
+          !declared.declaration.parameter &&
+          this.positionOf(declared) < before,
       );
       if (declares) names.push(name);
     }
     return names;
+  }
+
+  protected depthsFrom(places: readonly DeclaredPlace[], from: number): number[] {
+    const depths = new Set<number>();
+    for (let i = from; i >= 0; i = places[i]!.hides) depths.add(places[i]!.depth);
+    return [...depths].sort((a, b) => b - a);
+  }
+
+  protected placesOf(name: string, list: readonly PlacedDeclaration[]): readonly DeclaredPlace[] {
+    const known = this.index.places.get(name);
+    if (known) return known;
+    const depths = this.depthsOf(list);
+    const places = list.map((_, i) => ({ depth: depths[i]!, hides: this.hiddenBy(list, i) }));
+    this.index.places.set(name, places);
+    return places;
+  }
+
+  protected depthsOf(list: readonly PlacedDeclaration[]): number[] {
+    const depths = list.map(() => 0);
+    const withParameter = new Set(list.filter(({ declaration }) => declaration.parameter).map(({ flow }) => this.sceneOf(flow)));
+    const numbered = list
+      .map(({ flow, declaration: { block } }, i) => ({ i, flow, above: this.flowsAbove(flow), blocks: blocksAround(block) }))
+      .filter(({ i, flow }) => flow >= 0 && !list[i]!.declaration.parameter)
+      .sort((a, b) => a.above.length - b.above.length || a.blocks.length - b.blocks.length || a.i - b.i);
+    const deepest = new Map<number, number>();
+    const deepestIn = new Map<number | Block, number>();
+    for (const { i, flow, above, blocks } of numbered) {
+      const reserved = withParameter.has(this.sceneOf(flow)) ? 0 : -1;
+      const around = [flow, ...blocks].map((scope) => deepestIn.get(scope) ?? -1);
+      const depth = Math.max(reserved, ...above.map((outer) => deepest.get(outer) ?? -1), ...around) + 1;
+      depths[i] = depth;
+      deepestIn.set(blocks[0] ?? flow, depth);
+      deepest.set(flow, Math.max(depth, deepest.get(flow) ?? -1));
+    }
+    return depths;
+  }
+
+  protected hiddenBy(list: readonly PlacedDeclaration[], i: number): number {
+    const scene = this.sceneOf(list[i]!.flow);
+    if (scene < 0) return -1;
+    const at = this.positionOf(list[i]!);
+    return this.shadowedBefore(list, i, at, this.flowsAround(at), scene);
+  }
+
+  protected flowsAbove(flow: number): number[] {
+    const above: number[] = [];
+    for (let at = this.index.flows[flow]?.parent ?? -1; at >= 0; at = this.index.flows[at]!.parent) above.push(at);
+    return above;
+  }
+
+  protected shadowedBefore(
+    list: readonly PlacedDeclaration[],
+    end: number,
+    at: number,
+    around: Set<number>,
+    scene: number,
+  ): number {
+    const { slot } = this.index.flows[scene]!;
+    for (let i = end - 1; i >= 0 && list[i]!.slot >= slot; i--) {
+      if (this.visibleAt(list[i]!, at, around)) return i;
+    }
+    return -1;
+  }
+
+  protected firstAfter(list: readonly PlacedDeclaration[], at: number): number {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.startOf(list[mid]!.slot) <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  protected sceneOf(flow: number): number {
+    const { flows } = this.index;
+    let scene = flow;
+    while (scene >= 0 && flows[scene]!.parent >= 0) scene = flows[scene]!.parent;
+    return scene;
   }
 
   protected boundOnEveryPath(declared: PlacedDeclaration, at: number, around: Set<number>): boolean {
@@ -282,7 +397,7 @@ function sameParts(before: readonly PlacedPart[], after: readonly PlacedPart[]):
 }
 
 function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
-  const index: LocalsIndex = { declarations: new Map(), flows: [], labels: [], loops: [] };
+  const index: LocalsIndex = { declarations: new Map(), places: new Map(), flows: [], labels: [], loops: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
     if (part.kind === "flow" || part.kind === "end") {
@@ -360,10 +475,16 @@ function declarationsOf(part: Part): readonly Declaration[] {
   return declarations;
 }
 
+function blocksAround(block: Block | null): Block[] {
+  const blocks: Block[] = [];
+  for (let at = block; at; at = at.outer) blocks.push(at);
+  return blocks;
+}
+
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo, boundTo }: Reach,
+  { block, to, throughCondition, hidden, certainTo, boundTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -371,7 +492,7 @@ function declare(
     name: local.name,
     at: origin + local.at,
     parameter,
-    place,
+    block,
     visibleFrom: origin + local.visibleFrom,
     to,
     throughCondition,
@@ -405,7 +526,7 @@ function collect(
       case "block": {
         const to = (entry.awaitsCondition ? conditionTo : undefined) ?? origin + entry.to;
         const throughCondition = entry.awaitsCondition && beforeNextSlot;
-        collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
+        collect(entry.entries, origin, { ...FLOW_REACH, block: { outer: reach.block }, to, throughCondition }, found, false);
         return;
       }
       case "choose":

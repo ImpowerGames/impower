@@ -394,6 +394,7 @@ describe("LogicScriptEditor load handover", { timeout: 60_000 }, () => {
       highlightLines: [line + 20],
       startingValueLines: [line + 30],
       routePins: [{ line, offer: 0 }],
+      playedChoices: [{ line: line + 40, offer: 1 }],
     });
     window.addEventListener("jsonrpc", hear);
     try {
