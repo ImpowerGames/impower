@@ -553,6 +553,24 @@ describe("PLAY and the played choices", () => {
     });
   }, 120_000);
 
+  it("a run played again takes its choices even where the host sent a list while it was stopping", async () => {
+    await withPlayer({ pins: [], played: [] }, async (h, host) => {
+      await playTo(h, ASKED, ["Lie."]);
+      h.controller._options.startFrom = { file: MAIN_URI, line: TRUST };
+      const restarted = h.controller.restartGame();
+      host.lists.pins = [LEAVE];
+      void h.controller.handleSetRoutePins(
+        SetRoutePinsMessage.type.request({ pins: [LEAVE], played: [] }),
+      );
+      expect(await restarted).toBe(true);
+      await settle(40);
+      expect(byLine(host.lists.played!)).toEqual([KNOCK, LIE]);
+      const { game } = h.workerState.gameState;
+      expect(byLine([...game.playedChoices])).toEqual([KNOCK, LIE]);
+      expect(globalIfDeclared(h.playing().vm, "trust")).toBe(-1);
+    });
+  }, 120_000);
+
   it("a run replaced by another is recorded as the next one starts", async () => {
     await withPlayer({ pins: [], played: [] }, async (h, host) => {
       await playTo(h, ASKED, ["Lie."]);

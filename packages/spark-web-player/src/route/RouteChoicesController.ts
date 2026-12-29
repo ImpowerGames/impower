@@ -73,16 +73,7 @@ export class RouteChoicesController {
     if (sameRouteChoices(told, next)) {
       return;
     }
-    this._told = next;
-    try {
-      if (!(await this._host.askWorker(SetRoutePinsMessage.type, next))) {
-        return;
-      }
-    } catch (e) {
-      reportUnlessRestarted(e);
-      return;
-    }
-    if (!steersAlike(told, next)) {
+    if ((await this.tell(next)) && !steersAlike(told, next)) {
       await this._host.previewAgain();
     }
   }
@@ -100,8 +91,10 @@ export class RouteChoicesController {
     }
     if (record && "change" in record && this._saved.played) {
       const change = { played: record.change };
-      this._told = changedChoices(this._told, change);
-      await this.save({ change, fromRun: true });
+      await Promise.all([
+        this.tell(changedChoices(this._told, change)),
+        this.save({ change, fromRun: true }),
+      ]);
       return;
     }
     const lost = record && "lost" in record && followsPlayed(this._saved);
@@ -125,6 +118,20 @@ export class RouteChoicesController {
       await this.change(change);
     }
   };
+
+  protected async tell(choices: SetRoutePinsParams): Promise<boolean> {
+    this._told = choices;
+    try {
+      const answer = await this._host.askWorker(
+        SetRoutePinsMessage.type,
+        choices,
+      );
+      return answer !== undefined;
+    } catch (e) {
+      reportUnlessRestarted(e);
+      return false;
+    }
+  }
 
   protected async save(pending: PendingChange): Promise<void> {
     const { change, fromRun } = pending;
