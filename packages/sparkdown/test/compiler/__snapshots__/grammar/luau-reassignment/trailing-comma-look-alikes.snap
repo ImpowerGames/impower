@@ -499,6 +499,7 @@ sparkdown [0..249]
  │   │   │   │   │   │       └─ LuauCommaSeparator_c3 212
  │   │   │   │   │   │           └─ OptionalWhitespace 212
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 212
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 212
  │   │   │   │   ├─ Newline [212..213]: "\n"
  │   │   │   │   ├─ ImplicitAction [213..238]
  │   │   │   │   │   ├─ ImplicitAction_begin [213..217]

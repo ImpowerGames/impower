@@ -4,6 +4,7 @@ export type PreviewPlayMode = "visualNovel" | "interactiveFiction";
 
 export interface PreviewSettingValues {
   followsCursor: boolean;
+  followsPlayed: boolean;
   autoPlayBeats: boolean;
   playAudio: boolean;
   playInspectorAudio: boolean;
