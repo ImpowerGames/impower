@@ -22,7 +22,7 @@ import {
   type KnownProperty,
   type PropertyOwner,
 } from "../tables/definitionProperties";
-import { declaredAt, heldKinds, isDescribed, type KeyedField, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
+import { declaredAt, heldKinds, isDescribed, type KeyedField, type Level, levelsInField, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
 import { fallsOnWhole, hasOwnValue, inheritedFrom } from "../tables/ownValues";
 
 interface CheckedDefinition {
@@ -99,7 +99,7 @@ function checkLevel(
   for (const field of fields) {
     if (field.kind === "item") {
       const key = field.number === undefined ? LIST_ITEM : `[${field.number}]`;
-      checkValue(definition, field.value, levels, ITEM, tablesAround(field.value, tables, key));
+      checkValue(definition, field, levels, tablesAround(field.value, tables, key));
     } else if (!ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, levels, tables, hasItems);
     }
@@ -120,21 +120,19 @@ function checkField(
   tables: readonly string[],
   isBesideItems: boolean,
 ): void {
-  const isKnown = levels.some((level) => namesKey(level, field));
   if (field.declared) {
     const property = levels.flatMap((level) => declaredBefore(level, field.key) ?? [])[0];
     if (!property) return;
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
-  } else if (!isKnown) {
-    if (!levels.some(takesAnyKey) && !isReportedElsewhere(definition, levels[0]!.path, field.key)) {
+  } else if (!levels.some((level) => namesKey(level, field) || takesAnyKey(level))) {
+    if (!isReportedElsewhere(definition, levels[0]!.path, field.key)) {
       definition.outcomes.push(unknownProperty(definition, field, levels, tables));
     }
-    if (!levels.some(takesAnyKey)) return;
+    return;
   }
   if (field.kind === "field") {
     if (definition.overrides || !isBesideItems) checkNil(definition, field, levels);
-    if (!isKnown) return;
-    checkValue(definition, field.value, levels, field.key, tablesAround(field.value, tables, luauKeyText(field.key)));
+    checkValue(definition, field, levels, tablesAround(field.value, tables, luauKeyText(field.key)));
   }
 }
 
@@ -162,14 +160,13 @@ function nilReport(overrides: boolean, owner: string, property: string, source: 
 
 function checkValue(
   definition: CheckedDefinition,
-  value: ConfigValue,
+  field: Extract<ConfigField, { kind: "field" | "item" }>,
   around: readonly Level[],
-  segment: string,
   tables: readonly string[],
 ): void {
-  if (value.kind !== "table") return;
-  const levels = levelsInside(definition.read, around, segment);
-  const listed = listedIn(levels, value);
+  if (field.value.kind !== "table") return;
+  const levels = levelsInField(definition.read, around, field);
+  const listed = listedIn(levels, field.value);
   if (listed.kind === "table") checkLevel(definition, listed.fields, levels, tables);
 }
 
