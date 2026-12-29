@@ -1767,7 +1767,7 @@ async function cleanLeftoversOf(entry, ctx, deps, record, { writer = null, ticke
   const jobs = ticketFolders(ctx, deps);
   const named = Number(TICKET_BRANCH.exec(branch ?? "")?.[1]);
   const tickets = new Set([named, ticket, ...jobs.folders.filter((folder) => folder.artifacts.some((dir) => isWriterOf(dir, abs, deps))).map((folder) => folder.issue)].filter(Number.isSafeInteger));
-  const artifacts = await cleanWriterArtifacts(ctx, deps, true, record, { dirs: writer ?? (() => false), tickets });
+  const artifacts = await cleanWriterArtifacts(ctx, deps, true, record, { dirs: writer, tickets });
   collect(artifacts, (r) => samePath(r.path, jobs.root) ? "its ticket folder, if it has one" : (isInside(r.path, jobs.root) ? `its ticket folder ${path.relative(jobs.root, r.path).split(path.sep)[0]}` : r.path));
   const summary = stays.length ? `${rel} is removed; still there, for the reasons above: ${[...new Set(stays)].join(", ")}.` : `${rel} is removed; no branch, driver directory, review job directory or ticket folder of it stays.`;
   log("");
@@ -1812,8 +1812,15 @@ export function checkoutSpellings(p) {
 const nestingIn = (dir, ctx, deps, fresh) => nestingOf(dir, (fresh ? null : ctx.nestingInventory) ?? worktreeInventory(ctx, deps), deps);
 
 function isLinkReason(dir, deps) {
-  try { return deps.isLink(dir) ? "it is a link, so what is in it lies somewhere else; left for a person" : null; }
-  catch (err) { return `whether it is a link could not be read (${errorText(err)})`; }
+  try { return deps.isLink(dir) ? `${dir} is a link, so what is in it lies somewhere else; left for a person` : null; }
+  catch (err) { return `whether ${dir} is a link could not be read (${errorText(err)})`; }
+}
+
+function scratchLinkReason(scratch, deps) {
+  const claude = path.join(deps.tmpdir?.() ?? scratch, "claude");
+  const chain = [scratch];
+  for (let at = path.dirname(scratch); isInside(at, claude); at = path.dirname(at)) chain.push(at);
+  return chain.map((at) => isLinkReason(at, deps)).find(Boolean) ?? null;
 }
 
 function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps, fresh)) {
@@ -2402,7 +2409,7 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const dir = path.join(root, name);
-    const verdict = verdicts[i];
+    const verdict = unless(verdicts[i], () => isLinkReason(root, deps));
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (apply) {
@@ -2411,7 +2418,7 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
         record({ decision: "removing", path: dir, why });
         try {
           const unlinked = removeJobDir(dir, () => {
-            const protection = jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
+            const protection = isLinkReason(root, deps) ?? jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
             if (protection) throw new Refusal(protection);
           });
           decision = "removed";
@@ -2509,7 +2516,7 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
   let bytes = 0;
   for (const name of names) {
     const dir = path.join(root, name);
-    const verdict = classifyFilerJob(dir, deps, jobCtx);
+    const verdict = unless(classifyFilerJob(dir, deps, jobCtx), () => isLinkReason(root, deps));
     const size = await deps.scan(dir).then((s) => s.bytes, () => null);
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
@@ -2524,7 +2531,7 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
         try {
           removeJobDir(dir, () => {
             const freshInv = worktreeInventory(ctx, deps);
-            const again = classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv });
+            const again = unless(classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv }), () => isLinkReason(root, deps));
             if (!again.remove) throw new Refusal(again.reason);
           });
           decision = "removed";
@@ -3598,8 +3605,8 @@ export function ticketFolders(ctx, deps) {
   if (!deps.readEntries) return found;
   let entries;
   try {
-    entries = deps.readEntries(root);
     if (deps.isLink(root)) return { ...found, unread: "it is a link" };
+    entries = deps.readEntries(root);
   } catch (err) {
     return err?.code === "ENOENT" ? found : { ...found, unread: errorText(err) };
   }
@@ -3639,7 +3646,8 @@ function scratchesToJudge(ctx, deps, folders, chosen, only) {
     if (!recorded.has(key)) recorded.set(key, { key, scratch, chosen: false });
     if (chosen.includes(folder)) recorded.get(key).chosen = true;
   }
-  const found = sessionScratches(ctx, deps).map((session) => {
+  const sessions = only && !only.dirs ? [] : sessionScratches(ctx, deps);
+  const found = sessions.map((session) => {
     const key = scratchKey(session.scratch, deps);
     const named = recorded.get(key);
     recorded.delete(key);
@@ -3652,7 +3660,7 @@ function scratchesToJudge(ctx, deps, folders, chosen, only) {
   const items = [];
   for (const session of found) {
     const all = sessionArtifactDirs(session.scratch, deps);
-    const dirs = only ? all.filter((dir) => only.dirs(dir, readOwner(dir, deps))) : all;
+    const dirs = only ? all.filter((dir) => only.dirs?.(dir, readOwner(dir, deps))) : all;
     const files = session.whole ? deps.listFiles?.(session.scratch) ?? [] : [];
     const others = session.whole ? unrecognisedDirs(session.scratch, deps) : [];
     if (dirs.length || files.length || others.length) items.push({ ...session, dirs, files, others });
@@ -3681,6 +3689,7 @@ function scratchWaits(key, jobs, ctx, deps, gone) {
 function recordStays(record, deps, going) {
   if (record.unread) return `its scratch record ${path.basename(record.file)} could not be read (${record.unread}); left for a person`;
   let left;
+  try { if (deps.isLink(record.scratch)) return `its scratch record ${path.basename(record.file)} names ${record.scratch}, which is a link; left for a person`; } catch {}
   try { left = deps.readEntries(record.scratch).filter((e) => !going.has(norm(path.join(record.key, e.name)))); }
   catch (err) {
     if (err?.code === "ENOENT") return null;
@@ -3776,11 +3785,14 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
     const foreign = foreignOf();
     const label = (dir) => path.relative(item.root, dir) || path.basename(dir);
+    const linked = () => scratchLinkReason(item.scratch, deps);
+    const lasting = !inLayout || Boolean(linked());
+    const judgeDir = (dir, from, scan, fresh, judged) => unless(judge(dir, item.layout, from, scan, fresh, judged), linked);
     for (const dir of item.dirs) {
       const scan = await scanOf(dir);
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
       const judged = new Map();
-      const went = await sessions.settle(dir, label(dir), inLayout ? judge(dir, item.layout, foreign, scan, false) : outside, scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, true, judged))), { lasting: !inLayout });
+      const went = await sessions.settle(dir, label(dir), inLayout ? judgeDir(dir, foreign, scan, false) : outside, scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judgeDir(dir, foreignOf(), scan, true, judged))), { lasting });
       if (went) goes(item, dir);
       verdicts.push({ writer, remove: went });
     }
@@ -3791,7 +3803,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     if (item.files.length) {
       const unjudged = sessionArtifactDirs(item.scratch, deps).filter((dir) => !item.dirs.includes(dir)).map(() => ({ writer: false, remove: false }));
       const waits = scratchWaits(item.key, jobs, ctx, deps, gone);
-      const judgeFiles = (found, now, fresh, waiting, layout = item.layout) => unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => isLinkReason(item.scratch, deps) ?? itselfReason(item.scratch, now, deps, fresh));
+      const judgeFiles = (found, now, fresh, waiting, layout = item.layout) => unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => linked() ?? itselfReason(item.scratch, now, deps, fresh));
       const verdict = inLayout ? judgeFiles([...verdicts, ...unjudged], ctx, false, waits) : outside;
       let size = 0;
       for (const name of item.files) { try { size += deps.lstat(path.join(item.scratch, name)).size ?? 0; } catch {} }
@@ -3806,7 +3818,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
         if (!again.remove) throw new Refusal(again.reason);
         if (now.length) throw new Refusal("a directory is still in it at removal time, so its session's work is not finished");
         for (const name of item.files) deps.removeFile(path.join(item.scratch, name));
-      }, { files: item.files, lasting: !inLayout || othersKeepIt });
+      }, { files: item.files, lasting: lasting || othersKeepIt });
       if (went) for (const name of item.files) goes(item, path.join(item.scratch, name));
     }
   }

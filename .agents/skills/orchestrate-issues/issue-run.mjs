@@ -2374,10 +2374,14 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
   const parents = artifactParentsOf(record, [number]);
   const listing = processes();
   const removed = [], kept = [];
+  const root = writerJobRootOf(mainCheckout(record.checkout));
   for (const parent of parents) {
     let entries;
-    try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
-    catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
+    try {
+      const link = [samePath(path.dirname(parent), root) ? root : parent, parent].find((at) => fs.lstatSync(at).isSymbolicLink());
+      if (link) { kept.push({ dir: link, reason: "it is a link, so what is in it lies somewhere else" }); continue; }
+      entries = fs.readdirSync(parent, { withFileTypes: true });
+    } catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
     for (const entry of entries) {
       if (!isArtifactDir(entry)) continue;
       const kind = ARTIFACT_DIR.exec(entry.name);

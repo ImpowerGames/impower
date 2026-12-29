@@ -108,6 +108,17 @@ try {
     fs.rmSync(folder, { recursive: true });
   }
 
+  for (const at of [folder, path.dirname(folder)]) {
+    const target = path.join(outside, `behind-${path.basename(at)}`), behind = path.join(target, path.relative(at, folder), "launch-101-L4");
+    fs.mkdirSync(behind, { recursive: true });
+    if (at === folder) fs.mkdirSync(path.dirname(folder), { recursive: true });
+    else fs.rmdirSync(at);
+    fs.symlinkSync(target, at, "junction");
+    const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }));
+    assert.deepEqual([removed, kept.map((k) => k.dir), fs.existsSync(behind)], [[], [at], true], `a linked ${path.basename(at)} loses what lies behind it`);
+    fs.unlinkSync(at);
+  }
+
   {
     const stuck = artifactDir("writer-101-c", 300, 101);
     const record = recordOf({ 101: slot({ history: [released(), released({ artifactParent: parent + path.sep })], results: [{ time: later, report: {} }] }) });

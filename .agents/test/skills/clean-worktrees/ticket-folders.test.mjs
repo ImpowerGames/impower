@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanTicketLeftovers, cleanWriterArtifacts, liveDeps, main } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
+import { cleanTicketLeftovers, cleanWriterArtifacts, liveDeps, main, sessionScratchRoot } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
 import { leftInScratch } from "../../../skills/orchestrate-issues/integration.mjs";
 
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "ticket-folders-")));
@@ -56,7 +56,8 @@ function fixture(name) {
     const issue = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
     if (!issue) return { status: 0, out: "", err: "" };
     const closedAt = args.join(" ").includes("closed_at") ? ` ${new Date(Date.now() - 48 * 3_600_000).toISOString()}` : "";
-    return { status: 0, out: f.closed.has(issue) ? `closed${closedAt}` : "open", err: "" };
+    const kind = args.join(" ").includes(".pull_request") ? " PR" : "";
+    return { status: 0, out: f.closed.has(issue) ? `closed${closedAt}${kind}` : `open${kind}`, err: "" };
   };
   f.deps = (lines, over = {}) => ({
     ...liveDeps, tmpdir: () => f.temp, reviewerSlotRoot: () => path.join(at, "slots"), driverHome: () => path.join(at, "driver"), processes: () => ({ ok: true, list: f.processes }), cwd: () => f.repo, log: (...a) => lines.push(...a.join(" ").split("\n")),
@@ -290,7 +291,7 @@ try {
     assert.ok(stays.length === 2 && stays.every((l) => left.lasting.includes(l)), `what waits for another ticket or a person is work left:\n${lines.join("\n")}`);
   });
 
-  await check("a link where a job folder or a scratch directory belongs loses nothing behind it, and a removal by name says so", async (f) => {
+  await check("a link where a job folder belongs loses nothing behind it, and a removal by name says so", async (f) => {
     const old = new Date(Date.now() - 48 * 3_600_000), victims = [];
     for (const kind of ["writer", "review", "filer"]) {
       const target = path.join(f.at, `elsewhere-${kind}`), victim = write(path.join(target, "keep-me.txt"));
@@ -300,27 +301,76 @@ try {
     }
     const inside = path.join(f.folder(35), "writer-35-a");
     f.dir(35, "writer-35-a", f.repo);
-    const target = path.join(f.at, "elsewhere-scratch"), session = path.join(f.temp, "claude", "s", "000000000035");
-    victims.push(write(path.join(target, "keep-me.txt")));
-    write(path.join(target, "writer-36-a", "owner.json"), JSON.stringify({ issue: 36, worktree: f.repo }));
-    fs.mkdirSync(session, { recursive: true });
-    fs.symlinkSync(target, path.join(session, "scratchpad"), LINK);
-    for (const issue of [35, 36]) f.closed.add(issue);
+    victims.push(write(path.join(f.at, "elsewhere-review", "pr-7", "round-1", "review.txt")));
+    victims.push(write(path.join(f.at, "elsewhere-filer", "filer-7-a", "owner.json"), JSON.stringify({ state: "removed" })));
+    for (const number of [7, 35]) f.closed.add(number);
     const r = await f.apply();
-    assert.equal(r.lines.filter((l) => /^kept\s+keep-me\.txt\s.*job folder cannot be cleaned: it is a link/.test(l)).length, 3, r.out);
+    for (const name of ["pr-7", "filer-7-a"]) assert.match(r.lines.find((l) => l.split(/\s+/)[1] === name) ?? r.out, /^kept .*-jobs is a link, so what is in it lies somewhere else/);
+    assert.equal(r.lines.filter((l) => /^kept\s+keep-me\.txt\s.*job folder cannot be cleaned: .*-jobs is a link/.test(l)).length, 3, r.out);
     const refused = (result) => assert.equal(result.lines.filter((l) => l.startsWith("kept") && l.includes("impower.writer-jobs ") && l.endsWith("the ticket folders could not be read (it is a link)")).length, 1, result.out);
     refused(r);
     assert.deepEqual(victims.filter((v) => !fs.existsSync(v)), [], r.out);
     const tree = f.tree("feat/35-linked");
     const named = await f.run(["--apply", "--root", f.repo, "--remove", tree]);
     refused(named);
-    assert.match(named.lines.at(-1), /still there, for the reasons above: its ticket folder, if it has one\.$/);
+    assert.match(named.lines.at(-1), /still there, for the reasons above: .*its ticket folder, if it has one\.$/);
     assert.ok(fs.existsSync(inside));
-    fs.unlinkSync(f.jobs);
-    write(path.join(target, "writer-36-a", "owner.json"), JSON.stringify({ issue: 36, worktree: f.repo }));
-    const swept = await f.sweep(true);
-    assert.match(swept.rows.find((x) => x.files)?.why ?? swept.out, /it is a link, so what is in it lies somewhere else/);
-    assert.ok(victims.every((v) => fs.existsSync(v)));
+  });
+
+  await check("a link that leads nowhere at the ticket folders is not taken for their absence", async (f) => {
+    const target = path.join(f.at, "unmounted");
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, f.jobs, LINK);
+    fs.rmdirSync(target);
+    const notes = write(path.join(f.session("000000000050"), "active-notes.md"));
+    write(path.join(path.dirname(notes), "writer-50-old", "owner.json"), JSON.stringify({ issue: 50, worktree: path.join(`${f.repo}.worktrees`, "feat", "50-gone") }));
+    const dangling = await f.sweep(true);
+    assert.ok(fs.existsSync(notes), dangling.out);
+    assert.match(dangling.rows.find((x) => x.path === f.jobs)?.why ?? dangling.out, /^the ticket folders could not be read \(it is a link\)$/);
+  });
+
+  await check("a link at a scratch directory or above it loses nothing behind it", async (f) => {
+    const slug = path.basename(sessionScratchRoot(f.repo, f.temp)), claude = path.join(f.temp, "claude");
+    f.closed.add(36);
+    for (const [name, link, inner] of [
+      ["desktop scratchpad", path.join(claude, "s", "000000000036", "scratchpad"), "."],
+      ["CLI scratchpad", path.join(claude, slug, "session-36", "scratchpad"), "."],
+      ["CLI checkout folder", path.join(claude, slug), path.join("session-36", "scratchpad")],
+      ["claude folder", claude, path.join("s", "000000000036", "scratchpad")],
+    ]) {
+      const target = path.join(f.at, `elsewhere ${name}`), scratch = path.join(target, inner);
+      const behind = [write(path.join(scratch, "keep-me.txt")), write(path.join(scratch, "launch-36-a", "out.jsonl")), write(path.join(scratch, "writer-36-a", "owner.json"), JSON.stringify({ issue: 36, worktree: f.repo }))];
+      fs.rmSync(link, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(link), { recursive: true });
+      fs.symlinkSync(target, link, LINK);
+      const swept = await f.sweep(true);
+      assert.deepEqual([behind.filter((p) => !fs.existsSync(p)), swept.rows.length], [[], 3], `${name}:\n${swept.out}`);
+      assert.ok(swept.rows.every((x) => x.decision === "kept" && x.lasting && (x.files || x.why.includes(`${link} is a link, so what is in it lies somewhere else`))), `${name}:\n${swept.out}`);
+      fs.unlinkSync(link);
+    }
+    const scratch = path.join(claude, "s", "000000000037", "scratchpad"), target = path.join(f.at, "unmounted");
+    fs.mkdirSync(target);
+    fs.mkdirSync(path.dirname(scratch), { recursive: true });
+    fs.symlinkSync(target, scratch, LINK);
+    fs.rmdirSync(target);
+    const kept = f.records(36, scratch), swept = await f.sweep(true);
+    assert.ok(fs.existsSync(kept), `a record whose scratch directory is a link that leads nowhere goes:\n${swept.out}`);
+  });
+
+  await check("a removal by name reads no session scratch but what the ticket's folder records", async (f) => {
+    const mine = f.session("000000000043"), other = f.session("000000000044");
+    for (const [dir, issue] of [[mine, 43], [other, 44]]) {
+      write(path.join(dir, "brief.md"));
+      write(path.join(dir, `writer-${issue}-old`, "owner.json"), JSON.stringify({ issue, worktree: f.repo }));
+      f.closed.add(issue);
+    }
+    fs.rmSync(path.join(mine, "writer-43-old"), { recursive: true });
+    f.records(43, mine);
+    const read = new Set(), seen = (name) => (p, ...rest) => { if (p.startsWith(f.temp)) read.add(p); return liveDeps[name](p, ...rest); };
+    const over = Object.fromEntries(["listDirs", "listFiles", "readEntries"].map((name) => [name, seen(name)]));
+    const named = await f.run(["--apply", "--root", f.repo, "--remove", f.tree("feat/43-named")], over);
+    assert.deepEqual([[...read].filter((p) => !p.startsWith(mine)), fs.readdirSync(mine), fs.existsSync(f.folder(43))], [[], [], false], named.out);
+    assert.deepEqual(fs.readdirSync(other).sort(), ["brief.md", "writer-44-old"]);
   });
 
   await check("a ticket folder that is a link is listed and never opened", async (f) => {
