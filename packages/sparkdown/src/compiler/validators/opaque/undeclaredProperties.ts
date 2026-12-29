@@ -28,7 +28,6 @@ import {
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
-  readableFields,
   suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
@@ -126,7 +125,7 @@ function suggestedKeys(
 ): string[] {
   const suggestion = hasFixedFields
     ? suggestedFixedField(type, path, key)
-    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType, ...readableFields(type, path)])]);
+    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];

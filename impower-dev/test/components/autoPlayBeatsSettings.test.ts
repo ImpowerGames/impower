@@ -144,13 +144,13 @@ describe("the Auto-play beats preference (#2257)", () => {
   });
 
   it.each(["game", "textstream"] as const)(
-    "sits in the %s cog menu directly under Game preview follows cursor, off and enabled",
+    "sits in the %s cog menu directly under Game preview follows played choices, off and enabled",
     async (mode) => {
       workspaceSettings.setPreference("previewMode", mode);
       const menu = await openSettingsMenu();
       const names = menuItems(menu).map((item) => item.name);
       expect(names.indexOf("Auto-play beats")).toBe(
-        names.indexOf("Game preview follows cursor") + 1,
+        names.indexOf("Game preview follows played choices") + 1,
       );
       const item = menuItem(menu, "Auto-play beats");
       expect(item.checked).toBe(false);
@@ -202,7 +202,7 @@ describe("the Auto-play beats preference (#2257)", () => {
       (input) => input.id,
     );
     expect(rows.indexOf("preview-previewAutoPlayBeats-control")).toBe(
-      rows.indexOf("preview-previewFollowsCursor-control") + 1,
+      rows.indexOf("preview-previewFollowsPlayed-control") + 1,
     );
     expect(host!.textContent).toContain("Auto-play beats");
     expect(switchState("previewAutoPlayBeats")).toEqual({ checked: false, disabled: false });
