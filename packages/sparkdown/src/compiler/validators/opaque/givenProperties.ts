@@ -57,8 +57,8 @@ import { DiagnosticSeverity, LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range, type 
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { closeMatchOf } from "../../diagnostics/messageFormatting";
 import { isLuauName } from "../../syntax/ruleNames";
-import { isRecursiveType, ITEM, knownDefinitionProperties, writesProperty } from "../tables/definitionProperties";
-import { isDescribed, type Level, levelsInside, listedIn, namesKey, ownLevel, takesAnyKey, undeclaredIn } from "../tables/heldDefinitions";
+import { isRecursiveType, knownDefinitionProperties, writesProperty } from "../tables/definitionProperties";
+import { isDescribed, type Level, levelsInField, listedIn, namesKey, ownLevel, takesAnyKey, undeclaredIn } from "../tables/heldDefinitions";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
@@ -482,12 +482,12 @@ class GivenToNew {
     if (!levels.some(isDescribed)) return;
     for (const field of fields) {
       if (field.kind === "pending") continue;
-      if (field.kind === "field" && !levels.some((level) => namesKey(level, field))) {
-        if (!levels.some(takesAnyKey)) this.unknownName(levels, field.key, rangeOf(field));
+      if (field.kind === "field" && !levels.some((level) => namesKey(level, field) || takesAnyKey(level))) {
+        this.unknownName(levels, field.key, rangeOf(field));
         continue;
       }
       if (field.value.kind !== "table") continue;
-      const inner = levelsInside(this.definitions.view, levels, field.kind === "field" ? field.key : ITEM);
+      const inner = levelsInField(this.definitions.view, levels, field);
       const value = listedIn(inner, field.value);
       if (value.kind === "table") this.names(inner, value.fields, rangeOf);
     }
