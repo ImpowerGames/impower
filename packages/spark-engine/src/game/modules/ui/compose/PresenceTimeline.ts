@@ -12,6 +12,7 @@ import { departsTogether, grouped, joined, motionFlags } from "../utils/together
 import type { BeatMotions } from "./BeatMotions";
 import type { SettlingElements } from "./ComposePort";
 import type { BeatWait } from "./Composition";
+import { cutExits, exitsIn, onceGone } from "./departures";
 import type {
   ContentKind,
   Departure,
@@ -622,6 +623,16 @@ export class PresenceTimeline {
     return exit;
   }
 
+  exitsWithin(roots: readonly Element[]): boolean {
+    return exitsIn(this._exits, roots).length > 0;
+  }
+
+  afterExits(roots: readonly Element[], work: (cut?: boolean) => void): boolean {
+    const exits = exitsIn(this._exits, roots);
+    onceGone(exits, work);
+    return exits.length > 0;
+  }
+
   exiting(target: string): boolean {
     if (this._exits.size === 0) {
       return false;
@@ -640,20 +651,7 @@ export class PresenceTimeline {
   }
 
   dropExits(drops: (element: Element) => boolean): void {
-    let dropped = false;
-    for (const exit of this._exits) {
-      const kept = exit.elements.filter((el) => !drops(el));
-      if (kept.length === exit.elements.length) {
-        continue;
-      }
-      dropped = true;
-      if (kept.length === 0) {
-        this._exits.delete(exit);
-      } else {
-        exit.elements = kept;
-      }
-    }
-    if (dropped) {
+    if (cutExits(this._exits, drops)) {
       this._composer.schedule();
     }
   }
@@ -668,19 +666,12 @@ export class PresenceTimeline {
     }
     this._composer.flush();
     this._exits.delete(exit);
+    exit.gone?.forEach((work) => work());
     this._composer.sendRetired(true);
   }
 
   protected holdFor(retiring: Retirement, inside: readonly Departure[]): void {
-    const left = new Set(inside);
-    for (const departure of inside) {
-      (departure.gone ??= []).push(() => {
-        left.delete(departure);
-        if (left.size === 0) {
-          this.retire(retiring, "inside");
-        }
-      });
-    }
+    onceGone(inside, () => this.retire(retiring, "inside"));
   }
 
   protected leaveByStyle(retiring: Retirement): void {
