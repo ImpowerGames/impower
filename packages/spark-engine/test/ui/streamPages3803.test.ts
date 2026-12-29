@@ -215,6 +215,23 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await nothingLeft(h, []);
   });
 
+  test("an entry whose words go in a `content` of a `#kind` comes with the page, and its words after it", async () => {
+    const source = phone({ stream: WAIT }, TURN).replace(
+      "template.dialogue.bubble.incoming #variant=receive  { text }",
+      "template.said.bubble.incoming #kind=dialogue #variant=receive { content { text } }",
+    );
+    expect(source).toContain("#kind=dialogue");
+    const h = await playUntil(source, "two");
+    await clickOn(h);
+    const [line, page] = beatBatches(h);
+    const next = entryIds(h, "three");
+    expect([line.params.waitsForSwap, page.params.swap]).toEqual([true, true]);
+    expect(playing([page], "show")).toEqual(next);
+    expect(askedIn([line]).filter((id) => id.startsWith(next[0]!))).toEqual([]);
+    expect(askedIn([page]).length).toBeGreaterThan(0);
+    await nothingLeft(h, ["three", "four"]);
+  });
+
   test("old entries with no motion of their own make the page arrive in the first frame", async () => {
     const still = `  (@initial) { opacity = 0 }`;
     const h = await playUntil(phone({ stream: WAIT, bubble: still }, TURN), "two");
