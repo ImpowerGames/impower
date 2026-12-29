@@ -83,7 +83,7 @@ layout main {
       item { text "{n}" }
     end
   }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.hall {
@@ -99,7 +99,7 @@ const MENU = `define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {
@@ -309,7 +309,7 @@ layout main {
       badge { text "Badge" }
     end
   }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.hall {
