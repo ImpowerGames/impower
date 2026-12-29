@@ -32,11 +32,11 @@ const story = (portrait: string, lines: string[], styles = "") => `define config
 }
 
 define character.mia {
-  name = "Mia"
+  name = "MIA"
 }
 
 define character.leo {
-  name = "Leo"
+  name = "LEO"
 }
 
 define image.mia {
@@ -190,6 +190,9 @@ describe.each([
 });
 
 describe("in Chromium, a cast's card during and after a timed hide (I-4090)", () => {
+  const wordsIn = (page: Page) =>
+    page.evaluate(() => [...document.querySelectorAll("#game-ui .actor .dialogue")].map((el) => el.textContent).join("|"));
+
   const cards = (page: Page) => page.evaluate(() => document.querySelectorAll("#game-ui .portrait").length);
 
   test("the card leaves the page once its hide has ended", async () => {
@@ -211,6 +214,7 @@ describe("in Chromium, a cast's card during and after a timed hide (I-4090)", ()
   test("a card kept by its words goes on fading when the next line drops it for another character", async () => {
     await open(story(TALKING_CAST, [SHOWING, "MIA: [[hide portrait over 2s]] Goodbye.", LEO]), async (page) => {
       await call(page, "advance", ".portrait", 300);
+      expect(await wordsIn(page)).toContain("Goodbye.");
       const frames = await call<Frame[]>(page, "advance", ".portrait", 2300);
       const told = tell(frames);
       expect(Math.min(...drawnBetween(frames, 100, 400, "mia")), told).toBeGreaterThan(0.3);
@@ -273,11 +277,36 @@ describe("in Chromium, a cast's card during and after a timed hide (I-4090)", ()
     120_000,
   );
 
-  test.each(["[[hide portrait over 0.3s]] Next.", "MIA: [[hide portrait over 0.3s]] Next."])(
+  test.each(["MIA: [[hide portrait]] Next.", "MIA: [[hide mia]] Next."])(
+    "a card kept by its words loses its fading picture at once on `%s`",
+    async (line) => {
+      await open(story(TALKING_CAST, [SHOWING, "MIA: [[hide portrait over 4s]] Goodbye.", line]), async (page) => {
+        await call(page, "advance", ".portrait", 200);
+        expect(await wordsIn(page)).toContain("Goodbye.");
+        const frames = await call<Frame[]>(page, "advance", ".portrait", 600);
+        expect(drawnOf(frames[0]!.looks), tell(frames)).toBeGreaterThan(0.4);
+        expect(new Set(drawnBetween(frames, 180, 600)), tell(frames)).toEqual(new Set([0]));
+      });
+    },
+    120_000,
+  );
+
+  test("a hide of a character ends the fading picture of a card that its other picture keeps", async () => {
+    const lines = ["MIA: [[show portrait mia]] [[show prop mia]] Follow me.", "[[hide portrait over 4s]] Quietly.", "[[hide mia]] [[show prop mia]] Next."];
+    await open(story(TWO_PICTURES, lines), async (page) => {
+      await call(page, "advance", ".portrait", 200);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 600);
+      expect(new Set(drawnBetween(frames, 180, 600)), tell(frames)).toEqual(new Set([0]));
+      expect(drawnOf(await call<Look[]>(page, "looks", ".prop")), tell(frames)).toBe(1);
+    });
+  }, 120_000);
+
+  test.each(["[[hide portrait over 0.3s]] Next.", "MIA: [[hide portrait over 0.3s]] Next.", "MIA: [[hide mia over 0.3s]] Next."])(
     "a card kept by its words takes the second hide of `%s`",
     async (line) => {
       await open(story(TALKING_CAST, [SHOWING, "MIA: [[hide portrait over 4s]] Goodbye.", line]), async (page) => {
         await call(page, "advance", ".portrait", 200);
+        expect(await wordsIn(page)).toContain("Goodbye.");
         const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
         expect(Math.min(...drawnBetween(frames, 0, 80)), tell(frames)).toBeGreaterThan(0.4);
         expect(new Set(drawnBetween(frames, 520, 900)), tell(frames)).toEqual(new Set([0]));

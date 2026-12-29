@@ -415,6 +415,26 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     }
   });
 
+  test("takes a hide of its character while its words keep it in the cast", () => {
+    for (const [image, exits] of [
+      [hides({ over: 1 }), true],
+      [hides({}), false],
+    ] as const) {
+      const mia = cardOf(0, "mia", { text: { dialogue: says("Goodbye.") } });
+      const t = castOf([mia]);
+      const mount = t.mount();
+      mia.image = { portrait: hides({}) };
+      t.queue({ image: hides({ over: 4 }), exits: true });
+      t.now.exiting = true;
+      t.channel.show(false);
+      t.took();
+      t.record({ mia: image });
+      t.channel.show(false, 50);
+      expect(t.took("image")).toEqual([["image", "portrait", "portrait0,portrait1", "", false, 50, { picture: true }, exits]]);
+      expect([...mount.views.keys()]).toEqual([0]);
+    }
+  });
+
   test("gives way to a card that a later line shows and hides in time for the same character", () => {
     const { t, shown } = hiding();
     t.queue({ id: 2, image: [show("mia@sad"), ...hides()], exits: true, dropped: cardOf(2, "mia") });
