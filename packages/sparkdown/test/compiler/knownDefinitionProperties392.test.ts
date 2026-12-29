@@ -103,6 +103,14 @@ describe("the properties a definition can have", () => {
     }
   });
 
+  test("inside a property of a `morph` or a `texteffect` with a written type are those of that type alone (I-4804)", () => {
+    const written = { described: true, listed: false, properties: [], written: { keys: [] } };
+    for (const property of ["layers", "keyframes", "clips", "paints"]) expect(known("morph", "anything", property)).toMatchObject(written);
+    expect(known("morph", "anything", "layers", "hand").described).toBe(false);
+    expect(known("texteffect", "anything", "keyframes")).toMatchObject(written);
+    expect(keys("morph", "anything", "rest", "hand")).toEqual(["state"]);
+  });
+
   test("are not described for a type or a level nothing describes", () => {
     expect(known("nowhere", "mine").described).toBe(false);
     expect(known("spell", "chain", "power").described).toBe(false);
