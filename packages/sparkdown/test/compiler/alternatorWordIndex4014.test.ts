@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { reportText } from "../reportText";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";

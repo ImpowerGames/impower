@@ -19,7 +19,6 @@ import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { choicesOf } from "@impower/sparkdown/test/vmReads";
-import { messageText } from "@impower/sparkdown/test/reportText";
 
 const STRAY_CLAUSE_CODES: ReadonlySet<string> = new Set([
   "second-layout-name",
@@ -596,7 +595,6 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
     if (!keep(line, doc.offsetAt(diagnostic.range.start))) continue;
     const code = String(diagnostic.code);
     const values = diagnostic.data?.values ?? {};
-    const message = messageText(diagnostic.message);
     const at = doc.read(doc.offsetAt(diagnostic.range.start), doc.offsetAt(diagnostic.range.end));
     if (code === "morph-clause-unknown" || code === "equals-in-morph-clause") reading(line).pick = at;
     else if (code === "unnamed-morph-clause") reading(line).pick = "(missing)";

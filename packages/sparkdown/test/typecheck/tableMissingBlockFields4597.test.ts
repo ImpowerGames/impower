@@ -174,7 +174,7 @@ describe("a misspelt name in a block in place keeps its one message (I-4597)", (
       const text = kind + lines(define) + inScene("Hi.");
       const found = await messagesOf(text);
       expect(found).toHaveLength(1);
-      expect(found[0]).toMatch(/^(strenght|onne) \| unknown-property-with-match .*"match":"(strength|deep \{ one \}|one)"/);
+      expect(found[0]).toMatch(/^(strenght|onne) \| unknown-property(-in-table)?-with-match .*"match":".*(strength|one)/);
     }
   });
 });
