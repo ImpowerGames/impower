@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { unknownPropertyInTable } from "../missingNames";
 import { inScene, livingSession, newSessionReports, reports, SCENE, STRICT, wrong } from "./typeReports";
-import { extended, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 60_000;
 const TYPES = lines(
@@ -139,8 +140,7 @@ describe("a name in a list with a written type (I-4427)", { timeout: LIMIT }, ()
     ["names alone, for numbers", "tags: { number }", "{ 1 }", "tags = { x = 1 }"],
     ["items and names", "tags: { string }", '{ "old" }', 'tags = { "ok", x = 1 }'],
   ])("%s", async (_, declared, value, given) => {
-    const declares = "To add it on purpose, write it in a block instead of a table: `tags { declare x = … }`.";
-    expect(await inBothModes(holding(`${declared} = ${value}`, given))).toEqual([`${extended("x", "hero `bob`").replace(" CannotExtendTable", "")}. ${declares}`]);
+    expect(await inBothModes(holding(`${declared} = ${value}`, given))).toEqual([`x: ${unknownPropertyInTable("x", "hero `bob`", "tags { declare x = … }")}`]);
   });
 });
 
