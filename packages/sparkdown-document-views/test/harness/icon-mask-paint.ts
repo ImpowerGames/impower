@@ -82,8 +82,8 @@ setChoiceMarkers(view, [
     title: "Choice · line 3",
     text: "",
     options: [
-      { text: "Tell the truth.", taken: true, pinned: false },
-      { text: "Lie.", taken: false, pinned: true },
+      { text: "Tell the truth.", taken: true, pinned: false, played: false },
+      { text: "Lie.", taken: false, pinned: true, played: false },
     ],
     unpin: false,
   },

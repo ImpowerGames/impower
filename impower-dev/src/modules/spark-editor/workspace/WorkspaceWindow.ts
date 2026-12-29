@@ -1419,7 +1419,12 @@ export default class WorkspaceWindow {
     if (fromPreview) {
       sendProtocolMessage(SetEditorRoutePinsMessage.type.request(lists));
     }
-    sendProtocolMessage(SetRoutePinsMessage.type.request(lists));
+    sendProtocolMessage(
+      SetRoutePinsMessage.type.request({
+        ...lists,
+        followPlayed: workspaceSettings.preferences.peek().previewFollowsPlayed,
+      }),
+    );
   }
 
   changeRoutePins(change: ChangeRoutePinsParams): ChangeRoutePinsResult {

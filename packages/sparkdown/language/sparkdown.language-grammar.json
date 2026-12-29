@@ -1273,7 +1273,8 @@
     "NTH_SELECTOR_FUNCTION_NAMES": "(?:nth_child|nth_last_child)",
     "SELECTOR_AT_RULE_NAMES": "(?:container|layer|media|starting_style)",
     "SELECTOR_SIZE_AT_RULE_NAMES": "(?:container_size|screen_size)",
-    "SELECTOR_VALUE_FUNCTION_NAMES": "(?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing|variant|speaker)",
+    "SELECTOR_VALUE_FUNCTION_NAMES": "(?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing)",
+    "SELECTOR_LINE_FUNCTION_NAMES": "(?:variant|speaker)",
     "SELECTOR_WORD_CHAR": "\\p{L}\\p{N}_-",
     "SELECTOR_WORD_PART_START": "(?:@[\\p{L}\\p{N}_])",
     "SELECTOR_WORD": "(?:[{{SELECTOR_WORD_CHAR}}]+(?:{{SELECTOR_WORD_PART_START}}[{{SELECTOR_WORD_CHAR}}]*)*)",
@@ -26936,6 +26937,9 @@
           "include": "#SelectorValueFunction"
         },
         {
+          "include": "#SelectorLineFunction"
+        },
+        {
           "include": "#SimpleSelectorFunction"
         },
         {
@@ -27686,7 +27690,7 @@
       "end": "(?:(?=$)|(?=(?<=[)])))"
     },
     "SelectorValueFunction": {
-      "begin": "(@)((?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing|variant|speaker))(?=[(])",
+      "begin": "(@)((?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing))(?=[(])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -27709,6 +27713,21 @@
         }
       ],
       "end": "(?:(?=$)|(?=(?<=[)])))"
+    },
+    "SelectorLineArgument": {
+      "patterns": [
+        {
+          "include": "#SelectorNoneParameters"
+        },
+        {
+          "include": "#SelectorValueParameters"
+        }
+      ]
+    },
+    "SelectorNoLineLabel": {
+      "tag": "keyword",
+      "name": "keyword.other.selector.none.sd",
+      "match": "none"
     },
     "SimpleSelectorFunction": {
       "begin": "(@)((?:(?:[0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}])[0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:(?:[@][0-9_\\p{L}])[0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}])[0-9_\\p{L}]*)*)))?(?=[(])",
@@ -32393,6 +32412,75 @@
           "patterns": [
             {
               "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "SelectorLineFunction": {
+      "begin": "(@)((?:variant|speaker))(?=[(])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SelectorStateOperator"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SelectorStateName"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#SelectorLineArgument"
+        }
+      ],
+      "node": "SelectorValueFunction",
+      "end": "(?:(?=$)|(?=(?<=[)])))"
+    },
+    "SelectorNoneParameters": {
+      "brackets": true,
+      "begin": "([(])([^\\S\\n\\r]+)?(?=none[^\\S\\n\\r]*[)])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationParenOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#SelectorNoLineLabel"
+        }
+      ],
+      "node": "SelectorValueParameters",
+      "end": "(?:([^\\S\\n\\r]*)([)])|(?=$))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#PunctuationParenClose"
             }
           ]
         }

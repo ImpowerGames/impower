@@ -175,6 +175,7 @@ const DIVIDER = "divider";
 const MENU_ROWS = {
   game: [
     "Game preview follows cursor",
+    "Game preview follows played choices",
     "Auto-play beats",
     DIVIDER,
     "Play beat audio",
@@ -187,6 +188,7 @@ const MENU_ROWS = {
   ],
   textstream: [
     "Game preview follows cursor",
+    "Game preview follows played choices",
     "Auto-play beats",
     DIVIDER,
     "Play beat audio",
