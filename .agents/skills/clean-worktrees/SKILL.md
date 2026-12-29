@@ -16,7 +16,7 @@ The dry run fetches origin with prune and prints remove/keep reasons and sizes. 
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
-In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`; a coordinated writer runs the dry run only, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
+In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch; a coordinated writer runs the dry run only, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
 
