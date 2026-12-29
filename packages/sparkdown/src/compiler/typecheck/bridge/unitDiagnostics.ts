@@ -5,7 +5,7 @@ import type { PlainText, Reported, Worded } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
-import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit } from "./LuauDocumentChecker";
+import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit, type TableGiven } from "./LuauDocumentChecker";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
 
 export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
@@ -144,7 +144,10 @@ function beginsInside(bodies: readonly Location[], { line, column }: Pick<Positi
   return bodies.some(({ begin, end }) => begin.le(at) && end.gt(at));
 }
 
+const isPlacedAt = (at: Location, { begin, end }: UnitDiagnostic): boolean => messagePlace(at.begin) === messagePlace(begin) && messagePlace(at.end) === messagePlace(end);
+
 const UNPLACED_RETURN_CODE = "TypePackMismatch";
+const MISMATCH_CODE = "TypeMismatch";
 
 const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
   story !== undefined && story.returns.some((at) => at.line === line && at.column === column);
@@ -154,12 +157,14 @@ export const messagePlace = ({ line, column }: Pick<Position, "line" | "column">
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Map<string, TypecheckDiagnostic>();
+  private readonly refusedTables = new Set<TableGiven>();
 
   add(unit: LuauUnit, found: UnitDiagnostic): void {
     const { begin, end, unknownGlobal, undeclared, missed } = found;
     const code = wordedCode(found);
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
+    if (code === MISMATCH_CODE && this.isInRefusedTable(unit, found)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
@@ -175,6 +180,13 @@ export class DocumentDiagnostics {
     if (reported !== diagnostic) return;
     this.reported.set(key, diagnostic);
     this.diagnostics.push(diagnostic);
+  }
+
+  private isInRefusedTable(unit: LuauUnit, found: UnitDiagnostic): boolean {
+    const given = unit.tablesGiven ?? [];
+    if (given.some((outer) => this.refusedTables.has(outer) && outer.values.some((value) => isPlacedAt(value, found)))) return true;
+    for (const tableGiven of given) if (isPlacedAt(tableGiven.table, found)) this.refusedTables.add(tableGiven);
+    return false;
   }
 
   addFailure(unit: LuauUnit, failure: string, text: string, index: LineIndex): void {
