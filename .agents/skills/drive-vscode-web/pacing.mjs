@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { spawnDetached } from "../../../scripts/detached-launch.mjs";
+import { spawnOwned } from "./owned-process.mjs";
 import { checkBuild, liveDeps, parseFlags } from "./driver.mjs";
 import { connectCDP } from "./cdp.mjs";
 import { command, ensurePreviewVisible, freePort, pollUntil, previewRead, stopDesktop } from "./desktop.mjs";
@@ -114,7 +114,7 @@ async function runOnce(options, plan, evidence) {
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
     const log = fs.openSync(path.join(evidence, "desktop.log"), "a");
-    const child = spawnDetached(
+    const child = await spawnOwned(
       options.code,
       [plan.project, `--extensionDevelopmentPath=${path.join(root, "vscode-sparkdown")}`, "--new-window", "--user-data-dir", profile, "--extensions-dir", extensions, `--remote-debugging-port=${port}`, "--disable-updates", "--disable-workspace-trust", "--disable-extension", "github.copilot", "--disable-extension", "github.copilot-chat"],
       { cwd: root, env: { ...process.env, IMPOWER_DESKTOP_SCENARIO: scenario }, stdio: ["ignore", log, log] },

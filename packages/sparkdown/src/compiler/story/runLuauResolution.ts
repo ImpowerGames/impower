@@ -52,7 +52,7 @@ function resolveRunOperand(
       .sort();
     const foundUri = findRunPath(
       scriptUri,
-      `${run.path}.luau`,
+      run.written,
       registered,
       asWritten,
     );
@@ -66,15 +66,18 @@ function resolveRunOperand(
       asWritten,
     );
     return {
-      message: missingRunPathMessage(run.written, spellings),
-      fixes: spellings.map((spelling) => ({
-        title: `Change to '${spelling}'`,
-        newText: run.quote + spelling + run.quote,
+      message: missingRunPathMessage(
+        run.written,
+        spellings.map(({ file }) => file),
+      ),
+      fixes: spellings.map(({ path }) => ({
+        title: `Change to '${path}'`,
+        newText: run.quote + path + run.quote,
       })),
     };
   }
   const { matches, nearMisses } = findRunName(
-    run.path,
+    run.written,
     host.projectLuauFilesOf(program.uri),
     asWritten,
   );
@@ -90,13 +93,14 @@ function resolveRunOperand(
         ),
       ),
       fixes: matches.map((matchUri) => {
-        const newText = `"${quotedRunPath(relativeRunPath(scriptUri, matchUri, asWritten))}"`;
+        const file = relativeRunPath(scriptUri, matchUri, asWritten);
+        const newText = `"${hasLuauExtension(run.written) ? file : quotedRunPath(file)}"`;
         return { title: `Use ${newText}`, newText };
       }),
     };
   }
   return {
-    message: missingRunNameMessage(run.path, nearMisses),
+    message: missingRunNameMessage(run.written, nearMisses),
     fixes: nearMisses.map((name) => ({
       title: `Change to '${name}'`,
       newText: name,

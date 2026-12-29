@@ -134,7 +134,7 @@ function castOf(entries: CastEntry[] = []) {
     },
     templateOf: () => ACTOR,
     ownerOf: (asset: string) => asset.split("@")[0],
-    holds: (_template: unknown, target: string) => ["portrait", "dialogue"].includes(target),
+    holdsPicture: (_key: string, _owner: string, target: string) => target === "portrait",
   } as unknown as CastRecorder;
   const where = (elements: readonly Element[]) => elements.map((el) => `${names.get(el)}${el.parent!.children.indexOf(el)}`).join();
   const plain: string[] = [];

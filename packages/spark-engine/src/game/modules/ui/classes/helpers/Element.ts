@@ -84,11 +84,11 @@ export class Element {
     );
   }
 
-  findChildren(selector: string): Element[] {
-    const classes = selector.split(" ");
-    return this._children.filter((child) =>
-      classes.every((c) => child.name.split(" ").includes(c)),
-    );
+  findChildren(
+    selector: string,
+    answers: (child: Element, selector: string) => boolean = (child) => child.isMatch(selector),
+  ): Element[] {
+    return this._children.filter((child) => answers(child, selector));
   }
 
   appendChild(child: Element): Element {

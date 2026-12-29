@@ -71,14 +71,19 @@ const hoverAt = async (text: string, needle: string) => {
 describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 60000 }, () => {
   it("warns on each of the author's props, naming both layouts", () => {
     const message =
-      "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant.";
-    expect(warningsIn(`${DUEL}${SCENE}`)).toEqual([
+      "`left` dialogue lines could open `duel` or `bout`. Limit only one layout's elements to a variant.";
+    const rightMessage = message.replaceAll("left", "right");
+    const bout = DUEL.replace("layout duel", "layout bout");
+    expect(warningsIn(`${DUEL}${bout}${SCENE}`)).toEqual([
       { marked: "#variant=left", message },
-      {
-        marked: "#variant=right",
-        message: message.replaceAll("left", "right"),
-      },
+      { marked: "#variant=left", message },
+      { marked: "#variant=right", message: rightMessage },
+      { marked: "#variant=right", message: rightMessage },
     ]);
+  });
+
+  it("does not warn when the other layout is a built-in one, which gives way (I-3604)", () => {
+    expect(warningsIn(`${DUEL}${SCENE}`)).toEqual([]);
   });
 
   it("warns in a component that two layouts use, where the element is written", () => {

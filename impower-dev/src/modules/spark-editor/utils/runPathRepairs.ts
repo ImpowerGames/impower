@@ -1,5 +1,5 @@
-import { findRunPath, relativeRunPath } from "@impower/sparkdown/src/compiler/story";
-import { hasLuauExtension, LUAU_EXTENSION, sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { findRunPath, quotedRunPath, relativeRunPath } from "@impower/sparkdown/src/compiler/story";
+import { hasLuauExtension, sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 
 const PROJECT_ROOT = "file://project/";
 
@@ -18,15 +18,16 @@ export const runPathRepairer = (paths: readonly string[], finalPathOf: (path: st
     const newScript = uriOf(finalPathOf(path));
 
     const repaired = (written: string): string => {
-      const extension = written.endsWith(LUAU_EXTENSION) ? LUAU_EXTENSION : "";
-      const file = extension ? written : written + LUAU_EXTENSION;
-      const named = findRunPath(oldScript, file, before, true);
+      const named = findRunPath(oldScript, written, before, true);
       const target = named && finalUris.get(named);
-      if (!target || findRunPath(newScript, file, after, true) === target) {
+      if (!target || findRunPath(newScript, written, after, true) === target) {
         return written;
       }
       const lead = /^\s*(?:\.\/)?/.exec(written)![0];
-      return lead + relativeRunPath(newScript, target, true).slice(0, -LUAU_EXTENSION.length) + extension;
+      const file = relativeRunPath(newScript, target, true);
+      const short = quotedRunPath(file);
+      const runsShort = !hasLuauExtension(written) && findRunPath(newScript, short, after, true) === target;
+      return lead + (runsShort ? short : file);
     };
 
     const edits: { from: number; to: number; path: string }[] = [];
