@@ -15,6 +15,7 @@ export interface UndeclaredProperty {
   path: readonly string[];
   added?: readonly string[];
   kinds?: readonly string[];
+  hasFixedFields?: true;
   key: string;
 }
 
