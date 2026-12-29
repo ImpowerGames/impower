@@ -8,19 +8,19 @@ const LAYOUT = `define character.HERO {
 }
 
 layout main {
-  title #clear {
+  content #kind=title #clear {
     text
   }
-  heading #clear {
+  content #kind=heading #clear {
     text
   }
-  transitional #clear {
+  content #kind=transitional #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     speakerinfo {
       speakername #clear {
         text
@@ -48,10 +48,10 @@ layout main {
       image
     }
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     speakerinfo {
       speakername #clear {
         text

@@ -9,7 +9,7 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 const SOURCE = `store hp = 100
 layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -115,7 +115,7 @@ describe("layout lifecycle ([[open/close LAYOUT]])", () => {
     const h = createHarness(
       `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -152,7 +152,7 @@ end
     const h = createHarness(
       `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -200,7 +200,7 @@ end
 const NAV_SOURCE = `store hp = 100
 layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

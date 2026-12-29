@@ -1,0 +1,419 @@
+//! Declarations: the statements that give a story's globals their first values.
+//!
+//! A program lists its declarations in the order they run, and making a story of the program runs each one, to its end, in a frame of its own. An error in a declaration is no error of the story: it becomes a [`DeclarationDiagnostic`], which says which declaration was running and how many of its globals it had declared. A declaration guards the code of each value it computes, so an error there leaves nil for the value and the declaration goes on after it, and an error outside any guard ends the declaration it is in and no other.
+
+use alloc::vec::Vec;
+use core::mem;
+
+use spark_program::ChunkId;
+
+use super::flow::Position;
+use super::frame::FrameKind;
+use super::{Declared, Story};
+use crate::error::{DeclarationDiagnostic, Fault};
+use crate::host::Host;
+use crate::native::VmAbort;
+use crate::value::Value;
+
+/// The code of one value that a declaration computes, which an error inside leaves.
+#[derive(Clone, Copy, Debug)]
+struct Guard {
+    /// The instruction that opened the guard.
+    start: u32,
+    /// The instruction the declaration goes on at when the guarded code fails.
+    end: u32,
+    /// How many values the guarded code computes.
+    values: u16,
+    /// How many values the stack held when the guard opened.
+    height: usize,
+}
+
+/// The declaration that is running.
+#[derive(Clone, Debug)]
+pub(super) struct Declaring {
+    /// The first instruction of the declaration's statement.
+    start: Position,
+    /// How many frames the call stack holds while the declaration's own code runs.
+    depth: usize,
+    /// The instruction of the declaration's own code that is executing, or was when it called a function.
+    own: u32,
+    /// How many of the declaration's globals it has declared.
+    globals: u32,
+    /// The guards the declaration has opened.
+    guards: Vec<Guard>,
+}
+
+impl Story {
+    /// Runs the program's declarations, each to its end, and says what they raised and decided. A program compiled from a Luau script runs none. The story then stands nowhere, with nothing on its stack.
+    pub(super) fn run_declarations(&mut self, host: &mut dyn Host) -> Declared {
+        let mut diagnostics = Vec::new();
+        self.conditions.clear();
+        self.callback_limit = None;
+        self.callback_left = None;
+        if !self.program.is_luau() {
+            let declarations = self.program.initialization().to_vec();
+            for declaration in declarations {
+                self.run_declaration(host, declaration, &mut diagnostics);
+            }
+        }
+        self.stop();
+        self.previous = None;
+        self.line.clear();
+        self.collect_when_wanted();
+        Declared {
+            diagnostics,
+            conditions: mem::take(&mut self.conditions),
+        }
+    }
+
+    /// Runs the declaration whose statement is the chunk `declaration`, in a frame of its own, and adds what it raised to `diagnostics`.
+    fn run_declaration(
+        &mut self,
+        host: &mut dyn Host,
+        declaration: ChunkId,
+        diagnostics: &mut Vec<DeclarationDiagnostic>,
+    ) {
+        let held = self.program.holder(declaration);
+        let Some((sequence, entry)) = held.map(|(sequence, entry)| (sequence.id(), entry)) else {
+            return;
+        };
+        let start = Position::new(sequence, entry, 0);
+        let floor = self.stack.len();
+        self.frames.push(FrameKind::Function, None, floor);
+        self.declaring = Some(Declaring {
+            start,
+            depth: self.frames.depth(),
+            own: 0,
+            globals: 0,
+            guards: Vec::new(),
+        });
+        self.position = Some(start);
+        while let Err(fault) = self.declare(host) {
+            let Some(declaring) = self.declaring.as_ref() else {
+                break;
+            };
+            let (own, depth, global) = (declaring.own, declaring.depth, declaring.globals);
+            let guards = declaring.guards.iter().rev();
+            let guard = guards
+                .copied()
+                .find(|guard| (guard.start..guard.end).contains(&own));
+            diagnostics.push(DeclarationDiagnostic {
+                diagnostic: self.diagnostic_of(&fault),
+                declaration: self.chunk(sequence, entry).map_or_else(
+                    || spark_program::Address::new(declaration, 0),
+                    |chunk| chunk.address(own),
+                ),
+                global,
+            });
+            self.aborted = None;
+            self.frames.unwind(depth);
+            self.frames.end_scopes();
+            self.line.clear();
+            let Some(guard) = guard else {
+                break;
+            };
+            self.stack.truncate(guard.height);
+            let filled = guard.height.saturating_add(usize::from(guard.values));
+            self.stack.resize(filled, Value::Nil);
+            self.position = Some(start.at(guard.end));
+        }
+        let depth = self.declaring.take().map_or(1, |declaring| declaring.depth);
+        self.frames.unwind(depth.saturating_sub(1));
+        self.stack.truncate(floor);
+    }
+
+    /// Executes the declaration that is running until its own code runs out.
+    fn declare(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
+        loop {
+            let Some(declaring) = self.declaring.as_mut() else {
+                return Ok(());
+            };
+            let own = self.frames.depth() <= declaring.depth;
+            let start = declaring.start;
+            let next = self.fetch();
+            let Some(next) = next else {
+                return if own {
+                    Ok(())
+                } else {
+                    Err(VmAbort::RanOut.into())
+                };
+            };
+            if own {
+                let within =
+                    next.at.sequence() == start.sequence() && next.at.entry() == start.entry();
+                if !within {
+                    return Ok(());
+                }
+                if let Some(declaring) = self.declaring.as_mut() {
+                    declaring.own = next.at.instruction();
+                }
+            }
+            self.count(host, Some(next.address));
+            self.perform(host, next)?;
+            self.collect_when_wanted();
+        }
+    }
+
+    /// Whether the instruction that is executing belongs to the running declaration's own code, and not to a function the declaration called.
+    fn declares_here(&self) -> bool {
+        let declaring = self.declaring.as_ref();
+        declaring.is_some_and(|declaring| self.frames.depth() <= declaring.depth)
+    }
+
+    /// `DeclareValue`: names, in a declaration's own code, the global whose first value the code after it computes. Anywhere else it does nothing.
+    pub(super) fn declare_value(&mut self, global: u32) {
+        if self.declares_here()
+            && let Some(declaring) = self.declaring.as_mut()
+        {
+            declaring.globals = global;
+        }
+    }
+
+    /// `GuardValue`: guards, in a declaration's own code, the code up to `to`, which computes `values` values. Anywhere else it does nothing.
+    pub(super) fn guard_value(&mut self, to: u32, values: u16) {
+        let height = self.stack.len();
+        if self.declares_here()
+            && let Some(declaring) = self.declaring.as_mut()
+        {
+            declaring.guards.push(Guard {
+                start: declaring.own,
+                end: to,
+                values,
+                height,
+            });
+        }
+    }
+
+    /// Counts a global that a declaration's own code declared.
+    pub(super) fn note_declared_global(&mut self) {
+        if self.declares_here()
+            && let Some(declaring) = self.declaring.as_mut()
+        {
+            declaring.globals = declaring.globals.saturating_add(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use spark_corpus::{Code, Function, Packed, Statement};
+    use spark_program::{Address, Decision, IntrinsicOp, Truth};
+
+    use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, Severity};
+    use crate::fixture::{Silent, declared, number, run};
+    use crate::value::SurfaceValue;
+    use crate::vm::{ConditionTaken, Ending, Status, Stop, Vm};
+
+    /// The address of the instruction `index` of the first chunk of `vm`'s program whose code is `length` instructions long.
+    fn address_in(vm: &Vm<Silent>, length: usize, index: u32) -> Address {
+        let mut chunks = vm.program().chunks();
+        let chunk = chunks.find(|chunk| chunk.code().len() == length).unwrap();
+        chunk.address(index)
+    }
+
+    fn raised(
+        message: &str,
+        address: Address,
+        declaration: Address,
+        global: u32,
+    ) -> DeclarationDiagnostic {
+        DeclarationDiagnostic {
+            diagnostic: Diagnostic {
+                severity: Severity::Error,
+                message: message.into(),
+                address: Some(address),
+            },
+            declaration,
+            global,
+        }
+    }
+
+    #[test]
+    fn the_declarations_run_when_a_story_is_made_each_in_a_frame_of_its_own() {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::Int(5),
+            Code::global("score"),
+            Code::Int(1),
+            Code::local("scratch"),
+            Code::Int(8),
+            Code::Int(9),
+        ]));
+        packed.declare(Statement::new(&[
+            Code::get("score"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::global("next"),
+            Code::get("scratch"),
+            Code::global("seen"),
+        ]));
+
+        let (vm, declared) = declared(&packed);
+
+        assert_eq!(declared.diagnostics, []);
+        assert_eq!(vm.global("score"), Ok(number(5.0)));
+        assert_eq!(vm.global("next"), Ok(number(6.0)));
+        assert_eq!(vm.global("seen"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("scratch"), Err(GlobalError::UnknownGlobal));
+        assert!(vm.story.stack.is_empty());
+        assert_eq!(vm.standing().call_depth, 1);
+        assert!(vm.standing().untouched);
+        assert_eq!(vm.standing().status, Status::Stopped);
+    }
+
+    #[test]
+    fn an_error_in_a_guarded_value_leaves_nil_for_the_value_and_the_declaration_goes_on() {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::DeclareValue(0),
+            Code::GuardValue { to: 5, values: 1 },
+            Code::Nil,
+            Code::str("x"),
+            Code::Index,
+            Code::global("first"),
+            Code::DeclareValue(1),
+            Code::GuardValue { to: 11, values: 1 },
+            Code::Int(1),
+            Code::Nil,
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::global("second"),
+            Code::Int(3),
+            Code::global("third"),
+        ]));
+
+        let (vm, declared) = declared(&packed);
+
+        let at = |index: u32| address_in(&vm, 14, index);
+        assert_eq!(
+            declared.diagnostics,
+            [
+                raised("attempt to index nil with 'x'", at(4), at(4), 0),
+                raised(
+                    "attempt to perform arithmetic (add) on number and nil",
+                    at(10),
+                    at(10),
+                    1
+                ),
+            ]
+        );
+        assert_eq!(vm.global("first"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("second"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("third"), Ok(number(3.0)));
+    }
+
+    #[test]
+    fn an_error_in_a_function_a_declaration_called_names_the_call_as_the_declaration_s_place() {
+        let mut packed = Packed::new();
+        packed.function(Function::named("fails").body(&[
+            Code::Int(1),
+            Code::local("kept"),
+            Code::Nil,
+            Code::str("x"),
+            Code::Index,
+            Code::Return,
+        ]));
+        packed.declare(Statement::new(&[
+            Code::GuardValue { to: 2, values: 1 },
+            Code::call("fails", 0),
+            Code::global("got"),
+            Code::Int(2),
+            Code::global("after"),
+        ]));
+
+        let (vm, declared) = declared(&packed);
+
+        assert_eq!(
+            declared.diagnostics,
+            [raised(
+                "attempt to index nil with 'x'",
+                address_in(&vm, 6, 4),
+                address_in(&vm, 5, 1),
+                0
+            )]
+        );
+        assert_eq!(vm.global("got"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("after"), Ok(number(2.0)));
+        assert_eq!(vm.standing().call_depth, 1);
+    }
+
+    #[test]
+    fn an_error_outside_every_guard_ends_its_declaration_and_no_other() {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::Int(1),
+            Code::global("before"),
+            Code::Nil,
+            Code::str("x"),
+            Code::Index,
+            Code::global("never"),
+        ]));
+        packed.declare(Statement::new(&[Code::Int(2), Code::global("other")]));
+        packed.scene(&[Statement::new(&[Code::Done])]);
+
+        let (mut vm, declared) = declared(&packed);
+
+        let failed = address_in(&vm, 6, 4);
+        assert_eq!(
+            declared.diagnostics,
+            [raised("attempt to index nil with 'x'", failed, failed, 1)]
+        );
+        assert_eq!(vm.global("before"), Ok(number(1.0)));
+        assert_eq!(vm.global("never"), Err(GlobalError::UnknownGlobal));
+        assert_eq!(vm.global("other"), Ok(number(2.0)));
+        assert_eq!(vm.standing().status, Status::Ready);
+        assert!(matches!(
+            run(&mut vm),
+            Stop::Ended {
+                ending: Some(Ending::Out),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn the_declarations_list_the_decisions_of_story_logic_they_evaluated() {
+        let decision = |truth: Truth, to: u32| Code::JumpIfFalse {
+            to,
+            truth,
+            decision: Decision::Site,
+        };
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::True,
+            decision(Truth::Luau, 2),
+            Code::False,
+            decision(Truth::Story, 4),
+            Code::Int(1),
+            Code::global("g"),
+        ]));
+
+        let (vm, declared) = declared(&packed);
+
+        let site = address_in(&vm, 6, 3);
+        assert_eq!(declared.conditions, [ConditionTaken { site, value: false }]);
+    }
+
+    #[test]
+    fn the_instructions_of_a_declaration_do_nothing_in_a_story_s_own_code() {
+        let mut vm = declared(&Packed::of_scene(&[
+            Code::DeclareValue(3),
+            Code::GuardValue { to: 5, values: 1 },
+            Code::Nil,
+            Code::str("x"),
+            Code::Index,
+            Code::Done,
+        ]))
+        .0;
+
+        let ran = vm.run(&crate::vm::RunOptions::default());
+
+        assert_eq!(ran.diagnostics[0].message, "attempt to index nil with 'x'");
+        assert!(matches!(
+            ran.stop,
+            Stop::Ended {
+                ending: Some(Ending::Error),
+                ..
+            }
+        ));
+    }
+}

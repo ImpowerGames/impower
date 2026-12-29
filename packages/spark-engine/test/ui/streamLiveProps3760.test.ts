@@ -31,7 +31,7 @@ define character.MIA {
 }
 `;
 
-const TEMPLATE = "template.dialogue.bubble { text }";
+const TEMPLATE = "template.bubble #kind=dialogue { text }";
 
 const phone = (props: string, name = "phone") => `layout ${name} {
   stream.thread ${props} {

@@ -1,0 +1,10 @@
+type T = a.b.
+scene Start
+  Hello.
+end
+
+function f()
+  local x: a.b.c.
+branch Next
+  Hello.
+end

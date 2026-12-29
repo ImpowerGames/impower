@@ -17,7 +17,7 @@ define audio.beep {
   src = "https://example.com/beep.wav"
 }
 layout phone {
-  thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
+  thread { stream #advance=auto #pause=0.6s { template #kind=dialogue { text } } }
 }
 scene start
   [[open phone]]

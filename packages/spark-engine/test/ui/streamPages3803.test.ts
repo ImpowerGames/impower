@@ -217,7 +217,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
 
   test("an entry whose words go in a `content` of a `#kind` comes with the page, and its words after it", async () => {
     const source = phone({ stream: WAIT }, TURN).replace(
-      "template.dialogue.bubble.incoming #variant=receive  { text }",
+      "template.bubble.incoming #kind=dialogue #variant=receive  { text }",
       "template.said.bubble.incoming #kind=dialogue #variant=receive { content { text } }",
     );
     expect(source).toContain("#kind=dialogue");
@@ -304,7 +304,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
   const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
   const ACTION = {
     stream: "#swap=wait",
-    beside: "action #clear { text }\n    choices { choice { text } }",
+    beside: "content #kind=action #clear { text }\n    choices { choice { text } }",
     extra: 'define audio.beep {\n  src = "https://example.com/beep.wav"\n}',
   };
   const endLeaves = (h: UIHarness) => wire(h.messages).filter((m) => m?.method === "ui/end-leave");
@@ -587,7 +587,7 @@ describe("a reply with `#add=after` is in its place before the next line's entry
 
 describe("two streams in one layout (#3803)", () => {
   const beside = `stream.log #advance=auto #pause=0.2s #replace=run #swap=wait {
-      template.dialogue.note { text }
+      template.note #kind=dialogue { text }
     }`;
 
   test("only the one with `#swap=wait` waits", async () => {
@@ -629,7 +629,7 @@ describe("a line's words and its sounds start together (#3803)", () => {
     ["stays empty", "#swap=wait", "[[clear phone]] MIA [aside]: two >", []],
   ])("on a line beside a page that waits and %s, before that page is there", async (_name, stream, next, entries) => {
     const beside = `stream.log #advance=auto #pause=0.2s {
-      template.dialogue.note #variant=aside { text }
+      template.note #kind=dialogue #variant=aside { text }
     }`;
     const h = await playUntil(phone({ stream, beside }, `MIA [receive]: one >\n${next}`), "one");
     const { clock, sounds } = timed(h);
@@ -739,7 +739,7 @@ test("a waiting stream inside an element that waits as well turns its page and l
   const beside = `panel #swap=wait {
       if open then
         stream.log #advance=auto #pause=0.2s #replace=run #swap=wait {
-          template.dialogue.note #variant=aside { text }
+          template.note #kind=dialogue #variant=aside { text }
         }
       else
         blank { text "-" }

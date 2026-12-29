@@ -15,12 +15,14 @@ import type {
   Value,
 } from "../vm";
 
-const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready"];
+const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused"];
 
 const ENDINGS: readonly (Ending | null | undefined)[] = [null, undefined, "out", "error"];
 
 const STOP_BEAT = 0;
 const STOP_ENDED = 3;
+const STOP_STEP_LIMIT = 4;
+const STOP_DEPTH_LIMIT = 5;
 
 const PART_TEXT = 0;
 
@@ -213,6 +215,12 @@ const readStop = (wire: WireReader): Stop => {
       address: wire.option(() => wire.address()),
       tunnelReturn: wire.flag(),
     };
+  }
+  if (kind === STOP_STEP_LIMIT) {
+    return { kind: "stepLimit" };
+  }
+  if (kind === STOP_DEPTH_LIMIT) {
+    return { kind: "depthLimit" };
   }
   throw new Error(`The Rust VM answered with a stop of kind ${kind}, which this reader does not know.`);
 };

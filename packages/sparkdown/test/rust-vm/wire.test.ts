@@ -114,6 +114,25 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeRun(bytes(3, 0, 0, 0, 0, rest))).toEqual(ended(null, null));
   });
 
+  test("a run that a limit stopped is the limit's kind and a paused standing", () => {
+    const pausedBytes = [2, ...READY_BYTES.slice(1)];
+    const paused: Standing = { ...READY, status: "paused" };
+    const rest = [...pausedBytes, 5, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(16).fill(0)];
+    const stoppedBy = (kind: string) => ({
+      stop: { kind },
+      standing: paused,
+      steps: 5,
+      diagnostics: [],
+      conditions: [],
+      draws: 0,
+      ambientReads: 0,
+    });
+
+    expect(decodeStanding(bytes(pausedBytes))).toEqual(paused);
+    expect(decodeRun(bytes(4, rest))).toEqual(stoppedBy("stepLimit"));
+    expect(decodeRun(bytes(5, rest))).toEqual(stoppedBy("depthLimit"));
+  });
+
   test("a run that an error ended holds its last beat, its diagnostic and its condition", () => {
     const last = [1, 1, 0, 0, 0, 0, 3, 0, 0, 0, ...text("Hi."), 0, 0, 0, 0, 0, 0, 0, 0];
     const steps = [9, 0, 0, 0, 0, 0, 0, 0];

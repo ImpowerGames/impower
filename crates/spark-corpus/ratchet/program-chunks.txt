@@ -1,4 +1,6 @@
 shows-a-line-with-a-comment
 shows-a-load-line
+shows-a-store-beside-the-lines
 shows-action-and-dialogue
+shows-breaks
 shows-glue-inside-a-block-body

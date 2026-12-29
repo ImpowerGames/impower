@@ -60,11 +60,11 @@ layout phone {
   handset {
     ${options.above ?? ""}
     stream.thread #advance=auto #pause=0.6s ${options.settings ?? "#replace=run #stack=bottom"} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send ${options.outgoing ?? "#add=after #from=draft"} { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send ${options.outgoing ?? "#add=after #from=draft"} { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }

@@ -1,5 +1,5 @@
-sparkdown [0..840]
- ├─ LuauLayout [0..722]
+sparkdown [0..854]
+ ├─ LuauLayout [0..736]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
@@ -7,7 +7,7 @@ sparkdown [0..840]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
  │   │       └─ OptionalWhitespace [6..7]: " "
- │   ├─ LuauLayout_content [7..722]
+ │   ├─ LuauLayout_content [7..736]
  │   │   ├─ LuauLayoutNameHeader [7..15]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..14]
  │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..14]
@@ -15,11 +15,11 @@ sparkdown [0..840]
  │   │   │   └─ LuauLayoutNameHeader_end [14..15]
  │   │   │       └─ LuauLayoutNameHeader_end_c1 [14..15]
  │   │   │           └─ Whitespace [14..15]: " "
- │   │   └─ LuauSparkleBraceBody [15..722]
+ │   │   └─ LuauSparkleBraceBody [15..736]
  │   │       ├─ LuauSparkleBraceBody_begin [15..16]
  │   │       │   └─ LuauSparkleBraceBody_begin_c1 [15..16]
  │   │       │       └─ LuauStructBlockOpen [15..16]: "{"
- │   │       ├─ LuauSparkleBraceBody_content [16..721]
+ │   │       ├─ LuauSparkleBraceBody_content [16..735]
  │   │       │   ├─ Newline [16..17]: "\n"
  │   │       │   ├─ Whitespace [17..19]: "  "
  │   │       │   ├─ LuauSparkleElement [19..25]
@@ -807,224 +807,241 @@ sparkdown [0..840]
  │   │       │   │   └─ LuauSparkleElementContinuation_end 697
  │   │       │   ├─ Newline [697..698]: "\n"
  │   │       │   ├─ Whitespace [698..700]: "  "
- │   │       │   ├─ LuauSparkleElement [700..705]
- │   │       │   │   ├─ LuauSparkleElement_begin [700..705]
- │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [700..705]
- │   │       │   │   │       └─ LuauSparkleElementName [700..705]: "title"
- │   │       │   │   └─ LuauSparkleElement_end 705
- │   │       │   ├─ Newline [705..706]: "\n"
- │   │       │   ├─ Whitespace [706..710]: "    "
- │   │       │   ├─ LuauSparkleBlockUnknown [710..711]: "="
- │   │       │   ├─ Whitespace [711..712]: " "
- │   │       │   ├─ LuauSparkleElementBlock [712..720]
- │   │       │   │   ├─ LuauSparkleElementBlock_begin [712..713]
- │   │       │   │   │   └─ LuauSparkleElementBlock_begin_c1 [712..713]
- │   │       │   │   │       └─ LuauStructBlockOpen [712..713]: "{"
- │   │       │   │   ├─ LuauSparkleElementBlock_content [713..719]
- │   │       │   │   │   ├─ Whitespace [713..714]: " "
- │   │       │   │   │   ├─ LuauSparkleElement [714..718]
- │   │       │   │   │   │   ├─ LuauSparkleElement_begin [714..718]
- │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [714..718]
- │   │       │   │   │   │   │       └─ BuiltinComponentName [714..718]: "text"
- │   │       │   │   │   │   └─ LuauSparkleElement_end 718
- │   │       │   │   │   └─ Whitespace [718..719]: " "
- │   │       │   │   └─ LuauSparkleElementBlock_end [719..720]
- │   │       │   │       └─ LuauSparkleElementBlock_end_c1 [719..720]
- │   │       │   │           └─ LuauStructBlockClose [719..720]: "}"
- │   │       │   └─ Newline [720..721]: "\n"
- │   │       └─ LuauSparkleBraceBody_end [721..722]
- │   │           └─ LuauSparkleBraceBody_end_c1 [721..722]
- │   │               └─ LuauStructBlockClose [721..722]: "}"
- │   └─ LuauLayout_end 722
- │       └─ LuauLayout_end_c1 722
- ├─ Newline [722..723]: "\n"
- ├─ Newline [723..724]: "\n"
- ├─ LuauComponent [724..839]
- │   ├─ LuauComponent_begin [724..734]
- │   │   ├─ LuauComponent_begin_c1 724
- │   │   │   └─ OptionalWhitespace 724
- │   │   ├─ LuauComponent_begin_c2 [724..733]
- │   │   │   └─ LuauComponentKeyword [724..733]: "component"
- │   │   └─ LuauComponent_begin_c3 [733..734]
- │   │       └─ OptionalWhitespace [733..734]: " "
- │   ├─ LuauComponent_content [734..839]
- │   │   ├─ LuauComponentNameAndInheritance [734..746]
- │   │   │   ├─ LuauComponentNameAndInheritance_begin [734..738]
- │   │   │   │   └─ LuauComponentNameAndInheritance_begin_c1 [734..738]
- │   │   │   │       └─ LuauDefineName [734..738]: "tile"
- │   │   │   ├─ LuauComponentNameAndInheritance_content [738..745]
- │   │   │   │   └─ LuauFunctionParameters [738..745]
- │   │   │   │       ├─ LuauFunctionParameters_begin [738..739]
- │   │   │   │       │   └─ LuauFunctionParameters_begin_c1 [738..739]
- │   │   │   │       │       └─ PunctuationParenOpen [738..739]: "("
- │   │   │   │       ├─ LuauFunctionParameters_content [739..744]
- │   │   │   │       │   └─ LuauFunctionParameter [739..744]: "label"
- │   │   │   │       └─ LuauFunctionParameters_end [744..745]
- │   │   │   │           └─ LuauFunctionParameters_end_c1 [744..745]
- │   │   │   │               └─ PunctuationParenClose [744..745]: ")"
- │   │   │   └─ LuauComponentNameAndInheritance_end [745..746]
- │   │   │       └─ LuauComponentNameAndInheritance_end_c1 [745..746]
- │   │   │           └─ Whitespace [745..746]: " "
- │   │   └─ LuauSparkleBraceBody [746..839]
- │   │       ├─ LuauSparkleBraceBody_begin [746..747]
- │   │       │   └─ LuauSparkleBraceBody_begin_c1 [746..747]
- │   │       │       └─ LuauStructBlockOpen [746..747]: "{"
- │   │       ├─ LuauSparkleBraceBody_content [747..838]
- │   │       │   ├─ Newline [747..748]: "\n"
- │   │       │   ├─ Whitespace [748..750]: "  "
- │   │       │   ├─ LuauSparkleBlockFor [750..812]
- │   │       │   │   ├─ LuauSparkleBlockFor_begin [750..754]
- │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [750..753]
- │   │       │   │   │   │   └─ LuauForKeyword [750..753]: "for"
- │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [753..754]
- │   │       │   │   │       └─ OptionalWhitespace [753..754]: " "
- │   │       │   │   ├─ LuauSparkleBlockFor_content [754..809]
- │   │       │   │   │   ├─ LuauForCondition [754..767]
- │   │       │   │   │   │   ├─ LuauForCondition_begin 754
- │   │       │   │   │   │   ├─ LuauForCondition_content [754..767]
- │   │       │   │   │   │   │   ├─ LuauAccessPath [754..758]
- │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 754
- │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [754..758]
- │   │       │   │   │   │   │   │   │   └─ LuauAccessPart [754..758]
- │   │       │   │   │   │   │   │   │       └─ LuauVariable [754..758]
- │   │       │   │   │   │   │   │   │           └─ LuauVariable_c1 [754..758]
- │   │       │   │   │   │   │   │   │               └─ LuauVariableName [754..758]: "item"
- │   │       │   │   │   │   │   │   └─ LuauAccessPath_end 758
- │   │       │   │   │   │   │   │       └─ LuauAccessPath_end_c1 758
- │   │       │   │   │   │   │   ├─ RequiredWhitespace [758..759]: " "
- │   │       │   │   │   │   │   ├─ LuauInKeyword [759..761]: "in"
- │   │       │   │   │   │   │   ├─ RequiredWhitespace [761..762]: " "
- │   │       │   │   │   │   │   └─ LuauAccessPath [762..767]
- │   │       │   │   │   │   │       ├─ LuauAccessPath_begin 762
- │   │       │   │   │   │   │       ├─ LuauAccessPath_content [762..767]
- │   │       │   │   │   │   │       │   └─ LuauAccessPart [762..767]
- │   │       │   │   │   │   │       │       └─ LuauVariable [762..767]
- │   │       │   │   │   │   │       │           └─ LuauVariable_c1 [762..767]
- │   │       │   │   │   │   │       │               └─ LuauVariableName [762..767]: "items"
- │   │       │   │   │   │   │       └─ LuauAccessPath_end 767
- │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 767
- │   │       │   │   │   │   └─ LuauForCondition_end 767
- │   │       │   │   │   ├─ LuauSparkleDoMark [767..770]
- │   │       │   │   │   │   ├─ LuauSparkleDoMark_c1 [767..768]
- │   │       │   │   │   │   │   └─ OptionalWhitespace [767..768]: " "
- │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [768..770]
- │   │       │   │   │   │   │   └─ LuauDoKeyword [768..770]: "do"
- │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 770
- │   │       │   │   │   │       └─ OptionalWhitespace 770
- │   │       │   │   │   ├─ Newline [770..771]: "\n"
- │   │       │   │   │   ├─ Whitespace [771..775]: "    "
- │   │       │   │   │   ├─ LuauSparkleElement [775..779]
- │   │       │   │   │   │   ├─ LuauSparkleElement_begin [775..779]
- │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [775..779]
- │   │       │   │   │   │   │       └─ BuiltinComponentName [775..779]: "text"
- │   │       │   │   │   │   └─ LuauSparkleElement_end 779
- │   │       │   │   │   ├─ Newline [779..780]: "\n"
- │   │       │   │   │   ├─ LuauSparkleElementContinuation [780..791]
- │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [780..786]
- │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [780..786]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [780..786]: "      "
- │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [786..791]
- │   │       │   │   │   │   │   └─ LuauSparkleElementParts [786..791]
- │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [786..791]
- │   │       │   │   │   │   │           └─ LuauSparkleElementClass [786..791]
- │   │       │   │   │   │   │               ├─ LuauSparkleElementClass_c1 [786..787]
- │   │       │   │   │   │   │               │   └─ LuauSparkleClassDot [786..787]: "."
- │   │       │   │   │   │   │               └─ LuauSparkleElementClass_c2 [787..791]
- │   │       │   │   │   │   │                   └─ LuauSparkleClassName [787..791]: "item"
- │   │       │   │   │   │   └─ LuauSparkleElementContinuation_end 791
- │   │       │   │   │   ├─ Newline [791..792]: "\n"
- │   │       │   │   │   ├─ LuauSparkleElementContinuation [792..806]
- │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [792..798]
- │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [792..798]
- │   │       │   │   │   │   │       └─ OptionalWhitespace [792..798]: "      "
- │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [798..806]
- │   │       │   │   │   │   │   └─ LuauSparkleElementParts [798..806]
- │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [798..806]
- │   │       │   │   │   │   │           └─ LuauElementContentStringInterpolated [798..806]
- │   │       │   │   │   │   │               ├─ LuauElementContentStringInterpolated_begin [798..799]
- │   │       │   │   │   │   │               │   └─ LuauElementContentStringInterpolated_begin_c1 [798..799]
- │   │       │   │   │   │   │               │       └─ PunctuationStringOpen [798..799]: "\""
- │   │       │   │   │   │   │               ├─ LuauElementContentStringInterpolated_content [799..805]
- │   │       │   │   │   │   │               │   └─ LuauInterpolatedStringExpression [799..805]
- │   │       │   │   │   │   │               │       ├─ LuauInterpolatedStringExpression_begin [799..800]
- │   │       │   │   │   │   │               │       │   └─ LuauInterpolatedStringExpression_begin_c1 [799..800]
- │   │       │   │   │   │   │               │       │       └─ PunctuationBraceOpen [799..800]: "{"
- │   │       │   │   │   │   │               │       ├─ LuauInterpolatedStringExpression_content [800..804]
- │   │       │   │   │   │   │               │       │   └─ LuauAccessPath [800..804]
- │   │       │   │   │   │   │               │       │       ├─ LuauAccessPath_begin 800
- │   │       │   │   │   │   │               │       │       ├─ LuauAccessPath_content [800..804]
- │   │       │   │   │   │   │               │       │       │   └─ LuauAccessPart [800..804]
- │   │       │   │   │   │   │               │       │       │       └─ LuauVariable [800..804]
- │   │       │   │   │   │   │               │       │       │           └─ LuauVariable_c1 [800..804]
- │   │       │   │   │   │   │               │       │       │               └─ LuauVariableName [800..804]: "item"
- │   │       │   │   │   │   │               │       │       └─ LuauAccessPath_end 804
- │   │       │   │   │   │   │               │       │           └─ LuauAccessPath_end_c1 804
- │   │       │   │   │   │   │               │       └─ LuauInterpolatedStringExpression_end [804..805]
- │   │       │   │   │   │   │               │           └─ LuauInterpolatedStringExpression_end_c1 [804..805]
- │   │       │   │   │   │   │               │               └─ PunctuationBraceClose [804..805]: "}"
- │   │       │   │   │   │   │               └─ LuauElementContentStringInterpolated_end [805..806]
- │   │       │   │   │   │   │                   └─ LuauElementContentStringInterpolated_end_c1 [805..806]
- │   │       │   │   │   │   │                       └─ PunctuationStringClose [805..806]: "\""
- │   │       │   │   │   │   └─ LuauSparkleElementContinuation_end 806
- │   │       │   │   │   ├─ Newline [806..807]: "\n"
- │   │       │   │   │   └─ Whitespace [807..809]: "  "
- │   │       │   │   └─ LuauSparkleBlockFor_end [809..812]
- │   │       │   │       └─ LuauSparkleBlockFor_end_c1 [809..812]
- │   │       │   │           └─ LuauEndKeyword [809..812]: "end"
- │   │       │   ├─ Newline [812..813]: "\n"
- │   │       │   ├─ Whitespace [813..815]: "  "
- │   │       │   ├─ LuauSparkleElement [815..829]
- │   │       │   │   ├─ LuauSparkleElement_begin [815..819]
- │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [815..819]
- │   │       │   │   │       └─ BuiltinComponentName [815..819]: "text"
- │   │       │   │   ├─ LuauSparkleElement_content [819..829]
- │   │       │   │   │   └─ LuauSparkleElementParts [819..829]
- │   │       │   │   │       └─ LuauSparkleElementParts_c1 [819..829]
- │   │       │   │   │           ├─ RequiredWhitespace [819..820]: " "
- │   │       │   │   │           └─ LuauElementContentStringInterpolated [820..829]
- │   │       │   │   │               ├─ LuauElementContentStringInterpolated_begin [820..821]
- │   │       │   │   │               │   └─ LuauElementContentStringInterpolated_begin_c1 [820..821]
- │   │       │   │   │               │       └─ PunctuationStringOpen [820..821]: "\""
- │   │       │   │   │               ├─ LuauElementContentStringInterpolated_content [821..828]
- │   │       │   │   │               │   └─ LuauInterpolatedStringExpression [821..828]
- │   │       │   │   │               │       ├─ LuauInterpolatedStringExpression_begin [821..822]
- │   │       │   │   │               │       │   └─ LuauInterpolatedStringExpression_begin_c1 [821..822]
- │   │       │   │   │               │       │       └─ PunctuationBraceOpen [821..822]: "{"
- │   │       │   │   │               │       ├─ LuauInterpolatedStringExpression_content [822..827]
- │   │       │   │   │               │       │   └─ LuauAccessPath [822..827]
- │   │       │   │   │               │       │       ├─ LuauAccessPath_begin 822
- │   │       │   │   │               │       │       ├─ LuauAccessPath_content [822..827]
- │   │       │   │   │               │       │       │   └─ LuauAccessPart [822..827]
- │   │       │   │   │               │       │       │       └─ LuauVariable [822..827]
- │   │       │   │   │               │       │       │           └─ LuauVariable_c1 [822..827]
- │   │       │   │   │               │       │       │               └─ LuauVariableName [822..827]: "label"
- │   │       │   │   │               │       │       └─ LuauAccessPath_end 827
- │   │       │   │   │               │       │           └─ LuauAccessPath_end_c1 827
- │   │       │   │   │               │       └─ LuauInterpolatedStringExpression_end [827..828]
- │   │       │   │   │               │           └─ LuauInterpolatedStringExpression_end_c1 [827..828]
- │   │       │   │   │               │               └─ PunctuationBraceClose [827..828]: "}"
- │   │       │   │   │               └─ LuauElementContentStringInterpolated_end [828..829]
- │   │       │   │   │                   └─ LuauElementContentStringInterpolated_end_c1 [828..829]
- │   │       │   │   │                       └─ PunctuationStringClose [828..829]: "\""
- │   │       │   │   └─ LuauSparkleElement_end 829
- │   │       │   ├─ Newline [829..830]: "\n"
- │   │       │   ├─ LuauSparkleElementContinuation [830..837]
- │   │       │   │   ├─ LuauSparkleElementContinuation_begin [830..832]
- │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [830..832]
- │   │       │   │   │       └─ OptionalWhitespace [830..832]: "  "
- │   │       │   │   ├─ LuauSparkleElementContinuation_content [832..837]
- │   │       │   │   │   └─ LuauSparkleElementParts [832..837]
- │   │       │   │   │       └─ LuauSparkleElementParts_c1 [832..837]
- │   │       │   │   │           └─ LuauSparkleElementClass [832..837]
- │   │       │   │   │               ├─ LuauSparkleElementClass_c1 [832..833]
- │   │       │   │   │               │   └─ LuauSparkleClassDot [832..833]: "."
- │   │       │   │   │               └─ LuauSparkleElementClass_c2 [833..837]
- │   │       │   │   │                   └─ LuauSparkleClassName [833..837]: "last"
- │   │       │   │   └─ LuauSparkleElementContinuation_end 837
- │   │       │   └─ Newline [837..838]: "\n"
- │   │       └─ LuauSparkleBraceBody_end [838..839]
- │   │           └─ LuauSparkleBraceBody_end_c1 [838..839]
- │   │               └─ LuauStructBlockClose [838..839]: "}"
- │   └─ LuauComponent_end 839
- │       └─ LuauComponent_end_c1 839
- └─ Newline [839..840]: "\n"
+ │   │       │   ├─ LuauSparkleElement [700..719]
+ │   │       │   │   ├─ LuauSparkleElement_begin [700..707]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [700..707]
+ │   │       │   │   │       └─ LuauSparkleEntryElementName [700..707]: "content"
+ │   │       │   │   ├─ LuauSparkleElement_content [707..719]
+ │   │       │   │   │   └─ LuauSparkleElementParts [707..719]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [707..719]
+ │   │       │   │   │           ├─ RequiredWhitespace [707..708]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [708..719]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [708..709]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [708..709]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [709..713]
+ │   │       │   │   │               │   └─ StyleAttributeName [709..713]: "kind"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c4 [713..714]
+ │   │       │   │   │               │   └─ EqualOperator [713..714]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c6 [714..719]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [714..719]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [714..719]
+ │   │       │   │   │                           └─ InlinePropWordValue [714..719]
+ │   │       │   │   │                               └─ InlinePropWordValue_c1 [714..719]
+ │   │       │   │   │                                   └─ UnquotedString [714..719]: "title"
+ │   │       │   │   └─ LuauSparkleElement_end 719
+ │   │       │   ├─ Newline [719..720]: "\n"
+ │   │       │   ├─ Whitespace [720..724]: "    "
+ │   │       │   ├─ LuauSparkleBlockUnknown [724..725]: "="
+ │   │       │   ├─ Whitespace [725..726]: " "
+ │   │       │   ├─ LuauSparkleElementBlock [726..734]
+ │   │       │   │   ├─ LuauSparkleElementBlock_begin [726..727]
+ │   │       │   │   │   └─ LuauSparkleElementBlock_begin_c1 [726..727]
+ │   │       │   │   │       └─ LuauStructBlockOpen [726..727]: "{"
+ │   │       │   │   ├─ LuauSparkleElementBlock_content [727..733]
+ │   │       │   │   │   ├─ Whitespace [727..728]: " "
+ │   │       │   │   │   ├─ LuauSparkleElement [728..732]
+ │   │       │   │   │   │   ├─ LuauSparkleElement_begin [728..732]
+ │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [728..732]
+ │   │       │   │   │   │   │       └─ BuiltinComponentName [728..732]: "text"
+ │   │       │   │   │   │   └─ LuauSparkleElement_end 732
+ │   │       │   │   │   └─ Whitespace [732..733]: " "
+ │   │       │   │   └─ LuauSparkleElementBlock_end [733..734]
+ │   │       │   │       └─ LuauSparkleElementBlock_end_c1 [733..734]
+ │   │       │   │           └─ LuauStructBlockClose [733..734]: "}"
+ │   │       │   └─ Newline [734..735]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [735..736]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [735..736]
+ │   │               └─ LuauStructBlockClose [735..736]: "}"
+ │   └─ LuauLayout_end 736
+ │       └─ LuauLayout_end_c1 736
+ ├─ Newline [736..737]: "\n"
+ ├─ Newline [737..738]: "\n"
+ ├─ LuauComponent [738..853]
+ │   ├─ LuauComponent_begin [738..748]
+ │   │   ├─ LuauComponent_begin_c1 738
+ │   │   │   └─ OptionalWhitespace 738
+ │   │   ├─ LuauComponent_begin_c2 [738..747]
+ │   │   │   └─ LuauComponentKeyword [738..747]: "component"
+ │   │   └─ LuauComponent_begin_c3 [747..748]
+ │   │       └─ OptionalWhitespace [747..748]: " "
+ │   ├─ LuauComponent_content [748..853]
+ │   │   ├─ LuauComponentNameAndInheritance [748..760]
+ │   │   │   ├─ LuauComponentNameAndInheritance_begin [748..752]
+ │   │   │   │   └─ LuauComponentNameAndInheritance_begin_c1 [748..752]
+ │   │   │   │       └─ LuauDefineName [748..752]: "tile"
+ │   │   │   ├─ LuauComponentNameAndInheritance_content [752..759]
+ │   │   │   │   └─ LuauFunctionParameters [752..759]
+ │   │   │   │       ├─ LuauFunctionParameters_begin [752..753]
+ │   │   │   │       │   └─ LuauFunctionParameters_begin_c1 [752..753]
+ │   │   │   │       │       └─ PunctuationParenOpen [752..753]: "("
+ │   │   │   │       ├─ LuauFunctionParameters_content [753..758]
+ │   │   │   │       │   └─ LuauFunctionParameter [753..758]: "label"
+ │   │   │   │       └─ LuauFunctionParameters_end [758..759]
+ │   │   │   │           └─ LuauFunctionParameters_end_c1 [758..759]
+ │   │   │   │               └─ PunctuationParenClose [758..759]: ")"
+ │   │   │   └─ LuauComponentNameAndInheritance_end [759..760]
+ │   │   │       └─ LuauComponentNameAndInheritance_end_c1 [759..760]
+ │   │   │           └─ Whitespace [759..760]: " "
+ │   │   └─ LuauSparkleBraceBody [760..853]
+ │   │       ├─ LuauSparkleBraceBody_begin [760..761]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [760..761]
+ │   │       │       └─ LuauStructBlockOpen [760..761]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [761..852]
+ │   │       │   ├─ Newline [761..762]: "\n"
+ │   │       │   ├─ Whitespace [762..764]: "  "
+ │   │       │   ├─ LuauSparkleBlockFor [764..826]
+ │   │       │   │   ├─ LuauSparkleBlockFor_begin [764..768]
+ │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [764..767]
+ │   │       │   │   │   │   └─ LuauForKeyword [764..767]: "for"
+ │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [767..768]
+ │   │       │   │   │       └─ OptionalWhitespace [767..768]: " "
+ │   │       │   │   ├─ LuauSparkleBlockFor_content [768..823]
+ │   │       │   │   │   ├─ LuauForCondition [768..781]
+ │   │       │   │   │   │   ├─ LuauForCondition_begin 768
+ │   │       │   │   │   │   ├─ LuauForCondition_content [768..781]
+ │   │       │   │   │   │   │   ├─ LuauAccessPath [768..772]
+ │   │       │   │   │   │   │   │   ├─ LuauAccessPath_begin 768
+ │   │       │   │   │   │   │   │   ├─ LuauAccessPath_content [768..772]
+ │   │       │   │   │   │   │   │   │   └─ LuauAccessPart [768..772]
+ │   │       │   │   │   │   │   │   │       └─ LuauVariable [768..772]
+ │   │       │   │   │   │   │   │   │           └─ LuauVariable_c1 [768..772]
+ │   │       │   │   │   │   │   │   │               └─ LuauVariableName [768..772]: "item"
+ │   │       │   │   │   │   │   │   └─ LuauAccessPath_end 772
+ │   │       │   │   │   │   │   │       └─ LuauAccessPath_end_c1 772
+ │   │       │   │   │   │   │   ├─ RequiredWhitespace [772..773]: " "
+ │   │       │   │   │   │   │   ├─ LuauInKeyword [773..775]: "in"
+ │   │       │   │   │   │   │   ├─ RequiredWhitespace [775..776]: " "
+ │   │       │   │   │   │   │   └─ LuauAccessPath [776..781]
+ │   │       │   │   │   │   │       ├─ LuauAccessPath_begin 776
+ │   │       │   │   │   │   │       ├─ LuauAccessPath_content [776..781]
+ │   │       │   │   │   │   │       │   └─ LuauAccessPart [776..781]
+ │   │       │   │   │   │   │       │       └─ LuauVariable [776..781]
+ │   │       │   │   │   │   │       │           └─ LuauVariable_c1 [776..781]
+ │   │       │   │   │   │   │       │               └─ LuauVariableName [776..781]: "items"
+ │   │       │   │   │   │   │       └─ LuauAccessPath_end 781
+ │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 781
+ │   │       │   │   │   │   └─ LuauForCondition_end 781
+ │   │       │   │   │   ├─ LuauSparkleDoMark [781..784]
+ │   │       │   │   │   │   ├─ LuauSparkleDoMark_c1 [781..782]
+ │   │       │   │   │   │   │   └─ OptionalWhitespace [781..782]: " "
+ │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [782..784]
+ │   │       │   │   │   │   │   └─ LuauDoKeyword [782..784]: "do"
+ │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 784
+ │   │       │   │   │   │       └─ OptionalWhitespace 784
+ │   │       │   │   │   ├─ Newline [784..785]: "\n"
+ │   │       │   │   │   ├─ Whitespace [785..789]: "    "
+ │   │       │   │   │   ├─ LuauSparkleElement [789..793]
+ │   │       │   │   │   │   ├─ LuauSparkleElement_begin [789..793]
+ │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [789..793]
+ │   │       │   │   │   │   │       └─ BuiltinComponentName [789..793]: "text"
+ │   │       │   │   │   │   └─ LuauSparkleElement_end 793
+ │   │       │   │   │   ├─ Newline [793..794]: "\n"
+ │   │       │   │   │   ├─ LuauSparkleElementContinuation [794..805]
+ │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [794..800]
+ │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [794..800]
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [794..800]: "      "
+ │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [800..805]
+ │   │       │   │   │   │   │   └─ LuauSparkleElementParts [800..805]
+ │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [800..805]
+ │   │       │   │   │   │   │           └─ LuauSparkleElementClass [800..805]
+ │   │       │   │   │   │   │               ├─ LuauSparkleElementClass_c1 [800..801]
+ │   │       │   │   │   │   │               │   └─ LuauSparkleClassDot [800..801]: "."
+ │   │       │   │   │   │   │               └─ LuauSparkleElementClass_c2 [801..805]
+ │   │       │   │   │   │   │                   └─ LuauSparkleClassName [801..805]: "item"
+ │   │       │   │   │   │   └─ LuauSparkleElementContinuation_end 805
+ │   │       │   │   │   ├─ Newline [805..806]: "\n"
+ │   │       │   │   │   ├─ LuauSparkleElementContinuation [806..820]
+ │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [806..812]
+ │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [806..812]
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [806..812]: "      "
+ │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [812..820]
+ │   │       │   │   │   │   │   └─ LuauSparkleElementParts [812..820]
+ │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [812..820]
+ │   │       │   │   │   │   │           └─ LuauElementContentStringInterpolated [812..820]
+ │   │       │   │   │   │   │               ├─ LuauElementContentStringInterpolated_begin [812..813]
+ │   │       │   │   │   │   │               │   └─ LuauElementContentStringInterpolated_begin_c1 [812..813]
+ │   │       │   │   │   │   │               │       └─ PunctuationStringOpen [812..813]: "\""
+ │   │       │   │   │   │   │               ├─ LuauElementContentStringInterpolated_content [813..819]
+ │   │       │   │   │   │   │               │   └─ LuauInterpolatedStringExpression [813..819]
+ │   │       │   │   │   │   │               │       ├─ LuauInterpolatedStringExpression_begin [813..814]
+ │   │       │   │   │   │   │               │       │   └─ LuauInterpolatedStringExpression_begin_c1 [813..814]
+ │   │       │   │   │   │   │               │       │       └─ PunctuationBraceOpen [813..814]: "{"
+ │   │       │   │   │   │   │               │       ├─ LuauInterpolatedStringExpression_content [814..818]
+ │   │       │   │   │   │   │               │       │   └─ LuauAccessPath [814..818]
+ │   │       │   │   │   │   │               │       │       ├─ LuauAccessPath_begin 814
+ │   │       │   │   │   │   │               │       │       ├─ LuauAccessPath_content [814..818]
+ │   │       │   │   │   │   │               │       │       │   └─ LuauAccessPart [814..818]
+ │   │       │   │   │   │   │               │       │       │       └─ LuauVariable [814..818]
+ │   │       │   │   │   │   │               │       │       │           └─ LuauVariable_c1 [814..818]
+ │   │       │   │   │   │   │               │       │       │               └─ LuauVariableName [814..818]: "item"
+ │   │       │   │   │   │   │               │       │       └─ LuauAccessPath_end 818
+ │   │       │   │   │   │   │               │       │           └─ LuauAccessPath_end_c1 818
+ │   │       │   │   │   │   │               │       └─ LuauInterpolatedStringExpression_end [818..819]
+ │   │       │   │   │   │   │               │           └─ LuauInterpolatedStringExpression_end_c1 [818..819]
+ │   │       │   │   │   │   │               │               └─ PunctuationBraceClose [818..819]: "}"
+ │   │       │   │   │   │   │               └─ LuauElementContentStringInterpolated_end [819..820]
+ │   │       │   │   │   │   │                   └─ LuauElementContentStringInterpolated_end_c1 [819..820]
+ │   │       │   │   │   │   │                       └─ PunctuationStringClose [819..820]: "\""
+ │   │       │   │   │   │   └─ LuauSparkleElementContinuation_end 820
+ │   │       │   │   │   ├─ Newline [820..821]: "\n"
+ │   │       │   │   │   └─ Whitespace [821..823]: "  "
+ │   │       │   │   └─ LuauSparkleBlockFor_end [823..826]
+ │   │       │   │       └─ LuauSparkleBlockFor_end_c1 [823..826]
+ │   │       │   │           └─ LuauEndKeyword [823..826]: "end"
+ │   │       │   ├─ Newline [826..827]: "\n"
+ │   │       │   ├─ Whitespace [827..829]: "  "
+ │   │       │   ├─ LuauSparkleElement [829..843]
+ │   │       │   │   ├─ LuauSparkleElement_begin [829..833]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [829..833]
+ │   │       │   │   │       └─ BuiltinComponentName [829..833]: "text"
+ │   │       │   │   ├─ LuauSparkleElement_content [833..843]
+ │   │       │   │   │   └─ LuauSparkleElementParts [833..843]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [833..843]
+ │   │       │   │   │           ├─ RequiredWhitespace [833..834]: " "
+ │   │       │   │   │           └─ LuauElementContentStringInterpolated [834..843]
+ │   │       │   │   │               ├─ LuauElementContentStringInterpolated_begin [834..835]
+ │   │       │   │   │               │   └─ LuauElementContentStringInterpolated_begin_c1 [834..835]
+ │   │       │   │   │               │       └─ PunctuationStringOpen [834..835]: "\""
+ │   │       │   │   │               ├─ LuauElementContentStringInterpolated_content [835..842]
+ │   │       │   │   │               │   └─ LuauInterpolatedStringExpression [835..842]
+ │   │       │   │   │               │       ├─ LuauInterpolatedStringExpression_begin [835..836]
+ │   │       │   │   │               │       │   └─ LuauInterpolatedStringExpression_begin_c1 [835..836]
+ │   │       │   │   │               │       │       └─ PunctuationBraceOpen [835..836]: "{"
+ │   │       │   │   │               │       ├─ LuauInterpolatedStringExpression_content [836..841]
+ │   │       │   │   │               │       │   └─ LuauAccessPath [836..841]
+ │   │       │   │   │               │       │       ├─ LuauAccessPath_begin 836
+ │   │       │   │   │               │       │       ├─ LuauAccessPath_content [836..841]
+ │   │       │   │   │               │       │       │   └─ LuauAccessPart [836..841]
+ │   │       │   │   │               │       │       │       └─ LuauVariable [836..841]
+ │   │       │   │   │               │       │       │           └─ LuauVariable_c1 [836..841]
+ │   │       │   │   │               │       │       │               └─ LuauVariableName [836..841]: "label"
+ │   │       │   │   │               │       │       └─ LuauAccessPath_end 841
+ │   │       │   │   │               │       │           └─ LuauAccessPath_end_c1 841
+ │   │       │   │   │               │       └─ LuauInterpolatedStringExpression_end [841..842]
+ │   │       │   │   │               │           └─ LuauInterpolatedStringExpression_end_c1 [841..842]
+ │   │       │   │   │               │               └─ PunctuationBraceClose [841..842]: "}"
+ │   │       │   │   │               └─ LuauElementContentStringInterpolated_end [842..843]
+ │   │       │   │   │                   └─ LuauElementContentStringInterpolated_end_c1 [842..843]
+ │   │       │   │   │                       └─ PunctuationStringClose [842..843]: "\""
+ │   │       │   │   └─ LuauSparkleElement_end 843
+ │   │       │   ├─ Newline [843..844]: "\n"
+ │   │       │   ├─ LuauSparkleElementContinuation [844..851]
+ │   │       │   │   ├─ LuauSparkleElementContinuation_begin [844..846]
+ │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [844..846]
+ │   │       │   │   │       └─ OptionalWhitespace [844..846]: "  "
+ │   │       │   │   ├─ LuauSparkleElementContinuation_content [846..851]
+ │   │       │   │   │   └─ LuauSparkleElementParts [846..851]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [846..851]
+ │   │       │   │   │           └─ LuauSparkleElementClass [846..851]
+ │   │       │   │   │               ├─ LuauSparkleElementClass_c1 [846..847]
+ │   │       │   │   │               │   └─ LuauSparkleClassDot [846..847]: "."
+ │   │       │   │   │               └─ LuauSparkleElementClass_c2 [847..851]
+ │   │       │   │   │                   └─ LuauSparkleClassName [847..851]: "last"
+ │   │       │   │   └─ LuauSparkleElementContinuation_end 851
+ │   │       │   └─ Newline [851..852]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [852..853]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [852..853]
+ │   │               └─ LuauStructBlockClose [852..853]: "}"
+ │   └─ LuauComponent_end 853
+ │       └─ LuauComponent_end_c1 853
+ └─ Newline [853..854]: "\n"

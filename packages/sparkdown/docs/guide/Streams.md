@@ -8,7 +8,7 @@ A `text` element holds one line, and the next line replaces it. A `stream` keeps
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -27,25 +27,7 @@ scene start
 end
 ```
 
-The `template` elements written directly inside a `stream` are its templates. A template takes the lines of every kind it carries as a class and of every kind named by an element inside it, at any depth, by the same rule that sends a line to a box: `dialogue` takes dialogue lines, `action` takes action lines, and a name you write to with `@name:` takes those lines. A template that carries a kind as a class, such as `template.dialogue.bubble`, writes the line to its own `text`, as an element named after the kind does. A stream may hold a template for each kind it shows, or one template that takes several:
-
-```sparkdown
-layout log {
-  stream {
-    template.said {
-      speakername { text }
-      dialogue { text }
-    }
-    template.action.narrated { text }
-  }
-}
-```
-
-Here dialogue lines make `said` entries, with the name and the line in their own elements, and action lines make `narrated` entries. A template holding both `dialogue { text }` and `action { text }` would take lines of either kind.
-
-Only a `template` makes entries. Any other element written directly inside a stream makes none, and the editor warns on it with the `template.` form to write instead: for `dialogue.bubble { text }`, "A stream makes its entries only from `template` elements, so `dialogue.bubble` makes none. Write `template.dialogue.bubble`." A template that carries no kind and holds no element named after one can take no line, and the editor warns on it too. A `template` anywhere outside a stream or a cast is ignored, with a warning.
-
-`#kind` names a template's kind without a class, and a [`content`](./Layouts.md#where-a-lines-text-goes-content) inside it takes that kind. This `log` makes the same entries as the one above:
+The `template` elements written directly inside a `stream` are its templates. `#kind` says which lines a template takes: `#kind=dialogue` takes dialogue lines, `#kind=action` takes action lines, and `#kind=note` takes the lines you write with `@note:`. A template writes the line to its own `text`, or to the [`content`](./Layouts.md#where-a-lines-text-goes-content) inside it when it holds one. A stream may hold a template for each kind it shows:
 
 ```sparkdown
 layout log {
@@ -59,15 +41,19 @@ layout log {
 }
 ```
 
+Here dialogue lines make `said` entries, with the name and the line in their own elements, and action lines make `narrated` entries. A `content` in a template takes the template's kind unless it has a `#kind` of its own, and a template also takes the lines of every `content` inside it, at any depth. So a template holding `content #kind=dialogue { text }` and `content #kind=action { text }` takes lines of either kind. A name of your own works as an element or a class too: `template.note { text }` takes `@note:` lines.
+
+Only a `template` makes entries. Any other element written directly inside a stream makes none, and the editor warns on it with the `template.` form to write instead: for `bubble { text }`, "A stream makes its entries only from `template` elements, so `bubble` makes none. Write `template.bubble`." A kind as a template's class, as in `template.dialogue { text }`, is an error with the `#kind` to write instead. A template with no kind, and none on anything inside it, can take no line, and the editor warns on it too. A `template` anywhere outside a stream or a cast is ignored, with a warning.
+
 A template can be limited to a variant or a speaker ([Variants](./Variants.md)). A line makes its entry from the template whose `#variant` and `#speaker` both match it, then one whose `#variant` matches and that has no `#speaker`, then one whose `#speaker` matches and that has no `#variant`, and then one with neither. Between two templates that fit equally, the first written wins. A template with no `#variant` therefore takes every line that no template limited to its variant takes:
 
 ```sparkdown
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
-      template.dialogue.bubble { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -75,7 +61,7 @@ layout phone {
 
 Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing one, and a line with any other variant, or none, a plain bubble. Without the last template those lines would add nothing. Every entry carries `#variant` and `#speaker` for its own line, whichever template made it, so `(#variant=send) { … }` and `(#speaker=bunny) { … }` in a style select it.
 
-A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `speakername` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A template built from a component names the kind once, on the element directly around the `text`, as in `template.bubble { framed { dialogue { text } } }`: the template takes dialogue lines because of the `dialogue` inside it, and each line shows in that `dialogue`, inside `framed` ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `speakername` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. In a template built from a component, the `content` goes directly around the `text`, as in `template.bubble #kind=dialogue { framed { content { text } } }`: each line shows in that `content`, inside `framed` ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`, unless the stream's own `#replace` or `#clear` takes them away sooner (see [Replacing at each run](#replacing-at-each-run) and [`#clear` on a stream](#clear-on-a-stream)). After a clear, the line the clear is on becomes the first entry, after any entries the stream's `#carry` keeps (see [Replacing at each run](#replacing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Layouts & Navigation](./Layouts.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
 
@@ -96,7 +82,7 @@ A stream is an element like any other, so it takes classes and props, and a `def
 ```sparkdown
 layout phone {
   stream.thread #height=240px {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -124,7 +110,7 @@ Props written on a `stream` set how it shows its lines. With `#advance=auto`, ea
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -171,7 +157,7 @@ The game reads a run's lines before it shows any of them, as it reads a menu's o
 
 Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
 
-An empty element beside the stream holds room the same way for the run's next line that writes to it. The line has to be one a stream of the layout takes: a line that none of them has a template for goes elsewhere, so the run ends before it and nothing holds room for it. A reply strip therefore holds room for a `[send]` reply only when a stream beside it also has a template for that variant, such as `template.dialogue.bubble.outgoing #variant=send { text }` beside `template.dialogue.bubble.incoming #variant=receive { text }`. From the start of the run, or from the moment it becomes empty during the run, the element takes the size that line's words will take, with nothing visible, so a reply strip under a thread is already as tall as a reply that wraps, and the messages above it do not move when the reply starts. When the line starts, its words show in the room already there and the element keeps its size. The element plays `@initial` and `@show` when the line starts, not when the room is held, and nothing inside it, such as a rule drawn in a reply strip, shows while the room is held. An element that still holds an earlier line's words gets no room until it is empty, for example when `#clear` empties it. Room is held for words only: a picture written to an element is placed when its line starts. A run that is not gathered holds no room, so with `#advance=click` in a layout you opened, the element is written when its line starts; a line before it that ends with `>>` gathers the run through it, and then the element holds its room from that earlier line. In the built-in `exchange` layout the second speaker's name holds its room from the run's first line.
+An empty element beside the stream holds room the same way for the run's next line that writes to it. The line has to be one a stream of the layout takes: a line that none of them has a template for goes elsewhere, so the run ends before it and nothing holds room for it. A reply strip therefore holds room for a `[send]` reply only when a stream beside it also has a template for that variant, such as `template.bubble.outgoing #kind=dialogue #variant=send { text }` beside `template.bubble.incoming #kind=dialogue #variant=receive { text }`. From the start of the run, or from the moment it becomes empty during the run, the element takes the size that line's words will take, with nothing visible, so a reply strip under a thread is already as tall as a reply that wraps, and the messages above it do not move when the reply starts. When the line starts, its words show in the room already there and the element keeps its size. The element plays `@initial` and `@show` when the line starts, not when the room is held, and nothing inside it, such as a rule drawn in a reply strip, shows while the room is held. An element that still holds an earlier line's words gets no room until it is empty, for example when `#clear` empties it. Room is held for words only: a picture written to an element is placed when its line starts. A run that is not gathered holds no room, so with `#advance=click` in a layout you opened, the element is written when its line starts; a line before it that ends with `>>` gathers the run through it, and then the element holds its room from that earlier line. In the built-in `exchange` layout the second speaker's name holds its room from the run's first line.
 
 Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line, holds the room an element beside the stream would hold there, and shows the lines up to the one you picked. A click during a run shows every line up to its wait and leaves no room held.
 
@@ -183,7 +169,7 @@ With `#replace=run`, each new run turns the stream to a fresh page: when the fir
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -217,7 +203,7 @@ With `#swap=wait` on the stream, the new page comes once the old one is gone. In
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s #replace=run #carry=1 #swap=wait {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -249,7 +235,7 @@ With `#clear`, a stream's entries do not outlast the lines that wrote them. The 
 ```sparkdown
 layout phone {
   stream.thread #advance=auto #clear {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -293,7 +279,7 @@ With `#stack=bottom`, each line arrives at the bottom of the stream and the entr
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s #stack=bottom {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -332,7 +318,7 @@ store thread_mode = "auto"
 
 layout phone {
   stream.thread #advance={thread_mode} #pause={message_pause} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -369,11 +355,11 @@ A template with `#add=after` adds its entry when its line ends instead of when i
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -441,17 +427,17 @@ An ordinary box and a stream whose templates carry `#add=after` make a backlog: 
 replace layout main {
   backlog {
     stream.history {
-      template.dialogue.said #add=after {
+      template.said #kind=dialogue #add=after {
         speakername { text }
-        dialogue { text }
+        content { text }
       }
-      template.action.narrated #add=after { text }
+      template.narrated #kind=action #add=after { text }
     }
   }
   box {
     speakername { text }
-    dialogue { text }
-    action { text }
+    content #kind=dialogue { text }
+    content #kind=action { text }
   }
 }
 
@@ -471,11 +457,11 @@ A template with `#from=NAME` makes its entry start level with the element `NAME`
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -534,8 +520,8 @@ layout log {
     status.typing #variant=send { text }
   }
   stream.history {
-    template.dialogue.said #variant=send #from=typing { text }
-    template.dialogue.heard #variant=receive { text }
+    template.said #kind=dialogue #variant=send #from=typing { text }
+    template.heard #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -555,11 +541,11 @@ store reply_origin = "draft"
 
 layout phone {
   stream.thread #advance=auto {
-    template.dialogue.bubble.incoming #variant=receive { text }
-    template.dialogue.bubble.outgoing #variant=send #add={reply_timing} #from={reply_origin} { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
+    template.bubble.outgoing #kind=dialogue #variant=send #add={reply_timing} #from={reply_origin} { text }
   }
   compose {
-    dialogue.draft #variant=send #clear { text }
+    content.draft #kind=dialogue #variant=send #clear { text }
   }
 }
 ```
@@ -773,4 +759,4 @@ The chat's look comes from three states of an entry, which any stream's entries 
 - `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chatname` under it. An entry after a line with no speaker is never `@speaker_repeated`.
 - `#variant=send` selects the player's own messages.
 
-An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.dialogue.bubble { avatar { image }; text }`.
+An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.bubble #kind=dialogue { avatar { image }; text }`.

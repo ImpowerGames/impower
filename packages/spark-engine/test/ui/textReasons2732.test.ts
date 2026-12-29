@@ -175,31 +175,31 @@ type Kind = {
 
 const KINDS: Kind[] = [
   {
-    kind: "an exact name",
-    element: "action",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { action${c} { text } }\n}\n`,
+    kind: "a line's kind",
+    element: "content #kind=action",
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { content #kind=action${c} { text } }\n}\n`,
     names: ["action"],
     slot: "action",
   },
   {
     kind: "an alias",
-    element: "dialogue.action",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { dialogue.action${c} { text } }\n}\n`,
-    names: ["action", "dialogue"],
-    slot: "dialogue action",
+    element: "note.badge",
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { note.badge${c} { text } }\n}\n`,
+    names: ["badge", "note"],
+    slot: "note badge",
   },
   {
     kind: "a multi-name slot",
-    element: "title.action",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { title.action${c} { text } }\n}\n`,
-    names: ["title action", "action"],
-    slot: "title action",
+    element: "headline.badge",
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { headline.badge${c} { text } }\n}\n`,
+    names: ["headline badge", "badge"],
+    slot: "headline badge",
   },
   {
     kind: "an element inside a stream",
-    element: "dialogue",
+    element: "content #kind=dialogue",
     layout: (c) =>
-      `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
+      `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { content #kind=dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.bubble #kind=dialogue${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,
@@ -235,7 +235,7 @@ const SITES: Site[] = [
       const ui: any = h.game.module.ui;
       const touched = new Set(ui.findElements(kind.slot).map((el: any) => el.id));
       if (kind.stream) {
-        expect(ui.getTransientTargets()).not.toContain("template dialogue bubble");
+        expect(ui.getTransientTargets()).not.toContain("template bubble");
       }
       return ui
         .getTransientTargets()

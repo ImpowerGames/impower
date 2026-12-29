@@ -11,10 +11,10 @@ let beatNumber = 0;
 
 const src = `layout main {
   textbox {
-    dialogue.outer {
+    content.outer #kind=dialogue {
       text
       line {
-        dialogue.inner { text }
+        content.inner #kind=dialogue { text }
       }
     }
   }

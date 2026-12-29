@@ -412,11 +412,15 @@ define image.sky {
 }
 
 override style.action {
-  ${FADE}
+  (> content) {
+    ${FADE}
+  }
 }
 
 override style.dialogue {
-  ${FADE}
+  (> content) {
+    ${FADE}
+  }
 }
 
 replace layout textbox {
@@ -471,7 +475,7 @@ end
     await finish(h, "hide");
     expect(destroyed(h.messages)).toEqual([narration]);
     expect(looks(h.messages)).toContainEqual([speech, "show"]);
-    expect(written(h.messages, "dialogue")).toHaveLength(1);
+    expect(written(h.messages, "dialogue").map(({ params }) => params.target)).toEqual(["speakername", "dialogue"]);
     await settle(h);
     expect(atRest(h)).toEqual([]);
   });

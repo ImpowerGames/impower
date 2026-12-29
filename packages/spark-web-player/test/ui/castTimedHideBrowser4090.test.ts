@@ -13,7 +13,7 @@ const LAYER = "portrait { image }";
 
 const CAST = "cast { template.actor { portrait { image } } }";
 
-const TALKING_CAST = "cast { template.actor { portrait { image } dialogue #clear { text } } }";
+const TALKING_CAST = "cast { template.actor { portrait { image } content #kind=dialogue #clear { text } } }";
 
 const TWO_PICTURES = "cast { template.actor { portrait { image } prop { image } } }";
 
@@ -49,8 +49,8 @@ define image.leo {
 
 layout main {
   ${portrait}
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
   speakername #clear { text }
 }
 
@@ -191,7 +191,7 @@ describe.each([
 
 describe("in Chromium, a cast's card during and after a timed hide (I-4090)", () => {
   const wordsIn = (page: Page) =>
-    page.evaluate(() => [...document.querySelectorAll("#game-ui .actor .dialogue")].map((el) => el.textContent).join("|"));
+    page.evaluate(() => [...document.querySelectorAll("#game-ui .actor .content")].map((el) => el.textContent).join("|"));
 
   const cards = (page: Page) => page.evaluate(() => document.querySelectorAll("#game-ui .portrait").length);
 

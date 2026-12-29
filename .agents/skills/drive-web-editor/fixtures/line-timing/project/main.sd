@@ -24,11 +24,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 override style.cast {
@@ -89,20 +89,24 @@ override style.speakername {
 }
 
 override style.dialogue {
-  position = "absolute"
-  top = "96px"
-  left = "9%"
-  right = "9%"
-  padding = 0
+  (> content) {
+    position = "absolute"
+    top = "96px"
+    left = "9%"
+    right = "9%"
+    padding = 0
+  }
 }
 
 override style.action {
-  position = "absolute"
-  top = "84px"
-  left = "9%"
-  right = "9%"
-  padding = 0
-  font_style = "italic"
+  (> content) {
+    position = "absolute"
+    top = "84px"
+    left = "9%"
+    right = "9%"
+    padding = 0
+    font_style = "italic"
+  }
 }
 
 define morph.box_shape {

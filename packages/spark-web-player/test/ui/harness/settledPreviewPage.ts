@@ -25,7 +25,7 @@ const coordinator = () => game?._coordinator;
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 const shown = (): string =>
-  Array.from(document.querySelectorAll<HTMLElement>("#game-ui .dialogue, #game-ui .action"))
+  Array.from(document.querySelectorAll<HTMLElement>("#game-ui .dialogue > .content, #game-ui .action > .content"))
     .map((el) => el.textContent ?? "")
     .join("");
 

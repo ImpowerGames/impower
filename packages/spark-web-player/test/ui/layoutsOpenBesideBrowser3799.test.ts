@@ -19,13 +19,15 @@ define character.sam {
 `;
 
 const words = (name: string, leave: string, arrive: string, colour: string) => `override style.${name} {
-  opacity = 1
-  color = "transparent"
-  background = "${colour}"
-  (>> stroke) { opacity = 0 }
-  transition = "opacity ${arrive} linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 transition_duration = "${leave}" }
+  (> content) {
+    opacity = 1
+    color = "transparent"
+    background = "${colour}"
+    (>> stroke) { opacity = 0 }
+    transition = "opacity ${arrive} linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 transition_duration = "${leave}" }
+  }
 }
 `;
 
@@ -240,7 +242,7 @@ const both = (moments: Moment[], old: string, next: string) =>
 
 const OVER = (lines: string, extra = "") => `${PEOPLE}
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout save {
@@ -275,7 +277,7 @@ end
 
 const HANDSET = `${PEOPLE}
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout talk {
@@ -285,11 +287,11 @@ layout talk {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.3s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear { text }
+      content.draft #kind=dialogue #variant=send #clear { text }
     }
   }
 }
@@ -337,16 +339,16 @@ end
 describe("in Chromium, a layout that opens stands beside the one it replaces (I-3799)", () => {
   test("the words of narration are at their place from their first frame while the box around them gets shorter, and the old name and words keep theirs", async () => {
     await inPage(BUILTIN({ lines: TO_NARRATION, leave: "60s", narration: "60s" }), async (page) => {
-      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue", ".action"], ".dialogue", ".action");
+      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue > .content", ".action > .content"], ".dialogue > .content", ".action > .content");
       const before = moments[0]!.seen;
       const last = moments.at(-1)!.seen;
       expect(before[".textbox"]![0]!.height - last[".textbox"]![0]!.height).toBeGreaterThan(50);
       expect(heights(moments, ".textbox")).toHaveLength(2);
       stands(leaving(moments, ".speakername"), before[".speakername"]![0]!, "the old name");
-      stands(leaving(moments, ".dialogue"), before[".dialogue"]![0]!, "the old words");
-      stands(staying(after(moments, ".dialogue"), ".action"), last[".action"]![0]!, "the new words");
-      expect(both(moments, ".dialogue", ".action").length).toBeGreaterThanOrEqual(PARTS.length);
-      expect(last[".dialogue"]).toEqual([]);
+      stands(leaving(moments, ".dialogue > .content"), before[".dialogue > .content"]![0]!, "the old words");
+      stands(staying(after(moments, ".dialogue > .content"), ".action > .content"), last[".action > .content"]![0]!, "the new words");
+      expect(both(moments, ".dialogue > .content", ".action > .content").length).toBeGreaterThanOrEqual(PARTS.length);
+      expect(last[".dialogue > .content"]).toEqual([]);
       expect(last[".speakername"]).toEqual([]);
     });
   }, 120_000);
@@ -357,26 +359,26 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
   ])("the name and words of speech are at their place from their first frame while the box grows, and nothing in the old narration moves, %s", async (_, busy) => {
     await inPage(BUILTIN({ lines: TO_SPEECH, leave: "60s", speech: "60s" }), async (page) => {
       await slowDown(page, busy);
-      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue", ".action", ".action .text"], ".action", ".dialogue");
+      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue > .content", ".action > .content", ".action > .content .text"], ".action > .content", ".dialogue > .content");
       const before = moments[0]!.seen;
       const last = moments.at(-1)!.seen;
       expect(last[".textbox"]![0]!.height - before[".textbox"]![0]!.height).toBeGreaterThan(50);
       expect(heights(moments, ".textbox")).toHaveLength(2);
-      stands(leaving(moments, ".action"), before[".action"]![0]!, "the old narration");
-      stands(leaving(moments, ".action .text"), before[".action .text"]![0]!, "its text");
-      const line = after(moments, ".action");
+      stands(leaving(moments, ".action > .content"), before[".action > .content"]![0]!, "the old narration");
+      stands(leaving(moments, ".action > .content .text"), before[".action > .content .text"]![0]!, "its text");
+      const line = after(moments, ".action > .content");
       stands(staying(line, ".speakername"), last[".speakername"]![0]!, "the new name");
-      stands(staying(line, ".dialogue"), last[".dialogue"]![0]!, "the new words");
-      expect(both(moments, ".action", ".dialogue").length).toBeGreaterThanOrEqual(PARTS.length);
-      expect(last[".action"]).toEqual([]);
+      stands(staying(line, ".dialogue > .content"), last[".dialogue > .content"]![0]!, "the new words");
+      expect(both(moments, ".action > .content", ".dialogue > .content").length).toBeGreaterThanOrEqual(PARTS.length);
+      expect(last[".action > .content"]).toEqual([]);
     });
   }, 120_000);
 
   test("in a box that glides to its new height, the old words go with it and never jump", async () => {
     const extra = 'override style.textbox { transition = "layout 0.4s linear" }';
     await inPage(BUILTIN({ lines: TO_NARRATION, extra }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".textbox", ".dialogue"], 1000);
-      const down = moments.map(({ seen }) => ({ box: seen[".textbox"]![0]!.y, old: seen[".dialogue"]![0]?.y }));
+      const moments = await call<Moment[]>(page, "press", [".textbox", ".dialogue > .content"], 1000);
+      const down = moments.map(({ seen }) => ({ box: seen[".textbox"]![0]!.y, old: seen[".dialogue > .content"]![0]?.y }));
       const kept = down.filter(({ old }) => old !== undefined).map(({ box, old }) => old! - box);
       expect(down.at(-1)!.box - down[0]!.box).toBeGreaterThan(50);
       for (const [i, away] of kept.entries()) {
@@ -387,13 +389,13 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
 
   test("in a box that glides to its new height, an old layout that covers the box keeps its own size", async () => {
     const extra = `override style.textbox { transition = "layout 60s linear" }
-override style.layoutaction { position = "absolute" inset = "0" }`;
+override style.action { position = "absolute" inset = "0" }`;
     await inPage(BUILTIN({ lines: TO_SPEECH, extra, leave: "60s", speech: "60s" }), async (page) => {
-      const { moments } = await pressInParts(page, [".textbox", ".layoutaction", ".action"], ".action", ".dialogue");
+      const { moments } = await pressInParts(page, [".textbox", ".action", ".action > .content"], ".action > .content", ".dialogue > .content");
       const box = heights(moments, ".textbox");
       expect(box.at(-1)! - box[0]!).toBeGreaterThan(50);
       expect(box.length).toBeGreaterThan(PARTS.length);
-      for (const selector of [".layoutaction", ".action"]) {
+      for (const selector of [".action", ".action > .content"]) {
         const [old] = moments[0]!.seen[selector]!;
         const sizes = leaving(moments, selector).map(({ width, height }) => Math.hypot(width - old!.width, height - old!.height));
         expect(sizes.length).toBeGreaterThanOrEqual(PARTS.length);
@@ -403,8 +405,8 @@ override style.layoutaction { position = "absolute" inset = "0" }`;
   }, 120_000);
 
   test.each([
-    ["narration over speech", TO_NARRATION, ".dialogue", ".action", [255, 0, 0]],
-    ["speech over narration", TO_SPEECH, ".action", ".dialogue", [0, 128, 0]],
+    ["narration over speech", TO_NARRATION, ".dialogue > .content", ".action > .content", [255, 0, 0]],
+    ["speech over narration", TO_SPEECH, ".action > .content", ".dialogue > .content", [0, 128, 0]],
   ])("the arriving words are drawn above the leaving ones from their first frame: %s", async (_, lines, old, next, colour) => {
     await inPage(BUILTIN({ lines, arrive: "0s" }), async (page) => {
       await call(page, "press", [], 1);
@@ -413,12 +415,12 @@ override style.layoutaction { position = "absolute" inset = "0" }`;
   }, 120_000);
 
   test.each([
-    ["the old layout stands in a frame of its own", 'override style.layoutdialogue { position = "absolute" bottom = "0" left = "0" right = "0" }', TO_NARRATION, ".dialogue"],
-    ["the old layout covers its frame", 'override style.layoutaction { position = "absolute" inset = "0" }', TO_SPEECH, ".action"],
-    ["the old layout stands against the frame", 'override style.layoutdialogue { position = "relative" top = "10px" }', TO_NARRATION, ".dialogue"],
+    ["the old layout stands in a frame of its own", 'override style.dialogue { position = "absolute" bottom = "0" left = "0" right = "0" }', TO_NARRATION, ".dialogue > .content"],
+    ["the old layout covers its frame", 'override style.action { position = "absolute" inset = "0" }', TO_SPEECH, ".action > .content"],
+    ["the old layout stands against the frame", 'override style.dialogue { position = "relative" top = "10px" }', TO_NARRATION, ".dialogue > .content"],
   ])("a root whose position an author changed keeps its place: %s", async (_, extra, lines, old) => {
     await inPage(BUILTIN({ lines, extra }), async (page) => {
-      const next = old === ".action" ? ".dialogue" : ".action";
+      const next = old === ".action > .content" ? ".dialogue > .content" : ".action > .content";
       const moments = await call<Moment[]>(page, "press", [old, next], 1100);
       stands(leaving(moments, old), moments[0]!.seen[old]![0]!, "the old words");
       stands(staying(after(moments, old), next), moments.at(-1)!.seen[next]![0]!, "the new words");
@@ -428,7 +430,7 @@ override style.layoutaction { position = "absolute" inset = "0" }`;
 
   test("a layout written with `replace` over a built-in one leaves and arrives as the built-in one does", async () => {
     const extra = `replace layout action {
-  action #clear { text }
+  content #clear { text }
   badge { text "!" }
 }
 
@@ -439,14 +441,14 @@ define style.badge {
 }
 `;
     await inPage(BUILTIN({ lines: `${TO_SPEECH}\n${NARRATION}`, extra }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".action", ".badge", ".dialogue"], 1100);
-      for (const selector of [".action", ".badge"]) {
+      const moments = await call<Moment[]>(page, "press", [".action > .content", ".badge", ".dialogue > .content"], 1100);
+      for (const selector of [".action > .content", ".badge"]) {
         stands(leaving(moments, selector), moments[0]!.seen[selector]![0]!, selector);
       }
-      const back = await call<Moment[]>(page, "press", [".action", ".badge", ".dialogue"], 1100);
-      stands(leaving(back, ".dialogue"), back[0]!.seen[".dialogue"]![0]!, "the old words");
-      for (const selector of [".action", ".badge"]) {
-        stands(staying(after(back, ".dialogue"), selector), back.at(-1)!.seen[selector]![0]!, selector);
+      const back = await call<Moment[]>(page, "press", [".action > .content", ".badge", ".dialogue > .content"], 1100);
+      stands(leaving(back, ".dialogue > .content"), back[0]!.seen[".dialogue > .content"]![0]!, "the old words");
+      for (const selector of [".action > .content", ".badge"]) {
+        stands(staying(after(back, ".dialogue > .content"), selector), back.at(-1)!.seen[selector]![0]!, selector);
       }
     });
   }, 120_000);
@@ -458,11 +460,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.plain {
@@ -482,12 +484,12 @@ end
 `;
     await inPage(source, async (page) => {
       await call(page, "press", [], 1);
-      expect(await pixelWhereBothStand(page, ".action", ".dialogue")).toEqual([0, 128, 0]);
+      expect(await pixelWhereBothStand(page, ".action > .content", ".dialogue > .content")).toEqual([0, 128, 0]);
     });
     await inPage(source, async (page) => {
       await call(page, "press", [], 900);
       await call(page, "press", [], 1);
-      expect(await pixelWhereBothStand(page, ".dialogue", ".action")).toEqual([255, 0, 0]);
+      expect(await pixelWhereBothStand(page, ".dialogue > .content", ".action > .content")).toEqual([255, 0, 0]);
     });
   }, 120_000);
 
@@ -583,9 +585,9 @@ end
     });
     await inPage(BUILTIN({ lines: TO_NARRATION.replace(NARRATION, NARRATION.replace("<speed=0>", "")), leave: "3s", arrive: "3s" }), async (page) => {
       await call(page, "press", [], 300);
-      const cut = await call<Moment[]>(page, "press", [".dialogue", ".action"], 100);
-      expect(cut.at(-1)!.seen[".dialogue"]).toEqual([]);
-      expect(cut.at(-1)!.seen[".action"]).toMatchObject([{ shown: 1, leaving: false }]);
+      const cut = await call<Moment[]>(page, "press", [".dialogue > .content", ".action > .content"], 100);
+      expect(cut.at(-1)!.seen[".dialogue > .content"]).toEqual([]);
+      expect(cut.at(-1)!.seen[".action > .content"]).toMatchObject([{ shown: 1, leaving: false }]);
     });
   }, 120_000);
 
@@ -621,7 +623,7 @@ end
     ["layouts over the game trade `using fade`", OVER(`[[open save]]
 <speed=0>One.
 [[close save using fade over 3s]] [[open bag using fade over 3s]] <speed=0>Two.`), ".saved", ".carried"],
-    ["speech and narration trade by their own styles", BUILTIN({ lines: TO_NARRATION, leave: "3s", arrive: "3s" }), ".dialogue", ".action"],
+    ["speech and narration trade by their own styles", BUILTIN({ lines: TO_NARRATION, leave: "3s", arrive: "3s" }), ".dialogue > .content", ".action > .content"],
   ])("a save loaded while %s shows its own page, whole, also when the page is paused", async (_, source, old, next) => {
     const loads = async (from: "before" | "during", paused = false) =>
       inPage(source, async (page) => {

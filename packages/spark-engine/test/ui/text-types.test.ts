@@ -2,16 +2,16 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const LAYOUT = `layout main {
-  title #clear {
+  content #kind=title #clear {
     text
   }
-  heading #clear {
+  content #kind=heading #clear {
     text
   }
-  transitional #clear {
+  content #kind=transitional #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }

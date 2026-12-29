@@ -22,7 +22,7 @@ layout main {
   portrait #clear {
     image
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }

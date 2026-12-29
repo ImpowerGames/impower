@@ -17,7 +17,7 @@ define character.bunny {
 `;
 
 const EXCHANGE = `${DEFS}
-define style.dialogue {
+define style.said {
   (@variant(shout)) { text_size = "32px" }
 }
 
@@ -35,8 +35,8 @@ const PHONE = `${DEFS}
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming.said #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing.said #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -205,7 +205,7 @@ end
 layout talk {
   panel {
     speakername #clear { text }
-    dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
   }
 }
 
@@ -227,8 +227,8 @@ end
 replace layout exchange {
   panel {
     stream.duo_lines #advance=auto {
-      template.dialogue.duo_line #variant=left { text }
-      template.dialogue.duo_line #variant=right { text }
+      template.duo_line.said #kind=dialogue #variant=left { text }
+      template.duo_line.said #kind=dialogue #variant=right { text }
     }
   }
 }
@@ -241,8 +241,8 @@ end
     expect(shown(h)).toBe("one");
     expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two"]);
-    expect(created(h, "template dialogue duo_line").length).toBeGreaterThan(0);
-    expect(created(h, "template dialogue exchangeline")).toEqual([]);
+    expect(created(h, "template duo_line said").length).toBeGreaterThan(0);
+    expect(created(h, "template exchangeline")).toEqual([]);
     expect(created(h, "speakername exchangename")).toEqual([]);
   });
 
@@ -284,7 +284,7 @@ describe("a variant element in an outer layout's body or a component picks its l
   test("a [receive] line opens the layout whose outer layout holds a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 layout inbox {
-  dialogue #variant=receive { text }
+  content.said #kind=dialogue #variant=receive { text }
   slot { phone }
 }
 
@@ -298,7 +298,7 @@ end
 `);
     expect(shown(h)).toBe("hello");
     expect(mounted(h)).toEqual(["inbox", "phone"]);
-    const receive = created(h, "dialogue").find(
+    const receive = created(h, "content said").find(
       (params) => params.attributes?.["data-variant"] === "receive",
     );
     expect(receive).toBeDefined();
@@ -308,7 +308,7 @@ end
   test("a [receive] line opens the layout that uses a component holding a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 component incoming {
-  dialogue #variant=receive { text }
+  content.said #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -328,12 +328,12 @@ describe("an entry whose template holds a component (I-2744)", () => {
   test("carries the line's variant and speaker on the template's rendered root", async () => {
     const h = await play(`${DEFS}
 component incoming {
-  dialogue.bubble { text }
+  content.bubble.said #kind=dialogue { text }
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template.said #kind=dialogue #variant=receive { incoming }
   }
 }
 
@@ -343,8 +343,8 @@ end
 `);
     expect(shown(h)).toBe("hello");
     expect(mounted(h)).toEqual(["phone"]);
-    expect(created(h, "dialogue bubble incoming")).toHaveLength(1);
-    const root = created(h, "template dialogue").at(-1);
+    expect(created(h, "content bubble said incoming")).toHaveLength(1);
+    const root = created(h, "template said").at(-1);
     expect(root).toBeDefined();
     const last = (name: string) =>
       wire(h.messages)
@@ -370,15 +370,15 @@ store alt = false
 
 component incoming {
   if alt then
-    dialogue.bubble.changed { text }
+    content.bubble.changed.said #kind=dialogue { text }
   else
-    dialogue.bubble.original { text }
+    content.bubble.original.said #kind=dialogue { text }
   end
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template.said #kind=dialogue #variant=receive { incoming }
   }
 }
 
@@ -398,16 +398,16 @@ end
     }
     await settle(h);
     expect(shown(h)).toBe("hello");
-    const roots = created(h, "template dialogue");
+    const roots = created(h, "template said");
     expect(roots).toHaveLength(1);
     expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
-    expect(created(h, "dialogue bubble original incoming")).toHaveLength(1);
-    expect(created(h, "dialogue bubble changed incoming")).toEqual([]);
+    expect(created(h, "content bubble original said incoming")).toHaveLength(1);
+    expect(created(h, "content bubble changed said incoming")).toEqual([]);
     setGlobal(h.game.vm, "alt", true);
     ui(h).refreshLayouts();
     await settle(h);
-    expect(created(h, "dialogue bubble changed incoming")).toHaveLength(1);
-    expect(created(h, "template dialogue")).toHaveLength(1);
+    expect(created(h, "content bubble changed said incoming")).toHaveLength(1);
+    expect(created(h, "template said")).toHaveLength(1);
   });
 
   test("labels the template's root when the caller's content reaches the entry through two slots", async () => {
@@ -418,13 +418,13 @@ end
 
 component thread {
   stream {
-    template.dialogue { passthrough { slot } }
+    template.said #kind=dialogue { passthrough { slot } }
   }
 }
 
 layout phone {
   thread {
-    dialogue.bubble { text }
+    content.bubble.said #kind=dialogue { text }
   }
 }
 
@@ -450,8 +450,8 @@ end
       { settled: "presented" } as never,
     );
     await flushMicrotasks(40);
-    expect(created(h, "dialogue bubble")).toHaveLength(1);
-    const roots = created(h, "template dialogue");
+    expect(created(h, "content bubble said")).toHaveLength(1);
+    const roots = created(h, "template said");
     expect(roots).toHaveLength(1);
     expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
   });
@@ -462,8 +462,8 @@ describe("a limited element without #clear keeps its content through narration (
     const h = await play(`${DEFS}
 layout talk {
   speakername.kept #variant=left { text }
-  dialogue { text }
-  action { text }
+  content.said #kind=dialogue { text }
+  content #kind=action { text }
 }
 
 scene start
@@ -486,7 +486,7 @@ describe("a stream entry rebuilt from saved state (I-2744)", () => {
   test("keeps a visibility its saved styles give it", async () => {
     const h = createHarness(
       `layout phone {
-  stream { template.dialogue.bubble { text } }
+  stream { template.bubble.said #kind=dialogue { text } }
 }
 
 scene start
@@ -541,8 +541,8 @@ describe("a stream makes each entry from the template for its line's variant (I-
   const LOG = `${DEFS}
 layout log {
   stream {
-    template.dialogue.mine #variant=left { text }
-    template.dialogue.any { text }
+    template.mine.said #kind=dialogue #variant=left { text }
+    template.any.said #kind=dialogue { text }
   }
 }
 
@@ -576,8 +576,8 @@ end
         variant: params.attributes?.["data-variant"] ?? null,
         speaker: params.attributes?.["data-speaker"] ?? null,
       }));
-    expect(labels("template dialogue mine")).toEqual([{ variant: "left", speaker: "raffles" }]);
-    expect(labels("template dialogue any")).toEqual([
+    expect(labels("template mine said")).toEqual([{ variant: "left", speaker: "raffles" }]);
+    expect(labels("template any said")).toEqual([
       { variant: "right", speaker: "bunny" },
       { variant: null, speaker: "raffles" },
     ]);
@@ -821,7 +821,7 @@ store side = "${side}"
 
 layout phone {
   stream {
-    template.dialogue.bubble #variant={side} { text }
+    template.bubble.said #kind=dialogue #variant={side} { text }
   }
 }
 
@@ -847,9 +847,9 @@ describe("a stream template whose variant is bound (I-2907)", () => {
   test("is chosen over an unlimited template for a line of the variant its binding holds", async () => {
     const h = await play(
       boundPhone("receive").replace(
-        "dialogue.bubble #variant={side} { text }",
-        `dialogue.plain { text }
-    template.dialogue.bubble #variant={side} { text }`,
+        "template.bubble.said #kind=dialogue #variant={side} { text }",
+        `template.plain.said #kind=dialogue { text }
+    template.bubble.said #kind=dialogue #variant={side} { text }`,
       ),
     );
     const [entry] = h.game.module.ui.streams.entries("phone") as StreamEntry[];
@@ -863,7 +863,7 @@ describe("a stream template whose variant is bound (I-2907)", () => {
 
 component feed(side) {
   stream {
-    template.dialogue.bubble #variant={side} { text }
+    template.bubble.said #kind=dialogue #variant={side} { text }
   }
 }
 

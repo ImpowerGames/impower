@@ -42,7 +42,7 @@ describe("`#swap` in the editor (#3802)", () => {
   test.each([
     "page #| { slot { home | settings } }",
     "cast #| { template.actor { portrait { image } } }",
-    "stream.log #| { template.dialogue { text } }",
+    "stream.log #| { template #kind=dialogue { text } }",
     "page #sw| { slot }",
   ])("is offered after `#`, described: %s", (head) => {
     expect(documented(inLayout(head), "#")["swap"]).toBe(SWAP_PROP_DOCUMENTATION);
@@ -51,7 +51,7 @@ describe("`#swap` in the editor (#3802)", () => {
   test.each([
     "page #swap=| { slot }",
     "cast #swap=| { template.actor { image } }",
-    "stream.log #swap=| { template.dialogue { text } }",
+    "stream.log #swap=| { template #kind=dialogue { text } }",
   ])("offers its two values after `=`, described: %s", (head) => {
     expect(documented(inLayout(head))).toEqual(SWAP_VALUES);
   });

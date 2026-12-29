@@ -49,7 +49,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content.said #clear { text }
 }
 
 define style.cast {
@@ -85,15 +85,15 @@ const SHARED = (rest: string) => `${PEOPLE}
 layout main {
   frame {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content.said #kind=dialogue #clear { text }
+    content.told #kind=action #clear { text }
   }
 }
 
 ${rest}
 `;
 
-const COLOURS = SHARED(`${fades("dialogue", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
+const COLOURS = SHARED(`${fades("said", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
 ${fades("speakername", "0.5s", "0.1s")}
 
 define style.frame {
@@ -103,7 +103,7 @@ define style.frame {
   }
   (@showing(action)) {
     (>> speakername) { color = "rgb(0, 200, 0)" }
-    (>> dialogue) { color = "rgb(0, 200, 0)" }
+    (>> said) { color = "rgb(0, 200, 0)" }
   }
 }
 
@@ -154,7 +154,7 @@ const SLOWLY = `define typewriter.slow {
   letter_pause = 0.08
 }
 
-${CAST.replace("Where to?", TYPED).replace("dialogue #clear { text }", "dialogue #clear #typewriter=slow { text }")}`;
+${CAST.replace("Where to?", TYPED).replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear #typewriter=slow { text }")}`;
 
 const MARGINS = SHARED(`define style.frame {
   display = "flex"
@@ -188,7 +188,7 @@ layout main {
       card.first { text "First" }
     end
   }
-  action #clear { text }
+  content.told #kind=action #clear { text }
 }
 
 define style.holder {
@@ -239,7 +239,7 @@ const BEFORE = ({
   words,
   back = "z_index = -1",
   badge = 'position = "absolute" top = "0" left = "0"',
-  order = ["dialogue #clear", "action #clear", "badge"],
+  order = ["content.said #kind=dialogue #clear", "content.told #kind=action #clear", "badge"],
   arriving = "",
   around = "",
 }: Siblings) => `${PEOPLE}
@@ -281,7 +281,7 @@ define style.badge {
   background = "rgb(0, 0, 255)"
 }
 
-define style.dialogue {
+define style.said {
   ${words}
   inset = "auto"
   margin = "0"
@@ -300,7 +300,7 @@ define style.dialogue {
 
 ${around}
 
-define style.action {
+define style.told {
   ${words}
   inset = "auto"
   margin = "0"
@@ -377,10 +377,10 @@ const TRACKS = `${PEOPLE}
 layout main {
   frame {
     column {
-      dialogue #clear { text }
+      content.said #kind=dialogue #clear { text }
       speakername #clear { text }
     }
-    action #clear { text }
+    content.told #kind=action #clear { text }
   }
 }
 
@@ -402,12 +402,12 @@ define style.speakername {
   width = "40px"
 }
 
-define style.dialogue {
+define style.said {
   ${RESET}
   width = "180px"
 }
 
-define style.action {
+define style.told {
   ${RESET}
   grid_column = "2"
   grid_row = "1"
@@ -428,7 +428,7 @@ store composing = true
 layout main {
   handset {
     stream.thread #advance=auto #pause=0.2s #replace=run #stack=bottom {
-      template.dialogue.bubble #from=draft { text }
+      template.bubble.said #kind=dialogue #from=draft { text }
     }
     if composing then
       composer {
@@ -479,7 +479,7 @@ layout main {
     banner #clear { text }
     frame {
       speakername #clear { text }
-      action #clear { text }
+      content.told #kind=action #clear { text }
     }
   }
 }
@@ -518,7 +518,7 @@ define style.speakername {
   (@hide) { opacity = 0 }
 }
 
-define style.action { display = "block" height = "160px" width = "200px" }
+define style.told { display = "block" height = "160px" width = "200px" }
 
 scene start
   (write banner Top) MIA: Follow me.
@@ -586,7 +586,7 @@ layout main {
   scroller {
     top_pad { text "Top" }
     speakername #clear { text }
-    action #clear { text }
+    content.told #kind=action #clear { text }
     bottom_pad { text "Bottom" }
   }
 }
@@ -616,7 +616,7 @@ define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content.told #kind=action #clear { text }
 }
 
 layout panel {
@@ -717,7 +717,7 @@ const only = (moments: Moment[], selector: string, id: string) =>
 
 const lettersShown = (page: Page) =>
   page.evaluate(() => {
-    const letters = [...document.querySelectorAll<HTMLElement>("#game-ui .dialogue span")].filter(
+    const letters = [...document.querySelectorAll<HTMLElement>("#game-ui .dialogue > .content span")].filter(
       (span) => span.childElementCount === 0 && span.textContent,
     );
     return { shown: letters.filter((span) => Number(getComputedStyle(span).opacity) > 0.5).length, all: letters.length };
@@ -794,20 +794,20 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test("old words keep the colours that `@showing` gives them and their box's inner blocks until they are gone", async () => {
     await inPage(COLOURS, async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".dialogue", ".speakername", ".action"], 1000);
+      const moments = await call<Moment[]>(page, "press", [".said", ".speakername", ".told"], 1000);
       const stays = (selector: string) => seenOf(moments, selector).filter(([seen]) => seen!.leaving).length;
-      expect(stays(".dialogue")).toBeGreaterThan(3);
-      expect(stays(".speakername") - stays(".dialogue")).toBeGreaterThan(5);
+      expect(stays(".said")).toBeGreaterThan(3);
+      expect(stays(".speakername") - stays(".said")).toBeGreaterThan(5);
       const lit = (selector: string) => seenOf(moments, selector).flatMap((all) => all.filter((seen) => seen.shown > 0.001 && seen.text));
-      const words = lit(".dialogue");
+      const words = lit(".said");
       const names = lit(".speakername");
       expect(words.some(({ shown }) => shown < 0.5)).toBe(true);
       expect(names.some(({ shown }) => shown < 0.5)).toBe(true);
       expect(new Set(words.map(({ color }) => color))).toEqual(new Set(["rgb(200, 0, 0)"]));
       expect(new Set(names.map(({ color }) => color))).toEqual(new Set(["rgb(0, 0, 200)"]));
-      expect(moments.some(({ seen }) => seen[".action"]!.some(({ shown, text }) => shown > 0 && text) && seen[".dialogue"]!.some(({ shown }) => shown > 0.1))).toBe(true);
+      expect(moments.some(({ seen }) => seen[".told"]!.some(({ shown, text }) => shown > 0 && text) && seen[".said"]!.some(({ shown }) => shown > 0.1))).toBe(true);
       const last = moments.at(-1)!.seen;
-      expect([...last[".dialogue"]!, ...last[".speakername"]!].every(({ shown, leaving }) => shown === 0 && !leaving)).toBe(true);
+      expect([...last[".said"]!, ...last[".speakername"]!].every(({ shown, leaving }) => shown === 0 && !leaving)).toBe(true);
     });
   }, 120_000);
 
@@ -821,9 +821,9 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         await call(page, "press", [], 1);
         await call(page, "settled");
       }
-      const moments = await call<Moment[]>(page, "press", [".continuemark", ".dialogue"], 900);
+      const moments = await call<Moment[]>(page, "press", [".continuemark", ".dialogue > .content"], 900);
       const marks = seenOf(moments, ".continuemark").map(([mark]) => mark!);
-      const words = seenOf(moments, ".dialogue").map((all) => all.map(({ text }) => text).join(""));
+      const words = seenOf(moments, ".dialogue > .content").map((all) => all.map(({ text }) => text).join(""));
       const first = words.findIndex((text) => text !== words[0]);
       expect(first).toBeGreaterThan(1);
       expect(moments[first]!.at, "the line shows with its sound").toBeGreaterThan(HELD_MS);
@@ -866,7 +866,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
   test.each<[string, Siblings]>([
     ["placed siblings", { frame: 'display = "block"', words: 'position = "relative"', back: "" }],
     ["static siblings", STATIC],
-    ["static siblings, the old one first", { ...STATIC, order: ["action #clear", "dialogue #clear", "badge"] }],
+    ["static siblings, the old one first", { ...STATIC, order: ["content.told #kind=action #clear", "content.said #kind=dialogue #clear", "badge"] }],
     ["items of a flex box", { ...STATIC, frame: 'display = "flex" z_index = 0' }],
     [
       "items of a grid with an `order`",
@@ -875,7 +875,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         frame: 'display = "grid" z_index = 0',
         words: 'position = "static" grid_area = "1 / 1"',
         badge: 'position = "static" grid_area = "1 / 1" order = 3',
-        order: ["badge", "dialogue #clear", "action #clear"],
+        order: ["badge", "content.said #kind=dialogue #clear", "content.told #kind=action #clear"],
       },
     ],
     ["static siblings with a backdrop, in a box with no `z_index`", { ...STATIC, frame: 'display = "block"' }],
@@ -885,12 +885,12 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     ],
     ...['transform = "rotate(4deg)"', "opacity = 0.999"].map((over): [string, Siblings] => [
       `static siblings after one with ${over}`,
-      { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "dialogue #clear", "action #clear"] },
+      { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "content.said #kind=dialogue #clear", "content.told #kind=action #clear"] },
     ]),
   ])("what takes the place of something in its box is drawn over it, and the rest keeps its order, for %s", async (_name, siblings) => {
     await inPage(BEFORE(siblings), async (page) => {
       await call(page, "press", [], 1);
-      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
       const box = await page.evaluate(() => {
         const { left, top, width } = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
@@ -903,8 +903,8 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       const [red, green] = await at(230, 60);
       expect(red).toBeGreaterThan(100);
       expect(green).toBe(0);
-      const kept = await call<Moment[]>(page, "watch", [".dialogue", ".action"], 1);
-      expect(near(kept[0]!.seen[".dialogue"]![0]!.x, kept[0]!.seen[".action"]![0]!.x)).toBe(true);
+      const kept = await call<Moment[]>(page, "watch", [".said", ".told"], 1);
+      expect(near(kept[0]!.seen[".said"]![0]!.x, kept[0]!.seen[".told"]![0]!.x)).toBe(true);
       await page.evaluate(() => document.getAnimations().forEach((animation) => animation.play()));
       await call(page, "settled");
       const styles = await page.evaluate(() =>
@@ -939,7 +939,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       });
       expect(await pixelAt(page, beside.x, beside.y)).toEqual(colour);
       await call(page, "press", [], 1);
-      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
       expect(await pixelAt(page, x, y)).toEqual([0, 128, 0]);
       expect(await pixelAt(page, beside.x, beside.y)).toEqual(colour);
@@ -950,7 +950,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     const arriving = `(@before) { content = "''" position = "absolute" inset = "0" z_index = -1 background = "rgb(0, 0, 90)" }`;
     await inPage(BEFORE({ ...STATIC, words: 'position = "relative"', arriving }), async (page) => {
       await call(page, "press", [], 1);
-      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { x, y, old } = await call<{ x: number; y: number; old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
       const [, , blue] = await pixelAt(page, x, y);
       expect(blue).toBe(0);
@@ -959,7 +959,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test.each<[string, Siblings]>([
     ["relative, the new one first", { frame: "", words: 'position = "relative"' }],
-    ["static, the old one first", { frame: "", words: 'position = "static"', order: ["action #clear", "dialogue #clear", "badge"] }],
+    ["static, the old one first", { frame: "", words: 'position = "static"', order: ["content.told #kind=action #clear", "content.said #kind=dialogue #clear", "badge"] }],
   ])("the underlay of a box with no background stays behind the background around it while something leaves, for %s", async (_name, siblings) => {
     const arriving = `(@before) { content = "''" position = "absolute" top = "0" left = "0" width = "300px" height = "200px" z_index = -1 background = "rgb(0, 0, 90)" }`;
     const frame = 'display = "block" background = "rgb(120, 130, 140)"';
@@ -968,7 +968,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       const { x, y } = await inFrame(page, 280, 60);
       expect(await pixelAt(page, x, y)).toEqual([120, 130, 140]);
       await call(page, "press", [], 1);
-      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
       expect(await pixelAt(page, x, y)).toEqual([120, 130, 140]);
     });
@@ -996,9 +996,9 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     expect(source).toContain('translate = "0 20px"');
     await inPage(source, async (page) => {
       await call(page, "press", [], 1);
-      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
-      expect(await page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .dialogue")!).translate)).toBe("none");
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .said")!).translate)).toBe("none");
       const { x, y } = await inFrame(page, 285, 15);
       expect(await pixelAt(page, x, y)).toEqual([255, 0, 255]);
     });
@@ -1009,7 +1009,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;
     await inPage(BEFORE({ ...STATIC, arriving }), async (page) => {
       await call(page, "press", [], 1);
-      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".action", ".dialogue");
+      const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
       const corner = await page.evaluate(() => {
         const { right, top, width } = document.querySelector("#game-ui .frame")!.getBoundingClientRect();
@@ -1075,8 +1075,8 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test("something that leaves a grid keeps its place when the columns change", async () => {
     await inPage(TRACKS, async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".action", ".column"], 400);
-      const [was, ...rest] = seenOf(moments, ".action").map(([seen]) => seen!);
+      const moments = await call<Moment[]>(page, "press", [".told", ".column"], 400);
+      const [was, ...rest] = seenOf(moments, ".told").map(([seen]) => seen!);
       const columns = seenOf(moments, ".column").map(([seen]) => seen!.width);
       expect(columns.at(-1)! - columns[0]!).toBeGreaterThan(100);
       const leaving = rest.filter((seen) => seen.leaving);
@@ -1131,17 +1131,17 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test("one click during the typing finishes the departure", async () => {
     await inPage(SLOWLY, async (page) => {
-      const before = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 450);
+      const before = await call<Moment[]>(page, "press", [".actor", ".said"], 450);
       const typing = before.at(-1)!.seen;
       expect(typing[".actor"]!.map(({ leaving }) => leaving)).toEqual([true, false]);
       expect(typing[".actor"]![1]!.opacity).toBe(1);
       const typed = await lettersShown(page);
       expect(typed.shown).toBeGreaterThan(0);
       expect(typed.shown).toBeLessThan(typed.all);
-      const after = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 60);
+      const after = await call<Moment[]>(page, "press", [".actor", ".said"], 60);
       const last = after.at(-1)!.seen;
       expect(last[".actor"]!.map(({ opacity, leaving }) => ({ opacity, leaving }))).toEqual([{ opacity: 1, leaving: false }]);
-      expect(last[".dialogue"]!.map(({ text }) => text).join("")).toBe(TYPED);
+      expect(last[".said"]!.map(({ text }) => text).join("")).toBe(TYPED);
       const ended = await lettersShown(page);
       expect(ended).toEqual({ shown: ended.all, all: typed.all });
     });
@@ -1149,21 +1149,21 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test("one click before the typing finishes the departure and the arrival", async () => {
     await inPage(CAST, async (page) => {
-      const before = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 200);
+      const before = await call<Moment[]>(page, "press", [".actor", ".said"], 200);
       expect(before.at(-1)!.seen[".actor"]).toHaveLength(2);
-      const after = await call<Moment[]>(page, "press", [".actor", ".dialogue"], 100);
+      const after = await call<Moment[]>(page, "press", [".actor", ".said"], 100);
       const last = after.at(-1)!.seen;
       expect(last[".actor"]!.map(({ opacity, leaving }) => ({ opacity, leaving }))).toEqual([{ opacity: 1, leaving: false }]);
-      expect(last[".dialogue"]!.map(({ text }) => text).join("")).toBe("Where to?");
+      expect(last[".said"]!.map(({ text }) => text).join("")).toBe("Where to?");
     });
   }, 120_000);
 
   test("a departure still running when the next line starts runs on and ends by itself", async () => {
     await inPage(OUTLASTS, async (page) => {
       await call(page, "press", [], 700);
-      const moments = await call<Moment[]>(page, "press", [".speakername", ".action"], 2200);
+      const moments = await call<Moment[]>(page, "press", [".speakername", ".told"], 2200);
       const name = seenOf(moments, ".speakername").map(([seen]) => seen!);
-      const next = moments.findIndex(({ seen }) => seen[".action"]!.some(({ text }) => text.startsWith("They w")));
+      const next = moments.findIndex(({ seen }) => seen[".told"]!.some(({ text }) => text.startsWith("They w")));
       expect(next).toBeGreaterThan(0);
       expect(name[next]!.shown).toBeGreaterThan(0.05);
       const opacity = name.slice(0, name.findIndex(({ shown }) => shown === 0)).map(({ shown }) => shown);
@@ -1177,7 +1177,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test("a name written again before its fade has ended is back in its place and fades up from the opacity it had", async () => {
     await inPage(RETURNS, async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".speakername", ".action", ".dialogue"], 3000);
+      const moments = await call<Moment[]>(page, "press", [".speakername", ".told", ".said"], 3000);
       const name = seenOf(moments, ".speakername").map(([seen]) => seen!);
       const back = name.findIndex((seen, i) => i > 0 && !seen.leaving && name[i - 1]!.leaving);
       expect(back).toBeGreaterThan(0);
@@ -1190,7 +1190,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         }
       });
       expect(name.slice(back).every((seen, i, all) => i === 0 || seen.shown >= all[i - 1]!.shown - 0.001)).toBe(true);
-      expect(moments.at(-1)!.seen[".dialogue"]!.map(({ text }) => text)).toEqual(["So."]);
+      expect(moments.at(-1)!.seen[".said"]!.map(({ text }) => text)).toEqual(["So."]);
       const last = name.at(-1)!;
       expect(last).toMatchObject({ shown: 1, leaving: false, position: name[0]!.position, text: "MIA" });
       expect(near(last.x, name[0]!.x, 0.1) && near(last.y, name[0]!.y, 0.1)).toBe(true);

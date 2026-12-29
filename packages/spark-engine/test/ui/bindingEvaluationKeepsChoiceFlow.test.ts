@@ -10,7 +10,7 @@ layout main {
   choice.0 #clear {
     text
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

@@ -17,13 +17,13 @@ const says = (text: string): TextInstruction[] => [{ control: "show", text }] as
 
 const phone = (props = "", more = "") => `layout phone {
   stream ${props} {
-    template.dialogue.incoming #variant=receive { text }
-    template.dialogue.outgoing #variant=send #add=after #from=draft { text }
-    template.dialogue.bubble { text }
+    template.incoming #kind=dialogue #variant=receive { text }
+    template.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
+    template.bubble #kind=dialogue { text }
     ${more}
   }
   compose {
-    dialogue.draft { text }
+    content.draft #kind=dialogue { text }
   }
 }
 `;
@@ -261,8 +261,8 @@ describe("the lines a run has ahead", () => {
 
   test("the layout's longest run ahead is the one its rooms are for", () => {
     const t = recorderOf(`layout phone {
-  stream { template.dialogue { text } }
-  stream { template.dialogue { text } }
+  stream { template #kind=dialogue { text } }
+  stream { template #kind=dialogue { text } }
 }
 `);
     t.store.state.streamAhead = { "phone/0": [{ text: {} }], "phone/1": [{ text: {} }, { text: {} }] };

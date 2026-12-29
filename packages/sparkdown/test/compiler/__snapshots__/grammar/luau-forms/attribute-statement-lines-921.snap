@@ -82,7 +82,8 @@ sparkdown [0..209]
  │   │       │   │   │   │   │   │   │       │       ├─ LuauNamedTypeReference_begin [47..53]
  │   │       │   │   │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [47..53]
  │   │       │   │   │   │   │   │   │       │       │   │   └─ LuauPrimitiveType [47..53]
- │   │       │   │   │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [47..53]: "number"
+ │   │       │   │   │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [47..53]
+ │   │       │   │   │   │   │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [47..53]: "number"
  │   │       │   │   │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 53
  │   │       │   │   │   │   │   │   │       │       │   │       └─ LuauPrimitiveType_c3 53
  │   │       │   │   │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 53
@@ -115,7 +116,8 @@ sparkdown [0..209]
  │   │       │   │   │   │   │       │       │       ├─ LuauNamedTypeReference_begin [58..64]
  │   │       │   │   │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [58..64]
  │   │       │   │   │   │   │       │       │       │   │   └─ LuauPrimitiveType [58..64]
- │   │       │   │   │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [58..64]: "number"
+ │   │       │   │   │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [58..64]
+ │   │       │   │   │   │   │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [58..64]: "number"
  │   │       │   │   │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c2 64
  │   │       │   │   │   │   │       │       │       │   │       └─ LuauPrimitiveType_c3 64
  │   │       │   │   │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 64
@@ -140,7 +142,8 @@ sparkdown [0..209]
  │   │       │   │   │   │   │       │       ├─ LuauNamedTypeReference_begin [67..73]
  │   │       │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [67..73]
  │   │       │   │   │   │   │       │       │   │   └─ LuauPrimitiveType [67..73]
- │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [67..73]: "number"
+ │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [67..73]
+ │   │       │   │   │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [67..73]: "number"
  │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 73
  │   │       │   │   │   │   │       │       │   │       └─ LuauPrimitiveType_c3 73
  │   │       │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 73

@@ -729,7 +729,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-12",
-            "name": "layoutaction",
+            "name": "action",
             "parent": "e-8",
             "style": undefined,
             "type": "div",
@@ -750,7 +750,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-13",
-            "name": "action",
+            "name": "content",
             "parent": "e-12",
             "style": undefined,
             "type": "div",
@@ -860,32 +860,17 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
           },
         },
-        {
-          "id": "req-31",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "action",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-13",
-          },
-        },
       ],
     },
   },
   {
-    "id": "req-32",
+    "id": "req-31",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-16",
+      ],
       "instant": true,
       "instructions": [],
       "target": "dialogue",
@@ -897,7 +882,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-33",
+          "id": "req-32",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -922,7 +907,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-34",
+    "id": "req-33",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -937,7 +922,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-35",
+          "id": "req-34",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -962,7 +947,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-36",
+    "id": "req-35",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -977,7 +962,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-37",
+          "id": "req-36",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1002,7 +987,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-38",
+    "id": "req-37",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -1017,7 +1002,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-39",
+          "id": "req-38",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1042,10 +1027,13 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-40",
+    "id": "req-39",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-13",
+      ],
       "instant": true,
       "instructions": [],
       "target": "action",
@@ -1057,7 +1045,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-41",
+          "id": "req-40",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1080,10 +1068,13 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-42",
+    "id": "req-41",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-16",
+      ],
       "instant": true,
       "instructions": [],
       "target": "dialogue",
@@ -1095,7 +1086,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-43",
+          "id": "req-42",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1118,7 +1109,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-44",
+    "id": "req-43",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -1133,7 +1124,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-45",
+          "id": "req-44",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1156,7 +1147,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-46",
+    "id": "req-45",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -1171,7 +1162,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-47",
+          "id": "req-46",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1194,7 +1185,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-48",
+    "id": "req-47",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -1209,7 +1200,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-49",
+          "id": "req-48",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1232,10 +1223,13 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-50",
+    "id": "req-49",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-13",
+      ],
       "instant": true,
       "instructions": [],
       "target": "action",
@@ -1247,7 +1241,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-51",
+          "id": "req-50",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1267,7 +1261,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           },
         },
         {
-          "id": "req-52",
+          "id": "req-51",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1289,7 +1283,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           },
         },
         {
-          "id": "req-53",
+          "id": "req-52",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1314,10 +1308,13 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-54",
+    "id": "req-53",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-13",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -1354,7 +1351,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-55",
+          "id": "req-54",
           "kind": "request",
           "method": "ui/update",
           "params": {
