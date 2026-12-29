@@ -1,5 +1,5 @@
 import { bytesToBase64 } from "@impower/sparkdown/src/thumbnails/composeThumbnail";
-import { IMAGE_HEADER_BYTES, imageSizeOf, type ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
+import { imageSizeAnswerOf, type ImageSizeAnswer } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import * as vscode from "vscode";
 import { type LSPAny } from "vscode-languageserver-protocol";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
@@ -18,11 +18,10 @@ const getFileBytes = async (uri: string) => {
   return bytesToBase64(buffer);
 };
 
-const imageSizes = new Map<string, { stamp: string; size: Promise<ImageSize | null> }>();
+const imageSizes = new Map<string, { stamp: string; size: Promise<ImageSizeAnswer> }>();
 
 const readImageSize = async (fileUri: vscode.Uri) => {
-  const buffer = await vscode.workspace.fs.readFile(fileUri);
-  return imageSizeOf(buffer.subarray(0, IMAGE_HEADER_BYTES)) ?? null;
+  return imageSizeAnswerOf(await vscode.workspace.fs.readFile(fileUri));
 };
 
 const getFileImageSize = async (uri: string) => {
