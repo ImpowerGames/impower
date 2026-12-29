@@ -30,10 +30,10 @@ delete process.env.IMPOWER_DRIVER_OWNER_PID;
 Object.assign(process.env, scratchSlots(path.join(scratch, "slots"), temp));
 Object.assign(process.env, fakeGithub(github));
 
-const { LIMITS, resume, start, watch } = await import("../../../skills/clean-worktrees/after-merge.mjs");
-const { holderOf, identityOf, readRecord, recordDir, recordsRoot, takeLock, writeRecord } = await import("../../../skills/clean-worktrees/after-merge-records.mjs");
+const { attempt, LIMITS, resume, start, watch } = await import("../../../skills/clean-worktrees/after-merge.mjs");
+const { dropDead, holderOf, identityOf, lockRow, readRecord, recordDir, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } = await import("../../../skills/clean-worktrees/after-merge-records.mjs");
 const { jobRootOf, liveDeps, main } = await import("../../../skills/clean-worktrees/clean-worktrees.mjs");
-const { isOnlyOwner, parseConnections } = await import("../../../skills/clean-worktrees/session-servers.mjs");
+const { isOnlyOwner, parseConnections, stopSessionServers } = await import("../../../skills/clean-worktrees/session-servers.mjs");
 const { checkoutDir, recordCheckoutOwner, sessionDir } = await import("../../../skills/drive-web-editor/session-dir.mjs");
 const { processStartedMs } = await import("../../../../scripts/process-table.mjs");
 
@@ -135,7 +135,7 @@ function ticketIn(repo, issue, number) {
   t.settle = (state) => {
     pull.state = state;
     if (state === "merged") {
-      git(tree, "push", "-q", "origin", `${pull.sha}:refs/heads/merging-${issue}`);
+      git(repo, "push", "-q", "origin", `${pull.sha}:refs/heads/merging-${issue}`);
       const merged = git(repo, "commit-tree", `${pull.sha}^{tree}`, "-p", git(path.join(repo, "..", "origin.git"), "rev-parse", "main"), "-p", pull.sha, "-m", `merge ${issue}`);
       git(repo, "push", "-q", "origin", `${merged}:refs/heads/main`);
       tickets[issue] = "closed";
@@ -449,7 +449,7 @@ try {
     const start = identityOf(dead.pid).start;
     await stop(dead);
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, "lock"), JSON.stringify({ token: "old", pid: dead.pid, start, doing: "wait" }));
+    for (const name of ["lock", "lock.change", "lock.change.change"]) fs.writeFileSync(path.join(dir, name), JSON.stringify({ token: "old", pid: dead.pid, start, doing: "wait" }));
     const module = new URL("../../../skills/clean-worktrees/after-merge-records.mjs", import.meta.url).href;
     const code = `import { takeLock } from ${JSON.stringify(module)}; const got = takeLock(process.argv[1], "wait"); console.log(got.taken); setTimeout(() => {}, got.taken ? 600000 : 0);`;
     const took = await Promise.all(Array.from({ length: 6 }, () => new Promise((resolve) => {
@@ -458,6 +458,83 @@ try {
       child.stdout.once("data", (d) => resolve(String(d).trim()));
     })));
     assert.deepEqual(took.sort(), ["false", "false", "false", "false", "false", "true"]);
+  });
+
+  check("another directory at the worktree's path is kept", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 15, 115);
+    await t.start();
+    git(repo, "worktree", "remove", "--force", t.tree);
+    fs.mkdirSync(t.tree, { recursive: true });
+    const file = path.join(t.tree, "someone-elses.txt");
+    fs.writeFileSync(file, "keep");
+    t.settle("merged");
+    holds((await t.ended()).ended.why, `another directory stands at ${t.tree} now`);
+    assert.equal(fs.readFileSync(file, "utf8"), "keep");
+  });
+
+  check("work that arrives while the cleanup waits for its lock is kept", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 16, 116);
+    const got = await t.start();
+    const record = readRecord(t.dir);
+    process.kill(got.pid, "SIGKILL");
+    t.settle("merged");
+    const late = {
+      commit: () => git(t.tree, "commit", "-q", "--allow-empty", "-m", "late"),
+      branch: () => git(t.tree, "switch", "-q", "-c", "fix/16-other", t.pull.sha),
+    };
+    for (const [change, why] of [["commit", "has work the merge did not carry"], ["branch", "has fix/16-other checked out now"]]) {
+      git(t.tree, "reset", "-q", "--hard", t.pull.sha);
+      let changed = false;
+      const lockApply = (...args) => {
+        if (!changed) late[change]();
+        changed = true;
+        return liveDeps.lockApply(...args);
+      };
+      holds((await attempt(record, { lockApply })).reason, why);
+      assert.ok(changed && t.standing().tree && t.standing().branch, change);
+    }
+  });
+
+  check("the lock is never free while a program starts, so a start or preflight then leaves it alone", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 17, 117);
+    let over = false;
+    const first = t.start().finally(() => { over = true; });
+    let unlocked = 0;
+    for (; !over; await sleep(5)) if (fs.existsSync(path.join(t.dir, "record.json")) && !fs.readdirSync(t.dir).includes("lock")) unlocked++;
+    const got = await first;
+    assert.equal(unlocked, 0, "the lock was free while the program was starting");
+    assert.deepEqual([got.started, (await t.start()).started, holderOf(t.dir).pid], [true, false, got.pid]);
+    holds(await preflight(repo), "running  #117");
+    t.settle("merged");
+    await t.finished();
+    assert.deepEqual(t.standing(), none);
+  });
+
+  check("a lock is handed over once, and never taken from a live program or brought back with its directory", () => {
+    const dir = path.join(scratch, "handed");
+    const first = takeLock(dir, "start");
+    dropDead(path.join(dir, "lock"), "a dead program's lock, read earlier");
+    assert.ok(first.mine());
+    const second = takeOver(dir, first.token, "wait");
+    assert.deepEqual([first.mine(), second.mine(), lockRow(dir).doing, takeOver(dir, first.token, "wait")], [false, true, "wait", null]);
+    first.release();
+    assert.ok(second.mine());
+    removeRecordDir(scratch, dir);
+    second.release();
+    assert.deepEqual([takeOver(dir, second.token, "wait"), takeLock(dir, "resume", { create: false }).gone, fs.existsSync(dir)], [null, true, false]);
+  });
+
+  check("a server whose record names no port is kept", async () => {
+    const tree = path.join(scratch, "no-port");
+    const server = node(SLEEPER);
+    const at = path.join(tree, ".agents", "skills", "drive-vscode-web");
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, ".state.json"), JSON.stringify({ pid: server.pid, owners: [owner] }));
+    holds(stopSessionServers(tree, owner, liveDeps), "records no port");
+    assert.ok(alive(server.pid));
   });
 
   check("a record is written although another process has it open for a moment", async () => {

@@ -106,10 +106,12 @@ export function stopSessionServers(worktree, mine, deps) {
     if (!pidAlive(server.pid)) continue;
     const at = `its ${name} server (pid ${server.pid}${server.url ? `, ${server.url}` : ""})`;
     if (!isOnlyOwner(server.owners, mine)) return `${at} is not only this session's: its record names ${Array.isArray(server.owners) && server.owners.length ? server.owners.map(namesOwner).join(", ") : "no owner"}`;
+    const ports = portsOf(server);
+    if (!ports.length) return `${at} records no port, so whether a browser is connected to it cannot be told`;
     const processes = deps.processes();
     const connections = readConnections(deps);
     if (!processes.ok || !connections) return `whether a browser is connected to ${at} could not be read`;
-    const clients = clientsOf(portsOf(server), treeOf(server.pid, processes.list), connections);
+    const clients = clientsOf(ports, treeOf(server.pid, processes.list), connections);
     if (clients.length) return `${at} still has a browser or another program connected (${clients.map((c) => (Number.isInteger(c.pid) ? `pid ${c.pid}` : c.peer)).join(", ")})`;
     const stopped = deps.runNode([path.join(worktree, driver, "driver.mjs"), "down"], { env: downEnv(server), timeout: DOWN_TIMEOUT_MS });
     if (stopped.status !== 0 || pidAlive(server.pid)) return `${at} could not be stopped: ${stopped.out || stopped.err || `exit ${stopped.status}`}`;

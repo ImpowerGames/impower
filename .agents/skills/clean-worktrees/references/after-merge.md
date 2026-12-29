@@ -17,11 +17,11 @@ node .agents/skills/clean-worktrees/after-merge.mjs start --pr <P> --artifacts <
 The program looks at the pull request every 5 minutes. What it finds decides what happens:
 
 - **Merged.** It fetches `origin/main`, then removes that one worktree with `--apply --remove`, the same guards included, with its branch, driver directory and `pr-<N>` review job directory. Then it removes the session's `writer-<N>-*` directories of that ticket by the [session scratch rules](locations.md#writer-artifact-directories), and its own record, log and lock. It never runs `--apply` without `--remove`.
-- **Something stays.** A guard, a failed fetch or a held lock keeps things. It also keeps a worktree with another branch checked out, or with a commit that is neither the head that merged nor on `origin/main`. It tries again every 10 minutes for 24 hours, then ends with the reason in its record.
+- **Something stays.** A guard, a failed fetch or a held lock keeps things. It also keeps a worktree with another branch checked out, or with a commit that is neither the head that merged nor on `origin/main`, and any other directory that stands at the worktree's path. It checks this again under the cleanup lock, right before the removal. It tries again every 10 minutes for 24 hours, then ends with the reason in its record.
 - **Closed without merging.** It removes nothing and ends. The work stays for a person.
 - **Still open after 14 days.** It ends, and the next preflight starts it again.
 
-Before the removal it stops, through the driver's `down`, a server the worktree's own driver state records, when the record's `owners` name only the session that started the program and no browser or other program is connected. A server that names a person, another session or an owner that cannot be checked keeps the worktree, with that reason.
+Before the removal it stops, through the driver's `down`, a server the worktree's own driver state records, when the record's `owners` name only the session that started the program and no browser or other program is connected. A server that names a person, another session, an owner that cannot be checked or no port keeps the worktree, with that reason.
 
 After a merge it also checks once for what [killed review launchers](locations.md#killed-review-launchers) left, whether or not the worktree could go.
 

@@ -80,8 +80,10 @@ function parseHolder(text) {
 
 export const lockRow = (dir) => parseHolder(readText(lockFileOf(dir)));
 
-export function holderOf(dir, { identify = identityOf } = {}) {
-  const text = readText(lockFileOf(dir));
+export const holderOf = (dir, options) => holderAt(lockFileOf(dir), options);
+
+function holderAt(file, { identify = identityOf } = {}) {
+  const text = readText(file);
   if (text === null) return { state: "none" };
   const row = parseHolder(text);
   if (!row) return { state: "dead", text };
@@ -93,56 +95,105 @@ export function holderOf(dir, { identify = identityOf } = {}) {
   }
 }
 
-function setAside(dir, dead) {
-  const lock = lockFileOf(dir);
-  const aside = `${lock}.${randomUUID()}`;
+let ownStart;
+const lockText = (token, doing) => JSON.stringify({ token, pid: process.pid, start: (ownStart ??= identityOf(process.pid).start), doing, at: new Date().toISOString() });
+
+function linkNew(file, token, text) {
+  const own = `${file}.${token}`;
   try {
-    whenFree(() => fs.renameSync(lock, aside));
+    fs.writeFileSync(own, text);
+    fs.linkSync(own, file);
+    return true;
   } catch (err) {
-    if (err.code === "ENOENT") return;
-    throw err;
+    if (err.code !== "EEXIST") throw err;
+    return false;
+  } finally {
+    fs.rmSync(own, { force: true, maxRetries: 5, retryDelay: 100 });
   }
-  if (readText(aside) !== dead.text) {
-    try {
-      fs.linkSync(aside, lock);
-    } catch (err) {
-      if (err.code !== "EEXIST") throw err;
-    }
+}
+
+const MARKER_FOR_MS = 30_000;
+
+function whileMarked(file, act, options) {
+  const marker = `${file}.change`;
+  for (const deadline = Date.now() + MARKER_FOR_MS; !linkNew(marker, randomUUID(), lockText(randomUUID(), "change")); Atomics.wait(pause, 0, 0, BUSY_PAUSE_MS)) {
+    const holder = holderAt(marker, options);
+    if (holder.state === "dead") dropDead(marker, holder.text, options);
+    else if (Date.now() >= deadline) throw new Error(`pid ${holder.pid} has been changing ${file} for ${MARKER_FOR_MS / 1000} s`);
   }
-  fs.rmSync(aside, { force: true });
+  try {
+    return act();
+  } finally {
+    fs.rmSync(marker, { force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+export function dropDead(file, text, options) {
+  whileMarked(file, () => {
+    if (readText(file) === text) fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 100 });
+  }, options);
+}
+
+function held(dir, token) {
+  const lock = lockFileOf(dir);
+  const mine = () => lockRow(dir)?.token === token;
+  return {
+    taken: true,
+    token,
+    mine,
+    release: () => {
+      if (!mine()) return;
+      try {
+        whileMarked(lock, () => {
+          if (mine()) fs.rmSync(lock, { force: true, maxRetries: 5, retryDelay: 100 });
+        });
+      } catch (err) {
+        if (err.code !== "ENOENT") throw err;
+      }
+    },
+  };
 }
 
 const TAKE_TRIES = 10;
 
-export function takeLock(dir, doing, { identify = identityOf } = {}) {
+export function takeLock(dir, doing, { identify = identityOf, create = true } = {}) {
   const lock = lockFileOf(dir);
   const token = randomUUID();
-  const own = `${lock}.${token}`;
-  const text = JSON.stringify({ token, pid: process.pid, start: identify(process.pid).start, doing, at: new Date().toISOString() });
   let holder = { state: "none" };
   for (let tries = 0; tries < TAKE_TRIES; tries++) {
     try {
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(own, text);
-      fs.linkSync(own, lock);
-      const mine = () => lockRow(dir)?.token === token;
-      return {
-        taken: true,
-        mine,
-        release: () => {
-          if (mine()) fs.rmSync(lock, { force: true, maxRetries: 5, retryDelay: 100 });
-        },
-      };
+      if (create) fs.mkdirSync(dir, { recursive: true });
+      if (linkNew(lock, token, lockText(token, doing))) return held(dir, token);
+      holder = holderOf(dir, { identify });
+      if (holder.state === "live" || holder.state === "unknown") break;
+      if (holder.state === "dead") dropDead(lock, holder.text, { identify });
     } catch (err) {
-      if (err.code !== "EEXIST" && err.code !== "ENOENT") throw err;
-    } finally {
-      fs.rmSync(own, { force: true, maxRetries: 5, retryDelay: 100 });
+      if (err.code !== "ENOENT") throw err;
+      if (!create) return { taken: false, holder: { state: "none" }, gone: true };
     }
-    holder = holderOf(dir, { identify });
-    if (holder.state === "live" || holder.state === "unknown") break;
-    if (holder.state === "dead") setAside(dir, holder);
   }
   return { taken: false, holder };
+}
+
+export function takeOver(dir, from, doing) {
+  const lock = lockFileOf(dir);
+  const token = randomUUID();
+  try {
+    return whileMarked(lock, () => {
+      if (lockRow(dir)?.token !== from) return null;
+      const next = `${lock}.${token}`;
+      fs.writeFileSync(next, lockText(token, doing));
+      try {
+        whenFree(() => fs.renameSync(next, lock));
+      } finally {
+        fs.rmSync(next, { force: true });
+      }
+      return held(dir, token);
+    });
+  } catch (err) {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  }
 }
 
 export function removeRecordDir(mainRoot, dir) {

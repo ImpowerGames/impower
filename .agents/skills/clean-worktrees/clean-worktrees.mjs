@@ -1645,6 +1645,8 @@ async function removeOne(target, ctx, deps, entries, record) {
   if (changed) die(`${rel}: ${changed}; nothing was touched`);
   if (deps.dirIdentity(abs) !== dir || (!live && deps.exists(path.join(abs, ".git")))) die(`${rel} changed while it was checked: another directory or a new checkout is there now; nothing was touched`);
   const dumps = live ? refuseDirty() : [];
+  const barred = deps.barsRemoval?.(abs);
+  if (barred) die(`${barred}; nothing was touched`);
   const held = await probeHeld(abs, deps);
   if (held?.outcome === "kept") die(`${rel}: ${held.note}; nothing was touched`);
   if (held) {

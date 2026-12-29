@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { currentOwner } from "../../../scripts/process-table.mjs";
 import { ticketsRepo } from "../../repos.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
-import { describeRecord, holderOf, listRecords, lockRow, logLine, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, writeRecord } from "./after-merge-records.mjs";
+import { describeRecord, holderOf, listRecords, lockRow, logLine, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } from "./after-merge-records.mjs";
 import { cleanTicketLeftovers, liveDeps, main as cleanWorktrees, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
 import { stopSessionServers } from "./session-servers.mjs";
 
@@ -24,6 +24,7 @@ const GH_TIMEOUT_MS = MINUTE_MS;
 const ATTEMPT_TIMEOUT_MS = 60 * MINUTE_MS;
 const LAUNCH_WAIT_MS = MINUTE_MS;
 
+const HANDED_LOCK = "IMPOWER_AFTER_MERGE_LOCK";
 const SESSION_ENV = /^(?:CLAUDE.*|CODEX_.*|IMPOWER_DRIVER_(?:SESSION|OWNER_PID)|GIT_(?:DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|PREFIX)|INIT_CWD|OLDPWD|PWD)$/i;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -109,9 +110,9 @@ export function programCommand(code, dir) {
   return [path.join(code, ENTRY), "run", recordFileOf(dir)];
 }
 
-async function launch(mainRoot, dir, code) {
+async function launch(mainRoot, dir, code, lock) {
   const { spawnDetached } = await import(pathToFileURL(path.join(code, LAUNCHER)).href);
-  const child = spawnDetached(process.execPath, programCommand(code, dir), { cwd: mainRoot, env: programEnv(), stdio: "ignore" });
+  const child = spawnDetached(process.execPath, programCommand(code, dir), { cwd: mainRoot, env: { ...programEnv(), [HANDED_LOCK]: lock.token }, stdio: "ignore" });
   let failure = null;
   child.once("error", (err) => { failure = err.message; });
   child.once("exit", (status) => { failure ??= `it exited with ${status}`; });
@@ -159,14 +160,14 @@ export async function start({ pr, artifacts, cwd = process.cwd(), limits = LIMIT
     say(`the cleanup of pull request #${pr} is already under way (pid ${holder.pid}); nothing was started`);
     return { started: false };
   };
-  const holder = holderOf(dir);
-  if (holder.state === "live" || holder.state === "unknown") return already(holder);
+  const running = holderOf(dir);
+  if (running.state === "live" || running.state === "unknown") return already(running);
   const pull = readPull(mainRoot, pr);
   if (pull.err) throw new Error(`pull request #${pr} could not be read (${pull.err}); nothing was started`);
   if (pull.branch !== entry.branch) throw new Error(`pull request #${pr} has the head ${pull.branch}, not this worktree's ${entry.branch}; nothing was started`);
   const lock = takeLock(dir, "start");
   if (!lock.taken) return already(lock.holder);
-  let code;
+  let got;
   try {
     const record = {
       pr, ticket: owner.issue, branch: entry.branch, mainRoot, worktree: path.resolve(entry.path), directory: liveDeps.dirIdentity(entry.path),
@@ -174,16 +175,16 @@ export async function start({ pr, artifacts, cwd = process.cwd(), limits = LIMIT
       startedAt: new Date().toISOString(), limits, note: null, ended: null,
     };
     writeRecord(dir, record);
-    code = prepareCode(mainRoot, dir);
-    if (!code) end(dir, record, "no-code", NO_CODE);
+    const code = prepareCode(mainRoot, dir);
+    if (!code) {
+      end(dir, record, "no-code", NO_CODE);
+      say(`${NO_CODE}. Its record is ${recordFileOf(dir)}`);
+      return { started: false };
+    }
+    got = await launch(mainRoot, dir, code, lock);
   } finally {
     lock.release();
   }
-  if (!code) {
-    say(`${NO_CODE}. Its record is ${recordFileOf(dir)}`);
-    return { started: false };
-  }
-  const got = await launch(mainRoot, dir, code);
   if (got.failure) throw new Error(`the program for pull request #${pr} did not start (${got.failure}); its record ${recordFileOf(dir)} stays for the next stand-alone session's preflight`);
   if (got.finished) {
     say(`the program for pull request #${pr} has already ended, ${got.finished}`);
@@ -195,10 +196,15 @@ export async function start({ pr, artifacts, cwd = process.cwd(), limits = LIMIT
   return { started: true, pid: got.pid, dir };
 }
 
-function uncarried(record, pull, entry, deps) {
+function uncarried(record, pull, deps) {
   const at = record.worktree;
+  if (!record.directory) return `whether the directory at ${at} is still this ticket's worktree cannot be told, since its identity was not recorded`;
+  if (deps.dirIdentity(at) !== record.directory) return `another directory stands at ${at} now`;
+  const listed = git(record.mainRoot, ["worktree", "list", "--porcelain"]);
+  if (listed.status !== 0) return `the worktrees could not be listed (${firstLine(listed.err)})`;
+  const entry = parseWorktreeList(listed.out).find((e) => samePath(e.path, at));
+  if (!entry) return null;
   if (entry.branch !== record.branch) return `the worktree ${at} has ${entry.branch ?? "no branch"} checked out now, not ${record.branch}`;
-  if (record.directory && deps.dirIdentity(at) !== record.directory) return `another directory stands at ${at} now`;
   const head = git(at, ["rev-parse", "HEAD"]);
   if (head.status !== 0) return `the last commit in ${at} could not be read (${firstLine(head.err)})`;
   if (head.out !== pull.sha && git(record.mainRoot, ["merge-base", "--is-ancestor", head.out, "refs/remotes/origin/main"]).status !== 0) return `the worktree ${at} has work the merge did not carry: its commit ${head.out.slice(0, 12)} is neither the head that merged nor on origin/main`;
@@ -217,14 +223,11 @@ async function removeTicket(record, deps, lines) {
   const fetched = git(mainRoot, ["fetch", "origin", "main"]);
   if (fetched.status !== 0) return `origin/main could not be fetched (${firstLine(fetched.err || fetched.out)}), so nothing was removed`;
   if (fs.existsSync(worktree)) {
-    const entry = parseWorktreeList(gitOut(mainRoot, ["worktree", "list", "--porcelain"])).find((e) => samePath(e.path, worktree));
-    if (entry) {
-      const kept = uncarried(record, pull, entry, deps) ?? stopSessionServers(worktree, record.owner, deps);
-      if (kept) return kept;
-    }
+    const kept = uncarried(record, pull, deps) ?? stopSessionServers(worktree, record.owner, deps);
+    if (kept) return kept;
     const from = lines.length;
     try {
-      await cleanWorktrees(["--apply", "--root", mainRoot, "--remove", worktree], deps);
+      await cleanWorktrees(["--apply", "--root", mainRoot, "--remove", worktree], { ...deps, barsRemoval: () => uncarried(record, pull, deps) });
     } catch (err) {
       return firstLine(err.message);
     }
@@ -239,13 +242,14 @@ async function removeTicket(record, deps, lines) {
   return null;
 }
 
-async function attempt(record) {
+export async function attempt(record, over = {}) {
   const lines = [];
   const deps = {
     ...liveDeps,
     cwd: () => record.mainRoot,
     log: (...a) => lines.push(...a.join(" ").split("\n")),
     runNode: (args, { env, timeout }) => run(process.execPath, args, record.mainRoot, timeout, env),
+    ...over,
   };
   let reason;
   try {
@@ -329,8 +333,10 @@ export async function watch(dir, lock, { script = SELF, pull = readPull, tryClea
 
 async function runProgram(dir) {
   const code = ownCode(dir);
-  const lock = takeLock(dir, "wait");
-  if (!lock.taken) {
+  const handed = process.env[HANDED_LOCK];
+  delete process.env[HANDED_LOCK];
+  const lock = handed ? takeOver(dir, handed, "wait") : null;
+  if (!lock) {
     if (code) fs.rmSync(code, { recursive: true, force: true });
     return;
   }
@@ -349,9 +355,10 @@ async function runProgram(dir) {
 }
 
 async function resumeOne({ pr, dir }, mainRoot) {
-  const lock = takeLock(dir, "resume");
+  const lock = takeLock(dir, "resume", { create: false });
+  if (lock.gone) return `cleared  #${pr}  its cleanup finished meanwhile`;
   if (!lock.taken) return `running  #${pr}  pid ${lock.holder.pid} has it`;
-  let code;
+  let got;
   try {
     const record = readRecord(dir);
     if (!record) return `kept     #${pr}  ${dir} holds no record; delete it by hand`;
@@ -367,7 +374,7 @@ async function resumeOne({ pr, dir }, mainRoot) {
       return `kept     ${of}  ${record.ended.why}`;
     }
     dropCode(dir);
-    code = prepareCode(mainRoot, dir);
+    const code = prepareCode(mainRoot, dir);
     if (!code) {
       end(dir, record, "no-code", NO_CODE);
       return `kept     ${of}  ${NO_CODE}`;
@@ -386,10 +393,10 @@ async function resumeOne({ pr, dir }, mainRoot) {
     }
     Object.assign(record, { startedAt: new Date().toISOString(), ended: null });
     writeRecord(dir, record);
+    got = await launch(mainRoot, dir, code, lock);
   } finally {
     lock.release();
   }
-  const got = await launch(mainRoot, dir, code);
   if (got.failure) return `kept     #${pr}  its program did not start again (${got.failure})`;
   return got.finished ? `ended    #${pr}  its program started again and has already ended, ${got.finished}` : `started  #${pr}  pid ${got.pid} waits for it again`;
 }
