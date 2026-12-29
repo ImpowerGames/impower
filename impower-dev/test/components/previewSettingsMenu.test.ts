@@ -256,10 +256,8 @@ describe("the played-choices option", () => {
         await act(async () => {
           row().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
         });
-        await settle(20);
       };
       await act(async () => row().click());
-      await settle(20);
       expect([followsPlayed(), row().getAttribute("aria-checked")]).toEqual([false, "false"]);
       await press(" ");
       expect([followsPlayed(), row().getAttribute("aria-checked")]).toEqual([true, "true"]);

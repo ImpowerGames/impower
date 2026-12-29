@@ -382,7 +382,7 @@ const markerAt = (target: EventTarget | null): number | null => {
 
 const choiceMarkerEvents = [
   ViewPlugin.define((view) => {
-    let openedByHover: number | null = null;
+    let openedByHover = false;
     const onClick = (event: MouseEvent) => {
       const line = markerAt(event.target);
       if (line === null) {
@@ -390,8 +390,7 @@ const choiceMarkerEvents = [
       }
       event.preventDefault();
       const pressedOpen =
-        openChoiceLine(view.state) === line && openedByHover !== line;
-      openedByHover = null;
+        openChoiceLine(view.state) === line && !openedByHover;
       openChoicePopover(view, pressedOpen ? null : line);
     };
     const onOver = (event: MouseEvent) => {
@@ -401,8 +400,8 @@ const choiceMarkerEvents = [
         !view.state.facet(coarsePointer) &&
         openChoiceLine(view.state) !== line
       ) {
-        openedByHover = line;
         openChoicePopover(view, line);
+        openedByHover = true;
       }
     };
     const onPointerDown = (event: PointerEvent) => {
@@ -415,6 +414,12 @@ const choiceMarkerEvents = [
         return;
       }
       openChoicePopover(view, null);
+    };
+    const onDocumentClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".cm-choice-popover")) {
+        openedByHover = false;
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -432,12 +437,24 @@ const choiceMarkerEvents = [
     view.scrollDOM.addEventListener("mouseover", onOver);
     view.scrollDOM.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("click", onDocumentClick, true);
     return {
+      update(update) {
+        if (
+          openChoiceLine(update.state) === null ||
+          update.transactions.some((tr) =>
+            tr.effects.some((effect) => effect.is(openChoiceEffect)),
+          )
+        ) {
+          openedByHover = false;
+        }
+      },
       destroy() {
         view.scrollDOM.removeEventListener("click", onClick);
         view.scrollDOM.removeEventListener("mouseover", onOver);
         view.scrollDOM.removeEventListener("keydown", onKeyDown);
         document.removeEventListener("pointerdown", onPointerDown, true);
+        document.removeEventListener("click", onDocumentClick, true);
       },
     };
   }),
