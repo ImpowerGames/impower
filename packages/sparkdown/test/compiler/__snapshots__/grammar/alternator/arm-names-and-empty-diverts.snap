@@ -277,6 +277,7 @@ sparkdown [0..307]
  │   │   │   │       │   │   │       │       └─ LuauSparkdownExplicitArithmeticOperation_end 131
  │   │   │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 131
  │   │   │   │       │   │   └─ LuauSparkdownReassignment_end 131
+ │   │   │   │       │   │       └─ LuauSparkdownReassignment_end_c1 131
  │   │   │   │       │   └─ Newline [131..132]: "\n"
  │   │   │   │       └─ LuauSparkdownAlternatorArmLines_end 132
  │   │   │   └─ LuauSparkdownConditionalAlternatorBlock_end [132..137]
@@ -358,6 +359,7 @@ sparkdown [0..307]
  │   │   │   │   │   │       │       └─ LuauSparkdownExplicitArithmeticOperation_end 161
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 161
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 161
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 161
  │   │   │   │   ├─ Newline [161..162]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [162..168]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [162..166]
@@ -406,6 +408,7 @@ sparkdown [0..307]
  │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 182
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 182
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 182
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 182
  │   │   │   │   └─ Newline [182..183]: "\n"
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [183..188]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [183..185]

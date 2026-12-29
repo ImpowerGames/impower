@@ -50,6 +50,7 @@ sparkdown [0..155]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 31
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 31
  │   │   │   └─ LuauSparkdownVariableDefinition_end 31
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 31
  │   │   ├─ Newline [31..32]: "\n"
  │   │   ├─ LuauSparkdownIfBlock [32..82]
  │   │   │   ├─ LuauSparkdownIfBlock_begin [32..37]
@@ -109,6 +110,7 @@ sparkdown [0..155]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 61
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 61
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 61
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 61
  │   │   │   │   ├─ Newline [61..62]: "\n"
  │   │   │   │   ├─ LuauSparkdownReassignment [62..76]
  │   │   │   │   │   ├─ LuauSparkdownReassignment_begin [62..72]
@@ -141,6 +143,7 @@ sparkdown [0..155]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 76
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 76
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 76
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 76
  │   │   │   │   └─ Newline [76..77]: "\n"
  │   │   │   └─ LuauSparkdownIfBlock_end [77..82]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [77..79]
@@ -188,6 +191,7 @@ sparkdown [0..155]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 100
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 100
  │   │   │   └─ LuauSparkdownReassignment_end 100
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 100
  │   │   ├─ Newline [100..101]: "\n"
  │   │   ├─ ImplicitAction [101..117]
  │   │   │   ├─ ImplicitAction_begin [101..103]

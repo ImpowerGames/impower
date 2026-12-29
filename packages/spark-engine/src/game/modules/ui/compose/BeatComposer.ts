@@ -357,6 +357,10 @@ export class BeatComposer {
     this._left.add(messages);
   }
 
+  dropLeftPictures(target: string, from: number): (string | number)[] {
+    return this._left.dropPictures(target, from);
+  }
+
   exitReport(request: IMessage): Promise<unknown> | undefined {
     return this._exitReports.get(request);
   }
@@ -749,7 +753,7 @@ export class BeatComposer {
       this.flush(lineMarks, true);
       this._compose = undefined;
     }
-    c.messages.unshift(...this._left.take(c.messages, new Set([...this._port.removedIds(), ...leavingIds(c.beat?.motions ?? [])])));
+    c.messages.unshift(...this._left.take(c.messages, this._port.removedIds(), leavingIds(c.beat?.motions ?? [])));
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const swaps = this._port.swaps();

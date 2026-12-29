@@ -36,6 +36,7 @@ const enum Rank {
   WrongOperator = "4",
 }
 
+const FITS_PROPERTY = "!";
 const LINE_READ = 1024;
 const OPERATOR_BEFORE = /([.:])\s*$/;
 const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
@@ -92,6 +93,13 @@ export const typedCompletionSiteAt = (
     inTypeFunction: isInTypeFunction(node),
   };
 };
+
+export const asPropertyValue = (item: CompletionItem, index: number): CompletionItem => ({
+  ...item,
+  sortText: FITS_PROPERTY + String(index).padStart(10, "0"),
+});
+
+const isPropertyValue = ({ sortText }: CompletionItem): boolean => sortText?.startsWith(FITS_PROPERTY) === true;
 
 const rankOf = ({ typeCorrect, wrongIndexType, replaceDotWithColon, deprecated }: TypedCompletion): Rank => {
   if (wrongIndexType && !replaceDotWithColon) return Rank.WrongOperator;
@@ -260,6 +268,11 @@ const withTypedCompletions = (
   const add = (item: CompletionItem, rank: Rank, order: string) => joined.push({ ...item, sortText: rank + order });
   const keyword = answer.entries.some(({ kind }) => kind === "generatedFunction") ? items?.find(({ label }) => label === "function") : undefined;
   for (const item of items ?? []) {
+    if (isPropertyValue(item)) {
+      listed.add(item.label);
+      add(item, Rank.Matches, item.sortText!);
+      continue;
+    }
     const found = entries.get(item.label);
     const isOther = found && isKey(found) && !site.operator && !site.quoted;
     if (isOther && itemFor(item.label, found, site)) continue;

@@ -577,6 +577,7 @@ sparkdown [0..267]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 150
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 150
  │   │   │   └─ LuauSparkdownReassignment_end 150
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 150
  │   │   ├─ LuauSparkdownStatementSeparator [150..151]
  │   │   │   └─ LuauSparkdownStatementSeparator_c1 [150..151]
  │   │   │       └─ LuauSemicolonSeparator [150..151]
@@ -736,6 +737,7 @@ sparkdown [0..267]
  │   │   │   │       ├─ LuauNumericDecimal_c1 [185..186]: "2"
  │   │   │   │       └─ LuauNumericDecimal_c2 186
  │   │   │   └─ LuauSparkdownReassignment_end 186
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 186
  │   │   ├─ Newline [186..187]: "\n"
  │   │   ├─ LuauSparkdownReassignment [187..201]
  │   │   │   ├─ LuauSparkdownReassignment_begin [187..197]
@@ -803,6 +805,7 @@ sparkdown [0..267]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 201
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 201
  │   │   │   └─ LuauSparkdownReassignment_end 201
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 201
  │   │   ├─ Newline [201..202]: "\n"
  │   │   ├─ LuauSparkdownReassignment [202..224]
  │   │   │   ├─ LuauSparkdownReassignment_begin [202..220]
@@ -905,6 +908,7 @@ sparkdown [0..267]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 224
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 224
  │   │   │   └─ LuauSparkdownReassignment_end 224
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 224
  │   │   ├─ LuauSparkdownStatementSeparator [224..225]
  │   │   │   └─ LuauSparkdownStatementSeparator_c1 [224..225]
  │   │   │       └─ LuauSemicolonSeparator [224..225]
@@ -989,6 +993,7 @@ sparkdown [0..267]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 242
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 242
  │   │   │   └─ LuauSparkdownReassignment_end 242
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 242
  │   │   ├─ Newline [242..243]: "\n"
  │   │   ├─ LuauSparkdownReassignment [243..262]
  │   │   │   ├─ LuauSparkdownReassignment_begin [243..255]
@@ -1073,6 +1078,7 @@ sparkdown [0..267]
  │   │   │   │       ├─ LuauNumericDecimal_c1 [261..262]: "2"
  │   │   │   │       └─ LuauNumericDecimal_c2 262
  │   │   │   └─ LuauSparkdownReassignment_end 262
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 262
  │   │   └─ Newline [262..263]: "\n"
  │   └─ SceneBlock_end [263..266]
  │       └─ SceneBlock_end_c1 [263..266]
