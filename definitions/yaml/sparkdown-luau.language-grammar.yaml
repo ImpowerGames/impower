@@ -408,8 +408,8 @@ variables:
   LUAU_GLUEABLE_OPERAND_END: (?:[)\]}"'`]|\.\.\.|/[dgimsuvy]{0,8})
   LUAU_THEN_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}then|/[dgimsuvy]{1,8}then)
   LUAU_GLUED_THEN_BEHIND: (?:{{LUAU_GLUEABLE_OPERAND_END}}then)
-  # lookaround: read only in lookbehinds, with no lookaround of its own. Text after a `--` that holds no closer of a string, a long bracket or a regex can only be a comment's, wherever the line began, since a string that held the `--` would have to close first. A regex cannot, on a line with no `@` before the `--`. Any other text may be code, and is left as such.
-  LUAU_LINE_COMMENT_BEHIND: (?:--[^"'`\]/\r\n]*|^[^@\r\n]*--[^"'`\]\r\n]*)
+  # lookaround: read only in lookbehinds, with no lookaround of its own. A `--` in a string, a long bracket, a regex, a story's text or a story's block comment is no comment, wherever the line began. Code after such a `--` follows the closer of the string, the bracket, the regex or the block comment (`*/`), or the opener that leads from text into code: the `{` of an interpolation, or the `>` of a divert's or an arm's arrow. Text after a `--` that holds none of these can only be a comment's. No regex holds the `--` on a line with no `@` before it, so a `/` is a closer only after one. Any other text may be code, and is left as such.
+  LUAU_LINE_COMMENT_BEHIND: (?:--[^"'`\]{>*/\r\n]*|^[^@\r\n]*--[^"'`\]{>*\r\n]*)
   # lookaround: read only in lookbehinds, with no lookaround of its own. One token of a line that begins in code; none of them begins a comment that the line ends in. A line with a token this does not read is not taken for code.
   LUAU_LINE_CODE_BEHIND: (?:{{LUAU_LINE_CODE_START_BEHIND}}?{{LUAU_LINE_CODE_TEXT_BEHIND}}|{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_PLAIN_LONG_BRACKET}})
   LUAU_LINE_CODE_START_BEHIND: (?:\[-?|-)

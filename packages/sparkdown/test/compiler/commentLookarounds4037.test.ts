@@ -299,6 +299,33 @@ describe("code after a string, a comment or a regex that holds a `--` is never t
     }
   });
 
+  const INTO_CODE = ["if (c)then\n  1\n  else 2", "(function() local v =\n  if c then 1 else 2\n  return v end)()"];
+  const TEXTS: [name: string, output: string, write: (code: string) => string][] = [
+    ["a backtick string", "x is -- 1.\n", (code) => `& local x = \`-- {${code}}\`\n  x is {x}.`],
+    ["a story line", "Note -- 1\n", (code) => `Note -- {${code}}`],
+    ["a dialogue line", "Well -- 1\n", (code) => `MAN: Well -- {${code}}`],
+    ["a backtick string in a function", "x is -- 1.\n", (code) => `& local f = function() local s = \`-- {${code}}\` return s end\n  x is {f()}.`],
+    ["a backtick string after an escaped brace", "x is -- { 1.\n", (code) => `& local x = \`-- \\{ {${code}}\`\n  x is {x}.`],
+    ["a line that goes on after a colon", "MAN -- 1: Well\n", (code) => `MAN -- {${code}}: Well`],
+    ["an arm after a bar", "Hi -- 1\n", (code) => `queue\n    | Hi -- {${code}}\n    | No\n  end`],
+    ["an arm after an arrow", "Hi -- 1\n", (code) => `match c\n    | true => Hi -- {${code}}\n  end`],
+    ["a divert's arguments", "Note -- so Other 1.\n", (code) => `Note -- so -> other(${code})`],
+  ];
+
+  describe.each(TEXTS)("code that follows a `--` in the text of %s", (_, output, write) => {
+    test.for(INTO_CODE)("is read: %s", (code, context) => {
+      const text = `store c = true\nscene start\n  ${write(code)}\nend\nscene other(x)\n  Other {x}.\nend\n`;
+      expect(errorsOf(text)).toEqual([]);
+      expect(play(text, context)).toEqual({ errors: [], output });
+    });
+  });
+
+  test("code that follows a story's block comment is read", (context) => {
+    const text = "store x = 0\nstore c = true\nscene start\n  /* a\n  -- */ & x = (function() local v =\n  if c then 1 else 2\n  return v end)()\n  x is {x}.\nend\n";
+    expect(errorsOf(text)).toEqual([]);
+    expect(play(text, context)).toEqual({ errors: [], output: "x is 1.\n" });
+  });
+
   test("a comment that may be code leaves the line after it as it was", () => {
     for (const comment of ["-- it's (c)then", '-- "x" (c)then', "-- t[1] (c)then"]) {
       const body = (text: string) => `  local x = if z then 1 else 2 ${text}\nid(7)\n  return x`;
