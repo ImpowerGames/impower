@@ -17,7 +17,7 @@ import { CONTEXT_ENTRY_READER, getContextEntry } from "../compiler/syntax/contex
 import { resolveImageReference } from "../compiler/syntax/imageResolution";
 import { buildFilteredSrc, serializeImageFilterParam } from "../filters/filteredSvg";
 import { hashText } from "./hash";
-import { layeredMorphArtwork, layeredSizeCheck, layeredSizeWarnings, type LayeredSizeCheck, type LayeredSizeWarning } from "./layered";
+import { layeredMorphArtwork, layeredSizeCheck, layeredSizeReports, type LayeredSizeCheck, type LayeredSizeReport } from "./layered";
 import { own, table } from "./own";
 import { buildMorphRecipe, morphOverlaps, morphRestPose, parseMorphRecipe, recipeAsMorph, serializeMorphRecipe } from "./recipe";
 import { MORPH_BAKE_FORMAT, MORPH_PICK_NONE, type MorphChangePoses, type MorphConditions, type MorphProgramChannel, type MorphRecipe, type MorphRef } from "./types";
@@ -175,7 +175,7 @@ interface ShownVariant {
 
 interface MaterializedMorphs {
   channel: MorphProgramChannel;
-  warnings: LayeredSizeWarning[];
+  sizeReports: LayeredSizeReport[];
   imageSizeRequests: string[];
 }
 
@@ -378,11 +378,11 @@ function channelOf(base: MorphChannelBase, shown: readonly ShownVariant[][]): Ma
     });
   }
   const memo = variantRefsMemo(JSON.stringify([channel.recipes, channel.speech ?? null]));
-  const warnings: LayeredSizeWarning[] = [];
+  const sizeReports: LayeredSizeReport[] = [];
   const requested = new Set<string>();
   for (const picture of new Set([...playing.values()].map((entry) => entry.picture))) {
     if (!picture.sizes) continue;
-    warnings.push(...layeredSizeWarnings(picture.name, picture.struct?.uri, picture.sizes.mismatches));
+    sizeReports.push(...layeredSizeReports(picture.name, picture.struct?.uri, picture.sizes));
     for (const uri of picture.sizes.unsized) requested.add(uri);
   }
   for (const [variant, { picture, look, members, shared }] of playing) {
@@ -392,7 +392,7 @@ function channelOf(base: MorphChannelBase, shown: readonly ShownVariant[][]): Ma
     if (refs.refs.length) channel.variants[variant] = refs.refs;
     if (refs.picks) (channel.picks ??= table())[variant] = refs.picks;
   }
-  return { channel, warnings, imageSizeRequests: [...requested] };
+  return { channel, sizeReports, imageSizeRequests: [...requested] };
 }
 
 function variantRefsOf(

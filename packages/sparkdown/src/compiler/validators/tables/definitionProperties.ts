@@ -588,7 +588,7 @@ export const propertyOwner = (read: ProjectReadView, type: string, name: string,
 
 const OWN: DefinitionShape = { declares: "own" };
 
-type PictureFileKey = "data" | "width" | "height" | "attribute_vocabulary";
+type PictureFileKey = "data" | "width" | "height" | "unsized" | "attribute_vocabulary";
 
 const FILE_KEYS: Required<Record<Exclude<keyof File, "text" | PictureFileKey>, DefinitionShape>> = {
   uri: OWN,
@@ -605,6 +605,7 @@ const PICTURE_FILE_KEYS: typeof FILE_KEYS & Record<PictureFileKey, DefinitionSha
   data: OWN,
   width: OWN,
   height: OWN,
+  unsized: OWN,
   attribute_vocabulary: OWN,
 };
 

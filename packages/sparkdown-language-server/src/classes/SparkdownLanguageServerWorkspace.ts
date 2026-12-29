@@ -1,3 +1,4 @@
+import type { ImageSizeAnswer } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import {
   RuntimeDiagnosticsMessage,
@@ -583,7 +584,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   override async getFileImageSize(
     uri: string,
-  ): Promise<{ width: number; height: number } | null | undefined> {
+  ): Promise<ImageSizeAnswer | undefined> {
     return this._connection?.sendRequest(ExecuteCommandRequest.type, {
       command: "sparkdown.getFileImageSize",
       arguments: [uri],

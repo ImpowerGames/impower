@@ -110,6 +110,7 @@ import {
 } from "./layoutJournal";
 import { getWorkerUrl } from "../../../workers/workerUrl";
 import { IMAGE_HEADER_BYTES, imageSizeOf, type ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
+import { decodedImageSize } from "./utils/decodedImageSize";
 
 const cmp = (a: any, b: any) => {
   if (a > b) return +1;
@@ -573,7 +574,7 @@ export default class WorkspaceFileSystem {
   protected async readImageSize(uri: string) {
     try {
       const buffer = await this.readFile({ file: { uri }, length: IMAGE_HEADER_BYTES });
-      return imageSizeOf(new Uint8Array(buffer)) ?? null;
+      return imageSizeOf(new Uint8Array(buffer)) ?? (await decodedImageSize(await this.readFile({ file: { uri } })));
     } catch {
       return null;
     }
