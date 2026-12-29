@@ -2730,14 +2730,14 @@ try {
     ["the worktrees the log names are not counted", [["for (const p of r.pruned ?? (r.worktree ? [r.path] : []))", "for (const p of [])"]], "writer-32-x, whose worktree is or was this repository's"],
     ["a logged path counts whoever uses it now", [["return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;", "return true;"]], "writer-34-x, whose worktree is not this repository's, was listed"],
     ["a worktree git lists goes with the finished session's folder it is in", [["heldReason(nesting) ?? repoReason(", "repoReason("]], "writer-42-x, which holds what something else needs"],
-    ["a repository goes with the finished session's folder though a worktree outside needs it", [[" ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any: true })", ""]], "writer-43-x, which holds what something else needs"],
+    ["a repository goes with the finished session's folder though a worktree outside needs it", [[" ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any })", ""]], "writer-43-x, which holds what something else needs"],
     ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays) }", "stores: [] }"]], "writer-46-x, which holds what something else needs"],
     ["a folder whose name starts with two dots counts as outside", [["filter((p) => isInside(worktree, p));", "filter((p) => !path.relative(p, worktree).startsWith(\"..\"));"]], "writer-57-x, whose worktree"],
     ["a session's loose files go though its scratchpad is a worktree", [["unless(classifySessionFiles(item.scratch, verdicts, deps, now, item.layout), () => itselfReason(item.scratch, now, deps, fresh))", "classifySessionFiles(item.scratch, verdicts, deps, now, item.layout)"]], `${path.join("session-55", "scratchpad", "(2")}, which holds what something else needs`],
     ["a session's loose files go though its scratchpad is a bare repository", [[" || [\"HEAD\", \"objects\", \"refs\"].every(has)", ""]], `${path.join("session-56", "scratchpad", "(")}`],
     ["a dry run keeps a finished session's folder for a worktree the run removes first", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", ""]], "writer-50-x, whose worktree is or was this repository's"],
     ["a dry run takes a worktree the run removes first for one moved there", [["repos: scan.repos.filter(stays)", "repos: scan.repos"]], "writer-50-x, whose worktree is or was this repository's"],
-    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply))", "g.classify(dir, deps, ctx, scan)"]], "redgreen-62, which holds what something else needs"],
+    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, !g.ownRepositories))", "g.classify(dir, deps, ctx, scan)"]], "redgreen-62, which holds what something else needs"],
     ["a driver directory goes with the worktree in it", [["      if (holds) keep.push(holds);\n", ""]], "64-driver, which holds what something else needs"],
     ["a session's folder that is itself a worktree git lists is judged by what is in it", [["  if (nesting.self) return", "  if (false) return"]], "launch-54-base, which holds what something else needs"],
     ["a session's folder that is itself a copy of a worktree goes", [["return has(\".git\") || [", "return ["]], "launch-54-copy, which holds what something else needs"],
@@ -4107,13 +4107,21 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const past = SCRATCH_AGE_MS + HOUR;
   const key = (digit) => `${digit.repeat(64)}.json`;
   const owned = (pid, start) => JSON.stringify({ owner: { pid, start } });
-  const checkFolder = (pid, ageMs) => {
-    const dir = path.join(temp, `impower-check-${pid}-${(NOW_MS - ageMs).toString(36)}-Ab12Cd`);
-    put(path.join(dir, "repo", ".git", "HEAD"), "ref: refs/heads/main", ageMs);
-    for (const made of [path.join(dir, "repo"), dir]) fs.utimesSync(made, new Date(NOW_MS - ageMs), new Date(NOW_MS - ageMs));
+  const made = new Map();
+  const checkFolder = (pid, ageMs, linked) => {
+    const dir = path.join(temp, `impower-check-${pid}-Ab12Cd`);
+    const store = path.join(dir, "repo", ".git");
+    put(path.join(store, "HEAD"), "ref: refs/heads/main", ageMs);
+    for (const part of ["objects", "refs"]) fs.mkdirSync(path.join(store, part));
+    if (linked) put(path.join(store, "worktrees", "w", "gitdir"), path.join(linked, ".git"), ageMs);
+    for (const entry of [...fs.readdirSync(dir, { recursive: true }).map((name) => path.join(dir, name)), dir]) fs.utimesSync(entry, new Date(NOW_MS - ageMs), new Date(NOW_MS - ageMs));
+    made.set(dir, NOW_MS - ageMs);
     return dir;
   };
-  const checkFolders = { killed: checkFolder(9201, past), reused: checkFolder(REUSED, past), fresh: checkFolder(9202, HOUR), running: checkFolder(LIVE, past), named: checkFolder(9203, past) };
+  const inside = path.join(temp, "impower-check-9201-Ab12Cd", "tree");
+  const outsideTree = path.join(scratch, "outside-tree");
+  put(path.join(outsideTree, ".git"), `gitdir: ${path.join(temp, "impower-check-9204-Ab12Cd", "repo", ".git", "worktrees", "w")}`, 0);
+  const checkFolders = { killed: checkFolder(9201, past, inside), reused: checkFolder(REUSED, past), fresh: checkFolder(9202, HOUR), running: checkFolder(LIVE, past), named: checkFolder(9203, past), linked: checkFolder(9204, past, outsideTree) };
   const expired = [
     checkFolders.killed,
     checkFolders.reused,
@@ -4143,6 +4151,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     put(path.join(data, "logs", "serve-34003.log"), "x", past),
     checkFolders.running,
     checkFolders.named,
+    checkFolders.linked,
     put(path.join(suite, "recovered-live.json"), JSON.stringify({ owner: { pid: 9103, start: "1" }, child: { pid: LIVE, start: "7" } }), recoveredAgeMs + HOUR),
   ];
   const unruled = [
@@ -4172,6 +4181,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     pidAlive: (pid) => [LIVE, REUSED].includes(pid),
     processStart: () => { throw new Error("the listing already holds every start time"); },
     processes: () => processes,
+    lstat: (p) => (made.has(p) ? Object.assign(fs.lstatSync(p), { birthtimeMs: made.get(p) }) : fs.lstatSync(p)),
     tmpdir: () => temp,
     suiteRoot: suite,
     exec: (cmd, ...rest) => (cmd === "git" ? { status: 0, out: `worktree ${mainRoot}`, err: "" } : liveDeps.exec(cmd, ...rest)),
@@ -4193,10 +4203,11 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(rowOf("recovered-live\\.json"), /^keep\s.*it names pid 4343, which is running/);
       assert.ok(lines.some((l) => /^3 files: 1 to remove \(1 B\), 2 kept, 1 of them under the 24\.0 h limit\.$/.test(l)), lines.join("\n"));
       assert.ok(lines.some((l) => /^5 files: 3 to remove \(.*\), 2 kept, 1 of them under the 168\.0 h limit\.$/.test(l)), lines.join("\n"));
-      for (const dir of [checkFolders.killed, checkFolders.reused]) assert.match(rowOf(path.basename(dir)), /^remove\s.*\s20 B\s+scratch of a tooling check that was stopped, last written 25\.0 h ago, past the 24\.0 h limit/);
+      for (const dir of [checkFolders.killed, checkFolders.reused]) assert.match(rowOf(path.basename(dir)), /^remove\s.*B\s+scratch of a tooling check that was stopped, last written 25\.0 h ago, past the 24\.0 h limit/);
       assert.match(rowOf(path.basename(checkFolders.fresh)), /^keep\s.*\s20 B\s+last written 1\.0 h ago, under the 24\.0 h limit/);
       assert.match(rowOf(path.basename(checkFolders.running)), /^keep\s.*\s20 B\s+the check that made it \(pid 4343\) is still running/);
       assert.match(rowOf(path.basename(checkFolders.named)), /^keep\s.*\s20 B\s+its path is on the command line of pid 4646 \(git\.exe\)/);
+      assert.match(rowOf(path.basename(checkFolders.linked)), /^keep\s.*B\s+it holds the repository .*outside-tree/);
       for (const name of ["integration-", "checkpoint-", "impower-check-discovery", "someone-elses", "impower-measure-notes", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
       for (const p of everything) assert.ok(fs.existsSync(p), `the dry run removed ${p}`);
       assert.equal(recorded.length, 0, "the dry run recorded a row");
@@ -4275,7 +4286,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
 }
 
 {
-  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-clean-artifacts-")));
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "clean-artifacts-")));
   console.log(`Scratch writer artifact root parent: ${scratch}`);
   const mainRoot = path.join(scratch, "repo");
   fs.mkdirSync(mainRoot);

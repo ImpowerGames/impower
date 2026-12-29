@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
-import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchOwner, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
+import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
@@ -1776,12 +1776,12 @@ function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps,
   return has(".git") || ["HEAD", "objects", "refs"].every(has) ? "it is itself a repository or a worktree of one, so whether that has work no other copy has cannot be told; left for a person" : null;
 }
 
-function holdingReason(dir, scan, ctx, deps, fresh) {
+function holdingReason(dir, scan, ctx, deps, fresh, any = true) {
   if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
   if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
   const nesting = nestingIn(dir, ctx, deps, fresh);
   const stays = (p) => !(ctx.goingFirst ?? []).some((r) => isInside(p, r.entry.path) || (r.physical && isInside(physicalPath(p, deps), r.physical)));
-  return itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting) ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any: true });
+  return itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting) ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any });
 }
 
 function unless(verdict, reasonOf) {
@@ -2436,11 +2436,20 @@ const aged = (what, limitMs) => (dir, deps, ctx, scan) => classifyAged(dir, deps
 
 const REUSED_PID_MARGIN_MS = 60 * 60 * 1000;
 
+function startedAfterMaking(dir, holder, deps) {
+  try {
+    const madeMs = deps.lstat(dir).birthtimeMs;
+    return madeMs > 0 && Date.parse(deps.now()) - holder.age > madeMs + REUSED_PID_MARGIN_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function classifyCheckScratch(dir, deps, ctx, scan) {
   const verdict = classifyAged(dir, deps, ctx, scan, "scratch of a tooling check that was stopped", SCRATCH_AGE_MS);
-  const { pid, madeMs } = checkScratchOwner(path.basename(dir));
+  const pid = checkScratchPid(path.basename(dir));
   const holder = ctx.processes.ok ? ctx.processes.list.find((p) => p.pid === pid) : null;
-  const reused = holder?.age != null && Date.parse(deps.now()) - holder.age > madeMs + REUSED_PID_MARGIN_MS;
+  const reused = holder?.age != null && startedAfterMaking(dir, holder, deps);
   if (!holder || reused) return verdict;
   const running = `the check that made it (pid ${pid}) is still running`;
   return { remove: false, reason: verdict.remove ? running : `${running}; ${verdict.reason}` };
@@ -2558,10 +2567,9 @@ async function cleanGroups(groups, ctx, deps, apply, record) {
     let bytes = 0;
     for (const name of g.names) {
       const dir = path.join(g.root, name);
-      const found = await deps.scan(dir).catch(() => null);
-      const scan = found && g.ownRepositories ? { ...found, repos: [], stores: [] } : found;
+      const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply));
+      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, !g.ownRepositories));
       let decision = verdict.remove ? "remove" : "keep";
       let why = verdict.reason;
       if (verdict.remove) {

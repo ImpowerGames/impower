@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { testShell } from "../skills/drive-web-editor/redgreen.mjs";
-import { CHECK_SCRATCH_NAME, checkScratchOwner } from "../skills/drive-web-editor/scratch-locations.mjs";
+import { CHECK_SCRATCH_NAME, checkScratchPid } from "../skills/drive-web-editor/scratch-locations.mjs";
 import { SYSTEM_TEMP_VARIABLE, TEMP_VARIABLES, systemTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -82,7 +82,7 @@ for (const split of [false, true]) for (const mode of ["pass", "fail", "kill"]) 
   if (mode === "kill") {
     assert.equal(left[home].length, 1, `${label}: ${left[home]}`);
     assert.match(left[home][0], CHECK_SCRATCH_NAME, label);
-    assert.equal(checkScratchOwner(left[home][0]).pid, run.pid, label);
+    assert.equal(checkScratchPid(left[home][0]), run.pid, label);
     left[home] = [];
   }
   assert.deepEqual(left, [[], [], []], label);
