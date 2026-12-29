@@ -3,7 +3,7 @@ import { closeMatchDataOf, closeMatches, type CloseMatchData } from "../../diagn
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
-import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
+import { isLuauName, quoteLuauString, RESERVED } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import type { SparkProgram } from "../../types/programTypes";
@@ -35,6 +35,7 @@ import diagnostics from "./undeclaredProperties.diagnostics.ts";
 
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
+  typeNames: readonly string[];
   expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
   ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
@@ -91,6 +92,7 @@ export function programDefinitions(
     ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
   return {
     view,
+    typeNames: Object.keys(context).filter((name) => isLuauName(name) && !RESERVED.has(name) && isType(name)),
     isType,
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
     expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),

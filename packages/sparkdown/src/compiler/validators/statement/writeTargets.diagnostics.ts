@@ -21,10 +21,6 @@ export default defineDiagnostics({
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. A write target is one element name, not a path; write to `{{element}}`.",
   },
-  "unknown-line-target": {
-    severity: "warning",
-    text: "No layout element is named `{{target}}`, so this line draws nothing. Name a layout element after it, such as `{{target}} { text }`.",
-  },
   "unknown-line-target-with-match": {
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this line draws nothing. Did you mean `{{match}}`?",
@@ -44,5 +40,10 @@ export default defineDiagnostics({
   "text-after-erase": {
     severity: "warning",
     text: "`(erase {{target}})` takes no text after `{{target}}`, so this stays text. Remove the extra text to erase `{{target}}`, or use `(write {{target}} ...)` to write to it.",
+  },
+  "undeclared-line-target": {
+    severity: "warning",
+    text: "No layout shows `@{{target}}:` lines, so this line draws nothing. Declare a layout for them.",
+    example: "layout {{target}} { content { text } }",
   },
 });

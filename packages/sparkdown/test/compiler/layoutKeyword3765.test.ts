@@ -151,11 +151,6 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       coded("showing-name", { name: "attic" }),
     ],
     [
-      "that a line writes to and none holds",
-      "scene start\n  @attic: Hello.\nend\n",
-      coded("unknown-line-target", { target: "attic" }),
-    ],
-    [
       "that `(write …)` names and none holds",
       "scene start\n  (write this down.)\nend\n",
       coded("unknown-write-target", { target: "this" }),

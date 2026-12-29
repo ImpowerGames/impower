@@ -65,6 +65,8 @@ export const wireDeclarations = ({ game, context }: UIHost, ui: UICollaborators)
     listen: (element, event, respond) => ui.events.listen(element, event as keyof EventMap, respond),
     created: (element, node, scope, { labels, style, attributes }) => {
       ui.elementTree.limit(element, labels);
+      ui.elementTree.noteNames(element, node);
+      ui.displayTargets.noteChanged(element);
       ui.elements.clearEntryUpdates(element, style, attributes);
       ui.clears.mount(element, node, scope.place, scope.base ?? "");
       ui.swaps.note(element, node, scope.env);
@@ -121,7 +123,12 @@ export const wireScopes = ({ game, simulating }: UIHost, ui: UICollaborators): v
     mounted: () => !simulating(),
     layouts: () => ui.openShowings.reached,
   });
-  ui.elementTree = new ElementTree(ui.catalog, ui.clears, (el) => ui.timeline.insideLeaving(el));
+  ui.elementTree = new ElementTree(
+    ui.catalog,
+    ui.clears,
+    (el) => ui.timeline.insideLeaving(el),
+    (el) => ui.layouts.holding(el),
+  );
   ui.streamSettings = new LiveStreamSettings({
     game,
     scopes: () => ui.scopes,

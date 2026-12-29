@@ -2,10 +2,11 @@ import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
 import { componentUseWarnings } from "../../syntax/componentUses";
+import { kindPropProblems } from "../../syntax/kindProps";
 import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
-import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
+import { sameStrings, SPARKLE_AUTHORED, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import diagnostics from "./layoutChecks.diagnostics.ts";
@@ -52,11 +53,14 @@ export const LAYOUT_VARIANT_CLAIMS: DerivedTable<string, readonly string[]> = {
   equal: sameStrings,
 };
 
+const authoredLayouts = (read: ProjectReadView): string[] =>
+  read.get(SPARKLE_ORDER, "layouts").filter((layout) => read.get(SPARKLE_AUTHORED, ["layouts", layout]));
+
 export const VARIANT_LAYOUTS: ProjectCheck<string> = {
   name: "variant-layouts",
   keys(read) {
     const keys = new Set<string>();
-    for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
+    for (const layout of authoredLayouts(read)) {
       for (const key of read.get(LAYOUT_VARIANT_CLAIMS, layout)) keys.add(key);
     }
     return [...keys];
@@ -64,7 +68,7 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
   check(claimKey, read) {
     const layouts: string[] = [];
     const claims: VariantClaim[] = [];
-    for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
+    for (const layout of authoredLayouts(read)) {
       if (!read.get(LAYOUT_VARIANT_CLAIMS, layout).includes(claimKey)) continue;
       layouts.push(layout);
       for (const claim of read.get(LAYOUT_VARIANT_LIMITS, layout)) {
@@ -93,6 +97,23 @@ export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
   keys: sparkleRoots,
   check: (key, read) =>
     componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
+};
+
+const KIND_PROP_REPORTS = { place: diagnostics["kind-prop-place"], value: diagnostics["kind-prop-value"] } as const;
+
+export const KIND_PROPS: ProjectCheck<SparkleRootKey> = {
+  name: "kind-props",
+  keys: sparkleRoots,
+  check: (key, read) =>
+    kindPropProblems(rootOf(read, key)?.children, sparkleRecord(read).components ?? {}).map(
+      ({ at, problem }): ProjectOutcome => ({
+        kind: "diagnostic",
+        place: { at },
+        from: 0,
+        to: 0,
+        report: report(KIND_PROP_REPORTS[problem]),
+      }),
+    ),
 };
 
 export const SWAP_PLACES: ProjectCheck<SparkleRootKey> = {

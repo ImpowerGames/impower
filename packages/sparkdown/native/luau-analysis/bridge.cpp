@@ -444,7 +444,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit_completions(
         Luau::TypeArena arena;
         SparkdownAnalysis::Cursor cursor{Luau::Position(line, column), Luau::Position(beforeLine, beforeColumn), std::nullopt};
         if (afterLine >= 0) cursor.tokenAfter = Luau::Position(afterLine, afterColumn);
-        return completionsText(SparkdownAnalysis::completionsAt(p.units.checked(name), *p.frontend, arena, cursor), size_t(maxLength));
+        const SparkdownAnalysis::Unit& unit = p.units.checked(name);
+        return completionsText(SparkdownAnalysis::completionsAt(unit, p.units.namesFor(unit), *p.frontend, arena, cursor), size_t(maxLength));
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }

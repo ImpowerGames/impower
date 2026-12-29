@@ -98,7 +98,7 @@ const UNKNOWN_TARGETS = {
     path: diagnostics["path-as-write-target"],
   },
   line: {
-    unknown: diagnostics["unknown-line-target"],
+    unknown: diagnostics["undeclared-line-target"],
     match: diagnostics["unknown-line-target-with-match"],
     class: diagnostics["class-as-line-target"],
     path: diagnostics["path-as-line-target"],

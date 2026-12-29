@@ -39,6 +39,7 @@ export interface StreamAheadLine {
   text: Record<string, TextInstruction[]>;
   variant?: string;
   speaker?: string;
+  passed?: string[];
 }
 
 export interface StreamRunState {

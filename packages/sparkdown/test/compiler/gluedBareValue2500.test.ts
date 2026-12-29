@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const BRACKETS = /^bare-glued-value\b/;
@@ -14,7 +14,7 @@ const scene = (...lines: string[]) =>
 
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
-  const warnings = ctx.warningMessages.filter((m: string) => !m.includes('"Bob"'));
+  const warnings = ctx.warningMessages.filter((m: string) => !isCoded(m, "undeclared-line-target"));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
 

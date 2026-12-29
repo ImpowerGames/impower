@@ -8,7 +8,7 @@ import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
-import { coded, isCoded, reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -266,7 +266,10 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
     const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => isCoded(message, "unknown-line-target", "unknown-line-target-with-match")).map(({ at }) => at);
+    const missing = (program: SparkProgram) =>
+      (program.diagnostics?.[MAIN] ?? [])
+        .filter(({ code }) => code === "undeclared-line-target")
+        .map(({ range }) => `${range.start.line}:${range.start.character}`);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);
