@@ -27,8 +27,8 @@ layout main {
   backdrop { image }
   box {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }
   choice.0 #clear { text }
   choice.1 #clear { text }

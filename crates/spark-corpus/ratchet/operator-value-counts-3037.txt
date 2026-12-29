@@ -1,0 +1,6 @@
+floor-of-more-takes-the-first-values-it-has-a-place-for
+floor-of-none-has-no-value-for-an-operand
+least-of-more-takes-the-first-values-it-has-a-place-for
+least-of-one-has-no-value-for-an-operand
+most-of-more-takes-the-first-values-it-has-a-place-for
+power-of-more-takes-the-first-values-it-has-a-place-for

@@ -1,0 +1,17 @@
+a-closed-condition-reports-nothing-if-a-2-then-n-no-nelseif-a-1-4f3d6e4d
+a-closed-condition-reports-nothing-if-a-then-n-in-the-if-nend
+a-while-in-an-if-reports-luau-s-error-keeps-its-end-and-shows-n-00168817
+a-while-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
+a-while-with-no-open-bracket-reports-luau-s-error-keeps-its-end-064392ad
+an-elseif-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
+an-elseif-with-no-open-bracket-reports-luau-s-error-keeps-its-e-3380a0fa
+an-if-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
+an-if-with-a-brace-reports-luau-s-error-keeps-its-end-and-shows-0f88399e
+an-if-with-a-table-reports-luau-s-error-keeps-its-end-and-shows-2d856f3b
+an-if-with-an-else-reports-luau-s-error-keeps-its-end-and-shows-eb3fc640
+an-if-with-no-open-bracket-reports-luau-s-error-keeps-its-end-a-d6a9037d
+an-if-with-no-then-reports-luau-s-error-keeps-its-end-and-shows-2b2b88ce
+an-until-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
+an-until-that-is-only-the-bracket-reports-luau-s-error-keeps-it-eded2ee3
+an-until-with-a-statement-after-it-reports-luau-s-error-keeps-i-edaf67d8
+an-until-with-no-open-bracket-reports-luau-s-error-keeps-its-en-cdcfcc28

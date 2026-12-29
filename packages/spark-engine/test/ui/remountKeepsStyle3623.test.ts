@@ -16,7 +16,7 @@ const SOURCE = `define config.ui {
 store flag = true
 
 layout main {
-  title {
+  content #kind=title {
     text
   }
   if flag then
@@ -130,7 +130,7 @@ store flag = true
 layout main {
   thread {
     stream {
-      template.dialogue.bubble {
+      template.bubble #kind=dialogue {
         text
         if flag then
           continue_indicator { text }
@@ -165,7 +165,7 @@ layout main {
   thread {
     if flag then
       stream {
-        template.dialogue.bubble {
+        template.bubble #kind=dialogue {
           text
           badge { text }
         }

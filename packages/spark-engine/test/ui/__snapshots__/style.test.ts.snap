@@ -4,18 +4,6 @@ exports[`style > authored style block content payload 1`] = `
 {
   "authored": true,
   "styles": {
-    "dialogue": {
-      "$name": "dialogue",
-      "$type": "style",
-      "> text": {
-        "color": "black",
-        "font_size": "3cqh",
-      },
-      "@screen_size(sm)": {
-        "width": "100%",
-      },
-      "height": "100%",
-    },
     "dialogue_background": {
       "$name": "dialogue_background",
       "$type": "style",
@@ -25,6 +13,18 @@ exports[`style > authored style block content payload 1`] = `
         "$type": "image",
       },
       "position": "absolute",
+    },
+    "said": {
+      "$name": "said",
+      "$type": "style",
+      "> text": {
+        "color": "black",
+        "font_size": "3cqh",
+      },
+      "@screen_size(sm)": {
+        "width": "100%",
+      },
+      "height": "100%",
     },
   },
 }
@@ -1296,7 +1296,10 @@ exports[`style > style + variables construction stream 1`] = `
           "action": {
             "$name": "action",
             "$type": "style",
-            "&:where(#data_display_target~=action)": {
+            "&:where(#data_layout_root)": {
+              "position": "static",
+            },
+            "> content": {
               "align_self": "center",
               "display": "flex",
               "flex_direction": "column",
@@ -1935,7 +1938,10 @@ exports[`style > style + variables construction stream 1`] = `
           "dialogue": {
             "$name": "dialogue",
             "$type": "style",
-            "&:where(#data_display_target~=dialogue)": {
+            "&:where(#data_layout_root)": {
+              "position": "static",
+            },
+            "> content": {
               "@screen_size(sm)": {
                 "width": "80%",
               },
@@ -2039,10 +2045,6 @@ exports[`style > style + variables construction stream 1`] = `
             },
             "$name": "exchangeline",
             "$type": "style",
-            "> dialogue": {
-              "margin": "0",
-              "width": "auto",
-            },
             "@latest": {
               "opacity": "1",
             },
@@ -2355,7 +2357,10 @@ exports[`style > style + variables construction stream 1`] = `
           "heading": {
             "$name": "heading",
             "$type": "style",
-            "&:where(#data_display_target~=heading)": {
+            "&:where(#data_layout_root)": {
+              "position": "static",
+            },
+            "> content": {
               "align_self": "center",
               "display": "flex",
               "flex_direction": "column",
@@ -2589,25 +2594,10 @@ exports[`style > style + variables construction stream 1`] = `
             "pointer_events": "auto",
             "text_weight": "400",
           },
-          "layoutaction": {
-            "$name": "layoutaction",
-            "$type": "style",
-            "position": "static",
-          },
           "layoutchoices": {
             "$name": "layoutchoices",
             "$type": "style",
             "z_index": "-1",
-          },
-          "layoutdialogue": {
-            "$name": "layoutdialogue",
-            "$type": "style",
-            "position": "static",
-          },
-          "layoutheading": {
-            "$name": "layoutheading",
-            "$type": "style",
-            "position": "static",
           },
           "layouts": {
             "$name": "layouts",
@@ -2681,16 +2671,6 @@ exports[`style > style + variables construction stream 1`] = `
             "$name": "layouttextstream",
             "$type": "style",
             "z_index": "-1",
-          },
-          "layouttitle": {
-            "$name": "layouttitle",
-            "$type": "style",
-            "position": "static",
-          },
-          "layouttransitional": {
-            "$name": "layouttransitional",
-            "$type": "style",
-            "position": "static",
           },
           "legend": {
             "$name": "legend",
@@ -3761,7 +3741,10 @@ exports[`style > style + variables construction stream 1`] = `
           "title": {
             "$name": "title",
             "$type": "style",
-            "&:where(#data_display_target~=title)": {
+            "&:where(#data_layout_root)": {
+              "position": "static",
+            },
+            "> content": {
               "align_self": "center",
               "display": "flex",
               "flex_direction": "column",
@@ -3777,7 +3760,10 @@ exports[`style > style + variables construction stream 1`] = `
           "transitional": {
             "$name": "transitional",
             "$type": "style",
-            "&:where(#data_display_target~=transitional)": {
+            "&:where(#data_layout_root)": {
+              "position": "static",
+            },
+            "> content": {
               "align_self": "flex-end",
               "display": "flex",
               "flex_direction": "column",
@@ -3847,18 +3833,6 @@ exports[`style > style + variables construction stream 1`] = `
       "content": {
         "authored": true,
         "styles": {
-          "dialogue": {
-            "$name": "dialogue",
-            "$type": "style",
-            "> text": {
-              "color": "black",
-              "font_size": "3cqh",
-            },
-            "@screen_size(sm)": {
-              "width": "100%",
-            },
-            "height": "100%",
-          },
           "dialogue_background": {
             "$name": "dialogue_background",
             "$type": "style",
@@ -3868,6 +3842,18 @@ exports[`style > style + variables construction stream 1`] = `
               "$type": "image",
             },
             "position": "absolute",
+          },
+          "said": {
+            "$name": "said",
+            "$type": "style",
+            "> text": {
+              "color": "black",
+              "font_size": "3cqh",
+            },
+            "@screen_size(sm)": {
+              "width": "100%",
+            },
+            "height": "100%",
           },
         },
       },

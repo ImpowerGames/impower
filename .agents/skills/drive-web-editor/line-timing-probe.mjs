@@ -32,6 +32,8 @@ export function lineProbe(w) {
     /^(img|canvas|svg|video)$/.test(el.localName) ||
     [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim());
 
+  const placeOf = (el) => el?.getAttribute("data-display-target") ?? (el?.classList.contains("content") ? (el.dataset.kind ?? "content") : "");
+
   const round = (value, places) => Math.round(value * places) / places;
 
   const read = () => {
@@ -63,7 +65,7 @@ export function lineProbe(w) {
         seen ? 1 : 0,
         kind,
         letter ? el.textContent : (picture ?? ""),
-        el.getAttribute("data-display-target") ?? "",
+        placeOf(el),
       ]);
       if (!letter && picture == null) for (const child of el.children) visit(child, id, opacity);
     };
@@ -110,7 +112,7 @@ export function lineProbe(w) {
   };
   T.stop = () => {
     T.on = false;
-    const written = [...doc.querySelectorAll("#game .textletter")].filter((el) => !known.has(el) && el.textContent.trim()).map((el) => el.closest("[data-display-target]")?.getAttribute("data-display-target") ?? "");
+    const written = [...doc.querySelectorAll("#game .textletter")].filter((el) => !known.has(el) && el.textContent.trim()).map((el) => placeOf(el.closest("[data-display-target], .content")));
     const app = w.__assetProbe?.().app;
     const context = app?.audioContext;
     return {

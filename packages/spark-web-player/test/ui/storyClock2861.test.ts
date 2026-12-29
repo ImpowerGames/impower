@@ -17,7 +17,7 @@ function toggle()
 end
 
 layout main {
-  dialogue {
+  content #kind=dialogue {
     if expanded then
       text.first
     else
@@ -80,10 +80,10 @@ async function pause(h: DOMHarness, from: number, to: number) {
 }
 
 const text = (h: DOMHarness) =>
-  h.overlay.querySelector<HTMLElement>(".main .dialogue .text")?.textContent ?? "";
+  h.overlay.querySelector<HTMLElement>(".main .content[data-kind=dialogue] .text")?.textContent ?? "";
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .textletter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(".main .content[data-kind=dialogue] .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -313,7 +313,7 @@ describe("a remounted line replays on the story clock, whatever path writes it (
   ])(
     "with $case to the engine, a replay is off from a box never replayed by no more than the letters typed in the difference between the two transits, and exact when they are equal",
     async ({ pauseTransit, unpauseTransit }) => {
-      const h = await opened(SOURCE.replace("  dialogue {", "  action {\n    text\n  }\n  dialogue {"));
+      const h = await opened(SOURCE.replace("  content #kind=dialogue {", "  content #kind=action {\n    text\n  }\n  content #kind=dialogue {"));
       const spacingMs = 10;
       const line = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
       const sequence = [...line].map((text, i) => ({ text, after: (i * spacingMs) / 1000 }));
@@ -329,8 +329,8 @@ describe("a remounted line replays on the story clock, whatever path writes it (
       await at(300 + unpauseTransit);
       h.game.unpause();
       await at(400);
-      const never = () => shown(h, ".main .action");
-      const replayed = () => shown(h, ".main .dialogue");
+      const never = () => shown(h, ".main .content[data-kind=action]");
+      const replayed = () => shown(h, ".main .content[data-kind=dialogue]");
       expect(never()).toBeGreaterThan(0);
       expect(never()).toBeLessThan(line.length);
       await toggle(h);
@@ -349,15 +349,15 @@ describe("a remounted line replays on the story clock, whatever path writes it (
   ])(
     "a replay sent during a pause and received $case is ahead of a box never replayed by no more than its time in flight while held",
     async ({ playerUnpause, received, heldInFlight }) => {
-      const h = await opened(SOURCE.replace("  dialogue {", "  action {\n    text\n  }\n  dialogue {"));
+      const h = await opened(SOURCE.replace("  content #kind=dialogue {", "  content #kind=action {\n    text\n  }\n  content #kind=dialogue {"));
       const sequence = [...LINES[0]!].map((text, i) => ({ text, after: i * 0.05 }));
       void h.game.module.ui.text.change("line write", "dialogue", sequence, false, 20);
       void h.game.module.ui.text.change("line write", "action", sequence, false, 20);
       await flushMicrotasks(40);
       await at(100);
       hold(h);
-      const never = () => shown(h, ".main .action");
-      const replayed = () => shown(h, ".main .dialogue");
+      const never = () => shown(h, ".main .content[data-kind=action]");
+      const replayed = () => shown(h, ".main .content[data-kind=dialogue]");
       expect(never()).toBeGreaterThan(0);
       expect(replayed()).toBe(never());
       const receive = h.router.receive.bind(h.router);
@@ -411,8 +411,8 @@ describe("a line first presented during a pause keeps its time on every path (#2
     {
       kind: "a box",
       name: "main",
-      selector: ".main .dialogue",
-      layout: `layout main {\n  dialogue {\n    ${branch}\n  }\n}`,
+      selector: ".main .content[data-kind=dialogue]",
+      layout: `layout main {\n  content #kind=dialogue {\n    ${branch}\n  }\n}`,
     },
     {
       kind: "the textstream page",
@@ -424,13 +424,13 @@ describe("a line first presented during a pause keeps its time on every path (#2
       kind: "a stream entry",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  stream.feed {\n    template.dialogue.bubble {\n      ${branch}\n    }\n  }\n}`,
+      layout: `layout phone {\n  stream.feed {\n    template.bubble #kind=dialogue {\n      ${branch}\n    }\n  }\n}`,
     },
     {
       kind: "a stream mounted twice by a for loop",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  for row in rows do\n    stream.feed {\n      template.dialogue.bubble {\n        ${branch}\n      }\n    }\n  end\n}`,
+      layout: `layout phone {\n  for row in rows do\n    stream.feed {\n      template.bubble #kind=dialogue {\n        ${branch}\n      }\n    }\n  end\n}`,
     },
   ];
 

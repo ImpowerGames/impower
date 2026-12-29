@@ -4,8 +4,8 @@ import {
   isStream,
   isTemplated,
   limitsLine,
+  lineName,
   templateSignature,
-  writtenName,
   layoutCasts,
   layoutStreams,
   walkLayoutTree,
@@ -216,6 +216,10 @@ export class ClearPlaces {
     from: number;
   }): void {
     const { showing, root, node, around, path, calls, key, kind, owner, from } = found;
+    const name = lineName(node, around);
+    if (!name) {
+      return;
+    }
     const prop = boundValue(node.props["clear"]!);
     const place = this._all.get(key) ?? {
       key,
@@ -223,7 +227,7 @@ export class ClearPlaces {
       kind,
       layouts: new Set<string>(),
       prop,
-      name: writtenName(node, around),
+      name,
       ...(owner === undefined ? {} : { owner }),
       limited: limitsLine(node),
       readsScope: readsScope(prop),

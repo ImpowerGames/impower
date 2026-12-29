@@ -7,6 +7,8 @@ extern crate alloc;
 
 mod debug;
 mod error;
+#[cfg(test)]
+mod fixture;
 pub mod heap;
 mod host;
 mod literal;
@@ -20,8 +22,11 @@ mod snapshot;
 pub mod value;
 mod vm;
 
-pub use error::{DeclarationDiagnostic, Diagnostic, LinkError, Severity};
+pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
 pub use host::{Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
 pub use value::{StoryPart, SurfaceValue};
-pub use vm::{Beat, ConditionTaken, Declared, Ending, RunResult, Standing, Status, Stop, Vm};
+pub use vm::{
+    Beat, Called, ConditionTaken, Declared, Ending, RunOptions, RunResult, Standing, Status, Stop,
+    Vm,
+};

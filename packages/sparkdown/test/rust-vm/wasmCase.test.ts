@@ -6,8 +6,10 @@ import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import { rustVmOver, type CreateRustVm, type RustVmModule } from "../../src/rust-vm/RustVm";
 import type { CreateVm, Host, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
+import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
+import { CaseProgram } from "../corpus/CaseProgram";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { replayCase } from "../corpus/replayCase";
 import { createVmUnderTest } from "../vmUnderTest";
@@ -22,6 +24,19 @@ const CALLS_UNJOINED: CaseRef = {
 };
 
 const PLAYS_TO_A_PROGRESS_CALL = 128;
+
+const DECLARES = [
+  "function count(n)",
+  "  if n == 0 then",
+  "    return 0",
+  "  end",
+  "  return 1 + count(n - 1)",
+  "end",
+  "",
+  "store total = count(400)",
+  "store missing = nothing.field",
+  "",
+].join("\n");
 
 const NOT_REENTRANT = "A host function called the story VM that is calling it, and a VM is not re-entrant.";
 
@@ -40,6 +55,8 @@ type PlayOn = (host: Host) => Played;
 const buildFolder = (ref: CaseRef): string => join(CORPUS_ROOT, "build", ref.area, ref.name);
 
 const packedProgram = (ref: CaseRef): Uint8Array => new Uint8Array(readFileSync(join(buildFolder(ref), "program.bin")));
+
+const declaringProgram = (): Uint8Array => new CaseProgram(new Map([[MAIN_FILE, DECLARES]])).whole;
 
 const surfaceOf =
   (create: CreateRustVm): CreateVm =>
@@ -187,6 +204,44 @@ describe.skipIf(!WASM_DIR)(
 
       expect(calledBackOn(onRust)).toEqual(expected);
       expect(calledBackOn(onTypescript)).toEqual(expected);
+    });
+
+    test("runs a program's declarations as it makes the VM, and returns what they raised with the progress the host heard, as the TypeScript VM does", () => {
+      const program = declaringProgram();
+      const madeBy = (create: CreateVm | CreateRustVm) => {
+        const heard: (ProgramAddress | null)[] = [];
+        const created = create(program, { ...CORPUS_HOST, progress: (at) => heard.push(at) });
+        if (!created.ok) {
+          throw new Error(created.failure.message);
+        }
+        return { diagnostics: created.diagnostics, conditions: created.conditions, heard };
+      };
+
+      const byTheRustVm = madeBy(createRustVm);
+
+      expect(byTheRustVm.diagnostics.map(({ message }) => message)).toEqual(["attempt to index nil with 'field'"]);
+      expect(byTheRustVm.heard.length).toBeGreaterThan(1);
+      expect(byTheRustVm).toEqual(madeBy(createVmUnderTest));
+    });
+
+    test("throws what a host function threw while the declarations ran, hands no VM over, and makes the next VM as ever", () => {
+      const program = declaringProgram();
+      const stop = new Error("The host stops the declarations here.");
+      let heard = 0;
+
+      const thrown = thrownBy(() =>
+        createRustVm(program, {
+          ...CORPUS_HOST,
+          progress: () => {
+            heard += 1;
+            throw stop;
+          },
+        }),
+      );
+
+      expect(thrown).toBe(stop);
+      expect(heard).toBe(1);
+      expect(createRustVm(program, CORPUS_HOST).ok).toBe(true);
     });
 
     test("throws what a host function threw, from the call it was thrown in, and plays on", () => {

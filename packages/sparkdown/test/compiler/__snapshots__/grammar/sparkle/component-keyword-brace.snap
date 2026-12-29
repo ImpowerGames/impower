@@ -18,7 +18,7 @@ sparkdown [0..165]
  │   │   │   │   │   │   └─ LuauFunctionParameters_begin_c1 [14..15]
  │   │   │   │   │   │       └─ PunctuationParenOpen [14..15]: "("
  │   │   │   │   │   ├─ LuauFunctionParameters_content [15..30]
- │   │   │   │   │   │   ├─ LuauFunctionParameter [15..20]: "title"
+ │   │   │   │   │   │   ├─ LuauFunctionParameter [15..20]: "label"
  │   │   │   │   │   │   ├─ LuauCommaSeparator [20..22]
  │   │   │   │   │   │   │   ├─ LuauCommaSeparator_c1 20
  │   │   │   │   │   │   │   ├─ LuauCommaSeparator_c2 [20..21]: ","
@@ -79,7 +79,7 @@ sparkdown [0..165]
  │   │       │   │   │       │   ├─ LuauSparkleElement [63..68]
  │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [63..68]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [63..68]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [63..68]: "title"
+ │   │       │   │   │       │   │   │       └─ BuiltinComponentName [63..68]: "label"
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 68
  │   │       │   │   │       │   ├─ Newline [68..69]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [69..73]: "    "

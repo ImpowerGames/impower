@@ -154,7 +154,7 @@ const sharedPicture = (folder: string) => {
 };
 
 const PAGES =
-  "layout pages {\n  slot { cover }\n  dialogue #variant=near { text }\n}\nlayout cover {\n  text \"Cover\"\n  dialogue #variant=near { text }\n}";
+  "layout pages {\n  slot { cover }\n  content #kind=dialogue #variant=near { text }\n}\nlayout cover {\n  text \"Cover\"\n  content #kind=dialogue #variant=near { text }\n}";
 
 const fixtureFiles = () => [
   ...[...buildPreviewFixture().files].map(([path, text]) => {

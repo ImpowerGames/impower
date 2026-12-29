@@ -5,7 +5,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
 const LAYOUT = `layout main {
-  action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -65,7 +65,7 @@ end
       expect(css).toContain("animation-delay: calc(0s - var(--letter-index, 0) * 0.06s);");
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["a", "b"]);
       expect(letters[0]!.style.getPropertyValue("--letter-index")).toBe("0");
@@ -128,7 +128,7 @@ end
       expect(css).toContain("color: rgba(0,0,255,1);");
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["a", " ", "b"]);
 
@@ -155,7 +155,7 @@ end
   test("looping opacity texteffect yields to author style overrides and reveals cleanly, while finite effect omits CSS animation rules", async () => {
     const { h, restore } = await renderBeat(
       `${LAYOUT}
-define style.action {
+define style.told {
   (>> .texteffect-wavy) {
     animation_duration = "2s"
   }
@@ -208,14 +208,14 @@ end
         (el) => el.textContent?.includes(".texteffect-wavy"),
       );
       expect(authorStyleEl).toBeTruthy();
-      expect(authorStyleEl!.textContent).toContain(".action");
+      expect(authorStyleEl!.textContent).toContain(".told");
       expect(authorStyleEl!.textContent).toContain("animation-duration: 2s");
       expect(
         Boolean(fxStyleEl.compareDocumentPosition(authorStyleEl!) & 4),
       ).toBe(true);
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["h", "i", " ", "y", "o"]);
       expect(letters[0]!.firstElementChild?.className).toBe("texteffect-wavy");
@@ -266,7 +266,7 @@ end
 
       expect(textEffectSheet(h)).toContain("translate: 0px -15%;");
       const initialLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(initialLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
 
@@ -276,12 +276,12 @@ end
       expect(textEffectSheet(h)).toContain("rotate: -10deg;");
       expect(textEffectSheet(h)).not.toContain("translate: 0px -15%;");
       const editedLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(editedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       expect(editedLetters[0]).not.toBe(initialLetters[0]);
 
-      const actionEl = h.overlay.querySelector(".action") as HTMLElement;
+      const actionEl = h.overlay.querySelector(".content[data-kind=action]") as HTMLElement;
       const sameInstructions = JSON.parse((actionEl as any).__sdTxt);
       const batchUpdatedEffects = {
         wavy: {
@@ -307,7 +307,7 @@ end
           beat: 99,
           messages: [
             WriteTextMessage.type.request({
-              target: "action",
+              target: "content",
               instructions: sameInstructions,
               instant: true,
               textEffects: batchUpdatedEffects,
@@ -319,7 +319,7 @@ end
 
       expect(textEffectSheet(h)).toContain("scale: 1.1 1.1;");
       const batchLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(batchLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       expect(batchLetters[0]).not.toBe(editedLetters[0]);
@@ -342,7 +342,7 @@ end
       };
       await h.router.receive(
         WriteTextMessage.type.request({
-          target: "action",
+          target: "content",
           instructions: sameInstructions,
           instant: true,
           textEffects: unbatchedUpdatedEffects,
@@ -352,7 +352,7 @@ end
 
       expect(textEffectSheet(h)).toContain("opacity: 0.3;");
       const unbatchedLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(unbatchedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       expect(unbatchedLetters[0]).not.toBe(batchLetters[0]);

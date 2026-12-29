@@ -46,7 +46,7 @@ describe("in Chromium, an entry's own `translate` and the moves of its thread go
   ])("an entry %s after a reply travels from its `#from` element's place once the reply is there", async (_name, bubble) => {
     const source = story({
       stream: "",
-      template: "template.dialogue.bubble.told #variant=other #from=draft { text }",
+      template: "template.bubble.told #kind=dialogue #variant=other #from=draft { text }",
       bubble,
       extra: 'define style.draft {\n  height = "30px"\n  margin_top = "100px"\n}',
       first: "mia [in]: <speed=0>one\nmia [out]: <speed=0>reply >",
@@ -86,7 +86,7 @@ const tell = (moments: readonly Moment[]): string =>
 test("in Chromium, an entry with a `translate` of its own starts level with its `#from` element (#3803)", async () => {
   const source = story({
     stream: "",
-    template: "template.dialogue.bubble.told #variant=other #from=below { text }",
+    template: "template.bubble.told #kind=dialogue #variant=other #from=below { text }",
     bubble: 'transition = "opacity 0.2s linear, translate 0.4s linear, layout 0.4s linear"\n  (@initial) { opacity = 0, translate = "0 60px" }',
     extra: 'define style.below {\n  margin_top = "100px"\n}',
     next: "mia [other]: <speed=0>four >",
@@ -134,7 +134,7 @@ define style.card {
   test("not the carried entry of a stream beside it that still moves", async () => {
     const source = story({
       stream: "#replace=run #swap=wait",
-      beside: "stream.log #advance=auto #replace=run #carry=1 {\n      template.dialogue.said #variant=in { text }\n    }",
+      beside: "stream.log #advance=auto #replace=run #carry=1 {\n      template.said #kind=dialogue #variant=in { text }\n    }",
       bubble: quick,
       extra: `define style.log {
   display = "flex"
@@ -237,8 +237,8 @@ describe("in Chromium, a stream that keeps to its end while old entries leave (#
 
 describe("in Chromium, words outside a stream whose page waits start with the line (#3803)", () => {
   test.each([
-    ["a box that changes its size", "echo { dialogue #clear { text } }", ".echo"],
-    ["a stream that does not wait", "stream.log #advance=auto {\n      template.dialogue.told #variant=in { text }\n    }", ".log .told:last-child"],
+    ["a box that changes its size", "echo { content #kind=dialogue #clear { text } }", ".echo"],
+    ["a stream that does not wait", "stream.log #advance=auto {\n      template.told #kind=dialogue #variant=in { text }\n    }", ".log .told:last-child"],
   ])("in %s", async (_name, beside, place) => {
     const look = {
       stream: "#replace=run #swap=wait",
@@ -307,7 +307,7 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
     const look = {
       stream: "#swap=wait",
       beside: "side",
-      extra: "layout side {\n  stream.aside #advance=auto #swap=wait {\n    template.dialogue.bubble #variant=other { text }\n  }\n}",
+      extra: "layout side {\n  stream.aside #advance=auto #swap=wait {\n    template.bubble #kind=dialogue #variant=other { text }\n  }\n}",
       bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
       first: "[[open side]]\nmia [other]: <speed=0>two >>\nmia [in]: <speed=0>one >",
       next: "[[clear side]] <speed=0>They look up. >>\n[[clear main]] mia [in]: <speed=0>three >\nmia [in]: <speed=0>four >",

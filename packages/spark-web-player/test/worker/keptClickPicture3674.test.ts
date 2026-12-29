@@ -11,8 +11,8 @@ const IMAGES = ["BG", "BOX"]
   .join("\n");
 
 const TEXTBOX = `  textbox {
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }`;
 
 const REPLAYED = ["illustration", "backdrop", "portrait", "card"].flatMap((target) =>

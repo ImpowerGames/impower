@@ -56,7 +56,7 @@ describe("the built-in chat layout (I-3293)", () => {
       expect.arrayContaining([
         "chatwindow",
         "stream.chatthread",
-        "template.dialogue.chatmessage",
+        "template.chatmessage",
         "chatbody",
         "chatname",
         "speakername",
@@ -64,8 +64,8 @@ describe("the built-in chat layout (I-3293)", () => {
         "chatbubble",
         "chattyping",
         "chattext",
-        "dialogue",
-        "template.action.chatnote",
+        "content",
+        "template.chatnote",
         "chatreplies",
         "choice.0.chatreply",
         "choice.5.chatreply",
@@ -124,8 +124,8 @@ ${STORY}`);
       const text = `replace layout chat {
   chatwindow {
     stream.chatthread #advance=auto #pause=1s #stack=bottom {
-      template.dialogue.chatmessage { text }
-      template.action.chatnote { text }
+      template.chatmessage #kind=dialogue { text }
+      template.chatnote #kind=action { text }
     }
   }
 }

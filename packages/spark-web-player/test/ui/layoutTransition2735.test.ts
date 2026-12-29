@@ -905,9 +905,9 @@ describe("waiting for an element's layout motion (I-2735)", () => {
 });
 
 const write = (text: string, time?: number) => [
-  WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
+  WriteTextMessage.type.request({ target: "content", instructions: [], instant: true }),
   WriteTextMessage.type.request({
-    target: "dialogue",
+    target: "content",
     instructions: [{ text }] as any,
     instant: time == null,
     ...(time != null ? { time } : {}),
@@ -927,7 +927,7 @@ async function showing(styled = true) {
   await flushMicrotasks(10);
   const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
   installLayout(win);
-  const dialogue = h.overlay.querySelector(".dialogue") as HTMLElement;
+  const dialogue = h.overlay.querySelector(".dialogue > .content") as HTMLElement;
   if (styled) {
     dialogue.style.transitionProperty = "layout";
     dialogue.style.transitionDuration = "0.3s";

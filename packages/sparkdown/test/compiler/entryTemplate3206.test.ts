@@ -45,7 +45,7 @@ const CHARACTERS = `define character.mia {
 `;
 
 const NOT_TEMPLATE = (tag: string, head: string) =>
-  coded("element-without-template", { owner: tag, head });
+  coded("element-without-template", { owner: tag, head, template: `template.${head}` });
 
 const OUTSIDE =
   "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";
@@ -57,14 +57,14 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
   test("the stream's templates are its template children, and a non-template child is dropped with a warning naming the template form", () => {
     const source = `layout phone {
   stream {
-    template.bubble { framed { dialogue { text } } }
-    dialogue.bubble { text }
+    template.bubble { framed { content #kind=dialogue { text } } }
+    content.bubble #kind=dialogue { text }
   }
 }
 `;
     const stream = layoutAst(source).phone.children[0];
     expect(stream.templates.map((t: any) => [t.tag, t.classes])).toEqual([["template", ["bubble"]]]);
-    expect(warnings(source)).toContain(`4: ${NOT_TEMPLATE("stream", "dialogue.bubble")}`);
+    expect(warnings(source)).toContain(`4: ${coded("component-without-template", { owner: "stream", head: "content.bubble" })}`);
   });
 
   test("a cast's non-template child gets the warning with the template form", () => {
@@ -93,13 +93,13 @@ component stream {
 
 layout phone {
   stream {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 `;
     const { program } = compile(source);
     expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
-    expect(warnings(source).filter((w) => w.includes("cannot be named"))).toEqual([
+    expect(warnings(source).filter((w) => w.includes("this component is ignored"))).toEqual([
       "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
       "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
       "9: `stream` is a built-in element of streams and casts, so a component cannot be named `stream`; this component is ignored.",
@@ -108,9 +108,9 @@ layout phone {
 
   test("a template outside a stream or a cast is dropped with a warning", () => {
     const source = `layout card {
-  template.dialogue { text }
+  template #kind=dialogue { text }
   frame {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 `;
@@ -132,8 +132,8 @@ component framed {
 
 layout phone {
   stream {
-    template.incoming #variant=receive { badge { dialogue { text } } }
-    template.framed { framed { dialogue { text } } }
+    template.incoming #variant=receive { badge { content #kind=dialogue { text } } }
+    template.framed { framed { content #kind=dialogue { text } } }
   }
 }
 `;
@@ -158,7 +158,7 @@ layout phone {
 
 layout phone {
   stream {
-    template.bubble { framed { framed { dialogue { text } } } }
+    template.bubble { framed { framed { content #kind=dialogue { text } } } }
   }
 }
 `;
@@ -177,7 +177,7 @@ layout phone {
 
 layout phone {
   thread {
-    fill message { dialogue { text } }
+    fill message { content #kind=dialogue { text } }
   }
 }
 `;
@@ -198,7 +198,7 @@ layout excerpt {
 }
 `;
     expect(warnings(unfilled).filter((w) => w.endsWith(NO_KIND))).toEqual([`3: ${NO_KIND}`]);
-    expect(warnings(unfilled.replace("  feed\n}", "  feed { fill message { dialogue { text } } }\n}")).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
+    expect(warnings(unfilled.replace("  feed\n}", "  feed { fill message { content #kind=dialogue { text } } }\n}")).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
   });
 
   test("a component call written directly inside a stream is told to go inside a template", () => {
@@ -209,7 +209,7 @@ layout excerpt {
 
 layout phone {
   stream {
-    framed { dialogue { text } }
+    framed { content #kind=dialogue { text } }
   }
 }
 `).filter((w) => / (?:element|component)-without-template /.test(w)),
@@ -231,10 +231,10 @@ component framed {
 
 layout phone {
   stream {
-    framed { dialogue { text } }
-    dialogue.bubble { text }
+    framed { content #kind=dialogue { text } }
+    content.bubble #kind=dialogue { text }
     template.bubble { text }
-    template.dialogue { dots #variant=left { text } }
+    template #kind=dialogue { dots #variant=left { text } }
   }
 }
 `;
@@ -259,7 +259,7 @@ layout phone {
   test("mark the same words a fresh compile marks", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [file(SOURCE, 1)] } as never);
-    expect(marked(compiler, SOURCE)).toEqual(["10:framed", "11:dialogue", "12:template", "13:#variant=left"]);
+    expect(marked(compiler, SOURCE)).toEqual(["10:framed", "11:content", "12:template", "13:#variant=left"]);
     const inserted = "  Hello again.\n  And again.\n";
     const edited = SOURCE.replace("  Hello.\n", `  Hello.\n${inserted}`);
     compiler.updateDocument({
@@ -269,7 +269,7 @@ layout phone {
     const fresh = new SparkdownCompiler();
     fresh.configure({ files: [file(edited, 1)] } as never);
     expect(marked(compiler, edited)).toEqual(marked(fresh, edited));
-    expect(marked(compiler, edited)).toEqual(["12:framed", "13:dialogue", "14:template", "15:#variant=left"]);
+    expect(marked(compiler, edited)).toEqual(["12:framed", "13:content", "14:template", "15:#variant=left"]);
   });
 });
 
@@ -278,8 +278,8 @@ describe("a stream template that can take no line is reported (#3206)", () => {
     const source = `layout phone {
   stream {
     template.bubble { text }
-    template.dialogue.bubble { text }
-    template.wrapped { framed { action { text } } }
+    template.bubble #kind=dialogue { text }
+    template.wrapped { framed { content #kind=action { text } } }
   }
 }
 `;
@@ -311,7 +311,7 @@ describe("template-only properties are checked in layouts (#3206)", () => {
       propWarnings(`layout phone {
   strip #add=after { text }
   stream {
-    template.dialogue #add=after #from=strip { text }
+    template #kind=dialogue #add=after #from=strip { text }
   }
   cast {
     template.actor #from=strip { portrait { image } }
@@ -347,7 +347,7 @@ replace layout exchange {
   speakername #speaker=mia { text }
   stream {
     template.bubble #variant=left #speaker=mia {
-      dialogue #variant=right { text }
+      content #kind=dialogue #variant=right { text }
       speakername #speaker=mia { text }
     }
   }
@@ -377,19 +377,19 @@ ${templates}
   };
 
   test("a template takes every kind it carries as a class or names with an element inside it, stopping at a nested stream", () => {
-    const node = stream(`    template.action.note { dialogue { text } }
-    template.other { inner { stream { template.heading { text } } } }`);
+    const node = stream(`    template.note #kind=action { content #kind=dialogue { text } }
+    template.other { inner { stream { template #kind=heading { text } } } }`);
     expect(chooseTemplate(node, ["action"], {})).toBe(0);
     expect(chooseTemplate(node, ["dialogue"], {})).toBe(0);
     expect(chooseTemplate(node, ["heading"], {})).toBe(-1);
   });
 
   test("the order of preference is both labels, then #variant, then #speaker, then neither, and the first written wins a tie", () => {
-    const node = stream(`    template.dialogue.plain { text }
-    template.dialogue.mia #speaker=mia { text }
-    template.dialogue.left #variant=left { text }
-    template.dialogue.both #variant=left #speaker=mia { text }
-    template.dialogue.left_again #variant=left { text }`);
+    const node = stream(`    template.plain #kind=dialogue { text }
+    template.mia #kind=dialogue #speaker=mia { text }
+    template.left #kind=dialogue #variant=left { text }
+    template.both #kind=dialogue #variant=left #speaker=mia { text }
+    template.left_again #kind=dialogue #variant=left { text }`);
     expect(chooseTemplate(node, ["dialogue"], { variant: "left", speaker: "mia" })).toBe(3);
     expect(chooseTemplate(node, ["dialogue"], { variant: "left", speaker: "sam" })).toBe(2);
     expect(chooseTemplate(node, ["dialogue"], { speaker: "mia" })).toBe(1);
@@ -426,7 +426,7 @@ ${templates}
 describe("stream, cast and template are highlighted as built-in elements (#3206)", () => {
   test("the parsed tree marks them as built-in element names, as it does text and image", () => {
     const uri = "file:///main.sd";
-    const text = "layout main {\n  stream {\n    template.dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
+    const text = "layout main {\n  stream {\n    template #kind=dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
     const names: string[] = [];

@@ -1,4 +1,5 @@
 a-dialogue-line-carries-target-dialogue-the-character-cue
+a-line-end-split-emits-one-display-call-per-beat
 a-mark-with-no-closer-is-text
 a-plain-action-line-lowers-to-a-display-call
 a-scene-heading-takes-the-display-path-with-target-heading

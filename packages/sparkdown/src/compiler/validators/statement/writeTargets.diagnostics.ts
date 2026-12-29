@@ -9,6 +9,10 @@ export default defineDiagnostics({
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Name a layout element after it, such as `{{target}} { text }`.",
   },
+  "kind-as-write-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Give it a layout element, such as `content #kind={{target}} { text }`.",
+  },
   "unknown-write-target-with-match": {
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Did you mean `{{match}}`?",
@@ -16,6 +20,10 @@ export default defineDiagnostics({
   "class-as-write-target": {
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; name it `{{target}} { text }` to write to it.",
+  },
+  "kind-class-as-write-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; write `content #kind={{target}} { text }` to write to it.",
   },
   "path-as-write-target": {
     severity: "warning",
@@ -28,6 +36,10 @@ export default defineDiagnostics({
   "class-as-line-target": {
     severity: "warning",
     text: "No layout element is named `{{target}}`, so this line draws nothing. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; name it `{{target}} { text }` to write to it.",
+  },
+  "kind-class-as-line-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; write `content #kind={{target}} { text }` to write to it.",
   },
   "path-as-line-target": {
     severity: "warning",

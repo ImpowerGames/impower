@@ -30,10 +30,10 @@ function diagnostics(source: string): string[] {
 
 const fromWarnings = (source: string) => diagnostics(source).filter((line) => /: (?:(?:invalid|unknown)-template-from\b|\S+ \{"prop":"from"\})/.test(line));
 
-const phone = (template: string, compose = "dialogue.draft #variant=send #clear { rule\n text }") => `layout phone {
+const phone = (template: string, compose = "content.draft #kind=dialogue #variant=send #clear { rule\n text }") => `layout phone {
   handset {
     stream.thread {
-      template.dialogue.bubble.incoming #variant=receive { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
       ${template}
     }
     compose {
@@ -51,37 +51,37 @@ end
 
 describe("#from names the element a stream entry starts level with (#3197)", () => {
   test("a word that names an element's class is accepted", () => {
-    const source = phone("template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }");
+    const source = phone("template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }");
     expect(diagnostics(source)).toEqual([]);
   });
 
   test("a word that names an element by its name is accepted", () => {
-    expect(diagnostics(phone("template.dialogue.bubble.outgoing #variant=send #from=compose { text }"))).toEqual([]);
+    expect(diagnostics(phone("template.bubble.outgoing #kind=dialogue #variant=send #from=compose { text }"))).toEqual([]);
     expect(
-      diagnostics(phone("template.dialogue.bubble.outgoing #variant=send #from=draft { text }", "draft { text }")),
+      diagnostics(phone("template.bubble.outgoing #kind=dialogue #variant=send #from=draft { text }", "draft { text }")),
     ).toEqual([]);
   });
 
   test("a word no element written in the layout carries gets a warning that names the layout", () => {
-    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=drft { text }"))).toEqual([
+    expect(fromWarnings(phone("template.bubble.outgoing #kind=dialogue #variant=send #from=drft { text }"))).toEqual([
       `5: ${coded("unknown-template-from", { layout: "phone", word: "drft" })}`,
     ]);
   });
 
   test("the `template` keyword of the stream's templates does not count as a name", () => {
-    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=template { text }"))).toEqual([
+    expect(fromWarnings(phone("template.bubble.outgoing #kind=dialogue #variant=send #from=template { text }"))).toEqual([
       `5: ${coded("unknown-template-from", { layout: "phone", word: "template" })}`,
     ]);
   });
 
   test("the template's own name and classes do not count", () => {
-    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=outgoing { text }"))).toEqual([
+    expect(fromWarnings(phone("template.bubble.outgoing #kind=dialogue #variant=send #from=outgoing { text }"))).toEqual([
       `5: ${coded("unknown-template-from", { layout: "phone", word: "outgoing" })}`,
     ]);
   });
 
   test.each(["#from { text }", "#from="])("#from with no value gets a warning: %s", (prop) => {
-    expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop}`))).toEqual([
+    expect(fromWarnings(phone(`template.bubble.outgoing #kind=dialogue #variant=send ${prop}`))).toEqual([
       `5: ${coded("invalid-template-from")}`,
     ]);
   });
@@ -89,7 +89,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
   test.each(["#from=.draft", '#from="draft strip"', "#from=dialogue.draft"])(
     "a value that is not one word gets the value warning: %s",
     (prop) => {
-      expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop} { text }`))).toEqual([
+      expect(fromWarnings(phone(`template.bubble.outgoing #kind=dialogue #variant=send ${prop} { text }`))).toEqual([
         `5: ${coded("invalid-template-from")}`,
       ]);
     },
@@ -103,7 +103,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
 layout phone {
   strip #from=${value} { text }
   stream {
-    template.dialogue #from=${value} { text }
+    template #kind=dialogue #from=${value} { text }
   }
   cast {
     template.actor #from=${value} { portrait { image } }
@@ -142,7 +142,7 @@ end
       fromWarnings(`layout phone {
   strip #from=strip { text }
   stream {
-    template.dialogue #from=strip { text }
+    template #kind=dialogue #from=strip { text }
   }
   cast {
     template.actor #from=strip { portrait { image } }

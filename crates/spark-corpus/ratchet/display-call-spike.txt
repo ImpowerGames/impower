@@ -1,1 +1,2 @@
+interp-holes-are-evaluated-to-live-values-at-call-time
 the-beat-closes-continue-completes-at-the-display-call

@@ -1,4 +1,5 @@
 import { readStoryTag } from "../../../display/storyTags";
+import { isBuiltInLineKind } from "../../syntax/contentKinds";
 import { classifyTextDirective } from "../../syntax/directives";
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
@@ -95,24 +96,29 @@ const UNKNOWN_TARGETS = {
     unknown: diagnostics["unknown-write-target"],
     match: diagnostics["unknown-write-target-with-match"],
     class: diagnostics["class-as-write-target"],
+    kind: diagnostics["kind-as-write-target"],
+    kindClass: diagnostics["kind-class-as-write-target"],
     path: diagnostics["path-as-write-target"],
   },
   line: {
     unknown: diagnostics["undeclared-line-target"],
     match: diagnostics["unknown-line-target-with-match"],
     class: diagnostics["class-as-line-target"],
+    kind: diagnostics["undeclared-line-target"],
+    kindClass: diagnostics["kind-class-as-line-target"],
     path: diagnostics["path-as-line-target"],
   },
 } as const;
 
 function unknownTarget(target: string, writtenAs: keyof typeof UNKNOWN_TARGETS, read: ProjectReadView): Reported {
   const entries = UNKNOWN_TARGETS[writtenAs];
+  const isKind = isBuiltInLineKind(target);
   const declared = read.get(ELEMENT_OF_CLASS, target);
-  if (declared) return report(entries.class, { target, element: declared });
+  if (declared) return report(isKind ? entries.kindClass : entries.class, { target, element: declared });
   const leaf = target.split(".").at(-1) ?? "";
   if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) return report(entries.path, { target, element: leaf });
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
-  return match ? report(entries.match, { target, match }) : report(entries.unknown, { target });
+  return match ? report(entries.match, { target, match }) : report(isKind ? entries.kind : entries.unknown, { target });
 }
 
 const checkTextDirective = (

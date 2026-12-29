@@ -1540,26 +1540,6 @@ define style.stage {
   flex_direction = "column"
 }
 
-define style.layoutdialogue {
-  position = "static"
-}
-
-define style.layoutaction {
-  position = "static"
-}
-
-define style.layouttitle {
-  position = "static"
-}
-
-define style.layoutheading {
-  position = "static"
-}
-
-define style.layouttransitional {
-  position = "static"
-}
-
 define style.layoutchoices {
   z_index = -1
 }
@@ -3128,7 +3108,10 @@ define style.speakerparen {
 }
 
 define style.title {
-  (&:where(#data_display_target~=title)) {
+  (&:where(#data_layout_root)) {
+    position = "static"
+  }
+  (> content) {
     position = "absolute"
     inset = 0
     padding_left = "60px"
@@ -3143,7 +3126,10 @@ define style.title {
 }
 
 define style.heading {
-  (&:where(#data_display_target~=heading)) {
+  (&:where(#data_layout_root)) {
+    position = "static"
+  }
+  (> content) {
     position = "absolute"
     inset = 0
     padding_left = "60px"
@@ -3158,7 +3144,10 @@ define style.heading {
 }
 
 define style.transitional {
-  (&:where(#data_display_target~=transitional)) {
+  (&:where(#data_layout_root)) {
+    position = "static"
+  }
+  (> content) {
     position = "absolute"
     inset = 0
     padding_left = "60px"
@@ -3174,7 +3163,10 @@ define style.transitional {
 }
 
 define style.dialogue {
-  (&:where(#data_display_target~=dialogue)) {
+  (&:where(#data_layout_root)) {
+    position = "static"
+  }
+  (> content) {
     margin = "0 auto"
     width = "68%"
     (@screen_size(sm)) {
@@ -3184,7 +3176,10 @@ define style.dialogue {
 }
 
 define style.action {
-  (&:where(#data_display_target~=action)) {
+  (&:where(#data_layout_root)) {
+    position = "static"
+  }
+  (> content) {
     position = "absolute"
     inset = 0
     padding_left = "60px"
@@ -3224,10 +3219,6 @@ define style.exchangelines {
 define style.exchangeline {
   max_width = "60%"
   opacity = 0.5
-  (> dialogue) {
-    width = "auto"
-    margin = 0
-  }
   (@latest) {
     opacity = 1
   }
@@ -3643,35 +3634,35 @@ layout dialogue {
       text
     }
   }
-  dialogue #clear {
+  content #clear {
     stroke
     text
   }
 }
 
 layout action {
-  action #clear {
+  content #clear {
     stroke
     text
   }
 }
 
 layout title {
-  title #clear {
+  content #clear {
     stroke
     text
   }
 }
 
 layout heading {
-  heading #clear {
+  content #clear {
     stroke
     text
   }
 }
 
 layout transitional {
-  transitional #clear {
+  content #clear {
     stroke
     text
   }
@@ -3689,11 +3680,11 @@ layout exchange {
     }
   }
   stream.exchangelines #advance=auto {
-    template.dialogue.exchangeline #variant=left {
+    template.exchangeline #kind=dialogue #variant=left {
       stroke
       text
     }
-    template.dialogue.exchangeline #variant=right {
+    template.exchangeline #kind=dialogue #variant=right {
       stroke
       text
     }
@@ -3703,7 +3694,7 @@ layout exchange {
 layout chat {
   chatwindow {
     stream.chatthread #advance=auto #stack=bottom {
-      template.dialogue.chatmessage {
+      template.chatmessage #kind=dialogue {
         chatrow {
           avatar.chatavatar {
             image
@@ -3721,7 +3712,7 @@ layout chat {
                 chatdot
               }
               chattext {
-                dialogue {
+                content {
                   text
                 }
               }
@@ -3729,7 +3720,7 @@ layout chat {
           }
         }
       }
-      template.action.chatnote {
+      template.chatnote #kind=action {
         text
       }
     }

@@ -814,21 +814,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .layoutdialogue {
-  position: static;
-}
-spark-web-player #game .layoutaction {
-  position: static;
-}
-spark-web-player #game .layouttitle {
-  position: static;
-}
-spark-web-player #game .layoutheading {
-  position: static;
-}
-spark-web-player #game .layouttransitional {
-  position: static;
-}
 spark-web-player #game .layoutchoices {
   z-index: -1;
 }
@@ -2309,7 +2294,10 @@ spark-web-player #game .speakerparen {
   }
 }
 spark-web-player #game .title {
-  &:where([data-display-target~=title]) {
+  &:where([data-layout-root]) {
+    position: static;
+  }
+  >.content {
     position: absolute;
     inset: 0px;
     padding-left: 60px;
@@ -2323,7 +2311,10 @@ spark-web-player #game .title {
   }
 }
 spark-web-player #game .heading {
-  &:where([data-display-target~=heading]) {
+  &:where([data-layout-root]) {
+    position: static;
+  }
+  >.content {
     position: absolute;
     inset: 0px;
     padding-left: 60px;
@@ -2337,7 +2328,10 @@ spark-web-player #game .heading {
   }
 }
 spark-web-player #game .transitional {
-  &:where([data-display-target~=transitional]) {
+  &:where([data-layout-root]) {
+    position: static;
+  }
+  >.content {
     position: absolute;
     inset: 0px;
     padding-left: 60px;
@@ -2352,7 +2346,10 @@ spark-web-player #game .transitional {
   }
 }
 spark-web-player #game .dialogue {
-  &:where([data-display-target~=dialogue]) {
+  &:where([data-layout-root]) {
+    position: static;
+  }
+  >.content {
     margin: 0px auto;
     width: 68%;
     @container screen (max-width:960px) {
@@ -2361,7 +2358,10 @@ spark-web-player #game .dialogue {
   }
 }
 spark-web-player #game .action {
-  &:where([data-display-target~=action]) {
+  &:where([data-layout-root]) {
+    position: static;
+  }
+  >.content {
     position: absolute;
     inset: 0px;
     padding-left: 60px;
@@ -2397,10 +2397,6 @@ spark-web-player #game .exchangelines {
 spark-web-player #game .exchangeline {
   max-width: 60%;
   opacity: 0.5;
-  >.dialogue {
-    width: auto;
-    margin: 0px;
-  }
   &[data-latest] {
     opacity: 1;
   }
@@ -2992,7 +2988,6 @@ spark-web-player #game [data-layout-root=fill] {
                             },
                             {
                               "attrs": {
-                                "data-display-target": "dialogue",
                                 "text": "(quietly)
 The line being previewed.",
                               },
@@ -3572,11 +3567,11 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "dialogue",
+                              "class": "content",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "dialogue",
                           "tag": "div",
                         },
                         {
@@ -3585,9 +3580,6 @@ The line being previewed.",
                           },
                           "children": [
                             {
-                              "attrs": {
-                                "data-display-target": "action",
-                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3598,12 +3590,12 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "action",
+                              "class": "content",
                               "style": "display: none;",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "action",
                           "tag": "div",
                         },
                         {
@@ -3612,9 +3604,6 @@ The line being previewed.",
                           },
                           "children": [
                             {
-                              "attrs": {
-                                "data-display-target": "title",
-                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3625,12 +3614,12 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "title",
+                              "class": "content",
                               "style": "display: none;",
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "title",
                           "tag": "div",
                         },
                         {
@@ -3639,9 +3628,6 @@ The line being previewed.",
                           },
                           "children": [
                             {
-                              "attrs": {
-                                "data-display-target": "heading",
-                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3652,12 +3638,12 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "heading",
+                              "class": "content",
                               "style": "display: none;",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "heading",
                           "tag": "div",
                         },
                         {
@@ -3666,9 +3652,6 @@ The line being previewed.",
                           },
                           "children": [
                             {
-                              "attrs": {
-                                "data-display-target": "transitional",
-                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3679,12 +3662,12 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "transitional",
+                              "class": "content",
                               "style": "display: none;",
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "transitional",
                           "tag": "div",
                         },
                         {

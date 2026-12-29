@@ -113,3 +113,21 @@ test("a definition that another file wrote first names the file and the line as 
     [DiagnosticSeverity.Error, coded("redefinition-of-other-file", { definition: "animation `sway`", form: "override animation.sway { … }", line: 1, path: "main.sd" })],
   ]);
 });
+
+describe("a write to a built-in kind of line that no layout holds names the `content` to write (I-4578)", () => {
+  const LAYOUTS = ["main", "textbox", "dialogue", "action", "title", "heading", "transitional", "exchange", "chat", "textstream"];
+  const WITHOUT_LINES = LAYOUTS.map((name) => `replace layout ${name} {\n  box { text }\n}\n`).join("");
+  const wrote = (element: string, line: string) => leveled(reportsOf(`${WITHOUT_LINES}layout hud {\n  ${element}\n}\nscene start\n  ${line}\nend\n`));
+
+  test.each(["dialogue", "action", "title", "heading", "transitional"])("`%s`", (target) => {
+    const element = `text.${target}`;
+    expect(wrote("clock { text }", `(write ${target} Hi.)`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-as-write-target", { target })]]);
+    expect(wrote(element, `(write ${target} Hi.)`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-write-target", { target, element })]]);
+    expect(wrote(element, `@${target}: Hi.`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-line-target", { target, element })]]);
+  });
+
+  test("another name keeps the element to name after it", () => {
+    expect(wrote("clock { text }", "(write gauge Hi.)")).toEqual([[DiagnosticSeverity.Warning, coded("unknown-write-target", { target: "gauge" })]]);
+    expect(wrote("text.gauge", "@gauge: Hi.")).toEqual([[DiagnosticSeverity.Warning, coded("class-as-line-target", { target: "gauge", element: "text.gauge" })]]);
+  });
+});

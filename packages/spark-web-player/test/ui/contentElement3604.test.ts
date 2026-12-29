@@ -139,9 +139,9 @@ end
 `;
     await showing(source, async (page) => {
       const words = async () => ({
-        box: (await drawn(page, ".textbox .dialogue")).map((line) => line.words),
+        box: (await drawn(page, ".textbox .dialogue > .content")).map((line) => line.words),
         speaker: (await drawn(page, ".textbox .speakername")).map((line) => line.words),
-        duel: (await drawn(page, ".content")).map((line) => line.words),
+        duel: (await drawn(page, ".duel .content")).map((line) => line.words),
       });
       const boxed = (line: string) => ({ box: [expect.stringContaining(line)], speaker: [expect.stringContaining("MIA")], duel: [] });
       expect(await words()).toEqual(boxed("Before."));

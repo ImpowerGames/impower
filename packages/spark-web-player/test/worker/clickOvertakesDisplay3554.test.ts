@@ -25,7 +25,7 @@ layout main {
     speakername #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
