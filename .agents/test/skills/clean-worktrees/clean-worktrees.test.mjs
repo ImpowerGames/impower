@@ -4286,7 +4286,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
 }
 
 {
-  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "clean-artifacts-")));
+  const scratch = path.join(fs.realpathSync.native(os.tmpdir()), "wa"); fs.mkdirSync(scratch);
   console.log(`Scratch writer artifact root parent: ${scratch}`);
   const mainRoot = path.join(scratch, "repo");
   fs.mkdirSync(mainRoot);

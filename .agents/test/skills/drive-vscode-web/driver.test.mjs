@@ -346,7 +346,7 @@ if (process.platform === "win32") {
 }
 
 await check("desktop without --out runs from a checkout too long to hold its profile", () => {
-  const short = fs.mkdtempSync(path.join(systemTemp(), "dd-"));
+  const short = path.join(systemTemp(), "d"); fs.mkdirSync(short);
   try {
     const checkout = path.join(short, "c".repeat(Math.max(1, 110 - short.length - 1)));
     const temp = path.join(short, "t");
