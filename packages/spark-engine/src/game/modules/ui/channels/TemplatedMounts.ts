@@ -1,4 +1,4 @@
-import { layoutCasts, layoutStreams, STREAM_STACK_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutCasts, layoutStreams, STREAM_ATTRIBUTE, STREAM_STACK_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import type { Element } from "../classes/helpers/Element";
 import type { MountedLayouts } from "../navigation/MountedLayouts";
@@ -35,7 +35,7 @@ export class TemplatedMounts {
     const { dom, elements, tree, settings, streams } = this._parts;
     const follow = { "data-follow": "end" };
     const el = dom.mountElement(parent, node, scope, before);
-    elements.updateElement(el, { attributes: follow });
+    elements.updateElement(el, { attributes: { ...follow, [STREAM_ATTRIBUTE]: "" } });
     tree.noteStream(el);
     if (parent.parent) {
       elements.updateElement(parent, { attributes: follow });

@@ -755,7 +755,7 @@ function makeWorld() {
         return ok(porcelain());
       }
       if (a === "symbolic-ref -q refs/remotes/origin/HEAD") return w.noOriginHead ? fail("") : ok("refs/remotes/origin/trunk");
-      if (a === "fetch --prune origin") return w.fetched++, ok();
+      if (a === "fetch --prune origin") return w.fetched++, w.fetchFails ? fail(w.fetchFails) : ok();
       if (a === "fetch origin main") return ok();
       if (a === "rev-list --first-parent refs/remotes/origin/main") return ok("m3\nm2\nm1");
       if (/^merge-base --is-ancestor \S+ refs\/remotes\/origin\/main$/.test(a)) return fail("");
@@ -1038,6 +1038,30 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     assert.equal(r.status, 1, r.out);
     assert.match(r.out, /ERROR: origin\/HEAD is not recorded in .*impower, so which branch is the default cannot be told beyond main; `git remote set-head origin --auto` records it; nothing was touched/);
     untouched();
+  });
+
+  const noSpace = "error: could not delete references: error writing to .git/packed-refs.new: No space left on device";
+  await step("a dry run whose fetch fails classifies against the refs it has and says so", async () => {
+    const [fetched, unfetched] = [makeWorld(), Object.assign(makeWorld(), { fetchFails: noSpace })];
+    const expected = await run(mainFn, fetched, MAIN);
+    const r = await run(mainFn, unfetched, MAIN);
+    assert.equal(r.status, 0, r.out);
+    const rowsOf = (out) => out.split("\n").filter((l) => /^(remove|keep)\s/.test(l));
+    assert.ok(rowsOf(expected.out).length > 0, "the fetched run printed no rows");
+    assert.deepEqual(rowsOf(r.out), rowsOf(expected.out));
+    assert.equal(r.out.split(noSpace).length, 2, r.out);
+    assert.equal(r.out.split("refs as of the last successful fetch").length, 3, "it does not say so both before the rows and after the summary: " + r.out);
+    assert.doesNotMatch(expected.out, /last successful fetch/);
+    assert.deepEqual([unfetched.removed, unfetched.branchesDeleted, unfetched.renames, unfetched.log], [[], [], [], []]);
+  });
+
+  await step("--apply whose fetch fails is refused and removes nothing", async () => {
+    const unfetched = Object.assign(makeWorld(), { fetchFails: noSpace });
+    const r = await run(mainFn, unfetched, MAIN, "--apply", "--root", MAIN);
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.out.includes(noSpace) && r.out.includes("nothing was removed") && r.out.includes("--remove <path>"), r.out);
+    assert.equal(unfetched.pruneCalls, 0, "it pruned worktree records");
+    assert.deepEqual([unfetched.removed, unfetched.branchesDeleted, unfetched.renames, unfetched.log], [[], [], [], []]);
   });
 
   await step("the dry run classifies every worktree and removes nothing", async () => {
@@ -2723,7 +2747,7 @@ try {
   await control("servers up are not refused", [['if (s.state === "up")', "if (false)"]], ["fix/7-servers-up: expected keep, got remove"]);
   await control("servers launching are not refused", [['else if (s.state === "launching")', "else if (false)"]], ["fix/8-servers-launching: expected keep, got remove"]);
   await control("a process naming the directory is not refused", [["else if (facts.users.length) bar(", "else if (false) bar("]], ["fix/16-in-use: expected keep, got remove"]);
-  const freshCuts = [["else if (!facts.committed && facts.onFirstParent) keep.push(", "else if (false) keep.push("], ["else if (!facts.committed && facts.created) keep.push(", "else if (false) keep.push("], ["else if (!facts.committed) keep.push(", "else if (false) keep.push("]];
+  const freshCuts = [["else if (noCommit && facts.onFirstParent) keep.push(", "else if (false) keep.push("], ["else if (noCommit && facts.created) keep.push(", "else if (false) keep.push("], ["else if (noCommit) keep.push(", "else if (false) keep.push("]];
   await control("a branch with no commit made on it is not refused", freshCuts, ["fix/6-fresh: expected keep, got remove", "fix/28-fast-forwarded: expected keep, got remove", "fix/29-stacked-fresh: expected keep, got remove", "fix/34-no-reflog-fresh: expected keep, got remove", "fix/37-stacked-ff: expected keep, got remove", "fix/21-no-reflog: expected keep, got remove", "fix/38-partial-reflog: expected keep, got remove"]);
   await control("a fresh worktree on origin/main's first-parent line is not told by its tip", [freshCuts[0]], ["row for fix/6-fresh does not say", "row for fix/28-fast-forwarded does not say", "row for fix/34-no-reflog-fresh does not say"]);
   await control("a fresh worktree stacked on a merged tip, or fast-forwarded onto one, is not told by its reflog reaching its creation", [freshCuts[1]], ["row for fix/29-stacked-fresh does not say", "row for fix/37-stacked-ff does not say"]);
@@ -2734,7 +2758,7 @@ try {
   await control("the probe's leftover beside a missing worktree is not seen", [["facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);", "facts.probeLeft = false;"], ["facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);", "facts.probeLeft = false;"]], ["row for fix/41-probe-left does not say"]);
   await control("a detached head is not refused", [['if (entry.detached && !facts.headOnMain) keep.push("detached head', 'if (false) keep.push("detached head']], ["(detached): expected keep, got remove"]);
   await control("an unborn branch is not refused", [['if (facts.unborn) keep.push("unborn branch', 'if (false) keep.push("unborn branch']], ["fix/18-unborn: expected keep, got remove"]);
-  await control("a locked worktree is not refused", [["if (entry.locked) bar", "if (false) bar"]], ["fix/12-locked: expected keep, got remove"]);
+  await control("a locked worktree is not refused", [["if (entry.locked && facts.staleLockMs == null) bar", "if (false) bar"]], ["fix/12-locked: expected keep, got remove"]);
   await control("the main checkout is not refused", [['if (facts.isMain) keep.push("the main checkout");', 'if (facts.isMain) keep.push("nothing");']], ["row for main does not say 'the main checkout'"]);
   await control("a worktree the cleanup does not cover is not refused", [["else if (facts.outside && !(unclaimed && facts.elsewhere)) keep.push(facts.outside);", ""], ["  if (unclaimed && !barred) keep[0] += BY_NAME;\n", ""]], ["fix/13-outside: expected keep, got remove", "experiment: expected keep, got remove", "fix/89-app: expected keep, got remove"]);
   await control("the removal reaches a worktree the cleanup does not cover", [["else if (facts.outside && !(unclaimed && facts.elsewhere)) keep.push(facts.outside);", ""], ["  if (unclaimed && !barred) keep[0] += BY_NAME;\n", ""], ["if (outside) return kept(", "if (false) return kept("]], ["the script removed a path outside the root", "experiment: expected kept, got removed"]);
@@ -2761,7 +2785,7 @@ try {
   await control("a replaced directory is not noticed", [["if (deps.dirIdentity(abs) !== dir || ", "if ("]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   await control("a path that is no readable directory is removed", [["  if (!dir) die(", "  if (false) die("]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   await control("a new checkout is not noticed", [["(!live && deps.exists(path.join(abs, \".git\")))", "false"]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
-  await control("uncommitted changes are not looked for again", [["  if (live) refuseDirty();\n", ""]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
+  await control("uncommitted changes are not looked for again", [["  const dumps = live ? refuseDirty() : [];", "  const dumps = [];"]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   const oneDirectory = "worktrees git lists in one directory are all kept";
   await control("worktrees that share a directory are judged", [["  if (shared) return shared;\n", ""]], [oneDirectory]);
   await control("only equal paths count as one directory", [["samePath(r.entry.path, abs) || (r.physical && samePath(r.physical, physical))", "samePath(r.entry.path, abs)"]], [oneDirectory, "--remove follows a link in the path it is given"]);
@@ -2830,7 +2854,9 @@ try {
   await control("the dry run removes", [["const { apply, root: namedRoot, remove } = parseArgs(argv);", "const { root: namedRoot, remove } = parseArgs(argv); const apply = true;"]], ["the dry run removed worktrees"]);
   await control("--apply runs without --root", [["if (opts.apply && !opts.root) die(", "if (false) die("]], ["--apply without --root is refused before anything is fetched"]);
   await control("--apply runs with a --root that is not the main checkout", [["if (namedRoot && !samePath(namedRoot, mainRoot)) die(", "if (false) die("]], ["--apply with a --root that is not the main checkout is refused before anything is fetched"]);
-  await control("the run does not fetch first", [['gitOrDie(deps, ["fetch", "--prune", "origin"], mainRoot);', ""]], ["it did not fetch with --prune first"]);
+  await control("the run does not fetch first", [['deps.exec("git", ["fetch", "--prune", "origin"], mainRoot)', '{ status: 0, out: "", err: "" }']], ["it did not fetch with --prune first"]);
+  await control("a dry run dies when the fetch fails", [["if (apply) die(`git fetch", "if (true) die(`git fetch"]], ["a dry run whose fetch fails classifies against the refs it has and says so"]);
+  await control("--apply goes on when the fetch fails", [["if (apply) die(`git fetch", "if (false) die(`git fetch"]], ["--apply whose fetch fails is refused and removes nothing"]);
   await control("a held directory is not probed before git worktree remove", [["deps.rename(abs, probe);", ""]], ["fix/9-held: expected kept, got failed"]);
   await control("the probe name is not checked before use", [["if (deps.exists(probe)) return kept(", "if (false) return kept("]], ["row for fix/32-probe-taken does not say"]);
   await control("the branch is deleted without reading its commits again", [["if (own.status !== 0 || (Number(own.out) > 0 && !mergedPr)) return kept(", "if (false) return kept("], ["if (Number(own.out) > 0) {", "if (false) {"]], ["fix/22-commits-late: expected kept, got removed"]);
@@ -2945,7 +2971,7 @@ const worktreePaths = () => git(mainRoot, "worktree", "list", "--porcelain").spl
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const holders = [];
 const hold = (cwd, ...args) => {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)", ...args], { cwd, windowsHide: true, stdio: "ignore" });
+  const child = spawn(process.execPath, ["-e", "process.stdin.resume()", ...args], { cwd, windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
   holders.push(child);
   return child;
 };
@@ -4474,13 +4500,13 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const tip = dgit(squashed, "rev-parse", "HEAD");
       const entry = { path: squashed, head: tip, branch: "fix/9-squashed", detached: false };
       const withGh = (reply) => ({ ...liveDeps, exec: (cmd, args, cwd, timeout) => cmd === "gh" ? { status: 0, out: reply, err: "" } : liveDeps.exec(cmd, args, cwd, timeout) });
-      const unmerged = await removeWorktree(entry, ctxS, withGh(`9 ${"0".repeat(40)}`), { mergedPr: { number: 9 } });
+      const unmerged = await removeWorktree(entry, ctxS, withGh(`9\t${"0".repeat(40)}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`), { mergedPr: { number: 9 } });
       assert.equal(unmerged.outcome, "kept", unmerged.note);
       assert.match(unmerged.note, /1 commit not on origin\/main and the tip is no longer the head pull request #9 merged/);
       assert.ok(fs.existsSync(squashed));
-      const plain = await removeWorktree(entry, ctxS, withGh(`9 ${tip}`));
+      const plain = await removeWorktree(entry, ctxS, withGh(`9\t${tip}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`));
       assert.equal(plain.outcome, "kept", "a squash-merged tree was removed without the classification's merged pull request");
-      const removed = await removeWorktree(entry, ctxS, withGh(`9 ${tip}`), { mergedPr: { number: 9 } });
+      const removed = await removeWorktree(entry, ctxS, withGh(`9\t${tip}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`), { mergedPr: { number: 9 } });
       assert.equal(removed.outcome, "removed", removed.note);
       assert.equal(fs.existsSync(squashed), false);
       assert.equal(dgit(dmain, "for-each-ref", "refs/heads/fix/9-squashed"), "", "the squash-merged branch stayed");

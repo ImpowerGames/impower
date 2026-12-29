@@ -66,11 +66,11 @@ const shift = (d: string, dx: number, dy = 0) =>
 const noEyeballPortrait = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#fdb"/>
 <g data-name="eyes.open default">
-<path data-name="eye-line" d="${shift(UPPER_OPEN, 20, 10)}" fill="#111"/>
-<path data-name="eye-line" d="${shift(LOWER_OPEN, 20, 10)}" fill="#111"/>
+<path data-name="eye_line" d="${shift(UPPER_OPEN, 20, 10)}" fill="#111"/>
+<path data-name="eye_line" d="${shift(LOWER_OPEN, 20, 10)}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eye-line" d="${shift(CLOSED, 20, 10)}" fill="#111"/>
+<path data-name="eye_line" d="${shift(CLOSED, 20, 10)}" fill="#111"/>
 </g>
 </svg>`;
 
@@ -80,21 +80,21 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
     expect(artifact.status).toBe("live");
     expect(codes(artifact)).not.toContain("edge-missing");
     expect(codes(artifact)).not.toContain("target-missing");
-    const open = elements(renderMorphAt(artifact, 0)).filter((e) => e.attributes["data-name"] === "eye-line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
-    const closed = elements(renderMorphAt(artifact, 0.333)).filter((e) => e.attributes["data-name"] === "eye-line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
+    const open = elements(renderMorphAt(artifact, 0)).filter((e) => e.attributes["data-name"] === "eye_line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
+    const closed = elements(renderMorphAt(artifact, 0.333)).filter((e) => e.attributes["data-name"] === "eye_line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
     expect(open.map((e) => e.attributes["d"])).not.toEqual(closed.map((e) => e.attributes["d"]));
     expect(closed.map((e) => e.attributes["d"])).toContain(shift(CLOSED, 20, 10));
   });
 
   test("a portrait drawing a clip target but none of its edges still reports edge-missing and bakes static", () => {
     const svg = noEyeballPortrait.replace(
-      '<path data-name="eye-line" d="',
-      `<path data-name="eyeball-white-left" d="${shift(EYEBALL, 20, 10)}" fill="#fff"/>\n<path data-name="eye-line" d="`,
+      '<path data-name="eye_line" d="',
+      `<path data-name="eyeball_white_left" d="${shift(EYEBALL, 20, 10)}" fill="#fff"/>\n<path data-name="eye_line" d="`,
     );
     const artifact = bakeMorphArtifact({ source: svg, selection: {}, recipes: [blink()], key: "k", variant: "plain" });
     expect(artifact.status).toBe("static");
     expect(artifact.diagnostics).toEqual([
-      expect.objectContaining({ code: "target-missing", severity: "warning", layer: "pupil-left" }),
+      expect.objectContaining({ code: "target-missing", severity: "warning", layer: "pupil_left" }),
       expect.objectContaining({ code: "edge-missing", severity: "error" }),
     ]);
   });
@@ -102,7 +102,7 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
   test("a target the portrait draws only in a pose the morph drives still applies the entry", () => {
     const svg = noEyeballPortrait.replace(
       '<g data-name="eyes.closed">',
-      `<g data-name="eyes.closed">\n<path data-name="pupil-left" d="${shift(EYEBALL, 20, 10)}" fill="#234"/>`,
+      `<g data-name="eyes.closed">\n<path data-name="pupil_left" d="${shift(EYEBALL, 20, 10)}" fill="#234"/>`,
     );
     const artifact = bakeMorphArtifact({ source: svg, selection: {}, recipes: [blink()], key: "k", variant: "plain" });
     expect(artifact.status).toBe("static");

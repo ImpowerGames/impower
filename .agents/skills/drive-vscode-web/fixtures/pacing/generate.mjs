@@ -338,16 +338,16 @@ const portraitSvg = () => {
   };
   head.push(
     group("eyes.open default", [
-      group("eye-open-left", eyeOpen(715, 480, identity)),
-      group("eye-open-right", eyeOpen(715, 480, mirror)),
+      group("eye_open_left", eyeOpen(715, 480, identity)),
+      group("eye_open_right", eyeOpen(715, 480, mirror)),
     ]),
     group("eyes.closed", [
-      group("eye-shut-left", eyeClosed(715, 480, identity)),
-      group("eye-shut-right", eyeClosed(715, 480, mirror)),
+      group("eye_shut_left", eyeClosed(715, 480, identity)),
+      group("eye_shut_right", eyeClosed(715, 480, mirror)),
     ]),
   );
   head.push(
-    group("lips-closed mouth.closed default", [
+    group("lips_closed mouth.closed default", [
       path(
         [
           ["M", 748, 612],
@@ -369,7 +369,7 @@ const portraitSvg = () => {
       path(ellipseCmds(744, 610, 4, 3), "#b5715a"),
       path(ellipseCmds(856, 610, 4, 3), "#b5715a"),
     ]),
-    group("lips-teeth mouth.teeth", [
+    group("lips_teeth mouth.teeth", [
       path(
         [
           ["M", 752, 604],
@@ -399,7 +399,7 @@ const portraitSvg = () => {
         "#c76d5e",
       ),
     ]),
-    group("lips-open mouth.open", [
+    group("lips_open mouth.open", [
       path(
         [
           ["M", 758, 598],
@@ -478,11 +478,11 @@ const portraitSvg = () => {
   accessories.push(path(earring, "#f2c14e", mirror), path(ellipseCmds(586, 580, 6, 9), "#e07a5f", mirror));
 
   const layers = [
-    group("hair-back", hairBack),
+    group("hair_back", hairBack),
     group("body", body),
     group("neck", neck),
     group("head", head),
-    group("hair-front", hairFront),
+    group("hair_front", hairFront),
     group("accessories", accessories),
   ];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">${layers.join("")}</svg>\n`;

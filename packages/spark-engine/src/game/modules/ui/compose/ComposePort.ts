@@ -41,7 +41,6 @@ export interface ComposePort {
   locate(source: ScriptLocation): DocumentLocation;
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
-  turnsWords(): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
   swaps(): SwapGate;

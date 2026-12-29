@@ -427,7 +427,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [205..206]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [205..206]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [206..219]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [206..219]: "eyelash-right"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [206..219]: "eyelash_right"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [219..220]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [219..220]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [219..220]: "\""

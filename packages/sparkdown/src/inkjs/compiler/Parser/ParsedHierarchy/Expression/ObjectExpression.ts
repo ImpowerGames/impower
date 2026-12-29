@@ -19,9 +19,10 @@ export class ObjectExpressionEntry {
 export interface WrittenFields {
   isList: boolean;
   fields: [key: string, value: Expression][];
+  cleared: string[];
 }
 
-function writtenKeyText(key: ObjectExpressionKey): string | null {
+export function writtenKeyText(key: ObjectExpressionKey): string | null {
   if (!(key instanceof Expression)) return String(key);
   return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
 }
@@ -88,16 +89,22 @@ export class ObjectExpression extends Expression {
 
   get writtenFields(): WrittenFields | null {
     const fields = new Map<string, Expression>();
+    const cleared = new Set<string>();
     for (const { key, value } of this._entries) {
       const text = writtenKeyText(key);
       if (text === null) return null;
-      if (value instanceof NullExpression) fields.delete(text);
-      else fields.set(text, value);
+      if (value instanceof NullExpression) {
+        fields.delete(text);
+        cleared.add(text);
+      } else {
+        fields.set(text, value);
+        cleared.delete(text);
+      }
     }
     const items = Array.from({ length: fields.size }, (_, i) => fields.get(String(i + 1)));
     return items.length > 0 && items.every((item) => item !== undefined)
-      ? { isList: true, fields: items.map((item, i) => [String(i + 1), item!]) }
-      : { isList: false, fields: [...fields] };
+      ? { isList: true, fields: items.map((item, i) => [String(i + 1), item!]), cleared: [] }
+      : { isList: false, fields: [...fields], cleared: [...cleared] };
   }
 
   get checks(): readonly ValueCheck[] {

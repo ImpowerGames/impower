@@ -117,7 +117,7 @@ text.source.sparkdown [0..288]
  │       ├─ punctuation.whitespace.extra.sd [192..193]: " "
  │       ├─ string.quoted.double.luau [193..207]
  │       │   ├─ punctuation.definition.string.double.begin.sd [193..194]: "\""
- │       │   ├─ markup.raw.text.sd [194..206]: "eyelash-left"
+ │       │   ├─ markup.raw.text.sd [194..206]: "eyelash_left"
  │       │   └─ punctuation.definition.string.double.end.sd [206..207]: "\""
  │       ├─ punctuation.whitespace.extra.sd [207..208]: " "
  │       ├─ punctuation.definition.template-expression.end.sd [208..209]: "}"
@@ -129,13 +129,13 @@ text.source.sparkdown [0..288]
  │       ├─ punctuation.whitespace.extra.sd [220..221]: " "
  │       ├─ string.quoted.double.luau [221..241]
  │       │   ├─ punctuation.definition.string.double.begin.sd [221..222]: "\""
- │       │   ├─ markup.raw.text.sd [222..240]: "eyeball-white-left"
+ │       │   ├─ markup.raw.text.sd [222..240]: "eyeball_white_left"
  │       │   └─ punctuation.definition.string.double.end.sd [240..241]: "\""
  │       ├─ keyword.operator.comma.luau [241..242]: ","
  │       ├─ punctuation.whitespace.optional.sd [242..243]: " "
  │       ├─ string.quoted.double.luau [243..255]
  │       │   ├─ punctuation.definition.string.double.begin.sd [243..244]: "\""
- │       │   ├─ markup.raw.text.sd [244..254]: "pupil-left"
+ │       │   ├─ markup.raw.text.sd [244..254]: "pupil_left"
  │       │   └─ punctuation.definition.string.double.end.sd [254..255]: "\""
  │       ├─ punctuation.whitespace.extra.sd [255..256]: " "
  │       ├─ punctuation.definition.template-expression.end.sd [256..257]: "}"

@@ -4,6 +4,7 @@ import type { LayoutPoint } from "../../../../spark-dom/src/classes/LayoutMotion
 import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { liftsOf, type Lift } from "../utils/liftsOf";
+import { isStream, shownEntries } from "../utils/streamEntries";
 import { holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
 
 const FREED: Readonly<Record<string, string>> = {
@@ -39,6 +40,8 @@ const SETTLED_PX = 0.02;
 
 const MOVED_PX = 0.1;
 
+const ASIDE = "-1000000px";
+
 const EXTENT = ["x", "y", "width", "height"] as const;
 
 const pixelsOf = (style: CSSStyleDeclaration, names: readonly string[]): number =>
@@ -60,7 +63,7 @@ interface Leaver {
   free: boolean;
   still: boolean;
   stays: boolean;
-  held?: { parent?: Extent; box?: Extent };
+  held?: { parent?: Extent; box?: Extent; scrolled: LayoutPoint };
   cover?: Readonly<Record<string, string>>;
   inert: boolean;
   spot?: LayoutPoint;
@@ -69,6 +72,7 @@ interface Leaver {
   stood: Set<HTMLElement>;
   size?: { width: number; height: number };
   fix: LayoutPoint;
+  moved: LayoutPoint;
   written: Map<string, Written>;
 }
 
@@ -106,6 +110,22 @@ export class LeavingElements {
 
   get removed(): HTMLElement[] {
     return [...this._leaving.keys()].filter((el) => el.getAttribute(LEAVING_ATTRIBUTE) === REMOVED);
+  }
+
+  freedIn(scroller: Element): HTMLElement[] {
+    return [...this._leaving].filter(([el, { written }]) => written.has("position") && scroller.contains(el)).map(([el]) => el);
+  }
+
+  turnsPageIn(scroller: Element): boolean {
+    return this.freedIn(scroller).some((el) => isStream(this._leaving.get(el)!.parent));
+  }
+
+  without(scroller: HTMLElement, read: () => number): number {
+    const aside = this.freedIn(scroller).map((el) => [el, el.style.getPropertyValue("top"), el.style.getPropertyPriority("top")] as const);
+    aside.forEach(([el]) => quietly(el, () => el.style.setProperty("top", ASIDE)));
+    const found = read();
+    aside.forEach(([el, top, priority]) => quietly(el, () => el.style.setProperty("top", top, priority)));
+    return found;
   }
 
   exclude(boxes: Map<HTMLElement, unknown> | undefined): void {
@@ -211,7 +231,7 @@ export class LeavingElements {
         height: rect.height / down,
       };
     };
-    return { parent: extent(parent), box: extent(el.offsetParent) };
+    return { parent: extent(parent), box: extent(el.offsetParent), scrolled: { x: parent.scrollLeft, y: parent.scrollTop } };
   }
 
   protected keep(el: HTMLElement, leaver: Leaver): void {
@@ -227,15 +247,20 @@ export class LeavingElements {
       }
       this.freeAll([el]);
     }
+    leaver.spot = {
+      x: leaver.spot!.x + now.scrolled.x - held.scrolled.x,
+      y: leaver.spot!.y + now.scrolled.y - held.scrolled.y,
+    };
     const moved = { x: held.parent.x - now.parent.x, y: held.parent.y - now.parent.y };
     if (Math.abs(moved.x) > MOVED_PX || Math.abs(moved.y) > MOVED_PX) {
       leaver.fix = { x: leaver.fix.x + moved.x, y: leaver.fix.y + moved.y };
+      leaver.moved = { x: leaver.moved.x + moved.x, y: leaver.moved.y + moved.y };
     }
   }
 
   follow(): void {
     for (const [el, leaver] of this._leaving) {
-      const drawn = this.drawn(leaver.parent);
+      const drawn = this.standing(leaver.parent);
       leaver.stood.forEach((other) => !drawn.has(other) && leaver.stood.delete(other));
       this.keep(el, leaver);
     }
@@ -317,8 +342,9 @@ export class LeavingElements {
       stays,
       inert: el.hasAttribute("inert"),
       place: paintPlace(el),
-      stood: this.drawn(parent),
+      stood: this.standing(parent),
       fix: { x: 0, y: 0 },
+      moved: { x: 0, y: 0 },
       written: new Map(),
     };
     if (stays || !style || style.position === "fixed" || el.getClientRects().length === 0) {
@@ -411,13 +437,13 @@ export class LeavingElements {
     return away || el.ownerDocument.defaultView?.getComputedStyle(parent).position === "static";
   }
 
-  protected clip(el: HTMLElement, { parent, scale, size, written }: Leaver, box: HTMLElement | null, seen: LayoutPoint): void {
+  protected clip(el: HTMLElement, { parent, scale, size, moved, written }: Leaver, box: HTMLElement | null, seen: LayoutPoint): void {
     const view = el.ownerDocument.defaultView;
     if (!view || (!written.has("clip-path") && view.getComputedStyle(el).clipPath !== "none")) {
       return;
     }
     const cut = { top: -Infinity, right: -Infinity, bottom: -Infinity, left: -Infinity };
-    let { x, y } = seen;
+    let [x, y] = [seen.x + moved.x, seen.y + moved.y];
     for (let node = parent; box && node !== box; ) {
       const { overflowX, overflowY } = view.getComputedStyle(node);
       if (overflowX !== "visible") {
@@ -465,17 +491,24 @@ export class LeavingElements {
     );
   }
 
+  protected standing(parent: Element): Set<HTMLElement> {
+    return new Set([...this.drawn(parent), ...shownEntries(parent)]);
+  }
+
   protected arranged(gone?: Element): PaintStyles {
     const styles: PaintStyles = new Map();
     const leavers = [...this._leaving.keys()].filter((el) => el !== gone && el.parentElement);
     for (const parent of new Set(leavers.map((el) => el.parentElement!))) {
       const children = [...this.drawn(parent)].filter((el) => el !== gone);
+      const entries = shownEntries(parent).filter((entry) => !this._leaving.has(entry));
+      const arrives = (el: HTMLElement, { stood }: Leaver) =>
+        !stood.has(el) || entries.some((entry) => !stood.has(entry) && el.contains(entry));
       const painted = children.map((el): Painted => {
         const leaver = this._leaving.get(el);
         return {
           el,
           place: leaver?.place ?? paintPlace(el),
-          ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => !leaver.stood.has(other) } : {}),
+          ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => arrives(other, leaver) } : {}),
         };
       });
       for (const [el, style] of paintStyles(parent, painted)) {

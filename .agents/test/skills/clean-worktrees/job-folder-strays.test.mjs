@@ -240,6 +240,28 @@ await check("a type folder whose last worktree went while a file in it was young
   assert.ok(fs.existsSync(path.join(root, "manual", "run.log")), "a folder with no removed worktree lost its file");
 }));
 
+await check("when the fetch fails the dry run lists loose files and unrecognised directories, --apply touches neither and --remove still takes the directory", () => withRepo("failed fetch", async ({ base, mine, git, run, apply, removeByName, write, review, filer, root }) => {
+  const tree = path.join(root, "fix", "1-fix");
+  git(mine, "worktree", "add", "-q", "-b", "fix/1-fix", tree, "origin/main");
+  write(path.join(root, "fix", "run.log"));
+  assert.equal((await removeByName(tree)).status, 0);
+  const files = [path.join(root, "fix", "run.log"), path.join(review, "review-old.md"), path.join(filer, "filer-old.md")].map((file) => write(file, 30 * DAY));
+  const dir = path.dirname(write(path.join(review, "issue-1", "draft.md"), 30 * DAY));
+  git(mine, "remote", "set-url", "origin", path.join(base, "gone.git"));
+  const dry = await run();
+  assert.equal(dry.status, 0, dry.out);
+  assert.match(dry.out, /git fetch --prune origin failed/);
+  for (const name of [path.join("fix", "run.log"), "review-old.md", "filer-old.md"]) assert.match(rowOf(dry.out, name), /^remove /, dry.out);
+  assert.match(rowOf(dry.out, "issue-1"), /^keep .*removes it by name/, dry.out);
+  const refused = await apply();
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, /ERROR: git fetch --prune origin failed [^]*nothing was removed/);
+  for (const file of [...files, dir]) assert.ok(fs.existsSync(file), `${file} is gone`);
+  const named = await removeByName(dir);
+  assert.equal(named.status, 0, named.out);
+  assert.ok(!fs.existsSync(dir), "the named directory is still there");
+}));
+
 await check("a directory that was itself a worktree, holds a .git or holds a link is no emptied type folder", () => withRepo("not type folders", async ({ mine, git, apply, write, root }) => {
   const rows = [];
   const removed = (...parts) => rows.push(JSON.stringify({ at: "2026-12-01T00:00:00.000Z", decision: "removed", path: path.join(root, ...parts), worktree: true, why: "fixture" }));
