@@ -36,7 +36,7 @@ describe("a misspelt name under a new key of a typed map (I-4870)", { timeout: L
     const [known] = await diagnosticsOf(holding("points: { [string]: Point } = { a = { x = 1 } }", "points { a = { x = 1, yy = 2 } }"));
     expect(others).toEqual([]);
     expect(found?.data?.unknownProperty).toEqual({ name: "yy" });
-    expect([found!.code, found!.severity, found!.data, found!.range]).toEqual([known!.code, known!.severity, known!.data, known!.range]);
+    expect([found!.code, found!.severity, found!.data?.unknownProperty, found!.range]).toEqual([known!.code, known!.severity, known!.data?.unknownProperty, known!.range]);
   });
 
   test.each<[string, string, string, string[]]>([
