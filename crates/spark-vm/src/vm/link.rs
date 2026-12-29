@@ -9,8 +9,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use spark_program::{
-    Address, DoneForm, Instruction, Place, PointerScope, Program, StrForm, StringIndex, SymbolId,
-    SymbolKind, TableForm,
+    Address, Constant, DoneForm, Instruction, Place, PointerScope, Program, StrForm, StringIndex,
+    SymbolId, SymbolKind, TableForm,
 };
 
 use super::flow::Position;
@@ -19,6 +19,9 @@ use crate::native::{BuiltinId, Counted, Library, Parameters};
 
 /// The name under which a script reads the table of its globals.
 pub(super) const GLOBALS_TABLE: &[u8] = b"_G";
+
+/// What the name of a built-in method begins with where a program calls one: the method's own name follows it, as `gsub` in `__method_gsub`.
+pub(super) const METHOD_PREFIX: &[u8] = b"__method_";
 
 /// The last bit of the set of shadowed namespaces, which every namespace past it shares.
 const LAST_NAMESPACE: u8 = 63;
@@ -264,7 +267,9 @@ impl<'program> Linker<'program> {
             }
             | Instruction::Int(_)
             | Instruction::Num(_)
-            | Instruction::Const(_)
+            | Instruction::Const(
+                Constant::Nil | Constant::Void | Constant::True | Constant::False,
+            )
             | Instruction::Sym(_)
             | Instruction::MakeTable {
                 form: TableForm::Plain,
@@ -301,6 +306,7 @@ impl<'program> Linker<'program> {
             | Instruction::BeginString
             | Instruction::EndString(_)
             | Instruction::Run(_)
+            | Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
                 ..

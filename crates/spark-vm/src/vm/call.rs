@@ -109,6 +109,7 @@ impl<H: Host> Vm<H> {
                 let diagnostic = story.diagnostic_of(&fault);
                 story.stop();
                 story.previous = None;
+                story.line.clear();
                 Err(CallError::Raised {
                     diagnostics: Vec::from([diagnostic]),
                     conditions,
@@ -404,7 +405,7 @@ impl Story {
         }
     }
 
-    /// `Native`: calls the library function that `name` names with the `arguments` values the call wrote, and pushes what it returns. Where a script gave the global of the function's namespace a table, the table's function of that name is called in the library's place.
+    /// `Native`: calls the library function that `name` names with the `arguments` values the call wrote, and pushes what it returns. Where a script gave the global of the function's namespace a table, the table's function of that name is called in the library's place. Where the function is a built-in method and its receiver, the first argument, is a table or a userdata that holds a function under the method's name, that function is called in the method's place, as Luau calls a method.
     ///
     /// The stack holds the values the call wrote, except in the fixed form of a function that takes a fixed number: there the code brought them to that number, popping the values past it and pushing a value for each one missing, which the function is not given.
     pub(super) fn call_native(
@@ -440,7 +441,35 @@ impl Story {
         if let Some(replacement) = self.replacement(name, function) {
             return self.call(host, replacement, base, None);
         }
+        if let Some(own) = self.own_method(host, name, base)? {
+            return self.call(host, own, base, None);
+        }
         self.call_builtin(host, function.id, base, Value::Builtin(function.id))
+    }
+
+    /// What a method call reaches on its receiver in the place of the built-in method that the string `name` names. The receiver is the first of the arguments from `base` on. A table or a userdata gives what it holds under the method's own name, by its own entry or through its `__index`, and a userdata that holds nothing there gives its `__namecall`. `None` where `name` names no built-in method or the receiver gives nothing, so that the library's function answers.
+    fn own_method(
+        &mut self,
+        host: &mut dyn Host,
+        name: StringIndex,
+        base: usize,
+    ) -> Result<Option<Value>, Fault> {
+        let Some(method) = self.methods.get(name.get()).copied().flatten() else {
+            return Ok(None);
+        };
+        let receiver = self.stack.get(base).copied();
+        let receiver = receiver.map(|receiver| self.heap.single(receiver));
+        let Some(receiver @ (Value::Table(_) | Value::Userdata(_))) = receiver else {
+            return Ok(None);
+        };
+        let own = self.index_value(host, receiver, Value::String(method))?;
+        if !own.is_nil() {
+            return Ok(Some(own));
+        }
+        let asked = matches!(receiver, Value::Userdata(_));
+        Ok(asked
+            .then(|| self.metamethod(receiver, Event::NameCall))
+            .flatten())
     }
 
     /// The function that a script put in the library's place for the library function `function`, which the string `name` names: the entry of that name in the table that the global of the function's namespace holds. `None` where no script gave that global a value, which one bit says.
@@ -1441,6 +1470,129 @@ mod tests {
         assert_eq!(run(&plain), (false, gives(&[number(-1.0)]), false));
         assert_eq!(run(&replaced), (false, gives(&[number(99.0)]), true));
         assert_eq!(run(&emptied), (false, gives(&[number(-1.0)]), true));
+    }
+
+    fn built_in(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let answer = context.string(b"built in");
+        context.push(answer);
+        Ok(1)
+    }
+
+    /// What `main` returns when its statements are `statements` and the library holds the built-in method `gsub`.
+    fn with_a_built_in_method(statements: &[Statement]) -> Returned {
+        let mut library = library();
+        library.define("__method_gsub", Builtin::new(built_in));
+        let main = Function::named("main").statements(statements);
+        called(&mut vm_with(&story(&[main]), library), "main")
+    }
+
+    /// The call `<receiver>:gsub(<arguments>)` as a compiler writes it for a receiver that stands first, with `arguments` values counting the receiver.
+    fn method(arguments: u16) -> Code {
+        Code::Native {
+            name: "__method_gsub".into(),
+            arguments,
+            form: NativeForm::Fixed,
+        }
+    }
+
+    #[test]
+    fn a_method_called_by_name_runs_the_function_its_receiver_holds_before_the_built_in_one() {
+        let own = [
+            Code::str("own "),
+            Code::get("x"),
+            Code::Intrinsic(IntrinsicOp::Concat),
+            Code::Return,
+        ];
+        let holder = local_function("own", "\0own", &["self", "x"], &[], &own);
+        let held = Statement::new(&[
+            Code::str("gsub"),
+            Code::get("own"),
+            Code::MakeTable { pairs: 1 },
+            Code::local("t"),
+        ]);
+        let inherited = Statement::new(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("__index"),
+            Code::get("t"),
+            Code::MakeTable { pairs: 1 },
+            Code::call_std("setmetatable", 2),
+            Code::local("child"),
+        ]);
+        let calling = |receiver: Code| {
+            Statement::new(&[receiver, Code::str("field"), method(2), Code::Return])
+        };
+        let on = |receiver: Code| {
+            let statements = [
+                holder.clone(),
+                held.clone(),
+                inherited.clone(),
+                calling(receiver),
+            ];
+            with_a_built_in_method(&statements)
+        };
+
+        assert_eq!(on(Code::get("t")), gives(&[text("own field")]));
+        assert_eq!(on(Code::get("child")), gives(&[text("own field")]));
+        assert_eq!(on(Code::MakeTable { pairs: 0 }), gives(&[text("built in")]));
+        assert_eq!(on(Code::str("a1b")), gives(&[text("built in")]));
+    }
+
+    #[test]
+    fn a_method_called_by_name_on_a_receiver_written_last_gives_the_receiver_first() {
+        let own = [Code::get("x"), Code::Return];
+        let statements = [
+            local_function("own", "\0own", &["self", "x"], &[], &own),
+            Statement::new(&[
+                Code::str("gsub"),
+                Code::get("own"),
+                Code::MakeTable { pairs: 1 },
+                Code::local("t"),
+            ]),
+            Statement::new(&[
+                Code::Int(7),
+                Code::get("t"),
+                Code::Native {
+                    name: "__method_gsub".into(),
+                    arguments: 2,
+                    form: NativeForm::ReceiverLast,
+                },
+                Code::Return,
+            ]),
+        ];
+
+        assert_eq!(with_a_built_in_method(&statements), gives(&[number(7.0)]));
+    }
+
+    #[test]
+    fn a_method_called_by_name_on_a_userdata_asks_its_index_and_then_its_namecall() {
+        let answers = [Code::str("answered"), Code::Return];
+        let proxy_with = |key: &str| {
+            [
+                Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
+                local_function("answer", "\0answer", &["self"], &[], &answers),
+                Statement::new(&[
+                    Code::get("proxy"),
+                    Code::call_std("getmetatable", 1),
+                    Code::str(key),
+                    Code::get("answer"),
+                    Code::StoreIndex,
+                ]),
+                Statement::new(&[Code::get("proxy"), method(1), Code::Return]),
+            ]
+        };
+        let bare = [
+            Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
+            Statement::new(&[Code::get("proxy"), method(1), Code::Return]),
+        ];
+
+        assert_eq!(
+            with_a_built_in_method(&proxy_with("__namecall")),
+            gives(&[text("answered")])
+        );
+        assert_eq!(
+            with_a_built_in_method(&bare),
+            Err("attempt to index userdata with 'gsub'".into())
+        );
     }
 
     /// What `main` gives when the metatable of the table `t` holds, under `key`, a function of `parameters` that runs `handler`, and `main` then runs `start`.

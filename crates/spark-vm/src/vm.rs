@@ -90,6 +90,7 @@ pub(crate) struct Story {
     linked: Arc<Linked>,
     strings: Box<[StringId]>,
     texts: Box<[Option<TextId>]>,
+    methods: Box<[Option<StringId>]>,
     metanames: Metanames,
     pub(crate) heap: Heap,
     pub(crate) refs: Refs,
@@ -198,6 +199,11 @@ impl Story {
             })
         });
         let texts = texts.collect();
+        let methods = program.strings().iter().map(|string| {
+            let method = string.strip_prefix(link::METHOD_PREFIX);
+            method.map(|method| heap.intern(method))
+        });
+        let methods = methods.collect();
         Self {
             metanames: Metanames::new(&mut heap),
             globals: Globals::new(linked.globals(), &mut heap),
@@ -206,6 +212,7 @@ impl Story {
             linked,
             strings,
             texts,
+            methods,
             heap,
             refs: Refs::new(),
             stack: Vec::new(),
@@ -267,6 +274,7 @@ impl Story {
             let roots = Roots {
                 strings: &self.strings,
                 texts: &self.texts,
+                methods: &self.methods,
                 metanames: &self.metanames,
                 refs: &self.refs,
                 stack: &self.stack,
@@ -280,10 +288,11 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names it asks metatables by, what code outside the VM holds, its stack, the line it is writing, the local variables of its call frames and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names it asks metatables by, what code outside the VM holds, its stack, the line it is writing, the local variables of its call frames and its globals.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
+    methods: &'story [Option<StringId>],
     metanames: &'story Metanames,
     refs: &'story Refs,
     stack: &'story [Value],
@@ -299,6 +308,9 @@ impl Trace for Roots<'_> {
         }
         for text in self.texts.iter().flatten() {
             marker.text(*text);
+        }
+        for method in self.methods.iter().flatten() {
+            marker.string(*method);
         }
         self.metanames.trace(marker);
         self.refs.trace(marker);
@@ -336,6 +348,10 @@ mod tests {
 
     /// The opcode of `Newline`, an instruction that writes a story's output.
     const NEWLINE: u8 = 3;
+
+    /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
+    const CONST: u8 = 9;
+    const CLEARED: u16 = 4;
 
     #[derive(Debug)]
     struct Silent;
@@ -708,6 +724,15 @@ mod tests {
             },
             Code::Done,
         ]);
+        let cleared = Packed::of_scene(&[
+            Code::Raw {
+                opcode: CONST,
+                flags: 0,
+                aux: CLEARED,
+                arg: 0,
+            },
+            Code::Done,
+        ]);
 
         assert_eq!(
             make(&unknown),
@@ -720,5 +745,9 @@ mod tests {
             panic!("the program was linked");
         };
         assert_eq!(address.offset(), 2);
+        assert!(matches!(
+            make(&cleared),
+            Some(LinkError::Instruction { .. })
+        ));
     }
 }

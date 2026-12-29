@@ -343,12 +343,10 @@ impl Story {
             Instruction::Str { string, form } => self.push_string(string, form),
             Instruction::Int(number) => self.push(Value::Number(f64::from(number))),
             Instruction::Num(number) => self.push_number(number),
-            Instruction::Const(constant) => self.push(match constant {
-                Constant::Nil => Value::Nil,
-                Constant::Void => Value::Void,
-                Constant::True => Value::Bool(true),
-                Constant::False => Value::Bool(false),
-            }),
+            Instruction::Const(Constant::Nil) => self.push(Value::Nil),
+            Instruction::Const(Constant::Void) => self.push(Value::Void),
+            Instruction::Const(Constant::True) => self.push(Value::Bool(true)),
+            Instruction::Const(Constant::False) => self.push(Value::Bool(false)),
             Instruction::Sym(symbol) => self.push_symbol(symbol),
             Instruction::VarPtr {
                 name,
@@ -434,6 +432,7 @@ impl Story {
             | Instruction::BeginString
             | Instruction::EndString(_)
             | Instruction::Run(_)
+            | Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
                 ..
