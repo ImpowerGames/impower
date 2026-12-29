@@ -145,6 +145,17 @@ describe.each([
     });
   }, 120_000);
 
+  test("a second hide with no time, on the next line, ends the fade of the first", async () => {
+    await open(story(portrait, [SHOWING, "[[hide portrait over 4s]] Quietly.", "[[hide portrait]] Nobody sees."]), async (page) => {
+      const fading = await call<Frame[]>(page, "advance", ".portrait", 300);
+      expect(drawnOf(fading.at(-1)!.looks), tell(fading)).toBeGreaterThan(0.6);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 500);
+      expect(frames[0]!.looks.length, tell(frames)).toBe(1);
+      expect(drawnOf(frames[0]!.looks), tell(frames)).toBeGreaterThan(0);
+      expect(new Set(drawnBetween(frames, 180, 500)), tell(frames)).toEqual(new Set([0]));
+    });
+  }, 120_000);
+
   test("a hide with no time removes the portrait as the line starts", async () => {
     await open(story(portrait, [SHOWING, "[[hide portrait]] Quietly."]), async (page) => {
       const frames = await call<Frame[]>(page, "advance", ".portrait", 600);

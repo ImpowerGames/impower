@@ -40,6 +40,8 @@ export class CastChannel {
 
   protected _pending = new Map<string, CastWrite>();
 
+  protected _hiddenAtOnce: string[] = [];
+
   constructor(
     protected readonly _parts: CastParts,
     protected readonly _port: CastPort,
@@ -107,6 +109,9 @@ export class CastChannel {
     if (this._port.simulating()) {
       return;
     }
+    this._hiddenAtOnce = Object.entries(instructions.image ?? {}).flatMap(([target, events]) =>
+      this.hides(events) === "plain" ? [target] : [],
+    );
     for (const write of writes) {
       this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
     }
@@ -206,7 +211,7 @@ export class CastChannel {
         continue;
       }
       const writes = pending.filter((write) => write.key === mount.key && write.id === id);
-      const entry = writes.find((write) => this.hidesInTime(write))?.dropped ?? view.leaving;
+      const entry = writes.find((write) => this.hidesInTime(write))?.dropped ?? this.stillLeaving(view);
       if (instant || !entry || speakers.has(entry.speaker)) {
         this.remove(mount, id, view);
         continue;
@@ -242,7 +247,16 @@ export class CastChannel {
   }
 
   protected hidesInTime({ dropped, exits, image }: CastWrite): boolean {
-    return Boolean(dropped && exits && image) && pictureHide(image!, (e) => this._port.timedPicture(e)) === "timed";
+    return Boolean(dropped && exits && image) && this.hides(image!) === "timed";
+  }
+
+  protected hides(events: readonly ImageInstruction[]): "plain" | "timed" | undefined {
+    return pictureHide(events, (e) => this._port.timedPicture(e));
+  }
+
+  protected stillLeaving({ leaving }: CastEntryView): CastEntry | undefined {
+    const cut = this._hiddenAtOnce.some((target) => target === leaving?.speaker || ownEntry(leaving?.image, target));
+    return cut ? undefined : leaving;
   }
 
   protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {

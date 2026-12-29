@@ -189,11 +189,15 @@ function castOf(entries: CastEntry[] = []) {
     return mounted;
   };
   const took = (...kinds: string[]) => log.splice(0).filter(([kind]) => kinds.length === 0 || kinds.includes(kind as string));
+  const record = (image: Instructions["image"]) => {
+    now.queued = [];
+    channel.record({ image } as Instructions);
+  };
   const queue = (...writes: Partial<CastWrite>[]) => {
     now.queued = writes.map((write) => ({ key: "main/0", id: 0, kind: "image", target: "portrait", ...write }) as CastWrite);
     channel.record({} as Instructions);
   };
-  return { channel, state, casts, now, plain, root, mount, took, queue, endExits: (cut = false) => exits.splice(0).forEach((work) => work(cut)), leave: () => leaving.splice(0).forEach(destroy), leaving, held: story.held };
+  return { channel, state, casts, now, plain, root, mount, took, queue, record, endExits: (cut = false) => exits.splice(0).forEach((work) => work(cut)), leave: () => leaving.splice(0).forEach(destroy), leaving, held: story.held };
 }
 
 const drawn = (asset: string | null, at = "portrait0,portrait1") => ["image", "portrait", at, asset, true, undefined, undefined, undefined];
@@ -314,6 +318,20 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     expect(shown()).toEqual([1, 2]);
     t.endExits();
     expect(shown()).toEqual([1, 2]);
+  });
+
+  test("goes when a later line hides it again with no time, by its element or its character, and stays for any other hide", () => {
+    for (const [target, image, cards] of [
+      ["portrait", hides({}), [1]],
+      ["mia", hides({}), [1]],
+      ["mia", hides(), [0, 1]],
+      ["sam", hides({}), [0, 1]],
+    ] as const) {
+      const { t, shown } = hiding();
+      t.record({ [target]: image });
+      t.channel.show(false);
+      expect(shown()).toEqual(cards);
+    }
   });
 
   test("stays when its entry comes back before the exit ends", () => {
