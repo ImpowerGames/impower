@@ -2840,7 +2840,7 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(template|stream|cast|slot|fill)(?!{{IDENTIFIER_GOES_ON}})"
+    match: "{{LUAU_NAME_START}}(content|template|stream|cast|slot|fill)(?!{{IDENTIFIER_GOES_ON}})"
 
   LuauSparkleSlotName:
     tag: propertyName

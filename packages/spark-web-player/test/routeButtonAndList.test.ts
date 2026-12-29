@@ -265,6 +265,7 @@ describe("the route list", () => {
     );
     expect(told.at(-1).params.toggles).toEqual({
       pinned: true,
+      played: true,
       auto: false,
       forced: true,
       clipped: true,
