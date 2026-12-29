@@ -381,7 +381,7 @@ export function usersOf(dir, processes, selfPid, platform = process.platform) {
 
 const listSome = (items, max) => (items.length > max ? `${items.slice(0, max).join(", ")} and ${items.length - max} more` : items.join(", "));
 
-const TICKET_BRANCH = /^(?:[^/]+\/)+\d+-[^/]+$/;
+const TICKET_BRANCH = /^(?:[^/]+\/)+(\d+)-[^/]+$/;
 
 export function ticketFolder(entry) {
   if (!entry.branch || !TICKET_BRANCH.test(entry.branch)) return null;
@@ -1720,7 +1720,6 @@ const recordNames = (dir, checkout, deps) => {
   }
 };
 
-const ISSUE_IN_BRANCH = /^[a-z]+\/([1-9]\d*)-/;
 const isWriterOf = (dir, worktree, deps) => {
   const owned = readOwner(dir, deps)?.worktree;
   return typeof owned === "string" && path.isAbsolute(owned) && samePath(owned, worktree);
@@ -1766,10 +1765,10 @@ async function cleanLeftoversOf(entry, ctx, deps, record, { writer = null, ticke
     else collect(await cleanJobsAsync(ctx, deps, true, record, new Set(numbers.map((number) => `pr-${number}`))), (r) => `its review job directory ${r.name}`);
   }
   const jobs = ticketFolders(ctx, deps);
-  const named = Number(ISSUE_IN_BRANCH.exec(branch ?? "")?.[1]);
+  const named = Number(TICKET_BRANCH.exec(branch ?? "")?.[1]);
   const tickets = new Set([named, ticket, ...jobs.folders.filter((folder) => folder.artifacts.some((dir) => isWriterOf(dir, abs, deps))).map((folder) => folder.issue)].filter(Number.isSafeInteger));
   const artifacts = await cleanWriterArtifacts(ctx, deps, true, record, { dirs: writer ?? (() => false), tickets });
-  collect(artifacts, (r) => (isInside(r.path, jobs.root) ? `its ticket folder ${path.relative(jobs.root, r.path).split(path.sep)[0]}` : r.path));
+  collect(artifacts, (r) => samePath(r.path, jobs.root) ? "its ticket folder, if it has one" : (isInside(r.path, jobs.root) ? `its ticket folder ${path.relative(jobs.root, r.path).split(path.sep)[0]}` : r.path));
   const summary = stays.length ? `${rel} is removed; still there, for the reasons above: ${[...new Set(stays)].join(", ")}.` : `${rel} is removed; no branch, driver directory, review job directory or ticket folder of it stays.`;
   log("");
   log(summary);
@@ -1811,6 +1810,11 @@ export function checkoutSpellings(p) {
 }
 
 const nestingIn = (dir, ctx, deps, fresh) => nestingOf(dir, (fresh ? null : ctx.nestingInventory) ?? worktreeInventory(ctx, deps), deps);
+
+function isLinkReason(dir, deps) {
+  try { return deps.isLink(dir) ? "it is a link, so what is in it lies somewhere else; left for a person" : null; }
+  catch (err) { return `whether it is a link could not be read (${errorText(err)})`; }
+}
 
 function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps, fresh)) {
   if (nesting.unknown) return heldReason(nesting);
@@ -3098,7 +3102,7 @@ export function cleanJobFiles(ctx, deps, apply, record) {
     const names = deps.listFiles?.(root) ?? [];
     if (!names.length) return { failed: 0, rows: [] };
     const nesting = nestingIn(root, ctx, deps, apply);
-    const itself = nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting);
+    const itself = isLinkReason(root, deps) ?? (nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting));
     const blocked = itself && `the ${kind} job folder cannot be cleaned: ${itself}`;
     const place = `directly under the ${kind} job folder`;
     return settleFiles(names.map((name) => ({ file: path.join(root, name), blocked })), ctx, deps, apply, record, { base: root, place, where: `${place}, where only job directories live` });
@@ -3575,8 +3579,10 @@ export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli
 function readTicketFolder(dir, deps) {
   const folder = { dir, issue: ticketOfFolder(dir), artifacts: [], others: [], loose: [], records: [], unread: null };
   let entries;
-  try { entries = deps.readEntries(dir); }
-  catch (err) { return { ...folder, unread: errorText(err) }; }
+  try {
+    if (deps.isLink(dir)) return { ...folder, unread: "it is a link" };
+    entries = deps.readEntries(dir);
+  } catch (err) { return { ...folder, unread: errorText(err) }; }
   folder.records = scratchRecordsIn(dir, entries, deps.readFile).map((r) => ({ ...r, key: r.scratch ? scratchKey(r.scratch, deps) : null }));
   for (const entry of entries) {
     const at = path.join(dir, entry.name);
@@ -3593,11 +3599,11 @@ export function ticketFolders(ctx, deps) {
   let entries;
   try {
     entries = deps.readEntries(root);
-    if (deps.lstat(root).isSymbolicLink()) return { ...found, unread: "it is a link" };
+    if (deps.isLink(root)) return { ...found, unread: "it is a link" };
   } catch (err) {
     return err?.code === "ENOENT" ? found : { ...found, unread: errorText(err) };
   }
-  for (const entry of entries.filter((e) => e.isDirectory())) {
+  for (const entry of entries.filter((e) => e.isDirectory() || e.isSymbolicLink())) {
     const dir = path.join(root, entry.name);
     if (ticketOfFolder(dir) === null) found.strangers.push(dir);
     else found.folders.push(readTicketFolder(dir, deps));
@@ -3675,7 +3681,7 @@ function scratchWaits(key, jobs, ctx, deps, gone) {
 function recordStays(record, deps, going) {
   if (record.unread) return `its scratch record ${path.basename(record.file)} could not be read (${record.unread}); left for a person`;
   let left;
-  try { left = deps.readEntries(record.scratch).map((e) => path.join(record.scratch, e.name)).filter((p) => !going.has(norm(p))); }
+  try { left = deps.readEntries(record.scratch).filter((e) => !going.has(norm(path.join(record.key, e.name)))); }
   catch (err) {
     if (err?.code === "ENOENT") return null;
     return `its scratch record ${path.basename(record.file)} names ${record.scratch}, which could not be read (${errorText(err)})`;
@@ -3741,6 +3747,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   const sizes = new Map();
   const going = new Set();
   const gone = (dir) => lost.has(dir) || isGone(dir, deps);
+  const goes = (item, entry) => going.add(norm(path.join(item.key, path.relative(item.scratch, entry))));
   const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, { judged }));
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
@@ -3774,7 +3781,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
       const judged = new Map();
       const went = await sessions.settle(dir, label(dir), inLayout ? judge(dir, item.layout, foreign, scan, false) : outside, scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, true, judged))), { lasting: !inLayout });
-      if (went) going.add(norm(dir));
+      if (went) goes(item, dir);
       verdicts.push({ writer, remove: went });
     }
     for (const dir of item.others) {
@@ -3784,11 +3791,12 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     if (item.files.length) {
       const unjudged = sessionArtifactDirs(item.scratch, deps).filter((dir) => !item.dirs.includes(dir)).map(() => ({ writer: false, remove: false }));
       const waits = scratchWaits(item.key, jobs, ctx, deps, gone);
-      const judgeFiles = (found, now, fresh, waiting) => unless(classifySessionFiles(item.scratch, found, deps, now, item.layout, waiting), () => itselfReason(item.scratch, now, deps, fresh));
+      const judgeFiles = (found, now, fresh, waiting, layout = item.layout) => unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => isLinkReason(item.scratch, deps) ?? itselfReason(item.scratch, now, deps, fresh));
       const verdict = inLayout ? judgeFiles([...verdicts, ...unjudged], ctx, false, waits) : outside;
       let size = 0;
       for (const name of item.files) { try { size += deps.lstat(path.join(item.scratch, name)).size ?? 0; } catch {} }
       const elsewhere = Boolean(waits?.folders.length) && waits.folders.every((folder) => !chosen.includes(folder));
+      const othersKeepIt = Boolean(only) && inLayout && judgeFiles(verdicts, ctx, false, elsewhere ? { folders: [], why: null } : waits, "cli").remove;
       const went = await sessions.settle(item.scratch, path.join(label(item.scratch), `(${n(item.files.length, "file")})`), verdict, size, () => {
         const fresh = freshNow();
         const now = sessionArtifactDirs(item.scratch, deps).map((dir) => ({ ...classifyWriterArtifacts(dir, deps, fresh, item.layout, foreignOf()), writer: path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null }));
@@ -3798,8 +3806,8 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
         if (!again.remove) throw new Refusal(again.reason);
         if (now.length) throw new Refusal("a directory is still in it at removal time, so its session's work is not finished");
         for (const name of item.files) deps.removeFile(path.join(item.scratch, name));
-      }, { files: item.files, lasting: !inLayout || elsewhere });
-      if (went) for (const name of item.files) going.add(norm(path.join(item.scratch, name)));
+      }, { files: item.files, lasting: !inLayout || othersKeepIt });
+      if (went) for (const name of item.files) goes(item, path.join(item.scratch, name));
     }
   }
   sessions.total();
@@ -3807,7 +3815,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   const rest = section(`what else is in the ticket folders under ${jobs.root}:`, "ticket folder entry", "ticket folder entries");
   for (const { dir } of chosen) {
     const folder = readTicketFolder(dir, deps);
-    const scan = await scanOf(dir);
+    const scan = folder.unread ? null : await scanOf(dir);
     const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? commandLineReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, { judged });
     const waiting = waitsFor(ctx, false, new Map(), folder);
     const verdict = (what) => (waiting ? { remove: false, reason: `its ticket folder is not finished: ${waiting}` } : { remove: true, reason: `${what} of a ticket whose issue is closed and whose writer directories are gone` });
@@ -3863,11 +3871,11 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   }
   if (!only) {
     for (const dir of jobs.strangers) {
-      const scan = await scanOf(dir);
+      const scan = isLinkReason(dir, deps) ? null : await scanOf(dir);
       await rest.settle(dir, path.relative(jobs.root, dir), { remove: false, reason: "not a ticket folder (issue-<N>), so whose it is cannot be told; left for a person" }, scan?.bytes ?? null, null);
     }
-    if (jobs.unread) await rest.settle(jobs.root, path.basename(jobs.root), { remove: false, reason: `the ticket folders could not be read (${jobs.unread})` }, null, null);
   }
+  if (jobs.unread) await rest.settle(jobs.root, path.basename(jobs.root), { remove: false, reason: `the ticket folders could not be read (${jobs.unread})` }, null, null);
   rest.total();
   return sweep;
 }
