@@ -5,6 +5,7 @@ import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpa
 import { endSparing, spareReplaced } from "../../../../spark-dom/src/utils/keepAnimation";
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
+import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
 import type { ReplacedPictures } from "./ReplacedPictures";
 import type { LineAnimation, WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
@@ -166,6 +167,9 @@ const whenDue = (layer: HTMLElement, animation: LineAnimation, player: Animation
 const arriving = (animations: globalThis.Animation[]): globalThis.Animation[] =>
   animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
 
+const returnsByStyle = (layer: Element): boolean =>
+  layer.getAttribute(PRESENCE_ATTRIBUTE) === "hide" && arriving(playing(layer)).length > 0;
+
 const startHide = (hide: globalThis.Animation): void => {
   const element = (hide.effect as KeyframeEffect).target!;
   const from = opacityOf(element);
@@ -240,8 +244,7 @@ const playShow = (
   const at = startOf(show, write);
   const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
   const start = () => {
-    const changesOpacity = arrival != null || earlier.some(setsOpacity);
-    const drawnAt = () => (write.replaced && changesOpacity ? Number(opacityOf(layer) || 1) : 1);
+    const drawnAt = () => (write.replaced ? Number(opacityOf(layer) || 1) : 1);
     const seen = drawnAt();
     for (const animation of earlier) {
       if (!unstarted.has(animation) && animation.replaceState !== "removed") {
@@ -271,7 +274,7 @@ const playShow = (
       void played.then(() => over.forEach(giveOpacity));
     }
     const shows = drawnAt();
-    write.replaced?.leaveFrom(shows > 0 ? Math.min(1, seen / shows) : 0);
+    write.replaced?.leaveFrom(shows > 0 && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
     shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
   };
   if (startsLater(show, write)) {

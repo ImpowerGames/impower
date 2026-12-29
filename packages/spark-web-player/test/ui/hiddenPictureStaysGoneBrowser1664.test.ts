@@ -16,6 +16,11 @@ const FADES = `define style.portrait {
   (@hide) { opacity = 0 }
 }`;
 
+const BARE_HIDE = `define animation.hide {
+  keyframes { { translate = "0 0" } }
+  timing { duration = 0 }
+}`;
+
 const story = (styles: string, lines: string[]) => `define config.ui {
   layouts_initial = { }
 }
@@ -137,7 +142,7 @@ const STYLED: Turn[] = [
 ];
 
 const TOGETHER: Turn[] = [
-  ["a hide and a later show in one line", ["[[hide portrait using fade over 0.2s]] [[show portrait bunny after 0.5s using screenfade over 0.6s]] They trade places."]],
+  ["a hide and a later show in one line", ["[[hide portrait using fade over 0.4s]] [[show portrait bunny after 0.7s using screenfade over 0.6s]] They trade places."]],
 ];
 
 const OVERLAPPING: Turn[] = [
@@ -158,6 +163,8 @@ const names = (turns: Turn[]) => turns.map(([name]) => name);
 describe("in Chromium, a picture that was hidden is not drawn again by the show that replaces it (I-1664)", () => {
   const unstyled = turnsOf("", [...PLAIN, ...TOGETHER, ...OVERLAPPING, ...VISIBLE, ...RETURNS]);
   const styled = turnsOf(FADES, STYLED);
+  const bare = turnsOf(`${FADES}\n\n${BARE_HIDE}`, STYLED);
+  const still = turnsOf(`${FADES.replace(/ *transition.*\n/, "")}\n\n${BARE_HIDE}`, STYLED);
 
   const staysGone = (frames: Frame[]) => {
     const told = tell(frames);
@@ -171,11 +178,17 @@ describe("in Chromium, a picture that was hidden is not drawn again by the show 
 
   test.each(names(STYLED))("%s", async (name) => staysGone(await styled(name)), 300_000);
 
+  test.each(names(STYLED))("%s, when `animation.hide` sets no opacity", async (name) => staysGone(await bare(name)), 300_000);
+
+  test.each(names(STYLED))("%s, when `animation.hide` sets no opacity and the style has no transition", async (name) => staysGone(await still(name)), 300_000);
+
   test.each(names(TOGETHER))("%s", async (name) => {
     const frames = await unstyled(name);
     const told = tell(frames);
-    const early = frames.filter(({ at }) => at > 0 && at < 60);
-    const late = frames.filter(({ at }) => at > 350);
+    const early = frames.filter(({ at }) => at > 0 && at < 200);
+    const late = frames.filter(({ at }) => at > 600);
+    expect(early.length, told).toBeGreaterThan(0);
+    expect(late.length, told).toBeGreaterThan(0);
     expect(Math.max(...drawnOf(early, "raffles")), told).toBeGreaterThan(0.3);
     expect(Math.max(...drawnOf(late, "raffles")), told).toBe(0);
     expect(drawnOf(frames, "bunny").at(-1), told).toBe(1);
@@ -199,10 +212,17 @@ describe("in Chromium, a picture that was hidden is not drawn again by the show 
     neverRises(await open("", lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
   }, 300_000);
 
+  test("a click while the style's own `@hide` still fades, when `animation.hide` sets no opacity", async () => {
+    const lines = [SHOWN, "[[hide portrait]] <speed=0>Go.", "[[show portrait bunny using screenfade]] Bunny arrives."];
+    const styles = `${FADES.replace("0.3s", "1s")}\n\n${BARE_HIDE}`;
+    neverRises(await open(styles, lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
+  }, 300_000);
+
   test.each(names(VISIBLE))("a picture still on screen leaves with `using %s`", async (name) => {
     const frames = await unstyled(name);
     const told = tell(frames);
     const early = frames.filter(({ at }) => at > 0 && at < 200);
+    expect(early.length, told).toBeGreaterThan(0);
     expect(Math.min(...drawnOf(early, "raffles")), told).toBeGreaterThan(0.3);
     expect(frames.at(-1)!.looks[0]!.pictures, told).toEqual(["bunny"]);
     expect(drawnOf(frames, "bunny").at(-1), told).toBe(1);
