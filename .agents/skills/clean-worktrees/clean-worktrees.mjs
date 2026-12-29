@@ -62,9 +62,13 @@ export async function scanTree(dir) {
     });
   }
   let bytes = 0;
+  let newestMs = null;
   for (let i = 0; i < files.length; i += BATCH) {
     const stats = await Promise.all(files.slice(i, i + BATCH).map((f) => fs.promises.lstat(f).catch(() => null)));
-    for (const s of stats) if (s) bytes += s.size;
+    for (const s of stats) if (s) {
+      bytes += s.size;
+      newestMs = Math.max(newestMs ?? s.mtimeMs, s.mtimeMs);
+    }
   }
   const links = [];
   for (let i = 0; i < linkPaths.length; i += BATCH) {
@@ -75,7 +79,7 @@ export async function scanTree(dir) {
       else links.push({ link, target: path.resolve(path.dirname(link), t.replace(/^\\\\\?\\UNC\\/, "\\\\").replace(/^\\\\\?\\/, "")) });
     });
   }
-  return { bytes, links, unreadable, repos, stores };
+  return { bytes, newestMs, links, unreadable, repos, stores };
 }
 
 export function linkReason(scan, dir) {
@@ -1269,11 +1273,31 @@ async function removeDirect(abs, deps) {
   return deps.exists(abs) ? bytesUnder(abs, deps) : null;
 }
 
+async function clearLeft(abs, deps, notes, afterHand) {
+  if (!deps.exists(abs)) return null;
+  let unlinked = 0;
+  let stopped = "";
+  try {
+    unlinked = deps.unlinkLinks(abs);
+    deps.removeDir(abs);
+  } catch (err) {
+    stopped = ` (${err.code ?? err.message})`;
+  }
+  if (!deps.exists(abs)) {
+    notes.push(`git worktree remove reported success but left the directory${unlinked ? ` with ${n(unlinked, "link")} in it; ${unlinked === 1 ? "it was" : "they were"} unlinked, targets untouched, and the directory` : ", which"} was removed directly`);
+    return null;
+  }
+  const scan = await deps.scan(abs);
+  const { bytes, links } = scan;
+  const linksLeft = links.length ? ` and ${n(links.length, "link")} (${listSome(links.map((l) => path.relative(abs, l.link)), 3)})` : "";
+  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; once nothing holds it, \`--apply --root <main> --remove <path>\` deletes it${afterHand}`, remaining: scan.unreadable.length ? null : bytes };
+}
+
 async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
   const rm = deps.exec("git", ["worktree", "remove", abs], ctx.mainRoot);
-  if (rm.status === 0) return null;
+  if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);
   const gitErr = rm.err || rm.out;
   if (!deps.exists(abs)) notes.push(`git worktree remove reported an error but the directory is gone (${gitErr})`);
   else {
@@ -2288,12 +2312,59 @@ export function classifyTestRun(dir, deps, ctx) {
   return { remove: true, reason: run.active === false ? "a finished test-suite run" : `a test-suite run whose coordinator pid ${ownerPid} is dead` };
 }
 
+const DIRECT_RUN_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function classifyDirectRun(dir, deps, ctx) {
+  const verdict = classifyTestRun(dir, deps, ctx);
+  const mtime = deps.mtimeMs(path.join(dir, "run.json"));
+  if (mtime == null) return verdict.remove ? { remove: false, reason: "the age of its run.json could not be read" } : verdict;
+  const age = Date.parse(deps.now()) - mtime;
+  if (age >= DIRECT_RUN_AGE_MS) return { ...verdict, reason: `${verdict.reason}, last written ${hours(age)} ago` };
+  const young = `its run.json was written ${hours(age)} ago, under the ${hours(DIRECT_RUN_AGE_MS)} threshold; a session may still be reading the run's logs`;
+  return { remove: false, reason: verdict.remove ? young : `${verdict.reason}; ${young}` };
+}
+
+async function listOtherScratch(tmp, covered, deps, apply, record) {
+  let entries;
+  try {
+    entries = deps.readEntries(tmp);
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    deps.log("");
+    deps.log(`other entries under ${tmp} could not be listed (${err.code ?? err.message}).`);
+    return [];
+  }
+  const others = entries.filter((e) => !covered.has(e.name) && e.name !== ".gitignore");
+  if (!others.length) return [];
+  deps.log("");
+  deps.log(`other entries under ${tmp}, which no rule covers:`);
+  const rows = [];
+  for (const entry of others) {
+    const file = path.join(tmp, entry.name);
+    let stat = null;
+    try { stat = deps.lstat(file); } catch { stat = null; }
+    const scan = entry.isDirectory() ? await deps.scan(file).catch(() => null) : null;
+    const size = entry.isDirectory() ? scan?.bytes ?? null : stat?.size ?? null;
+    const times = [stat?.mtimeMs, scan?.newestMs].filter((t) => t != null);
+    const written = times.length ? `last written ${hours(Date.parse(deps.now()) - Math.max(...times))} ago` : "when it was last written could not be read";
+    const partial = scan?.unreadable.length ? `; ${unreadIn(scan, file)}, so its size is partial` : "";
+    const why = `${written}${partial}; no rule covers it; left for a person`;
+    const decision = apply ? "kept" : "keep";
+    if (apply) record({ decision, path: file, why });
+    rows.push({ path: file, decision, why, size });
+    deps.log(`${decision.padEnd(DECISION_WIDTH)}  ${entry.name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+  }
+  deps.log(`${n(others.length, "other entry", "other entries")} (${formatBytes(rows.reduce((sum, r) => sum + (r.size ?? 0), 0))}), all kept.`);
+  return rows;
+}
+
 export async function cleanScratch(ctx, deps, apply, record) {
   const log = deps.log;
   const tmp = path.join(ctx.mainRoot, ".tmp");
   const suites = path.join(ctx.mainRoot, ".git", "test-suites");
   const groups = [
     { label: `redgreen snapshots under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^redgreen-/.test(d)), classify: classifyRedgreen },
+    { label: `test-suite runs under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^impower-suite-direct-/.test(d)), classify: classifyDirectRun },
     { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: classifyTestRun },
   ];
   let failed = 0;
@@ -2335,6 +2406,8 @@ export async function cleanScratch(ctx, deps, apply, record) {
     }
     log(`${n(g.names.length, "directory", "directories")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${g.names.length - removable} kept.`);
   }
+  const covered = new Set(groups.filter((g) => g.root === tmp).flatMap((g) => g.names));
+  rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
   return { failed, rows };
 }
 
