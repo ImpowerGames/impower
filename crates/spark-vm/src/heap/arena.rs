@@ -208,6 +208,13 @@ impl<T> Arena<T> {
             }
         }
     }
+
+    /// Frees every object, so that no key the arena gave names anything, now or later.
+    pub(crate) fn clear(&mut self) {
+        for key in self.keys() {
+            self.remove(key);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -301,5 +308,18 @@ mod tests {
 
         assert_eq!(freed, vec![(keys[0], "a"), (keys[2], "c")]);
         assert_eq!(arena.iter().collect::<Vec<_>>(), vec![(keys[1], &"b")]);
+    }
+
+    #[test]
+    fn a_cleared_arena_holds_nothing_and_gives_no_key_again() {
+        let mut arena = Arena::default();
+        let keys = [arena.insert(1), arena.insert(2)];
+
+        arena.clear();
+        let fresh = [arena.insert(3), arena.insert(4)];
+
+        assert_eq!(arena.len(), 2);
+        assert!(keys.iter().all(|key| arena.get(*key).is_none()));
+        assert!(fresh.iter().all(|key| !keys.contains(key)));
     }
 }

@@ -212,7 +212,8 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::COPY_DEPTH;
-    use crate::heap::{Closure, Heap, Userdata};
+    use crate::heap::{Closure, Heap, NativeIterator, Userdata};
+    use crate::native::BuiltinId;
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> SurfaceValue {
@@ -367,6 +368,8 @@ mod tests {
             Value::Closure(heap.new_closure(Closure::new(SymbolRef::new(1, 0), 0, vec![])));
         let others = [
             Value::Symbol(SymbolRef::new(1, 0)),
+            Value::Builtin(BuiltinId::at(0)),
+            Value::Iterator(heap.new_iterator(NativeIterator::new(BuiltinId::at(0), vec![]))),
             Value::Userdata(heap.new_userdata(Userdata::new(None))),
             Value::VarPtr(heap.new_cell(Value::Nil)),
         ];

@@ -66,37 +66,9 @@ pub struct TextId(Key);
 
 /// A table of a story: which table it is, whatever it holds.
 ///
-/// An id crosses a boundary as one whole number from 1 to 2^52 - 1, which a 64-bit float holds exactly, so 0 is the id of no table.
-///
-/// ```
-/// use spark_vm::heap::{Heap, Table, TableId};
-///
-/// let mut heap = Heap::new();
-/// let table = heap.new_table(Table::new());
-///
-/// assert_eq!(TableId::from_bits(table.to_bits()), Some(table));
-/// assert_eq!(TableId::from_bits(0), None);
-/// assert_eq!(TableId::from_bits(1 << 52), None);
-/// ```
+/// The id is the table's for as long as the table lives, and it stays inside the VM: code outside the VM names a table by the [`TableRefId`](crate::refs::TableRefId) that [`Refs`](crate::refs::Refs) gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TableId(Key);
-
-impl TableId {
-    /// The id as a whole number from 1 to 2^52 - 1.
-    #[must_use]
-    pub const fn to_bits(self) -> u64 {
-        self.0.to_bits()
-    }
-
-    /// The id that [`TableId::to_bits`] wrote as `bits`, or `None` when no id is written so. An id read back names a table only in the heap that gave it.
-    #[must_use]
-    pub const fn from_bits(bits: u64) -> Option<Self> {
-        match Key::from_bits(bits) {
-            Some(key) => Some(Self(key)),
-            None => None,
-        }
-    }
-}
 
 /// What a table held at one time: one state of one table, in the version pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -397,8 +369,9 @@ fn iterator_bytes(iterator: &NativeIterator) -> usize {
 mod tests {
     use alloc::vec;
 
-    use super::{Closure, Counts, Heap, Table, TableId, Userdata};
+    use super::{Closure, Counts, Heap, NativeIterator, Table, Userdata};
     use crate::literal::Literal;
+    use crate::native::BuiltinId;
     use crate::refs::{Refs, Scalar, ValueRef};
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
@@ -428,6 +401,8 @@ mod tests {
         let text = heap.new_text(vec![part.clone()]);
         let tuple = heap.new_tuple(vec![Value::Bool(true), Value::Nil]);
         let closure = heap.new_closure(Closure::new(SymbolRef::new(1, 0), 2, vec![cell]));
+        let stepped = NativeIterator::new(BuiltinId::at(0), vec![Value::Number(3.0)]);
+        let iterator = heap.new_iterator(stepped.clone());
         let userdata = heap.new_userdata(Userdata::new(None));
 
         assert_eq!(heap.text(text), Some(&[part][..]));
@@ -436,12 +411,19 @@ mod tests {
             Some(&[Value::Bool(true), Value::Nil][..])
         );
         assert_eq!(heap.closure(closure).map(Closure::arity), Some(2));
+        assert_eq!(heap.iterator(iterator), Some(&stepped));
+        let read = heap.iterator(iterator).unwrap();
+        assert_eq!(
+            (read.step(), read.state()),
+            (BuiltinId::at(0), &[Value::Number(3.0)][..])
+        );
         assert_eq!(heap.userdata(userdata), Some(&Userdata::new(None)));
         assert_eq!(heap.cell(cell), Some(Value::Nil));
         let held = Counts {
             texts: 1,
             tuples: 1,
             closures: 1,
+            iterators: 1,
             userdata: 1,
             cells: 1,
             ..Counts::default()
@@ -489,6 +471,7 @@ mod tests {
         let tuple = heap.new_tuple(vec![]);
         let cell = heap.new_cell(Value::Nil);
         let closure = heap.new_closure(Closure::new(SymbolRef::new(1, 0), 0, vec![]));
+        let iterator = heap.new_iterator(NativeIterator::new(BuiltinId::at(0), vec![]));
         let userdata = heap.new_userdata(Userdata::new(None));
 
         heap.collect(&());
@@ -500,6 +483,7 @@ mod tests {
         assert_eq!(heap.cell(cell), None);
         assert!(!heap.set_cell(cell, Value::Nil));
         assert_eq!(heap.closure(closure), None);
+        assert_eq!(heap.iterator(iterator), None);
         assert_eq!(heap.userdata(userdata), None);
         assert_eq!(heap.counts(), Counts::default());
     }
@@ -516,20 +500,5 @@ mod tests {
         assert!(heap.table(stale).is_none());
         assert!(heap.table(fresh).is_some());
         assert_eq!(heap.length(stale), None);
-    }
-
-    #[test]
-    fn a_table_id_crosses_as_a_whole_number_a_float_holds() {
-        let mut heap = Heap::new();
-        let first = heap.new_table(Table::new());
-        heap.collect(&());
-        let second = heap.new_table(Table::new());
-
-        assert_eq!(first.to_bits(), 1);
-        assert_eq!(second.to_bits(), (1 << 32) + 1);
-        assert_eq!(TableId::from_bits(second.to_bits()), Some(second));
-        assert_eq!(second.to_bits() as f64 as u64, second.to_bits());
-        assert_eq!(TableId::from_bits(0), None);
-        assert_eq!(TableId::from_bits(u64::MAX), None);
     }
 }

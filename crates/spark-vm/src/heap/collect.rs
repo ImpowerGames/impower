@@ -394,7 +394,8 @@ mod tests {
     use alloc::vec;
     use alloc::vec::Vec;
 
-    use crate::heap::{Closure, Counts, Heap, Table, TableId, Userdata};
+    use crate::heap::{Closure, Counts, Heap, NativeIterator, Table, TableId, Userdata};
+    use crate::native::BuiltinId;
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
     fn link(heap: &mut Heap, from: TableId, key: f64, to: Value) {
@@ -503,26 +504,32 @@ mod tests {
     #[test]
     fn every_kind_of_object_keeps_what_it_refers_to() {
         let mut heap = Heap::new();
-        let [captured, yielded, proxied] = [(); 3].map(|()| heap.new_table(Table::new()));
+        let [captured, yielded, proxied, stepped] = [(); 4].map(|()| heap.new_table(Table::new()));
         let text = heap.new_text(vec![StoryPart::Text {
             text: b"Hi."[..].into(),
         }]);
         let cell = heap.new_cell(Value::Table(captured));
         let closure = heap.new_closure(Closure::new(SymbolRef::new(1, 0), 0, vec![cell]));
         let tuple = heap.new_tuple(vec![Value::Table(yielded), Value::Text(text)]);
+        let over = vec![Value::Number(1.0), Value::Table(stepped)];
+        let iterator = heap.new_iterator(NativeIterator::new(BuiltinId::at(0), over));
         let userdata = heap.new_userdata(Userdata::new(Some(proxied)));
         let roots = [
             Value::Closure(closure),
             Value::Tuple(tuple),
+            Value::Iterator(iterator),
             Value::Userdata(userdata),
         ];
 
         assert_eq!(heap.collect(&roots[..]), 0);
-        held_by(&heap, &[captured, yielded, proxied]);
+        held_by(&heap, &[captured, yielded, proxied, stepped]);
         assert!(heap.text(text).is_some());
+        assert!(heap.iterator(iterator).is_some());
 
-        assert_eq!(heap.collect(&Value::VarPtr(cell)), 6);
+        assert_eq!(heap.collect(&Value::VarPtr(cell)), 8);
         held_by(&heap, &[captured]);
+        assert!(heap.table(stepped).is_none());
+        assert!(heap.iterator(iterator).is_none());
         assert_eq!(heap.cell(cell), Some(Value::Table(captured)));
         assert_eq!(
             heap.counts(),

@@ -21,6 +21,12 @@ impl BuiltinId {
     pub(crate) const fn index(self) -> usize {
         self.0
     }
+
+    /// The function at the place `index`, for a test that needs a library function to name.
+    #[cfg(test)]
+    pub(crate) const fn at(index: usize) -> Self {
+        Self(index)
+    }
 }
 
 /// The functions a program may call by name.

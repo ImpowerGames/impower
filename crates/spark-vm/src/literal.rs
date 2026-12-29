@@ -301,7 +301,8 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Literal, LiteralEntry, LiteralTable, READ_DEPTH, WRITE_DEPTH};
-    use crate::heap::{Closure, Heap, NextError};
+    use crate::heap::{Closure, Heap, NativeIterator, NextError, Userdata};
+    use crate::native::BuiltinId;
     use crate::value::{StoryPart, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> Literal {
@@ -409,7 +410,14 @@ mod tests {
             ]))
         );
         assert_eq!(heap.literal_of(callable), None);
-        assert_eq!(heap.literal_of(Value::Symbol(SymbolRef::new(1, 0))), None);
+        let others = [
+            Value::Symbol(SymbolRef::new(1, 0)),
+            Value::Builtin(BuiltinId::at(0)),
+            Value::Iterator(heap.new_iterator(NativeIterator::new(BuiltinId::at(0), vec![]))),
+            Value::Userdata(heap.new_userdata(Userdata::new(None))),
+            Value::VarPtr(heap.new_cell(Value::Nil)),
+        ];
+        assert!(others.iter().all(|other| heap.literal_of(*other).is_none()));
     }
 
     #[test]
