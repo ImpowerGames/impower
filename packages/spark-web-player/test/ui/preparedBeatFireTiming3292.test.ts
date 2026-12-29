@@ -84,6 +84,7 @@ async function setup() {
 describe("an animation started while a batch is prepared waits for the batch to fire (I-3292)", () => {
   const animated = () => {
     const target = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => target.remove());
     return new FakeTransition(target, "opacity", 300) as unknown as Animation & FakeTransition;
   };
 
@@ -363,6 +364,10 @@ describe("a motion held by a pause goes on from where it stood (I-4525)", () => 
     motion.startTime = 1000;
     const hold = new AnimationHold();
     void hold.add(motion);
+    cleanups.push(() => {
+      hold.release();
+      target.remove();
+    });
     return { hold, motion, paint };
   };
 
@@ -386,6 +391,21 @@ describe("a motion held by a pause goes on from where it stood (I-4525)", () => 
     run(1910);
     expect(motion.startTime).toBe(1780);
     expect(frames.size).toBe(0);
+  });
+
+  test("without animation frames it starts again by its time limit", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("requestAnimationFrame", undefined);
+    vi.stubGlobal("cancelAnimationFrame", undefined);
+    cleanups.push(() => vi.unstubAllGlobals());
+    const { hold, motion, paint } = moving();
+    paint(1100);
+    hold.pause(1100);
+    hold.resume(1500);
+    vi.advanceTimersByTime(99);
+    expect(motion.playState).toBe("paused");
+    vi.advanceTimersByTime(1);
+    expect(motion.startTime).toBe(1400);
   });
 
   test("a motion given its start during a pause stays held until the game goes on", () => {

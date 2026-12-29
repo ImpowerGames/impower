@@ -104,7 +104,7 @@ export default class AnimationHold {
       }
     }
     if (this.restarting) {
-      this._restartFrame = requestAnimationFrame(this.restartShown);
+      this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
       this._restartTimer = setTimeout(() => this.restartAll(), RESTART_LIMIT_MS);
     }
   }
@@ -148,7 +148,7 @@ export default class AnimationHold {
   protected stopWaiting(): void {
     clearTimeout(this._restartTimer);
     if (this._restartFrame !== undefined) {
-      cancelAnimationFrame(this._restartFrame);
+      globalThis.cancelAnimationFrame?.(this._restartFrame);
       this._restartFrame = undefined;
     }
   }
@@ -162,7 +162,7 @@ export default class AnimationHold {
       }
     }
     if (this.restarting) {
-      this._restartFrame = requestAnimationFrame(this.restartShown);
+      this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
     } else {
       this.stopWaiting();
     }
