@@ -14,6 +14,7 @@ import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
 import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { fileNameOfUri, pathOfUri } from "@impower/sparkdown/src/attributes/filePath";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -36,6 +37,7 @@ import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
+import { getKindPropHover } from "./contentHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getSwapPropHover } from "./swapPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
@@ -46,6 +48,7 @@ import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getSlotListHover } from "./slotListHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
+import { getSelectorCombinatorHover } from "./selectorCombinatorHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getStartAfterHover } from "./startAfterHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
@@ -152,11 +155,11 @@ const getShowingHover = (
 const LINE_HOVERS: ReadonlyMap<string, string> = new Map([
   [
     "variant",
-    "`@variant(name)` applies while the newest line showing is labelled `name` in its cue's brackets, as `BUNNY [shout]:` is labelled `shout`. It holds across the whole game, so any element's style can use it. `[<]` is `left` and `[>]` is `right`.",
+    "`@variant(name)` applies while the newest line showing is labelled `name` in its cue's brackets, as `BUNNY [shout]:` is labelled `shout`. It holds across the whole game, so any element's style can use it. `[<]` is `left` and `[>]` is `right`. `@variant(none)` applies while the newest line has no variant.",
   ],
   [
     "speaker",
-    "`@speaker(name)` applies while the newest line showing is spoken by the character defined as `name`. It holds across the whole game, so any element's style can use it.",
+    "`@speaker(name)` applies while the newest line showing is spoken by the character defined as `name`. It holds across the whole game, so any element's style can use it. `@speaker(none)` applies while the newest line has no speaker, as an action line, a heading or a transition has none.",
   ],
 ]);
 
@@ -329,15 +332,6 @@ const getMorphClauseHover = (
   return null;
 };
 
-const leafOf = (uri: string) => {
-  const leaf = uri.slice(uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf;
-  }
-};
-
 const getPortraitFolderFiles = (
   context: SparkProgram["context"],
   root: { uri: string; assets?: unknown },
@@ -346,13 +340,8 @@ const getPortraitFolderFiles = (
   for (const asset of Object.values<any>(root.assets ?? {})) {
     const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(uri).pathname);
-    } catch {
-      return [];
-    }
-    if (rasterLayerOfPath(path)?.directory !== root.uri) return [];
+    const path = pathOfUri(uri);
+    if (path === undefined || rasterLayerOfPath(path)?.directory !== root.uri) return [];
     files.push(path.slice(root.uri.length + 1));
   }
   return files;
@@ -384,7 +373,7 @@ const getPictureFiles = (
     ...(picture.path === undefined ? [] : [picture.path]),
     ...picture.layers.map((layer) => layer.path),
   ];
-  return paths[0] === root.uri ? paths.map(leafOf) : [];
+  return paths[0] === root.uri ? paths.map(fileNameOfUri) : [];
 };
 
 const framingHover = (framing: Record<string, unknown>): string =>
@@ -520,6 +509,10 @@ export const getHover = async (
     if (addPropHover) {
       return addPropHover;
     }
+    const kindPropHover = getKindPropHover(document, tree, position);
+    if (kindPropHover) {
+      return kindPropHover;
+    }
     const fromPropHover = getFromPropHover(document, tree, position);
     if (fromPropHover) {
       return fromPropHover;
@@ -586,6 +579,10 @@ export const getHover = async (
     const selectorAttributeHover = getSelectorAttributeHover(document, tree, position);
     if (selectorAttributeHover) {
       return selectorAttributeHover;
+    }
+    const selectorCombinatorHover = getSelectorCombinatorHover(document, tree, position);
+    if (selectorCombinatorHover) {
+      return selectorCombinatorHover;
     }
     const synthFieldHover = getSynthFieldHover(document, tree, position, program, config);
     if (synthFieldHover) {

@@ -1,14 +1,14 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { spawnDetached } from "../../../scripts/detached-launch.mjs";
+import { spawnOwned } from "./owned-process.mjs";
 import { checkBuild, liveDeps, parseFlags, buildRule } from "./driver.mjs";
 import { connectCDP } from "./cdp.mjs";
-import { processStartedMs, pidAlive, stopLinuxTree } from "../drive-web-editor/driver.mjs";
+import { processStartedMs, pidAlive, stopLinuxTree, treeStopped, windowsProcessTable } from "../drive-web-editor/driver.mjs";
+import { shortPrefix } from "../drive-web-editor/scratch-locations.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
@@ -111,15 +111,28 @@ export async function pollUntil(read, why, { timeout, exited = () => false, inte
   }
 }
 
+export async function stopWindowsTree(pid, {
+  table = windowsProcessTable, stopped = treeStopped,
+  kill = () => execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "pipe" }),
+} = {}) {
+  const before = await table().catch(() => null);
+  try { kill(); }
+  catch (error) {
+    if (!before) throw error;
+    const result = await stopped(before, pid, { attempts: 20 });
+    if (!result.stopped) throw new Error(`${error.message}; ${result.reason}`);
+  }
+}
+
 export async function stopDesktop(owner, {
   alive = pidAlive, started = processStartedMs, platform = process.platform,
-  stopWindows = pid => execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "pipe" }),
+  stopWindows = stopWindowsTree,
   stopLinux = stopLinuxTree, timeout = 10000,
 } = {}) {
   if (!owner?.pid || !owner.startedMs) throw new Error("Desktop ownership was not established");
   if (!alive(owner.pid)) throw new Error("Desktop exited before owned-tree shutdown; descendant shutdown is unverified");
   if (await started(owner.pid) !== owner.startedMs) throw new Error("Desktop PID identity changed; refusing to stop it");
-  if (platform === "win32") stopWindows(owner.pid);
+  if (platform === "win32") await stopWindows(owner.pid);
   else if (platform === "linux") await stopLinux(owner.pid);
   else throw new Error(`Desktop shutdown is unsupported on ${platform}`);
   await pollUntil(() => !alive(owner.pid), "Owned desktop process did not exit after shutdown", { timeout, interval: 50 });
@@ -230,7 +243,7 @@ export async function desktop(args) {
   validateScenario(spec);
   if (!fs.statSync(project).isDirectory() || !fs.statSync(path.resolve(project, spec.file)).isFile()) throw new Error("Project or scenario script is missing");
   const requestedEvidence = opts["--out"] ? path.resolve(opts["--out"]) : null;
-  const tempPrefix = path.resolve(os.tmpdir(), "impower-desktop-");
+  const tempPrefix = shortPrefix("desktop");
   const projectedEvidence = requestedEvidence ?? `${tempPrefix}XXXXXX`;
   if (process.platform === "win32" && path.join(projectedEvidence, languageServerLog).length > windowsProfileLogBudget) {
     throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${projectedEvidence}`);
@@ -267,7 +280,7 @@ export async function desktop(args) {
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
     const hostLog = fs.openSync(path.join(evidence, "desktop.log"), "a");
-    child = spawnDetached(report.executable, [mode === "f5" ? root : project,
+    child = await spawnOwned(report.executable, [mode === "f5" ? root : project,
       ...(mode === "full" ? [`--extensionDevelopmentPath=${path.join(root, "vscode-sparkdown")}`] : []),
       "--new-window", "--user-data-dir", profile, "--extensions-dir", extensions,
       `--remote-debugging-port=${port}`, "--disable-updates", "--disable-workspace-trust",

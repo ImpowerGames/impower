@@ -540,6 +540,18 @@ export abstract class GameSurface {
     return this._planner.pinnedOptions;
   }
 
+  get playedChoices(): readonly RoutePin[] {
+    return this._planner.playedChoices;
+  }
+
+  setPlayedChoices(played: readonly RoutePin[]) {
+    this._planner.playedChoices = played;
+  }
+
+  get playedOptions(): PinnedOptions {
+    return this._planner.playedOptions;
+  }
+
   get routeTargetShows() {
     return this._planner.routeTargetShows;
   }
@@ -638,6 +650,10 @@ export abstract class GameSurface {
 
   runMeetings(menus: RunMenu[]): RunMeeting[] | null {
     return runMeetings(this._programView, menus, this.pinnedOptions);
+  }
+
+  playedMeetings(menus: RunMenu[]): RunMeeting[] | null {
+    return runMeetings(this._programView, menus, this.playedOptions);
   }
 
   get previewFrom() {

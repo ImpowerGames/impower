@@ -3,7 +3,7 @@ import { ErrorType } from "../../types/Error";
 import { readAlpha, readColor } from "../../syntax/color";
 import { setStructField } from "../../../program/StructDefinition";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
-import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
+import { TEXT_EFFECT_FIELDS, TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type {
   TextEffectColor,
@@ -17,8 +17,6 @@ import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ConfigConstant, ConfigVariable } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
-
-const TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set(["keyframes", "timing"]);
 
 const DIRECTIONS: ReadonlySet<string> = new Set([
   "normal",
@@ -426,7 +424,7 @@ export function validateAndLowerTextEffectBody(
   }
   if (isPlainObject(timing)) readLibraryConstants(timing, sources.get(timing), fallback, ctx, checks);
   for (const key of Object.keys(body)) {
-    if (!TOP_LEVEL_FIELDS.has(key)) {
+    if (!TEXT_EFFECT_FIELDS.has(key)) {
       report(
         `\`${key}\` is not a \`texteffect\` field. A \`texteffect\` sets \`keyframes\` and \`timing\`.`,
         source?.keys.get(key),

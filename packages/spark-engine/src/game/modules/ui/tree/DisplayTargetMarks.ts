@@ -9,20 +9,22 @@ export interface DisplayTargetPort {
   breakpoints(): Record<string, number>;
 }
 
-const carriesDisplayTarget = (element: Element): boolean =>
-  element.name.split(" ").some((c) => DISPLAY_TARGETS.includes(c));
 
 export class DisplayTargetMarks {
   protected _changed = false;
 
   constructor(
-    protected readonly _tree: Pick<ElementTree, "displayTargetElements" | "noteDisplayTarget" | "root">,
+    protected readonly _tree: Pick<ElementTree, "answersTo" | "displayTargetElements" | "noteDisplayTarget" | "root">,
     protected readonly _composer: Pick<BeatComposer, "addToBatch">,
     protected readonly _port: DisplayTargetPort,
   ) {}
 
+  protected carriesTarget(element: Element): boolean {
+    return DISPLAY_TARGETS.some((target) => this._tree.answersTo(element, target));
+  }
+
   noteChanged(element: Element): void {
-    if (carriesDisplayTarget(element)) {
+    if (!this._changed && this.carriesTarget(element)) {
       this._changed = true;
     }
   }
@@ -50,7 +52,7 @@ export class DisplayTargetMarks {
       }
     }
     const visit = (element: Element) => {
-      if (carriesDisplayTarget(element)) {
+      if (this.carriesTarget(element)) {
         const mark = reached.get(element)?.join(" ") ?? null;
         if (this._tree.noteDisplayTarget(element, mark)) {
           this._composer.addToBatch(

@@ -95,7 +95,8 @@ export const stressPhrases = (
             const inflectionLevel = inflection[inflectionIndex]!;
             const contour = lineLevel + phraseLevel + inflectionLevel;
             chunk.pitch =
-              contour * CONTOUR_SCALE + getPitchStress(chunks, i, typewriter);
+              (contour * CONTOUR_SCALE + getPitchStress(chunks, i, typewriter)) *
+              (chunk.pitchMultiplier ?? 1);
             if (chunk.voicedSyllable) {
               inflectionIndex = Math.max(0, inflectionIndex - 1);
             }

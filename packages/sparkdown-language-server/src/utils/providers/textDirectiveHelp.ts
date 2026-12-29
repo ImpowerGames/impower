@@ -1,6 +1,8 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
+  BUILT_IN_LAYOUTS,
   classifyTextDirective,
+  layoutKinds,
   readTextDirectiveNode,
   sparkleElementNames,
   structElementNames,
@@ -85,21 +87,6 @@ const FALLBACK_FIELD_DOCS: Readonly<Record<"text" | "text_cue", string>> = {
   ].join("\n\n"),
 };
 
-const BUILTIN_OWNER_KEYS: ReadonlySet<string> = new Set([
-  "layout:loading",
-  "layout:ending",
-  "layout:main",
-  "layout:dialogue",
-  "layout:action",
-  "layout:title",
-  "layout:heading",
-  "layout:transitional",
-  "layout:exchange",
-  "layout:chat",
-  "layout:choices",
-  "layout:textstream",
-  "layout:textbox",
-]);
 
 interface ElementOwner {
   kind: "layout" | "component";
@@ -107,7 +94,7 @@ interface ElementOwner {
 }
 
 const isBuiltinOwner = (owner: ElementOwner): boolean =>
-  BUILTIN_OWNER_KEYS.has(`${owner.kind}:${owner.name}`);
+  owner.kind === "layout" && BUILT_IN_LAYOUTS.has(owner.name);
 
 const addOwner = (
   map: Map<string, ElementOwner[]>,
@@ -139,6 +126,9 @@ const declaredElementLayouts = (
         if (ownerName.startsWith("$")) continue;
         for (const name of sparkleElementNames(tree).named) {
           if (name.startsWith("$")) continue;
+          addOwner(map, name, { kind, name: ownerName });
+        }
+        for (const name of group === "layouts" ? layoutKinds(sparkle, ownerName) : []) {
           addOwner(map, name, { kind, name: ownerName });
         }
       }

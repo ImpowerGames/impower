@@ -1,5 +1,5 @@
 import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
-import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, type GameWideStateName, isAtRuleState, PRESENCE_STATES, type Presence, selectorStateArguments, type SelectorPlace, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, type GameWideStateName, isAtRuleState, NO_LINE_LABEL, PRESENCE_STATES, type Presence, selectorStateArguments, type SelectorPlace, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export const ASSET_TYPES = [
   "image",
@@ -12,7 +12,7 @@ export const ASSET_TYPES = [
 
 export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 
-export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
+export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker", "kind"]);
 
 export const ENGINE_PROPS: ReadonlySet<string> = new Set([
   "clear", "add", "from", "advance", "pause", "replace", "carry", "stack", "swap",
@@ -60,6 +60,8 @@ export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
 export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
 
+export const STREAM_ATTRIBUTE = "data-stream";
+
 export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
 export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
@@ -91,6 +93,7 @@ const RESERVED_ATTRIBUTES = new Set([
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
+  STREAM_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
@@ -125,6 +128,7 @@ export const isKnownSelectorState = (name: string): boolean => KNOWN_SELECTOR_ST
 export {
   GAME_WIDE_STATES,
   isAtRuleState,
+  NO_LINE_LABEL,
   PRESENCE_STATES,
   selectorStateArguments,
   SHOWING_STATE,

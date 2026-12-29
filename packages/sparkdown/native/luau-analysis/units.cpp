@@ -392,6 +392,11 @@ const Unit& Units::checked(const std::string& name) const {
     return found->second;
 }
 
+CurrentNames Units::namesFor(const Unit& unit) const {
+    auto prelude = units.find(unit.prelude);
+    return {prelude == units.end() ? nullptr : prelude->second.exports, programScope};
+}
+
 void Units::prepareProgramScope(Frontend& frontend, const SparkdownTypes& types) {
     if (programScope) return;
     const ScopePtr& globals = frontend.globals.globalScope;

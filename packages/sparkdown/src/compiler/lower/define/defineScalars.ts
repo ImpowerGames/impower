@@ -331,6 +331,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
       if (written.isList) items.push(value);
       else setStructField(obj, key, value);
     }
+    for (const key of written.cleared) setStructField(obj, key, UNREAD_VALUE);
     return written.isList ? items : obj;
   }
   return undefined;

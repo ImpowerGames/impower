@@ -1,6 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { isLuauFile, processLuauEscapes, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
-import { SPARKDOWN_ONLY, storyLevelPath } from "@impower/sparkdown/src/compiler/typecheck";
+import { ERROR_TYPE, SPARKDOWN_ONLY, storyLevelPath } from "@impower/sparkdown/src/compiler/typecheck";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionContext, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
@@ -8,7 +8,7 @@ import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } fr
 import { isMemberOperator, PLAIN_FIELD } from "./getMemberCompletions";
 import { isKindAfterNew } from "./newDefinitions";
 import { isInStoryBraces } from "./storyBraces";
-import { ERROR_TYPE, readableType } from "./typeText";
+import { readableType } from "./typeText";
 import { typeNameItem } from "./typeNamesInScope";
 import { takesTypesAt } from "./unaskedCompletions";
 
@@ -228,12 +228,32 @@ const isUnportedLibrary = (entries: TypedCompletion[]) =>
   entries.length >= FEWEST_LIBRARY_MEMBERS &&
   entries.every(({ kind, type }) => kind === "property" && type !== null && TYPE_WITHOUT_VALUES.test(type));
 
+const kindEntry = (name: string): TypedCompletion => ({
+  name,
+  kind: "type",
+  type: name,
+  truncated: false,
+  typeCorrect: "none",
+  parens: "none",
+  wrongIndexType: false,
+  indexedWithSelf: false,
+  deprecated: false,
+  replaceDotWithColon: false,
+});
+
+const withKinds = ({ context, entries }: CompletionsAt, kinds: readonly string[], site: TypedCompletionSite): TypedCompletion[] => {
+  if (context !== "type" || entries.length === 0 || site.inTypeFunction) return entries;
+  const listed = new Set(entries.map(({ name }) => name));
+  return [...entries, ...kinds.filter((name) => !listed.has(name)).map(kindEntry)].sort((a, b) => (a.name < b.name ? -1 : 1));
+};
+
 const withTypedCompletions = (
   items: CompletionItem[] | null | undefined,
   answer: CompletionsAt,
   site: TypedCompletionSite,
+  kinds: readonly string[],
 ): CompletionItem[] | null | undefined => {
-  const readable = withStringMethods(answer.entries.filter((entry) => !isOutsideTypeFunction(entry, site)));
+  const readable = withStringMethods(withKinds(answer, kinds, site).filter((entry) => !isOutsideTypeFunction(entry, site)));
   const entries = byLabel(readable, site);
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];
@@ -267,9 +287,10 @@ export const completionsWithTypes = async (
   items: CompletionItem[] | null | undefined,
   site: TypedCompletionSite | undefined,
   ask: () => Promise<CompletionsAtResult>,
+  kinds: () => readonly string[] = () => [],
 ): Promise<CompletionItem[] | CompletionList | null | undefined> => {
   if (!site) return items;
   const answer = await ask();
-  if (answer.status === "ok") return withTypedCompletions(items, answer, site);
+  if (answer.status === "ok") return withTypedCompletions(items, answer, site, kinds());
   return answer.status === "outdated" ? { isIncomplete: true, items: items ?? [] } : items;
 };

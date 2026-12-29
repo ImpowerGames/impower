@@ -25,6 +25,7 @@ import {
 } from "./LuauDocumentChecker";
 import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
+import { withoutErrorTypes } from "./errorTypeText";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
@@ -109,7 +110,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
-function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
   if (unit.kind === "definition" || unit.kind === "definitionValue") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
@@ -324,7 +325,7 @@ export class SparkdownAnalysis {
           begin: range.start,
           end: range.end,
           code: kind,
-          message: message.replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
+          message: withoutErrorTypes(message).replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
             const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
             return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
           }),

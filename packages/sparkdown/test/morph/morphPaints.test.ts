@@ -23,7 +23,7 @@ const elements = (svg: string): Element[] => {
   return out;
 };
 
-const fills = (artifact: MorphArtifact, offset: number, name = "eyelash-left"): string[] =>
+const fills = (artifact: MorphArtifact, offset: number, name = "eyelash_left"): string[] =>
   elements(renderMorphAt(artifact, offset))
     .filter((e) => e.attributes["data-name"] === name && e.attributes["data-morph"] && !/display:none/.test(e.attributes["style"] ?? ""))
     .map((e) => {
@@ -48,7 +48,7 @@ const opacities = (artifact: MorphArtifact, offset: number, name: string): strin
       return inline ?? e.attributes["opacity"] ?? "1";
     });
 
-const ENTRY = { targets: ["eyelash-left"], state: "eyes.closed", when: "mask.on", fill: "#c9c9c9", span: "40%" };
+const ENTRY = { targets: ["eyelash_left"], state: "eyes.closed", when: "mask.on", fill: "#c9c9c9", span: "40%" };
 const GREY = "rgba(201,201,201,1)";
 
 type Variant = keyof typeof MASKED_VARIANTS;
@@ -138,7 +138,7 @@ describe("`paints` recolours a pose's drawings where its condition holds", () =>
   });
 
   test("a stroke entry leaves the fill as drawn", () => {
-    const artifact = bake("masked", [{ targets: ["eyelash-left"], state: "eyes.closed", stroke: "#c9c9c9" }]);
+    const artifact = bake("masked", [{ targets: ["eyelash_left"], state: "eyes.closed", stroke: "#c9c9c9" }]);
     expect(fills(artifact, CLOSED)).toEqual(["#111"]);
   });
 
@@ -192,24 +192,24 @@ describe("`paints` recolours a pose's drawings where its condition holds", () =>
   });
 
   test("a target label the pose does not draw is reported on the artwork, where the entry applies", () => {
-    const missing = { ...ENTRY, targets: ["eyelash-left", "eyelash-right"] };
+    const missing = { ...ENTRY, targets: ["eyelash_left", "eyelash_right"] };
     const masked = bake("masked", [missing]);
     expect(masked.status).toBe("live");
     expect(masked.diagnostics).toEqual([
-      expect.objectContaining({ code: "paint-target-missing", severity: "warning", layer: "eyelash-right", uri: "file:///masked.svg", variant: "masked" }),
+      expect.objectContaining({ code: "paint-target-missing", severity: "warning", layer: "eyelash_right", uri: "file:///masked.svg", variant: "masked" }),
     ]);
-    expect(masked.diagnostics[0]!.message).toContain("eyelash-right");
+    expect(masked.diagnostics[0]!.message).toContain("eyelash_right");
     expect(fills(masked, CLOSED)).toEqual([GREY]);
     expect(bake("unmasked", [missing]).diagnostics).toEqual([]);
-    const faded = bake("masked", [{ targets: ["eyelash-right"], state: "eyes.closed", opacity: 0 }]);
+    const faded = bake("masked", [{ targets: ["eyelash_right"], state: "eyes.closed", opacity: 0 }]);
     expect(faded.diagnostics.map((d) => d.message)).toEqual([
-      '`paints` entry 1 paints "eyelash-right" at `eyes.closed`, but that pose draws no "eyelash-right", so nothing of it takes the entry\'s paint.',
+      '`paints` entry 1 paints "eyelash_right" at `eyes.closed`, but that pose draws no "eyelash_right", so nothing of it takes the entry\'s paint.',
     ]);
   });
 });
 
 describe("`paints` recolours a drawing a partner carries to its pose", () => {
-  const SHADOW_ENTRY = { targets: ["eyeball-shadow-left"], state: "eyes.closed", fill: "transparent", span: "40%" };
+  const SHADOW_ENTRY = { targets: ["eyeball_shadow_left"], state: "eyes.closed", fill: "transparent", span: "40%" };
   const carriedBake = (paints: Record<string, unknown>[]) =>
     bakeMorphArtifact({
       source: partnerPortrait(),
@@ -218,7 +218,7 @@ describe("`paints` recolours a drawing a partner carries to its pose", () => {
         blend: "morph",
         method: "bend",
         fallback: "fade",
-        layers: { "eyeball-shadow-left": { partner: "eyelash-left" } },
+        layers: { "eyeball_shadow_left": { partner: "eyelash_left" } },
         keyframes: [
           { offset: 0, eyes: { state: "open" } },
           { offset: 0.5, eyes: { state: "closed" } },
@@ -243,7 +243,7 @@ describe("`paints` recolours a drawing a partner carries to its pose", () => {
     const artifact = carriedBake([SHADOW_ENTRY]);
     expect(artifact.status).toBe("live");
     expect(artifact.diagnostics).toEqual([]);
-    const [shadow] = nodeNamed(artifact, "eyeball-shadow-left", "open");
+    const [shadow] = nodeNamed(artifact, "eyeball_shadow_left", "open");
     const entry = artifact.paints![0]!;
     expect(entry.nodes).toEqual({ [shadow!]: { fill: [204, 204, 204, 1] } });
     expect(entry.tracks).toEqual([
@@ -253,10 +253,10 @@ describe("`paints` recolours a drawing a partner carries to its pose", () => {
   });
 
   test("an entry for the lash lists the lash and leaves the shadow's tracks alone", () => {
-    const artifact = carriedBake([{ targets: ["eyelash-left"], state: "eyes.closed", fill: "#c9c9c9", span: "40%" }]);
+    const artifact = carriedBake([{ targets: ["eyelash_left"], state: "eyes.closed", fill: "#c9c9c9", span: "40%" }]);
     expect(artifact.diagnostics).toEqual([]);
-    const [shadow] = nodeNamed(artifact, "eyeball-shadow-left", "open");
-    const lashes = nodeNamed(artifact, "eyelash-left", "closed");
+    const [shadow] = nodeNamed(artifact, "eyeball_shadow_left", "open");
+    const lashes = nodeNamed(artifact, "eyelash_left", "closed");
     const entry = artifact.paints![0]!;
     expect(Object.keys(entry.nodes)).toEqual(lashes);
     expect(entry.tracks.some((t) => t.draw === shadow)).toBe(false);

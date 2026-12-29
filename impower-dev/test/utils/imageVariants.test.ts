@@ -220,14 +220,14 @@ describe("a portrait folder with layer folders", () => {
     `${MIA}/60 face.neutral default/40 pupils eyes.open look.left.png`,
     `${MIA}/60 face.neutral default/40 lids eyes.closed.png`,
     `${MIA}/60 face.neutral default/30 mouth.png`,
-    `${MIA}/20 hair-top hat.off.png`,
+    `${MIA}/20 hair_top hat.off.png`,
     `${MIA}/10 hat.on.png`,
   ];
 
   it("lists the Files rows in stacking order, top first, naming a nested file by its path from the portrait folder and its folders' conditions", () => {
     expect(fileRows(one(NESTED), {}).map((row) => [row.name, row.role])).toEqual([
       ["10 hat.on.png", "Layer 10 · hat.on"],
-      ["20 hair-top hat.off.png", "Layer 20 · hat.off"],
+      ["20 hair_top hat.off.png", "Layer 20 · hat.off"],
       ["60 face.neutral default/30 mouth.png", "Layer 30 · face.neutral"],
       ["60 face.neutral default/40 pupils eyes.open look.left.png", "Layer 40 · face.neutral · eyes.open · look.left"],
       ["60 face.neutral default/40 pupils eyes.open look.camera default.png", "Layer 40 · face.neutral · eyes.open · look.camera · default"],

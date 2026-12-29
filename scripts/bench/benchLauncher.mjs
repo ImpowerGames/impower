@@ -49,6 +49,14 @@ export function count(text, name, min) {
   return n;
 }
 
+export function optionOffers(text, name) {
+  return text.split(",").map((entry) => {
+    const [, line, offer = "1"] = /^([1-9]\d*)(?::([1-9]\d*))?$/.exec(entry) ?? [];
+    if (!line) throw new Error(`${name} is <line>[:<time offered>],..., the lines of options of main.sd`);
+    return { line: Number(line), offer: Number(offer) };
+  });
+}
+
 export function bundleOptions() {
   return {
     bundle: true,

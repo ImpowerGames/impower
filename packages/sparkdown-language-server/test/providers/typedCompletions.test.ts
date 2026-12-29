@@ -273,7 +273,7 @@ describe("completion with the type checker's answer (I-596)", () => {
 
   test("a type is shown in a function as it is in a define, and integer in neither", async () => {
     const source = (slot: string) => `type Mood = string\n\n${slot}\n`;
-    const inFunctionSlot = await listAt(source("function main()\n  local a: @1\nend"));
+    const inFunctionSlot = await listAt(source("define hero {\n  hp = 1\n}\n\nfunction main()\n  local a: @1\nend"));
     const inDefine = await listAt(source("define hero {\n  hp: @1\n}"));
     expect(inDefine.asked).toBe(false);
     expect(inDefine.labels).toEqual(expect.arrayContaining(["Mood", "number", "nil"]));

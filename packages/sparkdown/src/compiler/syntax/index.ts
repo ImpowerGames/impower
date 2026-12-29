@@ -6,6 +6,7 @@ export * from "./braceBlocks";
 export * from "./braceFormatting";
 export * from "./color";
 export * from "./componentUses";
+export * from "./contentKinds";
 export * from "./contextEntries";
 export * from "./cstTraversal";
 export * from "./declarationPlacement";

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// agent-tooling-timeout-ms: 600000
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { SYSTEM_TEMP_VARIABLE, TEMP_VARIABLES, checkoutRoot } from "../../../skills/drive-web-editor/worktree-temp.mjs";
 import { runTest } from "../../../skills/drive-web-editor/redgreen.mjs";
 import { driverHome } from "../../../skills/drive-web-editor/session-dir.mjs";
+import { CHECKOUT_SCRATCH_NAME, SCRATCH_NAME, browserScratch, githubCacheDir, scratchDir, vscodeDataDir } from "../../../skills/drive-web-editor/scratch-locations.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/drive-web-editor", import.meta.url));
 const systemTemp = process.env[SYSTEM_TEMP_VARIABLE] || os.tmpdir();
@@ -43,6 +45,7 @@ try {
     [".agents/scripts/agent-handoff.mjs", ["recover-lock"]],
     [".agents/scripts/filer-worktree.mjs", ["--no-such-option"]],
     [".agents/skills/drive-vscode-web/driver.mjs", ["no-such-command"]],
+    [".agents/skills/drive-web-editor/driver.mjs", ["no-such-command"]],
   ];
   for (const [file, args] of entryPoints) {
     check(`${file} runs with TEMP, TMP and TMPDIR at its checkout's .tmp and keeps the machine's temp directory named`, () => {
@@ -91,6 +94,83 @@ try {
     const r = runTest(`"${process.execPath.split(path.sep).join("/")}" -e "console.log(require('node:os').tmpdir())"`, root);
     assert.equal(r.exit, 0, r.output);
     assert.ok(r.tail.some((line) => sameDir(line.trim(), path.join(root, ".tmp"))), `the test command saw ${r.tail.join(", ")}`);
+  });
+
+  for (const [file, ...args] of [["test-suite-flakes.test.mjs"], ["test-suite-admission.test.mjs"], ["test-suite.test.mjs", "--progress-first"]]) {
+    check(`${[file, ...args].join(" ")} leaves nothing in its temp directory`, () => {
+      const temp = fs.mkdtempSync(path.join(scratch, "suite-"));
+      const env = { ...baseEnv };
+      for (const name of TEMP_VARIABLES) env[name] = temp;
+      const r = node([path.join(checkoutRoot, ".agents", "test", "scripts", file), ...args], { cwd: checkoutRoot, env, timeout: 300_000 });
+      assert.equal(r.status, 0, `${r.stdout}${r.stderr}`.slice(-4000));
+      assert.deepEqual(fs.readdirSync(temp), []);
+    });
+  }
+
+  check("an imported driver module makes its scratch in the checkout's .tmp and its browser profile in the system temp folder, both under names clean-worktrees expires", () => {
+    const made = ["measure", "diagnostics", "timing", "line-timing", "pacing"].map((name) => browserScratch(name));
+    const reports = ["line-timing-out", "pacing"].map((name) => scratchDir(name));
+    try {
+      for (const dir of [...made.map((m) => m.dir), ...reports]) {
+        assert.ok(sameDir(path.dirname(dir), expected), dir);
+        assert.match(path.basename(dir), SCRATCH_NAME);
+        assert.match(path.basename(dir), CHECKOUT_SCRATCH_NAME);
+      }
+      for (const { profile } of made) {
+        assert.ok(sameDir(path.dirname(profile), systemTemp), profile);
+        assert.match(path.basename(profile), SCRATCH_NAME);
+      }
+      for (const m of made) m.remove();
+      for (const m of made) assert.ok(!fs.existsSync(m.dir) && !fs.existsSync(m.profile), "remove() left a folder");
+    } finally {
+      for (const dir of [...made.flatMap((m) => [m.dir, m.profile]), ...reports]) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const runner = path.join(scratch, "killed-command.mjs");
+  fs.writeFileSync(runner, [
+    `const module = await import(${JSON.stringify(pathToFileURL(here).href)} + "/" + process.argv[2]);`,
+    "const machine = { acquire: async () => ({ release() {} }), startLoad: () => () => 5, pause: async () => {} };",
+    "await module[process.argv[3]](process.argv.slice(4), { machine, log() {}, die(text) { throw new Error(text); }, withEditor: () => process.kill(process.pid, 'SIGKILL') });",
+    "",
+  ].join("\n"));
+  const killable = [
+    ["measure.mjs", "measure", "--fixture"],
+    ["diagnostics.mjs", "diagnostics", "--fixture"],
+    ["timing.mjs", "timing", "input"],
+    ["line-timing.mjs", "lineTiming"],
+    ["pacing.mjs", "pacing"],
+  ];
+  for (const args of killable) {
+    check(`a killed ${args[0]} run leaves its folders only in the checkout's .tmp or under a name clean-worktrees expires`, () => {
+      const temp = fs.mkdtempSync(path.join(scratch, "killed-"));
+      const before = new Set(fs.readdirSync(expected));
+      const env = { ...baseEnv, [SYSTEM_TEMP_VARIABLE]: temp };
+      for (const name of TEMP_VARIABLES) env[name] = temp;
+      const r = node([runner, ...args], { cwd: checkoutRoot, env });
+      const inside = fs.readdirSync(expected).filter((name) => !before.has(name) && CHECKOUT_SCRATCH_NAME.test(name));
+      try {
+        assert.notEqual(r.status, 0, "the command was not killed");
+        assert.doesNotMatch(r.stderr, /Error/, r.stderr);
+        assert.ok(inside.some((name) => name.startsWith(`impower-${args[0].replace(".mjs", "")}-`)), `nothing new in ${expected}: ${inside.join(", ")}`);
+        const outside = fs.readdirSync(temp).filter((name) => name !== "node-compile-cache");
+        assert.equal(outside.length, 1, outside.join(", "));
+        assert.match(outside[0], /^impower-profile-/);
+        assert.match(outside[0], SCRATCH_NAME);
+      } finally {
+        for (const name of inside) if (/^impower-(measure|diagnostics|timing|line-timing|line-timing-out|pacing)-/.test(name)) fs.rmSync(path.join(expected, name), { recursive: true, force: true });
+      }
+    });
+  }
+
+  check("no driver or coordinator module takes a scratch folder from os.tmpdir()", () => {
+    const skills = path.join(checkoutRoot, ".agents", "skills");
+    const files = ["drive-web-editor", "drive-vscode-web"].flatMap((skill) => fs.readdirSync(path.join(skills, skill)).filter((f) => f.endsWith(".mjs") && f !== "worktree-temp.mjs").map((f) => path.join(skills, skill, f)));
+    for (const file of [...files, path.join(skills, "orchestrate-issues", "issue-run.mjs")]) assert.ok(!/\btmpdir\(/.test(fs.readFileSync(file, "utf8")), file);
+  });
+
+  check("the VS Code data folder and the GitHub cache stay in the system temp folder clean-worktrees reads, wherever TEMP points", () => {
+    for (const dir of [vscodeDataDir(), githubCacheDir()]) assert.ok(sameDir(path.dirname(dir), systemTemp), dir);
   });
 
   check("the driver home stays outside every checkout", () => {

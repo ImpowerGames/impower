@@ -676,6 +676,42 @@ variables:
 
   LUAU_CLOSER: '{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}}'
 
+  DECIMAL_NUMBER: '[-]?(\d*[.])?\d+'
+
+  CONFIG_VALUE_NUMBER_DIGITS:
+    - \d+([.]\d*)?
+    - '[.]\d+'
+
+  CONFIG_VALUE_NUMBER_EXPONENT: '[eE][-+]?\d+'
+
+  DOUBLE_QUOTED_CHAR:
+    - \\.
+    - '[^"\r\n]'
+
+  SINGLE_QUOTED_CHAR:
+    - \\.
+    - '[^''\r\n]'
+
+  UNQUOTED_STYLE_VALUE_ESCAPED:
+    - '[0-9a-fA-F]{1,6}{{WS}}?'
+    - .
+
+  UNQUOTED_STYLE_VALUE_PART:
+    - '[\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}'
+    - '[^\\\s"''`<>=:(){}\[\],]'
+
+  RICH_TEXT_TAG_NAMES:
+    words: [
+      font-weight, line-height, uppercase, lowercase, smallcaps, allcaps, voffset, noparse, cspace, indent, color, align,
+      alpha, nobr, mark, size, sub, sup, br, b, i, u, s
+    ]
+
+  RICH_TEXT_TAG_VALUE:
+    - '"[^"\r\n]*"'
+    - '[^>\r\n]*'
+
+  RICH_TEXT_TAG_ASSIGNMENT: '{{#RichTextTagAssign}}(?<#RichTextTagValue>{{RICH_TEXT_TAG_VALUE}})'
+
 repository:
   Newline:
     tag: content
@@ -834,3 +870,118 @@ repository:
     tag: content
     name: markup.raw.punctuation.sd
     match: .
+
+  PlainText:
+    patterns: [Newline, Space, Word, Punctuation]
+
+  IllegalChar:
+    tag: invalid
+    name: invalid.illegal.illegal-char.sd
+    match: .
+
+  EqualOperator:
+    tag: updateOperator
+    name: keyword.operator.assignment.sd
+    match: '[=]'
+
+  EscapeMark:
+    tag: definition(escape)
+    name: constant.character.escape.sd
+    match: '[\\]'
+
+  UnitValue:
+    match: '{{#UnitAmount}}{{#UnitName}}'
+
+  UnitAmount:
+    tag: number
+    name: constant.numeric.amount.sd
+    match: '{{DECIMAL_NUMBER}}'
+
+  UnitName:
+    tag: number
+    name: constant.numeric.unit.sd
+    match:
+      - '[%]'
+      - '[a-zA-Z]+'
+
+  CalcOperator:
+    tag: keyword
+    name: keyword.other.calc.operator.sd
+    match: '[-+*/]'
+
+  StringContent:
+    match: (?<#StringEscape|#LuauFunctionCallShorthand|#LuauInterpolatedStringExpression|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}+)
+
+  PlainStringContent:
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}*)
+
+  PlainStringContentSingleQuoted:
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{SINGLE_QUOTED_CHAR}}*)
+
+  StringEscape:
+    match: '{{#EscapeMark}}(?<#EscapedStringCharacter>.)'
+
+  EscapedStringCharacter:
+    tag: content
+    name: markup.raw.whitespace.sd
+
+  StringCharacter:
+    tag: content
+    name: markup.raw.whitespace.sd
+    match: .
+
+  UnquotedString:
+    tag: string
+    name: string.unquoted.sd
+    match: .+
+
+  UnquotedStyleAttributeValue:
+    tag: string
+    name: string.unquoted.attribute.value.sd
+    match: '{{UNQUOTED_STYLE_VALUE_PART}}+'
+
+  SparkleRichTextTag:
+    match: '{{#RichTextTagOpen}}{{#RichTextTagName}}{{RICH_TEXT_TAG_ASSIGNMENT}}?{{#RichTextTagClose}}'
+
+  RichTextTagOpen:
+    tag: keyword
+    name: punctuation.definition.tag.begin.sd
+    match: '[<][/]?'
+
+  RichTextTagName:
+    tag: keyword
+    name: keyword.other.richtext.tag.sd
+    match: '{{RICH_TEXT_TAG_NAMES}}'
+
+  RichTextTagAssign:
+    tag: updateOperator
+    name: keyword.operator.assignment.sd
+    match: '[=]'
+
+  RichTextTagValue:
+    tag: string
+    name: string.other.richtext.value.sd
+    patterns: [Color]
+
+  RichTextTagClose:
+    tag: keyword
+    name: punctuation.definition.tag.end.sd
+    match: '[>]'
+
+  SparkleRichTextTagUnknown:
+    match: '{{#UnknownRichTextTagOpen}}{{#UnknownRichTextTagName}}{{RICH_TEXT_TAG_ASSIGNMENT}}?{{#UnknownRichTextTagClose}}'
+
+  UnknownRichTextTagOpen:
+    tag: invalid
+    name: punctuation.definition.tag.begin.sd
+    match: '[<][/]?'
+
+  UnknownRichTextTagName:
+    tag: invalid
+    name: invalid.illegal.richtext.tag.sd
+    match: '[a-zA-Z][a-zA-Z0-9-]*'
+
+  UnknownRichTextTagClose:
+    tag: invalid
+    name: punctuation.definition.tag.end.sd
+    match: '[>]'

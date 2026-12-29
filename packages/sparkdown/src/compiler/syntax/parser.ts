@@ -6,14 +6,12 @@ import SPARKDOWN_LUAU_CONFIG from "../../../language/sparkdown-luau.language-con
 import SPARKDOWN_CONFIG from "../../../language/sparkdown.language-config.json";
 import SPARKDOWN_LUAU_SNIPPETS from "../../../language/sparkdown-luau.language-snippets.json";
 import SPARKDOWN_SNIPPETS from "../../../language/sparkdown.language-snippets.json";
+import { hasLuauExtension } from "../../program/luauExtensions";
 import { RUN_QUERY } from "../../program/runDocument";
 
-export const LUAU_EXTENSION = ".luau";
+export * from "../../program/luauExtensions";
 
 export const RUN_WRAPPER_SUFFIX = "\nend\n";
-
-export const hasLuauExtension = (uri: string): boolean =>
-  uri.endsWith(LUAU_EXTENSION);
 
 export function projectRootUri(entryUri: string): string | undefined {
   const at = entryUri.lastIndexOf("/");
@@ -60,7 +58,7 @@ export function runWrapperName(uri: string): string | undefined {
 
 export function isLuauFile(uri: string): boolean {
   const path = uri.split(/[?#]/, 1)[0]!;
-  return path.endsWith(LUAU_EXTENSION) && !uri.includes(RUN_QUERY);
+  return hasLuauExtension(path) && !uri.includes(RUN_QUERY);
 }
 
 export function isLuauDocument(uri: string): boolean {

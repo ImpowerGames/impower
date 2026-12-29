@@ -25,6 +25,39 @@ const AstStatLocalFunction* flowOf(const SourceModule& source) {
     return nullptr;
 }
 
+class CurrentScopes {
+public:
+    CurrentScopes(const Unit& unit, const CurrentNames& names) {
+        if (!names.exports || !names.program || !unit.environment || names.exports == unit.environment) return;
+        own = unit.module->getModuleScope();
+        nearest = unit.kinds ? unit.kinds : own;
+        values = names.exports->valuesIn(names.program);
+        types = own->privateTypeBindings;
+        for (const auto& [name, alias] : unit.environment->types)
+            if (!isDeclared(name)) types.erase(name);
+        for (const auto& [name, alias] : names.exports->types)
+            if (!isDeclared(name)) types.insert_or_assign(name, alias);
+        swap();
+    }
+    ~CurrentScopes() {
+        if (own) swap();
+    }
+    CurrentScopes(const CurrentScopes&) = delete;
+    CurrentScopes& operator=(const CurrentScopes&) = delete;
+
+private:
+    ScopePtr own;
+    ScopePtr nearest;
+    ScopePtr values;
+    std::unordered_map<Name, TypeFun> types;
+
+    bool isDeclared(const Name& name) const { return own->typeAliasLocations.count(name) != 0; }
+    void swap() {
+        std::swap(nearest->parent, values);
+        std::swap(own->privateTypeBindings, types);
+    }
+};
+
 class HiddenNames {
 public:
     HiddenNames(const Unit& unit, const Scope* globals)
@@ -212,8 +245,9 @@ void dropReadingNames(AutocompleteEntryMap& entries, TypeArena& arena) {
 
 }
 
-AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena& arena, const Cursor& cursor) {
+AutocompleteResult completionsAt(const Unit& unit, const CurrentNames& names, Frontend& frontend, TypeArena& arena, const Cursor& cursor) {
     Scope* globals = frontend.globals.globalScope.get();
+    CurrentScopes current(unit, names);
     HiddenNames hidden(unit, globals);
     auto story = storyAncestryAt(unit, cursor.position);
     auto ancestry = story ? std::move(story->nodes) : ancestryAt(*unit.source, cursor);

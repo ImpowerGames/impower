@@ -64,13 +64,18 @@ export const writtenWords = (
   return words;
 };
 
-export type TemplateCallers = (node: ElementNode) => readonly (TemplateCaller | undefined)[];
+export interface TemplatePlace {
+  caller: TemplateCaller | undefined;
+  around: string;
+}
+
+export type TemplateCallers = (node: ElementNode) => readonly TemplatePlace[];
 
 export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers => {
-  let callers: Map<ElementNode, (TemplateCaller | undefined)[]> | undefined;
+  let callers: Map<ElementNode, TemplatePlace[]> | undefined;
   return (node) => {
     if (!callers) {
-      const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
+      const found = new Map<ElementNode, TemplatePlace[]>();
       for (const layout of Object.keys(sparkle?.layouts ?? {})) {
         walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
           if (template?.choice === seen) {
@@ -79,7 +84,7 @@ export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers =
               list = [];
               found.set(seen, list);
             }
-            list.push(template.slots);
+            list.push({ caller: template.slots, around: template.around });
           }
         });
       }
@@ -151,9 +156,9 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
         const calls = project.callersOf(node);
-        return calls.length === 0 || calls.some((caller) => takesLine(templateKinds(node, components, caller)));
+        return calls.length === 0 || calls.some(({ caller, around }) => takesLine(templateKinds(node, components, caller, around)));
       };
-      const takes = takesLine(taken.kinds) || (taken.readsCallerSlot && takesThroughCallers());
+      const takes = takesLine(taken.kinds) || (taken.readsCaller && takesThroughCallers());
       if (!takes) {
         warnings.push({ at: node, report: report(diagnostics["template-kind"]) });
       }

@@ -2,7 +2,7 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { Element } from "../classes/helpers/Element";
 import type { WordStarts } from "../classes/messages/StartWordsMessage";
-import type { OwnedMotion } from "../types/OwnedMotion";
+import type { OwnedMotion, PageTurn } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import type { LineStart } from "../utils/togetherMotions";
 
@@ -23,6 +23,7 @@ export interface BeatWait {
   number: number;
   waitsForMotion?: boolean;
   turns?: boolean;
+  pages?: PageTurn[];
   entersInTurn?: boolean;
   entersAfterLeave?: boolean;
   started?: boolean;
@@ -54,6 +55,7 @@ export interface Composition {
   number: number;
   beat?: BeatWait;
   adopted?: BeatWait;
+  turning?: boolean;
   messages: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];

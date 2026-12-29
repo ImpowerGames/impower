@@ -1,7 +1,7 @@
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
-import { getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
+import { closingTagCompletion, getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
 import { nameText } from "@impower/sparkdown/src/compiler/syntax";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
@@ -22,7 +22,7 @@ import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/synta
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { isLuauFile, nodeNameSet, propertyValueCandidates } from "@impower/sparkdown/src/compiler/syntax";
-import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
+import { luauFileName, unshadowedLuauFiles } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   quotedRunPath,
@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -112,6 +112,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { contentElementCompletion, getKindValueCompletions, kindCompletions, takesKindAt } from "./contentHelp";
 import { getSparkleEventCompletions, sparkleAttributeTypingAt, sparkleHandlerTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
@@ -126,6 +127,7 @@ import {
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { componentSlotCompletion, fillCompletion, holdsFill } from "./componentSlotHelp";
 import {
   getSlotListCompletions,
   holdsLayouts,
@@ -175,7 +177,8 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
-import { DATA_ATTRIBUTE_PROPS, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
+import { selectorCombinatorCompletions, typedCombinator } from "./selectorCombinatorHelp";
+import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
 const IMAGE_CONTROL_KEYWORDS =
@@ -372,7 +375,7 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+|(?<=(?:^|[\r\n])\s*)(?:>{1,2}|[+]))$/u;
 
 const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
 
@@ -1235,9 +1238,15 @@ const addSelectorAttributeCompletions = (
 ) => {
   const [, opener, name = "", operator] = typed;
   if (operator) {
-    const kind = labelKindOfProp(opener === "#" ? name : propOfAttribute(name));
+    const prop = opener === "#" ? name : propOfAttribute(name);
+    const kind = labelKindOfProp(prop);
     if (kind) {
       addLineLabelCompletions(completions, kind, scripts, program);
+    }
+    if (prop === KIND_PROP) {
+      for (const item of kindCompletions(program, scripts)) {
+        completions.set(item.label, item);
+      }
     }
     return;
   }
@@ -1348,7 +1357,7 @@ const addRunCompletions = (
     return;
   }
   const counts = new Map<string, number>();
-  for (const uri of luauFiles) {
+  for (const uri of unshadowedLuauFiles(luauFiles)) {
     const name = luauFileName(uri, asWritten);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
@@ -1410,13 +1419,21 @@ const addSparkleBodyCompletions = (
   editedName: string,
   namesBesideCursor: readonly string[],
   owner: string | undefined,
+  offersFill: boolean,
 ) => {
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
+  } else if (type === "component") {
+    completions.set("slot", componentSlotCompletion());
   }
+  if (offersFill) {
+    completions.set("fill", fillCompletion());
+  }
+  const content = contentElementCompletion();
+  completions.set(content.label, content);
   for (const item of templatedElementCompletions()) {
     completions.set(item.label, item);
   }
@@ -2299,11 +2316,16 @@ const completionsAt = (
 
   const tagBeingTyped = storyTagBeingTyped(document, tree, position);
   if (tagBeingTyped) {
-    for (const item of getStoryTagCompletions(tagBeingTyped)) {
-      completions.set(item.label, item);
-    }
-    if (!tagBeingTyped.closing) {
-      addStructReferenceCompletions(completions, program, ["texteffect"], isBuiltInTagName);
+    const opening = new Map(getStoryTagCompletions(tagBeingTyped).map((item) => [item.label, item]));
+    addStructReferenceCompletions(opening, program, ["texteffect"], isBuiltInTagName);
+    for (const item of opening.values()) {
+      if (!tagBeingTyped.closing || item.label.startsWith("/")) {
+        completions.set(item.label, item);
+      }
+      const closing = closingTagCompletion(item, tagBeingTyped);
+      if (closing) {
+        completions.set(closing.label, closing);
+      }
     }
     for (const item of completions.values()) {
       item.textEdit ??= { range: tagBeingTyped.range, newText: item.label };
@@ -2328,6 +2350,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }
@@ -2598,6 +2625,20 @@ const completionsAt = (
     }
     return buildCompletions();
   }
+  const kindValues = getKindValueCompletions(
+    () => takesKindAt(leftStack, read, program),
+    () => kindCompletions(program, scripts, cursor),
+    propLineBefore,
+    propLineAfter,
+    documentCursorOffset,
+    (from, to) => document.range(from, to),
+  );
+  if (kindValues.length > 0) {
+    for (const value of kindValues) {
+      completions.set(value.label, value);
+    }
+    return buildCompletions();
+  }
   const fromValues = getFromValueCompletions(
     propPlace,
     () => layoutWords(program?.sparkle, leftStack, read, innermostElement(leftStack)),
@@ -2617,7 +2658,7 @@ const completionsAt = (
     const attributes =
       attributeTyping.sigil === "@"
         ? getSparkleEventCompletions(attributeTyping, attributeRange)
-        : getLayoutPropCompletions(attributeTyping, attributeRange, propPlace);
+        : getLayoutPropCompletions(attributeTyping, attributeRange, propPlace, takesKindAt(leftStack, read, program));
     for (const attribute of attributes) {
       completions.set(attribute.label, attribute);
     }
@@ -2850,7 +2891,7 @@ const completionsAt = (
   const typedDefine = leftStack.find((n) => n.name === "LuauDefine");
   const types =
     typedDefine && !isInDefineMethod(leftStack)
-      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset)
+      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset, program?.typeNames)
       : undefined;
   if (types) {
     for (const item of types) completions.set(item.label, item);
@@ -3471,6 +3512,19 @@ const completionsAt = (
       }
       return buildCompletions();
     }
+    const combinator = typedCombinator(keyBefore);
+    if (keying && bodyCursor && braceDefine.type === "style" && combinator && fieldStart?.form !== "table") {
+      const after = lineText.slice(position.character).trimEnd();
+      const combinatorRest = /^>*/.exec(after)![0].length;
+      const range = document.range(
+        documentCursorOffset - combinator.length,
+        documentCursorOffset + combinatorRest,
+      );
+      for (const item of selectorCombinatorCompletions(after.slice(combinatorRest), !!parenKey, range)) {
+        completions.set(item.label, item);
+      }
+      return buildCompletions();
+    }
     const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(keyBefore);
     if (
       bodyCursor &&
@@ -3511,6 +3565,7 @@ const completionsAt = (
         braceDefine.name,
         edited ? elementNamesBesideCursor(edited.node, documentCursorOffset, read) : [],
         templatedOwnerOf(braceBlock, read),
+        holdsFill(tree, documentCursorOffset, braceBlock, program, read),
       );
       return buildCompletions();
     }
@@ -3593,7 +3648,8 @@ const completionsAt = (
         config,
         braceDefine,
         blockPath,
-        lineText.slice(position.character),
+        lineText,
+        position,
         fieldStart?.form !== "table",
       );
       if (settingCursor) {

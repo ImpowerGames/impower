@@ -2,7 +2,7 @@
 
 All commands run from the worktree root unless stated otherwise.
 
-`up` options: `--sd <file.sd>` (serve a one-file project holding the script as `main.sd`) or `--project <folder>` (serve an existing folder, which is what a hover on an image needs, since the image files must be in the workspace; the folder is served as it is, and must not sit under the data directory's `builds`); `--data <dir>` (where the VS Code builds, the served projects and the server logs live; the default is `impower-vscode-test-web` under the system temp directory, shared by every worktree so a build downloads once, and never inside a checkout); `--quality stable|insiders` (each quality has its own directory under `builds`; any other value is refused); `--fresh` (download the newest build of that quality instead of serving the one already unpacked; refused while another worktree's server serves from that quality's directory, since the download deletes it first).
+`up` options: `--sd <file.sd>` (serve a one-file project holding the script as `main.sd`) or `--project <folder>` (serve an existing folder, which is what a hover on an image needs, since the image files must be in the workspace; the folder is served as it is, and must not sit under the data directory's `builds`); `--data <dir>` (where the VS Code builds, the served projects and the server logs live; the default is `impower-vscode-test-web` under the system temp directory, shared by every worktree so a build downloads once, and never inside a checkout; clean-worktrees removes projects and logs there after 24 hours and a build after 30 days, unless a server uses them); `--quality stable|insiders` (each quality has its own directory under `builds`; any other value is refused); `--fresh` (download the newest build of that quality instead of serving the one already unpacked; refused while another worktree's server serves from that quality's directory, since the download deletes it first).
 
 ## 2. Serve it
 
@@ -43,5 +43,7 @@ Stop the server when done:
 ```bash
 node .agents/skills/drive-vscode-web/driver.mjs down
 ```
+
+A server left running stops itself once, for 30 minutes, no session that used it has been running and no page has been open in a browser. The state file's `owners` lists the sessions, as the web driver's [server setup](../../drive-web-editor/references/server.md) describes; `up`, `verify` and `diagnostics` add theirs. Each workbench page holds a connection to the server (`/.driver-open-page`), so a tab a person left open keeps it running, and a server a person started keeps running until `down`. The server's log ends with a `self-stop:` line, and the next `up` starts it again.
 
 ---

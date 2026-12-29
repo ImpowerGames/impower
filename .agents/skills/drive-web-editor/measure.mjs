@@ -1,10 +1,10 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueEditProblem, dialogueSpot } from "../../../scripts/bench/dialogue-edit.mjs";
 import { STRUCTURAL_TEXT } from "../../../scripts/bench/preview-fixture.mjs";
 import { WAIT_SECONDS, loadBefore, loadReport, loadedWarning, machine as thisMachine, reserveMachine } from "../../../scripts/bench/quiet-machine.mjs";
+import { browserScratch } from "./scratch-locations.mjs";
 
 export { STRUCTURAL_TEXT };
 
@@ -894,7 +894,7 @@ async function measureAlone(options, deps, machine) {
 
 async function measureRun(options, deps, machine) {
   const before = await loadBefore(machine);
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-measure-"));
+  const scratch = browserScratch("measure");
   const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.dialogue ? "dialogue" : options.click ? "click" : options.walk ? "walk" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
   let pageConsole = [];
   let stopLoad;
@@ -902,7 +902,7 @@ async function measureRun(options, deps, machine) {
     let project = options.project;
     if (options.fixture) {
       const { writePreviewFixture } = await import("../../../scripts/bench/preview-fixture.mjs");
-      project = path.join(scratch, "fixture");
+      project = path.join(scratch.dir, "fixture");
       Object.assign(options, fixtureTarget(options, writePreviewFixture(project)));
       report.line = options.line;
       report.word = options.word;
@@ -1311,7 +1311,7 @@ async function measureRun(options, deps, machine) {
           }
         }
       }),
-      { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
+      { headless: !options.headed, launch: privateLaunch(deps, scratch.profile) },
     );
   } catch (error) {
     report.error = String(error?.message ?? error);
@@ -1319,9 +1319,9 @@ async function measureRun(options, deps, machine) {
     report.load = loadReport(before, stopLoad?.() ?? null);
     report.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
     try {
-      fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+      scratch.remove();
     } catch (error) {
-      report.cleanupError = `${scratch} was left behind: ${String(error?.message ?? error)}`;
+      report.cleanupError = String(error?.message ?? error);
     }
   }
 
