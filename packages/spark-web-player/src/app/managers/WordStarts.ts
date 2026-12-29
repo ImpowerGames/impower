@@ -12,6 +12,7 @@ import { STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src
 import type { MorphLayer } from "../morph/MorphPlayback";
 import { animationsOf, endAfter } from "../utils/remainingMs";
 import { movesLetters } from "../utils/letterMotion";
+import { nextFire } from "./PreparedStart";
 
 const FRAME_MS = 1000 / 60;
 
@@ -29,13 +30,12 @@ export interface WordStartsHost {
   waits(animation: globalThis.Animation): boolean;
   restartsAt(animation: globalThis.Animation): number | undefined;
   firesAt(): number | undefined;
+  bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
 }
-
-export const nextFire = (now: number, precise: number): number => now + FRAME_MS * Math.ceil((precise - now) / FRAME_MS + 1);
 
 type AskRequest = RequestMessage<string, StartWordsParams>;
 
@@ -90,7 +90,7 @@ export class WordStarts {
     return this._foreseen.has(batch);
   }
 
-  start(batch: { time?: number }, fired: boolean): void {
+  start(batch: { time?: number }, fired: boolean): number | undefined {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
@@ -99,24 +99,25 @@ export class WordStarts {
         this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
       }
     }
-    this.answerAsked(fired);
+    return this.answerAsked(fired);
   }
 
-  resume(): void {
-    this.answerAsked(false);
+  resume(): number | undefined {
+    return this.answerAsked(false, this._host.firesAt());
   }
 
-  protected answerAsked(fired: boolean): void {
+  protected answerAsked(fired: boolean, firesAt?: number): number | undefined {
     if (this._asked.length === 0 || this._host.paused()) {
-      return;
+      return undefined;
     }
     const now = this._host.now();
     const precise = this._host.preciseNow(now);
-    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (this._host.firesAt() ?? nextFire(now, precise));
+    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
       answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
     }
+    return fires;
   }
 
   protected standsStill({ until }: WaitingText): boolean {
@@ -173,8 +174,8 @@ export class WordStarts {
         ...this._host
           .layersIn(end)
           .filter(({ span }) => waits === "motion" || (span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null && span.closest(`[${LEAVING_ATTRIBUTE}]`) === null))
-          .map((layer) => layer.changeLeft())
-          .map((left) => (left > 0 ? fires + left : 0)),
+          .map((layer) => ({ from: layer.holdsChange() ? fires : Math.max(now, this._host.bendsFrom() ?? now), left: layer.changeLeft() }))
+          .map(({ from, left }) => (left > 0 ? from + left : 0)),
       ]),
     );
   }

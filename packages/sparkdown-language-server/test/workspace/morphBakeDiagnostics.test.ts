@@ -21,11 +21,11 @@ const CLOSED = "M0,50 C30,44 70,44 100,50 C70,50 30,50 0,50Z";
 const EYEBALL = "M-5,50 C-5,20 105,20 105,50 C105,80 -5,80 -5,50Z";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="eyelash-left" d="${UPPER}" fill="#111" stroke="url(#gone)"/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111" stroke="url(#gone)"/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
 </g>
-<g data-name="eyes.closed"><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/></g>
+<g data-name="eyes.closed"><path data-name="eyelash_left" d="${CLOSED}" fill="#111"/></g>
 </svg>`;
 
 const SCRIPT = `define morph.blink {
@@ -50,10 +50,10 @@ const SCRIPT = `define morph.blink {
   clips {
     {
       between {
-        "eyelash-left"
+        "eyelash_left"
       }
       targets {
-        "eyeball-white-left"
+        "eyeball_white_left"
       }
     }
   }
@@ -151,7 +151,7 @@ describe("morph bake diagnostics", () => {
     const { workspace, publishes } = setup();
     const painted = SCRIPT.replace(
       "  clips {",
-      '  paints {\n    { targets { "eyelash-left", "eyelash-right" }, state = "eyes.closed", fill = "#c9c9c9", span = "40%" }\n  }\n  clips {',
+      '  paints {\n    { targets { "eyelash_left", "eyelash_right" }, state = "eyes.closed", fill = "#c9c9c9", span = "40%" }\n  }\n  clips {',
     );
     const program = compileServed(`${painted}\n[[bunny:eyes.open]]\n`);
     expect(program.diagnostics?.[main]?.filter((d: any) => isMorphReport(d) && d.severity === 1) ?? []).toEqual([]);
@@ -161,8 +161,8 @@ describe("morph bake diagnostics", () => {
     const missing = diagnostics.filter((d: any) => d.code === "morph-paint-target-missing");
     expect(missing).toEqual([expect.objectContaining({ severity: 2 })]);
     expect(missing[0].message).toContain("Morph `blink` on `bunny`, `bunny:eyes.open`");
-    expect(missing[0].message).toContain('"eyelash-right"');
-    expect(missing[0].message).not.toContain('"eyelash-left"');
+    expect(missing[0].message).toContain('"eyelash_right"');
+    expect(missing[0].message).not.toContain('"eyelash_left"');
   });
 
   it("a recompile with the same keys republishes the bake's diagnostics at once", async () => {

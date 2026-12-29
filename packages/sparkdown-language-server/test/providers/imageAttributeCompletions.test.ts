@@ -4,7 +4,7 @@ import { complete as completeAt } from "./completionHarness";
 const vocabulary = { layers: [], folders: {}, diagnostics: [], groups: {
   face: { options: ["happy", "sad"], switch: false },
   hat: { options: ["on", "off"], switch: true },
-  look: { options: ["far-left"], switch: false },
+  look: { options: ["far_left"], switch: false },
 } };
 const program = { context: {
   image: {
@@ -31,7 +31,7 @@ const accept = (source: string, label: string, trigger?: string) => {
 
 describe("image attribute completion", () => {
   it("offers the image's groups, switches and bare options after a colon, none dotted", () => {
-    expect(complete("[[mia:|]]")).toEqual(["face", "far-left", "happy", "hat", "look", "sad"]);
+    expect(complete("[[mia:|]]")).toEqual(["face", "far_left", "happy", "hat", "look", "sad"]);
   });
   it("offers no options after a tilde", () => {
     expect(complete("[[mia~|]]", program, "~")).toEqual([]);
@@ -59,8 +59,8 @@ describe("image attribute completion", () => {
     expect(complete("[[mia:nope.|]]", program, ".")).toEqual([]);
   });
   it("inherits the named look vocabulary and excludes groups and options already written", () => {
-    expect(complete("[[party:hat:|]]")).toEqual(["face", "far-left", "happy", "look", "sad"]);
-    expect(complete("[[mia:face.happy:|]]")).toEqual(["far-left", "hat", "look"]);
+    expect(complete("[[party:hat:|]]")).toEqual(["face", "far_left", "happy", "look", "sad"]);
+    expect(complete("[[mia:face.happy:|]]")).toEqual(["far_left", "hat", "look"]);
     expect(complete("[[mia:happy:face.|]]", program, ".")).toEqual(["sad"]);
   });
   it("omits ambiguous bare options but retains their groups and face/eyebrows shorthand", () => {
@@ -91,7 +91,7 @@ describe("image attribute completion", () => {
   it.each(['"', "'"])("completes a named look attribute inside %s quotes without replacing the quotes", (quote) => {
     const source = `define filteredimage.party {\n  image = image.mia\n  attributes = { ${quote}hat${quote}, ${quote}sa|d${quote} }\n}\n`;
     const labels = complete(source);
-    expect(labels).toEqual(["face", "far-left", "happy", "look", "sad"]);
+    expect(labels).toEqual(["face", "far_left", "happy", "look", "sad"]);
     const { text, item } = accept(source, "sad");
     expect(text.split("\n")[2]).toBe(`  attributes = { ${quote}hat${quote}, ${quote}sad${quote} }`);
     expect(item.data.filtered).toEqual({ image: "mia", attributes: ["hat", "sad"] });

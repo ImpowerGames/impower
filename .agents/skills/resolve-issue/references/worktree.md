@@ -75,6 +75,6 @@ If postinstall or the standalone installer refuses a copied canonical skills dir
 
 | Symptom | Action |
 | --- | --- |
-| `git worktree remove` reports `Directory not empty` | Use clean-worktrees `--remove <path>` (unmerged too; keeps the branch), which refuses external targets. Never bypass refusal with recursive deletion. |
+| `git worktree remove` reports `Directory not empty` | Use clean-worktrees `--remove <path>` (unmerged too; keeps an unmerged branch), which refuses external targets. Never bypass refusal with recursive deletion. |
 
 ---

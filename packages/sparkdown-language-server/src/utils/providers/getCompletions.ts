@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -2349,6 +2349,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }

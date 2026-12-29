@@ -7,6 +7,8 @@ use core::fmt;
 
 use spark_program::Address;
 
+use crate::heap::SetError;
+
 /// Why [`Vm::new`](crate::Vm::new) makes no VM of a program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkError {
@@ -83,7 +85,7 @@ pub struct DeclarationDiagnostic {
 
 /// Why the VM stops a story whose program does not fit it.
 ///
-/// A program its reader accepted names only strings it holds, and linking resolves every function it calls and refuses every instruction the VM does not run. What no reader checks is what an instruction finds on the stack when it runs.
+/// A program its reader accepted names only strings it holds, and linking resolves every function it calls and refuses every instruction the VM does not run. What no reader checks is what an instruction finds on the stack when it runs. A fault that a table raised is worded as Luau words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fault {
     /// An instruction takes more values off the stack than the stack holds.
@@ -95,6 +97,8 @@ pub(crate) enum Fault {
     },
     /// An instruction is one that linking refuses, or names a string or a function that linking did not resolve.
     Unlinked,
+    /// An instruction builds a table with a key that no table holds, or one too large to hold.
+    Table(SetError),
 }
 
 impl fmt::Display for Fault {
@@ -107,6 +111,7 @@ impl fmt::Display for Fault {
             Self::Unlinked => f.write_str(
                 "The instruction is one that the VM did not link, or names a string or a library function that it did not.",
             ),
+            Self::Table(error) => error.fmt(f),
         }
     }
 }

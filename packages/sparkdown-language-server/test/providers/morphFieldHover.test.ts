@@ -30,7 +30,7 @@ const MORPH = `define morph.blink {
   method = "bend"
   layers {
     fill { fallback = "cut" }
-    (eyeball-shadow-left) { partner = { "eyeball-shadow-left", "eyelash-left" } }
+    eyeball_shadow_left { partner = { "eyeball_shadow_left", "eyelash_left" } }
   }
   keyframes {
     (from) { eyes { state = "open" } }
@@ -41,11 +41,11 @@ const MORPH = `define morph.blink {
     duration = 3
   }
   clips {
-    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
+    { between { "eyelash_left" }, targets { "pupil_left" }, spread = "1px" }
   }
   paints {
     {
-      targets { "eyelash-left" }
+      targets { "eyelash_left" }
       state = "eyes.closed"
       when = "mask.on"
       fill = "#c9c9c9"
@@ -132,7 +132,7 @@ describe("morph field hover", () => {
 
   it("does not document values, labels or anything outside the morph", async () => {
     expect(await hoverAt(MORPH, "#c9c9c9")).toBeNull();
-    expect(await hoverAt(MORPH, '"eyelash-left" }', 2, 1)).toBeNull();
+    expect(await hoverAt(MORPH, '"eyelash_left" }', 2, 1)).toBeNull();
     expect(await hoverAt(MORPH, "fill { fallback")).toBeNull();
     expect(await hoverAt(MORPH, "fill = 2")).toBeNull();
   });
@@ -143,7 +143,7 @@ describe("a drawing's `spread` hover", () => {
   method = "bend"
   spread = "0.5px"
   layers {
-    (eyeball-shadow-left) { partner = "eyelash-left", spread = "-1px" }
+    eyeball_shadow_left { partner = "eyelash_left", spread = "-1px" }
   }
   keyframes {
     (from) { eyes { state = "open" } }
@@ -151,7 +151,7 @@ describe("a drawing's `spread` hover", () => {
     (to) { eyes { state = "open" } }
   }
   clips {
-    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
+    { between { "eyelash_left" }, targets { "pupil_left" }, spread = "1px" }
   }
 }
 `;

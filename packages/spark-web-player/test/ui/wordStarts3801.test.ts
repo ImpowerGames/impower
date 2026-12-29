@@ -16,7 +16,7 @@ const pictureIn = (attribute?: string) => {
   return { side, span };
 };
 
-const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0) => {
+const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0, drawn = false) => {
   const screen = document.createElement("div");
   const text = document.createElement("div");
   const { side, span } = pictureIn(attribute);
@@ -33,10 +33,11 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
     lag: () => 0,
     restartsAt: () => undefined,
     firesAt: () => undefined,
+    bendsFrom: () => undefined,
     displayTime: (time) => time,
     clockTime: (shown) => shown,
     waits: () => false,
-    layersIn: () => [{ span, changeLeft: () => 600 } as never],
+    layersIn: () => [{ span, changeLeft: () => 600, holdsChange: () => !drawn } as never],
     reveal: (_, start) => revealed.push(start),
     keepsSize: () => false,
     answer: () => {},
@@ -67,5 +68,9 @@ describe("a style's picture that changes beside a text (I-3801)", () => {
     [1200, 1800],
   ])("a bend that starts with a line shown %i ms after the last painted frame", async (behind, waited) => {
     expect(await startsBeside(undefined, "resize", behind)).toBeCloseTo(waited);
+  });
+
+  test.each([8, 16, 400])("a bend the last painted frame already draws, %i ms after that frame", async (behind) => {
+    expect(await startsBeside(undefined, "resize", behind, true)).toBeCloseTo(600);
   });
 });

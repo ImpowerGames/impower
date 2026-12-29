@@ -85,6 +85,9 @@ export const wordsWait = (
   return types && chosen !== "nothing" ? "resize" : undefined;
 };
 
+export const typesOverTime = (events: readonly TextInstruction[]): boolean =>
+  opening(events).some((event) => event.control !== "erase" && (event.after ?? 0) > 0);
+
 const lagOf = (event: TextInstruction, clock: LineClock, waits: WordsWait | undefined): number => {
   const start = event.reached ? clock.words : waits ? (clock[waits] ?? clock.line) : clock.line;
   return Math.max(0, start - clock.line - holdOf(event));
