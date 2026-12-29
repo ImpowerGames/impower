@@ -7,6 +7,7 @@ import {
   isRecursiveType,
   ITEM,
   knownDefinitionProperties,
+  knownProperty,
   type Level,
   levelsAt,
   takesAnyKey,
@@ -81,7 +82,12 @@ export const writtenKindsAt = (
   key: string,
 ): readonly string[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
-  return isRecursiveType(view, type) ? [] : (knownDefinitionProperties(view, type, name, [...path, key], amends).written?.kinds ?? []);
+  if (isRecursiveType(view, type)) return [];
+  const { kinds } = knownDefinitionProperties(view, type, name, [...path, key], amends).written ?? {};
+  if (kinds || key === ITEM) return kinds ?? [];
+  const around = knownDefinitionProperties(view, type, name, path, amends);
+  const isNamed = knownProperty(around, type, key) !== undefined || around.written?.keys.includes(key);
+  return isNamed ? [] : (around.written?.openKinds ?? []);
 };
 
 export const listedPlacesIn = (

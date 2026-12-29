@@ -133,13 +133,24 @@ const holds = (span: SourceSpan, offset: number) => span.from < offset && offset
 // value-level: the text of a read value after the cursor
 const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
 
-const entryKey = (field: ConfigField) => (field.kind === "item" ? "0" : field.key);
+const ITEM_KEY = "0";
+
+const entryKey = (field: ConfigField) => (field.kind === "item" ? ITEM_KEY : field.key);
 
 // value-level: the source text of a value the reader could not read
 const MISSING_VALUE = /^[\s=]*$/;
 
+const isKeyed = (field: ConfigField): boolean => field.kind !== "item" || field.numberKey !== undefined;
+
+// value-level: the source text of a value the reader could not read
+const NO_VALUE_BEFORE_SEPARATOR = /^[,;]/;
+
+const lacksValueAt = ({ expr, span }: Extract<ConfigValue, { kind: "scalar" }>, offset: number, read: Read): boolean =>
+  // value-level: the source text of a value the reader could not read
+  offset === span.from && expr instanceof AstExprError && NO_VALUE_BEFORE_SEPARATOR.test(read(span.from, span.to));
+
 const writtenValue = (field: ConfigField, read: Read) => {
-  if (field.kind !== "field" || field.value.kind !== "scalar") return null;
+  if (field.kind === "pending" || !isKeyed(field) || field.value.kind !== "scalar") return null;
   const { expr, span } = field.value;
   // value-level: the source text of a value the reader could not read
   return expr instanceof AstExprError && MISSING_VALUE.test(read(span.from, span.to))
@@ -148,28 +159,33 @@ const writtenValue = (field: ConfigField, read: Read) => {
 };
 
 function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineValueAt | null {
-  if (field.kind === "item") {
+  if (field.kind === "item" && !field.numberKey) {
     if (field.value.kind !== "scalar") return null;
     const first = read(field.value.span.from, field.value.span.from + 1);
     return first === '"' || first === "'" ? scalarAt("", field.value, offset, read) : null;
   }
+  const key = entryKey(field);
+  const keyTo = field.kind === "item" ? field.numberKey!.span.to : field.keySpan.to;
+  const typeTo = field.kind === "item" ? undefined : field.typeTo;
   // value-level: the text between a read key and the cursor
-  if (offset <= field.keySpan.to || !read(field.typeTo ?? field.keySpan.to, offset).includes("=")) return null;
+  if (offset <= keyTo || !read(typeTo ?? keyTo, offset).includes("=")) return null;
   const value = writtenValue(field, read);
-  if (!value || offset < value.span.from) {
-    return {
-      key: field.key,
-      from: offset,
-      to: offset,
-      quote: null,
-      closed: false,
-      compound: false,
-      typedFrom: offset,
-      restTo: offset,
-    };
-  }
-  return scalarAt(field.key, value, offset, read);
+  return !value || offset < value.span.from || lacksValueAt(value, offset, read) ? emptyValueAt(key, offset) : scalarAt(key, value, offset, read);
 }
+
+const emptyValueAt = (key: string, offset: number): ConfigDefineValueAt => ({
+  key,
+  from: offset,
+  to: offset,
+  quote: null,
+  closed: false,
+  compound: false,
+  typedFrom: offset,
+  restTo: offset,
+});
+
+// value-level: the source text of an entry the reader could not read
+const NUMBER_KEY_WITHOUT_VALUE = /^\[[ \t]*\d+[ \t]*\][ \t]*=[ \t]*$/;
 
 const isSimpleValue = (expr: AstExpr): boolean =>
   expr instanceof AstExprConstantString ||
@@ -296,15 +312,16 @@ export function configDefineCursor<Reading extends DefineFields>(
     };
   }
   const spanOf = (field: ConfigField): SourceSpan => {
-    if (field.kind === "item") return field.line;
+    if (!isKeyed(field)) return field.line;
+    const from = field.kind === "item" ? field.line.from : field.keySpan.from;
     const written =
-      field.kind === "field" && field.value.kind !== "table" ? writtenValue(field, read) : null;
+      field.kind !== "pending" && field.value.kind !== "table" ? writtenValue(field, read) : null;
     if (
-      field.kind === "field" &&
+      field.kind !== "pending" &&
       (field.value.kind === "table" ||
         (written && !written.reported && !(written.expr instanceof AstExprError)))
     ) {
-      return { from: field.keySpan.from, to: field.line.to };
+      return { from, to: field.line.to };
     }
     let to = field.line.to;
     while (to < container.close) {
@@ -315,7 +332,7 @@ export function configDefineCursor<Reading extends DefineFields>(
       to += spaces;
       if (spaces < chunk.length) break;
     }
-    return { from: field.keySpan.from, to };
+    return { from, to };
   };
   const found = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
   const onLine =
@@ -339,14 +356,16 @@ export function configDefineCursor<Reading extends DefineFields>(
     // value-level: the text between the last read entry and the cursor
     entryFrom += lineStart + rest.length - rest.replace(/^[\s,;]*/, "").length;
   }
+  const entryText = read(entryFrom, offset);
+  const lacksValue = !entry && container.form === "block" && NUMBER_KEY_WITHOUT_VALUE.test(entryText);
   return {
     reading,
     path,
     container,
     entry,
     entryFrom,
-    entryText: read(entryFrom, offset),
-    value: entry ? valueAt(entry, offset, read) : null,
+    entryText,
+    value: entry ? valueAt(entry, offset, read) : lacksValue ? emptyValueAt(ITEM_KEY, offset) : null,
   };
 }
 

@@ -11,6 +11,8 @@ const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas
 
 const DEFINITIONS = `type Colors = { color }
 
+type Dyes = { [string]: color }
+
 define weapon {
   power = 3
   tint: color = color.red
@@ -29,7 +31,17 @@ define weapon {
   plain = { color.red }
   grip {
     wraps: { color }
+    paints: { [string]: color }
   }
+  named: { [string]: color }
+  begun: { [string]: color } = { first = color.red }
+  dyes: Dyes
+  perhaps: { [string]: color }?
+  allies: { [string]: weapon }
+  sized: { size: number, [string]: color }
+  open: { [string]: color } | weapon
+  notes: { [string]: string }
+  trim: { ink: color, size: number }
 }
 
 define weapon.axe {
@@ -93,6 +105,29 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
       "many = {\n    color.blue,\n    @1\n  }",
       "many = { @1, color.blue }",
       "many = { color.blue; @1; color.green }",
+      "many = { [1] = @1 }",
+      "many = { [1] = r@1 }",
+      "many = { [1] = r@1ed }",
+      "many = {\n    [1] = @1\n  }",
+      "many = { [1] = color.blue, [2] = @1 }",
+      "many = { [1] = @1, [2] = color.blue }",
+      "named = { a = @1 }",
+      "named = { a = r@1 }",
+      "named = { a = r@1ed }",
+      'named = { ["a"] = @1 }',
+      'named = { ["a"] = r@1 }',
+      'named = { ["a b"] = @1 }',
+      "named = {\n    a = @1\n  }",
+      "named = {\n    a = color.blue,\n    b = r@1\n  }",
+      "named = { a = @1, b = color.blue }",
+      'named = {\n    ["a"] = @1,\n    b = color.blue\n  }',
+      "begun = { first = @1 }",
+      "begun = { second = @1 }",
+      "dyes = { a = @1 }",
+      "perhaps = { a = @1 }",
+      "sized = { a = @1 }",
+      "open = { a = @1 }",
+      "grip = { paints = { a = @1 } }",
       "filled = { @1 }",
       "maybe = { @1 }",
       "alias = { @1 }",
@@ -137,15 +172,45 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
       "many = { 3@1 }",
       "many = { r@1 = 3 }",
       "many = { { @1 } }",
+      "many = { [1]@1 = color.blue }",
+      "many = { [1] = a or @1 }",
+      "plain = { [1] = @1 }",
+      "named = { @1 }",
+      "named = { r@1 }",
+      "named = { r@1 = 3 }",
+      "named = { a@1 = color.blue }",
+      "named = { a = b or @1 }",
+      "named = { a = pick(@1) }",
+      "named = { a = color.@1 }",
+      "named = { [1] = @1 }",
+      "sized = { size = @1 }",
+      "notes = { a = @1 }",
     ])("offers no colors by their names for `%s`", (entry) => {
       expect(inserted(inPlace(entry)).filter(([, text]) => text === "color.red")).toEqual([]);
     });
 
-    it("replaces the whole word", () => {
-      const red = inPlace("many = { r@1ed }").items.find(({ label }) => label === "red");
+    it.each(["many = { r@1ed }", "many = { [1] = r@1ed }", "named = { a = r@1ed }"])("replaces the whole word: `%s`", (entry) => {
+      const red = inPlace(entry).items.find(({ label }) => label === "red");
       const { start, end } = (red!.textEdit as { range: { start: { character: number }; end: { character: number } } }).range;
       expect(end.character - start.character).toBe(3);
     });
+
+    it.each(["many = { [1] =@1 }", "named = { a =@1 }"])("puts a space after `=`: `%s`", (entry) => {
+      expect(inserted(inPlace(entry))[0]).toEqual(["red", " color.red"]);
+    });
+  });
+
+  it("offers the definitions of a declared kind for a name or a number", () => {
+    for (const entry of ["allies = { a = @1 }", 'allies = { ["a"] = @1 }', "spares = { [1] = @1 }"]) {
+      for (const found of [inWeapon(entry), made(`new weapon({ ${entry} })`), made(`new weapon { ${entry} }`)]) {
+        expect(inserted(found)[0], entry).toEqual(["axe", "weapon.axe"]);
+      }
+    }
+  });
+
+  it.each(["trim = { ink = @1, size = 1 }", "trim = { ink = @1; size = 1 }", "trim = {\n    ink = @1,\n    size = 1\n  }"])("completes a value that is still missing before a separator: `%s`", (entry) => {
+    expect(inserted(inWeapon(entry))).toEqual(inserted(inWeapon("tint = @1")));
+    expect(inserted(inWeapon(entry.replace("@1,", ", @1").replace("@1;", "; @1")))).not.toContainEqual(["red", "color.red"]);
   });
 
   it("offers the definitions of a declared kind", () => {
@@ -155,7 +220,7 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
     expect(inserted(inWeapon("spares = { @1 }", "define weapon.axe"))).not.toContainEqual(["axe", "weapon.axe"]);
   });
 
-  it.each(["many {\n    @1\n  }", "many {\n    r@1\n  }", "many {\n    color.blue\n    @1\n  }", "grip {\n    wraps {\n      @1\n    }\n  }", "grip {\n    wraps = { @1 }\n  }"])(
+  it.each(["many {\n    @1\n  }", "many {\n    r@1\n  }", "many {\n    color.blue\n    @1\n  }", "many {\n    [1] = @1\n  }", "many {\n    [1] = r@1\n  }", "named {\n    a = @1\n  }", "named {\n    a = r@1\n  }", 'named {\n    ["a"] = @1\n    b = color.blue\n  }', "grip {\n    wraps {\n      @1\n    }\n  }", "grip {\n    wraps = { @1 }\n  }"])(
     "offers the values in a block of a define: `%s`",
     (entry) => {
       expect(colorsFirst(inWeapon(entry))).toEqual(colorsFirst(inWeapon("tint = @1")));
@@ -181,8 +246,8 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
   });
 
   it("keeps the values first beside the type checker's answer", async () => {
-    const typed = "define weapon {\n  many: { color }\n}\n";
-    for (const table of ["weapon({ many = { @1 } })", "weapon { many = { @1 } }", "weapon {\n    many = {\n      color.blue,\n      @1\n    }\n  }"]) {
+    const typed = "define weapon {\n  many: { color }\n  named: { [string]: color }\n}\n";
+    for (const table of ["weapon({ many = { @1 } })", "weapon({ many = { [1] = @1 } })", "weapon({ named = { a = @1 } })", 'weapon({ named = { ["a"] = r@1 } })', "weapon { many = { @1 } }", "weapon {\n    many = {\n      color.blue,\n      @1\n    }\n  }"]) {
       const { labels, items, accept } = await (await typedDocument(`${typed}scene main\n  & local made = new ${table}\nend\n`)).at("1");
       const others = items.findIndex(({ labelDetails }) => labelDetails?.description !== COLOR_KIND);
       expect(labels[0], table).toBe("red");
@@ -207,6 +272,7 @@ describe("a morph's keyword values in the table given to `new` (I-4879)", { time
     "timing = { trigger =@1 }",
     "timing = {\n    trigger = @1\n  }",
     "timing = { duration = 1, trigger = @1 }",
+    "timing = { trigger = @1, duration = 1 }",
     'timing = { trigger = "@1" }',
     'timing = { trigger = "s@1" }',
     "timing = { trigger = '@1' }",

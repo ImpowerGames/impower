@@ -20,7 +20,7 @@ import {
 import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
+import { finishedProgramView, ITEM } from "@impower/sparkdown/src/compiler/validators";
 import { isLuauFile, nodeNameSet, propertyValueCandidates } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName, unshadowedLuauFiles } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
@@ -3659,10 +3659,12 @@ const completionsAt = (
     if (entryCursor && plainValue?.key && !plainValuePart) {
       const typed = read(plainValue.typedFrom, documentCursorOffset);
       if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
+        const around = definitionPlacesAt(program, config, braceDefine, entryCursor.path);
+        const places = plainValue.key === ITEM ? listedPlacesIn(program, config, around) : around;
         if (plainValue.quote) {
-          addFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue);
+          addFieldValues(places, plainValue);
         } else {
-          addPlainFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue, braceDefine);
+          addPlainFieldValues(places, plainValue, braceDefine);
           addNames(typed, typed.length);
           addLibraryGlobals(typed, typed.length);
         }
