@@ -3,6 +3,7 @@ import { currentCompileEpoch } from "./CompileEpoch";
 
 export class Identifier {
   public name: string;
+  public place: string = "";
   public debugMetadata: DebugMetadata | null = null;
 
   // Diagnostic-dedup state stored as compile epochs (see CompileEpoch.ts) so

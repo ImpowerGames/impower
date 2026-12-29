@@ -8,7 +8,12 @@ import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/proto
 import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import { GamePlayerController } from "../src/GamePlayerController";
-import { LAST_RUN_CHANGED, lastRunChange } from "../src/route/routeView";
+import {
+  LAST_RUN_CHANGED,
+  lastRunChange,
+  PLAYED_NOT_SAVED,
+  RUN_NOT_KEPT,
+} from "../src/route/routeView";
 
 const URI = "file://proj/main.sd";
 
@@ -95,9 +100,13 @@ function player() {
       simulation: "success",
       route,
     });
-  const hostPins = (pins: ReturnType<typeof pin>[]) =>
+  const hostPins = (
+    pins: ReturnType<typeof pin>[],
+    played?: ReturnType<typeof pin>[],
+    followPlayed?: boolean,
+  ) =>
     (controller as any).handleSetRoutePins(
-      SetRoutePinsMessage.type.request({ pins }),
+      SetRoutePinsMessage.type.request({ pins, played, followPlayed }),
     );
   const open = () =>
     routeButton.querySelector<HTMLButtonElement>(".route-button")!.click();
@@ -117,7 +126,14 @@ function player() {
     )!;
   const requests = () =>
     sent.filter((m) => ChangeRoutePinsMessage.type.isRequest(m));
-  const answer = (result: { pins: ReturnType<typeof pin>[] } | "error") => {
+  const answer = (
+    result:
+      | {
+          pins: ReturnType<typeof pin>[];
+          played?: ReturnType<typeof pin>[];
+        }
+      | "error",
+  ) => {
     const request = requests().at(-1)!;
     sendProtocolMessage(
       result === "error"
@@ -460,6 +476,133 @@ describe("pinning the last run", () => {
       LAST_RUN_CHANGED,
     );
     expect(p.routeList.querySelector(".route-pin-last-run")).toBeNull();
+  });
+});
+
+describe("a run's played choices", () => {
+  const playedRoute = (): PreviewRoute => ({
+    ...pinnedRoute(),
+    decisions: [
+      {
+        kind: "played",
+        location: at(12),
+        text: "Lie.",
+        meeting: 1,
+        options: options().map((option) =>
+          option.text === "Lie." ? { ...option, played: true as const } : option,
+        ),
+      },
+    ],
+  });
+  const record = { change: { add: [pin(12)], remove: [pin(8)] } };
+  const ended = (p: ReturnType<typeof player>, played?: unknown) =>
+    (p.controller as any)._routeChoices.runEnded({ choices: 1, played });
+  const heldPlayed = (p: ReturnType<typeof player>) =>
+    (p.controller as any)._routeState.played;
+  const note = (p: ReturnType<typeof player>) =>
+    p.routeList.querySelector(".route-pin-note")?.textContent ?? null;
+
+  test("are sent to the host and shown at once, and kept as the host answers", async () => {
+    const p = player();
+    await p.hostPins([], [pin(8), pin(30)]);
+    p.report(playedRoute());
+    p.open();
+    void ended(p, record);
+    expect(p.requests().map((r) => r.params)).toEqual([{ played: record.change }]);
+    expect(heldPlayed(p)).toEqual([pin(30), pin(12)]);
+    p.answer({ pins: [], played: [pin(12), pin(30)] });
+    await settle();
+    expect(heldPlayed(p)).toEqual([pin(12), pin(30)]);
+    expect(note(p)).toBeNull();
+  });
+
+  test("survive a list the host sent before it heard of the run", async () => {
+    const p = player();
+    await p.hostPins([], []);
+    void ended(p, record);
+    await p.hostPins([pin(20)], []);
+    expect(heldPlayed(p)).toEqual([pin(12)]);
+    expect((p.controller as any)._routeChoices.told).toMatchObject({
+      pins: [pin(20)],
+      played: [pin(12)],
+    });
+  });
+
+  test("the host does not save stay for the session, with a note", async () => {
+    const p = player();
+    await p.hostPins([], [pin(8)]);
+    p.report(playedRoute());
+    p.open();
+    void ended(p, record);
+    p.answer("error");
+    await settle();
+    expect(note(p)).toBe("Played choices could not be saved.");
+    expect(heldPlayed(p)).toEqual([pin(12)]);
+    expect(p.button("Forget played choices")).toBeDefined();
+  });
+
+  test("lost to an edit are said to be, until the next run", async () => {
+    const p = player();
+    await p.hostPins([], []);
+    p.report(playedRoute());
+    p.open();
+    await ended(p, { lost: true });
+    expect(note(p)).toBe(
+      "The script has changed where the last run chose, so its choices were not kept.",
+    );
+    expect(RUN_NOT_KEPT).toBe(note(p));
+    expect(p.requests()).toEqual([]);
+    await ended(p);
+    expect(note(p)).toBeNull();
+  });
+
+  test("give no note while the preview does not follow them", async () => {
+    const p = player();
+    await p.hostPins([], [], false);
+    p.report(playedRoute());
+    p.open();
+    await ended(p, { lost: true });
+    expect(note(p)).toBeNull();
+    void ended(p, record);
+    p.answer("error");
+    await settle();
+    expect(note(p)).toBeNull();
+    expect(heldPlayed(p)).toBeUndefined();
+  });
+
+  test("are forgotten one or all, leaving pins, and come back when the host does not save that", async () => {
+    const p = player();
+    await p.hostPins([pin(30)], [pin(12), pin(40)]);
+    p.report(playedRoute());
+    p.open();
+    await p.expand();
+    p.button("Forget")!.click();
+    expect(p.requests().at(-1)!.params).toEqual({ played: { remove: [pin(12)] } });
+    expect(heldPlayed(p)).toEqual([pin(40)]);
+    p.answer("error");
+    await settle();
+    expect(heldPlayed(p)).toEqual([pin(12), pin(40)]);
+    expect(note(p)).toBe(PLAYED_NOT_SAVED);
+    p.button("Forget played choices")!.click();
+    expect(p.requests().at(-1)!.params).toEqual({ played: { removeAll: true } });
+    p.answer({ pins: [pin(30)], played: [] });
+    await settle();
+    expect(heldPlayed(p)).toEqual([]);
+    expect(p.button("Clear pins")).toBeDefined();
+    expect(p.button("Forget played choices")).toBeUndefined();
+    expect(note(p)).toBeNull();
+  });
+
+  test("stay when every pin is cleared", async () => {
+    const p = player();
+    await p.hostPins([pin(8)], [pin(12)]);
+    p.report(playedRoute());
+    p.open();
+    p.button("Clear pins")!.click();
+    p.answer({ pins: [], played: [pin(12)] });
+    await settle();
+    expect(heldPlayed(p)).toEqual([pin(12)]);
+    expect(p.button("Clear pins")).toBeUndefined();
   });
 });
 
