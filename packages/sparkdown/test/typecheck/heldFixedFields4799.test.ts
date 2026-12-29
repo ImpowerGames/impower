@@ -68,10 +68,13 @@ describe("the settings of a morph in a block over a property that holds one (I-4
     ['clips { between { "a" } }', [unknown("between", "{ between }")]],
     [
       'keyframes { (from) { offst = -1; state = "off"; loud = true; mouth = "teeth" } }',
-      [unknown("offst", "offset"), unknown("state"), unknown("loud"), unknown("mouth")],
+      [unknown("offst", "offset"), unknown("state", "… { state }"), unknown("loud"), unknown("mouth")],
     ],
-    ['rest { state = "off"; brows = 1 }', [unknown("state", "{ state }"), unknown("brows")]],
-    ['layers { method = "bend"; partner = "lash"; brows = (-1) }', [unknown("method", "{ method }"), unknown("partner", "{ partner }"), unknown("brows")]],
+    ['rest { state = "off"; brows = 1 }', [unknown("state", "… { state }"), unknown("brows")]],
+    ['keyframes { { opacty = 1; duration = 1 } }', [unknown("opacty", "… { opacity }"), unknown("duration", "p { timing { duration } }")]],
+    ['clips { partner = "lash" }', [unknown("partner", "p { layers { … { partner } } }")]],
+    ['paints { fil = "red" }', [unknown("fil", "{ fill }")]],
+    ['layers { method = "bend"; partner = "lash"; brows = (-1) }', [unknown("method", "… { method }"), unknown("partner", "… { partner }"), unknown("brows")]],
   ])("a wrong name in `p { %s }` is reported with the right one", async (body, expected) => {
     await inBothModes(HERO + ann(`p { ${body} }`) + END, expected);
   });
@@ -135,5 +138,31 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
       unknown("stager_delay", "stagger_delay", "texteffect"),
       unknown("duration", "timing { duration }", "texteffect"),
     ]);
+  });
+
+  test("has the settings of the kind, and a wrong one is reported, in a table and in the table given to `new`", async () => {
+    const tables = (zoom: string, opacity: string, delay: string) => [
+      `look = { ${zoom} = 1 }`,
+      `effect = { keyframes = { { ${opacity} = 1 } }, timing = { ${delay} = 1 } }`,
+    ];
+    const written = (fields: readonly string[]) => HELD + ann(...fields) + END;
+    const given = (fields: readonly string[]) => HELD + inScene(`& local made = new hero({ ${fields.join(", ")} })`, "Got {made.look}.");
+    const right = tables("zoom", "opacity", "stagger_delay");
+    const wrong = tables("zom", "opacty", "stager_delay");
+    for (const script of [written, given]) {
+      await inBothModes(script(right), []);
+      const found = await reports(script(wrong));
+      expect(found.map((report) => report.replace(/ To add it on purpose.*/, ""))).toEqual([
+        "zom: Cannot add property `zom` to framing. Did you mean `zoom`?",
+        "opacty: Cannot add property `opacty` to texteffect. Did you mean `opacity`?",
+        "stager_delay: Cannot add property `stager_delay` to texteffect. Did you mean `stagger_delay`?",
+      ]);
+    }
+  });
+
+  test("has the positions of the keyframes of a texteffect, and a wrong name inside one is reported", async () => {
+    const keyframes = (key: string) => ann(`effect { keyframes { (from) { ${key} = 0 }; (50%) { rotate = 1 }; (to) { ${key} = 1 } } }`);
+    await inBothModes(HELD + keyframes("opacity") + END, []);
+    await inBothModes(HELD + keyframes("opacty") + END, [unknown("opacty", "opacity", "texteffect"), unknown("opacty", "opacity", "texteffect")]);
   });
 });

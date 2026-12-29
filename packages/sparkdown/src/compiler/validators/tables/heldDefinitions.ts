@@ -101,7 +101,7 @@ export const levelsInside = (read: ProjectReadView, levels: readonly Level[], se
 export const listedIn = (levels: readonly Level[], value: ConfigValue): ConfigValue =>
   levels.reduce((listed, { type, path }) => listedKeyframes(type, path, listed), value);
 
-const isFixedPlace = ({ names, listed, takes }: FixedFields): boolean => names.length > 0 || listed || takes("");
+const isFixedPlace = ({ names, entry }: FixedFields): boolean => names.length > 0 || entry !== undefined;
 
 export const isDescribed = ({ isOpen, fixed, known: { described, written } }: Level): boolean =>
   isOpen || (fixed !== undefined && isFixedPlace(fixed)) || described || (written !== undefined && (!written.kinds || written.listed || written.keys.length > 0));

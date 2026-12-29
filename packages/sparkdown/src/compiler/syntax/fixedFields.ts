@@ -38,9 +38,15 @@ const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
 
 export interface FixedFields {
   names: readonly string[];
-  listed: boolean;
+  entry: string | undefined;
   takes(key: string, holdsScalar?: boolean): boolean;
 }
+
+const entryAt = ({ places }: FixedKind, path: Path): string | undefined =>
+  [LIST_ITEM, AUTHORED_NAME].find((entry) => {
+    const inside = [...path, entry];
+    return places.some((place) => place.length > inside.length && inside.every((segment, at) => segment === place[at]));
+  });
 
 export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
 
@@ -55,7 +61,7 @@ export const fixedFieldsAt = (type: string, path: Path): FixedFields | undefined
   const names = kind.namesAt(path);
   return {
     names,
-    listed: names.length === 0 && kind.namesAt([...path, LIST_ITEM]).length > 0,
+    entry: entryAt(kind, path),
     takes: (key, holdsScalar = false) => names.includes(key) || (kind.takes?.(path, key, holdsScalar) ?? false),
   };
 };

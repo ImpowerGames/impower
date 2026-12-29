@@ -657,7 +657,7 @@ export interface PropertySuggestion {
 const FIXED_BLOCKS: ReadonlyMap<string, string> = new Map([[ITEM, LIST_ITEM], [AUTHORED_NAME, AUTHORED_NAME]]);
 
 export const suggestedFixedField = (type: string, path: readonly string[], key: string): PropertySuggestion | undefined => {
-  const { names, listed } = fixedFieldsIn(type, path)!;
+  const { names, entry } = fixedFieldsIn(type, path)!;
   const places = fixedFieldPlaces(type).map((place) => place.map((segment) => (segment === LIST_ITEM ? ITEM : segment)));
   const placed = (wanted: string): PropertySuggestion | undefined => {
     const [found, ...others] = places.filter((place) => place.at(-1) === wanted);
@@ -665,12 +665,17 @@ export const suggestedFixedField = (type: string, path: readonly string[], key: 
     const blocks = found.slice(isWithin(path, found) ? path.length : 0, -1);
     return { key: wanted, path: found, blocks: blocks.map((segment) => FIXED_BLOCKS.get(segment) ?? luauKeyText(segment)) };
   };
-  const inItem = listed ? fixedFieldsIn(type, [...path, ITEM])!.names : [];
-  const wanted = inItem.includes(key) ? key : closeMatch(key, inItem);
-  if (wanted) return { key: wanted, path: [...path, ITEM, wanted], blocks: [LIST_ITEM] };
+  const inEntry = entry === undefined ? [] : fixedFieldsIn(type, [...path, entry])!.names;
+  const entered = (wanted: string): PropertySuggestion => ({ key: wanted, path: [...path, entry === LIST_ITEM ? ITEM : entry!, wanted], blocks: [entry!] });
+  if (inEntry.includes(key)) return entered(key);
+  const exact = placed(key);
+  if (exact) return exact;
   const [here, ...others] = closeMatches(key, names);
+  if (here) return { key: here, ...(others.length > 0 ? { others } : {}) };
+  const within = closeMatch(key, inEntry);
+  if (within) return entered(within);
   const elsewhere = closeMatch(key, places.map((place) => place.at(-1)!));
-  return placed(key) ?? (here ? { key: here, ...(others.length > 0 ? { others } : {}) } : elsewhere ? placed(elsewhere) : undefined);
+  return elsewhere ? placed(elsewhere) : undefined;
 };
 
 const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
