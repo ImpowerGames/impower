@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import AnimationHold from "../../../spark-dom/src/classes/AnimationHold";
+import { PreparedStart } from "../../src/app/managers/PreparedStart";
 import UIManager from "../../src/app/managers/UIManager";
+import { ToldStart } from "../../src/app/morph/ToldStart";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
 
@@ -153,6 +155,66 @@ describe("an animation started while a batch is prepared waits for the batch to 
     void hold.add(during);
     hold.release();
     expect(during.playState).toBe("running");
+  });
+});
+
+describe("a line that moves nothing else starts its fade and its bend together (I-4469)", () => {
+  const FRAME = 1000 / 60;
+
+  const started = ({ framed = false, behind = 8, told }: { framed?: boolean; behind?: number; told?: number }) => {
+    let now = 1000;
+    const start = new ToldStart();
+    let fade = NaN;
+    const prepared = new PreparedStart<string>({
+      hold: { open: (at?: number) => (fade = at ?? now) } as never,
+      morphs: () => ({ told: start, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      view: () => window,
+      now: () => now,
+      preciseNow: () => now + behind,
+      lag: () => 0,
+      framed: () => framed,
+      inFrame: (run) => run(),
+      fired: () => {},
+      dropped: () => {},
+      drain: () => {},
+    });
+    prepared.arm("line", true);
+    prepared.tell(told);
+    return {
+      fade,
+      bendAt: (frame: number) => {
+        now = frame;
+        return start.early ? undefined : now - start.late * 1000;
+      },
+    };
+  };
+
+  test.each([
+    ["with no words", undefined],
+    ["with words told to start then", 1000],
+    ["with words told to start a frame later", 1000 + FRAME],
+  ])("outside a frame, %s, both count from the last frame", (_, told) => {
+    const { fade, bendAt } = started({ told });
+    expect(fade).toBe(1000);
+    expect(bendAt(1000 + FRAME)).toBeCloseTo(1000);
+  });
+
+  test("outside a frame the page is late for, both count from the last frame it missed", () => {
+    const { fade, bendAt } = started({ behind: 138 });
+    expect(fade).toBeCloseTo(1000 + 8 * FRAME);
+    expect(bendAt(1000 + 9 * FRAME)).toBeCloseTo(fade);
+  });
+
+  test("a frame that comes just before the fade's start leaves the bend its start", () => {
+    const { fade, bendAt } = started({ behind: 20 });
+    expect(bendAt(fade - 0.07)).toBeUndefined();
+    expect(bendAt(fade + FRAME)).toBeCloseTo(fade);
+  });
+
+  test("inside a frame, the bend is drawn at once and carries no lateness into the next frame", () => {
+    const { fade, bendAt } = started({ framed: true, told: 1000 });
+    expect(fade).toBe(1000);
+    expect(bendAt(1016)).toBe(1016);
   });
 });
 
