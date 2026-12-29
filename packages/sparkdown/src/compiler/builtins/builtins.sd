@@ -1315,6 +1315,9 @@ define style.text {
   (>> *) {
     display = "inline"
   }
+  (.stroke + &) {
+    anchor_name = "--outlined-text"
+  }
 }
 
 define style.stroke {
@@ -1323,11 +1326,22 @@ define style.stroke {
   text_wrap = "wrap"
   position = "absolute"
   inset = 0
+  padding = "inherit"
   text_stroke = 1
   color = "black"
   white_space = "pre-line"
   (>> *) {
     display = "inline"
+  }
+  (@supports(anchor-name: none)) {
+    (&:has(+ .text):not(:has(~ .stroke))) {
+      position_anchor = "--outlined-text"
+      top = "anchor(top)"
+      right = "anchor(right)"
+      bottom = "anchor(bottom)"
+      left = "anchor(left)"
+      padding = 0
+    }
   }
 }
 

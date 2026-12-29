@@ -3,7 +3,7 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
-import { type Range, TextEdit } from "vscode-languageserver";
+import { type Position, type Range, TextEdit } from "vscode-languageserver";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
 
 let cachedParser: TextmateGrammarParser | undefined;
@@ -35,7 +35,10 @@ export interface FormatOptions {
   insertFinalNewline?: boolean;
   trimFinalNewlines?: boolean;
   range?: Range;
+  typedAt?: Position;
 }
+
+export const formatTyped = (source: string, position: Position): string => formatSource(source, { typedAt: position });
 
 export function formatSource(
   source: string,
@@ -59,7 +62,7 @@ export function formatSource(
     trimTrailingWhitespace: options.trimTrailingWhitespace ?? true,
     insertFinalNewline: options.insertFinalNewline ?? true,
     trimFinalNewlines: options.trimFinalNewlines ?? true,
-  }, options.range);
+  }, options.range, options.typedAt);
 
   if (!edits || edits.length === 0) return source;
   return applyEdits(doc, edits);
