@@ -3,6 +3,7 @@ import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { isNil } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
 import { typeNameNode } from "../../lower/luau/fileDeclarations";
@@ -10,6 +11,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
@@ -49,6 +51,7 @@ import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
+import { levelsAt, namesKey, takesAnyKey } from "../tables/heldDefinitions";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
 import { givesNil, isList, LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
@@ -81,7 +84,7 @@ const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
 const SCALAR_ANNOTATION = /^(?:[\s|?()]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:number|string|boolean|nil|true|false|StoryText)\b)+$/;
 
-const writtenType = (expected: string): string | undefined => (expected.startsWith("a") ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
+const writtenType = (expected: string): string | undefined => (expected.startsWith("a") && !isInferredKind(expected) ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
 
 function fitsWords(expr: AstExpr, type: string): boolean {
   if (type.includes("\\") || !SCALAR_ANNOTATION.test(type)) return false;
@@ -128,7 +131,7 @@ const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length 
 
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
-const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
+const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !isInferredKind(written) && !written.startsWith(`a${uri}${NEXT_PART}`);
 
 const BYTES = new TextDecoder("latin1");
 
@@ -307,7 +310,7 @@ class DefinitionValues {
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
         const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList));
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList), field);
       }
     }
   }
@@ -328,14 +331,22 @@ class DefinitionValues {
     return !this.around.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
-  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean): void {
+  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean, field: ConfigField): void {
     const expected = this.expected(path);
     const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
     if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
       if (!this.table(value, expected, path, isInList)) this.fields(value, path, isOpen, isOfKind ? "kind" : held, isInList);
-    } else if (!value.reported && expected) this.value(value.expr, expected, path);
+    } else if (!value.reported && expected) {
+      if (expected.inner.length === 0 || !this.isMisnamed(field, path)) this.value(value.expr, expected, path);
+    }
     else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
+  }
+
+  private isMisnamed(field: ConfigField, path: readonly string[]): boolean {
+    if (field.kind !== "field") return false;
+    const levels = levelsAt(this.document.definitions.view, this.target.type, this.target.name, path.slice(0, -1), this.reading.amends);
+    return levels.some(({ fixed }) => fixed) && !levels.some((level) => takesAnyKey(level) || namesKey(level, field));
   }
 
   private keepFromMark(value: ConfigValue): void {
@@ -430,7 +441,9 @@ class DefinitionValues {
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
-    if (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time)) return;
+    if (this.showsInherited(expr, expected, path)) return;
+    const clears = this.clears(expr, expected, path);
+    if (!clears && (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time))) return;
     if (givesFunctionByLogic(expr) || this.readsLocals(expr)) return;
     const range = this.rangeOf(expr.location);
     if (this.document.errors.some((error) => rangesMeet(error, range))) return;
@@ -446,15 +459,29 @@ class DefinitionValues {
     const place = this.typeGiven(expr, expected, path);
     const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : literalType(expr) === undefined && (this.assigned(path, written)?.storyText ?? true);
-    const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
-    const mayBeNil = (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
+    const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
+    this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
+  }
+
+  private typeTaking(place: AstType, expected: ExpectedType, mayBeText: boolean, mayBeNil: boolean): AstType {
+    const isText = mayBeText && takesText(expected);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
-    const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
-    this.add(value, type);
+    return others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
+  }
+
+  private clears(expr: AstExpr, { written }: ExpectedType, path: readonly string[]): boolean {
+    const isOptional = writtenType(written) !== undefined || written.split(NEXT_TYPE).includes("?");
+    return !this.around.nilIsNoValue && !isOptional && this.reading.amends && !path.includes(ITEM) && literalType(expr) === "nil";
+  }
+
+  private showsInherited(expr: AstExpr, { namedIn, declaredIn }: ExpectedType, path: readonly string[]): boolean {
+    if (this.target.name === KIND_DEFAULTS || !isNil(expr) || path.includes(ITEM)) return false;
+    const removesOnlyValue = this.reading.amends && (namedIn?.name ?? declaredIn) === this.target.name;
+    return !removesOnlyValue;
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {

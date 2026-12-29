@@ -14,7 +14,7 @@ import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
 import { sameValue } from "../utils/changedRecords";
-import { clockOf, openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
+import { clockOf, openingHold, placeText, typesOverTime, wordsWait, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
 import { holdsWords } from "../utils/streamTemplate";
@@ -85,7 +85,7 @@ export class TextChannel {
       | "settleMark"
     >,
     protected readonly _motions: Pick<BeatMotions, "replayTime">,
-    protected readonly _composer: Pick<BeatComposer, "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
+    protected readonly _composer: Pick<BeatComposer, "entersLater" | "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
     protected readonly _port: TextPort,
   ) {}
 
@@ -567,7 +567,10 @@ export class TextChannel {
   ): Promise<unknown> {
     const textEffects = this._port.textEffectsFor(emittedSequence);
     const words = instant ? [] : emittedSequence.slice(shown);
-    const waits = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
+    const chosen = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
+    const waiting = !clock && !held;
+    const entersLater = !chosen && waiting && typesOverTime(words) && this._composer.entersLater(writing);
+    const waits = entersLater ? "resize" : chosen;
     const placed =
       clock && !instant && time != null
         ? placeText(emittedSequence, clockOf(clock, writing.map(({ id }) => id)), waits, time, shown)
@@ -584,12 +587,11 @@ export class TextChannel {
         ? { elements: writing.map((el) => el.id) }
         : {}),
     });
-    const waiting = !clock && !held;
     if (waiting && waits) {
       const hold = openingHold(words);
       this._composer.noteWaiting(write, writing, {
         waits,
-        until: [...new Set(writing.map((el) => this._timeline.boxEnd(el).id))],
+        until: entersLater ? [] : [...new Set(writing.map((el) => this._timeline.boxEnd(el).id))],
         ...(hold > 0 ? { hold } : {}),
       });
     }

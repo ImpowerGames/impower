@@ -304,21 +304,26 @@ scene forest
 end
 ```
 
-A name read or assigned in a scene or a branch takes the newest binding that has run, where Luau takes the one in scope where the name is written, and a closure written there captures that same newest binding. The two differ where a scene declares a name again below a branch, or a jump goes back above a second declaration:
+A name read, assigned or captured in a scene or a branch means the variable declared above the place where the name is written, as in Luau, however often the scene declares the name and in whatever order the declarations run:
 
 ```sparkdown
 scene start
   local a = 1
   branch middle
-    {a}                              -- 2 today, 1 in Luau
-    {(function() return a end)()}    -- 2 today, 1 in Luau
+    {a}                              -- 1
+    {(function() return a end)()}    -- 1
+    & a = 5                          -- writes the first
+    ->->
   end
   local a = 2
-  -> middle
+  -> middle ->
+  {a}                                -- 2
 end
 ```
 
-This is what happens today, not a rule of the language (I-4026).
+A name with no declaration above it in its scene is the global of that name, even where the scene declares it further down, so with no `store` of the name the compiler warns that it cannot find the variable.
+
+Luau has no jump past a declaration, and a scene does: a jump to a label or to a branch can skip the `local` a name means. The name then means the nearest one declared above that has run, and the global where none has.
 
 Each pass of a loop (`for`, `for in`, `while`, `repeat`) opens a scope of its own, as in Luau, so a name above a local of the loop reads the outer one on every pass, and so does a closure written there. The `until` of a `repeat` is in its pass's scope and reads the body's locals:
 
@@ -645,6 +650,26 @@ A block inside a definition, such as `stats { strength = 4 }` or
 the same block of its parent and its kind, in a `define`, an `override`, a `replace`
 and in what `new` is given. A list and a table from a variable take the place of
 what was there. See [Tables](./RUNTIME.md#8-tables).
+
+`nil` in an `override KIND { … }`, in a block of it too, removes the property from
+the kind's defaults, so a definition that has no value of its own reads `nil`. The
+table that the block becomes has a mark in the place of each `nil`, which the story
+takes out before it merges the table. In an `override KIND.NAME { … }`, `nil` removes the
+definition's own value, so the value of its parent or its kind shows again. In a
+`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. In a nested block,
+`nil` gives what leaving its line out gives, so `marks { [1] = 99, [3] = nil }` replaces a
+table as `marks { [1] = 99 }` does. Where the
+property holds a definition, `equipped { power = nil }` clears `power` in what that
+property holds, and the definition itself keeps its value. The context that the compiler
+makes does not show what is cleared there where a definition only inherits the property,
+or where `nil` removes a numbered item; the context of the running story does.
+
+Script code that assigns `nil` removes only the value of the table it names, as in
+Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value
+again. A `store` property differs from the others here, since every definition of the
+kind gets a copy of its value before the story starts. After `& hero.title = nil`,
+`hero.ann.title` still reads its copy, while `override hero { title = nil }` clears
+the copies as well.
 
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a target and then a `{` on the same line, whatever
