@@ -107,7 +107,8 @@ export class PreparedStart<Batch> {
       return undefined;
     }
     const missed = Math.floor((this._host.preciseNow(painted) - painted) / PREPARED_FRAME_MS);
-    return now + missed * PREPARED_FRAME_MS;
+    const start = painted + missed * PREPARED_FRAME_MS;
+    return start - this._host.lag(start);
   }
 
   protected disarm(): Armed<Batch> | undefined {

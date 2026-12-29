@@ -161,7 +161,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
 describe("a line that moves nothing else starts its fade and its bend together (I-4469)", () => {
   const FRAME = 1000 / 60;
 
-  const started = ({ framed = false, behind = 8, told }: { framed?: boolean; behind?: number; told?: number }) => {
+  const started = ({ framed = false, behind = 8, paused = false, told }: { framed?: boolean; behind?: number; paused?: boolean; told?: number }) => {
     let now = 1000;
     const start = new ToldStart();
     let fade = NaN;
@@ -171,7 +171,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
       view: () => window,
       now: () => now,
       preciseNow: () => now + behind,
-      lag: () => 0,
+      lag: (at = now) => (paused ? at - 1000 : 0),
       framed: () => framed,
       inFrame: (run) => run(),
       fired: () => {},
@@ -203,6 +203,12 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const { fade, bendAt } = started({ behind: 138 });
     expect(fade).toBeCloseTo(1000 + 8 * FRAME);
     expect(bendAt(1000 + 9 * FRAME)).toBeCloseTo(fade);
+  });
+
+  test("while the game is paused, frames the page misses count for neither", () => {
+    const { fade, bendAt } = started({ behind: 138, paused: true });
+    expect(fade).toBe(1000);
+    expect(bendAt(5000)).toBe(5000);
   });
 
   test("a frame that comes just before the fade's start leaves the bend its start", () => {
