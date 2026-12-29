@@ -9,13 +9,13 @@ This chapter shows how to name layers and how to ask for a look from the script.
 
 ## The idea
 
-Every layer has a name. A plain name like `body` or `hair-back` means the layer always shows.
+Every layer has a name. A plain name like `body` or `hair_back` means the layer always shows.
 
 To make a layer conditional, add a space and the condition. The space means "when", and inside the condition a dot means "is":
 
 ```
-hair-top hat.off        show hair-top when hat is off
-hair-under-brim hat.on  show hair-under-brim when hat is on
+hair_top hat.off        show hair_top when hat is off
+hair_under_brim hat.on  show hair_under_brim when hat is on
 ```
 
 When the script asks for `[[mia:hat]]`, Sparkdown goes through the layers, keeps every layer whose condition is met, hides every layer whose condition is not met, and shows the result. That is the whole system. The rest of this chapter is the naming rules and what the script can ask for.
@@ -26,19 +26,19 @@ Mia sometimes wears a hat. A hat changes the hair, so the hair is drawn in three
 
 ```
 hat.on
-hair-under-brim hat.on
-hair-top hat.off
-hair-back
+hair_under_brim hat.on
+hair_top hat.off
+hair_back
 head
 body
 ```
 
 Reading them one at a time:
 
-- `body`, `head` and `hair-back` are plain names, so they always show.
+- `body`, `head` and `hair_back` are plain names, so they always show.
 - `hat.on` is the hat itself: show it when `hat` is `on`. A layer can be named by its condition alone, with no name before it.
-- `hair-under-brim hat.on` is the flattened hair: show it when `hat` is `on`.
-- `hair-top hat.off` is the fluffy top: show it when `hat` is `off`.
+- `hair_under_brim hat.on` is the flattened hair: show it when `hat` is `on`.
+- `hair_top hat.off` is the fluffy top: show it when `hat` is `off`.
 
 A switch is off unless the script turns it on, so nothing has to say which state is the resting one.
 
@@ -171,18 +171,18 @@ A layer name is words separated by spaces: the layer's own name, then one or mor
 | --- | --- |
 | `body` | Always visible. A plain name. |
 | `hat.on` | Show this layer when the `hat` switch is `on`. A layer can be named by its condition alone. |
-| `hair-top hat.off` | Show `hair-top` when `hat` is `off`. A switch is off unless the script turns it on. |
+| `hair_top hat.off` | Show `hair_top` when `hat` is `off`. A switch is off unless the script turns it on. |
 | `face.happy` | Show this layer when `face` is `happy`. `face` is a group; `happy` is one of its options. |
 | `face.neutral default` | The same, and `neutral` is the face that shows when the script chooses none. Only a group with named options needs this. |
 | `pupils eyes.open look.left` | Show `pupils` when `eyes` is `open` and `look` is `left`. Every condition must hold. |
 
 Rules to keep in mind:
 
-- Use hyphens inside words: `hair-under-brim`, `pupils look.far-right`. A space always separates two words, so it never sits inside a name or a condition. Do not use other punctuation.
+- Use underscores inside words: `hair_under_brim`, `pupils look.far_right`. A word is letters and digits joined by single underscores, and may start with a digit. A space always separates two words, so it never sits inside a name or a condition. Do not use hyphens or other punctuation.
 - The descriptive name before a condition cannot contain a dot, because a dot always means "is".
 - End every layer that belongs to the resting look with `default`. Within one folder, the resting layers of a group must all name the same option; if they name two, the editor reports it. If a group of named options has no resting layer in a folder, nothing from it shows there until the script chooses. A switch, a group whose options are `on` and `off`, needs no marker: it is off until turned on.
-- A layer may list several options of one group after the dot, `hand-right arms.down.phone-left`, and then shows for any of them: the right hand is down when the arms are down and also when the phone is in the left hand. Read the extra dots as "or". If this layer ends in `default`, the first option is its resting option. Conditions from different groups still all have to hold.
-- A condition matches only the options it names: `arms.phone` shows for `phone` and not for `phone-left`. A layer that serves every way of holding the phone lists each one, `arm arms.phone.phone-left.phone-right`.
+- A layer may list several options of one group after the dot, `hand_right arms.down.phone_left`, and then shows for any of them: the right hand is down when the arms are down and also when the phone is in the left hand. Read the extra dots as "or". If this layer ends in `default`, the first option is its resting option. Conditions from different groups still all have to hold.
+- A condition matches only the options it names: `arms.phone` shows for `phone` and not for `phone_left`. A layer that serves every way of holding the phone lists each one, `arm arms.phone.phone_left.phone_right`.
 - A layer inside a conditional layer inherits the condition and does not need to repeat it.
 - Layers may share a name. Give every mouth `mouth` and every set of open eyes `whites eyes.open default` if that is what they are.
 - Layer names are checked when the file is loaded into the project. A name that does not follow the rules is reported in the editor's problems panel with the layer name, so a slip never silently changes what a layer means.
@@ -191,17 +191,17 @@ Rules to keep in mind:
 
 Deciding which is which comes down to one test: what question does the layer answer about the character, and how many answers can be true at once?
 
-- If the question has exactly one answer at a time, it is a group, and the answers are its options. "Which face?" is a group called `face`. "What are the arms doing?" is a group called `arms` with options `down`, `phone`, `phone-left`, `script`. "Which outfit?" is `clothes`. Name the group after the part or the slot, and the option after the answer. Choosing one option hides the others, which is exactly what you want for things that cannot both be true.
+- If the question has exactly one answer at a time, it is a group, and the answers are its options. "Which face?" is a group called `face`. "What are the arms doing?" is a group called `arms` with options `down`, `phone`, `phone_left`, `script`. "Which outfit?" is `clothes`. Name the group after the part or the slot, and the option after the answer. Choosing one option hides the others, which is exactly what you want for things that cannot both be true.
 - If the question is yes or no, it is a switch: a group whose only options are `on` and `off`. "Is the hat on?" is `hat`. Gloves, mask, bandage, helmet are switches too. A switch is right for anything that can be added without changing the rest.
-- If one thing can only be true while another is, it is a condition, not a new group. The flattened hair is not a kind of hair, it is hair that shows when the hat is on: `hair-under-brim hat.on`.
+- If one thing can only be true while another is, it is a condition, not a new group. The flattened hair is not a kind of hair, it is hair that shows when the hat is on: `hair_under_brim hat.on`.
 
 The three marks follow from that:
 
-- A dot joins a question to its answer: `arms.phone-left`. A second dot lists another answer that also shows the layer: `arms.down.phone-left`.
-- A space means "when": it separates the layer's name from its conditions, and one condition from the next. `hand-right arms.down clothes.coat` shows the hand when the arms are down and the outfit is the coat.
-- A hyphen joins words inside one name or one option: `hair-under-brim`, `far-right`, `phone-left`.
+- A dot joins a question to its answer: `arms.phone_left`. A second dot lists another answer that also shows the layer: `arms.down.phone_left`.
+- A space means "when": it separates the layer's name from its conditions, and one condition from the next. `hand_right arms.down clothes.coat` shows the hand when the arms are down and the outfit is the coat.
+- An underscore joins words inside one name or one option: `hair_under_brim`, `far_right`, `phone_left`.
 
-So for a phone held in the left hand, the question is "what are the arms doing?", and the answer is "holding the phone, in the left hand": `arms.phone-left`. Not `hold-left.phone`, because `hold-left` is not a question about the character, and not `hold.phone-left`, because holding is not a part; the arms are.
+So for a phone held in the left hand, the question is "what are the arms doing?", and the answer is "holding the phone, in the left hand": `arms.phone_left`. Not `hold_left.phone`, because `hold_left` is not a question about the character, and not `hold.phone_left`, because holding is not a part; the arms are.
 
 ## Drawing programs
 
@@ -358,16 +358,16 @@ Everything above works the same when the layers are separate image files (PNG, W
 ```
 assets/mia/
   90 body.png
-  80 hair-back.png
+  80 hair_back.png
   70 head.png
   60 face.neutral default.png
   60 face.happy.png
   50 whites eyes.open default.png
-  40 pupils-camera eyes.open look.camera default.png
-  40 pupils-left eyes.open look.left.png
+  40 pupils_camera eyes.open look.camera default.png
+  40 pupils_left eyes.open look.left.png
   40 lids eyes.closed.png
-  20 hair-top hat.off.png
-  20 hair-under-brim hat.on.png
+  20 hair_top hat.off.png
+  20 hair_under_brim hat.on.png
   10 hat.on.png
 ```
 
@@ -389,7 +389,7 @@ assets/mia/
     40 pupils eyes.open look.left.png
     40 lids eyes.closed.png
     30 mouth.png
-  20 hair-top hat.off.png
+  20 hair_top hat.off.png
   10 hat.on.png
 ```
 
@@ -402,10 +402,10 @@ scene start
 end
 ```
 
-- `[[mia]]` shows the body, the neutral face with its pupils looking at the camera and its mouth, and the hair-top, since the hat is off.
-- `[[mia:happy]]` shows the body, the happy face's open pupils and its mouth, and the hair-top, and none of the neutral face's files.
-- `[[mia:happy:eyes.closed]]` shows the body, the happy face's lids and its mouth, and the hair-top.
-- `[[mia:look.left]]` shows the body, the neutral face's pupils looking left and its mouth, and the hair-top.
+- `[[mia]]` shows the body, the neutral face with its pupils looking at the camera and its mouth, and the hair top, since the hat is off.
+- `[[mia:happy]]` shows the body, the happy face's open pupils and its mouth, and the hair top, and none of the neutral face's files.
+- `[[mia:happy:eyes.closed]]` shows the body, the happy face's lids and its mouth, and the hair top.
+- `[[mia:look.left]]` shows the body, the neutral face's pupils looking left and its mouth, and the hair top.
 
 The rules:
 
@@ -423,7 +423,7 @@ An explicit `layeredimage` or `image` definition with the same name overrides th
 
 Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning on each line that names `mia`. A name no script uses is reported once, on one of its files. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
 
-Export naming differs between programs and export commands. The numbered names above are the input convention. Some export commands replace each space with a hyphen, which turns `20 hair-top hat.off.png` into `20 hair-top-hat.off.png`: a valid name that means something else, a switch called `hair-top-hat`, so nothing warns about it. Check the exported files and the exported SVG layer names, and rename them to this pattern when necessary. Measured export compatibility for Photoshop, Krita, and Clip Studio Paint is tracked in [the export compatibility follow-up](https://github.com/ImpowerGames/impower/issues/486).
+Export naming differs between programs and export commands. The numbered names above are the input convention. Some export commands replace each space inside a layer name with an underscore, which turns `20 hair_top hat.off.png` into `20 hair_top_hat.off.png`: a valid name that means something else, a switch called `hair_top_hat`, so nothing warns about it. A command that replaces each space with a hyphen produces a name the editor reports, such as `20 hair_top-hat.off.png`. Check the exported files and the exported SVG layer names, and rename them to this pattern when necessary. Measured export compatibility for Photoshop, Krita, and Clip Studio Paint is tracked in [the export compatibility follow-up](https://github.com/ImpowerGames/impower/issues/486).
 
 ## Layer files beside a picture
 
@@ -445,7 +445,7 @@ A layer belongs to one picture. `ava face.sad.png` never shows on `ava@night`; g
 
 The picture's own file is always the bottom layer. The others stack in file-name order, the first at the bottom, unless they carry a stacking number: the first word after the picture's name, when it is made only of digits. The number means what it means in a portrait folder: the lowest number is on top. The number is never part of a reference. `ava 2.png` is layer 2 with no name, which the editor reports. A picture whose name is only digits cannot take layer files beside it, because a file such as `7 face.happy.png` in a portrait folder is layer 7 of that folder's portrait.
 
-In file-name order a space sorts before letters, digits and hyphens: `ava hair hat.off.png` comes before `ava hair-back.png`, so it stacks below it.
+In file-name order a space sorts before letters, digits and underscores: `ava hair hat.off.png` comes before `ava hair_back.png`, so it stacks below it.
 
 ```
 assets/Images/Portraits/

@@ -47,7 +47,7 @@ describe("SVG attribute ingestion contract", () => {
     expect(vocabulary.diagnostics).toContainEqual(expect.objectContaining({code: "contradictory-inherited-condition", layer: "pose.a.c"}));
   });
   it("accepts intersecting option lists and independent sibling conditions", () => {
-    const vocabulary = buildAttributeVocabulary([{key: "a", name: "arms.phone"}, {key: "b", name: "arms.phone.phone-left", parent: "a"}, {key: "c", name: "arms.down"}]);
+    const vocabulary = buildAttributeVocabulary([{key: "a", name: "arms.phone"}, {key: "b", name: "arms.phone.phone_left", parent: "a"}, {key: "c", name: "arms.down"}]);
     expect(vocabulary.diagnostics).toEqual([]);
   });
 });

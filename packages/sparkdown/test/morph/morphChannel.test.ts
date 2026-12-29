@@ -46,7 +46,7 @@ describe("morph channel", () => {
     const channel = program.morphs!;
     const recipe = parseMorphRecipe(channel.recipes["blink"]!);
     expect(recipe?.method).toBe("bend");
-    expect(recipe?.clips).toEqual([{ between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"] }]);
+    expect(recipe?.clips).toEqual([{ between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"] }]);
     const refs = channel.variants["bunny"]!;
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({ morphs: ["blink"], image: "bunny", selection: "{}", groups: ["eyes"] });
