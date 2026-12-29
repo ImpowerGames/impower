@@ -203,10 +203,10 @@ describe("a comment that a later line closes keeps its closing brackets before a
 
 describe("a comment that spans lines inside a dotted path is the path's (I-1613)", () => {
   test.each(PLACES)("%s", (_, write) => {
-    for (const path of ["player --[[a\nb]] . mood", "player --[[a\n]].mood", "player --[=[a\n  ]] ]=] .mood"]) {
+    for (const path of ["player --[[a\nb]] . mood", "player --[[a\n]].mood", "player --[=[a\n  ]] ]=] .mood", "player --[[a\n[b]] . mood", "player --[[a\nb]] --[[c]] . mood", "player --[[a\nb]]--[[c\nd]].mood"]) {
       const text = write(`n = ${path}`);
       expect(errorsOf(text), text).toEqual([]);
-      expect(commentsOf(text).map((node) => node.text.trim()), text).toEqual([path.slice(path.indexOf("--"), path.lastIndexOf("]") + 1)]);
+      expect(commentsOf(text).map((node) => node.text).join("").trim(), text).toBe(path.slice(path.indexOf("--"), path.lastIndexOf("]") + 1));
       expect(shapeOf(text), text).toMatch(/ChainedPropertyAccess \(LuauPropertyAccessor \(LuauAccessorOperator \) \(LuauPropertyName/);
       expect(shapeOf(text), text).not.toContain("ERROR_UNRECOGNIZED");
     }

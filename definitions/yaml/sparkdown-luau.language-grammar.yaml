@@ -1062,8 +1062,8 @@ variables:
   LUAU_LINE_TO_EARLIER_COMMENT_CLOSE: (?:^(?:[^\[\n]|\[[^\[\]\n]*\])*\]=*\])
   # lookaround: `LuauPropertyIndexer` and `LuauString` end in the same brackets as a comment from an earlier line, which `LuauTypeTrailingBlockCommentClose` reads. The line behind tells them apart, since it opens no bracket for the comment's. The statement after the comment is `LuauSparkdownFollowingStatement`'s on a scene's line, which `Action` would read as text, and the rule that held the comment has closed by then, so no order or end can carry the choice. The first check keeps a long line of prose cheap.
   LUAU_EARLIER_COMMENT_CLOSE_BEHIND: (?:(?<=\])(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}))
-  # lookaround: `LuauAccessPath` ended before the comment, whose first line cannot show that a member follows its close, so the member is told by the brackets behind it. An index is left out: `LuauTableIndexDeclaration` begins the same way after a comment.
-  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?:(?=[.]{{WS}}*{{LUAU_WORD}})(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}{{WS}}*))
+  # lookaround: `LuauAccessPath` ended before the comment, whose first line cannot show that a member follows its close, so the member is told by the brackets behind it. `LuauAccessPath` reads a member after an index itself, and no other value that ends in them has one. An index is left out: `LuauTableIndexDeclaration` begins the same way after a comment.
+  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?:(?=[.]{{WS}}*{{LUAU_WORD}})(?<=\]=*\]{{WS}}*))
   # lookaround: `LuauComment` begins at the same comment, as `LuauCommentedPropertyAccess` says.
   LUAU_COMMENTED_MEMBER_START: (?:(?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)|{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}})
   # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`. `LuauSparkdownExplicitExpression` would read the statement into the declaration.
