@@ -9,7 +9,7 @@ import { testShell } from "../../../skills/drive-web-editor/redgreen.mjs";
 
 export async function verifyRemoval(selected = "all") {
   const { create, remove, ownShellUsers } = filer;
-  const scratch = fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "filer-removal-"));
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "filer-removal-")));
   const root = path.join(scratch, "repo");
   fs.mkdirSync(root);
   console.log(`Scratch repository: ${root}`);

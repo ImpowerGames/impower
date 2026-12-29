@@ -1432,7 +1432,7 @@ async function clearLeft(abs, deps, notes, afterHand) {
   const scan = await deps.scan(abs);
   const { bytes, links } = scan;
   const linksLeft = links.length ? ` and ${n(links.length, "link")} (${listSome(links.map((l) => path.relative(abs, l.link)), 3)})` : "";
-  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; ${FINISH_BY_NAME}${afterHand}`, remaining: scan.unreadable.length ? null : bytes };
+  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; ${FINISH_BY_NAME}${afterHand}`, remaining: scan.unreadable.length ? null : bytes, dropped: true };
 }
 
 const gitWorktreeRemove = (abs, ctx, deps) => deps.exec("git", ["-c", "core.longpaths=true", "worktree", "remove", abs], ctx.mainRoot);

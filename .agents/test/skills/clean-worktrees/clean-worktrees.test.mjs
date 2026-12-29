@@ -2208,9 +2208,9 @@ async function worldChecks(mainFn, report, wanted = () => true) {
   await step("a removal git stopped part-way deletes nothing more, stays listed with the command that finishes it, and goes by name with the .git git left", async () => {
     const at = R("impower.worktrees/fix/108-stopped");
     const record = path.join(MAIN, ".git", "worktrees", "108-stopped");
-    const stopped = async (names = [], { live = false } = {}) => {
+    const world = ({ live = false, ...fails }) => {
       const pw = makeWorld();
-      addTree(pw, { path: at, branch: "fix/108-stopped", size: 2 * GB, blockedFirst: true });
+      addTree(pw, { path: at, branch: "fix/108-stopped", size: 2 * GB, ...fails });
       const { exists, readFile } = pw.deps;
       pw.deps.exists = (p) => (same(p, path.join(at, ".git")) ? pw.disk.has(at.toLowerCase()) : exists(p));
       pw.deps.readFile = (p) => (same(p, path.join(at, ".git")) ? `gitdir: ${record}\n` : readFile(p));
@@ -2218,6 +2218,10 @@ async function worldChecks(mainFn, report, wanted = () => true) {
         if (same(p, record) ? live : pw.deps.exists(p)) return {};
         throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       };
+      return pw;
+    };
+    const stopped = async (names = [], { live = false } = {}) => {
+      const pw = world({ live, blockedFirst: true });
       const r = await run(mainFn, pw, MAIN, "--apply", "--root", MAIN, ...names);
       assert.equal(r.status, 1, r.out);
       assert.match(r.out, /^failed\s+.*108-stopped\s.*stopped part-way.*2\.0 GB remain there and nothing more was removed; once nothing holds it, `--apply --root <main> --remove <path>` deletes it/m);
@@ -2232,6 +2236,14 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       const done = await finish(pw);
       assert.equal(done.status, 0, done.out);
       assert.ok(!pw.disk.has(at.toLowerCase()), "the leftover could not be finished by name");
+      const held = world({ leaves: "held" });
+      const reported = await run(mainFn, held, MAIN, "--apply", "--root", MAIN, ...names);
+      assert.equal(reported.status, 1, reported.out);
+      assert.ok(reported.out.includes("reported success but left") && reported.out.includes(FINISH_BY_NAME), reported.out);
+      held.disk.get(at.toLowerCase()).gutted = false;
+      const cleared = await finish(held);
+      assert.equal(cleared.status, 0, cleared.out);
+      assert.ok(!held.disk.has(at.toLowerCase()), "a directory git left while reporting success could not be finished by name");
     }
     const taken = await stopped([], { live: true });
     assert.match((await finish(taken)).out, /holds a \.git but is not a registered worktree/);
@@ -2905,6 +2917,7 @@ try {
   await control("a refusal that kept git's record is removed directly", [["    if (reg.registered) {", "    if (false) {"]], ["fix/35-refuses-late: expected kept, got failed"]);
   await control("a registration that could not be read is read as dropped", [["if (!reg.known) return failed(", "if (false) return failed("]], ["row for fix/42-list-fails does not say"]);
   await control("a removal git stopped part-way is finished directly", [["    const remaining = await bytesUnder(abs, deps);\n    return {", "    const remaining = await bytesUnder(abs, deps);\n    deps.removeDir(abs);\n    return {"]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("a record git dropped while reporting success is not logged", [["remaining: scan.unreadable.length ? null : bytes, dropped: true }", "remaining: scan.unreadable.length ? null : bytes }"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("git removes a worktree without long path support", [['"-c", "core.longpaths=true", ', ""]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a leftover's .git is trusted without a part-way stop in the log", [["known?.dropped && namesDroppedRecord", "namesDroppedRecord"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a leftover's .git is trusted though its record is in use", [[" && isGone(gitDir, deps);\n  } catch {", ";\n  } catch {"]], ["a removal git stopped part-way deletes nothing more"]);
