@@ -11,6 +11,8 @@ import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
 // the lowerer needs to synthesize a nil sentinel (e.g. the
 // iterator-end check in generic-for loops).
 export class NullExpression extends Expression {
+  isCleared = false;
+
   override get canFail(): boolean {
     return false;
   }
@@ -24,12 +26,12 @@ export class NullExpression extends Expression {
   }
 
   public override EmitExpression(emitter: ProgramEmitter): void {
-    emitter.emit(Op.Const, 0, ConstValue.Nil);
+    emitter.emit(Op.Const, 0, this.isCleared ? ConstValue.Cleared : ConstValue.Nil);
   }
 
   public override readonly toString = (): string => "nil";
 
   public override Equals(obj: ParsedObject): boolean {
-    return obj instanceof NullExpression;
+    return obj instanceof NullExpression && obj.isCleared === this.isCleared;
   }
 }

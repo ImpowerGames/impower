@@ -1,9 +1,9 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { getContextEntry, setContextEntry } from "../syntax/contextEntries";
+import { getContextEntry, ResolvedContextValue, setContextEntry } from "../syntax/contextEntries";
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
-import type { DefinitionAmendment } from "../types/definitionTypes";
-import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import type { ClearedKeys, DefinitionAmendment } from "../types/definitionTypes";
+import { inheritDefaults, isStructMap, withoutCleared } from "../syntax/inheritDefaults";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -32,6 +32,20 @@ function withoutMarks(struct: Struct): Struct {
   return kept;
 }
 
+function withLists(struct: Struct, cleared: ClearedKeys = {}): Struct {
+  const kept: Struct = {};
+  for (const [key, value] of Object.entries(struct)) setStructField(kept, key, asList(value, cleared[key]));
+  return kept;
+}
+
+function asList(value: unknown, cleared: ClearedKeys | true = {}): unknown {
+  if (!isStructMap(value) || value instanceof ResolvedContextValue) return value;
+  const within = cleared === true ? {} : cleared;
+  const keys = Object.keys(value).filter((key) => value[key] !== VARIABLE || within[key] !== true);
+  const items = keys.map((_, i) => (Object.hasOwn(value, String(i + 1)) ? value[String(i + 1)] : VARIABLE));
+  return items.length > 0 && !items.includes(VARIABLE) ? items.map((item, i) => asList(item, within[String(i + 1)])) : withLists(value, within);
+}
+
 export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined): Struct =>
   unread ? withoutMarks(inheritDefaults(parent, withVariables(own, unread))) : inheritDefaults(parent, own);
 
@@ -44,19 +58,42 @@ export function unreadFields(contributed: readonly Definitions[], amendments: re
       for (const [name, variables] of Object.entries(structs)) mark(type, name, getContextEntry(unread, type, name), variables);
     }
   }
-  for (const { mode, type, name, variables } of amendments) {
+  for (const { mode, type, name, variables, cleared = {} } of amendments) {
     if (isConfigDefineKind(type)) continue;
-    const before = getContextEntry(unread, type, name);
+    const written = getContextEntry(unread, type, name);
+    const before = written && withoutCleared(written, cleared);
     if (before || variables) mark(type, name, mode === "override" ? before : undefined, variables);
   }
   return unread;
 }
 
-function mergedAmendment(existing: Struct, { type, struct, variables }: DefinitionAmendment): Struct {
+const isNumberKey = (key: string): boolean => /^-?\d+$/.test(key);
+
+const nilsIn = (cleared: ClearedKeys): Struct =>
+  Object.fromEntries(
+    Object.entries(cleared)
+      .filter(([key, inner]) => inner !== true || !isNumberKey(key))
+      .map(([key, inner]) => [key, inner === true ? null : nilsIn(inner)]),
+  );
+
+function withHeldNils(merged: Struct, before: Struct, cleared: ClearedKeys): Struct {
+  const kept = { ...merged };
+  for (const [key, inner] of Object.entries(cleared)) {
+    const held = Object.hasOwn(before, key) ? before[key] : undefined;
+    const value = Object.hasOwn(kept, key) ? kept[key] : undefined;
+    if (inner === true || !isStructMap(held) || !isStructMap(value)) continue;
+    const name = held["$name"] === undefined ? null : hiddenFields(held);
+    setStructField(kept, key, name ? { ...name, ...inheritDefaults(value, nilsIn(inner)) } : withHeldNils(value, held, inner));
+  }
+  return kept;
+}
+
+function mergedAmendment(before: Struct, { type, struct, variables, cleared }: DefinitionAmendment): Struct {
+  const existing = cleared ? withoutCleared(before, cleared) : before;
   const merged = variables
-    ? withoutMarks(inheritDefaults(existing, withVariables(struct, variables), type === "style"))
-    : inheritDefaults(existing, struct, type === "style");
-  return { ...hiddenFields(existing), ...merged };
+    ? withoutMarks(withLists(inheritDefaults(existing, withVariables(struct, variables), type === "style"), cleared))
+    : withLists(inheritDefaults(existing, struct, type === "style"));
+  return { ...hiddenFields(existing), ...(cleared ? withHeldNils(merged, before, cleared) : merged) };
 }
 
 function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {
