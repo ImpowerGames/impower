@@ -1603,6 +1603,8 @@ async function removeOne(target, ctx, deps, entries, record) {
   const reserved = reservedReason(abs, ctx, deps, { unlessUnrecognised: !entry });
   if (reserved) die(`${rel} is ${reserved}; nothing was touched`);
   const job = [jobRootOf(ctx.mainRoot), filerJobRootOf(ctx.mainRoot)].some((r) => samePath(path.dirname(abs), r));
+  const jobLink = job ? behindLink(path.dirname(abs), ctx, deps) : null;
+  if (jobLink) die(`${rel}: ${jobLink}; nothing was touched`);
   const inventory = worktreeInventory(ctx, deps);
   const nesting = nestingOf(abs, inventory, deps);
   const inside = nesting.around;
@@ -1811,16 +1813,15 @@ export function checkoutSpellings(p) {
 
 const nestingIn = (dir, ctx, deps, fresh) => nestingOf(dir, (fresh ? null : ctx.nestingInventory) ?? worktreeInventory(ctx, deps), deps);
 
-function isLinkReason(dir, deps) {
-  try { return deps.isLink(dir) ? `${dir} is a link, so what is in it lies somewhere else; left for a person` : null; }
-  catch (err) { return `whether ${dir} is a link could not be read (${errorText(err)})`; }
-}
-
-function scratchLinkReason(scratch, deps) {
-  const claude = path.join(deps.tmpdir?.() ?? scratch, "claude");
-  const chain = [scratch];
-  for (let at = path.dirname(scratch); isInside(at, claude); at = path.dirname(at)) chain.push(at);
-  return chain.map((at) => isLinkReason(at, deps)).find(Boolean) ?? null;
+export function behindLink(p, ctx, deps) {
+  const temp = deps.tmpdir?.();
+  const tops = [path.dirname(ctx.mainRoot), ...(temp ? [temp, physicalOr(temp, deps)] : [])];
+  for (let at = path.resolve(p); !tops.some((top) => samePath(at, top)); at = path.dirname(at)) {
+    try { if (deps.isLink(at)) return `${at} is a link, so what is in it lies somewhere else; left for a person`; }
+    catch (err) { if (!["ENOENT", "ENOTDIR"].includes(err?.code)) return `whether ${at} is a link could not be read (${errorText(err)})`; }
+    if (path.dirname(at) === at) break;
+  }
+  return null;
 }
 
 function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps, fresh)) {
@@ -2406,10 +2407,11 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
   const log = deps.log;
   const rows = [];
   let failed = 0;
+  const link = behindLink(root, ctx, deps);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const dir = path.join(root, name);
-    const verdict = unless(verdicts[i], () => isLinkReason(root, deps));
+    const verdict = link ? { remove: false, reason: link } : verdicts[i];
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (apply) {
@@ -2418,7 +2420,7 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
         record({ decision: "removing", path: dir, why });
         try {
           const unlinked = removeJobDir(dir, () => {
-            const protection = isLinkReason(root, deps) ?? jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
+            const protection = behindLink(root, ctx, deps) ?? jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
             if (protection) throw new Refusal(protection);
           });
           decision = "removed";
@@ -2510,13 +2512,14 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
   log(`filer job directories under ${root}:`);
   const inventory = ctx.worktreeInventory ?? worktreeInventory(ctx, deps);
   const jobCtx = { ...ctx, worktrees: inventory, worktreeInventory: inventory };
+  const link = behindLink(root, ctx, deps);
   const rows = [];
   let failed = 0;
   let removable = 0;
   let bytes = 0;
   for (const name of names) {
     const dir = path.join(root, name);
-    const verdict = unless(classifyFilerJob(dir, deps, jobCtx), () => isLinkReason(root, deps));
+    const verdict = link ? { remove: false, reason: link } : classifyFilerJob(dir, deps, jobCtx);
     const size = await deps.scan(dir).then((s) => s.bytes, () => null);
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
@@ -2531,7 +2534,7 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
         try {
           removeJobDir(dir, () => {
             const freshInv = worktreeInventory(ctx, deps);
-            const again = unless(classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv }), () => isLinkReason(root, deps));
+            const again = unless(classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv }), () => behindLink(root, ctx, deps));
             if (!again.remove) throw new Refusal(again.reason);
           });
           decision = "removed";
@@ -3109,7 +3112,7 @@ export function cleanJobFiles(ctx, deps, apply, record) {
     const names = deps.listFiles?.(root) ?? [];
     if (!names.length) return { failed: 0, rows: [] };
     const nesting = nestingIn(root, ctx, deps, apply);
-    const itself = isLinkReason(root, deps) ?? (nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting));
+    const itself = behindLink(root, ctx, deps) ?? (nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting));
     const blocked = itself && `the ${kind} job folder cannot be cleaned: ${itself}`;
     const place = `directly under the ${kind} job folder`;
     return settleFiles(names.map((name) => ({ file: path.join(root, name), blocked })), ctx, deps, apply, record, { base: root, place, where: `${place}, where only job directories live` });
@@ -3388,7 +3391,9 @@ const physicalOr = (p, deps) => {
 function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
   const now = Date.parse(deps.now());
   const run = readRunRecord(named, deps);
+  const link = behindLink(path.dirname(path.resolve(named.record)), ctx, deps);
   if (run.gone) {
+    if (link) return { remove: false, reason: `its record could not be found, and ${link}` };
     const mtime = deps.mtimeMs(named.pointer);
     if (mtime == null) return { remove: false, reason: "its record is gone, but when the pointer was last written could not be read" };
     const age = now - mtime;
@@ -3408,8 +3413,7 @@ function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
   if (path.basename(named.pointer) !== pointerName(record.ticketsRepository ?? record.repository, record.issue)) keep.push(`its record is of ${record.ticketsRepository ?? record.repository}#${record.issue}, another run`);
   const problem = recordFolderProblem(named.record, record) ?? recordFolderProblem(named.record, { issue: record.issue, checkout: ctx.mainRoot });
   if (problem) keep.push(problem);
-  try { if (deps.isLink(dir)) keep.push(`${dir} is a link`); }
-  catch (err) { keep.push(`${dir} could not be read (${errorText(err)})`); }
+  if (link) keep.push(link);
   const pointers = runPointers(ctx, deps);
   const others = pointers.records.filter((p) => !samePath(p.pointer, named.pointer));
   const pointed = pointerReason(dir, { ...pointers, records: others }) ?? pointerReason(physicalOr(dir, deps), { records: others.map((p) => ({ ...p, record: physicalOr(p.record, deps) })), unreadable: [] });
@@ -3583,14 +3587,14 @@ export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli
   return { remove: true, reason: recorded ? "files left at the top of a session's scratch directory, whose every ticket folder that records it is finished" : "files left at the top of a finished session's scratchpad, whose every writer directory goes" };
 }
 
-function readTicketFolder(dir, deps) {
+function readTicketFolder(dir, ctx, deps) {
   const folder = { dir, issue: ticketOfFolder(dir), artifacts: [], others: [], loose: [], records: [], unread: null };
   let entries;
   try {
     if (deps.isLink(dir)) return { ...folder, unread: "it is a link" };
     entries = deps.readEntries(dir);
   } catch (err) { return { ...folder, unread: errorText(err) }; }
-  folder.records = scratchRecordsIn(dir, entries, deps.readFile).map((r) => ({ ...r, key: r.scratch ? scratchKey(r.scratch, deps) : null }));
+  folder.records = scratchRecordsIn(dir, entries, deps.readFile).map((r) => ({ ...r, key: r.scratch ? scratchKey(r.scratch, ctx, deps) : null }));
   for (const entry of entries) {
     const at = path.join(dir, entry.name);
     if (folder.records.some((r) => r.file === at)) continue;
@@ -3613,12 +3617,13 @@ export function ticketFolders(ctx, deps) {
   for (const entry of entries.filter((e) => e.isDirectory() || e.isSymbolicLink())) {
     const dir = path.join(root, entry.name);
     if (ticketOfFolder(dir) === null) found.strangers.push(dir);
-    else found.folders.push(readTicketFolder(dir, deps));
+    else found.folders.push(readTicketFolder(dir, ctx, deps));
   }
   return found;
 }
 
-function scratchKey(scratch, deps) {
+function scratchKey(scratch, ctx, deps) {
+  if (behindLink(scratch, ctx, deps)) return norm(scratch);
   try { return norm(physicalPath(scratch, deps)); } catch { return norm(scratch); }
 }
 
@@ -3626,7 +3631,7 @@ const recordsScratch = (folder, key) => folder.records.some((r) => r.key === key
 
 function layoutOf(scratch, ctx, deps) {
   const tmpdir = deps.tmpdir?.();
-  if (!tmpdir) return null;
+  if (!tmpdir || behindLink(scratch, ctx, deps)) return null;
   const claude = path.join(tmpdir, "claude");
   let parts;
   try { parts = path.relative(physicalPath(claude, deps), physicalPath(scratch, deps)).split(path.sep); } catch { return null; }
@@ -3648,7 +3653,7 @@ function scratchesToJudge(ctx, deps, folders, chosen, only) {
   }
   const sessions = only && !only.dirs ? [] : sessionScratches(ctx, deps);
   const found = sessions.map((session) => {
-    const key = scratchKey(session.scratch, deps);
+    const key = scratchKey(session.scratch, ctx, deps);
     const named = recorded.get(key);
     recorded.delete(key);
     return { ...session, key, recorded: Boolean(named), whole: !only || Boolean(named?.chosen) };
@@ -3686,10 +3691,11 @@ function scratchWaits(key, jobs, ctx, deps, gone) {
   return naming.some((folder) => recordsScratch(folder, key)) ? { folders: [], why: null } : null;
 }
 
-function recordStays(record, deps, going) {
+function recordStays(record, ctx, deps, going) {
   if (record.unread) return `its scratch record ${path.basename(record.file)} could not be read (${record.unread}); left for a person`;
+  const link = behindLink(record.scratch, ctx, deps);
+  if (link) return `its scratch record ${path.basename(record.file)} names ${record.scratch}, and ${link}`;
   let left;
-  try { if (deps.isLink(record.scratch)) return `its scratch record ${path.basename(record.file)} names ${record.scratch}, which is a link; left for a person`; } catch {}
   try { left = deps.readEntries(record.scratch).filter((e) => !going.has(norm(path.join(record.key, e.name)))); }
   catch (err) {
     if (err?.code === "ENOENT") return null;
@@ -3770,7 +3776,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   for (const folder of chosen) for (const dir of folder.artifacts) {
     const scan = await scanOf(dir);
     const judged = new Map();
-    const went = await written.settle(dir, path.relative(jobs.root, dir), judge(dir, "cli", null, scan, false), scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judge(dir, "cli", null, scan, true, judged))));
+    const went = await written.settle(dir, path.relative(jobs.root, dir), judge(dir, "cli", null, scan, false), scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => unless(judge(dir, "cli", null, scan, true, judged), () => behindLink(dir, ctx, deps)))));
     if (went && !apply) lost.add(dir);
     if (!went) sizes.set(folder.dir, (sizes.get(folder.dir) ?? 0) + (scan?.bytes ?? 0));
   }
@@ -3780,12 +3786,12 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   for (const item of items) {
     sessions.header(`session scratch under ${item.root} (${item.label}):`);
     const inLayout = item.layout !== null;
-    const outside = { remove: false, reason: `it is in ${item.scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed` };
+    const linked = () => behindLink(item.scratch, ctx, deps);
+    const outside = { remove: false, reason: linked() ?? `it is in ${item.scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed` };
     const verdicts = [];
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
     const foreign = foreignOf();
     const label = (dir) => path.relative(item.root, dir) || path.basename(dir);
-    const linked = () => scratchLinkReason(item.scratch, deps);
     const lasting = !inLayout || Boolean(linked());
     const judgeDir = (dir, from, scan, fresh, judged) => unless(judge(dir, item.layout, from, scan, fresh, judged), linked);
     for (const dir of item.dirs) {
@@ -3826,7 +3832,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
 
   const rest = section(`what else is in the ticket folders under ${jobs.root}:`, "ticket folder entry", "ticket folder entries");
   for (const { dir } of chosen) {
-    const folder = readTicketFolder(dir, deps);
+    const folder = readTicketFolder(dir, ctx, deps);
     const scan = folder.unread ? null : await scanOf(dir);
     const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? commandLineReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, { judged });
     const waiting = waitsFor(ctx, false, new Map(), folder);
@@ -3834,7 +3840,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     const fresh = waiting || !apply ? null : freshNow();
     const judged = new Map();
     const again = () => {
-      const why = waitsFor({ ...fresh, pointers: runPointers(ctx, deps) }, true, judged, readTicketFolder(dir, deps));
+      const why = waitsFor({ ...fresh, pointers: runPointers(ctx, deps) }, true, judged, readTicketFolder(dir, ctx, deps));
       if (why) throw new Refusal(`its ticket folder is not finished: ${why}`);
     };
     const name = path.relative(jobs.root, dir);
@@ -3860,7 +3866,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     }
     const kept = [];
     if (!waiting) for (const scratchRecord of folder.records) {
-      const why = recordStays(scratchRecord, deps, going);
+      const why = recordStays(scratchRecord, ctx, deps, going);
       if (why) {
         kept.push({ why, lasting: !scratchRecord.unread });
         continue;
@@ -3869,7 +3875,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
       try { size = deps.lstat(scratchRecord.file).size ?? null; } catch {}
       if (!(await rest.settle(scratchRecord.file, path.relative(jobs.root, scratchRecord.file), { remove: true, reason: `the scratch directory it names, ${scratchRecord.scratch}, is gone or empty` }, size, () => {
         again();
-        const now = recordStays(scratchRecord, deps, new Set());
+        const now = recordStays(scratchRecord, ctx, deps, new Set());
         if (now) throw new Refusal(now);
         deps.removeFile(scratchRecord.file);
       }))) stays++;
@@ -3883,7 +3889,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   }
   if (!only) {
     for (const dir of jobs.strangers) {
-      const scan = isLinkReason(dir, deps) ? null : await scanOf(dir);
+      const scan = behindLink(dir, ctx, deps) ? null : await scanOf(dir);
       await rest.settle(dir, path.relative(jobs.root, dir), { remove: false, reason: "not a ticket folder (issue-<N>), so whose it is cannot be told; left for a person" }, scan?.bytes ?? null, null);
     }
   }

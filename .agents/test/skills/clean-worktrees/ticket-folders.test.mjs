@@ -303,9 +303,12 @@ try {
     f.dir(35, "writer-35-a", f.repo);
     victims.push(write(path.join(f.at, "elsewhere-review", "pr-7", "round-1", "review.txt")));
     victims.push(write(path.join(f.at, "elsewhere-filer", "filer-7-a", "owner.json"), JSON.stringify({ state: "removed" })));
+    const strays = ["review", "filer"].map((kind) => [path.join(`${f.repo}.${kind}-jobs`, `misc-${kind}`), write(path.join(f.at, `elsewhere-${kind}`, `misc-${kind}`, "important.txt"))]);
+    victims.push(...strays.map(([, file]) => file));
     for (const number of [7, 35]) f.closed.add(number);
     const r = await f.apply();
-    for (const name of ["pr-7", "filer-7-a"]) assert.match(r.lines.find((l) => l.split(/\s+/)[1] === name) ?? r.out, /^kept .*-jobs is a link, so what is in it lies somewhere else/);
+    for (const name of ["pr-7", "filer-7-a", "misc-review", "misc-filer"]) assert.match(r.lines.find((l) => l.split(/\s+/)[1] === name) ?? r.out, /^kept [^;]*-jobs is a link, so what is in it lies somewhere else; left for a person$/);
+    for (const [dir] of strays) await assert.rejects(f.run(["--apply", "--root", f.repo, "--remove", dir]), /-jobs is a link, so what is in it lies somewhere else; left for a person; nothing was touched/);
     assert.equal(r.lines.filter((l) => /^kept\s+keep-me\.txt\s.*job folder cannot be cleaned: .*-jobs is a link/.test(l)).length, 3, r.out);
     const refused = (result) => assert.equal(result.lines.filter((l) => l.startsWith("kept") && l.includes("impower.writer-jobs ") && l.endsWith("the ticket folders could not be read (it is a link)")).length, 1, result.out);
     refused(r);
@@ -345,8 +348,14 @@ try {
       fs.symlinkSync(target, link, LINK);
       const swept = await f.sweep(true);
       assert.deepEqual([behind.filter((p) => !fs.existsSync(p)), swept.rows.length], [[], 3], `${name}:\n${swept.out}`);
-      assert.ok(swept.rows.every((x) => x.decision === "kept" && x.lasting && (x.files || x.why.includes(`${link} is a link, so what is in it lies somewhere else`))), `${name}:\n${swept.out}`);
+      const says = (x) => x.decision === "kept" && x.lasting && x.why.includes(`${link} is a link, so what is in it lies somewhere else`);
+      assert.ok(swept.rows.every((x) => x.files || says(x)), `${name}:\n${swept.out}`);
+      for (const dir of ["launch-36-a", "writer-36-a"]) fs.rmSync(path.join(scratch, dir), { recursive: true });
+      const record = f.records(36, path.join(link, path.relative(target, scratch)));
+      const alone = await f.sweep(true), files = alone.rows.filter((x) => x.files);
+      assert.deepEqual([fs.existsSync(behind[0]), fs.existsSync(record), files.length, files.every(says)], [true, true, 1, true], `${name}, files alone:\n${alone.out}`);
       fs.unlinkSync(link);
+      fs.rmSync(f.jobs, { recursive: true });
     }
     const scratch = path.join(claude, "s", "000000000037", "scratchpad"), target = path.join(f.at, "unmounted");
     fs.mkdirSync(target);
@@ -355,6 +364,58 @@ try {
     fs.rmdirSync(target);
     const kept = f.records(36, scratch), swept = await f.sweep(true);
     assert.ok(fs.existsSync(kept), `a record whose scratch directory is a link that leads nowhere goes:\n${swept.out}`);
+  });
+
+  await check("a scratch record that leads through a link says nothing about the session at its end", async (f) => {
+    const claude = path.join(f.temp, "claude"), theirs = f.session("000000000099"), cli = path.join(sessionScratchRoot(f.repo, f.temp), "session-99", "scratchpad");
+    const victims = [theirs, cli].flatMap((dir) => [write(path.join(dir, "notes.md"))]);
+    victims.push(write(path.join(theirs, "launch-36-a", "out.jsonl")));
+    f.closed.add(36);
+    const session = path.join(claude, "s", "000000000036"), elsewhere = path.join(f.at, "some-link"), above = path.join(f.at, "above");
+    for (const [name, link, to, scratch] of [
+      ["scratchpad", path.join(session, "scratchpad"), theirs, path.join(session, "scratchpad")],
+      ["session folder", session, path.dirname(theirs), path.join(session, "scratchpad")],
+      ["a link outside the temp directory", elsewhere, cli, elsewhere],
+      ["a link above a path outside the temp directory", above, path.dirname(cli), path.join(above, "scratchpad")],
+      ["a session folder that leads nowhere", session, path.join(f.at, "unmounted"), path.join(session, "scratchpad")],
+    ]) {
+      fs.rmSync(session, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(link), { recursive: true });
+      if (!fs.existsSync(to)) fs.mkdirSync(to);
+      fs.symlinkSync(to, link, LINK);
+      if (to.endsWith("unmounted")) fs.rmdirSync(to);
+      const record = f.records(36, scratch), swept = await f.sweep(true);
+      assert.deepEqual([victims.filter((v) => !fs.existsSync(v)), fs.existsSync(record)], [[], true], `${name}:\n${swept.out}`);
+      assert.match(swept.rows.find((x) => x.path === f.folder(36))?.why ?? swept.out, /is a link, so what is in it lies somewhere else/, name);
+      fs.unlinkSync(link);
+    }
+  });
+
+  await check("a finished run behind a linked ticket folder keeps its record, its files and its pointer", async (f) => {
+    f.closed.add(74);
+    for (const at of [f.jobs, f.folder(74)]) {
+      const target = path.join(f.at, `behind-${path.basename(at)}`), inner = path.relative(at, path.join(f.folder(74), "writer-74-a"));
+      const record = path.join(f.folder(74), "writer-74-a", "run.json");
+      const files = [
+        write(path.join(target, inner, "run.json"), JSON.stringify({ version: 2, revision: 1, runId: "run-74", repository: "acme/code", ticketsRepository: "acme/tickets", issue: 74, checkout: f.repo, coordinator: { session: "local_74", host: "OTHERHOST" }, operations: [], log: [], tickets: {} })),
+        write(path.join(target, inner, "owner.json"), JSON.stringify({ issue: 74, worktree: f.repo })),
+        write(path.join(target, inner, "plan.json"), "{}"),
+      ];
+      const old = new Date(Date.now() - 72 * 3_600_000);
+      files.push(write(path.join(f.repo, ".git", "orchestrate-issues", "acme_tickets-74.json"), JSON.stringify({ record, coordinator: "local_74", host: "OTHERHOST", since: old.toISOString() })));
+      fs.utimesSync(files.at(-1), old, old);
+      fs.mkdirSync(path.dirname(at), { recursive: true });
+      fs.symlinkSync(target, at, LINK);
+      const pointerRow = (r) => r.lines.find((l) => /^\w+\s+acme\/tickets#74\s/.test(l)) ?? r.out;
+      const r = await f.apply();
+      assert.match(pointerRow(r), /^kept .* is a link, so what is in it lies somewhere else/);
+      assert.deepEqual(files.filter((p) => !fs.existsSync(p)), [], r.out);
+      fs.renameSync(target, `${target}-unmounted`);
+      const away = await f.apply();
+      assert.match(pointerRow(away), /^kept .*its record could not be found, and .* is a link/);
+      fs.unlinkSync(at);
+      fs.rmSync(f.jobs, { recursive: true, force: true });
+    }
   });
 
   await check("a removal by name reads no session scratch but what the ticket's folder records", async (f) => {

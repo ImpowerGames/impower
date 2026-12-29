@@ -14,7 +14,7 @@ import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/nativ
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { ticketFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
-import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { behindLink, liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { githubCacheDir } from "../drive-web-editor/scratch-locations.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
@@ -2374,14 +2374,13 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
   const parents = artifactParentsOf(record, [number]);
   const listing = processes();
   const removed = [], kept = [];
-  const root = writerJobRootOf(mainCheckout(record.checkout));
+  const mainRoot = mainCheckout(record.checkout);
   for (const parent of parents) {
+    const link = behindLink(parent, { mainRoot }, liveDeps);
+    if (link) { if (fs.existsSync(parent)) kept.push({ dir: parent, reason: link }); continue; }
     let entries;
-    try {
-      const link = [samePath(path.dirname(parent), root) ? root : parent, parent].find((at) => fs.lstatSync(at).isSymbolicLink());
-      if (link) { kept.push({ dir: link, reason: "it is a link, so what is in it lies somewhere else" }); continue; }
-      entries = fs.readdirSync(parent, { withFileTypes: true });
-    } catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
+    try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
+    catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
     for (const entry of entries) {
       if (!isArtifactDir(entry)) continue;
       const kind = ARTIFACT_DIR.exec(entry.name);

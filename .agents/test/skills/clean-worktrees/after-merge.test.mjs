@@ -642,6 +642,20 @@ try {
     assert.deepEqual([t.standing(), fs.readdirSync(folder), fs.readdirSync(path.dirname(pad)), fs.existsSync(path.join(pad, "notes")), fs.existsSync(another)], [none, ["scratch-abcdef.json"], ["w"], true, true]);
   });
 
+  check("a writer directory behind a linked scratch directory stays, and the program says that the link is why", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 22, 122);
+    const pad = path.dirname(path.dirname(t.writer)), elsewhere = path.join(path.dirname(repo), "elsewhere");
+    fs.renameSync(pad, elsewhere);
+    fs.symlinkSync(elsewhere, pad, process.platform === "win32" ? "junction" : "dir");
+    await t.start();
+    t.settle("merged");
+    const { ended } = await t.ended();
+    holds(ended.why, `${pad} is a link, so what is in it lies somewhere else`);
+    assert.deepEqual([t.standing(), fs.existsSync(path.join(elsewhere, "w", path.basename(t.writer), "owner.json"))], [{ ...none, writer: true }, true]);
+    fs.unlinkSync(pad);
+  });
+
   for (const one of aloneCases) await runCase(one);
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (cases.length) await runCase(cases.shift());

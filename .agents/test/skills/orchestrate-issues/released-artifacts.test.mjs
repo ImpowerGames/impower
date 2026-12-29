@@ -108,6 +108,16 @@ try {
     fs.rmSync(folder, { recursive: true });
   }
 
+  {
+    const above = path.join(tmp, "linked-session"), target = path.join(outside, "session"), behind = path.join(target, "scratchpad", "launch-101-L6");
+    fs.mkdirSync(behind, { recursive: true });
+    fs.symlinkSync(target, above, "junction");
+    const recorded = path.join(above, "scratchpad");
+    const { removed, kept } = clean(recordOf({ 101: slot({ history: [released({ artifactParent: recorded })], results: [{ time: later, report: {} }] }) }));
+    assert.deepEqual([removed, kept.map((k) => k.dir), fs.existsSync(behind)], [[], [recorded], true], "a link above a recorded parent loses what lies behind it");
+    fs.unlinkSync(above);
+  }
+
   for (const at of [folder, path.dirname(folder)]) {
     const target = path.join(outside, `behind-${path.basename(at)}`), behind = path.join(target, path.relative(at, folder), "launch-101-L4");
     fs.mkdirSync(behind, { recursive: true });
@@ -115,7 +125,7 @@ try {
     else fs.rmdirSync(at);
     fs.symlinkSync(target, at, "junction");
     const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }));
-    assert.deepEqual([removed, kept.map((k) => k.dir), fs.existsSync(behind)], [[], [at], true], `a linked ${path.basename(at)} loses what lies behind it`);
+    assert.deepEqual([removed, kept.map((k) => [k.dir, k.reason.startsWith(`${at} is a link`)]), fs.existsSync(behind)], [[], [[folder, true]], true], `a linked ${path.basename(at)} loses what lies behind it`);
     fs.unlinkSync(at);
   }
 

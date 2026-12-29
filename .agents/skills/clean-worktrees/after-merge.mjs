@@ -246,7 +246,10 @@ async function removeTicket(record, deps, lines) {
   if (left.refused) return left.refused;
   const stays = lines.slice(from).filter((l) => /^(?:kept|failed)\s/.test(l) && !left.lasting.includes(l)).map((l) => l.replace(/\s{2,}/g, "  "));
   if (stays.length) return `the worktree is gone, and this stays: ${stays.join("; ")}`;
-  if (fs.existsSync(record.writer.dir)) return `the worktree is gone, and the private writer directory ${record.writer.dir} stays: it is neither in the ticket's folder nor in a session scratch folder clean-worktrees reads`;
+  if (fs.existsSync(record.writer.dir)) {
+    const row = left.lasting.find((l) => l.includes(path.basename(record.writer.dir)));
+    return `the worktree is gone, and the private writer directory ${record.writer.dir} stays: ${row ? row.replace(/\s{2,}/g, "  ") : "it is neither in the ticket's folder nor in a session scratch folder clean-worktrees reads"}`;
+  }
   return null;
 }
 
