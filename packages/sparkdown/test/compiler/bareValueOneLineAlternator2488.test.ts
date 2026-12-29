@@ -12,8 +12,6 @@ const CONDITIONAL = new Set(["LuauSparkdownConditionalAlternatorBlock", "LuauSpa
 
 const scene = (...lines: string[]) => ["scene start", '  local mood = "happy"', "  local n = 2", '  local player = { mood = "happy" }', ...lines.map((line) => `  ${line}`), "  After.", "end", ""].join("\n");
 
-const inArm = (line: string) => scene("queue", `  | ${line}`, "end");
-
 const blocks = (text: string) => {
   const found: { name: string; text: string; parent: string }[] = [];
   getParser()
@@ -66,19 +64,6 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     expect(shape(bare)).toEqual(shape(bracketed));
   });
 
-  test.for<[string, string]>([
-    ["match mood | happy => A. | other => B. end", "A.\nAfter.\n"],
-    ["match(mood) | happy => A. | other => B. end", "A.\nAfter.\n"],
-    ["plural n | one => A. | other => B. end", "B.\nAfter.\n"],
-    ["plural(n) | one => A. | other => B. end", "B.\nAfter.\n"],
-    ["plural 1 | one => A. | other => B. end", "A.\nAfter.\n"],
-    ["plural .5 | one => A. | other => B. end", "B.\nAfter.\n"],
-    ["plural -1 | one => A. | other => B. end", "A.\nAfter.\n"],
-    ['match("very happy") | other => She waits. end', "She waits.\nAfter.\n"],
-  ])("the game plays `%s` in an arm as alternatives", ([line, out], context) => {
-    expect(play(inArm(line), context)).toEqual({ errors: [], warnings: [], out });
-  });
-
   test.each([
     ["cycle | match mood | happy => A. | other => B. end | C. end", "match mood | happy => A. | other => B. end"],
     ["cycle | match(mood) | happy => A. | other => B. end | C. end", "match(mood) | happy => A. | other => B. end"],
@@ -88,14 +73,6 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     expect(found[0]).toMatchObject({ name: SEQUENTIAL, text: line });
     expect(found).toContainEqual({ name: SINGLE, text: inner, parent: SEQUENTIAL });
     expect(storyTextHoldingBars(scene(line))).toEqual([]);
-  });
-
-  test("the game plays a nested bare-value set as it plays the bracketed one", (context) => {
-    const loop = (line: string) => scene("for i = 1, 2 do", "  cycle", `    | ${line}`, "    | C.", "  end", "end");
-    const bare = play(loop("match mood | happy => A. | other => B. end"), context);
-    const bracketed = play(loop("match(mood) | happy => A. | other => B. end"), context);
-    expect(bare).toEqual({ errors: [], warnings: [], out: "A.\nC.\nAfter.\n" });
-    expect(bare).toEqual(bracketed);
   });
 
   test.for<string[]>([
@@ -129,10 +106,9 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     expect(play(scene(...lines), context)).toEqual({ errors: [], warnings: [], out: "B.\nAfter.\n" });
   });
 
-  test("a bracketed value holding a closed block comment opens a one-line set, as without this change", (context) => {
+  test("a bracketed value holding a closed block comment opens a one-line set, as without this change", () => {
     const line = 'match("happy" --[[ note | hidden ]]) | happy => A. | other => B. end';
     expect(blocks(scene(line))[0]).toMatchObject({ name: SINGLE, text: line });
-    expect(play(inArm(line), context)).toEqual({ errors: [], warnings: [], out: "A.\nAfter.\n" });
   });
 
   test.for<[string[], string[]]>([
@@ -149,9 +125,8 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     ["match mood | happy => A. | other => B. end --[[ note ]]"],
     ["match mood | happy => A. | other => B. end --[====[ note ]====] -- trailing"],
     ["match(mood) | happy => A. | other => B. end --[[ note ]]"],
-  ])("`%s` closes its one-line set before a trailing comment", ([line], context) => {
+  ])("`%s` closes its one-line set before a trailing comment", ([line]) => {
     expect(blocks(scene(line))[0]).toMatchObject({ name: SINGLE });
-    expect(play(inArm(line), context)).toEqual({ errors: [], warnings: [], out: "A.\nAfter.\n" });
   });
 
   test.each([

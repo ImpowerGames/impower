@@ -20,7 +20,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { ProjectReadView } from "../contracts";
 import { BUILTIN_VALUE } from "../inputTables";
-import type { ExpectedType } from "../tables/definitionProperties";
+import { type ExpectedType, UNWRITABLE } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { runsFromOne, withoutBrackets } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
@@ -28,6 +28,7 @@ import type { FieldDocument } from "./storeFields";
 
 const HELD = "\u0001held";
 const LIST_GIVEN = "\u0001list";
+const TABLE_GIVEN = "\u0001table";
 const IN_PLACE = "\u0001inPlace";
 const NEXT_PART = "\u0002";
 const NEXT_HELD = "\u0003";
@@ -44,6 +45,7 @@ export interface StatementPlace {
 export interface HeldFields {
   placeOf(statement: StatementPlace | undefined, target: DefinedTarget, path: Path, value: AstExpr, expected: ExpectedType): Path | undefined;
   listPlaceOf(target: DefinedTarget, expected: ExpectedType): Path;
+  tablePlaceOf(target: DefinedTarget, expected: ExpectedType): Path;
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
   linesOf(type: string, name: string): readonly string[];
@@ -53,6 +55,7 @@ export interface HeldFields {
 export const NOTHING_HELD: HeldFields = {
   placeOf: () => undefined,
   listPlaceOf: (_, { path }) => path,
+  tablePlaceOf: (_, { path }) => [...path, TABLE_GIVEN],
   isReplaced: () => false,
   startsEmpty: () => false,
   linesOf: () => [],
@@ -91,6 +94,8 @@ function setHeld(fields: Map<string, Held>, key: string, held: Held | undefined)
   if (held === undefined) fields.delete(key);
   else fields.set(key, held);
 }
+
+const placeInside = (inner: Path): string => inner.map((key) => `${NEXT_PART}${key}`).join("");
 
 const within = (key: string, places: readonly Path[]): Path[] => places.map((place) => [key, ...place]);
 
@@ -159,12 +164,19 @@ class ProgramHeldFields implements HeldFields {
   }
 
   listPlaceOf({ type }: DefinedTarget, { declaredIn, path, inner }: ExpectedType): Path {
-    const inside = inner.join(NEXT_PART);
+    const inside = placeInside(inner);
     this.addLine(type, declaredIn, `L${path.join(NEXT_PART)}${HELD_AT}${inside}`);
     return [...path, `${LIST_GIVEN}${inside}`];
   }
 
+  tablePlaceOf({ type }: DefinedTarget, { declaredIn, path, inner }: ExpectedType): Path {
+    const inside = placeInside(inner);
+    if (inside) this.addLine(type, declaredIn, `G${path.join(NEXT_PART)}${HELD_AT}${inside}`);
+    return [...path, `${TABLE_GIVEN}${inside}`];
+  }
+
   private addLine(type: string, name: string, line: string): void {
+    if (UNWRITABLE.test(line)) return;
     const key = `${type}.${name}`;
     this.lines.set(key, (this.lines.get(key) ?? new Set<string>()).add(line));
   }

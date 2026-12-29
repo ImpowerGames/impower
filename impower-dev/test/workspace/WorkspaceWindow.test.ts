@@ -1303,6 +1303,7 @@ describe("WorkspaceWindow store transitions", () => {
 const PREVIEW_DEFAULTS = {
   previewMode: "game",
   previewFollowsCursor: true,
+  previewFollowsPlayed: true,
   previewIdleAnimations: true,
   previewTypingPauses: false,
   previewScreenplaySync: true,
@@ -1791,8 +1792,44 @@ describe("Route pins", () => {
       {
         pins: [{ uri: MAIN, line: 7, offer: 1 }],
         played: [{ uri: MAIN, line: 9, offer: 1 }],
+        followPlayed: true,
       },
     ]);
+  });
+
+  it("go to the player with the played-choices option each time they change, and with the pins again each time it changes", () => {
+    const win = load();
+    const posted: { method: string; params: any }[] = [];
+    const sync = createPlayerPreferenceSync(
+      (m) => posted.push(m as any),
+      () => win.getRouteChoices(),
+    );
+    const toPlayer = () =>
+      [...posted.splice(0), ...sent.splice(0)]
+        .filter((m) => m.method === "preview/setRoutePins")
+        .map((m) => m.params);
+    const pins = [{ uri: MAIN, line: 7, offer: 1 }];
+    const played = [{ uri: MAIN, line: 9, offer: 1 }];
+    try {
+      win.changeRoutePins({ add: pins, played: { add: played } });
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: true }]);
+      workspaceSettings.setPreference("previewFollowsPlayed", false);
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: false }]);
+      win.changeRoutePins({ played: { removeAll: true } });
+      expect(toPlayer()).toEqual([{ pins, played: [], followPlayed: false }]);
+      win.changeRoutePins({ played: { add: played } });
+      toPlayer();
+      sync.initialized();
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: false }]);
+      workspaceSettings.setPreference("previewPlayAudio", true);
+      expect(toPlayer()).toEqual([]);
+      workspaceSettings.setPreference("previewFollowsPlayed", true);
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: true }]);
+    } finally {
+      sync.dispose();
+      workspaceSettings.setPreference("previewFollowsPlayed", true);
+      workspaceSettings.setPreference("previewPlayAudio", false);
+    }
   });
 
   const PLAYED = { uri: MAIN, line: 9, offer: 1 };
@@ -3515,15 +3552,16 @@ describe("The preview's top bar", () => {
       ]);
     expect(names()).toEqual([
       ["Game preview follows cursor", "true"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "false"],
       ["Play inspector audio", "true"],
       ["Show idle animations", "true"],
       ["Color typing pauses", "false"],
     ]);
-    quickToggles()[2]!.click();
-    quickToggles()[4]!.click();
+    quickToggles()[3]!.click();
     quickToggles()[5]!.click();
+    quickToggles()[6]!.click();
     quickToggles()[0]!.click();
     expect(workspaceSettings.preferences.value).toMatchObject({
       previewFollowsCursor: false,
@@ -3535,6 +3573,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],
@@ -3545,6 +3584,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],

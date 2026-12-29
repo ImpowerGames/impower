@@ -44,7 +44,7 @@ const PLACES: [where: string, script: (line: string) => string][] = [
   ["choice text", (line) => `scene start\n  choose\n    + ${line}\n      Done.\n  end\nend\n`],
   ["a suppression", (line) => `scene start\n  choose\n    + [${line}] x\n      Done.\n  end\nend\n`],
   ["choice text after a suppression", (line) => `scene start\n  choose\n    + [x] ${line}\n      Done.\n  end\nend\n`],
-  ["an alternator's arm", (line) => `scene start\n  queue\n    | cycle | ${line} | b end\n  end\nend\n`],
+  ["an alternator's arm", (line) => `scene start\n  queue\n    | ${line}\n    | b\n  end\nend\n`],
   ["a glued alternator's arm", (line) => `scene start\n  x .. cycle|${line}|b .. y\nend\n`],
 ];
 

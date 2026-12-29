@@ -19,6 +19,11 @@ export function mergeNames(a: WrittenNames, b: WrittenNames): WrittenNames {
   return { ...(kinds ? { unknown: true, kinds } : {}), ...(keys ? { keys } : {}), ...(items ? { items } : {}), ...(open ? { open } : {}) };
 }
 
+const mergedMarks = (a: DefinitionShape, b: DefinitionShape): Pick<DefinitionShape, "precedesOpenMark" | "keyed"> => ({
+  ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
+  ...(a.keyed || b.keyed ? { keyed: true } : {}),
+});
+
 export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape | undefined): DefinitionShape {
   if (!a || !b) return a ?? b ?? {};
   const keys = a.keys || b.keys ? mergedKeys(a.keys ?? {}, b.keys ?? {}) : undefined;
@@ -29,7 +34,7 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
   return {
     ...(declares ? { declares } : {}),
     ...(a.open || b.open ? { open: isTyped(a) || isTyped(b) ? "typed" : true } : {}),
-    ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
+    ...mergedMarks(a, b),
     ...(keys ? { keys } : {}),
     ...(items ? { items } : {}),
     ...(written ? { written } : {}),

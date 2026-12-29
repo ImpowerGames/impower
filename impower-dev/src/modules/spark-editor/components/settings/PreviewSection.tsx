@@ -18,6 +18,7 @@ import { useSectionReset } from "./useSectionReset";
 type PreviewSwitchKey =
   | "screenplayPaperTexture"
   | "previewFollowsCursor"
+  | "previewFollowsPlayed"
   | "previewAutoPlayBeats"
   | "previewPlayAudio"
   | "previewPlayInspectorAudio"
@@ -33,6 +34,11 @@ const PAPER_OPTIONS: readonly ChoiceRowOption<Preferences["screenplayPaper"]>[] 
 const PREVIEW_SWITCHES: readonly { key: PreviewSwitchKey; name: string; detail: string }[] = [
   { key: "screenplayPaperTexture", name: "Screenplay paper texture", detail: "Display a faint paper grain." },
   { key: "previewFollowsCursor", name: "Game preview follows cursor", detail: "The game shows the line the caret is on." },
+  {
+    key: "previewFollowsPlayed",
+    name: "Game preview follows played choices",
+    detail: "The stopped preview takes the options you last chose while playing.",
+  },
   {
     key: "previewAutoPlayBeats",
     name: "Auto-play beats",

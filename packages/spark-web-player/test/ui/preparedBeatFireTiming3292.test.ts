@@ -109,6 +109,41 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
+    ["a fade begun with the line starts when the words were told", 300, 50, 1080, 1030],
+    ["a picture shown at once is not hidden until the words' start", 0, 0, 1080, 1000],
+    ["a fade keeps the line's time where no words were told a start", 300, 50, undefined, 950],
+  ])("where a timer starts the batch before the page draws again, %s (I-4876)", (_, duration, begun, told, starts) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const hold = new AnimationHold();
+    hold.gate();
+    const target = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => target.remove());
+    const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation & FakeTransition;
+    animation.timeline = { currentTime: 1000 } as never;
+    void hold.add(animation, true);
+    animation.pause();
+    animation.currentTime = begun;
+    const prepared = new PreparedStart<string>({
+      hold,
+      morphs: () => undefined,
+      view: () => ({ requestAnimationFrame: () => 0 }) as never,
+      now: () => 1000,
+      preciseNow: () => 1080,
+      lag: () => 0,
+      framed: () => false,
+      inFrame: (run) => run(),
+      fired: () => {},
+      dropped: () => {},
+      drain: () => {},
+    });
+    prepared.arm("line", false);
+    prepared.tell(told);
+    vi.advanceTimersByTime(100);
+    expect(animation.playState).toBe("running");
+    expect(animation.startTime).toBe(starts);
+  });
+
+  test.each([
     ["given no start", [], false],
     ["given the line's time", [1200], true],
     ["that follow another from now on", [1200, undefined, false], false],

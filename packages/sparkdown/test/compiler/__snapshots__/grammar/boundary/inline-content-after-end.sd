@@ -1,6 +1,6 @@
 scene start
   queue
-    | while x do end scene foo
+    | & while x do end scene foo
   end
 end
 scene RealScene()

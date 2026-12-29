@@ -1,5 +1,3 @@
 scene start
-  cycle
-    | queue | a | TODO: b end
-  end
+  It is {queue | "a" | "TODO: b" end}.
 end

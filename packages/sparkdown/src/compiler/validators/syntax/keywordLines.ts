@@ -80,6 +80,9 @@ function remedy({ keyword, is, rest }: KeywordLine): string {
 
 function messageOf(line: KeywordLine, written: string): string {
   const { keyword, is } = line;
+  if (is === "flow") {
+    return `\`${keyword}\` opens a ${keyword}, and a ${keyword} can't start on an arm's line. To show this line as text, write ${quote(`\\${written}`)}.`;
+  }
   if (is === "prose") {
     return `\`${keyword}\` ${DOES[keyword] ?? "opens a block"} here, and ${TAKES[keyword] ?? "nothing"} can follow it on its line. To show this line as text, write ${quote(`\\${written}`)}.`;
   }
@@ -88,9 +91,15 @@ function messageOf(line: KeywordLine, written: string): string {
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
 
-function dataOf({ opensBlock }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
-  if (!opensBlock && headerLinesAbove === 0) return {};
-  return { data: { ...(opensBlock ? { opensBlock } : {}), ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}) } };
+function dataOf({ opensBlock, markWidth }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
+  if (!opensBlock && markWidth === undefined && headerLinesAbove === 0) return {};
+  return {
+    data: {
+      ...(opensBlock ? { opensBlock } : {}),
+      ...(markWidth !== undefined ? { markWidth } : {}),
+      ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}),
+    },
+  };
 }
 
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
@@ -101,7 +110,7 @@ export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
       const line = readKeywordLine(syntax, read, place.noteRead);
       if (!line) return [];
       const start = syntax.from - node.from;
-      const from = line.is === "prose" ? line.from : line.rest.from;
+      const from = line.is === "prose" || line.is === "flow" ? line.from : line.rest.from;
       return [
         {
           kind: "diagnostic",

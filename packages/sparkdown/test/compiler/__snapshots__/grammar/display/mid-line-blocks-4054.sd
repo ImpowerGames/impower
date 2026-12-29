@@ -26,23 +26,19 @@ scene start
         -> start
   end
   cycle
-    | if gold > 5 then @hud:
+    | @hud:
           Rich.
         Narration.
-      end
-    | if gold > 2 then ^:
+    | ^:
           A TITLE
         Narration.
-      end
-    | do %:
+    | %:
           CUT TO
         Narration.
-      end
-    | repeat GUIDE:
+    | GUIDE:
           Welcome.
           & gold += 1
         Narration.
-      until gold > 5
   end
   /* A note. */ GUIDE:
     Welcome.
@@ -50,10 +46,7 @@ scene start
   She said GUIDE:
     Welcome.
   cycle
-    | do GUIDE: Welcome.
-          Narration.
-      end
-    | cycle | GUIDE: | Other. end
+    | GUIDE: Welcome.
         Narration.
   end
   cycle
