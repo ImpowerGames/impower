@@ -205,8 +205,9 @@ async function removeOwned(recordPath, owner, { defer = false }) {
   const result = spawnSync(process.execPath, [guard, "--apply", "--root", r.root, "--remove", r.tree], { cwd: r.root, env: gitEnvironment(), encoding: "utf8", windowsHide: true });
   if (result.error || result.status !== 0) throw new Error(`Guarded cleanup refused or failed; preserve ownership and artifacts${leftovers ? ` (leftover changes were saved to ${leftovers})` : ""}: ${result.error?.message ?? result.stdout + result.stderr}`);
   if (fs.existsSync(r.tree) || entries(r.root).some(e => same(e.path, r.tree))) throw new Error("Cleanup result could not be verified; preserve ownership and artifacts");
-  if (git(r.root, ["rev-parse", `refs/heads/${r.branch}`]) !== r.head) throw new Error("Owned branch moved; preserve it");
-  git(r.root, ["branch", "-D", r.branch]);
+  const tip = git(r.root, ["for-each-ref", "--format=%(objectname)", `refs/heads/${r.branch}`]);
+  if (tip && tip !== r.head) throw new Error("Owned branch moved; preserve it");
+  if (tip) git(r.root, ["branch", "-D", r.branch]);
   const saved = read(recordPath); saved.state = "removed";
   delete saved.cleanupPending;
   fs.writeFileSync(recordPath, JSON.stringify(saved, null, 2) + "\n");

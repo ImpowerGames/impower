@@ -131,7 +131,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
     const beat = { number };
     now.beat = beat;
     const composition = { bending: now.bending.splice(0) };
-    expect(styles.registerStyleBends(beat, composition, "move")).toBe(true);
+    styles.registerStyleBends(beat, composition);
     const motion = motions.at(-1)!;
     const started = motion.start();
     const { params, answer } = bends.at(-1)!;
@@ -610,7 +610,7 @@ test("a line that settles before its pictures were sent is asked about, and draw
   t.store.state.line = { variant: "left" };
   t.styles.noteStyleConditions();
   t.now.beat = { number: 1 };
-  expect(t.styles.registerStyleBends(t.now.beat, { bending: t.now.bending.splice(0) }, "move")).toBe(true);
+  t.styles.registerStyleBends(t.now.beat, { bending: t.now.bending.splice(0) });
   t.motions.at(-1)!.settle();
   await t.answered();
   expect(t.samples.map(({ ids }) => ids)).toEqual([[box.id]]);
