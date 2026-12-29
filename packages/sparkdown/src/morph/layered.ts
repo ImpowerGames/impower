@@ -1,8 +1,11 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
+import { DiagnosticSeverity, type UnconvertedText, type Worded } from "../compiler/types/diagnosticTypes";
 import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
 import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
 import { readAlpha } from "./color";
+import diagnostics from "./layered.diagnostics.ts";
 import { own } from "./own";
 import { poseLeaf, type MorphFrameState } from "./render";
 import { styleProperty } from "./svgDocument";
@@ -161,11 +164,7 @@ export function layeredSizeCheck(context: Context | undefined, image: any): Laye
   return { mismatches: mismatchesOf(stack.files), unchecked: [...unchecked.values()], unsized: stack.unsized };
 }
 
-export interface LayeredSizeReport {
-  uri: string;
-  severity: "warning" | "information";
-  message: string;
-}
+export type LayeredSizeReport = { uri: string } & Worded<{ severity: DiagnosticSeverity; message: UnconvertedText }>;
 
 const fileLabel = (file: LayeredMorphFile) => {
   if (!file.uri) return file.name;
@@ -190,21 +189,18 @@ export function layeredSizeReports(
     return [
       {
         uri,
-        severity: "warning",
-        message: `Layer file "${fileLabel(file)}" is ${sizeLabel(size)} pixels, but picture "${picture}" is ${sizeLabel(pictureSize)}, the size of its bottom layer "${fileLabel(bottom)}". Morphs do not play on "${picture}" while its layer files differ in size. Export every layer at the document size.`,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown",
+          value: `Layer file "${fileLabel(file)}" is ${sizeLabel(size)} pixels, but picture "${picture}" is ${sizeLabel(pictureSize)}, the size of its bottom layer "${fileLabel(bottom)}". Morphs do not play on "${picture}" while its layer files differ in size. Export every layer at the document size.`,
+        },
       },
     ];
   });
   const skipped = unchecked.flatMap((file): LayeredSizeReport[] => {
     const uri = file.uri ?? pictureUri;
     if (!uri) return [];
-    return [
-      {
-        uri,
-        severity: "information",
-        message: `Layer file "${fileLabel(file)}" of picture "${picture}" was not checked for its pixel size, because it carries Exif data, which can change the size it is drawn at. Morphs do not play on "${picture}" if its layer files differ in size. To have this file checked, export it again without metadata.`,
-      },
-    ];
+    return [{ uri, report: report(diagnostics["unchecked-layer-size"], { file: fileLabel(file), picture }) }];
   });
   return [...odd, ...skipped];
 }

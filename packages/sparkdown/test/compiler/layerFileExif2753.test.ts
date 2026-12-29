@@ -59,38 +59,32 @@ const compile = (morphs: string, sizes: Record<string, object | undefined>) => {
 
 const layerReports = (program: ReturnType<typeof compile>) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
-    list.flatMap(({ message, severity }) => {
-      const text = typeof message === "string" ? message : (message as unknown as { value: string }).value;
-      return text.startsWith("Layer file") ? [{ uri, severity, text }] : [];
-    }),
+    uri === MAIN ? [] : list.map(({ code, severity, data }) => ({ uri, severity, ...(code ? { code, values: data?.values } : {}) })),
   );
 
-const places = (program: ReturnType<typeof compile>) => layerReports(program).map(({ uri, severity }) => ({ uri, severity }));
+const unchecked = (uri: string) => ({
+  uri,
+  severity: 3,
+  code: "unchecked-layer-size",
+  values: { file: uri.slice(uri.lastIndexOf("/") + 1), picture: "ava" },
+});
 
 describe("a layer file its host could not size because it carries Exif data (#2753)", () => {
-  test("is reported as not checked, with how to have it checked, and its picture keeps its morph", () => {
+  test("is reported as not checked, and its picture keeps its morph", () => {
     const program = compile(BLINK, { [BASE]: DOC, [MOUTH]: DOC, [LIDS]: EXIF });
-    expect(places(program)).toEqual([{ uri: LIDS, severity: 3 }]);
-    const { text } = layerReports(program)[0]!;
-    expect(text).toContain('"ava lids.on.png"');
-    expect(text).toContain('"ava"');
-    expect(text).toContain("Exif");
-    expect(text).toContain("without metadata");
+    expect(layerReports(program)).toEqual([unchecked(LIDS)]);
     expect(program.morphs?.variants["ava"]).toHaveLength(1);
   });
 
   test("is reported when it is the bottom layer, and the other layers are not called odd", () => {
     const program = compile(BLINK, { [BASE]: EXIF, [MOUTH]: DOC, [LIDS]: SMALL });
-    expect(places(program)).toEqual([{ uri: BASE, severity: 3 }]);
+    expect(layerReports(program)).toEqual([unchecked(BASE)]);
     expect(program.morphs?.variants["ava"]).toHaveLength(1);
   });
 
   test("does not hide the warning on another layer file of another size", () => {
     const program = compile(BLINK, { [BASE]: DOC, [MOUTH]: EXIF, [LIDS]: SMALL });
-    expect(places(program).sort((a, b) => a.severity! - b.severity!)).toEqual([
-      { uri: LIDS, severity: 2 },
-      { uri: MOUTH, severity: 3 },
-    ]);
+    expect(layerReports(program).sort((a, b) => a.severity! - b.severity!)).toEqual([{ uri: LIDS, severity: 2 }, unchecked(MOUTH)]);
     expect(program.morphs?.variants["ava"]).toBeUndefined();
   });
 
