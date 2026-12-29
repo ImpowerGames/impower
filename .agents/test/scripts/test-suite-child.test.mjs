@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawn,execFileSync} from 'node:child_process';
+import {ChildProcess,spawn,execFileSync} from 'node:child_process';
 import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
@@ -523,18 +523,34 @@ test('a compiler that finishes before its identity lookup is still identified',{
   }
 });
 
-test('a compiler that dies before its identity lookup is refused even when it exits 0',{skip:process.platform!=='win32',timeout:60000},async()=>{
+test('a compiler that dies before its identity lookup is refused even when it exits 0',{skip:process.platform!=='win32',timeout:60000},async context=>{
   const directory=scratch(),helperScript=path.join(directory,'compile.ps1'),observation={};
   fs.writeFileSync(helperScript,'[System.Environment]::Exit(0)');
+  const stop=context.mock.method(ChildProcess.prototype,'kill');
   const result=await prepareOwnedRuntime({directory,helperScript,identify:identifyAfterCompilerWork(()=>false,observation)});
   assert.equal(observation.compiler.existed,false);
   assert.equal(result.status,'unknown',JSON.stringify(result));
   assert.equal(result.launchError,'Preparation process identity unavailable');
   assert.equal(result.preparationProcess,null);
+  assert.equal(stop.mock.callCount(),0,'A compiler that already ended is not stopped, so its own exit is recorded');
   assert.deepEqual(result.preparationClose,{exit:0,signal:null});
   assert.equal(result.launchAuthorized,false);
   assert.equal(result.exitConfirmed,false);
   for(const file of ['capability-request.json','runtime.json'])assert.equal(fs.existsSync(path.join(directory,file)),false);
+});
+
+test('a compiler still running when its identity is unavailable is stopped and refused',{skip:process.platform!=='win32',timeout:60000},async()=>{
+  const directory=scratch(),helperScript=path.join(directory,'compile.ps1');
+  fs.writeFileSync(helperScript,'Start-Sleep -Seconds 45');
+  let running;
+  const result=await prepareOwnedRuntime({directory,helperScript,identify(pid) {running=processExists(pid);return null;}});
+  assert.equal(running,true);
+  assert.equal(result.status,'unknown',JSON.stringify(result));
+  assert.equal(result.launchError,'Preparation process identity unavailable');
+  assert.equal(result.preparationTimedOut,false);
+  assert.deepEqual(result.preparationClose,{exit:null,signal:'SIGTERM'});
+  assert.equal(result.launchAuthorized,false);
+  assert.equal(result.exitConfirmed,false);
 });
 
 test('preparation deadline includes forced synchronous identity capture',{skip:process.platform!=='win32',timeout:15000},async()=>{
