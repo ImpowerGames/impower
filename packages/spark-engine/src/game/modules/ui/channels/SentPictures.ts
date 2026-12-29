@@ -10,6 +10,7 @@ export type PictureRequest = ReturnType<typeof WriteImageMessage.type.request>;
 
 interface SentEvent {
   event: ImageInstruction;
+  written: number;
   id?: string | number;
   params: { time?: number };
 }
@@ -31,7 +32,7 @@ export interface SentPicturesPort {
   redraw(target: string, sequence: ImageInstruction[] | null, kept: Keeps): void;
 }
 
-const dueAt = ({ event, params }: SentEvent): number => (params.time ?? 0) + (event.after ?? 0) * 1000;
+const dueAt = ({ event, written, params }: SentEvent): number => (params.time ?? written) + (event.after ?? 0) * 1000;
 
 const bringsPicture = ({ event }: SentEvent): boolean => event.control === "show" && Boolean(event.assets?.length);
 
@@ -61,15 +62,16 @@ export class SentPictures {
   open(target: string): void {
     const { before, events } = this._sent.get(target) ?? { before: structuredClone([...this._port.record(target)]), events: [] };
     const now = this._port.now();
-    const pending = events.findIndex((e) => dueAt(e) >= now);
+    const pending = events.findIndex((e) => dueAt(e) > now);
     const past = events.splice(0, pending < 0 ? events.length : pending);
     this._sent.set(target, { before: recordPictures(before, past.map(({ event }) => event)), events });
   }
 
   note(target: string, sequence: ImageInstruction[], time: number | undefined, requests: readonly PictureRequest[]): void {
+    const written = this._port.now();
     const events = pictureParts(sequence, false).flatMap((part, i) => {
       const { id, params } = requests[i] ?? { params: { time: part.startsWithLine ? time : this._port.wordsTime(time) } };
-      return part.sequence.map((event) => ({ event, id, params }));
+      return part.sequence.map((event) => ({ event, written, id, params }));
     });
     this._sent.get(target)?.events.push(...events);
   }
@@ -80,11 +82,12 @@ export class SentPictures {
     }
     const left = this._port.dropLeft(target, from);
     const sent = this._sent.get(target);
-    const early = sent?.events.filter((e) => bringsPicture(e) && dueAt(e) >= from) ?? [];
+    const unsent = ({ id }: SentEvent) => id !== undefined && left.includes(id);
+    const early = sent?.events.filter((e) => bringsPicture(e) && (dueAt(e) > from || (unsent(e) && dueAt(e) >= from))) ?? [];
     if (sent) {
       sent.events = sent.events.filter((e) => !early.includes(e));
     }
-    if (early.every(({ id }) => id !== undefined && left.includes(id))) {
+    if (early.every(unsent)) {
       return left.length > 0;
     }
     const visible = this.visibleAt(target, from);
@@ -127,7 +130,7 @@ export class SentPictures {
     const sent = this._sent.get(target);
     return shownPicture(
       sent
-        ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) < from).map(({ event }) => event))
+        ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) <= from).map(({ event }) => event))
         : this._port.record(target),
     );
   }
@@ -139,6 +142,6 @@ export class SentPictures {
 
   protected startOf(event: ImageInstruction, time: number | undefined): number {
     const line = event.startsWithLine ? time : this._port.wordsTime(time);
-    return (line ?? 0) + (event.after ?? 0) * 1000;
+    return (line ?? this._port.now()) + (event.after ?? 0) * 1000;
   }
 }
