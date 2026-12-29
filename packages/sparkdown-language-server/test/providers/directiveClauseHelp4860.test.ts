@@ -43,22 +43,33 @@ const VALUES: Record<string, string> = {
   morph: "talk",
 };
 
-const TIMED = ["after", "ease", "morph", "over", "wait"];
+const TIMED = ["after", "ease", "over", "wait"];
 const LAYOUT = [...TIMED, "using", "with"];
-const SHOWN = [...LAYOUT, "at", "loop", "mute", "once"];
+const REPEATED = [...LAYOUT, "loop", "once"];
+const SHOWN = [...REPEATED, "at", "morph", "mute"];
 const SOUND = ["after", "loop", "mute", "now", "once", "over", "to", "unmute"];
+
+const without = (clauses: string[], clause: string) => clauses.filter((offered) => offered !== clause);
 
 const OFFERS: [string, string[]][] = [
   ["[[open banner |]]", LAYOUT],
   ["[[open menu to banner |]]", LAYOUT],
   ["[[close banner |]]", LAYOUT],
-  ["[[clear textstream |]]", TIMED],
-  ["[[load Chapter2 |]]", [...TIMED, "using"]],
+  ["[[open banner with shake |]]", REPEATED],
+  ["[[open menu to banner with shake |]]", REPEATED],
+  ["[[close banner with shake |]]", REPEATED],
+  ["[[open banner using fade with shake |]]", without(REPEATED, "using")],
+  ["[[open banner with shake using fade |]]", without(LAYOUT, "using")],
+  ["[[open banner with shake loop |]]", without(REPEATED, "loop")],
+  ["[[open banner with shake loop with spin |]]", REPEATED],
+  ["[[open banner | with shake]]", LAYOUT],
+  ["[[clear textstream |]]", ["wait"]],
+  ["[[load Chapter2 |]]", ["using", "wait"]],
   ["[[play intro |]]", ["loop", "mute", "using"]],
   ["[[show portrait hero |]]", SHOWN],
   ["[[hero |]]", SHOWN],
   ["[[hide portrait |]]", LAYOUT],
-  ["[[animate portrait |]]", [...TIMED, "loop", "mute", "once", "to", "with"]],
+  ["[[animate portrait |]]", [...TIMED, "morph", "loop", "mute", "once", "to", "with"]],
   ["((play music theme |))", SOUND],
   ["((stop music |))", SOUND],
 ];
@@ -109,7 +120,7 @@ describe("each clause of a directive is described in completion and hover (I-486
   });
 
   it.each(["[[open banner with shake |loop wait]]", "[[close banner with shake |once]]"])(
-    "%s describes the word as the animation's, where completion does not offer it",
+    "%s describes the word as the animation's",
     async (source) => {
       expect((await hoverOn(source))?.value).toContain("the animation of the `with` it is written after");
     },
