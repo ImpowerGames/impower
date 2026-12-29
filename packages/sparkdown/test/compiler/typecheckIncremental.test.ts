@@ -165,8 +165,8 @@ describe("incremental type checking in the TypeScript checker", () => {
     expect(stats).toEqual({ checked: 0, reused: 4 });
   });
 
-  test("lines added after a .luau file's last token move its end-of-input error, as a cold check places it", () => {
-    const uri = "inmemory:///snippet.luau";
+  test("lines added after a .sdm file's last token move its end-of-input error, as a cold check places it", () => {
+    const uri = "inmemory:///snippet.sdm";
     const errors = (compiler: SparkdownCompiler) =>
       (compiler.compile({ textDocument: { uri } }).program.diagnostics?.[uri] ?? [])
         .filter((d) => d.code === "SyntaxError")

@@ -323,7 +323,7 @@ test.for<[string, string]>([
   ]);
 });
 
-test("a divert line in a .luau file is Luau's to report", () => {
+test("a divert line in a .sdm file is Luau's to report", () => {
   const [first] = checkLuau("local x = 1\n-> elsewhere\nreturn x").syntaxDiagnostics;
   expect(first?.message).toBe("Expected identifier when parsing expression, got '->'");
 });

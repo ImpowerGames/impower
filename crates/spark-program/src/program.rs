@@ -214,7 +214,7 @@ impl Program {
         self.index.definitions.get(symbol.index())
     }
 
-    /// The `.luau` file that a symbol, the wrapper of a `run` statement, stands for, or `None` for any other symbol.
+    /// The `.sdm` file that a symbol, the wrapper of a `run` statement, stands for, or `None` for any other symbol.
     #[must_use]
     pub fn run_file(&self, symbol: SymbolId) -> Option<&RunFile> {
         self.contents.run_files.get(symbol.get())
@@ -436,7 +436,7 @@ mod tests {
         let run_file = program.run_file(symbol(2)).unwrap();
         assert_eq!(
             (run_file.uri(), run_file.label()),
-            (&b"main.luau"[..], &b"main"[..])
+            (&b"main.sdm"[..], &b"main"[..])
         );
         assert_eq!(program.flows(), [0, 1, 2].map(sequence));
         assert_eq!(program.initialization(), [chunk_id(6)]);

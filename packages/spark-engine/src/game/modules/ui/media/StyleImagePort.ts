@@ -61,6 +61,7 @@ export interface StyleBendPort<B extends LineBeat> {
   leaving(element: Element): boolean;
   moves(element: Element, presence: PresenceMotion): boolean;
   empty(element: Element): boolean;
+  keptHidden(element: Element): boolean;
   composing(): boolean;
   afterSent(work: () => void): void;
   ownsPresence(bend: StyleBend<B>, element: Element): boolean;

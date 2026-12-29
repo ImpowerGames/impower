@@ -10,6 +10,7 @@ import type { ContentKind } from "./Presence";
 export interface PresenceComposer {
   readonly kind: CompositionKind | undefined;
   readonly composing: boolean;
+  readonly grouping: boolean;
   readonly heldForBeat: boolean;
   composingBeat(): BeatWait | undefined;
   schedule(): void;

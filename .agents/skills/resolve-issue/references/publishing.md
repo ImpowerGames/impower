@@ -12,6 +12,19 @@ node .agents/skills/resolve-issue/writer-artifacts.mjs --parent <existing-absolu
 
 Keep the returned absolute `artifactDir`, `commitMessage` and `prBody` paths for the whole attempt. The allocator creates an exclusive directory, protects it for its owner and reads back `owner.json`; it refuses missing identities, linked ancestors and checkout parents. Each writer and retry allocates anew, even for the same issue and session. Use an editor to fill the returned files and put other artifacts under `artifactDir`. A shared parent scratch directory is allowed; its root filenames are not private artifacts. Allocation failure stops artifact creation and removes the directory it created, or names it in the error when it cannot; the error says whether PowerShell timed out (after one retry) or refused the ACL, and a timeout on a loaded machine is safe to run again. This directory already exists before a PR number is available.
 
+Everything you make outside a worktree goes in `artifactDir`: logs, probes, downloads, and copies of other repositories. clean-worktrees knows that directory by its name and `owner.json`, and removes it once the ticket closes or its worktree is gone. It lists any other folder in the session's scratch directory and never removes it.
+
+To look at merged `main` or another commit, add a worktree rather than a clone, and remove it by name when you are done:
+
+```sh
+git worktree add --detach '<main checkout>.worktrees/check/<name>' origin/main
+node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root '<main checkout>' --remove '<main checkout>.worktrees/check/<name>'
+```
+
+A hook refuses `git worktree add` where clean-worktrees would not remove the worktree, and a clone of this repository anywhere but an allocated `writer-<N>-<suffix>` directory or a review-job or filer-job folder; the refusal names the command to use.
+
+Before your final report, delete each clone and scratch repository you made in `artifactDir`, in Git Bash, by its quoted absolute path: `rm -rf -- '<artifactDir>/<clone>'`. The cleanup guard refuses a variable or a glob there. One you leave behind keeps the whole directory on disk unless clean-worktrees can show that [the clone holds nothing of its own](../../clean-worktrees/references/locations.md#a-clone-in-a-session-directory).
+
 Repository refusal covers Git discovery, ancestor `.git` entries and recognizable Git administration storage: Git core configuration with objects or refs, or the canonical objects/info, objects/pack, refs/heads and refs/tags layout. Generic config/objects/refs names with valid unrelated configuration remain allowed. A failed config read, including malformed ordinary config beside objects/refs, is unverifiable and stops allocation. Arbitrarily destroyed metadata cannot always be recognized; choose a scratch parent known to be outside repository storage.
 
 ## 7. Commit, push, and open a draft PR

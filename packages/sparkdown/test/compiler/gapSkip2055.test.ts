@@ -63,7 +63,7 @@ describe("both engines read the rest of a header after a keyword glued to non-AS
   });
 });
 
-describe("both engines read an `if` after an unclosed table constructor the same way under the .luau root (I-2067)", () => {
+describe("both engines read an `if` after an unclosed table constructor the same way under the .sdm root (I-2067)", () => {
   test("the `end` of the one-line `if`", async () => {
     const source = "local a = {4\nif curr then table.insert(stack, tonumber(curr)) end\n";
     const { divergences } = await compareEnginesFull(source, { luauFile: true });

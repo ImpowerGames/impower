@@ -1,0 +1,25 @@
+scene start
+  queue
+    | done
+    | done // note
+    | fin
+    | label spot
+        Here.
+    | [[show rain]]
+    | ((play rain)) // note
+    | [[show rain]] ((play rain))
+    | <- other
+    | One. | done
+    | One. | <- other
+  end
+  match n
+    | 1 => done
+    | 2 => fin // note
+    | 3 => label place
+    | 4 => [[show rain]] [[show sun]]
+    | 5 => ((play rain)) [[show rain]] # tag
+    | 6 => <- other
+    | "seven" => label done
+    | other => done = 2
+  end
+end

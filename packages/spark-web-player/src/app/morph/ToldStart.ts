@@ -1,5 +1,3 @@
-const EARLY_SLACK_SECONDS = 0.002;
-
 const FRAME_SECONDS = 1 / 60;
 
 export class ToldStart {
@@ -16,11 +14,15 @@ export class ToldStart {
     };
   }
 
+  get known(): boolean {
+    return this._lateness !== undefined;
+  }
+
   get late(): number {
     return Math.max(0, this._lateness?.() ?? 0);
   }
 
   get early(): boolean {
-    return (this._lateness?.() ?? 0) < -EARLY_SLACK_SECONDS;
+    return (this._lateness?.() ?? 0) < 0;
   }
 }

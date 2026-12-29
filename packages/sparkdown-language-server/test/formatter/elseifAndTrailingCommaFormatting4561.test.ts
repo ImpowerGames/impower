@@ -41,7 +41,7 @@ describe("a fold to elseif drops exactly one end (I-3270)", () => {
   test("both ends are on the else if line", () => {
     expectFormat(
       fn("if a then", "  b()", "else if c then d() end end"),
-      fn("if a then", "  b()", "elseif c then d() end"),
+      fn("if a then", "  b()", "elseif c then d()", "end"),
     );
   });
 

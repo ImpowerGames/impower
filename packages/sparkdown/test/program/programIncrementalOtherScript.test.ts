@@ -5,7 +5,7 @@ import { coldProjectSurface, type ProjectStep, projectSession, quiet } from "./i
 
 const DEFS = "inmemory:///scripts/defs.sd";
 const SIDE = "inmemory:///scripts/side.sd";
-const HELPER = "inmemory:///helper.luau";
+const HELPER = "inmemory:///helper.sdm";
 
 function mainScript(scenes = 8): string {
   const L: string[] = ["---", "title: Cross Scripts", "---", "", "store trust = 0", "", "scene start", "  -> scene_0", "end", ""];

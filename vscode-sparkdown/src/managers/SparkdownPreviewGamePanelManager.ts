@@ -697,7 +697,7 @@ export class SparkdownPreviewGamePanelManager {
         const history = message.params.history;
         if (history) {
           SparkdownDebugManager.instance?.setCanSkipForward(
-            history.canRollForward,
+            history.skipForwardRefusal === null,
           );
         }
       }

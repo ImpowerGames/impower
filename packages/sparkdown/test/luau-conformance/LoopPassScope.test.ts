@@ -24,7 +24,7 @@ const marked = (lines: readonly string[]) =>
   lines.map((line) => line.replace(/^(\s*)(?=[\w.#+[\]]+(?: = |\())/, "$1& "));
 
 const STORES = ['store out = ""', "store n = 0", "store fs = {}"];
-const HELPERS_URI = "inmemory:///helpers.luau";
+const HELPERS_URI = "inmemory:///helpers.sdm";
 const SHOW = ["scene start", "  Got {out}.", "end"];
 
 const PLACES: [name: string, files: (body: string[]) => Record<string, string[]>][] = [
@@ -51,15 +51,15 @@ const PLACES: [name: string, files: (body: string[]) => Record<string, string[]>
     }),
   ],
   [
-    "a function of a `.luau` file",
+    "a function of a `.sdm` file",
     (body) => ({
-      [MAIN_URI]: [...STORES, 'run "helpers.luau"', ...SHOW],
+      [MAIN_URI]: [...STORES, 'run "helpers.sdm"', ...SHOW],
       [HELPERS_URI]: ["local function g()", ...indent(body), "end", "g()"],
     }),
   ],
   [
-    "the top level of a `.luau` file",
-    (body) => ({ [MAIN_URI]: [...STORES, 'run "helpers.luau"', ...SHOW], [HELPERS_URI]: body }),
+    "the top level of a `.sdm` file",
+    (body) => ({ [MAIN_URI]: [...STORES, 'run "helpers.sdm"', ...SHOW], [HELPERS_URI]: body }),
   ],
 ];
 
