@@ -1,6 +1,6 @@
 import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
 
-export const MORPH_BAKE_FORMAT = 30;
+export const MORPH_BAKE_FORMAT = 31;
 
 export const MORPH_DEFAULT_FRAME_RATE = 60;
 

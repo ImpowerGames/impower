@@ -98,7 +98,7 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
       diagnostics
         .filter(({ d }) => d.origin === FAST_TIER_ORIGIN && d.code !== "SyntaxError" && !marks.includes(`${at(d.range)} ${messageOf(d)}`))
         .map(({ d }) => d.code),
-    ).toEqual(["LocalUnused"]);
+    ).toEqual(["store-inside-function", "LocalUnused"]);
     expect(originOf(program, /^unclosed-directive\b/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /^Expected identifier when parsing expression, got 'end'$/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /missing_picture/)).toEqual(["references"]);

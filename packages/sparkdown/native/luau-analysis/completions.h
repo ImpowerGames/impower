@@ -11,7 +11,7 @@ struct Cursor {
     std::optional<Luau::Position> tokenAfter;
 };
 
-Luau::AutocompleteResult completionsAt(const Unit& unit, Luau::Frontend& frontend, Luau::TypeArena& arena, const Cursor& cursor);
+Luau::AutocompleteResult completionsAt(const Unit& unit, const CurrentNames& names, Luau::Frontend& frontend, Luau::TypeArena& arena, const Cursor& cursor);
 Luau::AutocompleteResult completionsAt(const Luau::ModulePtr& module, const Luau::SourceModule& source, Luau::Frontend& frontend, Luau::TypeArena& arena, Luau::Position position);
 
 }

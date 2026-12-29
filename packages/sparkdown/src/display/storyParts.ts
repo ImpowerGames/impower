@@ -363,6 +363,7 @@ const tagValue = (tag: StoryTag): number | undefined => {
   const argument = tag.argument;
   if (tag.name === "speed") return numberOr(argument, 1);
   if (tag.name === "pitch" || tag.name === "p") return numberOr(argument, 0);
+  if (tag.name === "pitch*") return argument ? numberOr(argument, 1) : 1;
   if (tag.name === "wait" || tag.name === "w") return argument ? numberOr(argument, 0) : undefined;
   return undefined;
 };

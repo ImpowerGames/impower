@@ -13,6 +13,7 @@ import type {
   SearchNode,
   SearchOptions,
   SearchState,
+  Trail,
 } from "./routeTypes";
 import {
   CALL_DEPTH_LIMIT,
@@ -30,6 +31,7 @@ export interface FaithfulBudget {
   cut: SearchCutReason | null;
   visited: Set<string>;
   decided: number;
+  maxDecided: number;
   trace?: LevelZeroTrace;
 }
 
@@ -69,8 +71,19 @@ export const notTakenKey = (notTaken: NotTaken): string =>
 export const nextLevelQueue = (level: SearchLevel): QueueEntry[] =>
   [...level.notTaken.values()].reverse().map((notTaken) => notTaken.node);
 
+export const keepNotTaken = (
+  level: SearchLevel,
+  notTaken: NotTaken,
+): NotTaken | undefined => {
+  const key = notTakenKey(notTaken);
+  const replaced = level.notTaken.get(key);
+  level.notTaken.delete(key);
+  level.notTaken.set(key, notTaken);
+  return replaced;
+};
+
 export const stepBudgetExhausted = (budget: FaithfulBudget): boolean => {
-  if (budget.stepsRemaining <= 0 || budget.decided >= faithfulBudget.total) {
+  if (budget.stepsRemaining <= 0 || budget.decided >= budget.maxDecided) {
     budget.cut ??= "max-steps";
     return true;
   }
@@ -197,6 +210,42 @@ const compareRoutes = (a: RoutePlan, b: RoutePlan): number =>
   a.choices.length - b.choices.length ||
   firstDifference(a.decisions, a.choices, b.decisions, b.choices) ||
   a.decisions.length - b.decisions.length;
+
+const comparePaths = (
+  a: { choices: Trail<RouteChoice> | null; decisions: Trail<RouteOverride> | null },
+  b: { choices: Trail<RouteChoice> | null; decisions: Trail<RouteOverride> | null },
+): number =>
+  trailLength(a.choices) - trailLength(b.choices) ||
+  firstDifference(
+    flattenTrail(a.decisions),
+    flattenTrail(a.choices),
+    flattenTrail(b.decisions),
+    flattenTrail(b.choices),
+  );
+
+export interface ForkArrival {
+  readonly forced: number;
+  readonly left: number;
+  readonly playedLeft: number;
+  readonly metPins: readonly string[];
+  readonly choices: Trail<RouteChoice> | null;
+  readonly decisions: Trail<RouteOverride> | null;
+}
+
+export const servesAsWellAs = (
+  earlier: ForkArrival,
+  later: ForkArrival,
+  requiredPins: ReadonlySet<string>,
+): boolean =>
+  earlier.forced <= later.forced &&
+  earlier.left <= later.left &&
+  earlier.playedLeft <= later.playedLeft &&
+  later.metPins.every(
+    (key) => !requiredPins.has(key) || earlier.metPins.includes(key),
+  ) &&
+  (earlier.forced < later.forced ||
+    earlier.playedLeft < later.playedLeft ||
+    comparePaths(earlier, later) <= 0);
 
 export const beatenBy = (node: SearchNode, best: RoutePlan): boolean => {
   const menus = trailLength(node.choices);

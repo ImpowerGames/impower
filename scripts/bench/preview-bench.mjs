@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleBench, count, value } from "./benchLauncher.mjs";
+import { bundleBench, count, optionOffers, value } from "./benchLauncher.mjs";
 import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueSpot, resolveBeside } from "./dialogue-edit.mjs";
 import { STRUCTURAL_TEXT, buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
 import { WAIT_SECONDS, describeLoad, loadBefore, loadReport, loadedWarning, machine as thisMachine, reserveMachine } from "./quiet-machine.mjs";
@@ -44,6 +44,12 @@ export function parseBenchArgs(args) {
         out.mode = mode;
         break;
       }
+      case "--pins":
+        out.pins = optionOffers(value(args, i++, name), name);
+        break;
+      case "--played":
+        out.played = optionOffers(value(args, i++, name), name);
+        break;
       case "--from":
         out.from = count(value(args, i++, name), name, 1);
         break;
@@ -101,6 +107,10 @@ export function parseBenchArgs(args) {
   if (out.loop != null && !out.fixture) throw new Error("--loop needs --fixture");
   if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
+  if (["coverage", "cold", "packed"].includes(out.mode)) {
+    const unrouted = ["--pins", "--played"].filter((flag) => given.has(flag));
+    if (unrouted.length) throw new Error(`${unrouted.join(", ")} does not apply to --mode ${out.mode}, which searches no route`);
+  }
   if (out.mode === "packed") {
     const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof", "--high-priority"].filter((flag) => given.has(flag));
     if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
@@ -294,7 +304,7 @@ async function bench(options, machine) {
     for (const { name, label, config: edit } of runs) {
       const json = options.json ? path.resolve(`${options.json}.${name}.json`) : path.join(scratch, `${name}.json`);
       const gaps = cpuProf ? path.join(cpuProf, `${name}.gaps.json`) : undefined;
-      const config = { ...edit, project, from: options.from, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${name}`, windows: cpuProf && path.join(cpuProf, `${name}.windows.json`), startingValues: options.startingValues };
+      const config = { ...edit, project, from: options.from, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${name}`, windows: cpuProf && path.join(cpuProf, `${name}.windows.json`), startingValues: options.startingValues, pins: options.pins, played: options.played };
       const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${name}.cpuprofile`] : [];
       if (!(await runLoaded(machine, json, () => measureInProcess(script, profile, config)))) failed = true;
       else if (options.beside) reports.push({ label, report: JSON.parse(fs.readFileSync(json, "utf8")) });

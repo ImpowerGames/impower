@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { STORE_INSIDE_FLOW_MESSAGE } from "@impower/sparkdown/src/compiler/syntax";
+import { STORE_INSIDE_FLOW_MESSAGE, STORE_INSIDE_FUNCTION_MESSAGE } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -42,11 +42,17 @@ const compile = (main: string): SparkProgram => {
   }
 };
 
+const STORE_MESSAGES: readonly string[] = [
+  STORE_INSIDE_FLOW_MESSAGE,
+  STORE_INSIDE_FUNCTION_MESSAGE,
+];
+
 const storeDiagnostics = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).filter(
     (d) =>
-      (typeof d.message === "string" ? d.message : d.message.value) ===
-      STORE_INSIDE_FLOW_MESSAGE,
+      STORE_MESSAGES.includes(
+        typeof d.message === "string" ? d.message : d.message.value,
+      ),
   );
 
 const actions = (text: string): { title: string; kind?: string; text: string }[] => {
@@ -84,6 +90,32 @@ describe("the store-inside-a-flow quick fix", () => {
     expect(actions(scene("  store gold, silver = 1, 2"))[0]?.text).toBe(
       scene("  & gold, silver = 1, 2"),
     );
+  });
+
+  test.each<[string, (line: string) => string]>([
+    ["a function", (line) => lines("store gold = 0", "function f()", "  if true then", `    ${line}`, "  end", "end", "")],
+    ["a local function in a scene", (line) => scene("  local function f()", `    ${line}`, "  end", "  & f()")],
+  ])("changes a store inside %s to an assignment with no mark", (_, write) => {
+    expect(actions(write("store gold = 1"))).toEqual([
+      { title: "Change to an assignment", kind: "quickfix", text: write("gold = 1") },
+    ]);
+  });
+
+  test.each([
+    ["one name", "store --[[ note ]] gold = 1 + 2", "--[[ note ]] gold = 1 + 2"],
+    ["several names", "store --[[ note ]] gold, silver = 1, 2", "--[[ note ]] gold, silver = 1, 2"],
+  ])("keeps a comment before the name in a function as in a scene, for %s", (_, store, assignment) => {
+    const inFunction = (line: string) => lines("function f()", `  ${line}`, "end", "");
+    expect(actions(scene(`  ${store}`)).map(({ text }) => text)).toEqual([scene(`  & ${assignment}`)]);
+    expect(actions(inFunction(store)).map(({ text }) => text)).toEqual([inFunction(assignment)]);
+  });
+
+  test("is not offered past a comment in a function where the names outnumber the values", () => {
+    expect(actions(lines("function f()", "  store --[[ note ]] a, b = 1", "end", ""))).toEqual([]);
+  });
+
+  test("is not offered on a store inside a function that gives its name a type", () => {
+    expect(actions(lines("function f()", "  store count: number = 1", "end", ""))).toEqual([]);
   });
 
   test("is not offered on a store whose names spread from a call", () => {

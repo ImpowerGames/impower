@@ -29,6 +29,7 @@ export interface PreviewRouteOption {
   text: string;
   offer: number;
   pinned?: true;
+  played?: true;
 }
 
 /** One decision the preview's route made (`routeDecisions`), placed in the
@@ -49,6 +50,7 @@ export interface PreviewRouteDecision {
   options?: PreviewRouteOption[];
   /** Set on a choice where a pin was not followed (`routeDecisions`). */
   notFollowed?: true;
+  playedNotFollowed?: "pin" | "route" | "limit";
   /** The pins of a choice's stop on options its menu did not offer there,
    *  which `options` does not list. */
   unofferedPins?: RoutePin[];

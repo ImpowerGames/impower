@@ -10,15 +10,18 @@ import {
   stepBudgetExhausted,
   traceStep,
   type FaithfulBudget,
+  type ForkArrival,
   type NotTaken,
   type SearchLevel,
 } from "./routeCandidates";
 import {
   dueGatesAt,
   gatesPassedBy,
+  heldOffersKey,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
+  playedLeftAt,
   type PinnedOptions,
 } from "./routePins";
 import {
@@ -52,6 +55,12 @@ import {
 } from "./searchRunner";
 import type { SearchStates } from "./searchStates";
 
+export interface PlayedGuide {
+  readonly options: PinnedOptions;
+  readonly maxForced: number;
+  readonly claim: (key: string, arrival: ForkArrival) => boolean;
+}
+
 export interface FaithfulSearch {
   readonly vm: Vm;
   readonly root: ProgramRoot;
@@ -62,6 +71,7 @@ export interface FaithfulSearch {
   readonly tunnelAtBase: "error" | "end";
   readonly callDepthLimit: number;
   readonly raisedErrors: Set<string>;
+  readonly played?: PlayedGuide;
 }
 
 interface StepMark {
@@ -78,6 +88,7 @@ interface ForkSpec {
   add?: RouteOverride;
   choice?: RouteChoice;
   leftAt?: number;
+  playedLeft?: number;
   met?: readonly string[];
   gated?: readonly string[];
   passed?: readonly string[];
@@ -104,6 +115,7 @@ interface NodeRunContext {
   passedPins: readonly string[];
   left: number;
   putBack: RouteStep | undefined;
+  offersHeld: string | undefined;
   standingPassed: boolean;
 }
 
@@ -159,6 +171,7 @@ const buildForkNode = (ctx: NodeRunContext, spec: ForkSpec): SearchNode => {
     forced:
       node.forced + (spec.add?.kind === "condition" && spec.add.departs ? 1 : 0),
     left: spec.leftAt ?? ctx.left,
+    playedLeft: spec.playedLeft ?? node.playedLeft,
     metPins: spec.met ?? ctx.metPins,
     gatedPins: spec.gated ?? ctx.gatedPins,
     passedPins: spec.passed ?? ctx.passedPins,
@@ -202,6 +215,37 @@ const recordPassedAddress = (
   return previous !== undefined && previous === target;
 };
 
+const claimFork = (
+  ctx: NodeRunContext,
+  site: ProgramAddress,
+  stateKey: string,
+): boolean => {
+  const { budget, played } = ctx.search;
+  if (!played) {
+    return claimForkSite(budget, site, stateKey);
+  }
+  const { node } = ctx;
+  if (ctx.offersHeld === undefined) {
+    const menus = flattenTrail(node.choices);
+    ctx.offersHeld = `${heldOffersKey(played.options, menus)}|${heldOffersKey(ctx.pinned, menus)}`;
+  }
+  return played.claim(
+    [site, stateKey, ctx.offersHeld, ctx.gatedPins, ctx.passedPins].join("|"),
+    {
+      forced: node.forced,
+      left: ctx.left,
+      playedLeft: node.playedLeft,
+      metPins: ctx.metPins,
+      choices: node.choices,
+      decisions: extendTrail(
+        node.decisions,
+        ctx.runDecisions,
+        ctx.runDecisions.length,
+      ),
+    },
+  );
+};
+
 const passMenu = (ctx: NodeRunContext, offered: readonly string[]): number => {
   const unoffered = ctx.gatedPins.filter((key) => !offered.includes(key));
   const missed = gatesPassedBy(ctx.gatedPins, offered);
@@ -221,19 +265,26 @@ const handleChoicesStop = (
   if (ctx.awaitingChoice) {
     return true;
   }
-  const { states, budget } = ctx.search;
+  const { states, played } = ctx.search;
   const site = stop.site;
   ctx.stepsEncountered.pop();
   enterDecidedWork(ctx);
   const fork = states.fork();
   const forkState = fork.state;
-  if (!claimForkSite(budget, site, fork.key)) {
+  if (!claimFork(ctx, site, fork.key)) {
     states.settle(forkState);
     return true;
   }
   const options = stop.choices.map((c) => plainText(c.parts));
   const sources = stop.choices.map((c) => String(c.address));
   const at = markOf(ctx);
+  const playedHere = played
+    ? pinnedAtMenu(
+        played.options,
+        sources,
+        pinnedOfferCounts(flattenTrail(ctx.node.choices), played.options),
+      )
+    : [];
   const forkChoice = (
     selected: number,
     leftAt = ctx.left,
@@ -247,6 +298,7 @@ const handleChoicesStop = (
       add: ov,
       choice: { options, selected, sources },
       leftAt,
+      playedLeft: ctx.node.playedLeft + playedLeftAt(playedHere, selected),
       met,
     });
   };
@@ -294,7 +346,7 @@ const handleDecisionStop = (
   ctx: NodeRunContext,
   stop: Extract<Stop, { kind: "decision" }>,
 ): "continue" | "break" | "terminal" => {
-  const { states, budget, root } = ctx.search;
+  const { states, root, played } = ctx.search;
   enterDecidedWork(ctx);
   const site = stop.site;
   const natural = stop.value;
@@ -307,7 +359,7 @@ const handleDecisionStop = (
   }
 
   const fork = states.fork();
-  if (!claimForkSite(budget, site, fork.key)) {
+  if (!claimFork(ctx, site, fork.key)) {
     states.settle(fork.state);
     return "terminal";
   }
@@ -321,6 +373,13 @@ const handleDecisionStop = (
     ...gates.map(({ key }) => key).filter((key) => !ctx.gatedPins.includes(key)),
   ];
   const at = markOf(ctx);
+
+  if (natural !== null && played && ctx.node.forced >= played.maxForced) {
+    states.settle(fork.state);
+    followCondition(ctx, { kind: "condition", site, value: natural });
+    ctx.gatedPins = gated;
+    return "continue";
+  }
 
   if (natural !== null) {
     const other: ConditionOverride = {
@@ -384,7 +443,7 @@ const stepLimitFor = (ctx: NodeRunContext): number => {
       : Math.min(
           budget.stepsRemaining,
           faithfulBudget.steps - ctx.work,
-          faithfulBudget.total - budget.decided,
+          budget.maxDecided - budget.decided,
         ),
   );
 };
@@ -485,6 +544,7 @@ const createNodeRunContext = (
   passedPins: node.passedPins,
   left: node.left,
   putBack: undefined,
+  offersHeld: undefined,
   standingPassed: !node.continued,
 });
 
