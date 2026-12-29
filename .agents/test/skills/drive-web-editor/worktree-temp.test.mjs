@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// agent-tooling-timeout-ms: 600000
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -92,6 +93,17 @@ try {
     assert.equal(r.exit, 0, r.output);
     assert.ok(r.tail.some((line) => sameDir(line.trim(), path.join(root, ".tmp"))), `the test command saw ${r.tail.join(", ")}`);
   });
+
+  for (const [file, ...args] of [["test-suite-flakes.test.mjs"], ["test-suite-admission.test.mjs"], ["test-suite.test.mjs", "--progress-first"]]) {
+    check(`${[file, ...args].join(" ")} leaves nothing in its temp directory`, () => {
+      const temp = fs.mkdtempSync(path.join(scratch, "suite-"));
+      const env = { ...baseEnv };
+      for (const name of TEMP_VARIABLES) env[name] = temp;
+      const r = node([path.join(checkoutRoot, ".agents", "test", "scripts", file), ...args], { cwd: checkoutRoot, env, timeout: 300_000 });
+      assert.equal(r.status, 0, `${r.stdout}${r.stderr}`.slice(-4000));
+      assert.deepEqual(fs.readdirSync(temp), []);
+    });
+  }
 
   check("the driver home stays outside every checkout", () => {
     assert.ok(!driverHome().toLowerCase().startsWith(checkoutRoot.toLowerCase()), driverHome());
