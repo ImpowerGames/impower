@@ -297,6 +297,8 @@ export interface WrittenTypes {
   declaredValue(type: string, name: string, path: readonly string[]): DeclaredValue | undefined;
 }
 
+export const MAKER = "init";
+
 export interface ArgumentCounts {
   least: number;
   most: number | undefined;
@@ -443,7 +445,10 @@ export const functionCounts = (types: PropertyTypes, type: string, name: string,
   return counts && !isBuiltinAt(types.read, type, chain, path) && !expectedType(types, type, name, path) ? counts : undefined;
 };
 
-export const makerCounts = (types: PropertyTypes, type: string, name: string): ArgumentCounts | undefined => types.makerCounts(type, chainNames(types.read, type, name));
+export const makerCounts = (types: PropertyTypes, type: string, name: string): ArgumentCounts | undefined => {
+  const counts = types.makerCounts(type, chainNames(types.read, type, name));
+  return counts && !expectedType(types, type, name, [MAKER]) ? counts : undefined;
+};
 
 const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: string): void => {
   const maker = types.makerOf(type, chainNames(types.read, type, name));

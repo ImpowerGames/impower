@@ -9,11 +9,9 @@ import { isLuauFile } from "../../syntax/parser";
 import { namesOnlyBuiltinTypes, SELF, signatureOf } from "../../typecheck/bridge/functionSignatures";
 import { readDocumentUnits } from "../../typecheck/bridge/LuauDocumentChecker";
 import { AstExprFunction } from "../../typecheck/luau/Ast";
-import { type ArgumentCounts, ITEM, type WrittenSignatures } from "../tables/definitionProperties";
+import { type ArgumentCounts, ITEM, MAKER, type WrittenSignatures } from "../tables/definitionProperties";
 import type { StoringDocument } from "./definitionAnnotationTypes";
 import { definitionReading, type WrittenFunction, type WrittenMember } from "./definitionReadings";
-
-const MAKER = "init";
 
 interface CountedMember extends WrittenMember {
   counts?: ArgumentCounts;

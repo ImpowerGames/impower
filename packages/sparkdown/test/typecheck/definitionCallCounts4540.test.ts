@@ -189,6 +189,14 @@ describe("nothing is said in the default mode", () => {
     for (const mode of ["", STRICT]) expect(await reports(mode + definitions + calls("hero.ann:greet()"))).toEqual([]);
   });
 
+  test.each([
+    ["the property", ["init: (any, number?) -> () = function(self, n)", "end"]],
+    ["the mark `...` of its level", ["...: (any, number?) -> ()", "init = function(self, n)", "end"]],
+  ])("for `new` where the type of `init` is written on %s", async (_, body) => {
+    const definitions = lines("define hero {", ...body.map((line) => `  ${line}`), "}", "define hero.ann {}");
+    for (const mode of ["", STRICT]) expect(await reports(mode + definitions + calls("local a = new hero()", "local b = new hero.ann()", "local c = new hero(1)"))).toEqual([]);
+  });
+
   test("where the file checks no types", async () => {
     expect(await reports(lines("---", "typecheck: nocheck", "---") + GREETER + calls('hero.ann:greet("a")'))).toEqual([]);
   });
