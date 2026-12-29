@@ -172,8 +172,8 @@ describe("the Assets page's file intents", () => {
       [
         dropped("imani face.happy.png"),
         dropped("imani@night.png"),
-        dropped("imani 20 hair-top hat.off.png"),
-        dropped("imani-alt face.look-left!.png"),
+        dropped("imani 20 hair_top hat.off.png"),
+        dropped("imani-alt face.look_left!.png"),
         dropped("café ñame.png"),
         dropped("door knock.wav"),
         dropped("door-bell!.wav"),
@@ -185,8 +185,8 @@ describe("the Assets page's file intents", () => {
     expect(mocks.importFiles.mock.calls[0]![1].map((item: { rel: string }) => item.rel)).toEqual([
       "Assets/Images/imani face.happy.png",
       "Assets/Images/imani@night.png",
-      "Assets/Images/imani 20 hair-top hat.off.png",
-      "Assets/Images/imani-alt face.look-left!.png",
+      "Assets/Images/imani 20 hair_top hat.off.png",
+      "Assets/Images/imani-alt face.look_left!.png",
       "Assets/Images/café ñame.png",
       "Assets/Audio/door knock.wav",
       "Assets/Audio/door-bell!.wav",
@@ -199,9 +199,9 @@ describe("the Assets page's file intents", () => {
     const { assets } = fakeWorkspace({});
     await assets.load();
     mocks.importFiles.mockClear();
-    await assets.upload([dropped("cast/imani-alt face.look-left!.png"), dropped("sfx/door knock.wav"), dropped("a\\b.wav")], "");
+    await assets.upload([dropped("cast/imani-alt face.look_left!.png"), dropped("sfx/door knock.wav"), dropped("a\\b.wav")], "");
     expect(mocks.importFiles.mock.calls[0]![1].map((item: { rel: string }) => item.rel)).toEqual([
-      "Assets/Images/cast/imani-alt face.look-left!.png",
+      "Assets/Images/cast/imani-alt face.look_left!.png",
       "Assets/Audio/sfx/door knock.wav",
       "Assets/Audio/a_b.wav",
     ]);
