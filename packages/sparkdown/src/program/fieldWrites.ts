@@ -19,6 +19,8 @@ export const parentKey = (table: string, parent = ""): string => `${table}^${par
 
 export const blockKey = (table: string): string => `${table}{}`;
 
+export const functionKey = (field: string): string => `${field}()`;
+
 const writtenDefinition = (declaration: VariableAssignment) =>
   declaration.isPreludeDeclaration ? null : definitionIn(declaration);
 
@@ -62,7 +64,8 @@ function ownFieldWrites(obj: ParsedObject): readonly string[] {
     const inAnyTable = name === ANY_FIELD ? [] : [fieldKey(ANY_FIELD, name)];
     if (table === null) return inAnyTable;
     const written = fieldKey(table, name);
-    return [written, fieldKey(written, ANY_FIELD), ...inAnyTable];
+    const definedFunction = obj.definesFunction ? [functionKey(written)] : [];
+    return [written, fieldKey(written, ANY_FIELD), ...definedFunction, ...inAnyTable];
   }
   const memo = memoOf(obj) as StatementMemoEntry | undefined;
   return memo?.resolution?.fieldWrites ?? [];

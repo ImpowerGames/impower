@@ -19,6 +19,8 @@ const OWN_PATCHES = [
   { patch: "patches/sparkdown-tested-any-call.patch", target: "Analysis/src/ConstraintSolver.cpp" },
   { patch: "patches/sparkdown-tested-missing-key.patch", target: "Analysis/src/ConstraintSolver.cpp" },
   { patch: "patches/sparkdown-tested-key-mark.patch", target: "Analysis/src/ConstraintGenerator.cpp" },
+  { patch: "patches/sparkdown-definition-of-kind.patch", target: "Analysis/src/Subtyping.cpp" },
+  { patch: "patches/sparkdown-last-declaration.patch", target: "Analysis/src/AutocompleteCore.cpp" },
 ];
 const PATCHES = [...BACKPORTS, ...OWN_PATCHES];
 const BYTES_PER_COMPILER = 1024 ** 3;

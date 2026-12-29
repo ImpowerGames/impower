@@ -36,6 +36,7 @@ import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
+import { getKindPropHover } from "./contentHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getSwapPropHover } from "./swapPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
@@ -445,7 +446,7 @@ const transitionHover = (transition: Record<string, unknown>, { context, runtime
   return [
     `**transition** \`${String(transition["$name"] ?? "")}\``,
     ...(lines.length ? [lines.join("\n")] : []),
-    "Write it after `using` on a picture line: the line's `over` stretches the whole transition to that length, `after` delays it and `ease` eases it.",
+    "Write it after `using` on a picture line or a screen line (`open`, `close`): the line's `over` stretches the whole transition to that length, `after` delays it and `ease` eases it.",
   ].join("\n\n");
 };
 
@@ -519,6 +520,10 @@ export const getHover = async (
     const addPropHover = getAddPropHover(document, tree, position);
     if (addPropHover) {
       return addPropHover;
+    }
+    const kindPropHover = getKindPropHover(document, tree, position);
+    if (kindPropHover) {
+      return kindPropHover;
     }
     const fromPropHover = getFromPropHover(document, tree, position);
     if (fromPropHover) {

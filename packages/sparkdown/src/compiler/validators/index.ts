@@ -14,6 +14,7 @@ export {
   type PropertyOwner,
   type PropertySuggestion,
 } from "./tables/definitionProperties";
+export { levelsAt, takesAnyKey, type Level } from "./tables/heldDefinitions";
 export { definitionKinds, isDefinitionKind } from "./statement/amendTargets";
 export { type DefinedTarget } from "./opaque/definitionReadings";
 export { picturedCharacters } from "./picturedCharacters";

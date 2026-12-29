@@ -4,6 +4,7 @@ import {
   componentBody,
   controlFlowBodies,
   fillsOf,
+  isCast,
   isStream,
   isTemplated,
   liveEntryProps,
@@ -30,7 +31,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
-import { callBase, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
+import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
 import type { LoopEntry } from "./loopItems";
 
@@ -69,6 +70,7 @@ interface Frame {
 interface DrawnFrom {
   env: ScopeEnv;
   pass: string;
+  layout: string;
   base: string | undefined;
   slots?: ReadonlyMap<string, { children: readonly BodyNode[]; from: DrawnFrom }>;
 }
@@ -115,6 +117,7 @@ interface LineReads {
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
   props: Map<ElementNode, { key: LiveKey; env: ScopeEnv; value?: LiveValue }[]>;
   shows: Map<string, Map<StreamNode, boolean>>;
+  drawn: Map<string, Map<StreamNode, ReadonlySet<number>>>;
   bound: ScopeEnv[];
   decided: Map<object, { branch: number; replaced: boolean }>;
   throughReplaced: boolean;
@@ -127,6 +130,7 @@ const noReads = (): LineReads => ({
   branches: new Map(),
   props: new Map(),
   shows: new Map(),
+  drawn: new Map(),
   bound: [],
   decided: new Map(),
   throughReplaced: false,
@@ -377,8 +381,8 @@ export class TemplatedScopes {
     }
   }
 
-  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined): ElementPlace[] {
-    return this.drawnFrom(nodes, { env: {}, pass: "", base });
+  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined, layout: string): ElementPlace[] {
+    return this.drawnFrom(nodes, { env: {}, pass: "", layout, base });
   }
 
   shows(layout: string, node: StreamNode): boolean {
@@ -386,6 +390,18 @@ export class TemplatedScopes {
       !canHide(this._reads.sparkle(), showingName(layout), node) ||
       this.kept(this.now.shows, layout, node, () => this.ownerShows(layout, node))
     );
+  }
+
+  drawnTimes(layout: string, node: StreamNode): ReadonlySet<number> {
+    return this.kept(this.now.drawn, layout, node, () => {
+      const paths = this.pathsTo(layout, node);
+      const every = [...paths.keys()];
+      if (paths.length < 2) {
+        return new Set(every);
+      }
+      const drawn = this._reads.trapped(() => every.filter((index) => this.showsAt(paths[index]!))).value;
+      return new Set(drawn?.length ? drawn : every);
+    });
   }
 
   showsAt(path: LayoutTreePath): boolean {
@@ -448,8 +464,11 @@ export class TemplatedScopes {
       of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
     );
     const shows = branches.length > 0 ? { shows: live.map(({ node }) => this.shows(layout, node)) } : {};
+    const drawn = live.map(({ node }) =>
+      isCast(node) && this.pathsTo(layout, node).length > 1 ? [...this.drawnTimes(layout, node)] : null,
+    );
     return branches.length > 0 || props.some((of) => of.length > 0)
-      ? { branches, props, params, ...shows }
+      ? { branches, props, params, ...shows, ...(drawn.some((times) => times) ? { drawn } : {}) }
       : undefined;
   }
 
@@ -509,11 +528,15 @@ export class TemplatedScopes {
       const read = this.readAfter(layout, changed, decided, () => this.shows(layout, node));
       return read.touched ? read.value : around.shows![index]!;
     });
-    return { branches, props, params, ...(shows ? { shows } : {}) };
+    const drawn = around.drawn?.map((times, index) => {
+      const read = times && this.readAfter(layout, changed, decided, () => [...this.drawnTimes(layout, live[index]!.node)]);
+      return read?.touched ? read.value : times;
+    });
+    return { branches, props, params, ...(shows ? { shows } : {}), ...(drawn ? { drawn } : {}) };
   }
 
   protected updateCarries(line: Instructions, changed: Deps): void {
-    for (const event of Object.values(line.layout ?? {}).flat()) {
+    for (const event of line.layout ?? []) {
       const layout = this._reads.showingOf(event.name);
       event.carry = event.carry?.map((got, index) => {
         const node = layoutStreams(this._reads.sparkle(), event.name)[index];
@@ -567,6 +590,16 @@ export class TemplatedScopes {
     if (around.shows) {
       reads.shows.set(layout, new Map(live.map(({ node }, index) => [node, around.shows![index]!])));
     }
+    reads.drawn.set(
+      layout,
+      new Map(
+        live.flatMap(({ node }, index) => {
+          const times = around.drawn?.[index];
+          const uses = this.pathsTo(layout, node).length;
+          return times?.every((time) => time < uses) ? [[node, new Set(times)] as const] : [];
+        }),
+      ),
+    );
     const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
     reads.envs.set(layout, envs);
     live.forEach(({ node, props }, owner) => {
@@ -709,8 +742,8 @@ export class TemplatedScopes {
     if (!component) {
       return [
         {
-          name: [node.tag, ...node.classes].join(" "),
-          written: writtenName(node),
+          name: placeName(node, from.layout),
+          written: writtenName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
           certain: true,
@@ -723,6 +756,7 @@ export class TemplatedScopes {
     return this.drawnFrom(componentBody(component, node), {
       env,
       pass: from.pass,
+      layout: from.layout,
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
       slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
     });

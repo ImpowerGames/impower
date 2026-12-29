@@ -251,6 +251,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
+    this.navigator.releaseClosed();
     this.scopes.reset();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -788,8 +789,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.catalog.tree.shownWith(name);
   }
 
-  forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
-    this.parts.closedLayouts.forget(runs, restored);
+  forgetClosedLayouts(instructions: readonly LayoutInstruction[], restored = false): void {
+    this.parts.closedLayouts.forget(instructions, restored);
   }
 
   whenLayoutsSettled(): Promise<void> | null {
@@ -886,7 +887,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     animation: Animation,
     animationMap: Map<Element, Animation[]>,
   ) {
-    enqueueAnimation(element, animation, animationMap, (within, selector) => this.searchForAll(within, selector));
+    enqueueAnimation(
+      element,
+      animation,
+      animationMap,
+      (within, selector) => this.searchForAll(within, selector),
+      (el, selector) => this.elementTree.answersTo(el, selector),
+    );
   }
 
   observe<T extends keyof EventMap>(

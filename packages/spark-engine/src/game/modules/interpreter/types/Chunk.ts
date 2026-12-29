@@ -32,6 +32,7 @@ export interface Chunk {
   punctuatedSyllable?: boolean;
   timingContinues?: boolean;
   pitch?: number;
+  pitchMultiplier?: number;
 
   speed: number;
 

@@ -86,7 +86,7 @@ export class WordStarts {
     return this._foreseen.has(batch);
   }
 
-  start(batch: { time?: number }, fired: boolean): void {
+  start(batch: { time?: number }, fired: boolean): number | undefined {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
@@ -95,16 +95,16 @@ export class WordStarts {
         this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
       }
     }
-    this.answerAsked(fired);
+    return this.answerAsked(fired);
   }
 
-  resume(): void {
-    this.answerAsked(false);
+  resume(): number | undefined {
+    return this.answerAsked(false);
   }
 
-  protected answerAsked(fired: boolean): void {
+  protected answerAsked(fired: boolean): number | undefined {
     if (this._asked.length === 0 || this._host.paused()) {
-      return;
+      return undefined;
     }
     const now = this._host.now();
     const missed = (this._host.preciseNow(now) - now) / FRAME_MS;
@@ -113,6 +113,7 @@ export class WordStarts {
       const { texts, line } = params;
       answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
     }
+    return fires;
   }
 
   protected standsStill({ until }: WaitingText): boolean {
@@ -169,8 +170,8 @@ export class WordStarts {
         ...this._host
           .layersIn(end)
           .filter(({ span }) => waits === "motion" || (span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null && span.closest(`[${LEAVING_ATTRIBUTE}]`) === null))
-          .map((layer) => layer.changeLeft())
-          .map((left) => (left > 0 ? fires + left : 0)),
+          .map((layer) => ({ from: layer.holdsChange() ? fires : now, left: layer.changeLeft() }))
+          .map(({ from, left }) => (left > 0 ? from + left : 0)),
       ]),
     );
   }

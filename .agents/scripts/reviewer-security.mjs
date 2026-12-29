@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {checkProxyAuthTemplate} from './codex-proxy-auth.mjs';
 import {removeTreeEntries} from './link-safe-removal.mjs';
 import {systemTemp} from '../skills/drive-web-editor/worktree-temp.mjs';
 import {geminiLinuxFollowUp} from './reviewer-defaults.mjs';
+import {isProcessId,processIdentity} from '../../scripts/reviewer-slots.mjs';
 
 export const minimumCodexVersion='0.154.0';
 export const minimumFullAccessCodexVersion='0.159.0';
@@ -55,13 +57,24 @@ export function readCodexAuthSecret(permission,source=process.env) {
 }
 
 const secretHomePrefix='impower-codex-home-';
+const startMark=start=>createHash('sha256').update(start).digest('hex').slice(0,16);
+export const isSecretCodexHomeName=name=>name.startsWith(secretHomePrefix);
+function secretCodexHomePrefix(launcher=processIdentity(process.pid)) {
+  if(!launcher)throw new Error('Launcher process identity unavailable; no Codex home created');
+  return `${secretHomePrefix}${launcher.pid}-${startMark(launcher.start)}-`;
+}
+export function secretCodexHomeLauncher(name) {
+  const match=/^(\d+)-([0-9a-f]{16})-[^-]+$/.exec(isSecretCodexHomeName(name)?name.slice(secretHomePrefix.length):'');
+  const pid=Number(match?.[1]);
+  return match&&isProcessId(pid)?{pid,isIdentity:identity=>identity?.pid===pid&&startMark(identity.start)===match[2]}:null;
+}
 const ownedCodexHomes=new WeakMap();
-export function removeSecretCodexHome(home) {
+export function removeSecretCodexHome(home,root=systemTemp()) {
   const resolved=typeof home==='string'?path.resolve(home):'';
   const name=path.basename(resolved);
   let parent='';
   try {parent=resolved?fs.realpathSync.native(path.dirname(resolved)):'';} catch {parent='';}
-  if(!resolved||!parent||parent!==fs.realpathSync.native(systemTemp())||!name.startsWith(secretHomePrefix)||name.length===secretHomePrefix.length||/[\\/]/.test(name))throw new Error(`Refusing to remove ${home}: not a secret route Codex home`);
+  if(!resolved||!parent||parent!==fs.realpathSync.native(root)||!name.startsWith(secretHomePrefix)||name.length===secretHomePrefix.length||/[\\/]/.test(name))throw new Error(`Refusing to remove ${home}: not a secret route Codex home`);
   removeTreeEntries(resolved,{delays:[250,1000,3000],force:true});
 }
 const ownedAgyHooks=new WeakMap();
@@ -161,7 +174,7 @@ function buildNativeReviewerEnvironment(step,privateDirectory,source,{worktree,r
   else if(step.nativeResult==='codex-jsonl'&&codexReviewMode(step)==='full-access') {
     const secret=step.permissions?.codexAuthEnv!==undefined;
     const auth=secret?readCodexAuthSecret(step.permissions,source):fs.readFileSync(path.join(validateCodexAuthHome(step.permissions,worktree),'auth.json'));
-    const home=fs.mkdtempSync(path.join(fs.realpathSync.native(systemTemp()),secretHomePrefix));
+    const home=fs.mkdtempSync(path.join(fs.realpathSync.native(systemTemp()),secretCodexHomePrefix()));
     ownedCodexHomes.set(env,home);
     protectPrivatePath(home);
     const fd=fs.openSync(path.join(home,'auth.json'),'wx',0o600);
@@ -219,6 +232,7 @@ export function nativeCodexArgs(step,writable) {
   return [...args.slice(0,-1),'--add-dir',fs.realpathSync.native(writable),args.at(-1)];
 }
 
+const aclTimeout=15000,aclAttempts=2;
 export function protectPrivatePath(file,{verifyOnly=false}={}) {
   if(process.platform!=='win32') {
     if(!verifyOnly)fs.chmodSync(file,fs.statSync(file).isDirectory()?0o700:0o600);
@@ -226,10 +240,20 @@ export function protectPrivatePath(file,{verifyOnly=false}={}) {
     return;
   }
   const script=`$ErrorActionPreference='Stop'; $p=$env:IMPOWER_PRIVATE_ACL_PATH; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $directory=(Get-Item -LiteralPath $p).PSIsContainer; if($env:IMPOWER_PRIVATE_ACL_VERIFY -ne '1') { if($directory){$acl=[System.Security.AccessControl.DirectorySecurity]::new();$rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')}else{$acl=[System.Security.AccessControl.FileSecurity]::new();$rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow')}; $acl.SetAccessRuleProtection($true,$false); $acl.SetOwner($sid); $acl.AddAccessRule($rule); if($directory){[System.IO.Directory]::SetAccessControl($p,$acl)}else{[System.IO.File]::SetAccessControl($p,$acl)} }; $acl=Get-Acl -LiteralPath $p; if(!$acl.AreAccessRulesProtected){throw 'Inherited ACL'}; if($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Unexpected owner'}; $rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])); if($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or $rules[0].AccessControlType -ne 'Allow' -or (($rules[0].FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl)){throw 'Non-owner access'}; Write-Output 'owner-only'`;
-  try {
-    const env={...process.env,IMPOWER_PRIVATE_ACL_PATH:file,IMPOWER_PRIVATE_ACL_VERIFY:verifyOnly?'1':'0'};
-    for(const key of Object.keys(env))if(key.toUpperCase()==='PSMODULEPATH')delete env[key];
-    const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:15000,stdio:['ignore','pipe','pipe'],env}).trim();
-    if(result!=='owner-only')throw new Error('ACL verification failed');
-  }catch{throw new Error('Cannot establish owner-only private storage ACL');}
+  const env={...process.env,IMPOWER_PRIVATE_ACL_PATH:file,IMPOWER_PRIVATE_ACL_VERIFY:verifyOnly?'1':'0'};
+  for(const key of Object.keys(env))if(key.toUpperCase()==='PSMODULEPATH')delete env[key];
+  for(let attempt=1;;attempt++){
+    let result;
+    try{result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:aclTimeout,stdio:['ignore','pipe','pipe'],env}).trim();}
+    catch(error){
+      if(error.code==='ETIMEDOUT'){
+        if(attempt<aclAttempts)continue;
+        throw new Error(`PowerShell timed out after ${aclTimeout/1000} seconds on each of ${aclAttempts} attempts, so owner-only access to private storage was not confirmed; the machine may be overloaded`,{cause:error});
+      }
+      const reported=String(error.stderr??'').split(/\r?\n/).map(line=>line.trim()).find(Boolean);
+      throw new Error(`Cannot establish owner-only private storage ACL: ${reported??error.code??`PowerShell exited with ${error.status??error.signal}`}`,{cause:error});
+    }
+    if(result!=='owner-only')throw new Error('Cannot establish owner-only private storage ACL: PowerShell did not confirm it');
+    return;
+  }
 }

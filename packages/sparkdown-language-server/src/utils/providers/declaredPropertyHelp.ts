@@ -5,8 +5,9 @@ import {
   finishedProgramView,
   hasFixedFields,
   isRecursiveType,
-  knownDefinitionProperties,
-  takesNewKeys,
+  type Level,
+  levelsAt,
+  takesAnyKey,
 } from "@impower/sparkdown/src/compiler/validators";
 import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
@@ -15,6 +16,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position, type Range } from "vscode-languageserver";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
+import { addStructPropertyNameCompletions, holdsKeyframes, KEYFRAME_POSITION_KEYWORDS } from "./structPropertyNames";
 
 const DECLARE_DOCUMENTATION =
   "Adds a property the type does not have, on purpose. The property is then known in this definition and in every definition built on it.\n\n```sparkdown\ndefine character.villain {\n  declare lair = \"Volcano\"\n}\n```\n\nTo let any property be added, write `...` as an entry of its own.";
@@ -55,7 +57,9 @@ export const isInDefineMethod = (stack: readonly { name: string }[]): boolean =>
 
 const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYWORD_KINDS.has(type);
 
-const TYPED_DOTS = /^\s*([.]{1,3})$/;
+const isHeldKeyframes = ({ isHeld, type, path }: Level): boolean => isHeld && holdsKeyframes(type, path);
+
+const TYPED_DOTS =/^\s*([.]{1,3})$/;
 
 export const typedOpenMark = (entryBefore: string): string | undefined => TYPED_DOTS.exec(entryBefore)?.[1];
 
@@ -68,8 +72,8 @@ export const openMarkCompletions = (
 ): CompletionItem[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (!takesMarks(type) || isRecursiveType(view, type)) return [];
-  const known = knownDefinitionProperties(view, type, name, path, amends);
-  if (takesNewKeys(known) || known.listed) return [];
+  const levels = levelsAt(view, type, name, path, amends === true);
+  if (levels.some((level) => takesAnyKey(level) || level.known.listed || isHeldKeyframes(level))) return [];
   return [
     {
       label: "...",
@@ -109,20 +113,12 @@ const NAMING_A_NEW_PROPERTY = /(?:^|[\s{;,])declare[ \t]+(?:(?:store|local|const
 
 export const isNamingNewProperty = (lineBefore: string): boolean => NAMING_A_NEW_PROPERTY.test(lineBefore);
 
-export const addDeclaredPropertyCompletions = (
+const addKnownNames = (
   completions: Map<string, CompletionItem>,
-  program: SparkProgram | undefined,
-  config: SparkdownCompilerConfig | undefined,
-  { type, name, amends }: { type: string; name: string; amends?: boolean },
-  path: readonly string[],
+  view: ReturnType<typeof finishedProgramView>,
+  { type, name, path, known, amends }: Level,
   textAfterCursor: string,
-  mayDeclare: boolean,
 ): void => {
-  if (name === "$default" && !amends) return;
-  const view = finishedProgramView(program, { definitions: config?.definitions });
-  if (isRecursiveType(view, type)) return;
-  const known = knownDefinitionProperties(view, type, name, path, amends);
-  if (!known.described && !known.written) return;
   const ownKeys = new Set(known.properties.flatMap(({ key, ownedHere }) => (ownedHere && !amends ? [key] : [])));
   for (const key of [...known.properties.map(({ key }) => key), ...(known.written?.keys ?? [])]) {
     if (ownKeys.has(key) || completions.has(key)) continue;
@@ -132,7 +128,41 @@ export const addDeclaredPropertyCompletions = (
       ...(value === undefined ? {} : { labelDetails: { description: getTypeDescription(value) } }),
     });
   }
-  if (mayDeclare && takesMarks(type) && !known.listed) {
+};
+
+export const addDeclaredPropertyCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  { type, name, amends }: { type: string; name: string; amends?: boolean },
+  path: readonly string[],
+  lineText: string,
+  position: Position,
+  mayDeclare: boolean,
+): void => {
+  if (name === "$default" && !amends) return;
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  if (isRecursiveType(view, type)) return;
+  const levels = levelsAt(view, type, name, path, amends === true);
+  const textAfterCursor = lineText.slice(position.character);
+  for (const level of levels) {
+    if (isHeldKeyframes(level)) {
+      for (const at of KEYFRAME_POSITION_KEYWORDS) {
+        completions.set(at, {
+          ...structPropertyCompletion(at, true, textAfterCursor, " = "),
+          labelDetails: { description: "keyframe position" },
+          kind: CompletionItemKind.Constant,
+        });
+      }
+    } else if (level.isHeld) {
+      const at = level.path.map((segment) => `.${segment}`).join("");
+      addStructPropertyNameCompletions(completions, program, config, "", level.type, level.name, at, " = ", true, lineText, position, []);
+    }
+    addKnownNames(completions, view, level, textAfterCursor);
+  }
+  const isDescribed = levels.some(({ known }) => known.described || known.written);
+  const saysNothing = levels.some((level) => level.known.listed || level.isOpen || isHeldKeyframes(level));
+  if (mayDeclare && takesMarks(type) && isDescribed && !saysNothing) {
     completions.set("declare", {
       label: "declare",
       insertText: "declare ",

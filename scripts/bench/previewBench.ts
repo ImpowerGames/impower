@@ -13,11 +13,11 @@ import { searchRouteFor } from "../../packages/spark-web-player/src/main/workers
 import { routeGameTo } from "../../packages/spark-web-player/src/main/workers/planRouteForSelection";
 import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-player/src/main/workers/classifyDisplay";
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
-import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
+import { MAIN_URI, benchSystem, choicesLine, committedReplacements, configurePlayerCompiler, loadProjectFiles, routeChoices, setRouteMarks, silenceConsole, stats, tokenReplacements, type RouteMarks } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
 import { dialogueEditProblem, dialoguePaintProblem, dialogueShown } from "./dialogue-edit.mjs";
 
-interface BenchConfig {
+interface BenchConfig extends RouteMarks {
   project: string;
   line: number;
   word: string;
@@ -396,6 +396,7 @@ async function main() {
         if (config.startingValues) {
           workerGame.setStartingValues(config.startingValues);
         }
+        setRouteMarks(workerGame, config);
       } else {
         workerGame.updateProgram(program);
       }
@@ -685,6 +686,9 @@ async function main() {
     warmup: config.warmup,
     samples: samples.length,
     routeSteps,
+    pins: config.pins ?? [],
+    played: config.played ?? [],
+    choices: routeChoices(workerGame!, workerGame!.plannedRoute),
     firstCompile,
     heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1048576),
     heapAfterFirstSampleMB: heapAfterFirst,
@@ -749,6 +753,7 @@ function printReport(report: any) {
         ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
         : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}${report.acceptsPreview ? ", each replacement displayed as a speculative preview first, untimed, and then accepted" : ""}`,
     `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB; process priority ${report.priority}`,
+    `choices of the last route: ${choicesLine(report.choices)}`,
     `first compile and route search, from the top: ${report.firstCompile.ms.toFixed(1)} ms (game/planRoute ${report.firstCompile.planRouteMs.toFixed(1)} ms)`,
     `heap after full collections: ${report.heapAfterFirstSampleMB} MB after the first sample, ${report.heapEvery50SamplesMB.map((mb: number) => `${mb} MB`).join(", ") || "-"} after every 50th, ${report.heapAfterLastSampleMB} MB after the last`,
     ...(report.noFlowReuse ? ["parsed-flow reuse refused on every compile (--no-flow-reuse)"] : []),

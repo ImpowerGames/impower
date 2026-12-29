@@ -34,6 +34,7 @@ export interface SurroundingReads {
   props: (string | number | null | false)[][];
   params: Record<string, string | number | boolean>[];
   shows?: boolean[];
+  drawn?: (number[] | null)[];
 }
 
 export interface ClearReading {
@@ -59,7 +60,8 @@ export interface Instructions {
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  layout?: Record<string, LayoutInstruction[]>;
+  layout?: LayoutInstruction[];
+  passedLayouts?: string[];
   choices?: string[];
   uuids?: string[];
   auto?: boolean;

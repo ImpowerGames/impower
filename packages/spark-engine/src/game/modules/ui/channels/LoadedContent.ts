@@ -134,6 +134,7 @@ export class LoadedContent {
       text: [
         ...changedKeys(shown.text, loaded.text),
         ...changedKeys(shown.lineText, loaded.lineText),
+        ...changedKeys(shown.textPassed, loaded.textPassed),
         ...changedKeys(shown.textWritten, loaded.textWritten),
         ...relabeled,
       ],

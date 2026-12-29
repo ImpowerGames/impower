@@ -27,6 +27,12 @@ export const DEFAULT_MAX_NODES = 100_000;
 
 export const DEFAULT_SEARCH_TIMEOUT = 30_000;
 
+export interface PlayedSearchStats {
+  nodesExpanded: number;
+  stepsUsed: number;
+  cut: boolean;
+}
+
 export const lastSearchStats: {
   nodesExpanded: number;
   stepsUsed: number;
@@ -34,6 +40,7 @@ export const lastSearchStats: {
   exhaustedBudget: boolean;
   endReason: SearchEndReason;
   errors: SearchError[];
+  playedSearch: PlayedSearchStats | null;
 } = {
   nodesExpanded: 0,
   stepsUsed: 0,
@@ -41,6 +48,7 @@ export const lastSearchStats: {
   exhaustedBudget: false,
   endReason: "exhausted",
   errors: [],
+  playedSearch: null,
 };
 
 export const resetSearchStats = (): void => {
@@ -50,6 +58,7 @@ export const resetSearchStats = (): void => {
   lastSearchStats.exhaustedBudget = false;
   lastSearchStats.endReason = "exhausted";
   lastSearchStats.errors = [];
+  lastSearchStats.playedSearch = null;
 };
 
 export const now = (): number =>

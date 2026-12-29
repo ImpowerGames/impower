@@ -2,7 +2,7 @@ import { closeMatchDataOf, closeMatches } from "../../diagnostics/messageFormatt
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
-import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
+import { isLuauName, quoteLuauString, RESERVED } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
@@ -12,15 +12,19 @@ import { finishedProgramView, type LiveInputs } from "../programView";
 import type { StoreValue } from "./definitionAnnotationTypes";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import { mayBeUnlisted } from "../statement/definitionValues";
+import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
+  type ArgumentCounts,
   definitionTypeShape,
   type ExpectedType,
   expectedType,
+  functionCounts,
   isNamedByType,
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
   leavesNamesToChecker,
+  makerCounts,
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
@@ -33,10 +37,16 @@ import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declaratio
 
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
+  typeNames: readonly string[];
   expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
+  functionCounts(type: string, name: string, path: readonly string[]): ArgumentCounts | undefined;
+  makerCounts(type: string, name: string): ArgumentCounts | undefined;
+  countsNamed(name: string): readonly ArgumentCounts[];
+  givesFunctions(): boolean;
   ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
   storeValue(name: string): StoreValue | undefined;
+  held: HeldFields;
 }
 
 const WRITE = "CannotExtendTable";
@@ -47,9 +57,11 @@ export function programDefinitions(
   assignedGlobals: readonly string[],
   written: WrittenTypes & WrittenSignatures,
   storeValue: (name: string) => StoreValue | undefined,
+  heldIn: (view: ProjectReadView) => HeldFields = () => NOTHING_HELD,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
-  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
+  const held = heldIn(view);
+  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -59,12 +71,18 @@ export function programDefinitions(
     ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
   return {
     view,
+    typeNames: Object.keys(context).filter((name) => isLuauName(name) && !RESERVED.has(name) && isType(name)),
     isType,
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
     expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
+    functionCounts: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? functionCounts(types, type, name, path) : undefined),
+    makerCounts: (type, name) => (isType(type) && !isRecursiveType(view, type) ? makerCounts(types, type, name) : undefined),
+    countsNamed: written.countsNamed,
+    givesFunctions: written.givesFunctions,
     ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
     storeValue,
+    held,
   };
 }
 

@@ -45,7 +45,9 @@
 .agents/test/scripts/reviewer-defaults.test.mjs
 .agents/test/scripts/reviewer-execution.test.mjs
 .agents/test/scripts/reviewer-probe-cleanup.test.mjs
+.agents/test/scripts/reviewer-slot-reclaim.test.mjs
 .agents/test/scripts/reviewer-slots.test.mjs
+.agents/test/scripts/server-owner.test.mjs
 .agents/test/scripts/start-coordinator.test.mjs
 .agents/test/scripts/test-suite-admission.test.mjs
 .agents/test/scripts/test-suite-api-integration-runs.test.mjs
@@ -61,8 +63,10 @@
 .agents/test/skills/ask-maintainer/maintainer-answer.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-fallback.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-request.test.mjs
+.agents/test/skills/clean-worktrees/apply-lock.test.mjs
 .agents/test/skills/clean-worktrees/clean-worktrees.test.mjs
 .agents/test/skills/clean-worktrees/job-protection.test.mjs
+.agents/test/skills/clean-worktrees/launcher-leftovers.test.mjs
 .agents/test/skills/context-loading.test.mjs
 .agents/test/skills/coordinator-launch.test.mjs
 .agents/test/skills/drive-vscode-web/driver.test.mjs
@@ -100,6 +104,7 @@
 .agents/test/skills/orchestrate-issues/integration.test.mjs
 .agents/test/skills/orchestrate-issues/issue-run.test.mjs
 .agents/test/skills/orchestrate-issues/recorded-delivery.test.mjs
+.agents/test/skills/orchestrate-issues/released-artifacts.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint-authority.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/review-jobs-walk.test.mjs
@@ -110,6 +115,7 @@
 .agents/test/skills/portability.test.mjs
 .agents/test/skills/references/record-blockers.test.mjs
 .agents/test/skills/resolve-issue/landing-pad.test.sh
+.agents/test/skills/resolve-issue/writer-artifacts-failure.test.mjs
 .agents/test/skills/resolve-issue/writer-artifacts.test.mjs
 .agents/test/skills/review-feature-experience/interface-exercise.test.mjs
 .agents/test/skills/review-pr/approval.test.mjs

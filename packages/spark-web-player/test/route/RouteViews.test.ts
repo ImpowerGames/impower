@@ -54,7 +54,7 @@ afterEach(() => {
 const state = (extra: Partial<RouteViewState> = {}): RouteViewState => ({
   route: route(),
   open: true,
-  toggles: { pinned: true, auto: true, forced: true, clipped: true },
+  toggles: { pinned: true, played: true, auto: true, forced: true, clipped: true },
   tab: "route",
   pins: [],
   ...extra,

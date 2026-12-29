@@ -12,6 +12,7 @@ import {
 } from "vscode-languageserver";
 import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
 import { ADD_PROP_DOCUMENTATION, addPropPlace, propAttributeAt, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
+import { KIND_PROP_DOCUMENTATION } from "./contentHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
 import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
@@ -32,7 +33,15 @@ export const CLEAR_PROP_DOCUMENTATION = [
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
+interface LayoutProp {
+  name: string;
+  documentation: string;
+  anyBody?: true;
+  places?: readonly AddPropPlace[];
+  ofKind?: true;
+}
+
+const LAYOUT_PROPS: LayoutProp[] = [
   ...Object.entries(STREAM_PROP_DOCS).map(([name, documentation]) => ({
     name,
     documentation,
@@ -47,6 +56,7 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; place
   },
   { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
   { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
+  { name: "kind", documentation: KIND_PROP_DOCUMENTATION, anyBody: true, ofKind: true },
   {
     name: "swap",
     documentation: SWAP_PROP_DOCUMENTATION,
@@ -85,6 +95,7 @@ export const getLayoutPropCompletions = (
   typing: SparkleAttributeTyping,
   range: (from: number, to: number) => Range,
   place: AddPropPlace = "elsewhere",
+  takesKind = false,
 ): CompletionItem[] => {
   const { typed, inLayout } = typing;
   const replaced = range(typing.from, typing.to);
@@ -92,6 +103,7 @@ export const getLayoutPropCompletions = (
     (prop) =>
       (prop.anyBody || inLayout) &&
       (!prop.places || prop.places.includes(place)) &&
+      (!prop.ofKind || takesKind) &&
       prop.name.startsWith(typed),
   ).map((prop) => ({
     label: prop.name,
