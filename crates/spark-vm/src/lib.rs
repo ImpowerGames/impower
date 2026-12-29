@@ -21,7 +21,6 @@ pub mod value;
 mod vm;
 
 pub use error::{DeclarationDiagnostic, Diagnostic, LinkError, Severity};
-pub use heap::TableId;
 pub use host::{Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
 pub use value::{StoryPart, SurfaceValue};
