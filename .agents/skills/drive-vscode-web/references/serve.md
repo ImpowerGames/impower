@@ -44,4 +44,6 @@ Stop the server when done:
 node .agents/skills/drive-vscode-web/driver.mjs down
 ```
 
+A server left running stops itself once, for 30 minutes, no session that used it has been running and no page has been open in a browser. The state file's `owners` lists the sessions, as the web driver's [server setup](../../drive-web-editor/references/server.md) describes; `up`, `verify` and `diagnostics` add theirs. Each workbench page holds a connection to the server (`/.driver-open-page`), so a tab a person left open keeps it running, and a server a person started keeps running until `down`. The server's log ends with a `self-stop:` line, and the next `up` starts it again.
+
 ---

@@ -9,6 +9,7 @@ import {
   beatenBy,
   fewestCandidate,
   isFullCandidate,
+  keepNotTaken,
   levelZeroKey,
   newLevel,
   nextLevelQueue,
@@ -25,6 +26,7 @@ import {
   type RouteCandidate,
   type SearchLevel,
 } from "./routeCandidates";
+import { followPlayed } from "./planRoutePlayed";
 import { NO_PINS, type PinnedOptions } from "./routePins";
 import { extendTrail } from "./routeTrail";
 import type {
@@ -99,6 +101,7 @@ const makeStartNode = (
     overrides: [],
     forced: 0,
     left: 0,
+    playedLeft: 0,
     metPins: [],
     gatedPins: [],
     passedPins: [],
@@ -117,6 +120,7 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): SearchNode => ({
   overrides: [],
   forced: 0,
   left: 0,
+  playedLeft: 0,
   metPins: [],
   gatedPins: [],
   passedPins: [],
@@ -133,16 +137,14 @@ const deferNotTaken = (
   notTaken: NotTaken,
 ): void => {
   const { states } = loop.search;
-  const key = notTakenKey(notTaken);
   if (forced > loop.level.index) {
-    const replaced = loop.level.notTaken.get(key);
+    const replaced = keepNotTaken(loop.level, notTaken);
     if (replaced) {
       states.drop(replaced.state);
     }
-    loop.level.notTaken.delete(key);
-    loop.level.notTaken.set(key, notTaken);
     return;
   }
+  const key = notTakenKey(notTaken);
   const visit = ++loop.visits;
   const superseded = loop.joining.get(key);
   if (superseded) {
@@ -216,6 +218,16 @@ const saveLevelZeroWork = (
   });
 };
 
+const firstNode = (
+  vm: Vm,
+  states: SearchStates,
+  from: string,
+  options: SearchOptions | undefined,
+): SearchNode =>
+  options?.resumeFrom
+    ? makeResumeNode(options.resumeFrom)
+    : makeStartNode(vm, states, from, options?.start);
+
 const restartPinAware = (loop: FaithfulLoopState): void => {
   const { budget, vm, states } = loop.search;
   const charge = loop.options?.resumeFrom?.charge;
@@ -233,11 +245,7 @@ const restartPinAware = (loop: FaithfulLoopState): void => {
   loop.unaware = loop.candidates.splice(0);
   loop.found = [];
   loop.level = newLevel(0);
-  loop.queue = [
-    loop.options?.resumeFrom
-      ? makeResumeNode(loop.options.resumeFrom)
-      : makeStartNode(vm, states, loop.from, loop.options?.start),
-  ];
+  loop.queue = [firstNode(vm, states, loop.from, loop.options)];
   loop.head = 0;
 };
 
@@ -329,7 +337,7 @@ const drainLevelQueue = (loop: FaithfulLoopState): void => {
 const runSearchLoop = (
   loop: FaithfulLoopState,
   stopped: boolean,
-): RoutePlan | null => {
+): RouteCandidate | null => {
   const { budget } = loop.search;
   while (!stopped) {
     drainLevelQueue(loop);
@@ -347,7 +355,7 @@ const runSearchLoop = (
         loop.candidates.filter((c) => isFullCandidate(c, loop.pinsMet)),
       );
       if (followed) {
-        return followed.plan;
+        return followed;
       }
       restartPinAware(loop);
       continue;
@@ -356,7 +364,7 @@ const runSearchLoop = (
       loop.found.some((c) => isFullCandidate(c, loop.pinsMet)) ||
       (budget.cut && loop.candidates.length > 0)
     ) {
-      return pickCandidate(loop.candidates, loop.pinsMet)!.plan;
+      return pickCandidate(loop.candidates, loop.pinsMet);
     }
     const next = budget.cut ? [] : nextLevelQueue(loop.level);
     saveLevelZeroWork(loop, next);
@@ -369,9 +377,8 @@ const runSearchLoop = (
     loop.found = [];
   }
   return (
-    pickCandidate(loop.candidates, loop.pinsMet)?.plan ??
-    pickCandidate(loop.unaware, loop.pinsMet)?.plan ??
-    null
+    pickCandidate(loop.candidates, loop.pinsMet) ??
+    pickCandidate(loop.unaware, loop.pinsMet)
   );
 };
 
@@ -419,6 +426,7 @@ const createFaithfulBudget = (
     cut: null,
     visited: new Set(),
     decided: charge?.decided ?? 0,
+    maxDecided: faithfulBudget.total,
   };
   return { budget, searchTimeout, maxSteps, maxNodes, prefixSteps, prefixNodes };
 };
@@ -487,11 +495,7 @@ const createLoopState = (
   options: SearchOptions | undefined,
 ): FaithfulLoopState => {
   const { search, states, reuse, pinned } = setup;
-  const start = reuse
-    ? null
-    : options?.resumeFrom
-      ? makeResumeNode(options.resumeFrom)
-      : makeStartNode(search.vm, states, from, options?.start);
+  const start = reuse ? null : firstNode(search.vm, states, from, options);
   const levelZero = newLevel(0);
   return {
     search,
@@ -542,12 +546,26 @@ export const planRouteFaithful = (
   try {
     const loop = createLoopState(setup, from, to, options);
     const stopped = reuse ? applyLevelZeroReuse(loop, reuse) : false;
-    routePlan = runSearchLoop(loop, stopped);
+    const usual = runSearchLoop(loop, stopped);
     lastSearchStats.stepsUsed = startingSteps - budget.stepsRemaining;
     lastSearchStats.exhaustedBudget = budget.cut !== null;
-    lastSearchStats.endReason = routePlan
+    lastSearchStats.endReason = usual
       ? "found"
       : (budget.cut ?? (loop.nodeErrored ? "errored" : "exhausted"));
+    routePlan =
+      usual &&
+      followPlayed(
+        { candidate: usual, pinsMet: loop.pinsMet },
+        options?.played ?? NO_PINS,
+        {
+          search: setup.search,
+          pinned: loop.pinned,
+          from,
+          charge: options?.resumeFrom?.charge,
+          start: () => firstNode(vm, states, from, options),
+        },
+      );
+    lastSearchStats.stepsUsed += lastSearchStats.playedSearch?.stepsUsed ?? 0;
   } finally {
     try {
       states.releaseAll();

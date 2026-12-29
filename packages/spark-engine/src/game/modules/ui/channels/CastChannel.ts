@@ -66,9 +66,9 @@ export class CastChannel {
   standing(target: string, asset: string): PicturePlace[] {
     const { recorder, image, tree } = this._parts;
     const owner = recorder.ownerOf(asset);
-    const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
+    const places = this.live().flatMap(({ key }): PicturePlace[] => {
       const entry = recorder.cast(key)?.entries.find(({ speaker }) => speaker === owner);
-      const holds = recorder.holds(recorder.templateOf(node, entry ?? { speaker: owner }, key), target);
+      const holds = recorder.holdsPicture(key, owner, target);
       return holds ? [{ key, owner, shown: image.shownIn(ownEntry(entry?.image, target) ?? []) }] : [];
     });
     const plain = places.length === 0 || tree.writeCandidates(target, "all").length > 0;
@@ -312,7 +312,7 @@ export class CastChannel {
   ): void {
     const { tree, clears, styleImages, image, text } = this._parts;
     const elements = tree
-      .entryTargets(collectNodes(view.group), write.target, "all")
+      .entryTargets(collectNodes(view.group), write.target, write.kind === "text" ? "line" : "all")
       .filter(
         (el) => !write.only || clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
       );
