@@ -6,6 +6,7 @@ import type { SourceMetadata } from "../../types/Error";
 import type { CompiledBlock, RunOperand } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { closeQuoteMessage, quotePathMessage } from "../../diagnostics/compilerDiagnostics";
+import { withoutLuauExtension } from "../../syntax/parser";
 import type { LowerContext } from "../context";
 import { makeSource, statementBounds, statementSource } from "../weave/debugMetadata";
 
@@ -32,9 +33,7 @@ export function lowerRun(
   const to = value ? from + (quoted ? raw.length : written.length) : nodeRef.to;
   const source: SourceMetadata = makeSource(from, to, ctx);
   // value-level: normalize the extension of the isolated operand.
-  const path = written.endsWith(".luau")
-    ? written.slice(0, -".luau".length)
-    : written;
+  const path = withoutLuauExtension(written);
   if (!path.trim()) {
     return {
       diagnostics: [

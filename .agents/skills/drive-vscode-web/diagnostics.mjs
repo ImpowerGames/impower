@@ -19,7 +19,7 @@ import {
 import { resolveChromiumExecutablePath } from "../drive-web-editor/driver.mjs";
 import { connectCDP } from "./cdp.mjs";
 import { freePort } from "./desktop.mjs";
-import { diagnosticsOnPage, extensionOnPage, isSettled, liveDeps, normalizeMonacoText, revealExplorerRow } from "./driver.mjs";
+import { diagnosticsOnPage, extensionOnPage, isSettled, liveDeps, normalizeMonacoText, revealExplorerRow, shareServer } from "./driver.mjs";
 
 export function lineOnPage({ line }, doc = document) {
   const editor = doc.querySelector(".editor-instance .monaco-editor.focused") ?? doc.querySelector(".editor-instance .monaco-editor");
@@ -111,6 +111,7 @@ export async function diagnostics(args, deps = liveDeps) {
   if (!(await deps.recordStands(s))) deps.die(`${deps.stateFile} records pid ${s.pid}, which is not the server it started; \`down\` then \`up\``);
   if (!(await deps.isUp(s.url))) deps.die(`${s.url} does not answer; \`down\` then \`up\``);
   if (options.project && !samePath(options.project, s.project)) deps.die(`the server serves ${s.project}, not ${options.project}; \`down\` then \`up --project ${options.project}\``);
+  await shareServer(s, deps);
   const report = { editor: "vscode", url: s.url, project: s.project, file: options.file, line: options.line, word: options.word, warmup: options.warmup, build: deps.checkBuild("editor"), samples: [] };
   let pageConsole = [];
   let wire;

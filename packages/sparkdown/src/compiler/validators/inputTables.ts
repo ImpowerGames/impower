@@ -1,4 +1,5 @@
 import type { DefinitionLayers, WrittenValue } from "../types/definitionTypes";
+import { isPreludeTree } from "../syntax/preludeTrees";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -45,6 +46,14 @@ export const SPARKLE_TREE: InputTable<readonly [SparkleKind, string], unknown> =
   name: "sparkleTree",
   input: ([kind, name], inputs) => own(own(inputs.sparkle, kind) as object | undefined, name),
   equal: sameJson,
+};
+
+export const SPARKLE_AUTHORED: InputTable<readonly [SparkleKind, string], boolean> = {
+  name: "sparkleAuthored",
+  input: ([kind, name], inputs) => {
+    const tree = own(own(inputs.sparkle, kind) as object | undefined, name);
+    return typeof tree === "object" && tree !== null && !isPreludeTree(tree);
+  },
 };
 
 export type DefinitionsPart = "builtins" | "optionals" | "schemas";

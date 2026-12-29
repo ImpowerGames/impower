@@ -72,7 +72,18 @@ describe("portrait layer naming", () => {
       [{ group: "arms", options: ["down", "phone-left"] }],
       false,
     ],
-    ["_face.happy_37", "", [{ group: "face", options: ["happy"] }], false],
+    [
+      "hand_right arms.phone_left",
+      "hand_right",
+      [{ group: "arms", options: ["phone_left"] }],
+      false,
+    ],
+    [
+      "hand-right arms.phone-left",
+      "hand-right",
+      [{ group: "arms", options: ["phone-left"] }],
+      false,
+    ],
     [
       "whites eyes.open default",
       "whites",
@@ -95,10 +106,23 @@ describe("portrait layer naming", () => {
     "face.happy:look.up",
     "hair-top~hat.off",
     "_face.happy",
+    "_face.happy_37",
+    "_hat_",
+    "hand__right",
+    "hand_-right",
+    "arms.phone_",
     "body:happy",
     "face.happy:",
   ])("diagnoses malformed name %s", (name) => {
-    expect(parseLayerName(name).diagnostics.length).toBeGreaterThan(0);
+    const parsed = parseLayerName(name);
+    expect(parsed.conditions).toEqual([]);
+    expect(parsed.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
+  });
+
+  it("tells an invalid label to use underscores inside words", () => {
+    expect(parseLayerName("hand~right").diagnostics[0]?.message).toBe(
+      'Layer "hand~right" needs a plain name or group.option condition; use underscores inside words.',
+    );
   });
 
   it("uses data-name ahead of id and normalizes Affinity and Inkscape labels", () => {
@@ -185,6 +209,20 @@ describe("portrait attributes", () => {
     expect(vocabulary.groups["hat"]?.options).toEqual(["on", "off"]);
     expect(resolveAttributes(vocabulary, ["hat.off"]).selection).toEqual({
       hat: "off",
+    });
+  });
+
+  it("offers a hyphenated and an underscored option as two options", () => {
+    const vocabulary = buildAttributeVocabulary([
+      { key: "hyphen", name: "arms.phone-left" },
+      { key: "underscore", name: "arms.phone_left" },
+    ]);
+    expect(vocabulary.diagnostics).toEqual([]);
+    expect(vocabulary.groups["arms"]?.options).toEqual(["phone-left", "phone_left"]);
+    const { selection } = resolveAttributes(vocabulary, ["arms.phone_left"]);
+    expect(evaluateAttributeVisibility(vocabulary, selection).visible).toEqual({
+      hyphen: false,
+      underscore: true,
     });
   });
 

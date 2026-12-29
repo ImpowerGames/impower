@@ -186,17 +186,18 @@ Two tags written in a line set how it types. The value follows an `=`.
 
 | Tag | What it does |
 | --- | --- |
-| `<speed=N>` | Types the text after it N times as fast as the typewriter's own pace, until the line ends or another `<speed>` changes it. `<speed=0.5>` types at half speed, `<speed=2>` at twice the speed, and `<speed=0>` shows the text at once. |
-| `<wait=N>`, or `<w=N>` | Pauses the typing for N seconds before the text after it. |
+| `<speed=N>` | Types the text after it N times as fast as the typewriter's own pace, up to `</speed>` or the end of the line. A `<speed>` inside it takes over until that one closes. `<speed=0.5>` types at half speed, `<speed=2>` at twice the speed, and `<speed=0>` shows the text at once. |
+| `<wait=N>`, or `<w=N>` | Pauses the typing for N seconds before the text after it. It marks a point in the line and has no closing tag. |
 
 ```sparkdown
 scene Reveal
   ALICE: It was... <wait=1> <speed=0.5>you.
+  ALICE: <speed=0.5>Slowly, slowly,</speed> then at my usual pace.
   <speed=0>The lights go out.
 end
 ```
 
-Alice's line types "It was...", holds for a second, then types "you." at half speed. The next line is there at once.
+Alice's line types "It was...", holds for a second, then types "you." at half speed. Her second line types two words at half speed and the rest at the typewriter's own pace. The last line is there at once.
 
 A wait at the end of a line holds the line before the next one starts, which is how a line that ends with `>>` gets a beat before the story carries on. Neither tag shows in the text.
 

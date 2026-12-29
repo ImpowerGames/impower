@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
+import { coded } from "../reportText";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 function run(context: RecordingContext, source: string) {
@@ -9,6 +10,8 @@ function run(context: RecordingContext, source: string) {
     text: ctx.story.Continue(),
   };
 }
+
+const STORE_IN_FUNCTION = [coded("store-inside-function")];
 
 const INK_WORDS = [
   "var",
@@ -225,8 +228,8 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "end",
       "",
     ].join("\n");
-    expect(collectDiagnostics(source)).toEqual({ errorMessages: [], warningMessages: [] });
-    expect(run(context, source)).toEqual({ errors: [], text: "Go 5.\n" });
+    expect(collectDiagnostics(source)).toEqual({ errorMessages: STORE_IN_FUNCTION, warningMessages: [] });
+    expect(run(context, source)).toEqual({ errors: STORE_IN_FUNCTION, text: "Go 5.\n" });
   });
 
   test.for([
@@ -235,8 +238,8 @@ describe("`define` and `store` as Luau names (#1328)", () => {
     ["after a comment", "function f()\n  --[[ first ]] store --[[ note\n    ]] tally = 2\n  return tally\nend\n"],
   ] as const)("a store whose name follows a comment spanning lines %s", ([_label, body], context) => {
     const source = `${body}scene start\n  Go {f()}.\nend\n`;
-    expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(context, source)).toEqual({ errors: [], text: "Go 2.\n" });
+    expect(collectDiagnostics(source).errorMessages).toEqual(STORE_IN_FUNCTION);
+    expect(run(context, source)).toEqual({ errors: STORE_IN_FUNCTION, text: "Go 2.\n" });
   });
 
   test.for(["const", "store"])("`%s` assigned after a comment spanning lines", (word, context) => {
@@ -263,8 +266,9 @@ describe("`define` and `store` as Luau names (#1328)", () => {
     ["const", " -- note"],
   ] as const)("a `%s` whose name follows on the next line%s", ([word, trailing], context) => {
     const source = `function f()\n  ${word}${trailing}\n    tally = 2\n  return tally\nend\nscene start\n  Go {f()}.\nend\n`;
-    expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(context, source)).toEqual({ errors: [], text: "Go 2.\n" });
+    const errors = word === "store" ? STORE_IN_FUNCTION : [];
+    expect(collectDiagnostics(source).errorMessages).toEqual(errors);
+    expect(run(context, source)).toEqual({ errors, text: "Go 2.\n" });
   });
 
   test("`define` assigned after a comment spanning lines", (context) => {
@@ -352,8 +356,8 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "end",
       "",
     ].join("\n");
-    expect(collectDiagnostics(source)).toEqual({ errorMessages: [], warningMessages: [] });
-    expect(run(context, source)).toEqual({ errors: [], text: "Go 5.\n" });
+    expect(collectDiagnostics(source)).toEqual({ errorMessages: STORE_IN_FUNCTION, warningMessages: [] });
+    expect(run(context, source)).toEqual({ errors: STORE_IN_FUNCTION, text: "Go 5.\n" });
   });
 
   test("a store and a define keep their reading before a name", (context) => {

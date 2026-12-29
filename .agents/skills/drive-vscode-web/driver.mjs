@@ -6,8 +6,10 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
+import { OWNER_EXIT_SECONDS, currentOwner, joinRecord } from "../../../scripts/process-table.mjs";
+import { driverSession } from "../drive-web-editor/session-dir.mjs";
 import { systemTemp, useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { desktop } from "./desktop.mjs";
 import { diagnostics } from "./diagnostics.mjs";
@@ -674,9 +676,21 @@ function writeProjectSd(project, sdPath) {
   return src.length;
 }
 
-export function spawnServer(plan, io = { spawnDetached, openSync: fs.openSync, closeSync: fs.closeSync }) {
+export function selfStopArgs(ownersFile, owners, seconds = OWNER_EXIT_SECONDS) {
+  const module = pathToFileURL(path.join(SKILL_DIR, "self-stop.mjs"));
+  module.searchParams.set("file", ownersFile);
+  module.searchParams.set("owners", JSON.stringify(owners));
+  module.searchParams.set("seconds", String(seconds));
+  return ["--import", module.href];
+}
+
+export async function shareServer(record, deps) {
+  if (record.owners) await deps.joinRecord(record);
+}
+
+export function spawnServer(plan, owners, io = { spawnDetached, openSync: fs.openSync, closeSync: fs.closeSync }) {
   const logFd = io.openSync(plan.logPath, "a");
-  const child = io.spawnDetached(process.execPath, plan.args, { cwd: plan.cwd, stdio: ["ignore", logFd, logFd], linger: true });
+  const child = io.spawnDetached(process.execPath, [...selfStopArgs(CANONICAL_STATE_FILE, owners), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", logFd, logFd], linger: true });
   child.unref();
   io.closeSync(logFd);
   return child.pid;
@@ -740,6 +754,8 @@ export const liveDeps = {
   readState,
   writeState,
   removeState,
+  currentOwner: () => currentOwner({ session: driverSession() }),
+  joinRecord: async (record) => joinRecord(recordFile(record), record, await currentOwner({ session: driverSession() })),
   stateUnreadable,
   recordStands: stands,
   isUp,
@@ -840,6 +856,7 @@ export async function up(args, deps = liveDeps) {
   }
   const existing = deps.readState();
   if (existing?.url && (await deps.recordStands(existing))) {
+    await shareServer(existing, deps);
     let ready = await deps.isUp(existing.url);
     if (!ready) {
       deps.log(`server pid ${existing.pid} is still starting → ${existing.url}`);
@@ -933,8 +950,9 @@ async function launch(opts, deps) {
     if (plan.ownProject) deps.writeProjectSd(plan.project, opts["--sd"]);
     deps.mkdirp(plan.builds);
     deps.mkdirp(path.dirname(plan.logPath));
-    const pid = deps.spawnServer(plan);
-    deps.writeState({ url, pid, port, data, builds: plan.builds, project: plan.project, ownProject: plan.ownProject, quality, commit, log: plan.logPath, startedAt: deps.now() });
+    const owners = [await deps.currentOwner()];
+    const pid = deps.spawnServer(plan, owners);
+    deps.writeState({ url, pid, port, data, builds: plan.builds, project: plan.project, ownProject: plan.ownProject, quality, commit, log: plan.logPath, startedAt: deps.now(), owners });
     deps.log(`serving ${plan.project} pid ${pid} → ${url}${commit ? ` (build ${commit.slice(0, 10)}, already unpacked)` : ""}`);
     if (!(await deps.waitReady(url, plan.builds, () => deps.pidAlive(pid), { downloading: !commit }))) {
       release();
@@ -1035,6 +1053,7 @@ export async function verify(args, deps = liveDeps) {
   if (!s?.url) deps.die("no server URL; run `node .agents/skills/drive-vscode-web/driver.mjs up --sd <file.sd>` first");
   if (!(await deps.recordStands(s))) deps.die(`${deps.stateFile} records pid ${s.pid}, which is not the server it started; \`down\` then \`up\``);
   if (!(await deps.isUp(s.url))) deps.die(`${s.url} does not answer; \`down\` then \`up\``);
+  await shareServer(s, deps);
   const build = deps.checkBuild(opts["--debug"] ? "desktop" : "editor");
 
   const file = opts["--file"] ?? "main.sd";

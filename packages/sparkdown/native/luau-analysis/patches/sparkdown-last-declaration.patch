@@ -1,0 +1,73 @@
+Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
+not in any Luau release; 0.751 has the same two loops.
+Autocomplete goes through the bindings of a scope, an unordered map keyed by
+the address of a local, and keeps the first it meets for a name. Where a block
+declares a name more than once, that is any of the declarations. This keeps the
+one that ends last before the cursor, which is the one in scope there, where a
+statement starts and in an expression.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit moves, carry this change over to it, or delete
+it when Luau's own loops choose the declaration in scope.
+
+diff --git a/Analysis/src/AutocompleteCore.cpp b/Analysis/src/AutocompleteCore.cpp
+index 63cb46b..8658ba7 100644
+--- a/Analysis/src/AutocompleteCore.cpp
++++ b/Analysis/src/AutocompleteCore.cpp
+@@ -1453,6 +1453,23 @@ static bool isBindingLegalAtCurrentPosition(const Symbol& symbol, const Binding&
+     return binding.location == Location() || !binding.location.containsClosed(pos);
+ }
+ 
++static std::unordered_map<std::string, const Binding*> getLastBindings(const Scope& scope, const std::vector<AstNode*>& definitions, Position pos)
++{
++    std::unordered_map<std::string, const Binding*> result;
++
++    for (const auto& [name, binding] : scope.bindings)
++    {
++        if (!isBindingLegalAtCurrentPosition(name, binding, pos) || isBeingDefined(definitions, name))
++            continue;
++
++        const Binding*& last = result[toString(name)];
++        if (!last || last->location.end < binding.location.end)
++            last = &binding;
++    }
++
++    return result;
++}
++
+ static bool isValidBreakContinueContext(const std::vector<AstNode*>& ancestry, Position position)
+ {
+     for (auto it = ancestry.rbegin(); it != ancestry.rend(); ++it)
+@@ -1494,12 +1511,9 @@ static AutocompleteEntryMap autocompleteStatement(
+ 
+     while (scope)
+     {
+-        for (const auto& [name, binding] : scope->bindings)
++        for (const auto& [n, last] : getLastBindings(*scope, {}, position))
+         {
+-            if (!isBindingLegalAtCurrentPosition(name, binding, position))
+-                continue;
+-
+-            std::string n = toString(name);
++            const Binding& binding = *last;
+             if (!result.count(n))
+             {
+                 result[n] = {
+@@ -1671,15 +1685,9 @@ static AutocompleteContext autocompleteExpression(
+ 
+         while (scope)
+         {
+-            for (const auto& [name, binding] : scope->bindings)
++            for (const auto& [n, last] : getLastBindings(*scope, ancestry, position))
+             {
+-                if (!isBindingLegalAtCurrentPosition(name, binding, position))
+-                    continue;
+-
+-                if (isBeingDefined(ancestry, name))
+-                    continue;
+-
+-                std::string n = toString(name);
++                const Binding& binding = *last;
+                 if (!result.count(n))
+                 {
+                     TypeCorrectKind typeCorrect = checkTypeCorrectKind(module, typeArena, builtinTypes, node, position, binding.typeId);

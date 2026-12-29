@@ -1,3 +1,4 @@
+import { hasLuauExtension } from "@impower/sparkdown/src/program/luauExtensions";
 import path from "path";
 import * as vscode from "vscode";
 import { getEditor } from "./getEditor";
@@ -11,6 +12,6 @@ export const getWorkspaceScriptFile = async (fileUri: vscode.Uri) => {
   const text = Buffer.from(buffer).toString("utf8");
   const doc = getEditor(uri)?.document ?? (await getOpenTextDocument(fileUri));
   const version = doc?.version ?? null;
-  const languageId = ext === "luau" ? "luau" : (doc?.languageId ?? null);
+  const languageId = hasLuauExtension(uri) ? "luau" : (doc?.languageId ?? null);
   return { type: "script", uri, name, ext, text, version, languageId };
 };

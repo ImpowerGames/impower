@@ -1,3 +1,4 @@
+import { CONTENT_TAG, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { CONTENT_TAGS } from "./LayoutCatalog";
 
@@ -15,7 +16,7 @@ const declares = (value: unknown, name: string): boolean => {
   }
   const node = value as Record<string, unknown>;
   const named = node["tag"] === name || node["name"] === name;
-  if (node["kind"] === "element" && named && !CONTENT_TAGS.has(name)) {
+  if (node["kind"] === "element" && named && name !== CONTENT_TAG && !CONTENT_TAGS.has(name)) {
     return true;
   }
   return Object.values(node).some((child) => declares(child, name));
@@ -32,7 +33,11 @@ export class UndeclaredTargets {
     if (!name || !sparkle?.layouts || this._warned.has(name)) {
       return;
     }
-    if ([sparkle.layouts, sparkle.components].some((trees) => declares(Object.values(trees ?? {}), name))) {
+    const { layouts, components } = sparkle;
+    if (
+      [layouts, components].some((trees) => declares(Object.values(trees ?? {}), name)) ||
+      Object.keys(layouts).some((layout) => layoutKinds(sparkle, layout).has(name))
+    ) {
       return;
     }
     this._warned.add(name);

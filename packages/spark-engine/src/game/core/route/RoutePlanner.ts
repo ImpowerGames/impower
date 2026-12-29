@@ -3,12 +3,10 @@ import {
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
-import { optionGatesOf } from "@impower/sparkdown/src/program/optionGatesOf";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
   lastSearchStats,
-  pinnedOptionsOf,
   routeVerdicts,
   runAhead,
   showsBeatAhead,
@@ -48,6 +46,7 @@ import { planGameRoute, type RouteBudget } from "./planGameRoute";
 import { previewRouteOf } from "./PreviewRoutePresenter";
 import { endingAhead } from "./routeEnding";
 import { resumptionOf } from "./routeResumePoints";
+import { RouteChoices, sameChoiceKeys } from "./RouteChoices";
 import { routeSearchFailure, searchErrorsIn } from "./routeSearchFailure";
 import { TargetWatch } from "./TargetWatch";
 
@@ -171,19 +170,19 @@ export class RoutePlanner {
     return this._replaying;
   }
 
-  protected _routePins: readonly RoutePin[] = [];
+  protected readonly _choices: RouteChoices;
   get routePins(): readonly RoutePin[] {
-    return this._routePins;
+    return this._choices.routePins;
   }
   set routePins(pins: readonly RoutePin[]) {
-    this._routePins = pins;
+    this._choices.routePins = pins;
   }
-
-  protected _pinnedOptions?: {
-    root: ProgramRoot;
-    pins: readonly RoutePin[];
-    value: PinnedOptions;
-  };
+  get playedChoices(): readonly RoutePin[] {
+    return this._choices.playedChoices;
+  }
+  set playedChoices(played: readonly RoutePin[]) {
+    this._choices.playedChoices = played;
+  }
 
   protected _plannedRoute: RoutePlan | null = null;
   get plannedRoute(): RoutePlan | null {
@@ -261,6 +260,7 @@ export class RoutePlanner {
     this._view = view;
     this._runner = runner;
     this._host = host;
+    this._choices = new RouteChoices(view);
     this._levelZeroWorks = new LevelZeroWorks(vm, view);
     this._targetWatch = new TargetWatch(vm);
   }
@@ -318,18 +318,11 @@ export class RoutePlanner {
   }
 
   get pinnedOptions(): PinnedOptions {
-    const root = this._view.root;
-    const held = this._pinnedOptions;
-    if (held && held.root === root && held.pins === this._routePins) {
-      return held.value;
-    }
-    const value = pinnedOptionsOf(
-      this._routePins,
-      (uri, line) => root.optionAt(uri, line),
-      (option) => optionGatesOf(root, option),
-    );
-    this._pinnedOptions = { root, pins: this._routePins, value };
-    return value;
+    return this._choices.pinnedOptions;
+  }
+
+  get playedOptions(): PinnedOptions {
+    return this._choices.playedOptions;
   }
 
   get routeErrors(): SimulationError[] {
@@ -358,6 +351,7 @@ export class RoutePlanner {
       this.pinnedOptions,
       route.to === this._plannedRoute?.to && this._routeTargetTunnelEnds,
       source,
+      this.playedOptions,
     );
   }
 
@@ -391,6 +385,7 @@ export class RoutePlanner {
       callerResetsStory: true,
       startPlans: this._host.startPlans,
       pins: this.pinnedOptions,
+      played: this.playedOptions,
     };
     let route = null;
     for (const from of this._view.routeStartsOf(to)) {
@@ -679,7 +674,7 @@ export class RoutePlanner {
         this._view.program.changes,
         this._plannedRouteChangeId,
       ) &&
-      (planned.pins ?? "") === (route.pins ?? "") &&
+      sameChoiceKeys(planned, route) &&
       this.plannedRouteStartsAs(route.from)
     );
   }
@@ -868,7 +863,7 @@ export class RoutePlanner {
     if (
       !route ||
       !this.plannedRouteStartsAs(from) ||
-      (route.pins ?? "") !== this.pinnedOptions.key ||
+      !sameChoiceKeys(route, this._choices.keys) ||
       !changes
     ) {
       return { replayOnly: false };
@@ -883,6 +878,7 @@ export class RoutePlanner {
       },
       to,
       this.pinnedOptions,
+      this.playedOptions,
       { root: this._plannedRouteRoot, changeId: this._plannedRouteChangeId },
       { root: this._view.root, changes },
     );

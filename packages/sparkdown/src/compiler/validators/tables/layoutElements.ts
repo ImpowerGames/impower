@@ -6,14 +6,57 @@ import {
   type SparkleElementNames,
   type StructElementNames,
 } from "../../syntax/layoutElementNames";
+import { layoutKinds, type Sparkle } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameJson, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { sameJson, sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
+type Trees = NonNullable<Sparkle>;
 
 export const SPARKLE_ELEMENTS: DerivedTable<readonly [SparkleKind, string], SparkleElementNames> = {
   name: "sparkleElements",
   compute: (key, read) => sparkleElementNames(read.get(SPARKLE_TREE, key)),
   equal: sameJson,
+};
+
+export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], readonly string[]> = {
+  name: "reachedComponents",
+  compute: ([kind, name], read) => {
+    const declared = read.get(SPARKLE_NAMES, "components");
+    const reached = new Set<string>();
+    const visit = (tags: readonly string[]) => {
+      for (const tag of tags) {
+        if (reached.has(tag) || !declared.includes(tag)) continue;
+        reached.add(tag);
+        visit(read.get(SPARKLE_ELEMENTS, ["components", tag]).tags);
+      }
+    };
+    visit(read.get(SPARKLE_ELEMENTS, [kind, name]).tags);
+    return [...reached].sort();
+  },
+  equal: sameStrings,
+};
+
+export const componentsOf = (
+  kind: SparkleKind,
+  names: readonly string[],
+  read: ProjectReadView,
+): NonNullable<Trees["components"]> =>
+  Object.fromEntries(
+    names
+      .flatMap((name) => read.get(REACHED_COMPONENTS, [kind, name]))
+      .map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
+  ) as NonNullable<Trees["components"]>;
+
+export const layoutAlone = (name: string, read: ProjectReadView): Trees =>
+  ({
+    layouts: { [name]: read.get(SPARKLE_TREE, ["layouts", name]) },
+    components: componentsOf("layouts", [name], read),
+  }) as Trees;
+
+export const LAYOUT_KINDS: DerivedTable<string, readonly string[]> = {
+  name: "layoutKinds",
+  compute: (layout, read) => [...layoutKinds(layoutAlone(layout, read), layout)],
+  equal: sameStrings,
 };
 
 export const STRUCT_ELEMENTS: DerivedTable<string, StructElementNames> = {
@@ -40,7 +83,9 @@ const inLayouts = (read: ProjectReadView, name: string, part: "named" | "content
 
 export const ELEMENT_NAMED: DerivedTable<string, boolean> = {
   name: "elementNamed",
-  compute: (name, read) => inLayouts(read, name, "named"),
+  compute: (name, read) =>
+    inLayouts(read, name, "named") ||
+    read.get(SPARKLE_NAMES, "layouts").some((layout) => read.get(LAYOUT_KINDS, layout).includes(name)),
 };
 
 export const CONTENT_NAMED: DerivedTable<string, boolean> = {
@@ -61,6 +106,9 @@ export const ELEMENT_CLOSE_MATCH: DerivedTable<string, string | undefined> = {
       for (const candidate of named) candidates.add(candidate);
       return undefined;
     });
+    for (const layout of read.get(SPARKLE_NAMES, "layouts")) {
+      for (const candidate of read.get(LAYOUT_KINDS, layout)) candidates.add(candidate);
+    }
     for (const layout of read.names("layout")) {
       for (const candidate of read.get(STRUCT_ELEMENTS, layout).named) candidates.add(candidate);
     }
