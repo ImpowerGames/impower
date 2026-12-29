@@ -36,7 +36,7 @@ enum Unmade {
     Failed(ProgramFailure),
 }
 
-/// Makes a VM that plays a packed program and reaches its environment through `host`.
+/// Makes a VM that plays a packed program and reaches its environment through `host`. Making a VM runs the program's declarations, so the functions of `*host` are called before this call returns, `progress` once in every 1,024 instructions among them.
 ///
 /// On success `*out_vm` is the new VM and `*out_declared` is what the program's declarations raised and decided, in wire form, as bytes of the new VM. Otherwise the status says why, `*out_vm` is null and `*out_declared` is no bytes, each written where its pointer is not null. `SPARK_STATUS_MALFORMED` and `SPARK_STATUS_UNKNOWN_FUNCTION` also write a message that says what was refused into `*error`, when `error` is not null, and every other status sets the length of `*error` to 0. A null `out_vm` or `out_declared` makes no VM.
 ///
@@ -211,8 +211,8 @@ mod tests {
     use alloc::sync::Arc;
     use core::{ptr, slice};
 
-    use spark_corpus::CorpusHost;
-    use spark_program::Program;
+    use spark_corpus::{Code, CorpusHost, Packed, Statement};
+    use spark_program::{IntrinsicOp, Program};
     use spark_vm::{RunOptions, Vm};
     use spark_wire::result;
 
@@ -324,6 +324,52 @@ mod tests {
         // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
         assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);
         assert!(Heard::take(heard).progress.is_empty());
+    }
+
+    /// A program with two declarations. The first adds 1 to a global 300 times, at nine instructions a pass, which is long enough for the host to hear of its progress twice. The second raises an error in a value it guards.
+    fn declaring() -> Vec<u8> {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::Int(0),
+            Code::global("count"),
+            Code::get("count"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::set("count"),
+            Code::get("count"),
+            Code::Int(300),
+            Code::Intrinsic(IntrinsicOp::Less),
+            Code::jump_if_false(11),
+            Code::Jump { to: 2 },
+        ]));
+        packed.declare(Statement::new(&[
+            Code::DeclareValue(0),
+            Code::GuardValue { to: 5, values: 1 },
+            Code::Nil,
+            Code::str("x"),
+            Code::Index,
+            Code::global("missing"),
+        ]));
+        packed.pack()
+    }
+
+    #[test]
+    fn a_vm_made_through_the_c_abi_runs_the_declarations_and_tells_the_host_of_their_progress() {
+        let program = declaring();
+        let heard = Heard::new();
+        let packed = Arc::new(Program::from_bytes(&program).unwrap());
+        let (_, declared) = Vm::new(packed, Arc::new(spark_stdlib::library()), CorpusHost).unwrap();
+        assert_eq!(declared.diagnostics.len(), 1);
+
+        let made = make(&program, &host(heard), 0);
+
+        assert_eq!(made.status, SparkStatus::Ok);
+        assert_eq!(made.declared, result::declared(&declared));
+        // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
+        assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);
+        let heard = Heard::take(heard);
+        assert_eq!(heard.progress.len(), 2);
+        assert!(heard.progress.iter().all(Option::is_some));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! The VM as a JavaScript caller holds it, and the function that makes one.
 //!
-//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
+//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. Making a VM is such a call too, since it runs the program's declarations: where a host function threw while they ran, [`create_vm`] throws what it threw and hands no VM over. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
 
 #![expect(
     clippy::disallowed_types,
@@ -91,10 +91,13 @@ impl Made {
     }
 }
 
-/// Makes a VM that plays the packed program `program` and reaches its environment through `host`. Making a VM calls no function of the host.
+/// Makes a VM that plays the packed program `program` and reaches its environment through `host`. Making a VM runs the program's declarations, which call the host as a run does: its `progress` once in every 1,024 instructions.
+///
+/// # Errors
+///
+/// Throws what a host function threw while the declarations ran, once they have run to their end. The VM that was made is then dropped, and the caller is handed none.
 #[wasm_bindgen(js_name = createVm)]
-#[must_use]
-pub fn create_vm(program: &[u8], host: JsHost) -> Made {
+pub fn create_vm(program: &[u8], host: JsHost) -> Result<Made, JsValue> {
     let made = Program::from_bytes(program)
         .map_err(ProgramFailure::from)
         .and_then(|program| {
@@ -103,15 +106,18 @@ pub fn create_vm(program: &[u8], host: JsHost) -> Made {
                 .map_err(ProgramFailure::from)
         });
     match made {
-        Ok((vm, declared)) => Made {
-            vm: Some(WasmVm {
-                vm: RefCell::new(vm),
+        Ok((mut vm, declared)) => match vm.host_mut().take_thrown() {
+            Some(thrown) => Err(thrown),
+            None => Ok(Made {
+                vm: Some(WasmVm {
+                    vm: RefCell::new(vm),
+                }),
+                answer: result::made(Ok(&declared)),
             }),
-            answer: result::made(Ok(&declared)),
         },
-        Err(failure) => Made {
+        Err(failure) => Ok(Made {
             vm: None,
             answer: result::made(Err(&failure)),
-        },
+        }),
     }
 }
