@@ -30,23 +30,23 @@ const workspaceWith = (main: string) => {
 };
 
 describe("the run operand of a .sdm module", () => {
-  test("is completed by its name, once where a .luau file has the same name beside it", () => {
-    expect(complete("run @1", { program }).labels.sort()).toEqual(["helpers", "old", "tally"]);
+  test("is completed by its name, and a .luau file is not", () => {
+    expect(complete("run @1", { program }).labels.sort()).toEqual(["helpers", "tally"]);
   });
 
   test("is completed by its path without the extension", () => {
-    expect(complete('run "@1', { program }).labels.sort()).toEqual(["lib/helpers", "lib/old", "lib/tally"]);
+    expect(complete('run "@1', { program }).labels.sort()).toEqual(["lib/helpers", "lib/tally"]);
   });
 
   test.each([
     ["helpers", "lib/helpers.sdm"],
     ["helpers.sdm", "lib/helpers.sdm"],
-    ["helpers.luau", "lib/helpers.luau"],
+    ["helpers.luau", undefined],
     ['"lib/helpers"', "lib/helpers.sdm"],
     ['"lib/helpers.sdm"', "lib/helpers.sdm"],
-    ["'./lib/helpers.luau'", "lib/helpers.luau"],
+    ["'./lib/helpers.luau'", undefined],
     ["tally", "lib/tally.sdm"],
-    ["old", "lib/old.luau"],
+    ["old", undefined],
     [".sdm", undefined],
   ])("opens the file it runs: run %s", (operand, path) => {
     expect(workspaceWith("").workspace.resolveRun(MAIN, operand)).toBe(path && ROOT + path);

@@ -135,3 +135,4 @@ sparkdown [0..68]
      │       │       └─ LuauSparkdownAssignmentOperation_end 68
      │       └─ LuauSparkdownVariableAssignment_end 68
      └─ LuauSparkdownVariableDefinition_end 68
+         └─ LuauSparkdownVariableDefinition_end_c1 68

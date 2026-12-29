@@ -9,7 +9,7 @@ import { bakeMorphArtifact } from "../../src/morph/bake";
 import { buildMorphRecipe } from "../../src/morph/recipe";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphTiming } from "../../src/morph/types";
-import { blink, maskedBlink, maskedPortrait, MASKED_VARIANTS, partnerPortrait, portrait, spreadBlink, spreadPortrait } from "../morph/fixtures";
+import { blink, CLOSED, EYEBALL, LOWER_OPEN, maskedBlink, maskedPortrait, MASKED_VARIANTS, partnerPortrait, portrait, spreadBlink, spreadPortrait, UPPER_OPEN } from "../morph/fixtures";
 import { coded, reportText } from "../reportText";
 
 const GUIDE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide");
@@ -393,6 +393,34 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     expect(text).toContain("one using `all`, `var()`, comments, escapes, character references or strings");
     expect(text).toContain("- A `transform` attribute the morph cannot read: the six SVG transform functions with plain numbers are read");
     expect(readFileSync(resolve(GUIDE, "Portraits.md"), "utf8")).toContain("(./PortraitMorphs.md#art-the-morph-can-read)");
+  });
+
+  test("a clip whose edges cannot form an opening is an error, and the morph does not play on that portrait", () => {
+    const edge = (d: string) => `<path data-name="eyelash_left" d="${d}" fill="#111"/>`;
+    const eyeball = `<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>`;
+    const art = (open: string, closed: string, always = "") =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><g data-name="eyes.open default">${open}</g><g data-name="eyes.closed">${closed}</g>${always}</svg>`;
+    const lashes = edge(UPPER_OPEN) + edge(LOWER_OPEN);
+    const clipped = (svg: string, target = "eyeball_white_left") =>
+      bakeGuide(svg, blink({ clips: [{ between: ["eyelash_left"], targets: [target] }] }));
+    expect(clipped(art(eyeball + lashes, edge(CLOSED))).status).toBe("live");
+    for (const [name, artifact, code] of [
+      ["a lone edge", clipped(art(eyeball + edge(UPPER_OPEN), edge(CLOSED))), "aperture-unpaired"],
+      ["an edge that never moves", clipped(art(eyeball, "", lashes)), "edge-missing"],
+      ["three edges sharing their tips", clipped(art(eyeball + lashes + edge("M0,50 C30,40 70,40 100,50 C70,45 30,45 0,50Z"), edge(CLOSED))), "aperture-ambiguous"],
+      ["an edge inside its own target", clipped(art(`<g data-name="eye">${eyeball}${lashes}</g>`, `<g data-name="eye">${edge(CLOSED)}</g>`), "eye"), "clip-self-dependent"],
+    ] as const) {
+      expect(artifact.status, name).toBe("static");
+      expect(codesOf(artifact), name).toContainEqual([code, "error"]);
+      expect(codesOf(artifact).filter(([, severity]) => severity !== "error"), name).toEqual([]);
+    }
+    const text = chapter();
+    expect(text).toContain(
+      "A lone edge, an edge that never moves, three edges sharing their tips, or an edge inside its own target is an error on the artwork, and the morph does not play on that portrait.",
+    );
+    expect(text).toContain("how to read its warnings and errors.");
+    expect(text).toContain("read the artwork's warnings and errors first");
+    expect(text).toContain("or a clip's edges cannot form an opening ([Clips](#clips))");
   });
 
   test("a shape with geometry or a transform the bake cannot follow fades while the rest moves", () => {

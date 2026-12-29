@@ -27,11 +27,29 @@ export interface LineCommentResult {
   readAsComment?: boolean;
 }
 
+const isCommentNode = (node: any): boolean =>
+  !!treeNodeScope(node.type)?.split(/\s+/).some((part) => part.startsWith("comment."));
+
+function hasNodeAt(tree: any, pos: number, side: -1 | 1, matches: (node: any) => boolean): boolean {
+  for (let n: any = tree.resolveInner(pos, side); n; n = n.parent) {
+    if (matches(n)) return true;
+  }
+  return false;
+}
+
+function startsWithCloseOfEarlierComment(tree: any, lineStart: number): boolean {
+  return (
+    hasNodeAt(tree, lineStart, 1, (n) => n.from === lineStart && n.name === "LuauTypeTrailingBlockCommentClose") &&
+    hasNodeAt(tree, lineStart, -1, (n) => n.from < lineStart && n.to === lineStart && isCommentNode(n))
+  );
+}
+
 function skipReasonAt(
   tree: any,
   lineStart: number,
   characterLanguages: string[],
 ): SkipReason | undefined {
+  if (startsWithCloseOfEarlierComment(tree, lineStart)) return "comment";
   if (
     lineStart > 0 &&
     characterLanguages[lineStart - 1] !== characterLanguages[lineStart] &&

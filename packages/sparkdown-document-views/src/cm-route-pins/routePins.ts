@@ -6,6 +6,7 @@ import {
   type Text,
   type Transaction,
 } from "@codemirror/state";
+import { isOptionLine } from "@impower/spark-editor-protocol/src/utils/isOptionLine";
 
 export interface DocumentRoutePin {
   line: number;
@@ -21,8 +22,6 @@ interface RoutePinMark {
 export const setRoutePinsEffect = StateEffect.define<DocumentRoutePin[]>();
 
 export const setPlayedChoicesEffect = StateEffect.define<DocumentRoutePin[]>();
-
-const OPTION_LINE = /^\s*[*+](?=$|\s|:|#|--)/;
 
 const marksOn = (doc: Text, pins: readonly DocumentRoutePin[]): RoutePinMark[] =>
   pins
@@ -65,8 +64,8 @@ const stillOptions = (
       const from = tr.changes.mapPos(mark.from, 1);
       const line = tr.newDoc.lineAt(from);
       return (
-        !OPTION_LINE.test(tr.startState.doc.lineAt(mark.from).text) ||
-        (OPTION_LINE.test(line.text) &&
+        !isOptionLine(tr.startState.doc.lineAt(mark.from).text) ||
+        (isOptionLine(line.text) &&
           line.text.slice(0, from - line.from).trim() === "")
       );
     }),

@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import { hydrateReports, persistReports } from '../../../skills/triage-skill-feedback/feedback-archive.mjs';
 import { writeReports } from '../../../skills/triage-skill-feedback/feedback-reports.mjs';
 import assert from 'node:assert/strict';

@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
-import { compileCandidateTag, compileDirective, compileTag, trimParts, type StoryPart } from "../../../display/storyParts";
+import { compileCandidateTag, compileDirective, compileTag, trimParts, type PrintedPart, type StoryPart } from "../../../display/storyParts";
 import {
   classifyTextDirective,
   readDirectiveNode,
@@ -50,16 +50,17 @@ const DIRECTIVE_NODES: ReadonlySet<string> = new Set(["ImageCommand", "AudioComm
 
 export type PartPiece = string | StoryPart;
 
-export interface PartCode {
+export interface PartCode<P = StoryPart> {
   at: number;
-  part: StoryPart;
+  part: P;
   closes: boolean;
   depth: number;
   textFrom?: number;
+  mark?: { from: number; to: number };
 }
 
-export interface StoryPartCodes {
-  codes: PartCode[];
+export interface StoryPartCodes<P = StoryPart> {
+  codes: PartCode<P>[];
   marks: { from: number; to: number }[];
 }
 
@@ -229,8 +230,8 @@ function collectSpanNode(
   const open = tags && compileTag(tags.open);
   const close = tags && compileTag(tags.close);
   if (open && close && contentFrom < contentTo) {
-    collector.codes.push({ at: contentFrom, part: { kind: "tag", tag: open }, closes: false, depth });
-    collector.codes.push({ at: contentTo, part: { kind: "tag", tag: close }, closes: true, depth });
+    collector.codes.push({ at: contentFrom, part: { kind: "tag", tag: open }, closes: false, depth, mark: begin });
+    collector.codes.push({ at: contentTo, part: { kind: "tag", tag: close }, closes: true, depth, ...(end ? { mark: end } : {}) });
     return { descend: true, nextDepth: depth + 1 };
   }
   return { descend: true, nextDepth: depth };
@@ -307,7 +308,7 @@ export interface PartCursor {
   mark: number;
 }
 
-export function appendPiece(pieces: PartPiece[], piece: PartPiece): void {
+export function appendPiece<P>(pieces: (string | P)[], piece: string | P): void {
   if (typeof piece === "string") {
     if (!piece) return;
     const last = pieces.length - 1;
@@ -319,17 +320,17 @@ export function appendPiece(pieces: PartPiece[], piece: PartPiece): void {
   pieces.push(piece);
 }
 
-export function writePartRange(
-  { codes, marks }: StoryPartCodes,
+export function writePartRange<P extends PrintedPart = StoryPart>(
+  { codes, marks }: StoryPartCodes<P>,
   from: number,
   to: number,
   ctx: SourceReader,
   cursor: PartCursor = { code: 0, mark: 0 },
   positions?: number[],
-): PartPiece[] {
-  const pieces: PartPiece[] = [];
+): (string | P)[] {
+  const pieces: (string | P)[] = [];
   let pos = from;
-  const writeCode = (code: PartCode) => {
+  const writeCode = (code: PartCode<P>) => {
     pieces.push(code.part);
     if (positions && code.part.kind === "raw") {
       for (let index = 0; index < code.part.text.length; index++) {

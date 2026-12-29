@@ -120,16 +120,34 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
     ]);
   });
 
-  it("`loop` on an entry repeats its animation on both pictures", async () => {
+  it("`loop` on an entry repeats its animation on the arriving picture and plays one pass on the replaced one", async () => {
     const { instruction } = await played("show portrait hero with pulse over 1s loop with shake once");
     expect(names(instruction.content.enterAnimations)).toEqual([
       OWN_SHOW,
       expect.objectContaining({ name: "pulse", iterations: "infinite" }),
       expect.objectContaining({ name: "shake", iterations: 1 }),
     ]);
-    expect(names(instruction.content.previousHideAnimations)[1]).toEqual(
-      expect.objectContaining({ name: "pulse", iterations: "infinite" }),
-    );
+    expect(names(instruction.content.previousHideAnimations)).toEqual([
+      expect.objectContaining({ name: "hide", delay: "1s" }),
+      expect.objectContaining({ name: "pulse", duration: "1s", iterations: 1 }),
+      expect.objectContaining({ name: "shake", iterations: 1 }),
+    ]);
+  });
+
+  it("`loop` on a `hide` of the layer plays one pass on the layer", async () => {
+    const { instruction } = await played("hide portrait with pulse over 1s loop");
+    expect(names(instruction.targetAnimations)).toEqual([
+      expect.objectContaining({ name: "hide", delay: "1s" }),
+      expect.objectContaining({ name: "pulse", duration: "1s", iterations: 1 }),
+    ]);
+  });
+
+  it("`loop` on a `hide` that names its picture plays one pass on the picture", async () => {
+    const { instruction } = await played("hide portrait bunny with spin over 1s loop");
+    expect(names(instruction.content.exitAnimations)).toEqual([
+      OWN_HIDE,
+      expect.objectContaining({ name: "spin", duration: "1s", iterations: 1 }),
+    ]);
   });
 
   it("a bare picture line `[[hero with pulse over 0.5s with shake over 2s]]` plays both on the portrait", async () => {

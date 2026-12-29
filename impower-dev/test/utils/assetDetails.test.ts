@@ -125,6 +125,7 @@ describe("the inspector's details rows", () => {
   it("says Assets root for a file directly under the assets folder", () => {
     expect(whereOf("Assets/harbor.png", "Assets")).toBe("Assets root");
     expect(whereOf("Elsewhere/harbor.png", "Assets")).toBe("Elsewhere");
+    expect(whereOf("helpers.luau", "Assets")).toBe("Project root");
   });
 });
 

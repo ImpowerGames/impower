@@ -78,6 +78,7 @@ sparkdown [0..73]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 41
  │   │       └─ LuauSparkdownVariableAssignment_end 41
  │   └─ LuauSparkdownVariableDefinition_end 41
+ │       └─ LuauSparkdownVariableDefinition_end_c1 41
  ├─ Newline [41..42]: "\n"
  ├─ SceneBlock [42..72]
  │   ├─ SceneBlock_begin 42

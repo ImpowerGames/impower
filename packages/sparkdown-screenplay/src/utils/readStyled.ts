@@ -1,13 +1,14 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   type PartCode,
+  type StoryPartCodes,
   collectStoryParts,
   spanTags,
   writePartRange,
 } from "@impower/sparkdown/src/compiler/lower";
 import { isControlledTextDirective, statementsFrom } from "@impower/sparkdown/src/compiler/syntax";
 import { appendPart, compileTag, type CompiledTag, type PrintedPart, type StoryPart } from "../../../sparkdown/src/display/storyParts";
-import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
+import { readStoryTag, STORY_TAG_HELP } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
 import { styledLength } from "./styledParts";
 
@@ -16,6 +17,11 @@ export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedSt
 const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand"]);
 
 const ESCAPE_MARK = "EscapeMark";
+
+const isPitchTag = (content: string): boolean => {
+  const { name } = readStoryTag(content);
+  return name === "pitch" || STORY_TAG_HELP[name]?.closedBy === "pitch";
+};
 
 export interface StyledReading {
   styled: PrintedPart[];
@@ -128,6 +134,16 @@ const suppressionRestores = (
   return restores;
 };
 
+const withMark = (
+  { mark, ...code }: PartCode,
+  read: (from: number, to: number) => string,
+): PartCode<PrintedPart> => {
+  if (!mark || code.part.kind !== "tag") return code;
+  const { from, to } = mark;
+  const written = { text: read(from, to), before: read(Math.max(from - 1, 0), from), after: read(to, to + 1) };
+  return { ...code, part: { ...code.part, mark: written } };
+};
+
 export const readStyled = (
   node: SyntaxNode,
   read: (from: number, to: number) => string,
@@ -142,17 +158,20 @@ export const readStyled = (
     UNPRINTED.has(child.name) ||
     isControlledTextDirective(child) ||
     child.name === ESCAPE_MARK;
-  const printedTag = (child: SyntaxNode) =>
-    child.name === "TextCommand" && isPrintedTag(read(child.from + 1, child.to - 1));
-  const spans = collectStoryParts(
+  const carriedTag = (child: SyntaxNode) => {
+    if (child.name !== "TextCommand") return false;
+    const content = read(child.from + 1, child.to - 1);
+    return isPrintedTag(content) || isPitchTag(content);
+  };
+  const { codes, marks } = collectStoryParts(
     node,
     range.from,
     range.to,
     ctx,
-    (child) => !printedTag(child) && (hidden(child) || SHOWN_AS_SOURCE.has(child.name)),
+    (child) => !carriedTag(child) && (hidden(child) || SHOWN_AS_SOURCE.has(child.name)),
   );
+  const spans: StoryPartCodes<PrintedPart> = { marks, codes: codes.map((code) => withMark(code, read)) };
   spans.codes.push(...suppressionRestores(node, range, read, hidden));
-  spans.codes.sort((a, b) => a.at - b.at || Number(b.closes) - Number(a.closes));
   const cuts: { from: number; to: number; text?: StyledReading }[] = [];
   const visit = (parent: SyntaxNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
@@ -160,6 +179,9 @@ export const readStyled = (
       if (hidden(child)) {
         if (child.from < child.to) {
           spans.marks.push({ from: child.from, to: child.to });
+        }
+        if (child.name === ESCAPE_MARK) {
+          spans.codes.push({ at: child.from, part: { kind: "escape" }, closes: false, depth: 0 });
         }
         const text = replaced?.(child);
         if (text !== undefined) {
@@ -173,6 +195,7 @@ export const readStyled = (
     }
   };
   visit(node);
+  spans.codes.sort((a, b) => a.at - b.at || Number(b.closes) - Number(a.closes));
   spans.marks.sort((a, b) => a.from - b.from);
   const cursor = { code: 0, mark: 0 };
   const at = positions ? ([] as number[]) : undefined;

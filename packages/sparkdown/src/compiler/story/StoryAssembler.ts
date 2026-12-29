@@ -51,7 +51,7 @@ export interface StoryWorkspaceHost {
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
   syncLayoutElementNames(scripts: readonly string[]): void;
-  projectLuauFilesOf(uri: string): string[];
+  projectLuauFilesOf(uri: string, files?: readonly string[]): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
     uri: string,
@@ -713,7 +713,7 @@ export class StoryAssembler {
       document,
       documents: this._workspace.documents,
       allFiles: () => this._workspace.allFiles(),
-      projectLuauFilesOf: (scriptUri) => this._workspace.projectLuauFilesOf(scriptUri),
+      projectLuauFilesOf: (scriptUri, files) => this._workspace.projectLuauFilesOf(scriptUri, files),
       fileHandler,
       state,
       program,
