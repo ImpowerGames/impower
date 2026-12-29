@@ -12,11 +12,11 @@ node .agents/skills/clean-worktrees/clean-worktrees.mjs
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
-The dry run fetches origin with prune and prints remove/keep reasons and sizes. Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`); there is no folder to configure. Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
+The dry run fetches origin with prune and prints remove/keep reasons and sizes. When the fetch fails it judges against existing refs and says so; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
-Routine resolve-issue preflight uses the dry run only. For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
+In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch; a coordinated writer runs the dry run only, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
 
@@ -28,7 +28,7 @@ To give one directory back whatever its branch has merged (an abandoned ticket, 
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --remove <absolute-directory>
 ```
 
-It takes any worktree of this repository that git lists, in any folder. It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory and review job](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished.
+It takes any worktree of this repository that git lists, in any folder, and a job folder's [unrecognised directory](references/locations.md#review-job-directories). It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory and review job](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished.
 
 ## Eligibility and preservation
 
@@ -41,7 +41,7 @@ Before interpreting a keep/refusal, manually reconciling a link, or recovering i
 After the worktrees, the same run lists, with sizes and reasons, and under `--apply` removes when nothing still uses them:
 
 - the local branches no worktree holds whose commits are all on origin/main or whose tip a merged pull request carried
-- files left directly under the worktrees root
+- files left directly under the worktrees root, its type folders or the job folders
 - the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record)
 - the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one)
 - the filer job directories under `<main checkout>.filer-jobs`
@@ -59,8 +59,8 @@ Before interpreting a row for one of these, read [other locations](references/lo
 
 Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
-Resolve-issue preflight inspects candidates before creating its worktree. Cleanup is never an automatic post-resolution or archive step; unmerged work and other sessions remain protected.
+Resolve-issue preflight cleans up what earlier sessions finished, before creating its own worktree. Cleanup is never a step at the end or archiving of the session that made a worktree, whose pull request has not merged then; unmerged work and other sessions remain protected.
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 
-When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations. Put preventable traps into the script/check rather than warning prose.
+When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations.

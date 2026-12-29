@@ -1,3 +1,4 @@
+import { isPlainPath, readSpaces } from "./filePath";
 import { byRasterOrder, rasterLayerOfPath, strayLayerFolderOf } from "./rasterSource";
 
 export interface ImageFileName {
@@ -38,7 +39,7 @@ export const stemOf = (path: string): string => {
   return dot > 0 ? leaf.slice(0, dot) : leaf;
 };
 
-const spacedStemOf = (path: string): string => stemOf(path).replaceAll("%20", " ").replace(/^ +| +$/g, "");
+const spacedStemOf = (path: string): string => readSpaces(stemOf(path)).replace(/^ +| +$/g, "");
 
 const layerCutOf = (stem: string): number => {
   const at = stem.indexOf(" ");
@@ -81,13 +82,14 @@ export const imageFileNameOf = (path: string): ImageFileName => {
   const stem = spacedStemOf(path);
   const cut = isFolderLayerPath(path) ? -1 : layerCutOf(stem);
   const picture = cut < 0 ? stem : stem.slice(0, cut);
+  const layer = stem.slice(cut + 1).replace(/^ +/, "");
   const decoded = picture.replaceAll("%40", "@");
   const at = alternateCutOf(decoded);
   return {
     name: stackNameOf(picture),
     picture,
     alternate: at < 0 ? null : decoded.slice(at + 1),
-    ...(cut < 0 ? {} : layerOf(decodedNameOf(stem.slice(cut + 1).replace(/^ +/, "")))),
+    ...(cut < 0 ? {} : layerOf(isPlainPath(path) ? layer : decodedNameOf(layer))),
   };
 };
 
