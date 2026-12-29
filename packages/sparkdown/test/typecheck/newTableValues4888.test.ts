@@ -178,13 +178,13 @@ test("a constant is let through in a scene and in a function", async () => {
 
 test("a theme's table has the reports of a theme's define", async () => {
   const inDefine = (kinds: string, value: string) => toldIn(kinds + lines("define theme.mine {", `  ${value}`, "}") + inScene("Made."));
-  const own = lines("define theme {", "  spacing = 5", "}");
+  const own = lines("override theme {", "  declare spacing = 5", "}");
   for (const value of ['font_size = "big"', "background_color = 123"]) {
     expect(await inDefine("", value)).toEqual([]);
     expect(await toldIn(made(`{ ${value} }`, "theme"))).toEqual([]);
   }
   const refused = await inDefine(own, 'spacing = "x"');
-  expect(refused).toMatchObject([{ at: '"x"' }]);
+  expect(refused).toMatchObject([{ at: '"x"', severity: DiagnosticSeverity.Error }]);
   expect(await toldIn(own + made('{ spacing = "x" }', "theme"))).toEqual(refused);
 });
 
