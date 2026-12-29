@@ -93,7 +93,7 @@ layout main {
 ${rest}
 `;
 
-const COLOURS = SHARED(`${fades("dialogue", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
+const COLOURS = SHARED(`${fades("said", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
 ${fades("speakername", "0.5s", "0.1s")}
 
 define style.frame {
@@ -821,9 +821,9 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         await call(page, "press", [], 1);
         await call(page, "settled");
       }
-      const moments = await call<Moment[]>(page, "press", [".continuemark", ".said"], 900);
+      const moments = await call<Moment[]>(page, "press", [".continuemark", ".dialogue > .content"], 900);
       const marks = seenOf(moments, ".continuemark").map(([mark]) => mark!);
-      const words = seenOf(moments, ".said").map((all) => all.map(({ text }) => text).join(""));
+      const words = seenOf(moments, ".dialogue > .content").map((all) => all.map(({ text }) => text).join(""));
       const first = words.findIndex((text) => text !== words[0]);
       expect(first).toBeGreaterThan(1);
       expect(moments[first]!.at, "the line shows with its sound").toBeGreaterThan(HELD_MS);
@@ -998,7 +998,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
       await call(page, "press", [], 1);
       const { old } = await call<{ old: number }>(page, "freezeWhenOver", ".told", ".said");
       expect(old).toBeGreaterThan(0.5);
-      expect(await page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .dialogue > .content")!).translate)).toBe("none");
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .said")!).translate)).toBe("none");
       const { x, y } = await inFrame(page, 285, 15);
       expect(await pixelAt(page, x, y)).toEqual([255, 0, 255]);
     });
