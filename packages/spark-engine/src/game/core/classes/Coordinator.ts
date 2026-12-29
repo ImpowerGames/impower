@@ -1,3 +1,4 @@
+import { SKIPPED_AUDIO_CHANNELS } from "../constants/SKIPPED_AUDIO_CHANNELS";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
@@ -57,11 +58,6 @@ interface DisplayOptions {
   textOnly?: boolean;
   endsTransitions?: boolean;
 }
-
-const SKIPPED_AUDIO_CHANNELS: ReadonlySet<string> = new Set([
-  "typewriter",
-  "voice",
-]);
 
 const CHOICE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 

@@ -57,7 +57,7 @@ VS Code starts the debug session on `game/started`, which the player sends once 
 
 ### Skip by beat
 
-While no story is playing, `preview/skipBeat` asks the host to move the preview one story beat back (`-1`) or forward (`1`); while one is playing, the bar's own Skip buttons roll the run in the player and ask the host nothing. The web editor answers it as it answers PageUp and PageDown. The bar sends one request per press and repeats it while the button is held: 400 ms after the press, then every 100 ms, with the click that ends the hold ignored. A hold ends when its button becomes disabled, and only a new press starts another.
+While no story is playing, `preview/skipBeat` asks the host to move the preview one story beat back (`-1`) or forward (`1`); while one is playing, the bar's own Skip buttons roll the run in the player and ask the host nothing. A paused game stays paused, and one skipped back from the story's end plays on. The web editor answers it as it answers PageUp and PageDown. The bar sends one request per press and repeats it while the button is held: 400 ms after the press, then every 100 ms, with the click that ends the hold ignored. A hold ends when its button becomes disabled, and only a new press starts another.
 
 When no story is playing, the web editor asks the language server for `sparkdown/offsetSourceLocation` from the caret's line and moves the caret there, which moves the preview. `moved` is false when there is no open script, no beat in that direction, the beat is in another script, or a previous skip is still moving.
 

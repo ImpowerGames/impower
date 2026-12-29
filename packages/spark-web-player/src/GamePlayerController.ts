@@ -2949,7 +2949,8 @@ export class GamePlayerController {
 
   async skipBeat(direction: -1 | 1): Promise<SkipBeatResult> {
     if (this._workerPlay) {
-      const params = { to: "beat", hold: true } as const;
+      const hold = this._launchState === "pause";
+      const params = { to: "beat", hold } as const;
       const response = await (direction < 0
         ? this.handleRollBackGame(RollBackGameMessage.type.request(params))
         : this.handleRollForwardGame(

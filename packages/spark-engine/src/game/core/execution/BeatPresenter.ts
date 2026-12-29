@@ -1,3 +1,4 @@
+import { SKIPPED_AUDIO_CHANNELS } from "../constants/SKIPPED_AUDIO_CHANNELS";
 import type { Ending as StoryEnding, Vm } from "@impower/sparkdown/src/vm";
 import type { Coordinator } from "../classes/Coordinator";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
@@ -76,11 +77,6 @@ export interface BeatHost {
 }
 
 const CARRY_LIMIT = 100;
-
-const SKIPPED_AUDIO_CHANNELS: ReadonlySet<string> = new Set([
-  "typewriter",
-  "voice",
-]);
 
 const hasChoices = (instructions: Instructions): boolean =>
   (instructions.choices?.length ?? 0) > 0;
