@@ -1,18 +1,10 @@
 import type { File } from "../compiler/types/programTypes";
+import { fileNameOfUri } from "./filePath";
 import { imageThingsOf, type ImagePicture } from "./imageFileName";
 import type { AttributeDiagnostic } from "./types";
 import { ATTRIBUTE_ROOT, buildAttributeVocabulary } from "./vocabulary";
 import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
 import { CONFLICTING_DEFAULTS_CODE } from "./types";
-
-const leafOf = (path: string) => {
-  const leaf = path.slice(path.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf.replaceAll("%20", " ");
-  }
-};
 
 const hiddenNameOf = (uri: string) => `$raster:${uri}`;
 
@@ -58,7 +50,7 @@ export const createBesideImageDefinitions = (
       const inputs: { key: string; name: string }[] = [];
       const unnamed: AttributeDiagnostic[] = [];
       for (const member of members) {
-        const leaf = leafOf(member.path);
+        const leaf = fileNameOfUri(member.path);
         const key = Object.hasOwn(assets, leaf) ? member.path : leaf;
         const name = hiddenNameOf(member.path);
         images[name] = { ...byUri.get(member.path)!, $type: "image", $name: name };
@@ -95,7 +87,7 @@ export const createBesideImageDefinitions = (
         attribute_vocabulary: vocabulary,
       };
       if (picture.unnumbered.length) {
-        const unnumbered = picture.unnumbered.map(leafOf);
+        const unnumbered = picture.unnumbered.map(fileNameOfUri);
         const example = unnumbered[0]!.replace(" ", " 10 ");
         for (const uri of picture.unnumbered) {
           diagnostics.push({
