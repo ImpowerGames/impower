@@ -77,10 +77,7 @@ async function nextTextBeat(h: ReturnType<typeof createDOMHarness>) {
     const beat = h.nextBeat();
     if (!beat) return undefined;
     if (beat.layout) {
-      await h.game.module.ui.applyLayoutInstructions(
-        Object.values(beat.layout).flat(),
-        true,
-      );
+      await h.game.module.ui.applyLayoutInstructions(beat.layout, true);
       await flushMicrotasks(20);
     }
     if (beat.text || beat.writes) {

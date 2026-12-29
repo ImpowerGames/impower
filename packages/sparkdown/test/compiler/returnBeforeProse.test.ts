@@ -27,8 +27,6 @@ describe("bare return and its following line are narrative prose", () => {
     ["an if block in a scene", `scene a\n  if x then\n    return\n    Hello there.\n  end\n`],
     ["a choose block", `scene a\n  choose\n    return\n    Hello there.\n  end\nend\n`],
     ["a choose block's then body", `scene a\n  choose\n    * A\n  then\n    return\n    Hello there.\n  end\nend\n`],
-    ["if x then return in a scene", `scene a\n  if x then return\n  Hello there.\n  end\n`],
-    ["while x do return in a scene", `scene a\n  while x do return\n  Hello there.\n  end\n`],
     ["top-level code", `return\nHello there.\n`],
   ])("%s", (_name, source) => {
     expect(returnEnd(source)).toBeUndefined();

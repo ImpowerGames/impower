@@ -374,7 +374,7 @@ end
     });
     await h.ready;
     expect(h.errors).toEqual([]);
-    await show(h, line("one", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("one", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     await show(h, line("two"));
     await settle(h);
@@ -383,7 +383,7 @@ end
 
     const c = await show(
       h,
-      line("three", { layout: { phone: [{ control: "clear", name: "phone" }] } }),
+      line("three", { layout: [{ control: "clear", name: "phone" }] }),
     );
     expect(motions(h)).toEqual([{ element: one, presence: "hide" }]);
     expect(views(h).map((view) => rootIds(view)[0])[0]).toBe(two);

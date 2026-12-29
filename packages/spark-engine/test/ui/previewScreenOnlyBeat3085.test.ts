@@ -84,10 +84,10 @@ async function preview(source: string, text: string, play: boolean): Promise<Pre
 describe("Replay beat plays a screen line written before the text (#3085)", () => {
   test("a screen line on its own line is in the replayed beat, as it is on the text's line", async () => {
     const same = await preview(SAME_LINE, "Four.", true);
-    expect(same.held?.layout?.["hud"]).toEqual(opened);
+    expect(same.held?.layout).toEqual(opened);
 
     const own = await preview(OWN_LINE, "Four.", true);
-    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect(own.held?.layout).toEqual(opened);
     expect(own.held?.text?.["action"]?.length).toBeGreaterThan(0);
     expect(own.h.game.playingBeat).toBe(true);
     expect(hudFades(own.h)).toEqual(["1.5s"]);
@@ -97,14 +97,14 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
   test("the stopped still of the text line shows the screen line at its end, as on the text's line", async () => {
     const own = await preview(OWN_LINE, "Four.", false);
     const same = await preview(SAME_LINE, "Four.", false);
-    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect(own.held?.layout).toEqual(opened);
     expect((own.ui as { layout: unknown }).layout).toEqual((same.ui as { layout: unknown }).layout);
     expect((own.ui as { layout: { path: string[] }[] }).layout.map((l) => l.path.at(-1))).toContain("hud");
   });
 
   test("the screen line's own line still previews the screen line alone", async () => {
     const own = await preview(OWN_LINE, "[[open hud", false);
-    expect(own.held?.layout?.["hud"]).toEqual(opened);
+    expect(own.held?.layout).toEqual(opened);
     expect(own.held?.text).toBeUndefined();
   });
 });
@@ -129,6 +129,9 @@ define video.intro {
 const scene = (lines: string[]) =>
   [MENUS, "scene start", ...lines.map((line) => "  " + line), "end", ""].join("\n");
 
+const heldOpens = (held: Instructions | null) =>
+  (held?.layout ?? []).map(({ name, to }) => to?.at(-1) ?? name);
+
 const openNames = (ui: unknown) =>
   ((ui as { layout?: { path: string[] }[] }).layout ?? []).map(({ path }) => path.at(-1)).sort();
 
@@ -143,7 +146,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
 
   test("screen lines keep their order: a layout reopened after its slot swapped it out stays open", async () => {
     const four = await preview(swapped, "Four.", true);
-    expect(Object.keys(four.held?.layout ?? {})).toEqual(["pause"]);
+    expect(heldOpens(four.held)).toEqual(["pause"]);
     const still = await preview(swapped, "Four.", false);
     expect(openNames(still.ui)).toContain("pause");
     expect(openNames(still.ui)).not.toContain("settings");
@@ -190,10 +193,21 @@ describe("screen lines before the previewed line that are not merged into it (#3
     expect(openNames(swappedAbove.ui)).not.toContain("settings");
   });
 
+  test("a screen line that swaps a slot's layouts is replayed ahead of a text line that swaps them back", async () => {
+    const replayed = await preview(
+      scene(["[[open menu to pause]] [[open menu to settings]]", "Four. [[open menu to pause]]"]),
+      "Four.",
+      true,
+    );
+    expect(heldOpens(replayed.held)).toEqual(["pause", "settings", "pause"]);
+    expect(openNames(replayed.ui)).toContain("pause");
+    expect(openNames(replayed.ui)).not.toContain("settings");
+  });
+
   test("a screen line joined to the text keeps its layouts ahead of the text line's", async () => {
     const swap = scene(["[[open menu to pause]]", "Four. [[open menu to settings]]"]);
     const replayed = await preview(swap, "Four.", true);
-    expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["pause", "settings"]);
+    expect(heldOpens(replayed.held)).toEqual(["pause", "settings"]);
     const still = await preview(swap, "Four.", false);
     expect(openNames(still.ui)).toContain("settings");
     expect(openNames(still.ui)).not.toContain("pause");
@@ -201,7 +215,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
 
   test("a screen line is replayed with a text line that changes the same layout right after it", async () => {
     const reopened = await preview(scene(["[[open hud using fade over 1.5s]]", "Four. [[open hud]]"]), "Four.", true);
-    expect(reopened.held?.layout?.["hud"]).toEqual([
+    expect(reopened.held?.layout).toEqual([
       expect.objectContaining({ control: "open", using: "fade", over: 1.5 }),
       expect.objectContaining({ control: "open" }),
     ]);
@@ -214,12 +228,12 @@ describe("screen lines before the previewed line that are not merged into it (#3
       'layout constructor {\n  text "Constructor"\n}\n\nscene start',
     );
     const replayed = await preview(source, "Four.", true);
-    expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["constructor", "hud"]);
+    expect(heldOpens(replayed.held)).toEqual(["constructor", "hud"]);
   });
 
   test("a screen line above a text line that also plays a cutscene is replayed with the text", async () => {
     const withCutscene = await preview(scene(["[[open hud using fade over 1.5s]]", "Four. [[play intro]]"]), "Four.", true);
-    expect(withCutscene.held?.layout?.["hud"]).toEqual(opened);
+    expect(withCutscene.held?.layout).toEqual(opened);
     expect(hudFades(withCutscene.h)).toEqual(["1.5s"]);
   });
 
@@ -240,6 +254,6 @@ describe("screen lines before the previewed line that are not merged into it (#3
       "[[open menu to settings]]",
       true,
     );
-    expect(Object.keys(second.held?.layout ?? {})).toEqual(["settings"]);
+    expect(heldOpens(second.held)).toEqual(["settings"]);
   });
 });

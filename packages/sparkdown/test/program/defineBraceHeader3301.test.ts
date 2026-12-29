@@ -168,7 +168,7 @@ describe("a brace define's members end where its body does", () => {
   it.each(["define { end", "define {{ end", "define a{ a end", "define character.a { character.a end"])(
     "`%s` inside a block leaves the block its `end`",
     (line) => {
-      const { program } = compileScript(["scene start", `  if true then ${line}`, "  Hi.", "end", ""].join("\n"));
+      const { program } = compileScript(["scene start", `  if true then\n    ${line}`, "  Hi.", "end", ""].join("\n"));
       const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
       expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
     },

@@ -1,6 +1,7 @@
 import { Tree } from "@lezer/common";
 import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
+import { keywordLinesIn } from "../../diagnostics/keywordLineDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import { publishedReport, wordedCode } from "../../diagnostics/wordedDiagnostics";
@@ -84,6 +85,7 @@ export interface TypeCheckRequest {
   kindValues: ReadonlyMap<string, readonly KindValue[]>;
   given: ReadonlyMap<string, readonly SparkDiagnostic[]>;
   assignedGlobals: ReadonlySet<string> | "any";
+  keywordLines: ReadonlyMap<string, ReadonlySet<number>>;
 }
 
 type TypeCheckReporter = (
@@ -295,7 +297,9 @@ export function placeTypeDiagnostics(
   const placed: Record<string, SparkDiagnostic[]> = {};
   for (const { uri, diagnostics } of documents) {
     const own = [...typeDiagnosticsOf(request, uri, diagnostics), ...(request.given.get(uri) ?? [])];
-    if (own.length > 0) placed[uri] = own;
+    const keywordLines = request.keywordLines.get(uri);
+    const reported = keywordLines?.size ? own.filter(({ range }) => !keywordLines.has(range.start.line)) : own;
+    if (reported.length > 0) placed[uri] = reported;
   }
   return placed;
 }
@@ -308,19 +312,9 @@ const otherNamesOf = ({ context = {}, functionLocations = {}, sceneLocations = {
   return (name: string): boolean => holders.some((names) => Object.hasOwn(names, name));
 };
 
-export function checkTypes(
-  host: TypeCheckHost,
-  program: SparkProgram,
-): TypeCheckRequest {
-  const uri = program.uri;
-  profile("start", host.profilerId, "validateTypes", uri);
-  const report: TypeCheckReporter = (
-    scriptUri,
-    range,
-    code,
-    message,
-    origin = "typecheck-mode",
-  ) => {
+const warningsTo =
+  (program: SparkProgram): TypeCheckReporter =>
+  (scriptUri, range, code, message, origin = "typecheck-mode") => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       code,
@@ -330,6 +324,14 @@ export function checkTypes(
       origin,
     });
   };
+
+export function checkTypes(
+  host: TypeCheckHost,
+  program: SparkProgram,
+): TypeCheckRequest {
+  const uri = program.uri;
+  profile("start", host.profilerId, "validateTypes", uri);
+  const report = warningsTo(program);
   const userScripts = Object.keys(program.scripts).filter(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
@@ -403,6 +405,7 @@ export function checkTypes(
     kindValues,
     given,
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
+    keywordLines: new Map(userScripts.map((scriptUri) => [scriptUri, keywordLinesIn(program.diagnostics?.[scriptUri])])),
     assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };
   profile("end", host.profilerId, "validateTypes", uri);

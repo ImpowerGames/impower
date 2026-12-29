@@ -98,7 +98,7 @@ describe("closers close blocks and nothing else", () => {
     expect(run(loops, context)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
     const oneLine = "function f()\n  local n = 0\n  repeat repeat n = n + 1 until true until true\n  return n\nend\nscene start\n  Result {f()}.\nend\n";
     expect(run(oneLine, context)).toEqual({ errors: [], warnings: [], output: "Result 1.\n" });
-    const story = "store n = 0\nscene start\n  repeat\n    repeat n = n + 1 until true\n  until n >= 1\n  Count {n}.\nend\n";
+    const story = "store n = 0\nscene start\n  repeat\n    repeat\n      n = n + 1\n    until true\n  until n >= 1\n  Count {n}.\nend\n";
     expect(run(story, context)).toEqual({ errors: [], warnings: [], output: "Count 1.\n" });
   });
 

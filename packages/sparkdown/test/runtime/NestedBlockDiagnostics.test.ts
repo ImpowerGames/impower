@@ -87,7 +87,7 @@ describe("diagnostics from statements inside nested blocks", () => {
 const NESTED_EMPTY_DIVERTS: [string, string, number][] = [
   ["as a queue arm", "  queue\n  | ->\n  | B\n  end", 3],
   ["on a line of a queue arm's body", "  queue\n  | A\n    ->\n  | B\n  end", 4],
-  ["as an arm of a single-line queue", "  queue | A | -> | C end", 2],
+  ["as an arm of a queue between two others", "  queue\n    | A\n    | ->\n    | C\n  end", 4],
   ["as an arm of an inline-glued queue", "  Before .. queue|A|->|C .. After.", 2],
   ["as an arm of a braced queue", '  Two {queue | -> | "b" end} tail', 2],
   ["in a choose block's preamble", "  choose\n    ->\n    * [A]\n      Picked.\n  end", 3],
@@ -237,7 +237,7 @@ const OTHER_NESTED_DIAGNOSTICS: [string, string, string, number][] = [
     4,
   ],
   ["a load chain as a queue arm", LOAD_CHAIN, "  queue\n  | -> load Far -> Near\n  | B\n  end", 3],
-  ["a load chain as an arm of a single-line queue", LOAD_CHAIN, "  queue | A | -> load Far -> Near | C end", 2],
+  ["a load chain as an arm of a queue between two others", LOAD_CHAIN, "  queue\n    | A\n    | -> load Far -> Near\n    | C\n  end", 4],
   [
     "a load chain in a choose block's preamble",
     LOAD_CHAIN,

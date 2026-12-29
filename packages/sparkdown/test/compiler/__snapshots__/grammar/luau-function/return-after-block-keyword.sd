@@ -8,8 +8,10 @@ function f(x)
 end
 
 scene a
-  if x then return
-  Hello there.
+  queue
+    | if x then return
+        Hello there.
+      end
   end
   & repeat return
   Hello again.

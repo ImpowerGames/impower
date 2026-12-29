@@ -61,7 +61,7 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
       {
         end: 0,
         text: { dialogue: [{ text: "A dialogue line first." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -79,12 +79,10 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
             { text: "Then a long action line that takes more than a second to type out." },
           ],
         },
-        layout: {
-          action: [
-            { control: "close", name: "dialogue" },
-            { control: "open", name: "action" },
-          ],
-        },
+        layout: [
+          { control: "close", name: "dialogue" },
+          { control: "open", name: "action" },
+        ],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -108,7 +106,7 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
       {
         end: 0,
         text: { dialogue: [{ text: "A dialogue line first." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: true, stage: true, choose: () => {} },
     );
@@ -124,12 +122,10 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
             { text: "Then a long action line that takes more than a second to type out." },
           ],
         },
-        layout: {
-          action: [
-            { control: "close", name: "dialogue" },
-            { control: "open", name: "action" },
-          ],
-        },
+        layout: [
+          { control: "close", name: "dialogue" },
+          { control: "open", name: "action" },
+        ],
       } as any,
       { beat: 1, instant: true, stage: true, choose: () => {} },
     );
@@ -148,7 +144,7 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
       {
         end: 0,
         text: { dialogue: [{ text: "A dialogue line first." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -161,12 +157,10 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
       {
         end: 0,
         text: { action: [{ text: "Short." }] },
-        layout: {
-          action: [
-            { control: "close", name: "dialogue" },
-            { control: "open", name: "action" },
-          ],
-        },
+        layout: [
+          { control: "close", name: "dialogue" },
+          { control: "open", name: "action" },
+        ],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );

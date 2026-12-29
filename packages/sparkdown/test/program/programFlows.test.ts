@@ -271,7 +271,7 @@ describe("flows on the program engine", () => {
     kinds.forEach((kind, k) => {
       lines.push(`  Inline ${k} {${kind}|"A"|"B"|"C"}.`);
       lines.push(`  Glued ${k} .. ${kind}|A|B|C .. after.`);
-      lines.push(`  ${kind} | One ${k}. | Two ${k}. | Three ${k}. end`);
+      lines.push("  cycle", `    | ${kind} | One ${k}. | Two ${k}. | Three ${k}. end`, "  end");
       lines.push(`  ${kind}`, `    | First ${k}.`, `    | Second ${k}.`, "  end");
     });
     lines.push("  Tagged .. queue|red # red|blue # blue .. sequence.");

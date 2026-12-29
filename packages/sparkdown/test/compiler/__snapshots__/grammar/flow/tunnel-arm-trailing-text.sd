@@ -8,13 +8,17 @@ scene start
   x .. queue|-> A > y|b .. z
   x .. queue|-> a -> b > y|c .. z
   x .. queue|-> a -> b|c .. z
-  queue | -> A > y | b end
-  queue | -> a -> b > y | c end
-  queue | -> a -> b | c end
+  queue
+    | queue | -> A > y | b end
+    | queue | -> a -> b > y | c end
+    | queue | -> a -> b | c end
+  end
   x .. queue|-> A > y z|b .. z
-  queue | -> A > blend x | b end
-  queue | -> A > y end
-  queue | -> A >end
+  queue
+    | queue | -> A > blend x | b end
+    | queue | -> A > y end
+    | queue | -> A >end
+  end
   x .. queue|-> A >end z|b .. z
   x .. queue|-> A > {y}|b .. z
   HERO: Go -> a -> b > After

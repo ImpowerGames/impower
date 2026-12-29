@@ -38,8 +38,7 @@ export function textstreamOpenAfter(
   game: Game,
   instructions: Instructions,
 ): boolean {
-  const events = Object.values(instructions.layout ?? {}).flat();
-  return game.module.ui.openedLayoutsAfter(events).includes(TEXTSTREAM_LAYOUT);
+  return game.module.ui.openedLayoutsAfter(instructions.layout ?? []).includes(TEXTSTREAM_LAYOUT);
 }
 
 function visible(events: TextInstruction[] | undefined): boolean {
@@ -137,13 +136,11 @@ export class InteractiveFictionPresenter implements Presenter {
     const continued = lineTarget
       ? (ownEntry(instructions.extended, lineTarget) ?? 0)
       : 0;
-    const cleared = Object.values(instructions.layout ?? {})
-      .flat()
-      .some(
-        (event) =>
-          event.control === LayoutVerb.clear &&
-          event.name === TEXTSTREAM_LAYOUT,
-      );
+    const cleared = (instructions.layout ?? []).some(
+      (event) =>
+        event.control === LayoutVerb.clear &&
+        event.name === TEXTSTREAM_LAYOUT,
+    );
     let keep = cleared ? 0 : before.length;
     if (continued > 0 && !cleared) {
       const last = before.at(-1);

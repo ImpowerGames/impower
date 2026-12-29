@@ -419,8 +419,8 @@
  "functions/function-call-restrictions.sd": {
   "fallback": "Divert",
   "diagnostics": [
-   "inmemory:///main.sd {\"code\":\"lowering\",\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"`aKnot` is a scene, not a function: go to it with `-> aKnot` on a line of its own.\"},\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}"
+   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"`aKnot` is a scene, not a function: go to it with `-> aKnot` on a line of its own.\"},\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}",
+   "inmemory:///main.sd {\"code\":\"lowering\",\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
   ]
  },
  "glue/inline-conditional-empty-then.sd": {
@@ -657,18 +657,6 @@
   "diagnostics": []
  },
  "sequences/plural-category-direct.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
- "sequences/single-line-block-cycle.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
- "sequences/single-line-block-plural.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
- "sequences/single-line-block-queue.sd": {
   "fallback": null,
   "diagnostics": []
  },
@@ -980,16 +968,16 @@
  "capture screenplay": {
   "fallback": null,
   "diagnostics": [
-   "inmemory:///main.sd {\"code\":\"no-start-scene\",\"message\":{\"kind\":\"markdown\",\"value\":\"no scene named start; add one for the story to begin in\"},\"range\":{\"end\":{\"character\":15,\"line\":0},\"start\":{\"character\":0,\"line\":0}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":15,\"line\":0},\"start\":{\"character\":0,\"line\":0}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}",
-   "inmemory:///main.sd {\"code\":\"GlobalUsedAsLocal\",\"message\":{\"kind\":\"markdown\",\"value\":\"Global 'total' is only used in the enclosing function 'capture'; consider changing it to local\"},\"range\":{\"end\":{\"character\":16,\"line\":30},\"start\":{\"character\":11,\"line\":30}},\"severity\":2,\"source\":\"sparkdown\"}"
+   "inmemory:///main.sd {\"code\":\"GlobalUsedAsLocal\",\"message\":{\"kind\":\"markdown\",\"value\":\"Global 'total' is only used in the enclosing function 'capture'; consider changing it to local\"},\"range\":{\"end\":{\"character\":16,\"line\":30},\"start\":{\"character\":11,\"line\":30}},\"severity\":2,\"source\":\"sparkdown\"}",
+   "inmemory:///main.sd {\"code\":\"no-start-scene\",\"message\":{\"kind\":\"markdown\",\"value\":\"no scene named start; add one for the story to begin in\"},\"range\":{\"end\":{\"character\":15,\"line\":0},\"start\":{\"character\":0,\"line\":0}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":15,\"line\":0},\"start\":{\"character\":0,\"line\":0}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}"
   ]
  },
  "flow screenplay": {
   "fallback": null,
   "diagnostics": [
    "inmemory:///main.sd {\"code\":\"unresolved-name\",\"message\":{\"kind\":\"markdown\",\"value\":\"Cannot find character named `Visiting 0`\"},\"range\":{\"end\":{\"character\":12,\"line\":9},\"start\":{\"character\":2,\"line\":9}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":12,\"line\":9},\"start\":{\"character\":2,\"line\":9}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",
-   "inmemory:///main.sd {\"code\":\"unresolved-name\",\"message\":{\"kind\":\"markdown\",\"value\":\"Cannot find character named `Visiting 1`\"},\"range\":{\"end\":{\"character\":12,\"line\":58},\"start\":{\"character\":2,\"line\":58}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":12,\"line\":58},\"start\":{\"character\":2,\"line\":58}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",
-   "inmemory:///main.sd {\"code\":\"unresolved-name\",\"message\":{\"kind\":\"markdown\",\"value\":\"Cannot find character named `Visiting 2`\"},\"range\":{\"end\":{\"character\":12,\"line\":107},\"start\":{\"character\":2,\"line\":107}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":12,\"line\":107},\"start\":{\"character\":2,\"line\":107}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}"
+   "inmemory:///main.sd {\"code\":\"unresolved-name\",\"message\":{\"kind\":\"markdown\",\"value\":\"Cannot find character named `Visiting 1`\"},\"range\":{\"end\":{\"character\":12,\"line\":61},\"start\":{\"character\":2,\"line\":61}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":12,\"line\":61},\"start\":{\"character\":2,\"line\":61}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",
+   "inmemory:///main.sd {\"code\":\"unresolved-name\",\"message\":{\"kind\":\"markdown\",\"value\":\"Cannot find character named `Visiting 2`\"},\"range\":{\"end\":{\"character\":12,\"line\":113},\"start\":{\"character\":2,\"line\":113}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":12,\"line\":113},\"start\":{\"character\":2,\"line\":113}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}"
   ]
  },
  "choose screenplay": {

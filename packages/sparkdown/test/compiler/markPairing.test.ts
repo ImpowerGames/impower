@@ -498,7 +498,7 @@ describe("a styling mark opens a span only where its closer follows on its line,
 
   test("a one-line alternator whose last arm holds an unclosed span still ends at its `end`", (context) => {
     const compiler = testCompiler();
-    const text = `${VALUES}scene start\n  cycle | a | *b end\n  Next line.\n  done\nend\n`;
+    const text = `${VALUES}scene start\n  queue\n    | cycle | a | *b end\n  end\n  Next line.\n  done\nend\n`;
     compiler.configure({
       files: [
         { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" } as any,

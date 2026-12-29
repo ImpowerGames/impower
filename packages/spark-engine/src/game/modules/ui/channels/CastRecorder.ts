@@ -154,7 +154,7 @@ export class CastRecorder {
 
   record(instructions: Instructions): CastWrite[] {
     const sparkle = this._port.sparkle();
-    const events = Object.values(instructions.layout ?? {}).flat();
+    const events = instructions.layout ?? [];
     const states = this._state.casts ?? {};
     const live: Record<string, CastState> = {};
     const writes: CastWrite[] = [];
