@@ -79,9 +79,37 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     expect(await inBothModes(giving("timing: Opt = {}", "timing = held.word", lines('store held = { word = "slow" }')))).toEqual(slow("Opt", "held.word"));
   });
 
-  test("in what `new` is given, joined text included", async () => {
-    const made = (value: string) => lines('store word = "slow"', "store n = 1") + kind("timing: Opt = {}") + inScene(`& print(new hero({ timing = ${value} }))`);
-    for (const value of ['"slow"', "word", '"a" .. word', '"a" .. n .. 2', "`a {n}`"]) expect(await inBothModes(made(value))).toEqual(slow("Opt", value));
+  describe("in what `new` is given", () => {
+    const VALUES = lines('store word = "slow"', 'store plain: string = "slow"', 'const fixed = "slow"', 'const joined = "a" .. fixed', "const two = 2", "store n = 1", "store maybe: { duration: number? }? = nil", "store full = { duration = 1 }");
+    const made = (value: string, type = "Opt") => VALUES + kind(`timing: ${type} = nil :: any`) + inScene(`& print(new hero({ timing = ${value} }))`);
+
+    test.each(['"slow"', "word", "plain", "fixed", "joined", '"a" .. word', '"a" .. plain', '"a" .. fixed', '"a" .. joined', '"a" .. n .. 2', '"a" .. two', "`a {n}`"])("%s", async (value) => {
+      expect(await inBothModes(made(value))).toEqual(slow("Opt", value));
+    });
+
+    test.each([
+      ['if n > 0 then "slow" else "fast"', ['"slow"', '"fast"']],
+      ['if n > 0 then "slow" else full', ['"slow"']],
+      ["(if n > 0 then full else (word))", ["word"]],
+      ['maybe or "slow"', ['"slow"']],
+      ['word or "fast"', ["word"]],
+      ['n > 0 and "slow" or full', ['"slow"']],
+      ['if n > 0 then maybe or "deep" else full', ['"deep"']],
+      ["n > 0 and full or { duration = 2 }", []],
+      ["word and full", []],
+    ])("%s", async (value, texts) => {
+      expect(await inBothModes(made(value))).toEqual(texts.flatMap((text) => slow("Opt", text)));
+    });
+
+    test.each(['maybe or "slow"', 'n > 0 and "slow" or full', "word or full"])("%s has one message where a field is needed", async (value) => {
+      const found = await inBothModes(made(value, "{ duration: number }"));
+      expect(found.map((report) => report.split(": ")[0])).toEqual([value]);
+    });
+
+    test("a local that has the name of a constant is its own value", async () => {
+      const texts = [inScene("& local fixed = { duration = 1 }", "& print(new hero({ timing = fixed }))"), lines("function make(fixed)", "  return new hero({ timing = fixed })", "end") + SCENE];
+      for (const text of texts) for (const mode of ["", STRICT]) expect((await reports(mode + VALUES + kind("timing: Opt = {}") + text)).map(withoutReason)).not.toContain(wrong("fixed", "Opt", "string"));
+    });
   });
 
   test("not by a store in `new` whose written type allows a table, since a scene may have stored one", async () => {
