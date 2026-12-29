@@ -153,6 +153,91 @@ describe("a jump into a branch past the branch's own local (I-4026)", () => {
   });
 });
 
+describe("a jump past a local reads what is above it, not a local of the name elsewhere in the scene (I-4026)", () => {
+  const STORE = "store a = 7";
+  const COUNT = "  local n = 0";
+  const skipped = (name: string) => [`    label ${name}`, "    Got {tostring(a)} {tostring((function() return a end)())}.", "    & n = n + 1"];
+  const again = (label: string) => ["  if n < 2 then", `    -> ${label}`, "  end"];
+
+  test.for<[string, string[], string[]]>([
+    [
+      "in an `if` above a later local",
+      [STORE, "scene start", COUNT, "  if true then", "    local a = 1", ...skipped("past"), "  end", "  local a = 2", ...again("past"), "end"],
+      ["Got 1 1.", "Got 7 7."],
+    ],
+    [
+      "in an `if` between two locals",
+      ["scene start", "  local a = 0", COUNT, "  if true then", "    local a = 1", ...skipped("past"), "  end", "  local a = 2", ...again("past"), "end"],
+      ["Got 1 1.", "Got 0 0."],
+    ],
+    [
+      "in a `do` block of an `if`, above a later local of the `if`",
+      [
+        STORE,
+        "scene start",
+        COUNT,
+        "  if true then",
+        "    do",
+        "      local a = 1",
+        ...skipped("past").map((line) => `  ${line}`),
+        "    end",
+        "    local a = 2",
+        ...again("past").map((line) => `  ${line}`),
+        "  end",
+        "end",
+      ],
+      ["Got 1 1.", "Got 7 7."],
+    ],
+    [
+      "from a block beside it that declares the name",
+      [STORE, "scene start", COUNT, "  if true then", "    local a = 1", ...skipped("past"), "  end", "  if n < 2 then", "    local a = 5", "    Beside {a}.", "    -> past", "  end", "end"],
+      ["Got 1 1.", "Beside 5.", "Got 7 7."],
+    ],
+    [
+      "from a branch beside it that declares the name",
+      [STORE, "scene start", "  -> one", "  branch one", "    local a = 1", "    One {a}.", "    -> two.past", "  end", "  branch two", "    local a = 3", "    label past", "    Got {tostring(a)}.", "  end", "end"],
+      ["One 1.", "Got 7."],
+    ],
+    [
+      "past a branch's parameter, above a local",
+      [STORE, "scene start", "  branch b(a)", "    In {a}.", "    label past", "    Got {tostring(a)}.", "  end", "  local a = 2", "  -> b.past", "end"],
+      ["Got 7."],
+    ],
+    [
+      "past a branch's parameter, between two locals",
+      ["scene start", "  local a = 1", "  branch b(a)", "    In {a}.", "    label past", "    Got {tostring(a)}.", "  end", "  local a = 2", "  -> b.past", "end"],
+      ["Got 1."],
+    ],
+  ])("%s", ([, script, texts], context) => {
+    expect(play(script, context)).toEqual({ texts, errors: [] });
+  });
+
+  test("and a branch's parameter keeps its own value between two locals", (context) => {
+    const script = ["scene start", "  local a = 1", "  branch b(a)", "    In {a}.", "    & a = 20", "    Now {a} {(function() return a end)()}.", "    ->->", "  end", "  local a = 2", "  -> b(10) ->", "  Back {a}.", "end"];
+    expect(play(script, context)).toEqual({ texts: ["In 10.", "Now 20 20.", "Back 2."], errors: [] });
+  });
+});
+
+describe("a call of a library's function in a branch above a local with the library's name (I-4026)", () => {
+  const LOCAL = "  local math = { max = function() return 9 end, pi = 3 }";
+  const calling = ["scene start", "  branch b", "    Got {math.max(1, 2)} {math.pi > 3}.", "  end", LOCAL, "  -> b", "end"];
+
+  test("calls the store of the name", (context) => {
+    const store = "store math = { max = function() return 99 end, pi = 1 }";
+    expect(play([store, ...calling], context)).toEqual({ texts: ["Got 99 false."], errors: [] });
+  });
+
+  test("calls the library where another scene would set the name", (context) => {
+    const other = ["scene other", "  & math = { max = function() return 99 end, pi = 1 }", "end"];
+    expect(play([...calling, ...other], context)).toEqual({ texts: ["Got 2 true."], errors: [] });
+  });
+
+  test("calls the local above the branch", (context) => {
+    const above = ["scene start", LOCAL, ...calling.slice(1, 4), "  local math = nil", "  -> b", "end"];
+    expect(play(above, context)).toEqual({ texts: ["Got 9 false."], errors: [] });
+  });
+});
+
 describe("an incremental compile of a scene that declares a name twice (I-4026)", () => {
   const closures = textOf(
     inBranch(closureIn(["if true then"], ["end"], "& "), ["local a = 1", "local b = 3"], ["local a = 2"]),

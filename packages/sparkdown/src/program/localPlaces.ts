@@ -17,7 +17,7 @@ export interface PlacedName {
   readonly keys: readonly string[];
 }
 
-const PLACED_NAME = /^([^~.]+)~(global|[1-9][\d,]*)(\..*)?$/;
+const PLACED_NAME = /^([^~.]+)~(global|\d[\d,]*)(\..*)?$/;
 
 const depthsOf = (place: string): number[] =>
   place.includes(",")

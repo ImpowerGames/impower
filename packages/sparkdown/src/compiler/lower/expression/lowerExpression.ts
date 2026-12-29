@@ -637,7 +637,7 @@ function resolveStdlibMethodCall(
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
     const called = astIdentifier({ name: builtin, location: func.location }, ctx);
-    if (hidingPaths === "some") called.place = readIdentifier(receiverNames![0]!, ctx).place;
+    called.place = readIdentifier(receiverNames![0]!, ctx).place;
     const builtinCall = new FunctionCall(called, args);
     builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
     builtinCall.mayReadLocal = hidingPaths === "some";

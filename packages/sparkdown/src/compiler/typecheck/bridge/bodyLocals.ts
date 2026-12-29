@@ -231,45 +231,42 @@ export class BodyLocals {
   }
 
   protected depthsFrom(places: readonly DeclaredPlace[], from: number): number[] {
-    const depths: number[] = [];
-    for (let i = from; i >= 0; i = places[i]!.hides) {
-      depths.push(places[i]!.depth);
-      if (places[i]!.depth === 0) break;
-    }
-    return depths;
+    const depths = new Set<number>();
+    for (let i = from; i >= 0; i = places[i]!.hides) depths.add(places[i]!.depth);
+    return [...depths];
   }
 
   protected placesOf(name: string, list: readonly PlacedDeclaration[]): readonly DeclaredPlace[] {
     const known = this.index.places.get(name);
     if (known) return known;
-    const places: DeclaredPlace[] = [];
-    const outerFirst = list
-      .map(({ flow }, i) => ({ i, flow, above: this.flowsAbove(flow) }))
-      .sort((a, b) => a.above.length - b.above.length || a.i - b.i);
-    const deepest = new Map<number, number>();
-    for (const { i, flow, above } of outerFirst) {
-      const deepestAbove = Math.max(-1, ...above.map((outer) => deepest.get(outer) ?? -1));
-      const place = this.placeIn(places, list, i, deepestAbove);
-      places[i] = place;
-      deepest.set(flow, Math.max(place.depth, deepest.get(flow) ?? 0));
-    }
+    const depths = this.depthsOf(list);
+    const places = list.map((_, i) => ({ depth: depths[i]!, hides: this.hiddenBy(list, i) }));
     this.index.places.set(name, places);
     return places;
   }
 
-  protected placeIn(
-    places: readonly DeclaredPlace[],
-    list: readonly PlacedDeclaration[],
-    i: number,
-    deepestAbove: number,
-  ): DeclaredPlace {
-    const declared = list[i]!;
-    const scene = this.sceneOf(declared.flow);
-    if (declared.declaration.parameter || scene < 0) return { depth: 0, hides: -1 };
-    const at = this.positionOf(declared);
-    const hides = this.shadowedBefore(list, i, at, this.flowsAround(at), scene);
-    const hidden = hides < 0 ? -1 : places[hides]!.depth;
-    return { depth: Math.max(deepestAbove, hidden) + 1, hides };
+  protected depthsOf(list: readonly PlacedDeclaration[]): number[] {
+    const depths = list.map(() => 0);
+    const withParameter = new Set(list.filter(({ declaration }) => declaration.parameter).map(({ flow }) => this.sceneOf(flow)));
+    const numbered = list
+      .map(({ flow, declaration }, i) => ({ i, flow, above: this.flowsAbove(flow), inBlock: declaration.place === "block" }))
+      .filter(({ i, flow }) => flow >= 0 && !list[i]!.declaration.parameter)
+      .sort((a, b) => a.above.length - b.above.length || Number(a.inBlock) - Number(b.inBlock) || a.i - b.i);
+    const deepest = new Map<number, number>();
+    for (const { i, flow, above } of numbered) {
+      const reserved = withParameter.has(this.sceneOf(flow)) ? 0 : -1;
+      const depth = Math.max(reserved, ...[flow, ...above].map((outer) => deepest.get(outer) ?? -1)) + 1;
+      depths[i] = depth;
+      deepest.set(flow, depth);
+    }
+    return depths;
+  }
+
+  protected hiddenBy(list: readonly PlacedDeclaration[], i: number): number {
+    const scene = this.sceneOf(list[i]!.flow);
+    if (scene < 0) return -1;
+    const at = this.positionOf(list[i]!);
+    return this.shadowedBefore(list, i, at, this.flowsAround(at), scene);
   }
 
   protected flowsAbove(flow: number): number[] {
