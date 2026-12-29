@@ -3897,6 +3897,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const deps = {
     exec: (cmd, args) => (ghCalls.push(asked(args)), cmd === "git" ? { status: 0, out: `worktree ${mainRoot}\nHEAD fixture\nbranch refs/heads/main`, err: "" } : cmd === "gh" && states[asked(args)] ? { status: 0, out: states[asked(args)], err: "" } : { status: 1, out: "", err: "not found" }),
     listDirs: liveDepsListDirs,
+    isLink: liveDeps.isLink,
     exists: (p) => fs.existsSync(p),
     pid: () => 1,
     pidAlive: (pid) => pid === LIVE,
