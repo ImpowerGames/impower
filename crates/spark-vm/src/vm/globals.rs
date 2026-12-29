@@ -1,6 +1,6 @@
 //! A story's globals.
 //!
-//! A [`Globals`] holds each global in a slot. Linking gives every name that an instruction reads or writes as a variable its slot, so an instruction reaches its global by the slot's number, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does, and the cell of a global that was never assigned holds no value at all until the global or a closure assigns it.
+//! A [`Globals`] holds each global in a slot. Linking gives every name that an instruction reads or writes as a variable its slot, so an instruction reaches its global by the slot's number, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does, and the cell of a global that was never assigned holds no value at all until the global or a closure assigns it. A declaration that gives a global a reference to a variable binds the global to that variable: the global's cell then refers to the variable's, and every read and write of the global, and of a closure that captured it, reaches the variable.
 //!
 //! A global whose name is that of a library's namespace shadows the library once it is assigned, or once a closure captured it and may assign it: [`Globals::is_shadowing`] answers from one bit, so a call of a library function looks at no global unless a script has replaced its namespace.
 
@@ -10,6 +10,21 @@ use alloc::vec::Vec;
 use super::link::{GlobalName, GlobalSlot};
 use crate::heap::{CellId, Heap, Marker, StringId, Table, TableId, Trace};
 use crate::value::Value;
+
+/// How many references a read or a write follows from one cell to the next. A binding never closes a chain of references on itself, so the number only keeps a chain that broke that rule from holding the VM.
+const MOST_REFERENCES: usize = 64;
+
+/// The cell that a read or a write through `cell` reaches: `cell` itself, or the cell at the end of the references it leads through where a declaration bound its variable to another.
+pub(crate) fn referred(heap: &Heap, cell: CellId) -> CellId {
+    let mut reached = cell;
+    for _ in 0..MOST_REFERENCES {
+        let Some(Value::VarPtr(next)) = heap.cell(reached) else {
+            break;
+        };
+        reached = next;
+    }
+    reached
+}
 
 /// One global: its name, what it holds and whether it was ever assigned.
 #[derive(Clone, Copy, Debug)]
@@ -70,24 +85,64 @@ impl Globals {
     pub(crate) fn get(&self, slot: GlobalSlot, heap: &Heap) -> Option<Value> {
         let global = self.slots.get(slot.index())?;
         if let Value::VarPtr(cell) = global.value {
-            assigned(heap.cell(cell).unwrap_or(Value::Nil))
+            assigned(heap.cell(referred(heap, cell)).unwrap_or(Value::Nil))
         } else {
             global.assigned.then_some(global.value)
         }
     }
 
-    /// Assigns `value` to the global in `slot`, through its cell where a closure captured it. A value that is a reference to a variable binds the global to that variable instead, and no value at all is nil, so that a global that was assigned holds a value.
+    /// Assigns `value` to the global in `slot`: through its cell where it has one, which reaches the variable the global is bound to where it is bound. No value at all is nil, so that a global that was assigned holds a value.
     pub(crate) fn set(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
         let Some(global) = self.slots.get_mut(slot.index()) else {
             return;
         };
         let value = value.or_nil();
-        if let Value::VarPtr(cell) = global.value
-            && !matches!(value, Value::VarPtr(_))
-        {
-            heap.set_cell(cell, value);
+        if let Value::VarPtr(cell) = global.value {
+            heap.set_cell(referred(heap, cell), value);
         } else {
             global.value = value;
+        }
+        global.assigned = true;
+        if let Some(bit) = global.namespace {
+            self.shadowing |= 1 << bit;
+        }
+    }
+
+    /// Declares the global in `slot` with `value`, as a write that declares it does. A value that is a reference to a variable binds the global to that variable: the global's own cell, which it is given where it has none, refers to the variable's cell from then on, so the global and every closure that captured it read and write the variable, and a later declaration binds them all to another. A reference to the global itself binds nothing. Any other value is the global's own again, whatever it was bound to.
+    pub(crate) fn declare(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
+        let Some(global) = self.slots.get_mut(slot.index()) else {
+            return;
+        };
+        let own = match global.value {
+            Value::VarPtr(own) => Some(own),
+            Value::Nil
+            | Value::Void
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Text(_)
+            | Value::Table(_)
+            | Value::Closure(_)
+            | Value::Tuple(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Userdata(_) => None,
+        };
+        let held = if let Value::VarPtr(target) = value {
+            Value::VarPtr(referred(heap, target))
+        } else {
+            value.or_nil()
+        };
+        match own {
+            Some(own) if held == Value::VarPtr(own) => {}
+            Some(own) => {
+                heap.set_cell(own, held);
+            }
+            None if matches!(held, Value::VarPtr(_)) => {
+                global.value = Value::VarPtr(heap.new_cell(held));
+            }
+            None => global.value = held,
         }
         global.assigned = true;
         if let Some(bit) = global.namespace {
@@ -172,12 +227,23 @@ impl Globals {
     }
 }
 
-/// What a global's cell holds, or `None` for the cell of a global that was never assigned, which holds no value at all.
+/// What a global's cell holds, or `None` for the cell of a global that was never assigned, which holds no value at all. A reference where a chain of them was cut short is nil.
 const fn assigned(held: Value) -> Option<Value> {
-    if matches!(held, Value::Void) {
-        None
-    } else {
-        Some(held)
+    match held {
+        Value::Void => None,
+        Value::VarPtr(_) => Some(Value::Nil),
+        Value::Nil
+        | Value::Bool(_)
+        | Value::Number(_)
+        | Value::String(_)
+        | Value::Text(_)
+        | Value::Table(_)
+        | Value::Closure(_)
+        | Value::Tuple(_)
+        | Value::Symbol(_)
+        | Value::Builtin(_)
+        | Value::Iterator(_)
+        | Value::Userdata(_) => Some(held),
     }
 }
 
@@ -197,7 +263,7 @@ impl Trace for Globals {
 mod tests {
     use alloc::boxed::Box;
 
-    use super::Globals;
+    use super::{Globals, referred};
     use crate::heap::Heap;
     use crate::value::Value;
     use crate::vm::link::GlobalName;
@@ -321,6 +387,44 @@ mod tests {
 
         assert_eq!(globals.table(&mut heap), table);
         assert!(globals.is_table(table));
+    }
+
+    #[test]
+    fn a_global_declared_with_a_reference_is_bound_to_that_variable_with_all_who_hold_its_cell() {
+        let mut heap = Heap::new();
+        let names = [named(b"bound", None), named(b"plain", None)];
+        let mut globals = Globals::new(&names, &mut heap);
+        let bound = globals.slot_of(heap.intern(b"bound")).unwrap();
+        let plain = globals.slot_of(heap.intern(b"plain")).unwrap();
+        let own = globals.cell(bound, &mut heap).unwrap();
+        let first = heap.new_cell(Value::Number(8.0));
+        let second = heap.new_cell(Value::Number(13.0));
+
+        globals.declare(bound, Value::VarPtr(first), &mut heap);
+        assert_eq!(globals.get(bound, &heap), Some(Value::Number(8.0)));
+        assert!(globals.holds_cell(bound, own));
+        assert_eq!(referred(&heap, own), first);
+
+        globals.set(bound, Value::Number(9.0), &mut heap);
+        assert_eq!(heap.cell(first), Some(Value::Number(9.0)));
+
+        globals.declare(bound, Value::VarPtr(second), &mut heap);
+        assert_eq!(globals.get(bound, &heap), Some(Value::Number(13.0)));
+        assert_eq!(heap.cell(first), Some(Value::Number(9.0)));
+
+        globals.declare(bound, Value::VarPtr(own), &mut heap);
+        assert_eq!(globals.get(bound, &heap), Some(Value::Number(13.0)));
+
+        globals.declare(bound, Value::Number(1.0), &mut heap);
+        assert_eq!(globals.get(bound, &heap), Some(Value::Number(1.0)));
+        assert_eq!(heap.cell(second), Some(Value::Number(13.0)));
+        assert_eq!(referred(&heap, own), own);
+
+        globals.declare(plain, Value::VarPtr(own), &mut heap);
+        assert_eq!(globals.get(plain, &heap), Some(Value::Number(1.0)));
+        globals.set(plain, Value::Number(2.0), &mut heap);
+        assert_eq!(globals.get(bound, &heap), Some(Value::Number(2.0)));
+        assert_eq!(globals.name_of_cell(own), Some(heap.intern(b"bound")));
     }
 
     #[test]

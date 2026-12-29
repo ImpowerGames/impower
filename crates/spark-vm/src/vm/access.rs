@@ -1,5 +1,7 @@
 //! Reading and writing variables and the entries of tables.
 //!
+//! A name can carry the mark of the declaration it means, which the compiler writes ([`Mark`]): the mark says which of a frame's locals of the name an instruction may mean, and the name without it is the global's and what the name falls back to.
+//!
 //! A variable is read by its name, as Luau reads one: a local of the function that is running, then the library's function of the name where no instruction of the program assigns the name and the script defines nothing under it, and otherwise what the table of globals gives, which is the global of the name, the scene or function of the script of that name, and what stands behind the table. A global that holds nil hides the script's function of its name. A write that declares nothing goes to the local of the name, or to the global where the function has no such local. A local or a global that holds a reference to a variable is read and written as that variable, which is how a closure and the function that made it share one.
 //!
 //! An entry of a table is read and written as Luau reads and writes it: the table's own entry first, and its metatable's `__index` or `__newindex` where the table has no entry under the key. A metamethod that is a function runs inside the instruction that reached it.
@@ -10,8 +12,10 @@ use alloc::vec::Vec;
 use spark_program::{Assignment, Instruction, PointerScope, StrForm, StringIndex, SymbolId};
 
 use super::Story;
+use super::globals::referred;
 use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
+use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
 use crate::heap::{StringId, Table, TableId, WriteError};
 use crate::host::Host;
@@ -36,23 +40,43 @@ impl Story {
         }
     }
 
-    /// The name that a string of the program is in this story's heap.
+    /// The name that the string `string` of the program writes a variable by, in this story's heap, without the mark of a declaration: the name of the global, and what the table of globals and a fallback know the variable by.
     pub(super) fn name_of(&self, string: StringIndex) -> Result<StringId, Fault> {
-        let name = self.strings.get(string.get()).copied();
+        let marked = self.marked.get(string.get()).and_then(Option::as_ref);
+        let written = self.strings.get(string.get()).copied();
+        let name = marked.map(|marked| marked.name).or(written);
         Ok(name.ok_or(VmAbort::Unlinked)?)
     }
 
-    /// What a local of the function that is running gives for the name `name`, whose global has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where the function has no local of the name, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
-    fn local_value(&self, name: StringId, global: Option<GlobalSlot>) -> Option<Value> {
-        let local = self.frames.local(name)?;
+    /// The declarations that the string `string` of the program may mean, which its mark lists.
+    fn mark_of(&self, string: StringIndex) -> &Mark {
+        let marked = self.marked.get(string.get()).and_then(Option::as_ref);
+        marked.map_or(&Mark::Unmarked, |marked| &marked.mark)
+    }
+
+    /// The local that a write of the string `string` declares: the name without its number, and the number. A name written with a number, as `a~2` is, declares that declaration of `a`, and any other name declares the one its whole spelling names.
+    fn declared(&self, string: StringIndex) -> Result<(StringId, u32), Fault> {
+        let marked = self.marked.get(string.get()).and_then(Option::as_ref);
+        if let Some(marked) = marked
+            && let Mark::Deepest(number) = marked.mark
+            && !self.linked.name(string).dotted
+        {
+            return Ok((marked.name, number));
+        }
+        let written = self.strings.get(string.get()).copied();
+        Ok((written.ok_or(VmAbort::Unlinked)?, 0))
+    }
+
+    /// What the local at `place` among the call stack's locals gives, where the global of the name that was read has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where `place` is none, which is a name the function has no local of, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
+    fn local_value(&self, place: Option<usize>, global: Option<GlobalSlot>) -> Option<Value> {
+        let local = self.frames.at(place?)?;
         let Value::VarPtr(cell) = local.value else {
             return Some(local.value);
         };
         if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
             return None;
         }
-        let referred = self.heap.cell(cell).unwrap_or(Value::Nil);
-        Some(referred.or_nil())
+        Some(self.plain(local.value))
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
@@ -76,9 +100,10 @@ impl Story {
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
         if link.dotted {
-            return self.read_dotted(host, link, string);
+            return self.read_dotted(host, name, link, string);
         }
-        if let Some(value) = self.local_value(string, link.global) {
+        let local = self.frames.find(string, self.mark_of(name));
+        if let Some(value) = self.local_value(local, link.global) {
             return Ok(value);
         }
         let library = link
@@ -124,10 +149,11 @@ impl Story {
         self.index_value(host, Value::Table(table), Value::String(name))
     }
 
-    /// The value the dotted name `string` leads to, as Luau reads `a.b.c`: what its first part names, indexed by each part after it. A local of the first part's name comes first. A whole name that linking found imported is the library's function, whatever the table of globals holds. Otherwise the first part is read through the table of globals: the global of that name where it holds a value, the table itself for its own name, and what the script and what stands behind the table give where the global holds nothing.
+    /// The value the dotted name `string` leads to, which the program writes as the string `written`, as Luau reads `a.b.c`: what its first part names, indexed by each part after it. A local of the first part's name comes first, which is one of the declarations the mark on that part lists. A whole name that linking found imported is the library's function, whatever the table of globals holds. Otherwise the first part is read through the table of globals: the global of that name where it holds a value, the table itself for its own name, and what the script and what stands behind the table give where the global holds nothing.
     fn read_dotted(
         &mut self,
         host: &mut dyn Host,
+        written: StringIndex,
         link: Name,
         string: StringId,
     ) -> Result<Value, Fault> {
@@ -138,7 +164,8 @@ impl Story {
         };
         let root = self.heap.intern(first);
         let slot = self.globals.slot_of(root);
-        if let Some(value) = self.local_value(root, slot) {
+        let local = self.frames.find(root, self.mark_of(written));
+        if let Some(value) = self.local_value(local, slot) {
             return self.index_by_each(host, value, rest);
         }
         if let (Some(function), true) = (link.function, link.imported) {
@@ -214,7 +241,7 @@ impl Story {
         }
     }
 
-    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, whether the write names the global or a local that refers to it, and a declaration of a global is refused by a frozen table.
+    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one; any other write goes to the declaration the name's mark means and gives it what a reference holds. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, whether the write names the global or a local that refers to it, and a declaration of a global is refused by a frozen table.
     pub(super) fn set_variable(
         &mut self,
         host: &mut dyn Host,
@@ -224,8 +251,10 @@ impl Story {
         let value = self.pop_one()?;
         let value = if assignment.keeps_every_value() {
             value
-        } else {
+        } else if assignment.declares() {
             self.heap.single(value)
+        } else {
+            self.plain(value)
         };
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
@@ -235,17 +264,19 @@ impl Story {
                 if self.globals.is_frozen(&self.heap) {
                     return Err(Raised::Readonly.into());
                 }
-                self.globals.set(slot, value, &mut self.heap);
+                self.globals.declare(slot, value, &mut self.heap);
                 self.note_declared_global();
             } else {
-                self.frames.declare(string, value);
+                let (declared, number) = self.declared(name)?;
+                self.frames.declare(declared, number, value);
             }
             return Ok(());
         }
-        match self.frames.local(string) {
-            Some(local) => {
+        let local = self.frames.find(string, self.mark_of(name));
+        match local.and_then(|place| Some((place, self.frames.at(place)?))) {
+            Some((place, local)) => {
                 let Value::VarPtr(cell) = local.value else {
-                    self.frames.set_local(string, value);
+                    self.frames.set_at(place, value);
                     return Ok(());
                 };
                 if self.globals.is_guarded(&self.heap)
@@ -253,6 +284,7 @@ impl Story {
                 {
                     return self.store_global(host, global, value);
                 }
+                let cell = referred(&self.heap, cell);
                 self.heap.set_cell(cell, value);
             }
             None => {
@@ -287,7 +319,7 @@ impl Story {
         Ok(slot.ok_or(VmAbort::Unlinked)?)
     }
 
-    /// `VarPtr`: pushes a reference to the variable that `name` names, which is the same reference each time for one variable. The variable is a local of the function that is running, or the global of the name where it has none or where `scope` asks for the global.
+    /// `VarPtr`: pushes a reference to the variable that `name` names, which is the same reference each time for one variable. The variable is the local of the function that is running that the name's mark means, or the global of the name where the function has none or where `scope` asks for the global.
     pub(super) fn push_pointer(
         &mut self,
         name: StringIndex,
@@ -296,16 +328,16 @@ impl Story {
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
         let local = match scope {
-            PointerScope::Nearest => self.frames.local(string),
+            PointerScope::Nearest => self.frames.find(string, self.mark_of(name)),
             PointerScope::Global | PointerScope::RootSlot => None,
         };
-        let cell = match local {
-            Some(local) => {
+        let cell = match local.and_then(|place| Some((place, self.frames.at(place)?))) {
+            Some((place, local)) => {
                 if let Value::VarPtr(cell) = local.value {
                     cell
                 } else {
                     let cell = self.heap.new_cell(local.value);
-                    self.frames.set_local(string, Value::VarPtr(cell));
+                    self.frames.set_at(place, Value::VarPtr(cell));
                     cell
                 }
             }
@@ -1382,6 +1414,219 @@ mod tests {
             then(&[], &before, &code),
             gives(&[asked(), asked(), number(55.0), SurfaceValue::Nil])
         );
+    }
+
+    #[test]
+    fn a_name_marked_for_the_global_skips_the_locals_of_its_frame() {
+        let hidden = [
+            Statement::new(&[Code::Int(10), Code::set("total")]),
+            Statement::new(&[Code::Int(99), Code::local("total")]),
+            Statement::new(&[Code::Int(1), Code::local("helper")]),
+            Statement::new(&[Code::Int(1), Code::local("pcall")]),
+            Statement::new(&[Code::Int(1), Code::local("_G")]),
+            Statement::new(&[Code::Int(1), Code::local("math")]),
+        ];
+        let read = |code: &[Code]| then(&[], &hidden, code);
+        let both = [
+            Code::get("total~global"),
+            Code::get("total"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let written = [
+            Code::Int(20),
+            Code::set("total~global"),
+            Code::get("total~global"),
+            Code::get("total"),
+            Code::get("_G~global.total"),
+            Code::Pack(3),
+            Code::Return,
+        ];
+        let function = gives(&[text("function")]);
+
+        assert_eq!(read(&both), gives(&[number(10.0), number(99.0)]));
+        assert_eq!(
+            read(&written),
+            gives(&[number(20.0), number(99.0), number(20.0)])
+        );
+        assert_eq!(read(&kind_of("helper~global")), function);
+        assert_eq!(read(&kind_of("pcall~global")), function);
+        assert_eq!(read(&kind_of("math~global.floor")), function);
+        assert_eq!(read(&kind_of("_G~global")), gives(&[text("table")]));
+        assert_eq!(read(&read_of("_G~global.kept")), gives(&[number(1.0)]));
+        assert_eq!(read(&kind_of("pcall")), gives(&[text("number")]));
+    }
+
+    #[test]
+    fn a_marked_name_reads_and_writes_the_declaration_its_mark_means() {
+        let declared = [
+            Statement::new(&[Code::Int(1), Code::local("n")]),
+            Statement::new(&[Code::Int(3), Code::local("n~2")]),
+            Statement::new(&[Code::Int(40), Code::set("m")]),
+            Statement::new(&[Code::Int(41), Code::local("m~1")]),
+        ];
+        let read = |name: &str| then(&[], &declared, &read_of(name));
+        let written = |name: &str, shown: &[&str]| {
+            let mut code = Vec::from([Code::Int(7), Code::set(name)]);
+            code.extend(shown.iter().map(|name| Code::get(name)));
+            code.extend([Code::Pack(3), Code::Return]);
+            then(&[], &declared, &code)
+        };
+        let one = |value: f64| gives(&[number(value)]);
+        let three = |values: [f64; 3]| gives(&values.map(number));
+
+        assert_eq!(read("n"), one(1.0));
+        assert_eq!(read("n~1"), one(1.0));
+        assert_eq!(read("n~2"), one(3.0));
+        assert_eq!(read("n~5"), one(3.0));
+        assert_eq!(read("n~2,0"), one(3.0));
+        assert_eq!(read("n~1,0"), one(1.0));
+        assert_eq!(read("n~1,"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read("m"), one(40.0));
+        assert_eq!(read("m~1"), one(41.0));
+        assert_eq!(read("m~1,"), one(41.0));
+        assert_eq!(read("m~2,"), one(40.0));
+        assert_eq!(read("m~global"), one(40.0));
+        assert_eq!(
+            written("n~2", &["n", "n~2", "n~global"]),
+            gives(&[number(1.0), number(7.0), SurfaceValue::Nil])
+        );
+        assert_eq!(
+            written("n~1", &["n", "n~2", "n~global"]),
+            gives(&[number(7.0), number(3.0), SurfaceValue::Nil])
+        );
+        assert_eq!(
+            written("n~1,", &["n", "n~2", "n~global"]),
+            three([1.0, 3.0, 7.0])
+        );
+        assert_eq!(
+            written("m~1,", &["m~global", "m~1", "m"]),
+            three([40.0, 7.0, 40.0])
+        );
+        assert_eq!(
+            written("m~global", &["m~global", "m~1", "m"]),
+            three([7.0, 41.0, 7.0])
+        );
+    }
+
+    #[test]
+    fn a_marked_name_is_asked_of_each_scope_from_the_innermost_and_of_a_reference_and_a_table() {
+        let scoped = [
+            Code::Int(3),
+            Code::local("n~2"),
+            Code::BeginScope,
+            Code::Int(10),
+            Code::local("n"),
+            Code::get("n~2"),
+            Code::get("n~2,"),
+            Code::EndScope,
+            Code::get("n~2"),
+            Code::Pack(3),
+            Code::Return,
+        ];
+        let referred = [
+            Code::Int(2),
+            Code::local("n~1"),
+            Code::var_ptr("n~1,"),
+            Code::local("alias"),
+            Code::Int(7),
+            Code::set("alias"),
+            Code::get("n~1"),
+            Code::Return,
+        ];
+        let field = [Code::str("x"), Code::Int(5), Code::MakeTable { pairs: 1 }];
+        let dotted = [
+            &field[..],
+            &[Code::set("t")],
+            &[Code::str("x"), Code::Int(9), Code::MakeTable { pairs: 1 }],
+            &[Code::local("t~1")],
+            &[
+                Code::get("t~1,.x"),
+                Code::get("t~global.x"),
+                Code::get("t.x"),
+            ],
+            &[Code::Pack(3), Code::Return],
+        ];
+
+        assert_eq!(
+            evaluate(&scoped),
+            gives(&[number(10.0), number(3.0), number(3.0)])
+        );
+        assert_eq!(evaluate(&referred), gives(&[number(7.0)]));
+        assert_eq!(
+            evaluate(&dotted.concat()),
+            gives(&[number(9.0), number(5.0), number(5.0)])
+        );
+    }
+
+    #[test]
+    fn a_closure_that_captured_a_global_follows_the_variable_a_declaration_binds_it_to() {
+        let reads = [Code::get("cell"), Code::Return];
+        let writes = [Code::Int(5), Code::set("cell"), Code::Void, Code::Return];
+        let bound = |value: i32, local: &str| {
+            let reference = Code::var_ptr(local);
+            [
+                Code::Int(value),
+                Code::local(local),
+                reference,
+                Code::global("cell"),
+            ]
+        };
+        let read = [Code::get("read"), Code::call_value(0)];
+        let write = [Code::get("write"), Code::call_value(0), Code::Pop];
+        let shown = [Code::get("doubled"), Code::get("other"), Code::get("cell")];
+        let code = [
+            &read[..],
+            &bound(8, "doubled"),
+            &read,
+            &bound(13, "other"),
+            &read,
+            &write,
+            &shown,
+            &[Code::Pack(6), Code::Return],
+        ];
+        let statements = [
+            local_function("read", "\0read", &[], &["cell"], &reads),
+            local_function("write", "\0write", &[], &["cell"], &writes),
+            Statement::new(&code.concat()),
+        ];
+        let held = [
+            SurfaceValue::Nil,
+            number(8.0),
+            number(13.0),
+            number(8.0),
+            number(5.0),
+            number(5.0),
+        ];
+
+        assert_eq!(evaluate_statements(&statements), gives(&held));
+    }
+
+    #[test]
+    fn a_write_that_declares_nothing_gives_a_variable_what_a_reference_holds() {
+        let own = [
+            Code::Int(1),
+            Code::local("x"),
+            Code::var_ptr("x"),
+            Code::set("x"),
+            Code::get("x"),
+            Code::Return,
+        ];
+        let other = [
+            Code::Int(2),
+            Code::set("g"),
+            Code::GlobalPtr("g".into()),
+            Code::set("h"),
+            Code::Int(3),
+            Code::set("g"),
+            Code::get("h"),
+            Code::get("g"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+
+        assert_eq!(evaluate(&own), gives(&[number(1.0)]));
+        assert_eq!(evaluate(&other), gives(&[number(2.0), number(3.0)]));
     }
 
     #[test]

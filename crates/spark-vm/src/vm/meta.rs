@@ -5,6 +5,7 @@
 use alloc::vec::Vec;
 
 use super::Story;
+use super::globals::referred;
 use crate::heap::{Heap, Marker, StringId, TableId, Trace};
 use crate::num::read_number;
 use crate::value::Value;
@@ -147,12 +148,13 @@ impl Story {
         }
     }
 
-    /// `value` as a library function holds it, which is one value that a script can hold: no value at all is nil, several values held at once are the first of them, and a reference to a variable is what the variable holds.
+    /// `value` as a library function holds it, which is one value that a script can hold: no value at all is nil, several values held at once are the first of them, and a reference to a variable is what the variable holds, read through whatever variable it was bound to.
     pub(crate) fn plain(&self, value: Value) -> Value {
         let Value::VarPtr(cell) = self.heap.single(value) else {
             return self.heap.single(value);
         };
-        let held = self.heap.single(self.heap.cell(cell).unwrap_or(Value::Nil));
+        let held = self.heap.cell(referred(&self.heap, cell));
+        let held = self.heap.single(held.unwrap_or(Value::Nil));
         if matches!(held, Value::VarPtr(_)) {
             Value::Nil
         } else {

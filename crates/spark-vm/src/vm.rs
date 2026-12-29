@@ -13,6 +13,7 @@ mod link;
 mod meta;
 mod operate;
 mod output;
+mod place;
 mod step;
 
 use alloc::boxed::Box;
@@ -40,6 +41,7 @@ use globals::Globals;
 use link::Linked;
 use meta::Metanames;
 use output::Line;
+use place::Marked;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -91,6 +93,7 @@ pub(crate) struct Story {
     strings: Box<[StringId]>,
     texts: Box<[Option<TextId>]>,
     methods: Box<[Option<StringId>]>,
+    marked: Box<[Option<Marked>]>,
     metanames: Metanames,
     pub(crate) heap: Heap,
     pub(crate) refs: Refs,
@@ -205,6 +208,8 @@ impl Story {
             method.map(|method| heap.intern(method))
         });
         let methods = methods.collect();
+        let marked = program.strings().iter();
+        let marked = marked.map(|string| Marked::of(string, &mut heap)).collect();
         Self {
             metanames: Metanames::new(&mut heap),
             globals: Globals::new(linked.globals(), &mut heap),
@@ -214,6 +219,7 @@ impl Story {
             strings,
             texts,
             methods,
+            marked,
             heap,
             refs: Refs::new(),
             stack: Vec::new(),
@@ -278,6 +284,7 @@ impl Story {
                 strings: &self.strings,
                 texts: &self.texts,
                 methods: &self.methods,
+                marked: &self.marked,
                 metanames: &self.metanames,
                 refs: &self.refs,
                 stack: &self.stack,
@@ -292,11 +299,12 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
     methods: &'story [Option<StringId>],
+    marked: &'story [Option<Marked>],
     metanames: &'story Metanames,
     refs: &'story Refs,
     stack: &'story [Value],
@@ -316,6 +324,9 @@ impl Trace for Roots<'_> {
         }
         for method in self.methods.iter().flatten() {
             marker.string(*method);
+        }
+        for marked in self.marked.iter().flatten() {
+            marker.string(marked.name);
         }
         self.metanames.trace(marker);
         self.refs.trace(marker);

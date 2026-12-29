@@ -14,6 +14,7 @@ use spark_program::{
 };
 
 use super::flow::Position;
+use super::place::{self, Placed};
 use crate::error::LinkError;
 use crate::native::{BuiltinId, Counted, Library, Parameters};
 
@@ -167,11 +168,11 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
         let Some(name) = linker.names.get_mut(index) else {
             continue;
         };
-        let first = string.split(|byte| *byte == b'.').next();
-        let first = first.unwrap_or_default();
+        let written = place::parse(string);
+        let first = written.first;
         let script = linker.assigned.contains(first) || linker.flows.contains_key(first);
-        name.globals_table = string == GLOBALS_TABLE;
-        name.dotted = string.contains(&b'.');
+        name.dotted = !written.members.is_empty();
+        name.globals_table = first == GLOBALS_TABLE && !name.dotted;
         name.imported = name.function.is_some() && name.flow.is_none() && !script;
     }
     let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
@@ -263,7 +264,10 @@ impl<'program> Linker<'program> {
                 name,
                 scope: PointerScope::Nearest | PointerScope::Global,
             }
-            | Instruction::CallVar { name, .. } => self.variable(name),
+            | Instruction::CallVar { name, .. } => {
+                let written = place::parse(self.bytes(name));
+                self.variable(name, written.first);
+            }
             Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
                 self.function(name)?;
             }
@@ -362,33 +366,36 @@ impl<'program> Linker<'program> {
 
     /// Resolves the variable that an instruction reads by the string `name`: its global's slot, unless the name is dotted and so is no variable's own name, and what a read of it falls back to.
     fn read(&mut self, name: StringIndex) {
-        if !self.bytes(name).contains(&b'.') {
-            self.variable(name);
+        let written = place::parse(self.bytes(name));
+        if written.members.is_empty() {
+            self.variable(name, written.first);
         }
-        self.fallbacks(name);
+        self.fallbacks(name, &written);
     }
 
     /// Resolves the variable that an instruction writes by the string `name`, and notes the name as one the program assigns unless the write declares a local.
     fn write(&mut self, name: StringIndex, assignment: Assignment) {
-        self.variable(name);
+        let written = place::parse(self.bytes(name));
+        self.variable(name, written.first);
         if assignment.is_global() || !assignment.declares() {
-            self.assigned.insert(self.bytes(name));
+            self.assigned.insert(written.first);
         }
     }
 
-    /// Gives the variable that the string `name` names its global's slot.
-    fn variable(&mut self, name: StringIndex) {
-        let slot = self.slot(self.bytes(name));
+    /// Gives the variable that the string `name` names the slot of its global, which is named `global`: the string without the mark of a declaration, since a global never carries one.
+    fn variable(&mut self, name: StringIndex, global: &'program [u8]) {
+        let slot = self.slot(global);
         if let Some(held) = self.names.get_mut(name.get()) {
             held.global = slot;
         }
     }
 
-    /// Resolves what a read of the variable `name` falls back to where the story holds no variable of the name: the scene or function of that name, and the library function of that name.
-    fn fallbacks(&mut self, name: StringIndex) {
-        let bytes = self.bytes(name);
-        let flow = self.flows.get(bytes).copied();
-        let function = self.linkage(bytes);
+    /// Resolves what a read of the variable `name`, which is written as `written`, falls back to where the story holds no variable of the name: the scene or function of that name, and the library function of that name. Both are named without the mark of a declaration.
+    fn fallbacks(&mut self, name: StringIndex, written: &Placed<'program>) {
+        let path = written.path();
+        let flow = self.flows.get(path.as_slice()).copied();
+        let namespace = (!written.members.is_empty()).then_some(written.first);
+        let function = self.linkage(&path, namespace);
         if let Some(held) = self.names.get_mut(name.get()) {
             held.flow = flow;
             held.function = held.function.or(function);
@@ -401,19 +408,20 @@ impl<'program> Linker<'program> {
         let unknown = || LinkError::UnknownFunction {
             name: String::from_utf8_lossy(bytes).into_owned(),
         };
-        let function = self.linkage(bytes).ok_or_else(unknown)?;
+        let dot = bytes.iter().position(|byte| *byte == b'.');
+        let namespace = dot.and_then(|dot| bytes.get(..dot));
+        let function = self.linkage(bytes, namespace).ok_or_else(unknown)?;
         if let Some(held) = self.names.get_mut(name.get()) {
             held.function = Some(function);
         }
         Ok(())
     }
 
-    /// The library function named `name` as an instruction calls it, or `None` when the library holds none.
-    fn linkage(&mut self, name: &'program [u8]) -> Option<Linkage> {
+    /// The library function named `name` as an instruction calls it, or `None` when the library holds none. `namespace` is the part of the name before its first dot, where it has one.
+    fn linkage(&mut self, name: &[u8], namespace: Option<&'program [u8]>) -> Option<Linkage> {
         let id = self.library.find(name)?;
         let builtin = self.library.builtin(id)?;
-        let namespace = name.iter().position(|byte| *byte == b'.');
-        let namespace = namespace.and_then(|dot| self.namespace(name.get(..dot)?));
+        let namespace = namespace.and_then(|namespace| self.namespace(namespace));
         Some(Linkage {
             id,
             parameters: builtin.parameters(),
@@ -579,6 +587,63 @@ mod tests {
         assert!(dotted("math.floor") && dotted("math.nope") && dotted("string.rep"));
         assert!(!dotted("pcall") && !dotted("nowhere"));
         assert_eq!(named(&program, &linked, "math.floor").global, None);
+    }
+
+    #[test]
+    fn a_marked_name_is_linked_as_the_name_without_its_mark() {
+        let mut library = library();
+        library.define("math.floor", Builtin::new(type_of));
+        let mut packed = Packed::of_scene(&[
+            Code::get("total~global"),
+            Code::get("n~1,"),
+            Code::get("pcall~global"),
+            Code::get("select"),
+            Code::get("helper~2"),
+            Code::get("_G~global"),
+            Code::get("_G~1.x"),
+            Code::get("math~global.floor"),
+            Code::Nil,
+            Code::set("select~global"),
+            Code::Nil,
+            Code::local("error~1"),
+            Code::Done,
+        ]);
+        packed.function(Function::named("helper"));
+
+        let (program, linked) = linked(&packed, &library);
+        let linked = linked.unwrap();
+
+        let name = |name: &str| named(&program, &linked, name);
+        let globals: Vec<&[u8]> = linked
+            .globals()
+            .iter()
+            .map(|global| &*global.name)
+            .collect();
+        assert_eq!(
+            globals,
+            [
+                &b"total"[..],
+                b"n",
+                b"pcall",
+                b"select",
+                b"helper",
+                b"_G",
+                b"math",
+                b"error"
+            ]
+        );
+        assert_eq!(
+            name("total~global").global.map(|slot| slot.index()),
+            Some(0)
+        );
+        assert_eq!(name("n~1,").global.map(|slot| slot.index()), Some(1));
+        assert!(name("pcall~global").imported);
+        assert!(!name("select").imported, "a marked name assigns it");
+        assert!(name("helper~2").flow.is_some());
+        assert!(name("_G~global").globals_table);
+        assert!(name("_G~1.x").dotted && !name("_G~1.x").globals_table);
+        assert!(name("math~global.floor").dotted && name("math~global.floor").imported);
+        assert_eq!(name("math~global.floor").global, None);
     }
 
     #[test]

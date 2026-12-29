@@ -2,13 +2,14 @@
 //!
 //! A [`Frames`] is the call stack of a story. The frame at its bottom is the one the story's flow runs in, and each call of a function of the script pushes one above it, which the function's return pops. Every frame's locals stand in one list, its scopes in another and the blocks it is inside in a third, and a frame knows where its own begin in each, so a call and a scope allocate nothing of their own and a return gives everything a frame held back at once.
 //!
-//! A local is its name and its value, and a name is read by looking from the newest local back to the first of the frame, so a local declared in an inner scope hides one of the same name outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell.
+//! A local is the declaration of a name: the name, which of the name's declarations in its frame it is, and its value. The compiler numbers the declarations of one name that a frame can hold at once, and the name an instruction reads or writes by says which of them it may mean ([`Mark`]). A name is read by asking each scope of the frame, the innermost first, for the declarations it may mean, so a local declared in an inner scope hides one outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell.
 
 use alloc::vec::Vec;
 
 use spark_program::SequenceId;
 
 use super::flow::Position;
+use super::place::Mark;
 use crate::heap::{Marker, StringId, Trace};
 use crate::value::Value;
 
@@ -18,11 +19,13 @@ pub(crate) const MOST_FRAMES: usize = 20_000;
 /// The most scopes a call stack holds open at once.
 pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
-/// One local variable: its name, and its value or the reference to its cell.
+/// One local variable: the declaration it is, and its value or the reference to its cell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LocalSlot {
-    /// The variable's name.
+    /// The variable's name, without the number of its declaration.
     pub(crate) name: StringId,
+    /// Which declaration of the name it is among those its frame can hold at once: 0 for the one written with no number.
+    pub(crate) number: u32,
     /// What the variable holds.
     pub(crate) value: Value,
 }
@@ -170,35 +173,45 @@ impl Frames {
         }
     }
 
-    /// The local of the newest frame that the name `name` reads: the newest one declared under it.
-    pub(crate) fn local(&self, name: StringId) -> Option<LocalSlot> {
-        let from = self.top().map_or(0, |frame| frame.locals);
-        let locals = self.locals.get(from..).unwrap_or_default();
-        locals
-            .iter()
-            .rev()
-            .find(|local| local.name == name)
-            .copied()
+    /// The place, among the call stack's locals, of the local of the newest frame that the name `name` means where its mark is `mark`. Each scope of the frame is asked in turn, the innermost first, for the declarations the mark lists, in the mark's order, and the first one a scope holds answers. `None` where the frame holds none of them.
+    pub(crate) fn find(&self, name: StringId, mark: &Mark) -> Option<usize> {
+        let frame = self.top()?;
+        let starts = self.scopes.get(frame.scopes..).unwrap_or_default();
+        let mut end = self.locals.len();
+        for start in starts.iter().rev() {
+            let scope = self.locals.get(*start..end).unwrap_or_default();
+            if let Some(found) = meant(scope, name, mark) {
+                return Some(start.saturating_add(found));
+            }
+            end = *start;
+        }
+        None
     }
 
-    /// Writes `value` to the local of the newest frame that `name` reads. `false` when the frame has no local of the name.
-    pub(crate) fn set_local(&mut self, name: StringId, value: Value) -> bool {
-        let from = self.top().map_or(0, |frame| frame.locals);
-        let locals = self.locals.get_mut(from..).unwrap_or_default();
-        let found = locals.iter_mut().rev().find(|local| local.name == name);
-        found.is_some_and(|local| {
+    /// The local at `place` among the call stack's locals.
+    pub(crate) fn at(&self, place: usize) -> Option<LocalSlot> {
+        self.locals.get(place).copied()
+    }
+
+    /// Writes `value` to the local at `place` among the call stack's locals.
+    pub(crate) fn set_at(&mut self, place: usize, value: Value) {
+        if let Some(local) = self.locals.get_mut(place) {
             local.value = value;
-            true
-        })
+        }
     }
 
-    /// Declares the local `name` in the innermost scope of the newest frame, holding `value`. A local the scope already holds under the name is given the value in place.
-    pub(crate) fn declare(&mut self, name: StringId, value: Value) {
+    /// Declares the declaration `number` of the local `name` in the innermost scope of the newest frame, holding `value`, where 0 is the declaration written with no number. A declaration the scope already holds is given the value in place.
+    pub(crate) fn declare(&mut self, name: StringId, number: u32, value: Value) {
         let from = self.scopes.last().copied().unwrap_or(0);
         let scope = self.locals.get_mut(from..).unwrap_or_default();
-        match scope.iter_mut().rev().find(|local| local.name == name) {
+        let held = |local: &&mut LocalSlot| local.name == name && local.number == number;
+        match scope.iter_mut().rev().find(held) {
             Some(local) => local.value = value,
-            None => self.locals.push(LocalSlot { name, value }),
+            None => self.locals.push(LocalSlot {
+                name,
+                number,
+                value,
+            }),
         }
     }
 
@@ -218,6 +231,26 @@ impl Frames {
     }
 }
 
+/// The place in `scope` of the declaration of `name` that `mark` means there, or `None` where the scope holds none the mark lists.
+fn meant(scope: &[LocalSlot], name: StringId, mark: &Mark) -> Option<usize> {
+    let numbered = |number: u32| {
+        let held = |local: &LocalSlot| local.name == name && local.number == number;
+        scope.iter().rposition(held)
+    };
+    match mark {
+        Mark::Unmarked => numbered(0),
+        Mark::Global => None,
+        Mark::Deepest(deepest) => {
+            let own =
+                |(_, local): &(usize, &LocalSlot)| local.name == name && local.number <= *deepest;
+            let newest = scope.iter().enumerate().filter(own);
+            let newest = newest.max_by_key(|(_, local)| local.number);
+            newest.map(|(place, _)| place)
+        }
+        Mark::Listed(numbers) => numbers.iter().find_map(|number| numbered(*number)),
+    }
+}
+
 impl Trace for Frames {
     fn trace(&self, marker: &mut Marker<'_>) {
         for local in &self.locals {
@@ -229,16 +262,28 @@ impl Trace for Frames {
 
 #[cfg(test)]
 mod tests {
+    use alloc::boxed::Box;
+
     use super::{BlockEntry, FrameKind, Frames};
     use crate::heap::{Heap, StringId};
     use crate::value::Value;
+    use crate::vm::place::Mark;
 
     fn names(heap: &mut Heap) -> [StringId; 2] {
         [heap.intern(b"x"), heap.intern(b"y")]
     }
 
     fn held(frames: &Frames, name: StringId) -> Option<Value> {
-        frames.local(name).map(|local| local.value)
+        let place = frames.find(name, &Mark::Unmarked)?;
+        frames.at(place).map(|local| local.value)
+    }
+
+    fn set(frames: &mut Frames, name: StringId, value: Value) -> bool {
+        let place = frames.find(name, &Mark::Unmarked);
+        place.is_some_and(|place| {
+            frames.set_at(place, value);
+            true
+        })
     }
 
     #[test]
@@ -247,10 +292,10 @@ mod tests {
         let [x, y] = names(&mut heap);
         let mut frames = Frames::default();
 
-        frames.declare(x, Value::Number(1.0));
+        frames.declare(x, 0, Value::Number(1.0));
         assert!(frames.begin_scope());
-        frames.declare(x, Value::Number(2.0));
-        frames.declare(y, Value::Bool(true));
+        frames.declare(x, 0, Value::Number(2.0));
+        frames.declare(y, 0, Value::Bool(true));
         assert_eq!(held(&frames, x), Some(Value::Number(2.0)));
 
         frames.end_scope();
@@ -259,17 +304,61 @@ mod tests {
     }
 
     #[test]
+    fn a_marked_name_reads_the_first_declaration_its_mark_lists_that_the_innermost_scope_holds() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+        let number = |value: f64| Value::Number(value);
+        let read = |frames: &Frames, mark: &Mark| {
+            let place = frames.find(x, mark);
+            place
+                .and_then(|place| frames.at(place))
+                .map(|local| local.value)
+        };
+        let listed = |numbers: &[u32]| Mark::Listed(Box::from(numbers));
+        frames.declare(x, 0, number(10.0));
+        frames.declare(x, 2, number(12.0));
+        frames.declare(y, 1, number(99.0));
+
+        assert_eq!(read(&frames, &Mark::Unmarked), Some(number(10.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(1)), Some(number(10.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(7)), Some(number(12.0)));
+        assert_eq!(read(&frames, &listed(&[1])), None);
+        assert_eq!(read(&frames, &listed(&[1, 0])), Some(number(10.0)));
+        assert_eq!(read(&frames, &listed(&[2, 0])), Some(number(12.0)));
+        assert_eq!(read(&frames, &Mark::Global), None);
+
+        assert!(frames.begin_scope());
+        frames.declare(x, 1, number(21.0));
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(21.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(1)), Some(number(21.0)));
+        assert_eq!(read(&frames, &Mark::Unmarked), Some(number(10.0)));
+        assert_eq!(read(&frames, &listed(&[2, 0])), Some(number(12.0)));
+
+        let place = frames.find(x, &Mark::Deepest(2)).unwrap();
+        frames.set_at(place, number(22.0));
+        frames.declare(x, 1, number(23.0));
+        assert_eq!(read(&frames, &listed(&[1])), Some(number(23.0)));
+        frames.end_scope();
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
+
+        frames.push(FrameKind::Function, None, 0);
+        assert_eq!(read(&frames, &Mark::Deepest(2)), None);
+    }
+
+    #[test]
     fn a_local_declared_again_in_its_scope_is_one_local() {
         let mut heap = Heap::new();
         let [x, _] = names(&mut heap);
         let mut frames = Frames::default();
 
-        frames.declare(x, Value::Number(1.0));
-        frames.declare(x, Value::Number(2.0));
+        frames.declare(x, 0, Value::Number(1.0));
+        frames.declare(x, 0, Value::Number(2.0));
         frames.end_scope();
 
         assert_eq!(held(&frames, x), Some(Value::Number(2.0)));
-        assert!(frames.set_local(x, Value::Nil));
+        assert!(set(&mut frames, x, Value::Nil));
         assert_eq!(held(&frames, x), Some(Value::Nil));
     }
 
@@ -278,12 +367,12 @@ mod tests {
         let mut heap = Heap::new();
         let [x, y] = names(&mut heap);
         let mut frames = Frames::default();
-        frames.declare(x, Value::Number(1.0));
+        frames.declare(x, 0, Value::Number(1.0));
 
         frames.push(FrameKind::Function, None, 3);
-        frames.declare(y, Value::Number(2.0));
+        frames.declare(y, 0, Value::Number(2.0));
         assert_eq!(held(&frames, x), None);
-        assert!(!frames.set_local(x, Value::Nil));
+        assert!(!set(&mut frames, x, Value::Nil));
         assert_eq!(frames.depth(), 2);
 
         let returned = frames.pop().unwrap();
@@ -337,7 +426,7 @@ mod tests {
         let [x, _] = names(&mut heap);
         let mut frames = Frames::default();
         let [x, y] = [x, heap.intern(b"y")];
-        frames.declare(x, Value::Bool(true));
+        frames.declare(x, 0, Value::Bool(true));
 
         frames.end_scope();
         frames.end_scopes();
@@ -345,7 +434,7 @@ mod tests {
 
         frames.begin_scope();
         frames.begin_scope();
-        frames.declare(y, Value::Bool(false));
+        frames.declare(y, 0, Value::Bool(false));
         frames.end_scopes();
 
         assert_eq!(held(&frames, x), Some(Value::Bool(true)));
