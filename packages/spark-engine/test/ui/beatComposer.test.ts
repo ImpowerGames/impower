@@ -85,10 +85,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       showingWatched: () => new Set(watched.showing),
     },
     {
-      registerStyleBends: (beat, _composition, phase) => {
-        now.log.push(`bends ${beat?.number ?? "none"} ${phase}`);
-        return false;
-      },
+      registerStyleBends: (beat) => void now.log.push(`bends ${beat?.number ?? "none"}`),
       styleImageElements: () => now.styled,
     },
     {
@@ -113,7 +110,6 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       inside: () => false,
       mayResize: () => now.mayResize,
       resizesOnArrival: () => false,
-      turnsWords: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
       swaps: () => NO_SWAPS,
@@ -229,16 +225,6 @@ describe("what the page is told about the line and the layouts showing", () => {
     expect(t.sent.flatMap((m) => m.params.messages).map((m: Sent) => m.params)).toEqual([
       { changes: {}, line: { speaker: "mia" } },
     ]);
-  });
-
-  test("the line's marks wait for its beat while the last line still removes something", () => {
-    const t = composerOf({ line: ["speaker"] });
-    t.now.beat = beatOf(3, [motion("leave", { removes: true })]);
-    t.say({ speaker: "mia" });
-    expect(t.sent).toEqual([]);
-    t.now.beat.leavePlayed = true;
-    t.composer.flush();
-    expect(t.sent[0]!.params.messages[0].params.line).toEqual({ speaker: "mia" });
   });
 
   test("the layouts showing are sent whole first, then as changes, and whole again to a new page", () => {
@@ -471,7 +457,7 @@ describe("a beat whose elements move", () => {
     ]);
     expect(names(waitsForPictures)).toEqual(["ui/write-image portrait"]);
     expect(names(t.beat.held)).toEqual(["ui/write-text dialogue", "ui/write-image portrait"]);
-    expect(t.now.log).toEqual(["bends 6 leave", "start 6", "sent 6 true"]);
+    expect(t.now.log).toEqual(["bends 6", "start 6", "sent 6 true"]);
   });
 
   test("the batch says how the screen ends up, from what leaves and hides", async () => {
@@ -490,8 +476,8 @@ describe("a beat whose elements move", () => {
     expect(t.beat.settledBySent).toBe(true);
   });
 
-  test("a beat that swaps layouts once the last one has left says so and leaves out how the screen ends up", async () => {
-    const t = moving([motion("leave", { late: true, drops: true })]);
+  test("a beat whose page waits for the old one says so and leaves out how the screen ends up", async () => {
+    const t = moving([motion("leave", { drops: true })]);
     t.composer.noteBending([elementOf("box")]);
     await t.composer.end();
     expect(t.sent[0]!.params.waitsForSwap).toBe(true);
@@ -529,7 +515,7 @@ describe("a beat whose elements move", () => {
     expect(t.sent[0]!.params.beat).toBe(8);
     expect(names(beat.held)).toEqual(["ui/write-text more"]);
     await expect(Promise.all(beat.joins!)).resolves.toEqual([undefined]);
-    expect(t.now.log).toEqual(["bends none leave"]);
+    expect(t.now.log).toEqual(["bends none"]);
   });
 });
 

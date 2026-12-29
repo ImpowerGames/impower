@@ -9,7 +9,14 @@ const TOGETHER_MS = 50;
 
 const ORIGIN_LEFT = 400;
 
-const SOURCE = ({ from = "", before = "", lines = `SAM: ${SHORT}` }) => `define config.ui {
+const SOURCE = ({
+  from = "",
+  before = "",
+  templates = `template.dialogue.bubble ${from} { text }`,
+  draft = "draft",
+  first = `SAM: ${BEFORE}`,
+  lines = `SAM: ${SHORT}`,
+}: { from?: string; before?: string; templates?: string; draft?: string; first?: string; lines?: string }) => `define config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -20,9 +27,9 @@ define image.mia {
 layout phone {
   portrait { image }
   stream.thread {
-    template.dialogue.bubble ${from} { text }
+    ${templates}
   }
-  draft
+  ${draft}
 }
 
 define style.portrait {
@@ -62,7 +69,7 @@ define style.bubble {
 }
 
 scene start
-  ${before}SAM: ${BEFORE}
+  ${before}${first}
   ${lines}
 end
 `;
@@ -109,6 +116,21 @@ describe("in Chromium, a stream entry's first frame when the sound comes out lat
     const { followed, marked } = await play(SOURCE({ from: "#from=draft", before: "[[show portrait mia]] ", lines: `[[hide portrait]] SAM: ${SHORT}` }), 250);
     const { told, appears, typed, busy, at, travelled } = read(followed, 250);
     expect(at(typed) - at(appears), told).toBeLessThan(busy + TOGETHER_MS);
+    expect(travelled, told).toBeGreaterThan(100);
+    expect(marked).toBe(0);
+  }, 120_000);
+
+  test("an entry with `#from` that comes in with the reply before it waits until the line is due", async () => {
+    const source = SOURCE({
+      templates: `template.dialogue.bubble.reply #variant=out #add=after { text }
+    template.dialogue.bubble #variant=in #from=draft { text }`,
+      draft: "draft.dialogue #variant=out #clear { text }",
+      first: `SAM [out]: ${BEFORE}`,
+      lines: `SAM [in]: ${SHORT}`,
+    });
+    const { followed, marked } = await play(source, 250);
+    const { told, appears, at, travelled } = read(followed, 250);
+    expect(at(appears), told).toBeGreaterThan(250);
     expect(travelled, told).toBeGreaterThan(100);
     expect(marked).toBe(0);
   }, 120_000);

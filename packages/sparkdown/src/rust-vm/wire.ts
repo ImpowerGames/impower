@@ -24,6 +24,10 @@ const STOP_ENDED = 3;
 
 const PART_TEXT = 0;
 
+const VALUE_NIL = 0;
+const VALUE_FALSE = 1;
+const VALUE_TRUE = 2;
+const VALUE_NUMBER = 3;
 const VALUE_STRING = 4;
 const VALUE_LIST = 5;
 const VALUE_MAP = 6;
@@ -66,6 +70,10 @@ class WireReader {
 
   u64(): number {
     return Number(this._view.getBigUint64(this.take(8), true));
+  }
+
+  f64(): number {
+    return this._view.getFloat64(this.take(8), true);
   }
 
   address(): ProgramAddress {
@@ -127,6 +135,15 @@ class WireReader {
 
 const readValue = (wire: WireReader): Value => {
   const kind = wire.u8();
+  if (kind === VALUE_NIL) {
+    return null;
+  }
+  if (kind === VALUE_FALSE || kind === VALUE_TRUE) {
+    return kind === VALUE_TRUE;
+  }
+  if (kind === VALUE_NUMBER) {
+    return wire.f64();
+  }
   if (kind === VALUE_STRING) {
     return wire.text();
   }
