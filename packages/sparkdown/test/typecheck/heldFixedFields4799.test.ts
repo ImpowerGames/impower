@@ -57,7 +57,7 @@ describe("the settings of a morph in a block over a property that holds one (I-4
     ['rest { screen { stat = "off" } }', [unknown("stat", "state")]],
     ['keyframes { (from) { offst = 0; screen { stat = "off" } } }', [unknown("offst", "offset"), unknown("stat", "state")]],
     ['keyframes { { offst = 0, screen { stat = "off" } } }', [unknown("offst", "offset"), unknown("stat", "state")]],
-    ['keyframes { (frm) { screen { state = "off" } } }', [unknown("frm", "from", "morph", "(frm)")]],
+    ['keyframes { (frm) { screen { state = "off" } } }', [unknown("frm", "(from)", "morph", "(frm)")]],
     ["replay { chnce = 1 }", [unknown("chnce", "chance")]],
     ["replay { { chnce = 1 } }", [unknown("chnce", "chance")]],
     ["duration = 1", [unknown("duration", "timing { duration }")]],
@@ -169,7 +169,7 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
     const frm = (kind: string, meant?: string) => unknown("frm", meant, kind, "(frm)");
     const held = HELD + block("define animation.fade", "timing { duration = 1 }") + block("define door", "enter = animation.fade");
     const keyframes = "keyframes { (from) { opacity = 0 }; (frm) { opacity = 1 }; (to) { opacity = 1 } }";
-    await inBothModes(held + ann(`effect { ${keyframes} }`) + block("define door.front", `enter { ${keyframes} }`) + END, [frm("texteffect", "from"), frm("animation")]);
+    await inBothModes(held + ann(`effect { ${keyframes} }`) + block("define door.front", `enter { ${keyframes} }`) + END, [frm("texteffect", "(from)"), frm("animation")]);
     const setting = "keyframes { (from) { opacity = 0 }; opacity = 1 }";
     await inBothModes(held + ann(`effect { ${setting} }`) + block("define door.front", `enter { ${setting} }`) + END, [
       unknown("opacity", undefined, "texteffect"),

@@ -178,9 +178,11 @@ function unknownProperty(
   const modifiers = modifiersFrom === undefined ? "" : text(modifiersFrom, keySpan.from);
   const suggestion = suggestedIn(read, levels, key);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
-  const close = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const isPosition = written.startsWith("(");
+  const near = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
+  const close = isPosition ? near.map((name) => `(${name})`) : near;
   const placed = suggestion?.blocks ? [nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key))] : close;
-  const [match, ...others] = close.map(keyInBrackets ? quoteLuauString : luauKeyText);
+  const [match, ...others] = isPosition ? close : close.map(keyInBrackets ? quoteLuauString : luauKeyText);
   const data: UnknownPropertyData = {
     ...(match === undefined ? {} : closeMatchDataOf(key, match, others)),
     unknownProperty: {
