@@ -5,7 +5,7 @@ import { withoutDivertStop } from "./grammarSource";
 type Patterns = { include: string }[];
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
   string,
-  { patterns?: Patterns; begin?: string; beginCaptures?: unknown; end?: string }
+  { patterns?: Patterns; begin?: string; beginCaptures?: unknown; end?: string; endCaptures?: unknown }
 >;
 
 describe("the two reassignment rules", () => {
@@ -37,9 +37,14 @@ describe("the two reassignment rules", () => {
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauAssignmentOperation");
   });
 
-  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&`", () => {
+  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&` and its own reading of a comment's closing brackets", () => {
     const statementMarkStop = "|(?=[^\\S\\n\\r]*[&])";
-    const narrativeEnd = withoutDivertStop(narrative.end!);
+    const commentClose = narrative.end!.slice(0, narrative.end!.indexOf(`|${luau.end!.slice(0, 80)}`));
+    expect(commentClose.startsWith(String.raw`((?:\]=*\](?!`)).toBe(true);
+    expect(luau.end!).not.toContain(commentClose);
+    expect(narrative.endCaptures).toEqual({ 1: { patterns: [{ include: "#LuauSparkdownCommentClose" }] } });
+    expect(luau.endCaptures).toBeUndefined();
+    const narrativeEnd = withoutDivertStop(narrative.end!.slice(commentClose.length + 1));
     expect(narrativeEnd.endsWith(statementMarkStop)).toBe(true);
     expect(luau.end!).not.toContain(statementMarkStop);
     expect(luau.end!.startsWith(`${narrativeEnd.slice(0, -statementMarkStop.length)}|(?<=^`)).toBe(true);

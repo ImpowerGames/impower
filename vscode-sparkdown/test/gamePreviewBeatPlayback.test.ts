@@ -93,6 +93,7 @@ const AUTO_PLAY = "sparkdown.game.previewAutoPlayBeats";
 const PLAY_AUDIO = "sparkdown.game.previewPlayAudio";
 const PLAY_INSPECTOR_AUDIO = "sparkdown.game.previewPlayInspectorAudio";
 const FOLLOWS_CURSOR = "sparkdown.game.previewSynchronizedWithCursor";
+const FOLLOWS_PLAYED = "sparkdown.game.previewFollowsPlayed";
 const STARTING_MODE = "sparkdown.game.previewStartingMode";
 const REDUCE_MOTION = "workbench.reduceMotion";
 
@@ -217,16 +218,23 @@ describe("the Game Preview's beat playback settings", () => {
     }
   });
 
-  it("declares both settings off by default beside the cursor setting", () => {
+  it("declares its settings beside the cursor setting, following played choices on and the others off", () => {
     const preview = manifest.contributes.configuration.find(
       (c: { title: string }) => c.title === "Sparkdown Preview",
     );
     const keys = Object.keys(preview.properties);
-    expect(keys.slice(keys.indexOf(FOLLOWS_CURSOR), keys.indexOf(FOLLOWS_CURSOR) + 3)).toEqual([
+    expect(keys.slice(keys.indexOf(FOLLOWS_CURSOR), keys.indexOf(FOLLOWS_CURSOR) + 4)).toEqual([
       FOLLOWS_CURSOR,
+      FOLLOWS_PLAYED,
       AUTO_PLAY,
       PLAY_AUDIO,
     ]);
+    expect(preview.properties[FOLLOWS_PLAYED]).toEqual({
+      type: "boolean",
+      default: true,
+      description:
+        "The stopped preview takes the options you last chose while playing.",
+    });
     expect(preview.properties[AUTO_PLAY]).toEqual({
       type: "boolean",
       default: false,
@@ -250,6 +258,7 @@ describe("the Game Preview's beat playback settings", () => {
 
   it.each([
     ["followsCursor", FOLLOWS_CURSOR, false, true],
+    ["followsPlayed", FOLLOWS_PLAYED, false, true],
     ["autoPlayBeats", AUTO_PLAY, true, false],
     ["playAudio", PLAY_AUDIO, true, false],
     ["playInspectorAudio", PLAY_INSPECTOR_AUDIO, false, true],
@@ -298,6 +307,7 @@ describe("the Game Preview's beat playback settings", () => {
     await preview.connect();
     const values = {
       followsCursor: true,
+      followsPlayed: true,
       autoPlayBeats: false,
       playAudio: false,
       playInspectorAudio: true,
@@ -311,6 +321,10 @@ describe("the Game Preview's beat playback settings", () => {
     expect(latest()).toEqual(Object.assign(values, { playAudio: true }));
     change(PLAY_INSPECTOR_AUDIO, false);
     expect(latest()).toEqual(Object.assign(values, { playInspectorAudio: false }));
+    change(FOLLOWS_PLAYED, false);
+    expect(latest()).toEqual(Object.assign(values, { followsPlayed: false }));
+    change(FOLLOWS_PLAYED, true);
+    expect(latest()).toEqual(Object.assign(values, { followsPlayed: true }));
     change(STARTING_MODE, "interactiveFiction");
     expect(latest()).toEqual(
       Object.assign(values, { startingMode: "interactiveFiction" }),

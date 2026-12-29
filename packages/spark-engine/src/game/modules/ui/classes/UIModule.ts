@@ -581,6 +581,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   settleBeatPictures(): void {
     this.motions.settleBeatPictures();
+    this.image.settleSent();
   }
 
   get turning(): boolean {

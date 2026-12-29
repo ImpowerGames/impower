@@ -1,5 +1,6 @@
 import type { RoutePin } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import type { RoutePinsByScript } from "@impower/spark-editor-protocol/src/utils/changedRoutePins";
+import { isOptionLine } from "@impower/spark-editor-protocol/src/utils/isOptionLine";
 
 export interface ScriptRoutePin {
   line: number;
@@ -15,6 +16,7 @@ export interface RoutePinMark {
   lineStart: number;
   lineEnd: number;
   offer: number;
+  holdsOption: boolean;
 }
 
 export interface TextReplacement {
@@ -26,6 +28,7 @@ export interface TextReplacement {
 export interface DocumentLines {
   lineCount: number;
   lineSpan(line: number): { lineStart: number; lineEnd: number };
+  lineText(line: number): string;
   lineAt(offset: number): number;
 }
 
@@ -40,7 +43,11 @@ export const routePinMarks = (
         pin.line >= 0 &&
         pin.line < document.lineCount,
     )
-    .map((pin) => ({ ...document.lineSpan(pin.line), offer: pin.offer }));
+    .map((pin) => ({
+      ...document.lineSpan(pin.line),
+      offer: pin.offer,
+      holdsOption: isOptionLine(document.lineText(pin.line)),
+    }));
 
 const mapOffset = (
   offset: number,
@@ -65,6 +72,15 @@ const mapOffset = (
   return offset + insertedLength - replacement.rangeLength;
 };
 
+const mapLineStart = (
+  lineStart: number,
+  replacements: readonly TextReplacement[],
+) =>
+  replacements.reduce(
+    (offset, replacement) => mapOffset(offset, "after", replacement),
+    lineStart,
+  );
+
 export interface LineSpan {
   lineStart: number;
   lineEnd: number;
@@ -75,10 +91,7 @@ export const mapLineSpan = (
   replacements: readonly TextReplacement[],
   editedDocument: DocumentLines,
 ): LineSpan | undefined => {
-  const lineStart = replacements.reduce(
-    (offset, replacement) => mapOffset(offset, "after", replacement),
-    mark.lineStart,
-  );
+  const lineStart = mapLineStart(mark.lineStart, replacements);
   const lineEnd = replacements.reduce(
     (offset, replacement) => mapOffset(offset, "before", replacement),
     mark.lineEnd,
@@ -106,10 +119,38 @@ export const mapRoutePinMarks = (
         (m) => m.lineStart === span.lineStart && m.offer === mark.offer,
       )
     ) {
-      mapped.push({ ...span, offer: mark.offer });
+      mapped.push({
+        ...span,
+        offer: mark.offer,
+        holdsOption: isOptionLine(
+          editedDocument.lineText(editedDocument.lineAt(span.lineStart)),
+        ),
+      });
     }
   }
   return mapped;
+};
+
+export const mapPlayedChoiceMarks = (
+  marks: readonly RoutePinMark[],
+  replacements: readonly TextReplacement[],
+  editedDocument: DocumentLines,
+): RoutePinMark[] => {
+  const stillHoldsOption = (mark: RoutePinMark) => {
+    const start = mapLineStart(mark.lineStart, replacements);
+    const line = editedDocument.lineAt(start);
+    const text = editedDocument.lineText(line);
+    const joinedText = text.slice(
+      0,
+      start - editedDocument.lineSpan(line).lineStart,
+    );
+    return isOptionLine(text) && joinedText.trim() === "";
+  };
+  return mapRoutePinMarks(
+    marks.filter((mark) => !mark.holdsOption || stillHoldsOption(mark)),
+    replacements,
+    editedDocument,
+  );
 };
 
 export const routePinsOfMarks = (

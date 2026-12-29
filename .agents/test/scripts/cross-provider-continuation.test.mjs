@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "./fixtures/own-temp.mjs";
 import "./fixtures/ready-pull.mjs";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

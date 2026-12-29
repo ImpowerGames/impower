@@ -488,6 +488,7 @@ sparkdown [0..214]
  │   │   │   │       │       └─ LuauSparkdownExplicitTypeAnnotationOperation_end 200
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 200
  │   │   │   └─ LuauSparkdownVariableDefinition_end 200
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 200
  │   │   ├─ Newline [200..201]: "\n"
  │   │   ├─ ImplicitAction [201..209]
  │   │   │   ├─ ImplicitAction_begin [201..203]
