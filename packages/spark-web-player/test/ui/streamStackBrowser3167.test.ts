@@ -157,12 +157,14 @@ describe("in Chromium, a gathered run in a stream with `#stack=bottom` (I-3167)"
     }
   });
 
-  test("starts a new entry at its own place from @initial, with no layout motion from the kept room", () => {
+  test("starts a new entry at its own place from @initial, with no layout motion from the kept room, while the others move", () => {
     for (const [index, run] of runs.entries()) {
       const text = LINES[index + 1]!;
       const final = entry(run.settled, text);
       for (const frame of run.moves.flat()) {
-        expect(entry(frame, text).visibility, `"${text}" is hidden while the others move`).toBe("hidden");
+        expect(entry(frame, text).visibility, `"${text}" arrives while the others move`).toBe("visible");
+        expect(entry(frame, text).top, `"${text}" is never above its place`).toBeGreaterThan(final.top - 0.6);
+        expect(entry(frame, text).top, `"${text}" is never further than its @initial`).toBeLessThan(final.top + 12.6);
       }
       const [start, middle, end] = run.arrival;
       expect(entry(start!, text).transitions.sort()).toEqual(["opacity", "translate"]);
@@ -633,19 +635,16 @@ describe("in Chromium, a line whose template's content is replaced while it arri
         }
         const before = await call<Sample>(page, "sample");
         expect(before.shown).toBe("doors locked");
-        const presence = stack === "bottom" ? "initial" : "show";
-        expect((await marksOf(page))[1]![2]).toBe(presence);
+        expect((await marksOf(page))[1]![2]).toBe("show");
         const swapped = await call<Sample>(page, "evaluate", "toggle");
         expect(branchOf(swapped)[1]).toBe("second");
         const arriving = swapped.entries[1]!;
         expect(arriving.visibility).toBe(before.entries[1]!.visibility);
         expect(arriving.transitions.sort()).toEqual([...before.entries[1]!.transitions].sort());
-        expect((await marksOf(page))[1]![2]).toBe(presence);
-        if (stack === "top") {
-          expect(arriving.visibility).toBe("visible");
-          expect(arriving.opacity).toBeLessThan(1);
-          expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
-        }
+        expect((await marksOf(page))[1]![2]).toBe("show");
+        expect(arriving.visibility).toBe("visible");
+        expect(arriving.opacity).toBeLessThan(1);
+        expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
         await call<Sample>(page, "finish");
         const settled = await call<Sample>(page, "finish");
         expect(settled.entries[1]!.opacity).toBe(1);

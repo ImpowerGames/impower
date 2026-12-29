@@ -15,6 +15,7 @@ const LEFT_ON_PURPOSE = [
   "scripts/migrate-content-kinds",
   "packages/sparkdown-language-server/test/migration/migrateClearProp.test.ts",
   "packages/sparkdown/test/compiler/morphDiscardedEntries3894.test.ts",
+  "packages/sparkdown/test/compiler/kindNamedElements3605.test.ts",
   "packages/sparkdown/test/compiler/componentUses3603.test.ts",
 ];
 

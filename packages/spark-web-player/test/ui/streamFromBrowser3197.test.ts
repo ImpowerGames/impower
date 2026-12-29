@@ -159,13 +159,13 @@ describe("in Chromium, an `#add=after` entry with `#from` and `layout` in its tr
     expect(await call<boolean | null>(page, "originHeld", ".draft")).toBe(false);
   });
 
-  test("travels after the leaving entries are gone and before the next line arrives", () => {
+  test("travels while the old entries leave and before the next line arrives", () => {
     const travel = travelOf(send.moves, REPLY);
     expect(travel, "no layout move was recorded for the reply").toBeDefined();
+    const [start] = travel!;
+    const shown = start!.frame.entries.filter((entry) => entry.visibility === "visible" && entry.opacity > 0).map((entry) => entry.text);
+    expect(shown).toEqual(expect.arrayContaining(["slight problem", "doors locked"]));
     for (const { frame } of travel!) {
-      const shown = frame.entries.filter((entry) => entry.visibility === "visible").map((entry) => entry.text);
-      expect(shown).not.toContain("slight problem");
-      expect(shown).not.toContain("doors locked");
       const maybe = frame.entries.find((entry) => entry.text === "maybe");
       expect(!maybe || maybe.visibility !== "visible" || maybe.opacity === 0).toBe(true);
     }

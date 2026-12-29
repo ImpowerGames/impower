@@ -67,24 +67,19 @@ const holdClearTimers = (page: Page, injectRead: boolean) =>
       const origRaf = window.requestAnimationFrame.bind(window);
       const origMark = performance.mark.bind(performance);
       const origPlay = Animation.prototype.play;
-      const origStyle = window.getComputedStyle.bind(window);
       let justFired = false;
       let holding = 0;
-      let slideEnded = false;
       Animation.prototype.play = function (this: Animation) {
         origPlay.call(this);
         this.finished.then(
           () => {
-            slideEnded = holding > 0;
+            if (holding > 0) {
+              counts.lateReads += 1;
+              void target.scrollHeight;
+            }
           },
           () => undefined,
         );
-      };
-      window.getComputedStyle = (el: Element, pseudo?: string | null) => {
-        if (slideEnded) {
-          counts.lateReads += 1;
-        }
-        return origStyle(el, pseudo);
       };
       performance.mark = ((name: string, options?: PerformanceMarkOptions) => {
         const mark = origMark(name, options);
@@ -103,11 +98,10 @@ const holdClearTimers = (page: Page, injectRead: boolean) =>
         if (!justFired || delay !== 0) {
           return origSetTimeout(fn, delay, ...args);
         }
-        justFired = false;
         counts.held += 1;
         holding += 1;
         return origRaf(() => {
-          slideEnded = false;
+          justFired = false;
           origRaf(() => {
             holding -= 1;
             origSetTimeout(fn, 0, ...args);
@@ -287,7 +281,7 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.held, "fires whose clear timer waited past the late frame").toBeGreaterThanOrEqual(6);
-    expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
+    expect(late.lateReads, "layout reads at a slide's end, before the held clear timer runs").toBeGreaterThanOrEqual(6);
     expect(result.moved, "beats whose thread slid").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({});
   }, 120_000);
@@ -300,7 +294,7 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.injected, "layout reads injected into a firing task").toBeGreaterThanOrEqual(6);
-    expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
+    expect(late.lateReads, "layout reads at a slide's end, before the held clear timer runs").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({ scrollHeight: late.injected });
   }, 120_000);
 });

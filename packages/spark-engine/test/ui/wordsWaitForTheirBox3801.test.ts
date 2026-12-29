@@ -406,7 +406,7 @@ describe("a click while a line's words wait (I-3801)", () => {
   });
 });
 
-describe("a text in a stream entry that arrives after the others have moved (I-3801)", () => {
+describe("a text in a stream entry that arrives once the entry before it has joined (I-3801)", () => {
   const THREAD = (typewriter: string, resizes = false) => `define config.ui {
   layouts_initial = { }
 }
@@ -427,12 +427,13 @@ define style.thread {
 layout phone {
   stream.thread #advance=auto #pause=0.5s {
     template.bubble.said #kind=dialogue { text }
+    template.bubble.sent.said #kind=dialogue #variant=sent #add=after { text }
   }
 }
 
 scene start
   [[open phone]]
-  SAM: One.
+  SAM [sent]: One.
   SAM: Two.
   SAM: Three.
 end
@@ -480,6 +481,7 @@ end
     expect(texts()).toEqual([]);
     expect(shown(story)).toBe("Two.");
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     h.releaseWords();
     await flushMicrotasks(20);
@@ -499,6 +501,7 @@ end
     await step(story, 700);
     expect(asked(h)).toEqual([]);
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     expect(h.heldPresence().length).toBeGreaterThan(0);
     expect(asked(h).map((text) => text.waits)).toEqual([waits]);
@@ -543,6 +546,7 @@ layout phone {
     expect(notes()).toEqual([]);
     expect(imageTimes(h)).toEqual([]);
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     h.releaseWords({ resize: 300 });
     await flushMicrotasks(20);
@@ -598,6 +602,7 @@ layout phone {
     await step(story, 500);
     pauseFor(story, paused);
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     expect(asked(h).map((text) => text.waits)).toEqual([waits]);
     const words = clock.now + BEAT_LEAD_MS + 300;
@@ -640,6 +645,7 @@ layout phone {`);
     expect(closingOf(noteWrites(h).at(-1))).toBeGreaterThan(clock.now + 60_000);
     await step(story, 500);
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     const words = clock.now + BEAT_LEAD_MS + 300;
     h.releaseWords({ resize: 300 });
@@ -650,7 +656,7 @@ layout phone {`);
     expect(closingOf(note)).toBeLessThan(words + 1_000);
   });
 
-  test("leaves a text outside the stream at its own start, where the entry comes with no look of its own once the line clears the last ones", async () => {
+  test("leaves a text outside the stream at its own start, where the entry comes with no look of its own once the last ones, which the line clears, are gone", async () => {
     const source = `define config.ui {
   layouts_initial = { }
 }
@@ -675,7 +681,7 @@ define style.bubble {
 
 layout phone {
   panel { note { text } }
-  stream {
+  stream #swap=wait {
     template.bubble.said #kind=dialogue { text }
   }
 }
@@ -741,6 +747,7 @@ layout phone {`);
     answer(h, { line, motion: opening, own: Object.fromEntries(card.map((id) => [id, opening])) });
     await step(story, 500);
     h.releaseLayout();
+    h.releasePresence();
     await flushMicrotasks(20);
     expect(h.heldWords()).toHaveLength(2);
     const words = clock.now + BEAT_LEAD_MS + 300;
@@ -774,7 +781,7 @@ layout phone {`);
 describe("a chat line that comes on screen after the words' start has moved (I-3801)", () => {
   const LOG = `layout log {
   stream.history {
-    template.said.said #kind=dialogue { text }
+    template.said #kind=dialogue { text }
   }
 }
 
@@ -807,7 +814,7 @@ describe("a line that is left before its words have started (I-3801)", () => {
   const KEPT = `layout kept {
   note { text }
   stream.history {
-    template.said.said #kind=dialogue { text }
+    template.said #kind=dialogue { text }
   }
 }
 
@@ -872,7 +879,7 @@ layout main {
 
 layout log {
   stream.history {
-    template.said.said #kind=dialogue { text }
+    template.said #kind=dialogue { text }
   }
 }
 

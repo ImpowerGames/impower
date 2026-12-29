@@ -39,6 +39,9 @@ const KINDS: ((n: number) => string)[] = [
   (n) => `SAM: W${n}w then (write note N${n}n) a note.`,
   (n) => `MIA: [[show portrait MIA over 0.4s wait]] W${n}w after a picture.`,
   (n) => `MIA [log]: W${n}w in the log too.`,
+  (n) => `SAM [sent]: W${n}w sent to the log.`,
+  (n) => `SAM [sent]: W${n}w sent as well.`,
+  (n) => `MIA [sent]: W${n}w sent by someone else.`,
   (n) => `(write note N${n}n) SAM: W${n}w between notes. (write note N${n}m)`,
   (n) => `(write note N${n}n) MIA [log]: W${n}w in the log. (write note N${n}m)`,
   (n) => `(write aside N${n}n) MIA [log]: W${n}w in the log. (write aside N${n}m)`,
@@ -111,6 +114,7 @@ layout main {
   aside { text }
   stream.log {
     template.said #kind=dialogue #variant=log { text }
+    template.said #kind=dialogue #variant=sent #add=after { text }
   }
   stream.plain {
     template.told #kind=dialogue #variant=plain { text }

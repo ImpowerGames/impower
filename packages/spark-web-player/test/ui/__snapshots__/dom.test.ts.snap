@@ -21227,6 +21227,7 @@ spark-web-player #game [data-layout-root=fill] {
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",
@@ -24481,6 +24482,7 @@ spark-web-player #game [data-layout-root=fill] {
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",
@@ -27735,6 +27737,7 @@ spark-web-player #game [data-layout-root=fill] {
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",
@@ -30989,6 +30992,7 @@ spark-web-player #game [data-layout-root=fill] {
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",
@@ -34250,6 +34254,7 @@ spark-web-player #game [data-layout-root=fill] {
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",

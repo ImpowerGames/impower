@@ -303,7 +303,7 @@ describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)",
 });
 
 describe("the order of a clear (I-2745)", () => {
-  const SOURCE = `${DEFS("#carry=1")}
+  const SOURCE = `${DEFS("#carry=1 #swap=wait")}
 define style.bubble {
   transition = "layout 0.38s"
   (@initial) { opacity = 0 }
@@ -360,7 +360,7 @@ end
     }
   }
 
-  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types as it arrives", async () => {
+  test("with `#swap=wait` the swap sent at the click removes the leaving entry, moves the carried one and brings in the next line's entry, which types as it arrives", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -385,7 +385,11 @@ end
       h,
       line("three", { layout: [{ control: "clear", name: "phone" }] }),
     );
-    expect(motions(h)).toEqual([{ element: one, presence: "hide" }]);
+    const three = rootIds(views(h)[1])[0];
+    expect(motions(h)).toEqual([
+      { element: one, presence: "hide", lifts: true, removed: true, stays: true },
+      { element: three, presence: "show" },
+    ]);
     expect(views(h).map((view) => rootIds(view)[0])[0]).toBe(two);
     expect(h.startedTexts()).toEqual([]);
     const swap = swapOps(h);
@@ -397,15 +401,10 @@ end
     expect(destroyed(h, one)).toHaveLength(1);
     expect(destroyed(h, two)).toEqual([]);
     expect(h.heldLayout().length).toBeGreaterThan(0);
-    expect(motions(h)).toHaveLength(1);
 
     h.releaseLayout([two]);
     await flushMicrotasks(40);
-    const three = rootIds(views(h)[1])[0];
-    expect(motions(h)).toEqual([
-      { element: one, presence: "hide" },
-      { element: three, presence: "show" },
-    ]);
+    expect(motions(h)).toHaveLength(2);
     h.releaseWords();
     await flushMicrotasks(40);
     expect(h.startedTexts().map(({ text }) => text)).toEqual(["three"]);

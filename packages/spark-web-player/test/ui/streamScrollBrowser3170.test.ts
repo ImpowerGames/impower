@@ -159,6 +159,15 @@ const expectAtEnd = (sample: ScrollSample, n: number) => {
   near(newest.bottom, sample.client, `${message(n)} at the bottom of the box`);
 };
 
+const expectLandsAtEnd = (samples: ScrollSample[], n: number) => {
+  const settled = samples.at(-1)!;
+  expectAtEnd(settled, n);
+  for (const landing of samples.slice(-2)) {
+    near(landing.top, settled.top, `the scroll goes to its end once, with ${message(n)}`);
+    expect(entry(landing, n).visibility).toBe("visible");
+  }
+};
+
 const SCROLLERS = [
   { name: "the stream itself", wrapped: false },
   { name: "the element around the stream", wrapped: true },
@@ -185,17 +194,13 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       const page = await open({ wrapped });
       try {
         for (const n of [2, 3, 4, 5, 6]) {
-          for (const sample of (await follow(page, n)).slice(-2)) {
-            expectAtEnd(sample, n);
-          }
+          expectLandsAtEnd(await follow(page, n), n);
         }
         await call(page, "click");
         for (const n of [7, 8, 9, 10]) {
           const samples = await follow(page, n);
           expect(entry(samples.at(-1)!, 1).visibility).toBe("visible");
-          for (const sample of samples.slice(-2)) {
-            expectAtEnd(sample, n);
-          }
+          expectLandsAtEnd(samples, n);
         }
       } finally {
         await page.context().close();
@@ -770,11 +775,12 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       await call(page, "click");
       const reserved = await call<ScrollSample>(page, "scrolled");
       expect(reserved.entries.some((e) => e.reserved), "the run has reserved its room").toBe(true);
-      expect(reserved.atEnd, "at the end on the frame the run reserves its room").toBe(true);
       for (const n of [7, 8, 9, 10]) {
-        for (const sample of await follow(page, n)) {
-          expect(sample.atEnd, `at the end in every frame while ${message(n)} lands`).toBe(true);
+        const samples = await follow(page, n);
+        for (const sample of samples) {
+          near(sample.top, reserved.top, `at the end of the run's room in every frame while ${message(n)} lands`);
         }
+        expectAtEnd(samples.at(-1)!, n);
       }
     } finally {
       await page.context().close();

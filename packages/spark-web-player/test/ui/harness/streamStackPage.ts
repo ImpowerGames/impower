@@ -693,6 +693,7 @@ async function readsAfterFire(text: string) {
   let firedAt: CSSNumberish | null = null;
   let fireToken = 0;
   let applying = false;
+  let prepared = false;
   const note = (name: string) => {
     if (firing && document.timeline.currentTime !== firedAt) {
       firing = false;
@@ -713,6 +714,7 @@ async function readsAfterFire(text: string) {
   marks.fired = function (this: unknown, ...args: unknown[]) {
     fired.apply(this, args);
     fires += 1;
+    prepared = false;
     if (!applying) {
       deferred += 1;
     }
@@ -732,6 +734,7 @@ async function readsAfterFire(text: string) {
     firing = false;
     firedFrame = null;
     applying = true;
+    prepared = true;
     try {
       return applyBatch.apply(this, args);
     } finally {
@@ -754,7 +757,7 @@ async function readsAfterFire(text: string) {
   };
   const watch = watchLayoutReads((_el, read) => note(read), [...CLIENT_GETTERS, "scrollTop"]);
   try {
-    const landed = () => entriesOf().some((el) => textOf(el) === text && watch.style(el).visibility === "visible");
+    const landed = () => !prepared && entriesOf().some((el) => textOf(el) === text && watch.style(el).visibility === "visible");
     for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
       await tick(20);
     }

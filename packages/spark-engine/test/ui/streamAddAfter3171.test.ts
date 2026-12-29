@@ -582,10 +582,10 @@ async function releaseAll(h: Harness) {
 }
 
 describe("the order of an `#add=after` entry's arrival with a renderer that reports motion (I-3171)", () => {
-  test("at a clear the swap sent at the click carries the carried entries' move and the entry's arrival, held in the player behind the leaving entries' motion, then the next line starts", async () => {
+  test("at a clear of a stream with `#swap=wait` the swap sent at the click carries the carried entries' move and the entry's arrival, held in the player behind the leaving entries' motion, then the next line starts", async () => {
     const h = await startHeld(
       script(
-        `${AUTO} #replace=run #carry=1`,
+        `${AUTO} #replace=run #carry=1 #swap=wait`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -635,9 +635,7 @@ MIA [receive]: three >
     expect(shown(h)).toBe("three");
     const arriving = rootIdsOf(h, "reply");
     expect(presenceOf(h, "hide", draftIds(h))).toHaveLength(1);
-    expect(presenceOf(h, "show", arriving)).toEqual([]);
     expect(swapShows(h)).toEqual([]);
-    await releaseAll(h);
     expect(presenceOf(h, "show", arriving)).toHaveLength(1);
     expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
     expect(liveWrites(h, "three")).toEqual([]);
@@ -788,10 +786,10 @@ MIA [receive]: four >
     expect(streamWrites(h, "two").length).toBeGreaterThan(0);
   });
 
-  test("a click while the old page leaves ends the leave in the player and keeps the line, with the joined entry in place", async () => {
+  test("a click while the old page of a stream with `#swap=wait` leaves ends the leave in the player and shows the line whole, with the joined entry in place", async () => {
     const h = await startHeld(
       script(
-        `${AUTO} #replace=run #carry=1`,
+        `${AUTO} #replace=run #carry=1 #swap=wait`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -809,6 +807,7 @@ MIA [receive]: three >
     await flushMicrotasks(50);
     expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
     expect(shown(h)).toBe("three");
+    expect(coordinator(h)._finishedExecution).toBe(true);
     expect(started(h)).toEqual(["two", "reply", "three"]);
   });
 

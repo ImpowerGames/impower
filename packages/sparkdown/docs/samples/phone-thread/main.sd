@@ -19,7 +19,7 @@ layout phone {
       }
       header_rule
     }
-    stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
+    stream.thread #advance=auto #pause=0.4s #replace=run #swap=wait #stack=bottom {
       template.bubble.incoming #kind=dialogue #variant=receive {
         dots "• • •"
         text

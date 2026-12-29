@@ -106,8 +106,8 @@ async function atSend(script: string) {
 }
 
 describe("the beat whose leave ends in a swap tells the player to wait for the swap (I-3382)", () => {
-  test("at a send in a `#replace=run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
-    const h = await atSend(source("#replace=run", "#add=after #from=draft", LINES));
+  test("at a send in a `#replace=run #swap=wait` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
+    const h = await atSend(source("#replace=run #swap=wait", "#add=after #from=draft", LINES));
     const sentBatches = batches(h);
     const waiting = sentBatches.filter((m) => m.params.waitsForSwap === true);
     expect(waiting).toHaveLength(1);
@@ -119,8 +119,8 @@ describe("the beat whose leave ends in a swap tells the player to wait for the s
     expect([...sentBatches[swapAt].params.after].sort()).toEqual([...entries].sort());
   });
 
-  test("with no `#replace` a send sends no swap and no beat waits for one", async () => {
-    const h = await atSend(source("", "#add=after #from=draft", LINES));
+  test.each(["", "#replace=run"])("with `%s` a send sends no swap and no beat waits for one", async (props) => {
+    const h = await atSend(source(props, "#add=after #from=draft", LINES));
     expect(batches(h).some((m) => m.params.swap === true)).toBe(false);
     expect(batches(h).some((m) => m.params.waitsForSwap === true)).toBe(false);
   });

@@ -60,6 +60,8 @@ export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
 export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
 
+export const STREAM_ATTRIBUTE = "data-stream";
+
 export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
 export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
@@ -86,6 +88,7 @@ const RESERVED_ATTRIBUTES = new Set([
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
+  STREAM_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,

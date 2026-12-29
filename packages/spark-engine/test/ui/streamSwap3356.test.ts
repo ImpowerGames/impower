@@ -147,9 +147,9 @@ async function settleHeld(h: Harness, resize = 0) {
   }
 }
 
-describe("a send into a `#replace=run` stream sends the next page to the player before the old one starts to leave (I-3356)", () => {
+describe("a send into a `#replace=run #swap=wait` stream sends the next page to the player before the old one starts to leave (I-3356)", () => {
   test("the swap goes out with the click, while the leaving entries' @hide is unanswered: it removes the old page, brings the reply from the draft and holds the next line's text", async () => {
-    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run #swap=wait", "#add=after #from=draft", LINES), "reply");
     const leaving = [...rootIdsOf(h, "one"), ...rootIdsOf(h, "two")];
     expect(leaving).toHaveLength(2);
     await pressHeld(h);
@@ -174,7 +174,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
   });
 
   test("with `#carry=1` the swap removes only the entries that leave and keeps the carried one in place", async () => {
-    const h = await startHeld(source("#replace=run #carry=1", "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run #swap=wait #carry=1", "#add=after #from=draft", LINES), "reply");
     const gone = rootIdsOf(h, "one");
     const carried = rootIdsOf(h, "two");
     await pressHeld(h);
@@ -188,7 +188,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
   });
 
   test("an `#add=after` reply without `#from` shows in the swap, with the box's move", async () => {
-    const h = await startHeld(source("#replace=run", "#add=after", LINES), "reply");
+    const h = await startHeld(source("#replace=run #swap=wait", "#add=after", LINES), "reply");
     await pressHeld(h);
     const swap = swaps(h);
     expect(swap).toHaveLength(1);
@@ -199,24 +199,23 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
     expect(entries(h)).toEqual(["reply", "three"]);
   });
 
-  test("a click during the leave ends it in the player, does not advance or finish the line, and the next line then types out", async () => {
-    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
+  test("a click during the leave ends it in the player and shows the next line whole", async () => {
+    const h = await startHeld(source("#replace=run #swap=wait", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);
     expect(shown(h)).toBe("three");
     await pressHeld(h);
     expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
     expect(shown(h)).toBe("three");
-    expect(coordinator(h)._finishedExecution).toBe(false);
-    expect(writesOf(sent(h), "three").filter((m) => m.params?.instant === true)).toEqual([]);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(writesOf(sent(h), "three").filter((m) => m.params?.instant === true).length).toBeGreaterThan(0);
     await settleHeld(h);
     expect(shown(h)).toBe("three");
-    expect(h.startedTexts().map(({ text }) => text)).toContain("three");
     expect(entries(h)).toEqual(["reply", "three"]);
   });
 
   test("when nothing moves after a swapped leave, the next line's text is retimed to start after the leave rather than at the click", async () => {
     const h = await startHeld(
-      source("#replace=run", "#add=after", LINES).replace('(@initial) { opacity = 0, translate = "0 12px" }', ""),
+      source("#replace=run #swap=wait", "#add=after", LINES).replace('(@initial) { opacity = 0, translate = "0 12px" }', ""),
       "reply",
     );
     let clock = 10_000;
@@ -233,11 +232,12 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
   });
 
   test("a click before the swap is on its way to the player sends the end of the leave after the swap", async () => {
-    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run #swap=wait", "#add=after #from=draft", LINES), "reply");
     const endCompose = ui(h).composer.end.bind(ui(h).composer);
     ui(h).composer.end = (...args: unknown[]) => {
       if ((args[0] as { swap?: boolean } | undefined)?.swap) {
-        expect(ui(h).endLeave()).toBe(true);
+        ui(h).setMotion(false);
+        ui(h).setMotion(true);
         expect(h.messages.some((m) => m?.method === "ui/end-leave")).toBe(false);
       }
       return endCompose(...args);
@@ -264,7 +264,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
   });
 
   test("settling the line while the swap's leave plays ends the leave in the player, once", async () => {
-    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run #swap=wait", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);
     expect(swaps(h)).toHaveLength(1);
     ui(h).setMotion(false);
@@ -276,7 +276,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
 
   test("a stream that clears on the line a styled layout closes still swaps its page at the click, and the layout is removed when its own @hide ends", async () => {
     const script = source(
-      "#replace=run",
+      "#replace=run #swap=wait",
       "#add=after",
       "[[open note]]\nMIA [receive]: one\nMIA [receive]: two\nSAM [send]: reply >\n[[close note]] MIA [receive]: three >",
     ).replace(

@@ -12,7 +12,7 @@ define character.SAM {
 }
 
 layout phone {
-  stream.thread #advance=auto #pause=0.2s #replace=run {
+  stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
     template.bubble.incoming #kind=dialogue #variant=receive { text }
     template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
   }
@@ -143,8 +143,10 @@ test("a send writes the next page hidden before the leaving bubbles start their 
   await tick(h);
   expect(leaving.some((el) => el.isConnected)).toBe(false);
   expect(bubbles(h)).toEqual(["reply", "three"]);
+  const [reply, three] = staged;
+  expect(reply!.getAttribute("style")).toBe(inline.get(reply!));
+  expect(three!.style.visibility).toBe("");
   for (const el of staged) {
-    expect(el.getAttribute("style")).toBe(inline.get(el));
     expect(view.getComputedStyle(el).animationPlayState).not.toBe("paused");
   }
 });
@@ -225,7 +227,7 @@ test("an animation a written bubble's @initial starts carries through its arriva
   expect(reply?.getAttribute(PRESENCE)).toBe("initial");
   finishHides();
   await tick(h);
-  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(bubbles(h)).toEqual(["reply"]);
   expect(carried).toContain(reply);
   expect(carried.every((el) => staged.includes(el as HTMLElement))).toBe(true);
 });
@@ -303,10 +305,11 @@ test("an animation its own style pauses until @show still holds a written bubble
   expect(reply?.getAttribute(PRESENCE)).toBe("initial");
   finishHides();
   await tick(h);
-  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(bubbles(h)).toEqual(["reply"]);
   expect(reply!.getAttribute(PRESENCE)).toBe("show");
   pulses.get(reply!)!.finish();
   await tick(h);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
   expect(reply!.hasAttribute(PRESENCE)).toBe(false);
 });
 
