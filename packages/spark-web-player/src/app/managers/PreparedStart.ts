@@ -138,7 +138,7 @@ export class PreparedStart<Batch> {
   protected stopWaiting(armed: Armed<Batch>): void {
     clearTimeout(armed.timer);
     if (armed.frame !== undefined) {
-      this._host.view()?.cancelAnimationFrame(armed.frame);
+      this._host.view()?.cancelAnimationFrame?.(armed.frame);
       armed.frame = undefined;
     }
   }
