@@ -24,7 +24,7 @@ Resolve-issue preflight inspects candidates through the clean-worktrees skill (`
 
 ### Remove finished worktrees
 
-A resolve-issue session ends before its pull request merges, so its worktree waits for a later session. A coordinated writer skips this section: its coordinator cleans up each ticket after the merge. A stand-alone session, for each worktree row the dry run marks `remove`, one at a time from the main checkout:
+A resolve-issue session ends before its pull request merges, so its worktree waits for a later session. A coordinated writer, whose brief names a coordinator, skips this section: its coordinator cleans up each ticket after the merge. A stand-alone session, for each worktree row the dry run marks `remove`, one at a time from the main checkout:
 
 1. Read the ignored paths its row names and move out any file worth keeping, such as a local settings file; leave the worktree and report it when you cannot tell.
 2. Remove it by name, which also takes its branch, driver directory and review job directory, each only when nothing still needs it:
