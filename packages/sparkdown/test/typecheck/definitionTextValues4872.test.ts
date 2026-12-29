@@ -106,6 +106,11 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
       expect(found.map((report) => report.split(": ")[0])).toEqual([value]);
     });
 
+    test("stores that start with each other are no text", async () => {
+      const text = lines('store one = "a" .. two', 'store two = "b" .. one') + kind("timing: Opt = {}") + inScene("& print(new hero({ timing = one }))");
+      for (const mode of ["", STRICT]) expect((await reports(mode + text)).map(withoutReason)).not.toContain(wrong("one", "Opt", "string"));
+    });
+
     test("a local that has the name of a constant is its own value", async () => {
       const texts = [inScene("& local fixed = { duration = 1 }", "& print(new hero({ timing = fixed }))"), lines("function make(fixed)", "  return new hero({ timing = fixed })", "end") + SCENE];
       for (const text of texts) for (const mode of ["", STRICT]) expect((await reports(mode + VALUES + kind("timing: Opt = {}") + text)).map(withoutReason)).not.toContain(wrong("fixed", "Opt", "string"));

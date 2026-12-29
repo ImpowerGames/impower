@@ -513,13 +513,14 @@ class DefinitionValues {
     return texts;
   }
 
-  private isText(expr: AstExpr, startsStore = false): boolean {
-    const start = this.startingValue(expr, startsStore);
-    const isInStore = startsStore || start !== expr;
+  private isText(expr: AstExpr, through: ReadonlySet<AstExpr> = new Set()): boolean {
+    const start = this.startingValue(expr, through.size > 0);
     if (literalType(start) === "s" || start instanceof AstExprInterpString) return true;
-    if (start instanceof AstExprGroup) return this.isText(start.expr, isInStore);
+    if (through.has(start)) return false;
+    const inside = start === expr ? through : new Set([...through, start]);
+    if (start instanceof AstExprGroup) return this.isText(start.expr, inside);
     if (!(start instanceof AstExprBinary) || start.op !== BinaryOp.Concat) return false;
-    return [start.left, start.right].every((part) => literalType(this.startingValue(part, isInStore)) === "n" || this.isText(part, isInStore));
+    return [start.left, start.right].every((part) => literalType(this.startingValue(part, inside.size > 0)) === "n" || this.isText(part, inside));
   }
 
   private withStartingLiterals(expr: AstExpr): AstExpr {
