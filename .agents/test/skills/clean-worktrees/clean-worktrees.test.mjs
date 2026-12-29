@@ -2730,15 +2730,15 @@ try {
     ["the run does not say which worktrees are its own", [["ctx.ownWorktrees = ownWorktreesOf(entries, earlier);", ""]], "writer-31-x, whose worktree is or was this repository's"],
     ["the worktrees the log names are not counted", [["for (const p of r.pruned ?? (r.worktree ? [r.path] : []))", "for (const p of [])"]], "writer-32-x, whose worktree is or was this repository's"],
     ["a logged path counts whoever uses it now", [["return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;", "return true;"]], "writer-34-x, whose worktree is not this repository's, was listed"],
-    ["a worktree git lists goes with the finished session's folder it is in", [["heldReason(nesting) ?? repoReason(", "repoReason("]], "writer-42-x, which holds what something else needs"],
-    ["a repository goes with the finished session's folder though a worktree outside needs it", [[" ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any })", ""]], "writer-43-x, which holds what something else needs"],
+    ["a worktree git lists goes with the finished session's folder it is in", [["itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);", "itselfReason(dir, ctx, deps, fresh, nesting);"]], "writer-42-x, which holds what something else needs"],
+    ["a repository goes with the finished session's folder though a worktree outside needs it", [["judged.set(dir, ownWorkReason(dir, inside, ctx, deps))", "judged.set(dir, null)"]], "writer-43-x, which holds what something else needs"],
     ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays) }", "stores: [] }"]], "writer-46-x, which holds what something else needs"],
     ["a folder whose name starts with two dots counts as outside", [["filter((p) => isInside(worktree, p));", "filter((p) => !path.relative(p, worktree).startsWith(\"..\"));"]], "writer-57-x, whose worktree"],
     ["a session's loose files go though its scratchpad is a worktree", [["unless(classifySessionFiles(item.scratch, verdicts, deps, now, item.layout), () => itselfReason(item.scratch, now, deps, fresh))", "classifySessionFiles(item.scratch, verdicts, deps, now, item.layout)"]], `${path.join("session-55", "scratchpad", "(2")}, which holds what something else needs`],
     ["a session's loose files go though its scratchpad is a bare repository", [[" || [\"HEAD\", \"objects\", \"refs\"].every(has)", ""]], `${path.join("session-56", "scratchpad", "(")}`],
     ["a dry run keeps a finished session's folder for a worktree the run removes first", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", ""]], "writer-50-x, whose worktree is or was this repository's"],
     ["a dry run takes a worktree the run removes first for one moved there", [["repos: scan.repos.filter(stays)", "repos: scan.repos"]], "writer-50-x, whose worktree is or was this repository's"],
-    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, !g.ownRepositories))", "g.classify(dir, deps, ctx, scan)"]], "redgreen-62, which holds what something else needs"],
+    ["a snapshot or test-suite run goes with the worktree in it", [["unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, { any: !g.ownRepositories }))", "g.classify(dir, deps, ctx, scan)"]], "redgreen-62, which holds what something else needs"],
     ["a driver directory goes with the worktree in it", [["      if (holds) keep.push(holds);\n", ""]], "64-driver, which holds what something else needs"],
     ["a session's folder that is itself a worktree git lists is judged by what is in it", [["  if (nesting.self) return", "  if (false) return"]], "launch-54-base, which holds what something else needs"],
     ["a session's folder that is itself a copy of a worktree goes", [["return has(\".git\") || [", "return ["]], "launch-54-copy, which holds what something else needs"],
@@ -4336,6 +4336,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.ok(!fs.existsSync(gone) && !fs.existsSync(nested) && !fs.existsSync(closed), "a removable directory survived apply");
       assert.ok(fs.existsSync(present) && fs.existsSync(unowned) && fs.existsSync(busy) && fs.existsSync(unknown), "a kept directory was removed");
       assert.ok(recorded.some((r) => r.decision === "removing" && r.path === gone) && recorded.some((r) => r.decision === "removed" && r.path === gone));
+      fs.rmdirSync(path.dirname(nested));
       const late = artifact("", "writer-8-h", { issue: 6, worktree: mainRoot });
       let lists = 0;
       const adding = { ...deps, exec: (cmd, args, cwd, timeout) => {
