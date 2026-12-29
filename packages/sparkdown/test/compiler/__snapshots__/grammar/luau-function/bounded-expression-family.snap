@@ -175,7 +175,8 @@ sparkdown [0..351]
  │   │   │   │       │   │   │       │   │   │       │       ├─ LuauSparkdownExplicitNamedTypeReference_begin [67..74]
  │   │   │   │       │   │   │       │   │   │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c1 [67..73]
  │   │   │   │       │   │   │       │   │   │       │       │   │   └─ LuauPrimitiveType [67..73]
- │   │   │   │       │   │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [67..73]: "number"
+ │   │   │   │       │   │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [67..73]
+ │   │   │   │       │   │   │       │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [67..73]: "number"
  │   │   │   │       │   │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 73
  │   │   │   │       │   │   │       │   │   │       │       │   │       └─ LuauPrimitiveType_c3 73
  │   │   │   │       │   │   │       │   │   │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c2 [73..74]

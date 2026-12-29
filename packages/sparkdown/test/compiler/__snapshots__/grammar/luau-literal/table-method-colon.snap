@@ -241,7 +241,8 @@ sparkdown [0..113]
  │   │   │   │       │       │       │   │   │       │   │   ├─ LuauTypeCastOperator_begin [97..100]
  │   │   │   │       │       │       │   │   │       │   │   │   ├─ LuauTypeCastOperator_begin_c1 97
  │   │   │   │       │       │       │   │   │       │   │   │   │   └─ OptionalWhitespace 97
- │   │   │   │       │       │       │   │   │       │   │   │   ├─ LuauTypeCastOperator_begin_c2 [97..99]: "::"
+ │   │   │   │       │       │       │   │   │       │   │   │   ├─ LuauTypeCastOperator_begin_c2 [97..99]
+ │   │   │   │       │       │       │   │   │       │   │   │   │   └─ LuauTypeCastMark [97..99]: "::"
  │   │   │   │       │       │       │   │   │       │   │   │   └─ LuauTypeCastOperator_begin_c3 [99..100]
  │   │   │   │       │       │       │   │   │       │   │   │       └─ OptionalWhitespace [99..100]: " "
  │   │   │   │       │       │       │   │   │       │   │   └─ LuauTypeCastOperator_end 100
@@ -252,7 +253,8 @@ sparkdown [0..113]
  │   │   │   │       │       │       │   │   │       │       │       ├─ LuauNamedTypeReference_begin [100..106]
  │   │   │   │       │       │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [100..106]
  │   │   │   │       │       │       │   │   │       │       │       │   │   └─ LuauPrimitiveType [100..106]
- │   │   │   │       │       │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [100..106]: "number"
+ │   │   │   │       │       │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [100..106]
+ │   │   │   │       │       │       │   │   │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [100..106]: "number"
  │   │   │   │       │       │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c2 106
  │   │   │   │       │       │       │   │   │       │       │       │   │       └─ LuauPrimitiveType_c3 106
  │   │   │   │       │       │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 106
