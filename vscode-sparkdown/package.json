@@ -396,11 +396,10 @@
       {
         "id": "sparkdown-luau",
         "aliases": [
-          "Sparkdown Luau"
+          "Sparkdown Module"
         ],
         "extensions": [
-          ".sdm",
-          ".luau"
+          ".sdm"
         ],
         "configuration": "./language/sparkdown-luau.language-config.json",
         "icon": {
@@ -739,7 +738,7 @@
         "properties": {
           "sparkdown.scriptFiles": {
             "type": "string",
-            "default": "*.{sd,sdm,luau}",
+            "default": "*.{sd,sdm}",
             "description": "Recognized filename patterns for script files"
           },
           "sparkdown.imageFiles": {

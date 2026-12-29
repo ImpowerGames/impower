@@ -21,10 +21,10 @@ export const getDocumentLinks = (
     while (cur.value) {
       const range = document.range(cur.from, cur.to);
       const text = document.getText(range);
-      result.push({
-        range,
-        target: workspace.resolveRun(document.uri, text),
-      });
+      const target = workspace.resolveRun(document.uri, text);
+      if (target !== undefined) {
+        result.push({ range, target });
+      }
       cur.next();
     }
   }

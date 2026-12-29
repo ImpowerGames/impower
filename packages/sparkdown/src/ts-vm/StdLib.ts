@@ -3571,7 +3571,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
   require: (story) =>
     story.Error(
-      "require: not yet implemented in sparkdown — use `run \"path\"` for .luau loading",
+      "require: not yet implemented in sparkdown — use `run \"path\"` for .sdm loading",
     ),
   collectgarbage: () => 0,
   gcinfo: () => 0,

@@ -29,15 +29,9 @@ This is an extension for Visual Studio Code which allows you to create `spark` g
 
 ## Module files
 
-The extension opens `.sdm` files as the `Sparkdown Luau` language. A `.sdm` file is Luau from its first line, and it is highlighted and checked as the Luau a Sparkdown script reaches with `run`. Every `.sdm` file you open is sent to the Sparkdown language server, including one outside a Sparkdown project.
+The extension opens `.sdm` files as the `Sparkdown Module` language. A `.sdm` file is Luau from its first line, and it is highlighted and checked as the Luau a Sparkdown script reaches with `run`. Every `.sdm` file you open is sent to the Sparkdown language server, including one outside a Sparkdown project.
 
-The extension opens `.luau` files the same way. If you use another Luau extension, such as luau-lsp, and want it to own `.luau` files instead, add a `files.associations` entry to your settings:
-
-```json
-"files.associations": {
-  "*.luau": "luau"
-}
-```
+The extension does not claim `.luau` files, so another Luau extension, such as luau-lsp, can open them. A `run` line that finds only a `.luau` file is an error that asks you to rename the file to `.sdm`.
 
 ## Projects
 
