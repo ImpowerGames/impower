@@ -437,10 +437,11 @@ export const layoutAnimations = (
     : styled
       ? undefined
       : layoutAnimation(context, direction, line, instant);
-  return [
+  const played = [
     ...(own ? [own] : []),
     ...written.filter((c) => c.with).flatMap((c) => layoutAnimation(context, direction, c, instant) ?? []),
   ];
+  return direction === "exit" ? endingLoops(played) : played;
 };
 
 export const layoutArrivesByStyle = (
