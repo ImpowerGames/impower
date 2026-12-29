@@ -14,6 +14,7 @@ import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
 import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { fileNameOfUri, pathOfUri } from "@impower/sparkdown/src/attributes/filePath";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -330,15 +331,6 @@ const getMorphClauseHover = (
   return null;
 };
 
-const leafOf = (uri: string) => {
-  const leaf = uri.slice(uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf;
-  }
-};
-
 const getPortraitFolderFiles = (
   context: SparkProgram["context"],
   root: { uri: string; assets?: unknown },
@@ -347,13 +339,8 @@ const getPortraitFolderFiles = (
   for (const asset of Object.values<any>(root.assets ?? {})) {
     const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(uri).pathname);
-    } catch {
-      return [];
-    }
-    if (rasterLayerOfPath(path)?.directory !== root.uri) return [];
+    const path = pathOfUri(uri);
+    if (path === undefined || rasterLayerOfPath(path)?.directory !== root.uri) return [];
     files.push(path.slice(root.uri.length + 1));
   }
   return files;
@@ -385,7 +372,7 @@ const getPictureFiles = (
     ...(picture.path === undefined ? [] : [picture.path]),
     ...picture.layers.map((layer) => layer.path),
   ];
-  return paths[0] === root.uri ? paths.map(leafOf) : [];
+  return paths[0] === root.uri ? paths.map(fileNameOfUri) : [];
 };
 
 const framingHover = (framing: Record<string, unknown>): string =>
