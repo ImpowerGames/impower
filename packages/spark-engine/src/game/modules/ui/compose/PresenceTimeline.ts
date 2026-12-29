@@ -12,6 +12,7 @@ import { departsTogether, grouped, joined, motionFlags } from "../utils/together
 import type { BeatMotions } from "./BeatMotions";
 import type { SettlingElements } from "./ComposePort";
 import type { BeatWait } from "./Composition";
+import { cutExits, exitsIn, onceGone } from "./departures";
 import type {
   ContentKind,
   Departure,
@@ -623,17 +624,13 @@ export class PresenceTimeline {
   }
 
   exitsWithin(roots: readonly Element[]): boolean {
-    return this.exitsIn(roots).length > 0;
+    return exitsIn(this._exits, roots).length > 0;
   }
 
   afterExits(roots: readonly Element[], work: (cut?: boolean) => void): boolean {
-    const exits = this.exitsIn(roots);
-    this.onceGone(exits, work);
+    const exits = exitsIn(this._exits, roots);
+    onceGone(exits, work);
     return exits.length > 0;
-  }
-
-  protected exitsIn(roots: readonly Element[]): PictureExit[] {
-    return [...this._exits].filter(({ elements }) => elements.some((el) => roots.some((root) => isWithin(el, root))));
   }
 
   exiting(target: string): boolean {
@@ -654,26 +651,8 @@ export class PresenceTimeline {
   }
 
   dropExits(drops: (element: Element) => boolean): void {
-    let dropped = false;
-    const cut: PictureExit[] = [];
-    for (const exit of this._exits) {
-      const kept = exit.elements.filter((el) => !drops(el));
-      if (kept.length === exit.elements.length) {
-        continue;
-      }
-      dropped = true;
-      if (kept.length === 0) {
-        this._exits.delete(exit);
-        cut.push(exit);
-      } else {
-        exit.elements = kept;
-      }
-    }
-    if (dropped) {
+    if (cutExits(this._exits, drops)) {
       this._composer.schedule();
-    }
-    if (cut.some(({ gone }) => gone)) {
-      queueMicrotask(() => cut.forEach(({ gone }) => gone?.forEach((work) => work(true))));
     }
   }
 
@@ -692,19 +671,7 @@ export class PresenceTimeline {
   }
 
   protected holdFor(retiring: Retirement, inside: readonly Departure[]): void {
-    this.onceGone(inside, () => this.retire(retiring, "inside"));
-  }
-
-  protected onceGone(departures: readonly Departure[], work: (cut?: boolean) => void): void {
-    const left = new Set(departures);
-    for (const departure of departures) {
-      (departure.gone ??= []).push((cut) => {
-        left.delete(departure);
-        if (left.size === 0) {
-          work(cut);
-        }
-      });
-    }
+    onceGone(inside, () => this.retire(retiring, "inside"));
   }
 
   protected leaveByStyle(retiring: Retirement): void {
