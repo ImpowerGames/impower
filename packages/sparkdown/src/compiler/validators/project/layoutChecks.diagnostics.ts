@@ -19,4 +19,9 @@ export default defineDiagnostics({
     text: "`#kind` has no effect with this value. It takes one kind of line, written as a name.",
     example: "content #kind=action { text }",
   },
+  "main-picture": {
+    severity: "warning",
+    text: "`layout stage` holds a `{{element}}` too, so with this one in `layout main` each of its pictures shows twice. Write it in a `layout stage` of your own.",
+    example: "replace layout stage { portrait { image } }",
+  },
 });

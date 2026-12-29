@@ -6,6 +6,7 @@ import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { componentUseWarnings } from "../../syntax/componentUses";
 import { kindNamedElements } from "../../syntax/kindNames";
 import { kindPropProblems } from "../../syntax/kindProps";
+import { mainPictures } from "../../syntax/mainPictures";
 import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
@@ -142,6 +143,13 @@ export const KIND_NAMES: ProjectCheck<SparkleRootKey> = {
     kindNamedElements(rootOf(read, key)?.children, sparkleRecord(read).components ?? {}).map(({ at, named, kind }) =>
       outcomeOf({ at, report: report(KIND_NAME_REPORTS[named], { kind }) }),
     ),
+};
+
+export const MAIN_PICTURES: ProjectCheck<string> = {
+  name: "main-pictures",
+  keys: (read) => authoredLayouts(read).filter((layout) => layout === "main"),
+  check: (_layout, read) =>
+    mainPictures(sparkleRecord(read)).map(({ at, element }) => outcomeOf({ at, report: report(diagnostics["main-picture"], { element }) })),
 };
 
 export const SWAP_PLACES: ProjectCheck<SparkleRootKey> = {
