@@ -578,6 +578,23 @@ describe("a stream that empties and goes on", () => {
     t.turns.splice(0)[0]!(false);
     expect(t.took("text")).toEqual([]);
   });
+
+  test.each(["there", "gone"])("a page that waits marks the element its new entry comes from until the page turns, with its stream still %s", (stream) => {
+    const t = streamOf({ entries: [entryOf(0, "one")], current: 0 });
+    const mount = t.mount();
+    t.channel.show(false);
+    Object.assign(t.now, { moving: true, hides: true, shows: true, waits: true, beat: {} });
+    t.took();
+    t.clearTo([entryOf(1, "two", { from: "draft" })]);
+    t.channel.show(false);
+    expect(t.sets("data-stream-origin")).toEqual([[t.draft.id, ""]]);
+    if (stream === "gone") {
+      mount.element.remove();
+    }
+    t.turns.splice(0)[0]!(false);
+    t.sent.splice(0).forEach((work) => work());
+    expect(t.sets("data-stream-origin")).toEqual([[t.draft.id, null]]);
+  });
 });
 
 describe("the end of a story, and a layout that closes", () => {

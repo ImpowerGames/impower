@@ -15,7 +15,6 @@ export interface WordWaitsPort {
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
   inside(element: Element, roots: WeakSet<Element>): boolean;
-  pageLeft(): boolean;
   expect<R>(request: RequestMessage): Promise<R>;
 }
 
@@ -165,6 +164,6 @@ export class WordWaits {
 
   protected waitsForPage(write: IMessage): boolean {
     const { text, elements } = this._texts.get(write)!;
-    return text.waits === "motion" || this._animatesSize || this._port.pageLeft() || this._port.mayResize(elements);
+    return text.waits === "motion" || this._animatesSize || this._port.mayResize(elements);
   }
 }

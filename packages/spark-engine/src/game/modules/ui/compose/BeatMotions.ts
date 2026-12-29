@@ -39,8 +39,6 @@ export class BeatMotions {
 
   protected _collectingBeatPictures = false;
 
-  protected _leftTurning = new Map<BeatWait, Promise<void>>();
-
   constructor(
     protected readonly _composer: BeatMotionComposer,
     protected readonly _tree: Pick<ElementTree, "attached">,
@@ -55,8 +53,8 @@ export class BeatMotions {
     return this._settlingMotion;
   }
 
-  get pageLeft(): boolean {
-    return this._leftTurning.size > 0;
+  get turning(): boolean {
+    return Boolean(this._beat?.swapping && !this._beat.leavePlayed);
   }
 
   get collectingPictures(): boolean {
@@ -192,17 +190,6 @@ export class BeatMotions {
         this.runAfterLeave(beat);
       });
     }
-    this.endLeft();
-  }
-
-  finishTurn(): boolean {
-    const { pageLeft } = this;
-    if (this._beat?.swapping && !this._beat.leavePlayed) {
-      this.settleBeat();
-    } else {
-      this.endLeft();
-    }
-    return pageLeft;
   }
 
   whileSettling(work: () => void): void {
@@ -293,13 +280,6 @@ export class BeatMotions {
     }
   }
 
-  protected endLeft(): void {
-    for (const beat of this._leftTurning.keys()) {
-      this.endLeave(beat);
-    }
-    this._leftTurning.clear();
-  }
-
   protected turnPages(beat: BeatWait, settled: boolean): void {
     for (const turn of beat.pages?.splice(0) ?? []) {
       turn(settled);
@@ -329,16 +309,12 @@ export class BeatMotions {
           motion.settle();
         }
       }
-      const turning = Boolean(beat.swapping && !beat.leavePlayed);
-      if (turning || beat.pages?.length || beat.afterLeave?.length) {
-        const left = Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => {
-          this._leftTurning.delete(beat);
+      this.endLeave(beat);
+      if (beat.pages?.length || beat.afterLeave?.length) {
+        void Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => {
           this.turnPages(beat, false);
           this.runAfterLeave(beat);
         });
-        if (turning) {
-          this._leftTurning.set(beat, left);
-        }
       }
     }
   }
@@ -468,19 +444,11 @@ export class BeatMotions {
   }
 
   protected async openWords(beat: BeatWait, entered: Promise<void>, turned?: Promise<unknown>): Promise<void> {
-    const left = [...this._leftTurning.values()];
-    if (!turned && !beat.entersInTurn && beat.asks.length === 0 && beat.held.length === 0 && left.length === 0) {
+    if (!turned && !beat.entersInTurn && beat.asks.length === 0 && beat.held.length === 0) {
       this.startWords(beat, { line: beat.time, words: beat.time + beat.hold });
       return;
     }
     await turned;
-    if (left.length > 0) {
-      await Promise.race([Promise.all(left), beat.settling]);
-      if (this._beat !== beat || beat.started) {
-        this.releaseExits(beat);
-        return;
-      }
-    }
     if (beat.turns && !beat.asks.some(({ entry }) => entry)) {
       await new Promise<void>((shown) => this.afterLeave(shown));
       if (this._beat !== beat || beat.started) {

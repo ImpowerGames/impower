@@ -126,7 +126,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     mayResize: (elements) => ui.timeline.mayResize(elements),
     resizesOnArrival: (elements) => ui.timeline.resizesOnArrival(elements),
     removedIds: () => removedIn(ui.timeline.retiring),
-    pageLeft: () => ui.motions.pageLeft,
     swaps: () => ui.swaps,
     settledStoryLag: () => game().settledStoryLag(),
   });

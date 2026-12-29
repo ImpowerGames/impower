@@ -144,7 +144,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       mayResize: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
-      pageLeft: () => false,
       resizesOnArrival: () => false,
       swaps: () => NO_SWAPS,
     },

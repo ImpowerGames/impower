@@ -237,6 +237,44 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
     });
   }, 60_000);
 
+  test("while two lines in a row turn their pages, each click ends one page and skips no line", async () => {
+    const look = {
+      stream: "#swap=wait",
+      beside: "side",
+      extra: "layout side {\n  stream.aside #advance=auto #swap=wait {\n    template.dialogue.bubble #variant=other { text }\n  }\n}",
+      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
+      first: "[[open side]]\nmia [other]: <speed=0>two >>\nmia [in]: <speed=0>one >",
+      next: "[[clear side]] <speed=0>They look up. >>\n[[clear main]] mia [in]: <speed=0>three >\nmia [in]: <speed=0>four >",
+    };
+    await inPage(story(look), "one", async (page) => {
+      const click = async () => {
+        const { seen } = (await call<Moment[]>(page, "press", [".aside .bubble", BUBBLE], 150)).at(-1)!;
+        return [seen[".aside .bubble"]!, seen[BUBBLE]!].map((entries) => entries.filter(({ shown }) => shown > 0).map(({ text, leaving }) => [text, leaving]));
+      };
+      expect(await click()).toEqual([[["two", true]], [["one", false]]]);
+      expect(await click()).toEqual([[], [["one", true]]]);
+      expect(await click()).toEqual([[], [["three", false]]]);
+    });
+  }, 60_000);
+
+  test("a click during the turn of a line before a choice finishes it, and the choices come", async () => {
+    const look = {
+      stream: "#swap=wait",
+      extra: "layout choices {\n  choices {\n    choice.0 #clear { text }\n    choice.1 #clear { text }\n  }\n}",
+      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
+      first: "mia [in]: <speed=0>one >",
+      next: "[[clear main]] <speed=0>They look up. >>\nchoose\n  + [Stay.]\n    mia [in]: <speed=0>stayed >\n  + [Go.]\n    mia [in]: <speed=0>went >\nend",
+    };
+    await inPage(story(look), "one", async (page) => {
+      const turning = await call<Moment[]>(page, "press", [BUBBLE, ".choice"], 150);
+      expect(turning.at(-1)!.seen[".choice"]).toEqual([]);
+      const moments = await call<Moment[]>(page, "press", [BUBBLE, ".choice"], 300);
+      const { seen } = moments.at(-1)!;
+      expect(seen[BUBBLE], tell(moments)).toEqual([]);
+      expect(seen[".choice"]!.map(({ text, shown }) => [text, shown]), tell(moments)).toEqual([["Stay.", 1], ["Go.", 1]]);
+    });
+  }, 60_000);
+
   test("after a line that went on by itself, the next line's pause counts from when it is there", async () => {
     const look = {
       stream: "#swap=wait",

@@ -382,10 +382,15 @@ export class Coordinator<G extends Game> {
   }
 
   shouldContinue(): number {
-    const game = this._game;
-    if (game.ending) {
+    if (this._game.ending) {
       return 0;
     }
+    const step = this.nextStep();
+    return step === 1 && this._game.module.ui.turning ? 0 : step;
+  }
+
+  protected nextStep(): number {
+    const game = this._game;
     const instructions = this._instructions;
     const waitingForChoice =
       instructions.choices && instructions.choices.length > 0;
@@ -393,9 +398,12 @@ export class Coordinator<G extends Game> {
       this._whole = false;
       this.showWhole();
     }
-    if (this._interacted && this._finishedExecution && game.module.ui.finishTurn()) {
-      this._interacted = false;
-      return 0;
+    if (this._interacted && (this._finishedExecution || waitingForChoice) && game.module.ui.turning) {
+      this.showWhole();
+      if (waitingForChoice) {
+        this._interacted = false;
+        return 0;
+      }
     }
     if (
       instructions.auto &&

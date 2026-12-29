@@ -47,7 +47,7 @@ export interface StreamEntryPort {
 }
 
 export class StreamEntryViews {
-  protected _origins = new Map<Element, number>();
+  protected _origins = new WeakMap<Element, number>();
 
   constructor(
     protected readonly _parts: StreamEntryParts,

@@ -50,6 +50,29 @@ const nothingLeft = async (h: UIHarness, entries: string[]) => {
   expect(entryTexts(h)).toEqual(entries);
 };
 
+const timed = (h: UIHarness) => {
+  const clock = { now: 0 };
+  h.game.context.system.now = () => clock.now;
+  const sounds: number[] = [];
+  const audio = h.game.module.audio as any;
+  let next = 0;
+  audio.schedule = () => (next += 1);
+  audio.isReady = () => true;
+  audio.triggerAll = (ids: number[], at: number) => {
+    if (ids.length > 0) {
+      sounds.push(at);
+    }
+  };
+  const until = async (line: string) => {
+    for (let i = 0; i < 300 && shown(h) !== line; i += 1) {
+      await tick(h, 100, 20);
+    }
+    expect(shown(h)).toBe(line);
+    await tick(h, 0, 60);
+  };
+  return { clock, sounds, until };
+};
+
 describe("a page turn of a stream with no `#swap` starts in the line's first frame (#3803)", () => {
   test("one batch holds what leaves, the carried entry's move, the next line's entry, its words and the portrait", async () => {
     const h = await playUntil(phone({ stream: "#replace=run #carry=1" }, TURN), "two");
@@ -254,85 +277,127 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await nothingLeft(h, []);
   });
 
-  test("a click finishes a turn whose line went on by itself while the old page still leaves", async () => {
-    const h = await playUntil(
-      phone(
-        { stream: "#swap=wait", beside: "action #clear { text }" },
-        "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>\nMIA [receive]: three >",
-      ),
-      "one",
-    );
-    await clickOn(h);
-    for (let i = 0; i < 20 && shown(h) !== "three"; i += 1) {
+  const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
+  const ACTION = {
+    stream: "#swap=wait",
+    beside: "action #clear { text }\n    choices { choice { text } }",
+    extra: 'define audio.beep {\n  src = "https://example.com/beep.wav"\n}',
+  };
+  const endLeaves = (h: UIHarness) => wire(h.messages).filter((m) => m?.method === "ui/end-leave");
+  const beside = (h: UIHarness): string => (coordinator(h)._instructions?.text?.["action"] ?? []).map((event: any) => event.text).join("");
+  const choices = (h: UIHarness): number => coordinator(h)._instructions?.choices?.length ?? 0;
+  const wait = async (h: UIHarness, times = 20) => {
+    for (let i = 0; i < times; i += 1) {
       await tick(h, 50, 20);
     }
-    expect(shown(h)).toBe("three");
-    expect(playing(h.messages, "hide")).toHaveLength(1);
-    expect(h.heldPresence().length).toBeGreaterThan(0);
-    h.reset();
+  };
+  const leavesByItself = async (lines: string) => {
+    const h = await playUntil(phone(ACTION, `${WENT_ON}\n${lines}`), "one");
+    const { sounds } = timed(h);
     await clickOn(h);
-    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    await wait(h);
+    expect(beside(h)).toBe("They look up.");
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    sounds.length = 0;
+    return { h, sounds };
+  };
+  const CHOICE = "choose\n  + [Stay.]\n    MIA [receive]: <speed=0>stayed >\n  + [Go.]\n    MIA [receive]: <speed=0>went >\nend";
+
+  test.each([
+    ["a line of the stream", "MIA [receive]: three >", (h: UIHarness) => shown(h) === "three"],
+    ["a picture", "[[show portrait MIA]] >", (h: UIHarness) => portraitShows(h.messages).length > 0],
+    ["a sound", "((play sound beep)) >", (_: UIHarness, sounds: number[]) => sounds.length > 0],
+    ["a choice", CHOICE, (h: UIHarness) => choices(h) === 2],
+  ] as [string, string, (h: UIHarness, sounds: number[]) => boolean][])("a line that ends with `>>` goes on to %s once its own page is there", async (_name, lines, came) => {
+    const { h, sounds } = await leavesByItself(lines);
+    expect(came(h, sounds)).toBe(false);
+    await answer(h, "hide");
+    await wait(h, 2);
+    h.releaseLayout();
+    await wait(h, 4);
+    expect(came(h, sounds)).toBe(true);
+    await settleAll(h);
+    expect(atRest(h)).toEqual([]);
+  });
+
+  test("a line of its own stream after a `>>` starts its sounds with its words", async () => {
+    const { h, sounds } = await leavesByItself("MIA [receive]: three >");
+    await answer(h, "hide");
+    await wait(h, 2);
+    expect(shown(h)).toBe("three");
+    expect(sounds).toEqual([]);
+    h.releaseWords();
+    await flushMicrotasks(60);
+    expect(sounds).toHaveLength(1);
+    await wait(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
     await nothingLeft(h, ["three"]);
   });
 
-  const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
-  const ACTION = { stream: "#swap=wait", beside: "action #clear { text }" };
-
-  const goesOnTo = async (lines: string, done: (h: UIHarness) => boolean): Promise<UIHarness> => {
-    const h = await playUntil(phone(ACTION, `${WENT_ON}\n${lines}`), "one");
+  test("a click while a line that ends with `>>` still waits for its page finishes the page and goes on, and skips no line", async () => {
+    const { h } = await leavesByItself("MIA [receive]: <speed=0>three >\nMIA [receive]: <speed=0>four >");
+    h.reset();
     await clickOn(h);
-    for (let i = 0; i < 20 && !done(h); i += 1) {
-      await tick(h, 50, 20);
-    }
-    expect(done(h)).toBe(true);
-    expect(h.heldPresence().length).toBeGreaterThan(0);
-    return h;
-  };
-
-  test("the line after a `>>` is not done while the page before it still waits, and one click shows it whole", async () => {
-    const h = await goesOnTo("MIA [receive]: <speed=0>three >\nMIA [receive]: <speed=0>four >", (at) => shown(at) === "three");
-    expect(coordinator(h)._finishedExecution).toBe(false);
-    await clickOn(h);
+    expect(endLeaves(h)).toHaveLength(1);
     expect(shown(h)).toBe("three");
+    await settleAll(h);
+    await wait(h, 4);
     expect(coordinator(h)._finishedExecution).toBe(true);
     await clickOn(h);
     expect(shown(h)).toBe("four");
     await nothingLeft(h, ["three", "four"]);
   });
 
-  test.each(["", "  start_after = \"nothing\""])("the line after a `>>` types and sounds once the page before it is there (`%s`)", async (start) => {
-    const h = await playUntil(
-      phone({ ...ACTION, extra: `define typewriter.receive {\n  letter_pause = 0.05\n${start}\n}` }, `${WENT_ON}\nMIA [receive]: three >`),
-      "one",
-    );
-    await clickOn(h);
-    for (let i = 0; i < 20 && shown(h) !== "three"; i += 1) {
+  test("two lines that end with `>>` and each turn a page do so one after the other", async () => {
+    const { h } = await leavesByItself("MIA [receive]: <speed=0>two >>\n[[clear phone]] <speed=0>They look down. >>\nMIA [receive]: three >");
+    await answer(h, "hide");
+    for (let i = 0; i < 40 && beside(h) !== "They look down."; i += 1) {
+      h.releaseWords();
+      h.releaseLayout();
+      await answer(h, "show");
       await tick(h, 50, 20);
     }
-    await tick(h, 50, 20);
-    const [next] = entryIds(h, "three");
-    expect(askedIn(h.messages)).toContain(next);
-    for (let i = 0; i < 20; i += 1) {
-      await tick(h, 100, 20);
-    }
-    expect(coordinator(h)._finishedExecution).toBe(false);
+    await wait(h);
+    expect(beside(h)).toBe("They look down.");
+    h.reset();
+    await clickOn(h);
+    expect(endLeaves(h)).toHaveLength(1);
+    expect(shown(h)).toBe("three");
     await nothingLeft(h, ["three"]);
   });
 
-  test("after a `>>` a click on a beat with no words finishes the page before it and stays there", async () => {
-    const h = await goesOnTo("[[show portrait MIA]] >\nMIA [receive]: <speed=0>four >", (at) => portraitShows(at.messages).length > 0);
-    h.releaseLayout();
-    await answer(h, "hide", "action");
-    await answer(h, "show", "actor");
-    await tick(h, 50, 20);
-    expect(coordinator(h)._finishedExecution).toBe(true);
+  test("a click on a line with choices whose page waits shows the page and the choices, and the choice is still the player's", async () => {
+    const h = await playUntil(phone({ ...ACTION, stream: "#replace=run #swap=wait" }, `MIA [receive]: one >\nMIA [receive]: which\n${CHOICE}`), "one");
+    await clickOn(h);
+    await wait(h);
+    expect(shown(h)).toBe("which");
+    expect(choices(h)).toBe(2);
+    expect(coordinator(h)._finishedExecution).toBe(false);
     h.reset();
     await clickOn(h);
-    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
-    expect(shown(h)).toBe("");
+    expect(endLeaves(h)).toHaveLength(1);
+    expect(coordinator(h)._finishedExecution).toBe(true);
     await clickOn(h);
-    expect(shown(h)).toBe("four");
-    await nothingLeft(h, ["four"]);
+    expect(shown(h)).toBe("which");
+    expect(atRest(h)).toEqual([]);
+    expect(entryTexts(h)).toEqual(["which"]);
+    (coordinator(h) as any).choose(1);
+    await wait(h, 4);
+    expect(shown(h)).toBe("went");
+    await nothingLeft(h, ["went"]);
+  });
+
+  test("a choice made while its page still waits ends the old page and leaves nothing behind", async () => {
+    const h = await playUntil(phone({ ...ACTION, stream: "#replace=run #swap=wait" }, `MIA [receive]: one >\nMIA [receive]: which\n${CHOICE}`), "one");
+    await clickOn(h);
+    await wait(h, 4);
+    h.reset();
+    (coordinator(h) as any).choose(0);
+    await wait(h, 4);
+    expect(endLeaves(h)).toHaveLength(1);
+    expect(shown(h)).toBe("stayed");
+    await nothingLeft(h, ["stayed"]);
   });
 
   test("a live value is read when the page turns, and a wrong one is reported once and reads as `together`", async () => {
@@ -470,29 +535,6 @@ describe("two streams in one layout (#3803)", () => {
     expect(atRest(h)).toEqual([]);
   });
 });
-
-const timed = (h: UIHarness) => {
-  const clock = { now: 0 };
-  h.game.context.system.now = () => clock.now;
-  const sounds: number[] = [];
-  const audio = h.game.module.audio as any;
-  let next = 0;
-  audio.schedule = () => (next += 1);
-  audio.isReady = () => true;
-  audio.triggerAll = (ids: number[], at: number) => {
-    if (ids.length > 0) {
-      sounds.push(at);
-    }
-  };
-  const until = async (line: string) => {
-    for (let i = 0; i < 300 && shown(h) !== line; i += 1) {
-      await tick(h, 100, 20);
-    }
-    expect(shown(h)).toBe(line);
-    await tick(h, 0, 60);
-  };
-  return { clock, sounds, until };
-};
 
 describe("a line's words and its sounds start together (#3803)", () => {
   test("on a later line of a run, after the story was paused", async () => {

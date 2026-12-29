@@ -583,8 +583,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.motions.settleBeatPictures();
   }
 
-  finishTurn(): boolean {
-    return this.motions.finishTurn();
+  get turning(): boolean {
+    return this.motions.turning;
   }
 
   protected attached(element: Element): boolean {

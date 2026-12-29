@@ -361,7 +361,7 @@ export class StreamChannel {
       arriving && !instant && timeline.moving()
         ? views.holdOrigins(mount, entries.slice(0, started))
         : new Set<Element>();
-    this.enterOnTurn(beat, mount, !instant && started > current, (settled) => {
+    this.enterOnTurn(beat, mount, !instant && started > current, () => views.releaseOrigins(origins), (settled) => {
       const shownNow = settled ? { instant: true } : (this._presented ?? presented);
       const growing = mount.growing?.reused ? mount.growing.index : undefined;
       mount.growing = undefined;
@@ -369,7 +369,6 @@ export class StreamChannel {
         this.continueInPlace(mount, growing, shownNow, fresh);
       }
       this.render(mount, shownNow, rewriteFrom, arriving && !settled, fresh);
-      views.releaseOrigins(origins);
     });
   }
 
@@ -596,12 +595,13 @@ export class StreamChannel {
     this._parts.views.applySaved(mount, view, index);
   }
 
-  protected enterOnTurn(beat: BeatWait, mount: MountedStream, words: boolean, resume: (settled: boolean) => void): void {
+  protected enterOnTurn(beat: BeatWait, mount: MountedStream, words: boolean, release: () => void, resume: (settled: boolean) => void): void {
     const { recorder, views, tree, motions } = this._parts;
     mount.awaitingLeave = true;
     motions.onTurn(beat, words, (settled) => {
       mount.awaitingLeave = false;
       if (!tree.attached(mount.element)) {
+        release();
         return;
       }
       const entries = recorder.stream(mount.key)?.entries ?? [];
@@ -611,6 +611,7 @@ export class StreamChannel {
         }
       });
       resume(settled);
+      release();
     });
   }
 

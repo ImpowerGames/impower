@@ -82,7 +82,7 @@ const createGame = (
         wordsTime: (time: number) => time,
         closeBeat: () => {},
         settleBeatPictures: () => {},
-        finishTurn: () => false,
+        turning: false,
         line: () => {},
         noteImageRecordsBeforeWrite: () => {},
         takeImageRecordsBeforeWrite: () => undefined,
