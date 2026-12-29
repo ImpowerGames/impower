@@ -120,7 +120,7 @@ impl Story {
         Ok(())
     }
 
-    /// `==` and `~=`: whether two values are equal, which for two tables or two userdata that are not the same one is what the `__eq` they share says.
+    /// `==` and `~=`: whether two values are equal, which for two tables or two userdata is what the `__eq` they share says, of one and itself as of two.
     fn equality(&mut self, host: &mut dyn Host, wanted: bool) -> Result<(), Fault> {
         if let [.., left, right] = self.stack.as_mut_slice()
             && let (Value::Number(a), Value::Number(b)) = (*left, *right)
@@ -143,8 +143,6 @@ impl Story {
         right: Value,
     ) -> Result<bool, Fault> {
         let handler = match (left, right) {
-            (Value::Table(a), Value::Table(b)) if a == b => return Ok(true),
-            (Value::Userdata(a), Value::Userdata(b)) if a == b => return Ok(true),
             (Value::Table(_), Value::Table(_)) | (Value::Userdata(_), Value::Userdata(_)) => {
                 self.shared_metamethod(left, right, Event::Equal)
             }
@@ -826,28 +824,46 @@ mod tests {
     }
 
     #[test]
-    fn a_userdata_is_equal_to_itself_whatever_its_eq_would_answer() {
+    fn a_table_and_a_userdata_ask_their_eq_whether_each_equals_itself() {
         let never = [Code::False, Code::Return];
-        let statements = [
-            Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
-            local_function("never", "\0never", &["a", "b"], &[], &never),
-            Statement::new(&[
-                Code::get("proxy"),
-                Code::call_std("getmetatable", 1),
-                Code::str("__eq"),
-                Code::get("never"),
-                Code::StoreIndex,
-            ]),
-            Statement::new(&[
-                Code::get("proxy"),
-                Code::get("proxy"),
-                Code::Intrinsic(IntrinsicOp::Equal),
+        let handlers: &[(&str, &[&str], &[Code])] = &[("__eq", &["a", "b"], &never)];
+        let compare = |operand: &str, operator| {
+            [
+                Code::get(operand),
+                Code::get(operand),
+                Code::Intrinsic(operator),
                 Code::Return,
-            ]),
-        ];
+            ]
+        };
+        let proxy = |operator| {
+            [
+                Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
+                local_function("never", "\0never", &["a", "b"], &[], &never),
+                Statement::new(&[
+                    Code::get("proxy"),
+                    Code::call_std("getmetatable", 1),
+                    Code::str("__eq"),
+                    Code::get("never"),
+                    Code::StoreIndex,
+                ]),
+                Statement::new(&compare("proxy", operator)),
+            ]
+        };
 
         assert_eq!(
-            evaluate_statements(&statements),
+            with_metatable(handlers, &compare("t", IntrinsicOp::Equal)),
+            gives(SurfaceValue::Bool(false))
+        );
+        assert_eq!(
+            with_metatable(handlers, &compare("t", IntrinsicOp::NotEqual)),
+            gives(SurfaceValue::Bool(true))
+        );
+        assert_eq!(
+            evaluate_statements(&proxy(IntrinsicOp::Equal)),
+            gives(SurfaceValue::Bool(false))
+        );
+        assert_eq!(
+            evaluate_statements(&proxy(IntrinsicOp::NotEqual)),
             gives(SurfaceValue::Bool(true))
         );
     }

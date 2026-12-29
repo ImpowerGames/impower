@@ -1,13 +1,13 @@
 //! Reading and writing variables and the entries of tables.
 //!
-//! A variable is read by its name: a local of the function that is running, then a global, and then what the name means where the story holds no variable of it, which is the scene or function of that name or the library function of that name. A write that declares nothing goes to the local of the name, or to the global where the function has no such local. A local or a global that holds a reference to a variable is read and written as that variable, which is how a closure and the function that made it share one.
+//! A variable is read by its name: a local of the function that is running, then a global, and then what the name means where the story holds no variable of it, which is the scene or function of that name or the library function of that name. A global that holds nil hides the script's function of its name and leaves the library's in view. A write that declares nothing goes to the local of the name, or to the global where the function has no such local. A local or a global that holds a reference to a variable is read and written as that variable, which is how a closure and the function that made it share one.
 //!
 //! An entry of a table is read and written as Luau reads and writes it: the table's own entry first, and its metatable's `__index` or `__newindex` where the table has no entry under the key. A metamethod that is a function runs inside the instruction that reached it.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use spark_program::{Assignment, PointerScope, StrForm, StringIndex};
+use spark_program::{Assignment, Instruction, PointerScope, StrForm, StringIndex, SymbolId};
 
 use super::Story;
 use super::link::{GLOBALS_TABLE, GlobalSlot};
@@ -42,13 +42,27 @@ impl Story {
         Ok(name.ok_or(VmAbort::Unlinked)?)
     }
 
-    /// What a local or a global holds: the value of the variable it refers to where it holds a reference, and otherwise its own.
-    fn held(&self, value: Value) -> Value {
-        if let Value::VarPtr(cell) = value {
-            self.heap.cell(cell).unwrap_or(Value::Nil)
-        } else {
-            value
+    /// What the story holds under the name `name`, whose global has the slot `global`: the local of the function that is running, read through the reference it holds where it holds one, and otherwise the global. A local that refers to the global of its own name is the binding of a closure that captured that global, and the name then reads as the global does.
+    fn held(&self, name: StringId, global: Option<GlobalSlot>) -> Held {
+        if let Some(local) = self.frames.local(name) {
+            let Value::VarPtr(cell) = local.value else {
+                return Held::Value(local.value);
+            };
+            if !global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
+                let referred = self.heap.cell(cell).unwrap_or(Value::Nil);
+                return Held::Value(referred.or_nil());
+            }
         }
+        match global.and_then(|slot| self.globals.get(slot, &self.heap)) {
+            Some(Value::Nil) => Held::Nil,
+            Some(value) => Held::Value(value),
+            None => Held::Nothing,
+        }
+    }
+
+    /// The scene or function of the script that `symbol` names, as a value.
+    fn flow_value(&self, symbol: SymbolId) -> Value {
+        Value::Symbol(SymbolRef::new(symbol.get(), self.program.generation()))
     }
 
     /// `GetVar`: pushes the value of the variable that `name` names.
@@ -62,64 +76,104 @@ impl Story {
         Ok(())
     }
 
-    /// The value of the variable that `name` names: a local, a global, the table of globals for its name, the entry a dotted name leads to, the scene or function of that name, the library function of that name, or nil.
+    /// The value of the variable that `name` names: a local, a global, the table of globals for its name, the entry a dotted name leads to, the scene or function of that name, the library function of that name, or nil. A global that holds nil leaves the library function of its name in view, as Luau's globals leave its library, and hides a scene or function of the script, as an assignment of nil removes a function Luau's script defined.
     fn read_variable(&mut self, host: &mut dyn Host, name: StringIndex) -> Result<Value, Fault> {
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
-        if let Some(local) = self.frames.local(string) {
-            return Ok(self.held(local.value));
-        }
-        let global = link
-            .global
-            .and_then(|slot| self.globals.get(slot, &self.heap));
-        if let Some(value) = global {
-            return Ok(value);
+        let library = link
+            .function
+            .map_or(Value::Nil, |function| Value::Builtin(function.id));
+        match self.held(string, link.global) {
+            Held::Value(value) => return Ok(value),
+            Held::Nil => return Ok(library),
+            Held::Nothing => {}
         }
         if link.globals_table {
             return Ok(Value::Table(self.globals.table(&mut self.heap)));
         }
         let bytes = self.heap.string(string).unwrap_or_default();
-        if bytes.contains(&b'.') {
-            let path: Vec<Vec<u8>> = bytes.split(|byte| *byte == b'.').map(Vec::from).collect();
-            if let Some(value) = self.read_path(host, &path)? {
-                return Ok(value);
-            }
+        let path: Vec<Vec<u8>> = if bytes.contains(&b'.') {
+            bytes.split(|byte| *byte == b'.').map(Vec::from).collect()
+        } else {
+            Vec::new()
+        };
+        if let Some(value) = self.read_path(host, &path)? {
+            return Ok(value);
         }
         if let Some(flow) = link.flow {
-            let symbol = SymbolRef::new(flow.get(), self.program.generation());
-            return Ok(Value::Symbol(symbol));
+            return Ok(self.flow_value(flow));
         }
-        Ok(link
-            .function
-            .map_or(Value::Nil, |function| Value::Builtin(function.id)))
+        if link.function.is_some() || path.is_empty() {
+            return Ok(library);
+        }
+        self.read_named_path(host, &path)
     }
 
-    /// The value a dotted name leads to: the variable its first part names, indexed by each part after it. `None` when the story holds no variable of the first part's name, so that the whole name may be that of a function.
+    /// The value a dotted name leads to: the variable its first part names, indexed by each part after it. `None` when the story holds no variable of the first part's name, so that the whole name may be that of a function. A global that holds nil is such a variable unless its name is that of a library function, which it leaves in view, or of a library's namespace, whose functions it leaves in view.
     fn read_path(&mut self, host: &mut dyn Host, path: &[Vec<u8>]) -> Result<Option<Value>, Fault> {
         let Some((first, rest)) = path.split_first() else {
             return Ok(None);
         };
         let name = self.heap.intern(first);
-        let variable = if let Some(local) = self.frames.local(name) {
-            Some(self.held(local.value))
-        } else {
-            let slot = self.globals.slot_of(name);
-            slot.and_then(|slot| self.globals.get(slot, &self.heap))
-        };
-        let variable = match variable {
-            None if first == GLOBALS_TABLE => {
+        let variable = match self.held(name, self.globals.slot_of(name)) {
+            Held::Value(value) => Some(value),
+            Held::Nil => match self.library.find(first) {
+                Some(function) => Some(Value::Builtin(function)),
+                None if self.library.has_namespace(first) => None,
+                None => Some(Value::Nil),
+            },
+            Held::Nothing if first == GLOBALS_TABLE => {
                 Some(Value::Table(self.globals.table(&mut self.heap)))
             }
-            held => held,
+            Held::Nothing => None,
         };
-        let Some(mut value) = variable else {
+        let Some(value) = variable else {
             return Ok(None);
         };
-        for part in rest {
+        self.index_by_each(host, value, rest).map(Some)
+    }
+
+    /// `value` indexed by each part of `parts` in turn, as Luau reads `value.a.b`.
+    fn index_by_each(
+        &mut self,
+        host: &mut dyn Host,
+        value: Value,
+        parts: &[Vec<u8>],
+    ) -> Result<Value, Fault> {
+        let mut value = value;
+        for part in parts {
             let key = Value::String(self.heap.intern(part));
             value = self.index_value(host, value, key)?;
         }
-        Ok(Some(value))
+        Ok(value)
+    }
+
+    /// The value a dotted name leads to where its first part names no variable and the whole name names nothing, as Luau reads it. The longest run of leading parts that names a scene, a function of the script or a library function is that function, indexed by each part after it, which raises Luau's error for indexing a function. Where no run names one, the parts that name a library's namespace lead to nil at the part after them: nil is what the name gives where it ends there, and the part after that raises Luau's error for indexing nil. A first part that names nothing at all is nil itself, and the part after it raises that error.
+    fn read_named_path(&mut self, host: &mut dyn Host, path: &[Vec<u8>]) -> Result<Value, Fault> {
+        for parts in (1..path.len()).rev() {
+            let Some((named, rest)) = path.split_at_checked(parts) else {
+                continue;
+            };
+            let name = named.join(&b'.');
+            let flow = self.linked.function(&name);
+            let function = flow.map(|flow| self.flow_value(flow));
+            let function = function.or_else(|| self.library.find(&name).map(Value::Builtin));
+            if let Some(function) = function {
+                return self.index_by_each(host, function, rest);
+            }
+        }
+        let namespaces = (1..=path.len()).take_while(|parts| {
+            let name = path.get(..*parts).unwrap_or_default().join(&b'.');
+            self.library.has_namespace(&name)
+        });
+        let missing = namespaces.last().unwrap_or(0);
+        match path.get(missing.saturating_add(1)) {
+            Some(part) => {
+                let key = Value::String(self.heap.intern(part));
+                Err(self.index_error(Value::Nil, key))
+            }
+            None => Ok(Value::Nil),
+        }
     }
 
     /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says.
@@ -204,14 +258,38 @@ impl Story {
         Ok(())
     }
 
-    /// `Index`: pops a key and a base beneath it, and pushes the base's value at the key.
+    /// `Index`: pops a key and a base beneath it, and pushes the base's value at the key. Where the instruction looks a method up for the `CallMethod` after it and the base is one whose `__namecall` takes its method calls, the base is not asked for the method and nil is pushed, so that the call reaches the `__namecall`, as Luau asks it before any `__index`.
     pub(super) fn index(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let key = self.pop_one()?;
         let base = self.pop_one()?;
         let (key, base) = (self.heap.single(key), self.heap.single(base));
-        let value = self.index_value(host, base, key)?;
+        let value = if self.named_call(base).is_some() && self.looks_up_method() {
+            Value::Nil
+        } else {
+            self.index_value(host, base, key)?
+        };
         self.stack.push(value);
         Ok(())
+    }
+
+    /// The `__namecall` that takes the method calls on `receiver`, or `None` where the receiver is asked for the method itself: Luau asks the `__namecall` of a receiver that is no table, and never a table's.
+    pub(super) fn named_call(&self, receiver: Value) -> Option<Value> {
+        if matches!(receiver, Value::Table(_)) {
+            None
+        } else {
+            self.metamethod(receiver, Event::NameCall)
+        }
+    }
+
+    /// Whether the instruction that is executing looks up the method of a method call, which is the instruction that stands before the call's `CallMethod` in its statement.
+    fn looks_up_method(&self) -> bool {
+        let Some(at) = self.executing else {
+            return false;
+        };
+        let after = (at.instruction() as usize).saturating_add(1);
+        let chunk = self.chunk(at.sequence(), at.entry());
+        let next = chunk.and_then(|chunk| chunk.code().get(after));
+        matches!(next, Some(Instruction::CallMethod { .. }))
     }
 
     /// The value of `base` at `key`, as Luau indexes: a table's own entry, or what its metatable's `__index` gives, which for a function is what the function returns for the table and the key.
@@ -242,21 +320,21 @@ impl Story {
         Err(Raised::IndexChain.into())
     }
 
-    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next.
+    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next. The table of globals gives the library function of the key's name, which stands behind a script's globals as Luau's library stands behind its own.
     fn index_handler(&mut self, base: Value, key: Value) -> Result<Indexed, Fault> {
         match base {
-            Value::Table(_) | Value::Userdata(_) => {
+            Value::Table(table) => {
+                if let Some(function) = self.library_global(table, key) {
+                    return Ok(Indexed::Value(function));
+                }
                 let handler = self.metamethod(base, Event::Index);
-                if let Some(handler) = handler {
-                    return Ok(Indexed::Handler(handler));
-                }
-                let quiet = matches!(base, Value::Table(_))
-                    || self.metamethod(base, Event::NameCall).is_some();
-                if quiet {
-                    Ok(Indexed::Value(Value::Nil))
-                } else {
-                    Err(self.index_error(base, key))
-                }
+                Ok(handler.map_or(Indexed::Value(Value::Nil), Indexed::Handler))
+            }
+            Value::Userdata(_) => {
+                let handler = self.metamethod(base, Event::Index);
+                handler
+                    .map(Indexed::Handler)
+                    .ok_or_else(|| self.index_error(base, key))
             }
             Value::String(_) => Ok(Indexed::Value(self.string_member(key))),
             Value::Text(_) => Ok(Indexed::Value(Value::Nil)),
@@ -273,21 +351,37 @@ impl Story {
         }
     }
 
-    /// The entry a table itself holds under `key`, where a string key of the table of globals reads the global of that name, and the table's own name reads the table until a script assigns that global.
+    /// The entry a table itself holds under `key`, where a string key of the table of globals reads the global of that name. Until a script assigns that global, the table's own name reads the table, and the name of a scene or a function of the script reads that function, which are the globals Luau's own table of globals holds for a script.
     pub(crate) fn own_entry(&self, table: TableId, key: Value) -> Value {
         if let Value::String(name) = key
             && self.globals.is_table(table)
         {
             let slot = self.globals.slot_of(name);
             let global = slot.and_then(|slot| self.globals.get(slot, &self.heap));
+            let bytes = self.heap.string(name).unwrap_or_default();
             return match global {
                 Some(value) => value,
-                None if self.heap.string(name) == Some(GLOBALS_TABLE) => Value::Table(table),
-                None => Value::Nil,
+                None if bytes == GLOBALS_TABLE => Value::Table(table),
+                None => {
+                    let flow = self.linked.function(bytes);
+                    flow.map_or(Value::Nil, |flow| self.flow_value(flow))
+                }
             };
         }
         let held = self.heap.table(table);
         held.map_or(Value::Nil, |held| held.get(key))
+    }
+
+    /// The library function that the table of globals gives under `key`, where `table` is that table and the library holds a function of the key's name.
+    fn library_global(&self, table: TableId, key: Value) -> Option<Value> {
+        if !self.globals.is_table(table) {
+            return None;
+        }
+        let Value::String(name) = key else {
+            return None;
+        };
+        let function = self.library.find(self.heap.string(name)?);
+        function.map(Value::Builtin)
     }
 
     /// The function of the string library that a string gives under `key`, or nil when the library holds none of that name.
@@ -418,6 +512,17 @@ impl Story {
     }
 }
 
+/// What a story holds under a name.
+#[derive(Clone, Copy, Debug)]
+enum Held {
+    /// The value of a local, or of a global that holds one.
+    Value(Value),
+    /// A global that holds nil, which hides a scene or function of the script of its name and leaves the library in view.
+    Nil,
+    /// No variable.
+    Nothing,
+}
+
 /// What an index found where a table holds no entry of its own.
 #[derive(Clone, Copy, Debug)]
 enum Indexed {
@@ -464,7 +569,7 @@ mod tests {
         called, evaluate, evaluate_beside, evaluate_statements, library, local_function, main,
         number, story, table_with_metatable, text, type_of, vm, vm_with,
     };
-    use crate::native::Builtin;
+    use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::value::SurfaceValue;
 
     type Returned = Result<Vec<SurfaceValue>, String>;
@@ -596,7 +701,282 @@ mod tests {
             nested("t.x.y.z"),
             raises("attempt to index number with 'z'")
         );
-        assert_eq!(nested("nothing.x"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(nested("nothing.x"), raises("attempt to index nil with 'x'"));
+    }
+
+    #[test]
+    fn a_dotted_name_that_no_variable_begins_is_read_as_luau_reads_it() {
+        let helper = Function::named("helper").body(&[Code::Int(7), Code::Return]);
+        let read = |name: &str| {
+            let mut library = library();
+            library.define("math.floor", Builtin::new(type_of));
+            library.define("os.date.parts", Builtin::new(type_of));
+            let code = [Code::get(name), Code::Return];
+            let story = story(&[helper.clone(), main(&code)]);
+            called(&mut vm_with(&story, library), "main")
+        };
+        let of_nil = |key: &str| raises(&alloc::format!("attempt to index nil with '{key}'"));
+        let of_a_function = raises("attempt to index function with 'x'");
+
+        assert_eq!(read("nothing.x"), of_nil("x"));
+        assert_eq!(read("nothing.x.y"), of_nil("x"));
+        assert_eq!(read("helper.x"), of_a_function);
+        assert_eq!(read("helper.x.y"), of_a_function);
+        assert_eq!(read("pcall.x"), of_a_function);
+        assert_eq!(read("math.floor.x"), of_a_function);
+        assert_eq!(read("os.date.parts.x"), of_a_function);
+        assert_eq!(read("math.nope"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read("math.nope.x"), of_nil("x"));
+        assert_eq!(read("math.nope.x.y"), of_nil("x"));
+        assert_eq!(read("os.date.nope"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read("os.date.nope.y"), of_nil("y"));
+        assert_eq!(read("os.nope.parts"), of_nil("parts"));
+    }
+
+    fn rawget(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let Some(table) = context.table(0) else {
+            return Err(context.error("invalid argument #1 to 'rawget' (table expected)"));
+        };
+        let held = context.raw_get(table, context.value(1));
+        context.push(held);
+        Ok(1)
+    }
+
+    /// What `main` returns when its body is `statements`, beside the function `helper`, which returns 7, with `rawget` in the library.
+    fn beside_helper(statements: &[Statement]) -> Returned {
+        let helper = Function::named("helper").body(&[Code::Int(7), Code::Return]);
+        let main = Function::named("main").statements(statements);
+        let mut library = library();
+        library.define("rawget", Builtin::new(rawget));
+        called(&mut vm_with(&story(&[helper, main]), library), "main")
+    }
+
+    #[test]
+    fn the_table_of_globals_holds_the_script_s_functions_and_gives_the_library_s() {
+        let entry = |name: &str| [Code::get("_G"), Code::str(name), Code::Index];
+        let raw = |name: &str| {
+            [
+                Code::get("_G"),
+                Code::str(name),
+                Code::call_std("rawget", 2),
+            ]
+        };
+        let kind = Code::call_std("type", 1);
+        let mut code = Vec::new();
+        for name in ["helper", "pcall", "_G", "nowhere"] {
+            code.extend(entry(name));
+            code.push(kind.clone());
+            code.extend(raw(name));
+            code.push(kind.clone());
+        }
+        code.extend([Code::get("_G.helper"), Code::call_value(0)]);
+        code.extend([Code::get("_G.pcall"), kind]);
+        code.extend([Code::Pack(10), Code::Return]);
+
+        let kinds = [
+            "function", "function", "function", "nil", "table", "table", "nil", "nil",
+        ];
+        let mut held: Vec<SurfaceValue> = kinds.iter().map(|kind| text(kind)).collect();
+        held.extend([number(7.0), text("function")]);
+        assert_eq!(beside_helper(&[Statement::new(&code)]), gives(&held));
+        assert_eq!(
+            beside_helper(&[Statement::new(&[Code::get("_G.helper.x"), Code::Return])]),
+            raises("attempt to index function with 'x'")
+        );
+        assert_eq!(
+            beside_helper(&[Statement::new(&[Code::get("_G.nowhere.x"), Code::Return])]),
+            raises("attempt to index nil with 'x'")
+        );
+    }
+
+    #[test]
+    fn a_global_that_holds_nil_hides_a_function_of_the_script_and_not_one_of_the_library() {
+        let kind = Code::call_std("type", 1);
+        let statements = [
+            Statement::new(&[Code::Nil, Code::set("helper")]),
+            Statement::new(&[
+                Code::get("_G"),
+                Code::str("pcall"),
+                Code::Nil,
+                Code::StoreIndex,
+            ]),
+            Statement::new(&[
+                Code::get("helper"),
+                kind.clone(),
+                Code::get("_G.helper"),
+                kind.clone(),
+                Code::get("pcall"),
+                kind.clone(),
+                Code::get("_G"),
+                Code::str("pcall"),
+                Code::Index,
+                kind.clone(),
+                Code::get("_G"),
+                Code::str("pcall"),
+                Code::call_std("rawget", 2),
+                kind,
+                Code::Pack(5),
+                Code::Return,
+            ]),
+        ];
+
+        assert_eq!(
+            beside_helper(&statements),
+            gives(&[
+                text("nil"),
+                text("nil"),
+                text("function"),
+                text("function"),
+                text("nil")
+            ])
+        );
+    }
+
+    #[test]
+    fn a_dotted_name_whose_first_part_is_a_global_that_holds_nil_leaves_the_library_in_view() {
+        let read = |cleared: &str, name: &str| {
+            let mut library = library();
+            library.define("rawget", Builtin::new(rawget));
+            library.define("math.floor", Builtin::new(type_of));
+            let helper = Function::named("helper").body(&[Code::Int(7), Code::Return]);
+            let main = Function::named("main").statements(&[
+                Statement::new(&[Code::Nil, Code::set(cleared)]),
+                Statement::new(&[Code::get(name), Code::Return]),
+            ]);
+            called(&mut vm_with(&story(&[helper, main]), library), "main")
+        };
+        let kind = |cleared: &str, name: &str| {
+            let mut library = library();
+            library.define("math.floor", Builtin::new(type_of));
+            let main = Function::named("main").statements(&[
+                Statement::new(&[Code::Nil, Code::set(cleared)]),
+                Statement::new(&[Code::get(name), Code::call_std("type", 1), Code::Return]),
+            ]);
+            called(&mut vm_with(&story(&[main]), library), "main")
+        };
+
+        assert_eq!(
+            read("pcall", "pcall.x"),
+            raises("attempt to index function with 'x'")
+        );
+        assert_eq!(
+            read("helper", "helper.x"),
+            raises("attempt to index nil with 'x'")
+        );
+        assert_eq!(kind("math", "math.floor"), gives(&[text("function")]));
+        assert_eq!(read("math", "math.nope"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(
+            read("math", "math.nope.x"),
+            raises("attempt to index nil with 'x'")
+        );
+    }
+
+    #[test]
+    fn a_closure_that_captured_a_global_reads_it_as_the_global_reads_once_it_holds_nil() {
+        let kind = Code::call_std("type", 1);
+        let reads = [
+            Code::get("helper"),
+            kind.clone(),
+            Code::get("pcall"),
+            kind,
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let read = local_function("read", "\0read", &[], &["helper", "pcall"], &reads);
+        let clearing = |name: &str| {
+            Statement::new(&[
+                Code::get("_G"),
+                Code::str(name),
+                Code::Nil,
+                Code::StoreIndex,
+            ])
+        };
+        let statements = [
+            read,
+            clearing("helper"),
+            clearing("pcall"),
+            Statement::new(&[Code::get("read"), Code::call_value(0), Code::Return]),
+        ];
+
+        assert_eq!(
+            beside_helper(&statements),
+            gives(&[text("nil"), text("function")])
+        );
+    }
+
+    #[test]
+    fn a_local_that_refers_to_another_variable_reads_that_variable_and_nothing_else() {
+        let code = [
+            Code::GlobalPtr("pcall".into()),
+            Code::local("alias"),
+            Code::get("alias"),
+            Code::Int(3),
+            Code::set("alias"),
+            Code::get("alias"),
+            Code::get("pcall"),
+            Code::Pack(3),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            evaluate(&code),
+            gives(&[SurfaceValue::Nil, number(3.0), number(3.0)])
+        );
+    }
+
+    #[test]
+    fn a_closure_that_captured_the_name_of_a_function_reads_the_function_until_it_is_assigned() {
+        let kind = Code::call_std("type", 1);
+        let reads = [
+            Code::get("helper"),
+            kind.clone(),
+            Code::get("pcall"),
+            kind.clone(),
+            Code::get("_G"),
+            kind,
+            Code::get("nowhere"),
+            Code::Pack(4),
+            Code::Return,
+        ];
+        let captured = ["helper", "pcall", "_G", "nowhere"];
+        let read = local_function("read", "\0read", &[], &captured, &reads);
+        let replaces = [
+            Code::str("replaced"),
+            Code::set("helper"),
+            Code::Int(4),
+            Code::set("nowhere"),
+            Code::Void,
+            Code::Return,
+        ];
+        let names = ["helper", "nowhere"];
+        let replace = local_function("replace", "\0replace", &[], &names, &replaces);
+        let reading = [Code::get("read"), Code::call_value(0), Code::Return];
+        let replacing = [
+            Code::get("replace"),
+            Code::call_value(0),
+            Code::Pop,
+            Code::get("helper"),
+            Code::get("_G.helper"),
+            Code::get("nowhere"),
+            Code::get("read"),
+            Code::call_value(0),
+            Code::Pack(4),
+            Code::Return,
+        ];
+        let kinds = |helper: &str, nowhere: SurfaceValue| {
+            [text(helper), text("function"), text("table"), nowhere]
+        };
+
+        assert_eq!(
+            beside_helper(&[read.clone(), Statement::new(&reading)]),
+            gives(&kinds("function", SurfaceValue::Nil))
+        );
+        let mut replaced = Vec::from([text("replaced"), text("replaced"), number(4.0)]);
+        replaced.extend(kinds("string", number(4.0)));
+        assert_eq!(
+            beside_helper(&[read, replace, Statement::new(&replacing)]),
+            gives(&replaced)
+        );
     }
 
     #[test]

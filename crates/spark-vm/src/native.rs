@@ -176,6 +176,15 @@ impl Library {
         u16::try_from(place).ok().map(BuiltinId)
     }
 
+    /// Whether `name` is the name of a namespace of the library: the part before a dot in the name of a function it holds, as `math` in `math.floor`.
+    pub(crate) fn has_namespace(&self, name: &[u8]) -> bool {
+        let dotted = [name, b"."].concat();
+        let functions = &self.functions;
+        let place = functions.partition_point(|(held, _)| held.as_bytes() < dotted.as_slice());
+        let first = functions.get(place);
+        first.is_some_and(|(held, _)| held.as_bytes().starts_with(&dotted))
+    }
+
     /// The function at the place that [`Library::find`] gave.
     pub(crate) fn builtin(&self, id: BuiltinId) -> Option<Builtin> {
         self.functions.get(id.index()).map(|(_, builtin)| *builtin)
@@ -728,6 +737,22 @@ mod tests {
         assert!(holds(&library, b"display", reads_table));
         assert!(holds(&library, b"print", ends_line));
         assert_eq!(library.find(b"warn"), None);
+    }
+
+    #[test]
+    fn a_namespace_is_what_stands_before_a_dot_in_a_function_s_name() {
+        let mut library = Library::new();
+        library.define("math.floor", Builtin::new(ends_line));
+        library.define("mathematics", Builtin::new(ends_line));
+        library.define("os.date.parts", Builtin::new(ends_line));
+
+        assert!(library.has_namespace(b"math"));
+        assert!(library.has_namespace(b"os"));
+        assert!(library.has_namespace(b"os.date"));
+        assert!(!library.has_namespace(b"mat"));
+        assert!(!library.has_namespace(b"mathematics"));
+        assert!(!library.has_namespace(b"math.floor"));
+        assert!(!library.has_namespace(b""));
     }
 
     #[test]

@@ -447,7 +447,11 @@ impl Story {
         self.call_builtin(host, function.id, base, Value::Builtin(function.id))
     }
 
-    /// What a method call reaches on its receiver in the place of the built-in method that the string `name` names. The receiver is the first of the arguments from `base` on. A table or a userdata gives what it holds under the method's own name, by its own entry or through its `__index`, and a userdata that holds nothing there gives its `__namecall`. `None` where `name` names no built-in method or the receiver gives nothing, so that the library's function answers.
+    /// What a method call reaches on its receiver in the place of the built-in method that the string `name` names, as Luau looks a method up. The receiver is the first of the arguments from `base` on. A table gives what it holds under the method's own name, by its own entry or through its `__index`, and the library's function answers where it holds nothing. A userdata gives its `__namecall` where it has one, and otherwise what its `__index` gives under the method's name. `None` where `name` names no built-in method or the receiver leaves the method to the library.
+    ///
+    /// # Errors
+    ///
+    /// The error Luau raises for a userdata that has no such method: the one for indexing it where it has no `__index`, and the one that names the missing method where its `__index` gives nil.
     fn own_method(
         &mut self,
         host: &mut dyn Host,
@@ -462,14 +466,19 @@ impl Story {
         let Some(receiver @ (Value::Table(_) | Value::Userdata(_))) = receiver else {
             return Ok(None);
         };
-        let own = self.index_value(host, receiver, Value::String(method))?;
-        if !own.is_nil() {
-            return Ok(Some(own));
+        if let Some(named) = self.named_call(receiver) {
+            return Ok(Some(named));
         }
-        let asked = matches!(receiver, Value::Userdata(_));
-        Ok(asked
-            .then(|| self.metamethod(receiver, Event::NameCall))
-            .flatten())
+        let own = self.index_value(host, receiver, Value::String(method))?;
+        if own.is_nil() && matches!(receiver, Value::Userdata(_)) {
+            let name = self.heap.string(method).unwrap_or_default();
+            return Err(Raised::MissingMethod {
+                name: String::from_utf8_lossy(name).into_owned(),
+                of: self.type_name(receiver),
+            }
+            .into());
+        }
+        Ok((!own.is_nil()).then_some(own))
     }
 
     /// The function that a script put in the library's place for the library function `function`, which the string `name` names: the entry of that name in the table that the global of the function's namespace holds. `None` where no script gave that global a value, which one bit says.
@@ -530,7 +539,7 @@ impl Story {
         self.call(host, called, base, None)
     }
 
-    /// `CallMethod`: calls the value on top of the stack as the method `name` of the call's first argument, the receiver, which stands before the other arguments or after them, as `receiver` says. A receiver that is no table and has a `__namecall` answers for a method it does not have.
+    /// `CallMethod`: calls the value on top of the stack as the method `name` of the call's first argument, the receiver, which stands before the other arguments or after them, as `receiver` says. The value is what the `Index` before the call looked up. A receiver whose `__namecall` takes its method calls is answered by that `__namecall`, which the lookup left unasked.
     pub(super) fn call_method(
         &mut self,
         host: &mut dyn Host,
@@ -548,12 +557,7 @@ impl Story {
         }
         let first = self.stack.get(base).copied();
         let first = first.map(|first| self.heap.single(first));
-        let named = match (called, first) {
-            (Value::Nil, Some(first)) if !matches!(first, Value::Table(_)) => {
-                self.metamethod(first, Event::NameCall)
-            }
-            _ => None,
-        };
+        let named = first.and_then(|first| self.named_call(first));
         self.calls = self.calls.saturating_add(1);
         self.call(host, named.unwrap_or(called), base, Some(name))
     }
@@ -1027,35 +1031,149 @@ mod tests {
         assert_eq!(evaluate_statements(&statements), gives(&[number(9.0)]));
     }
 
-    #[test]
-    fn a_userdata_answers_for_a_method_it_does_not_have_through_namecall() {
-        let handler = [Code::get("x"), Code::Return];
-        let statements = [
-            Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
-            local_function("answer", "\0answer", &["self", "x"], &[], &handler),
-            Statement::new(&[
+    /// The statements that make the local `proxy` a userdata whose metatable holds, under each key of `handlers`, a function of the parameters `self` and `x` with the body given with the key.
+    fn proxy_with(handlers: &[(&str, &[Code])]) -> Vec<Statement> {
+        let mut statements = Vec::from([Statement::new(&[
+            Code::call_std("newproxy", 0),
+            Code::local("proxy"),
+        ])]);
+        for (index, (key, body)) in handlers.iter().enumerate() {
+            let name = alloc::format!("handler{index}");
+            let symbol = alloc::format!("\0handler{index}");
+            statements.push(local_function(&name, &symbol, &["self", "x"], &[], body));
+            statements.push(Statement::new(&[
                 Code::get("proxy"),
                 Code::call_std("getmetatable", 1),
-                Code::str("__namecall"),
-                Code::get("answer"),
+                Code::str(key),
+                Code::get(&name),
                 Code::StoreIndex,
-            ]),
-            Statement::new(&[
-                Code::Int(10),
-                Code::get("proxy"),
-                Code::get("proxy"),
-                Code::str("anything"),
-                Code::Index,
-                Code::CallMethod {
-                    name: "anything".into(),
-                    arguments: 2,
-                    receiver: ReceiverPlace::Last,
-                },
-                Code::Return,
-            ]),
-        ];
+            ]));
+        }
+        statements
+    }
 
-        assert_eq!(evaluate_statements(&statements), gives(&[number(10.0)]));
+    /// The call `proxy:anything(10)` as a compiler writes it, and the return of what it gives.
+    fn calling_a_method_of_the_proxy() -> Statement {
+        Statement::new(&[
+            Code::get("proxy"),
+            Code::Int(10),
+            Code::get("proxy"),
+            Code::str("anything"),
+            Code::Index,
+            Code::CallMethod {
+                name: "anything".into(),
+                arguments: 2,
+                receiver: ReceiverPlace::First,
+            },
+            Code::Return,
+        ])
+    }
+
+    #[test]
+    fn a_method_call_on_a_userdata_asks_its_namecall_and_never_its_index() {
+        let names = [
+            Code::str("named "),
+            Code::get("x"),
+            Code::Intrinsic(IntrinsicOp::Concat),
+        ];
+        let named = [&names[..], &[Code::Return]].concat();
+        let refuses = [
+            Code::str("the index ran"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ];
+        let on = |handlers: &[(&str, &[Code])]| {
+            let mut statements = proxy_with(handlers);
+            statements.push(calling_a_method_of_the_proxy());
+            evaluate_statements(&statements)
+        };
+
+        assert_eq!(on(&[("__namecall", &named)]), gives(&[text("named 10")]));
+        assert_eq!(
+            on(&[("__index", &refuses), ("__namecall", &named)]),
+            gives(&[text("named 10")])
+        );
+    }
+
+    #[test]
+    fn a_method_call_on_a_userdata_with_no_namecall_looks_the_method_up_as_an_index_does() {
+        let method = [Code::get("x"), Code::Return];
+        let gives_a_method = [
+            Code::Sym("\0method".into()),
+            Code::MakeClosure {
+                captures: 0,
+                arity: 2,
+            },
+            Code::Return,
+        ];
+        let gives_nothing = [Code::Nil, Code::Return];
+        let on = |handlers: &[(&str, &[Code])]| {
+            let mut statements = Vec::from([local_function(
+                "method",
+                "\0method",
+                &["self", "x"],
+                &[],
+                &method,
+            )]);
+            statements.extend(proxy_with(handlers));
+            statements.push(calling_a_method_of_the_proxy());
+            evaluate_statements(&statements)
+        };
+
+        assert_eq!(on(&[("__index", &gives_a_method)]), gives(&[number(10.0)]));
+        assert_eq!(
+            on(&[("__index", &gives_nothing)]),
+            Err("attempt to call missing method 'anything' of userdata".into())
+        );
+        assert_eq!(
+            on(&[]),
+            Err("attempt to index userdata with 'anything'".into())
+        );
+    }
+
+    #[test]
+    fn a_read_of_a_userdata_s_entry_is_never_its_namecall_s_to_answer() {
+        let named = [Code::str("named"), Code::Return];
+        let reading = |code: &[Code]| {
+            let mut statements = proxy_with(&[("__namecall", &named)]);
+            statements.push(Statement::new(code));
+            evaluate_statements(&statements)
+        };
+        let by_an_index = [
+            Code::get("proxy"),
+            Code::str("anything"),
+            Code::Index,
+            Code::Return,
+        ];
+        let by_a_number = [Code::get("proxy"), Code::Int(1), Code::Index, Code::Return];
+        let by_a_dotted_name = [Code::get("proxy.anything"), Code::Return];
+        let called_with_a_dot = [
+            Code::get("proxy"),
+            Code::str("anything"),
+            Code::Index,
+            Code::get("proxy"),
+            Code::Int(1),
+            Code::call_value(2),
+            Code::Return,
+        ];
+        let written = [
+            Code::get("proxy"),
+            Code::str("anything"),
+            Code::Int(1),
+            Code::StoreIndex,
+            Code::Nil,
+            Code::Return,
+        ];
+        let of_a_name = Err("attempt to index userdata with 'anything'".into());
+
+        assert_eq!(reading(&by_an_index), of_a_name);
+        assert_eq!(
+            reading(&by_a_number),
+            Err("attempt to index userdata with number".into())
+        );
+        assert_eq!(reading(&by_a_dotted_name), of_a_name);
+        assert_eq!(reading(&called_with_a_dot), of_a_name);
+        assert_eq!(reading(&written), of_a_name);
     }
 
     #[test]
@@ -1453,6 +1571,30 @@ mod tests {
             Statement::new(&[Code::MakeTable { pairs: 0 }, Code::set("math")]),
             Statement::new(&[Code::Num(1.5), floor.clone(), Code::Return]),
         ];
+        let inherited = [
+            local_function(
+                "mine",
+                "\0mine",
+                &["x"],
+                &[],
+                &[Code::Int(99), Code::Return],
+            ),
+            Statement::new(&[
+                Code::MakeTable { pairs: 0 },
+                Code::str("__index"),
+                Code::str("floor"),
+                Code::get("mine"),
+                Code::MakeTable { pairs: 1 },
+                Code::MakeTable { pairs: 1 },
+                Code::call_std("setmetatable", 2),
+                Code::set("math"),
+            ]),
+            Statement::new(&[Code::Num(1.5), floor.clone(), Code::Return]),
+        ];
+        let numbered = [
+            Statement::new(&[Code::Int(5), Code::set("math")]),
+            Statement::new(&[Code::Num(1.5), floor.clone(), Code::Return]),
+        ];
         let run = |statements: &[Statement]| {
             let mut library = library();
             library.define("math.floor", Builtin::new(minus_one).taking(1));
@@ -1470,6 +1612,54 @@ mod tests {
         assert_eq!(run(&plain), (false, gives(&[number(-1.0)]), false));
         assert_eq!(run(&replaced), (false, gives(&[number(99.0)]), true));
         assert_eq!(run(&emptied), (false, gives(&[number(-1.0)]), true));
+        assert_eq!(run(&inherited), (false, gives(&[number(-1.0)]), true));
+        assert_eq!(run(&numbered), (false, gives(&[number(-1.0)]), true));
+    }
+
+    #[test]
+    fn a_closure_that_assigns_the_namespace_it_captured_puts_its_table_in_the_library_s_place() {
+        let floor = Code::Native {
+            name: "math.floor".into(),
+            arguments: 1,
+            form: NativeForm::Fixed,
+        };
+        let replaces = [
+            Code::str("floor"),
+            Code::get("mine"),
+            Code::MakeTable { pairs: 1 },
+            Code::set("math"),
+            Code::Void,
+            Code::Return,
+        ];
+        let statements = [
+            local_function(
+                "mine",
+                "\0mine",
+                &["x"],
+                &[],
+                &[Code::Int(99), Code::Return],
+            ),
+            local_function("replace", "\0replace", &[], &["math", "mine"], &replaces),
+            Statement::new(&[
+                Code::Num(1.5),
+                floor.clone(),
+                Code::get("replace"),
+                Code::call_value(0),
+                Code::Pop,
+                Code::Num(1.5),
+                floor,
+                Code::Pack(2),
+                Code::Return,
+            ]),
+        ];
+        let mut library = library();
+        library.define("math.floor", Builtin::new(minus_one).taking(1));
+        let main = Function::named("main").statements(&statements);
+
+        assert_eq!(
+            called(&mut vm_with(&story(&[main]), library), "main"),
+            gives(&[number(-1.0), number(99.0)])
+        );
     }
 
     fn built_in(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
@@ -1564,35 +1754,40 @@ mod tests {
     }
 
     #[test]
-    fn a_method_called_by_name_on_a_userdata_asks_its_index_and_then_its_namecall() {
-        let answers = [Code::str("answered"), Code::Return];
-        let proxy_with = |key: &str| {
-            [
-                Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
-                local_function("answer", "\0answer", &["self"], &[], &answers),
-                Statement::new(&[
-                    Code::get("proxy"),
-                    Code::call_std("getmetatable", 1),
-                    Code::str(key),
-                    Code::get("answer"),
-                    Code::StoreIndex,
-                ]),
-                Statement::new(&[Code::get("proxy"), method(1), Code::Return]),
-            ]
-        };
-        let bare = [
-            Statement::new(&[Code::call_std("newproxy", 0), Code::local("proxy")]),
-            Statement::new(&[Code::get("proxy"), method(1), Code::Return]),
+    fn a_built_in_method_s_name_called_on_a_userdata_asks_its_namecall_and_then_its_index() {
+        let named = [Code::str("named"), Code::Return];
+        let own = [Code::str("own"), Code::Return];
+        let gives_its_own = [
+            Code::Sym("\0own".into()),
+            Code::MakeClosure {
+                captures: 0,
+                arity: 1,
+            },
+            Code::Return,
         ];
+        let gives_nothing = [Code::Nil, Code::Return];
+        let on = |handlers: &[(&str, &[Code])]| {
+            let mut statements = Vec::from([local_function("own", "\0own", &["self"], &[], &own)]);
+            statements.extend(proxy_with(handlers));
+            statements.push(Statement::new(&[
+                Code::get("proxy"),
+                method(1),
+                Code::Return,
+            ]));
+            with_a_built_in_method(&statements)
+        };
 
+        assert_eq!(on(&[("__namecall", &named)]), gives(&[text("named")]));
         assert_eq!(
-            with_a_built_in_method(&proxy_with("__namecall")),
-            gives(&[text("answered")])
+            on(&[("__index", &gives_its_own), ("__namecall", &named)]),
+            gives(&[text("named")])
         );
+        assert_eq!(on(&[("__index", &gives_its_own)]), gives(&[text("own")]));
         assert_eq!(
-            with_a_built_in_method(&bare),
-            Err("attempt to index userdata with 'gsub'".into())
+            on(&[("__index", &gives_nothing)]),
+            Err("attempt to call missing method 'gsub' of userdata".into())
         );
+        assert_eq!(on(&[]), Err("attempt to index userdata with 'gsub'".into()));
     }
 
     /// What `main` gives when the metatable of the table `t` holds, under `key`, a function of `parameters` that runs `handler`, and `main` then runs `start`.

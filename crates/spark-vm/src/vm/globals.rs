@@ -1,8 +1,8 @@
 //! A story's globals.
 //!
-//! A [`Globals`] holds each global in a slot. Linking gives every name that an instruction reads or writes as a variable its slot, so an instruction reaches its global by the slot's number, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does.
+//! A [`Globals`] holds each global in a slot. Linking gives every name that an instruction reads or writes as a variable its slot, so an instruction reaches its global by the slot's number, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does, and the cell of a global that was never assigned holds no value at all until the global or a closure assigns it.
 //!
-//! A global whose name is that of a library's namespace shadows the library once it is assigned: [`Globals::is_shadowing`] answers from one bit, so a call of a library function looks at no global unless a script has replaced its namespace.
+//! A global whose name is that of a library's namespace shadows the library once it is assigned, or once a closure captured it and may assign it: [`Globals::is_shadowing`] answers from one bit, so a call of a library function looks at no global unless a script has replaced its namespace.
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -65,24 +65,22 @@ impl Globals {
         Some(slot)
     }
 
-    /// What the global in `slot` holds, or `None` when it was never assigned.
+    /// What the global in `slot` holds, or `None` when it was never assigned, by the script or by a closure that captured it.
     pub(crate) fn get(&self, slot: GlobalSlot, heap: &Heap) -> Option<Value> {
-        let global = self
-            .slots
-            .get(slot.index())
-            .filter(|global| global.assigned)?;
+        let global = self.slots.get(slot.index())?;
         if let Value::VarPtr(cell) = global.value {
-            Some(heap.cell(cell).unwrap_or(Value::Nil))
+            assigned(heap.cell(cell).unwrap_or(Value::Nil))
         } else {
-            Some(global.value)
+            global.assigned.then_some(global.value)
         }
     }
 
-    /// Assigns `value` to the global in `slot`, through its cell where a closure captured it. A value that is a reference to a variable binds the global to that variable instead.
+    /// Assigns `value` to the global in `slot`, through its cell where a closure captured it. A value that is a reference to a variable binds the global to that variable instead, and no value at all is nil, so that a global that was assigned holds a value.
     pub(crate) fn set(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
         let Some(global) = self.slots.get_mut(slot.index()) else {
             return;
         };
+        let value = value.or_nil();
         if let Value::VarPtr(cell) = global.value
             && !matches!(value, Value::VarPtr(_))
         {
@@ -96,18 +94,32 @@ impl Globals {
         }
     }
 
-    /// The cell of the global in `slot`, which every closure that captures the global shares. The global is given one, holding what it held, when it has none.
+    /// The cell of the global in `slot`, which every closure that captures the global shares. The global is given one when it has none, holding what the global held, or no value at all where the global was never assigned. A closure writes the cell without the global's being told, so a namespace's global counts as shadowing its library from then on.
     pub(crate) fn cell(&mut self, slot: GlobalSlot, heap: &mut Heap) -> Option<CellId> {
         let global = self.slots.get_mut(slot.index())?;
         if let Value::VarPtr(cell) = global.value {
             return Some(cell);
         }
-        let cell = heap.new_cell(global.value);
+        let held = if global.assigned {
+            global.value
+        } else {
+            Value::Void
+        };
+        let cell = heap.new_cell(held);
         global.value = Value::VarPtr(cell);
+        if let Some(bit) = global.namespace {
+            self.shadowing |= 1 << bit;
+        }
         Some(cell)
     }
 
-    /// Whether a global of the namespace with the bit `bit` was assigned, so that it may hold a table that replaces the library's functions.
+    /// Whether `cell` is the cell of the global in `slot`, which is what a closure that captured the global holds in its own local of the global's name.
+    pub(crate) fn holds_cell(&self, slot: GlobalSlot, cell: CellId) -> bool {
+        let global = self.slots.get(slot.index());
+        global.is_some_and(|global| global.value == Value::VarPtr(cell))
+    }
+
+    /// Whether a global of the namespace with the bit `bit` was assigned or captured, so that it may hold a table that replaces the library's functions.
     pub(crate) const fn is_shadowing(&self, bit: u8) -> bool {
         self.shadowing & (1 << bit) != 0
     }
@@ -127,6 +139,15 @@ impl Globals {
     /// Whether `table` is the table a script reads its globals through.
     pub(crate) fn is_table(&self, table: TableId) -> bool {
         self.table == Some(table)
+    }
+}
+
+/// What a global's cell holds, or `None` for the cell of a global that was never assigned, which holds no value at all.
+const fn assigned(held: Value) -> Option<Value> {
+    if matches!(held, Value::Void) {
+        None
+    } else {
+        Some(held)
     }
 }
 
@@ -197,6 +218,54 @@ mod tests {
         assert_eq!(heap.cell(cell), Some(Value::Number(2.0)));
         heap.set_cell(cell, Value::Number(3.0));
         assert_eq!(globals.get(slot, &heap), Some(Value::Number(3.0)));
+    }
+
+    #[test]
+    fn the_cell_of_a_global_that_was_never_assigned_holds_nothing_until_it_is_written() {
+        let mut heap = Heap::new();
+        let mut globals = Globals::new(&[named(b"score", None)], &mut heap);
+        let slot = globals.slot_of(heap.intern(b"score")).unwrap();
+
+        let cell = globals.cell(slot, &mut heap).unwrap();
+        assert_eq!(globals.get(slot, &heap), None);
+        assert_eq!(heap.cell(cell), Some(Value::Void));
+
+        heap.set_cell(cell, Value::Nil);
+        assert_eq!(globals.get(slot, &heap), Some(Value::Nil));
+        heap.set_cell(cell, Value::Number(4.0));
+        assert_eq!(globals.get(slot, &heap), Some(Value::Number(4.0)));
+        globals.set(slot, Value::Void, &mut heap);
+        assert_eq!(globals.get(slot, &heap), Some(Value::Nil));
+    }
+
+    #[test]
+    fn a_namespace_whose_global_a_closure_captured_counts_as_shadowed() {
+        let mut heap = Heap::new();
+        let mut globals = Globals::new(&[named(b"math", Some(3))], &mut heap);
+        let math = globals.slot_of(heap.intern(b"math")).unwrap();
+        assert!(!globals.is_shadowing(3));
+
+        globals.cell(math, &mut heap).unwrap();
+
+        assert!(globals.is_shadowing(3));
+        assert_eq!(globals.get(math, &heap), None);
+    }
+
+    #[test]
+    fn a_global_knows_its_own_cell_from_any_other() {
+        let mut heap = Heap::new();
+        let names = [named(b"score", None), named(b"lives", None)];
+        let mut globals = Globals::new(&names, &mut heap);
+        let score = globals.slot_of(heap.intern(b"score")).unwrap();
+        let lives = globals.slot_of(heap.intern(b"lives")).unwrap();
+        let other = heap.new_cell(Value::Nil);
+        assert!(!globals.holds_cell(score, other));
+
+        let cell = globals.cell(score, &mut heap).unwrap();
+
+        assert!(globals.holds_cell(score, cell));
+        assert!(!globals.holds_cell(score, other));
+        assert!(!globals.holds_cell(lives, cell));
     }
 
     #[test]
