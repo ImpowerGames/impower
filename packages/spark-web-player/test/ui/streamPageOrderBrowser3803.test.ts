@@ -124,6 +124,7 @@ define style.card {
       const [four, five] = [comes(moments, BUBBLE, "four"), comes(moments, BUBBLE, "five")];
       expect(four, told).toBeGreaterThan(180);
       expect(four, told).toBeLessThan(450);
+      expect(five, told).toBeLessThan(Infinity);
       expect(longest(moments, four, five), told).toBeGreaterThan(215);
       expect(moments.find(({ at }) => at >= four)!.seen[".card"]![0]!.height, told).toBeLessThan(110);
       expect(moments.at(-1)!.seen[".card"]![0]!.height, told).toBeCloseTo(140, 0);
@@ -352,6 +353,7 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
       const moments = await call<Moment[]>(page, "press", [BUBBLE], 1600);
       const told = tell(moments);
       expect(comes(moments, BUBBLE, "three"), told).toBeGreaterThan(650);
+      expect(comes(moments, BUBBLE, "four"), told).toBeLessThan(Infinity);
       expect(longest(moments, comes(moments, BUBBLE, "three"), comes(moments, BUBBLE, "four")), told).toBeGreaterThan(265);
     });
   }, 60_000);
