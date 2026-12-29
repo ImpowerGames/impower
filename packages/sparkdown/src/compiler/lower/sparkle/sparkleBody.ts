@@ -5,7 +5,7 @@ import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
-import { TEMPLATE_TAG } from "../../syntax/contentKinds";
+import { isBuiltInLineKind, TEMPLATE_TAG } from "../../syntax/contentKinds";
 import { isTemplated, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -153,6 +153,9 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     children: [],
   };
   element.children = buildBlockEntries();
+  if (name && isBuiltInLineKind(tag)) {
+    locateProp(element, bindingSpan(name.from, name.to, ctx));
+  }
   return element;
 }
 

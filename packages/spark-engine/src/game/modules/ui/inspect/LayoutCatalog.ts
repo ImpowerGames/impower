@@ -9,6 +9,7 @@ import {
   clearMarkOf,
   componentBody,
   kindWithin,
+  lineName,
   matchesSelector,
   namesElement,
   walkLayoutTree,
@@ -458,7 +459,7 @@ export class LayoutCatalog {
       return [
         {
           name: placeName(node, around),
-          written: writtenName(node, around),
+          written: lineName(node, around),
           ...(base === undefined || placement?.outside === false ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),

@@ -3,7 +3,12 @@ import { defineDiagnostics } from "../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "template-kind": {
     severity: "warning",
-    text: "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.",
+    text: "This `template` takes no line, because it names no kind of line and holds nothing that takes one. Name the kind on it, or put a `content` with a `#kind` inside it.",
+    example: "template #kind=dialogue { text }",
+  },
+  "kind-without-template": {
+    severity: "error",
+    text: "A {{owner}} makes its entries only from `template` elements, so `{{head}}` makes none. Write `{{template}}`.",
   },
   "element-without-template": {
     severity: "warning",

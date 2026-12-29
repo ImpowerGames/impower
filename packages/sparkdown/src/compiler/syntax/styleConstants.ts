@@ -77,11 +77,6 @@ export const DISPLAY_TARGETS: readonly string[] = [
   "portrait",
   "speakername",
   "speakerparen",
-  "title",
-  "heading",
-  "transitional",
-  "dialogue",
-  "action",
   "choice",
 ];
 

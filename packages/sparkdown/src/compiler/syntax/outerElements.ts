@@ -10,7 +10,7 @@ import type {
   PropValue,
 } from "../types/sparkleTypes";
 
-import { isContent, kindOf } from "./contentKinds";
+import { isBuiltInLineKind, isContent, kindOf } from "./contentKinds";
 
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
 
@@ -152,17 +152,26 @@ const writtenClasses = (node: ElementNode): string[] => {
 
 export const carriesComponentName = (node: ElementNode): boolean => Boolean(componentNames.get(node)?.size);
 
-export const writtenName = (node: ElementNode, around?: string): string => {
+const nameOf = (node: ElementNode, around: string | undefined, isShown: (name: string) => boolean): string => {
   const kind = kindOf(node, around);
-  return isContent(node) ? (kind ?? node.tag) : [node.tag, ...writtenClasses(node), ...(kind ? [kind] : [])].join(" ");
+  return isContent(node)
+    ? (kind ?? node.tag)
+    : [...[node.tag, ...writtenClasses(node)].filter(isShown), ...(kind ? [kind] : [])].join(" ");
 };
+
+export const writtenName = (node: ElementNode, around?: string): string => nameOf(node, around, () => true);
+
+const takesLineByName = (name: string): boolean => !isBuiltInLineKind(name);
+
+export const lineName = (node: ElementNode, around?: string): string => nameOf(node, around, takesLineByName);
 
 export const ownNames = (node: ElementNode): string[] =>
   isContent(node) ? [] : [node.tag, node.name, ...writtenClasses(node)].filter((name): name is string => Boolean(name));
 
 export const lineNames = (node: ElementNode, around?: string): string[] => {
   const kind = kindOf(node, around);
-  return kind ? [...ownNames(node), kind] : ownNames(node);
+  const names = ownNames(node).filter(takesLineByName);
+  return kind ? [...names, kind] : names;
 };
 
 function dressedBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
