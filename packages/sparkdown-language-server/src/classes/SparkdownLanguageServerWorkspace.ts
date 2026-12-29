@@ -304,8 +304,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
+  protected lastTypesProgram(entry: string): SparkProgram | undefined {
+    return isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
+  }
+
   protected typesProgram(entry: string): SparkProgram | undefined {
-    const program = isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
+    const program = this.lastTypesProgram(entry);
     return program && this.programCurrent(program) ? program : undefined;
   }
 
@@ -313,6 +317,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this.luauDocumentDiagnostics.get(program.uri)?.program === program
       ? this.scriptsCurrent(program.scripts)
       : super.programCurrent(program);
+  }
+
+  typeNames(uri: string): readonly string[] {
+    return this.lastTypesProgram(this.typesSource(uri).entry)?.typeNames ?? [];
   }
 
   protected holdsTypes({ entry, isCurrent }: { entry: string; isCurrent: boolean }): boolean {

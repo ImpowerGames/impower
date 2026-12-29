@@ -22,7 +22,7 @@ for (const file of readdirSync(PORTS).filter((f) => /^TypeInfer.*\.test\.ts$/.te
   await import(`../luau-conformance/typecheck/${file}`);
 }
 
-const INTERNAL_NAME = /\*(blocked|pending-expansion|no-refine|hidden|CYCLE)|VALUELESS|Internal error/;
+const INTERNAL_NAME = /\*(blocked|pending-expansion|no-refine|hidden|CYCLE|error-type)|VALUELESS|Internal error/;
 const GROUP_LIMIT_MS = 120_000;
 
 function inStrict(text: string): string {

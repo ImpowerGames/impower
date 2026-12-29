@@ -128,7 +128,7 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
       const answered = await checks!.completionsAt({ program: main, textDocument: { uri, version: 1 }, position });
       answers.push(answered);
       return answered;
-    });
+    }, () => program.typeNames ?? []);
     const answer: CompletionsAtResult = answers[0] ?? { status: "none" };
     const items = [...(Array.isArray(result) ? result : (result?.items ?? []))].sort(bySortText);
     const item = (label: string) => items.find((found) => found.label === label);
