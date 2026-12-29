@@ -1,3 +1,4 @@
+import { hasLuauExtension } from "@impower/sparkdown/src/program/luauExtensions";
 import { isScriptPath } from "../utils/scriptFiles";
 import { LAYOUT_JOURNAL } from "../utils/fileTree";
 
@@ -69,9 +70,9 @@ export const planScriptRepairs = async (
   read: (path: string) => Promise<ArrayBuffer>,
 ): Promise<ScriptRepair[]> => {
   const candidates = scripts.filter(
-    ({ path, text }) => isScriptPath(path) && !path.endsWith(".luau") && text?.includes("run"),
+    ({ path, text }) => isScriptPath(path) && !hasLuauExtension(path) && text?.includes("run"),
   );
-  if (batches.length === 0 || candidates.length === 0 || !paths.some((path) => path.endsWith(".luau"))) {
+  if (batches.length === 0 || candidates.length === 0 || !paths.some(hasLuauExtension)) {
     return [];
   }
   const { runPathRepairer } = await import("../utils/runPathRepairs");

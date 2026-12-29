@@ -16,7 +16,7 @@ export interface ShowingParts {
   readonly catalog: Pick<LayoutCatalog, "showingWatched">;
   readonly layouts: Pick<MountedLayouts, "values">;
   readonly navigator: Pick<LayoutNavigator, "hiddenRoots" | "shown">;
-  readonly tree: Pick<ElementTree, "root" | "textElements">;
+  readonly tree: Pick<ElementTree, "contentKind" | "root" | "textElements">;
   readonly timeline: Pick<PresenceTimeline, "exitingElements" | "heldBack" | "isLeavingRoot" | "leavingGroup" | "retiringNames">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
 }
@@ -157,6 +157,10 @@ export class ShowingClaims {
       const tag = el.name.split(" ")[0];
       if (holds && tag) {
         held.add(tag);
+        const kind = tree.contentKind(el);
+        if (kind) {
+          held.add(kind);
+        }
       }
       return holds;
     };

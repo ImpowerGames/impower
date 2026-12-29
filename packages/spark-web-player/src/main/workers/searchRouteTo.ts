@@ -56,14 +56,14 @@ const searchRouteFrom = (
 
   const planRouteTo = (resumeFrom?: RouteResumePoint) => {
     profile("start", profilerId + " " + "game/planRoute");
-    const budget = {
+    const route = game.searchRoute(from, to, {
       callerResetsStory: true,
       resumeFrom,
       levelZeroStore: game.levelZeroStore,
       startPlans: game.startPlans,
       pins: game.pinnedOptions,
-    };
-    const route = game.searchRoute(from, to, budget);
+      played: game.playedOptions,
+    });
     profile("end", profilerId + " " + "game/planRoute");
     return route;
   };

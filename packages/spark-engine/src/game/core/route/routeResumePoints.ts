@@ -4,6 +4,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import {
+  costsNothing,
   routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
@@ -71,6 +72,7 @@ const resumePointAt = (
   route: RoutePlan,
   state: SnapshotId,
   at: number,
+  played: PinnedOptions,
 ): RouteResumePoint | null => {
   const charge = route.fallback ? undefined : routeChargeAt(route, at);
   if (!route.fallback && !charge) {
@@ -81,13 +83,17 @@ const resumePointAt = (
   const conditions = decisions.filter(
     (decision) => decision.kind === "condition",
   ).length;
+  const choices = route.choices.slice(0, decisions.length - conditions);
+  const costless =
+    played.offers.size > 0 && stepsBeforeTargetDecision(route) < at;
   return {
     state,
     steps: route.steps.slice(0, at),
     decisions,
     conditions: route.conditions.slice(0, conditions),
-    choices: route.choices.slice(0, decisions.length - conditions),
+    choices,
     ...(charge ? { charge } : {}),
+    ...(costless ? { costless } : {}),
   };
 };
 
@@ -120,11 +126,13 @@ const firstOfNewest = <T>(
 const findResumePoint = (
   placement: RoutePlacement,
   validSteps: number,
+  played: PinnedOptions,
 ): FoundResumePoint | undefined =>
   firstOfNewest(placement, validSteps, (index, cursor) => {
     const placed = placeCheckpoint(placement, index, cursor, validSteps);
     const point =
-      placed && resumePointAt(placement.route, placed.snapshot, placed.at);
+      placed &&
+      resumePointAt(placement.route, placed.snapshot, placed.at, played);
     return (
       point && { stepIndex: point.steps.length, checkpointIndex: index, point }
     );
@@ -166,6 +174,7 @@ export const resumptionOf = (
   placement: RoutePlacement,
   to: ProgramAddress,
   pinned: PinnedOptions,
+  played: PinnedOptions,
   planned: { root: ProgramRoot | undefined; changeId: number | undefined },
   current: {
     root: ProgramRoot;
@@ -189,16 +198,21 @@ export const resumptionOf = (
     changes,
     planned.changeId,
   );
-  const replayOnly = route.to === to && validSteps === route.steps.length;
+  const settled =
+    played.offers.size === 0 || costsNothing(route, played, pinned);
+  const replayOnly =
+    settled && route.to === to && validSteps === route.steps.length;
   const searchSteps = replayOnly
     ? validSteps
     : Math.min(
         validSteps,
-        stepsBeforeSearch(route, to, pinned, changes, planned.changeId),
+        settled
+          ? stepsBeforeSearch(route, to, pinned, changes, planned.changeId)
+          : stepsBeforeTargetDecision(route, pinned),
       );
   const replayed =
     !route.fallback && searchSteps < validSteps ? replayedUpTo(validSteps) : {};
-  const resume = findResumePoint(placement, searchSteps);
+  const resume = findResumePoint(placement, searchSteps, played);
   if (!resume) {
     return { validSteps, ...replayed, replayOnly: false };
   }

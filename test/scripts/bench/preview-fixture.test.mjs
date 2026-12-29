@@ -192,6 +192,10 @@ await check("the benchmark's arguments and default replacements", () => {
   assert.throws(() => parseBenchArgs(["--fixture", "--heap-probe"]), /--heap-probe needs a value/);
   assert.throws(() => parseBenchArgs(["--fixture", "--heap-probe", "h", "--cpu-prof", "p"]), /--heap-probe and --cpu-prof are exclusive/);
   assert.throws(() => parseBenchArgs(["--fixture", "--chunks"]), /unknown argument --chunks/);
+  assert.deepEqual(parseBenchArgs(["--fixture", "--dialogue", "--pins", "1305", "--played", "1308,1305:2"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, dialogue: true, pins: [{ line: 1305, offer: 1 }], played: [{ line: 1308, offer: 1 }, { line: 1305, offer: 2 }] });
+  assert.throws(() => parseBenchArgs(["--fixture", "--played", "Fail"]), /--played is <line>/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--pins", "1305", "--played", "1308"]), /--pins, --played does not apply to --mode packed, which searches no route/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "cold", "--played", "1308"]), /--played does not apply to --mode cold/);
   assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "edit", "--high-priority"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, highPriority: true });
   assert.equal(parseBenchArgs(["--project", "p", "--mode", "cold", "--high-priority"]).highPriority, true);
   assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--high-priority"]), /--high-priority does not apply to --mode packed/);

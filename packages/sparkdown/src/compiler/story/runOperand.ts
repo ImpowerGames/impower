@@ -1,13 +1,22 @@
 import { closeQuoteMessage, quotePathMessage } from "../diagnostics/compilerDiagnostics";
-import { LUAU_EXTENSION, luauFileName, projectPath } from "../syntax/parser";
+import {
+  hasLuauExtension,
+  LUAU_EXTENSION,
+  LUAU_EXTENSIONS,
+  luauExtensionOf,
+  luauFileName,
+  projectPath,
+  unshadowedLuauFiles,
+  withoutLuauExtension,
+} from "../syntax/parser";
 
 export { closeQuoteMessage, quotePathMessage };
 
 export const endsWithLuauExtension = (text: string): boolean =>
-  text.toLowerCase().endsWith(LUAU_EXTENSION);
+  hasLuauExtension(text.toLowerCase());
 
-const withoutLuauExtension = (text: string): string =>
-  endsWithLuauExtension(text) ? text.slice(0, -LUAU_EXTENSION.length) : text;
+const withoutLuauExtensionInAnyCase = (text: string): string =>
+  text.slice(0, text.length - luauExtensionOf(text.toLowerCase()).length);
 
 export const runPathDisplay = (path: string): string =>
   endsWithLuauExtension(path) ? path : path + LUAU_EXTENSION;
@@ -32,7 +41,7 @@ export const missingRunPathMessage = (
   path: string,
   suggestions: string[] = [],
 ): string =>
-  `Could not find '${runPathDisplay(path)}' for 'run' statement.${didYouMean(suggestions.map(runPathDisplay))}`;
+  `Could not find '${runPathDisplay(path)}' for 'run' statement.${didYouMean(suggestions)}`;
 
 export const ambiguousRunNameMessage = (name: string, paths: string[]): string =>
   `More than one Luau file in the project is named '${name}': ${quotedList(paths, "and")}. Quote the path of the one to run.`;
@@ -110,10 +119,13 @@ export function findRunPath(
   luauUris: Iterable<string>,
   asWritten = false,
 ): string | undefined {
-  const target = runPathTarget(scriptUri, path, asWritten);
-  for (const uri of luauUris) {
-    if (fileSystemUri(uri, asWritten) === target) {
-      return uri;
+  const files = [...luauUris];
+  const extensions = hasLuauExtension(path) ? [""] : LUAU_EXTENSIONS;
+  for (const extension of extensions) {
+    const target = runPathTarget(scriptUri, path + extension, asWritten);
+    const found = files.find((uri) => fileSystemUri(uri, asWritten) === target);
+    if (found !== undefined) {
+      return found;
     }
   }
   return undefined;
@@ -132,19 +144,23 @@ export function runOperandNameSpan(text: string): [number, number] {
   return [start, dot < 0 || dot > innerEnd ? innerEnd : dot];
 }
 
-export const quotedRunPath = (path: string): string =>
-  path.endsWith(LUAU_EXTENSION) ? path.slice(0, -LUAU_EXTENSION.length) : path;
+export const quotedRunPath = withoutLuauExtension;
 
 export function findRunName(
   name: string,
   luauUris: readonly string[],
   asWritten = false,
 ): { matches: string[]; nearMisses: string[] } {
-  const matches = luauUris.filter((uri) => luauFileName(uri, asWritten) === name);
+  const extension = luauExtensionOf(name);
+  const stem = withoutLuauExtension(name);
+  const candidates = extension
+    ? luauUris.filter((uri) => uri.endsWith(extension))
+    : unshadowedLuauFiles(luauUris);
+  const matches = candidates.filter((uri) => luauFileName(uri, asWritten) === stem);
   if (matches.length > 0) {
     return { matches, nearMisses: [] };
   }
-  const folded = withoutLuauExtension(name).toLowerCase();
+  const folded = withoutLuauExtensionInAnyCase(name).toLowerCase();
   const nearMisses = new Set<string>();
   for (const uri of luauUris) {
     const fileName = luauFileName(uri, asWritten);
@@ -155,28 +171,39 @@ export function findRunName(
   return { matches, nearMisses: [...nearMisses] };
 }
 
+export interface RunPathSuggestion {
+  path: string;
+  file: string;
+}
+
 export function runPathNearMisses(
   path: string,
   scriptUri: string,
   luauUris: readonly string[],
   asWritten = false,
-): string[] {
-  const resolve = (relative: string) =>
-    runPathTarget(scriptUri, relative, asWritten).toLowerCase();
-  const targets = new Set([resolve(path + LUAU_EXTENSION)]);
-  if (endsWithLuauExtension(path)) {
-    targets.add(resolve(path));
-  }
-  const suggestions: string[] = [];
-  for (const uri of luauUris) {
+): RunPathSuggestion[] {
+  const stem = withoutLuauExtensionInAnyCase(path);
+  const targets = new Set(
+    [stem, path].flatMap((start) =>
+      LUAU_EXTENSIONS.map((extension) =>
+        runPathTarget(scriptUri, start + extension, asWritten).toLowerCase(),
+      ),
+    ),
+  );
+  const suggestions = new Map<string, RunPathSuggestion>();
+  const files = endsWithLuauExtension(path) ? luauUris : unshadowedLuauFiles(luauUris);
+  for (const uri of files) {
     if (targets.has(fileSystemUri(uri, asWritten).toLowerCase())) {
       const respelled = respell(path, uri, asWritten);
-      if (respelled !== path && !suggestions.includes(respelled)) {
-        suggestions.push(respelled);
+      if (respelled !== path && !suggestions.has(respelled)) {
+        const file = hasLuauExtension(respelled)
+          ? respelled
+          : respelled + luauExtensionOf(uri);
+        suggestions.set(respelled, { path: respelled, file });
       }
     }
   }
-  return suggestions;
+  return [...suggestions.values()];
 }
 
 function respell(path: string, uri: string, asWritten: boolean): string {

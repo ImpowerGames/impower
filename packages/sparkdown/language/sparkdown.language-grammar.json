@@ -7568,7 +7568,7 @@
     "LuauSparkleEntryElementName": {
       "tag": "definitionKeyword",
       "name": "keyword.other.component.builtin.name.sd",
-      "match": "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(template|stream|cast|slot|fill)(?!(?:[0-9_\\p{L}-]|(?:[@][0-9_\\p{L}])))"
+      "match": "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(content|template|stream|cast|slot|fill)(?!(?:[0-9_\\p{L}-]|(?:[@][0-9_\\p{L}])))"
     },
     "LuauSparkleSlotName": {
       "tag": "propertyName",

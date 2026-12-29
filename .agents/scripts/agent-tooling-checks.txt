@@ -46,6 +46,7 @@
 .agents/test/scripts/reviewer-execution.test.mjs
 .agents/test/scripts/reviewer-probe-cleanup.test.mjs
 .agents/test/scripts/reviewer-slots.test.mjs
+.agents/test/scripts/server-owner.test.mjs
 .agents/test/scripts/start-coordinator.test.mjs
 .agents/test/scripts/test-suite-admission.test.mjs
 .agents/test/scripts/test-suite-api-integration-runs.test.mjs
@@ -61,6 +62,7 @@
 .agents/test/skills/ask-maintainer/maintainer-answer.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-fallback.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-request.test.mjs
+.agents/test/skills/clean-worktrees/apply-lock.test.mjs
 .agents/test/skills/clean-worktrees/clean-worktrees.test.mjs
 .agents/test/skills/clean-worktrees/job-protection.test.mjs
 .agents/test/skills/context-loading.test.mjs
