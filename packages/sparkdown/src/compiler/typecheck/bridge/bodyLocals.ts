@@ -217,13 +217,17 @@ export class BodyLocals {
     return "";
   }
 
-  flowLocals(flowFrom: number): string[] {
+  flowLocals(flowFrom: number, before = EVERYWHERE): string[] {
     const flow = this.index.flows.findIndex(({ slot }) => this.startOf(slot) === flowFrom);
     if (flow < 0) return [];
     const names: string[] = [];
     for (const [name, list] of this.index.declarations) {
       const declares = list.some(
-        (declared) => declared.flow === flow && declared.declaration.place === "flow" && !declared.declaration.parameter,
+        (declared) =>
+          declared.flow === flow &&
+          declared.declaration.place === "flow" &&
+          !declared.declaration.parameter &&
+          this.positionOf(declared) < before,
       );
       if (declares) names.push(name);
     }
