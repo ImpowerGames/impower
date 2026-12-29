@@ -525,6 +525,6 @@ export function lowerLuauDefine(
   });
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
   const { context, writtenValues } = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, published, ctx);
-  const own = ownValuesOf(written, methodNodes);
+  const own = ownValuesOf(properties, methodNodes);
   return Object.assign(block, context && { context }, writtenValues && { writtenValues: { ...writtenValues, own } });
 }

@@ -148,11 +148,27 @@ describe("the messages about a definition with numbered items in its own body (I
     ["a name that only the kind gives", ["[1] = 11"], "power = nil", NAMED_NIL],
     ["a name that the definition gives", ["[1] = 11", "power = 2"], "power = nil", []],
     ["a number in quotes that the definition gives", ["[1] = 11"], '["1"] = nil', []],
+    ["a number in quotes that the definition gives before a nil", ["[1] = 11", "[1] = nil"], '["1"] = nil', []],
     ["a number in quotes that only the kind gives", ["[1] = 11"], '["2"] = nil', NAMED_NIL],
     ["a name, where the numbers do not run from 1", ["[3] = 11"], "power = nil", NAMED_NIL],
     ["a name beside a number known at the start", ["[math.pi] = 11"], "power = nil", []],
   ])("say whether nil in an override changes %s", (_, lines, change, messages) => {
     expect(messagesOf(compiled(axe(...lines) + block("override weapon.axe", change)))).toEqual(messages);
+  });
+});
+
+describe("nil in an override, over a number that has a value and then nil (I-4842)", () => {
+  const TWICE = ["[1] = 11", "[1] = nil"];
+
+  test("removes the value that a replacement gives", () => {
+    const base = axe("power = 2") + block("replace weapon.axe", ...TWICE);
+    expect(heldBy(quietly(base), "weapon", "axe")).toEqual(both({ "1": 11, "2": 20, power: 1 }));
+    expect(heldBy(quietly(base + block("override weapon.axe", '["1"] = nil')), "weapon", "axe")).toEqual(both({ "1": 10, "2": 20, power: 1 }));
+  });
+
+  test("names the parent whose value stays", () => {
+    const text = axe(...TWICE) + block("define weapon.big as axe") + block("override weapon.big", '["1"] = nil');
+    expect(messagesOf(compiled(text))).toEqual([expect.stringMatching(/ it inherits from weapon `axe`\.$/)]);
   });
 });
 
