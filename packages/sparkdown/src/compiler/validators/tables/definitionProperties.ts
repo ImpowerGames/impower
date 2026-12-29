@@ -281,7 +281,7 @@ export const PROPERTY_PATHS: DerivedTable<
   equal: sameJson,
 };
 
-const UNWRITABLE = /[\n\0]/;
+export const UNWRITABLE = /[\n\0]/;
 
 const NEXT_TYPE = "\u0001";
 const ANY_TYPE = "x";
