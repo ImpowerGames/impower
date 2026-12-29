@@ -30,8 +30,8 @@ export const getWorkspaceFiles = async (): Promise<
     worldFileUrls,
     unreadLuauFileUris,
   ] = await Promise.all(
-    workspaceFilePatterns.map(async (pattern) =>
-      (await vscode.workspace.findFiles(pattern)).filter((uri) => isFileOfPattern(pattern, uri)),
+    workspaceFilePatterns.map(async (pattern, index) =>
+      (await vscode.workspace.findFiles(pattern)).filter((uri) => isFileOfPattern(uri, index)),
     ),
   );
   return Promise.all([

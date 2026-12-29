@@ -2,9 +2,11 @@ import { hasUnreadLuauExtension, UNREAD_LUAU_EXTENSION } from "@impower/sparkdow
 import * as vscode from "vscode";
 import { isWorkspaceProjectFile } from "./isWorkspaceProjectFile";
 
-export const isFileOfPattern = (pattern: string, uri: vscode.Uri): boolean =>
+const UNREAD_LUAU_PATTERN_INDEX = 6;
+
+export const isFileOfPattern = (uri: vscode.Uri, patternIndex: number): boolean =>
   isWorkspaceProjectFile(uri) &&
-  hasUnreadLuauExtension(uri.path) === hasUnreadLuauExtension(pattern);
+  hasUnreadLuauExtension(uri.path) === (patternIndex === UNREAD_LUAU_PATTERN_INDEX);
 
 export const getWorkspaceFilePatterns = (): [
   scriptFiles: string,

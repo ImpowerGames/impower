@@ -44,12 +44,12 @@ describe("repository-root discovery (#1762)", () => {
       { type: "", uri: uri("project/lib/helpers.luau").path, name: "helpers", ext: "luau", version: null, languageId: null },
     ]);
   });
-  it("lists and watches a .luau file once, still without its text, where the scriptFiles setting names it", async () => {
-    state.scripts = "*.{sd,luau}";
+  it.each([["*.{sd,luau}", ["project/main.sd"]], ["*.luau", []]])("lists and watches a .luau file once, still without its text, where the scriptFiles setting is %s", async (scripts, listed) => {
+    state.scripts = scripts;
     state.luau.push("project/lib/helpers.luau");
     const helpers = uri("project/lib/helpers.luau").path;
     expect((await getWorkspaceFiles()).map(({ uri, type }) => [uri, type])).toEqual([
-      [uri("project/main.sd").path, undefined],
+      ...listed.map((path) => [uri(path).path, undefined]),
       [helpers, ""],
     ]);
     const events: [number, string][] = [];
