@@ -1671,12 +1671,15 @@ describe("Route pins", () => {
   const sentPins = (method: string) =>
     sent.filter((m) => m.method === method).map((m) => m.params.pins);
 
+  const sentPlayed = (method: string) =>
+    sent.filter((m) => m.method === method).map((m) => m.params.played);
+
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
     workspace.current = {
       ...workspace.current,
-      debug: { ...workspace.current.debug, routePins: {} },
+      debug: { ...workspace.current.debug, routePins: {}, playedChoices: {} },
     };
     sent = [];
     window.addEventListener(MessageProtocol.event, listener);
@@ -1696,7 +1699,7 @@ describe("Route pins", () => {
           { uri: MAIN, line: 7, offer: 1 },
           { uri: OTHER, line: 2, offer: 2 },
         ],
-      }),
+      }).pins,
     ).toEqual([
       { uri: MAIN, line: 7, offer: 1 },
       { uri: OTHER, line: 2, offer: 2 },
@@ -1705,12 +1708,12 @@ describe("Route pins", () => {
       win.changeRoutePins({
         add: [{ uri: MAIN, line: 11, offer: 1 }],
         remove: [{ uri: MAIN, line: 7, offer: 1 }],
-      }),
+      }).pins,
     ).toEqual([
       { uri: MAIN, line: 11, offer: 1 },
       { uri: OTHER, line: 2, offer: 2 },
     ]);
-    expect(win.changeRoutePins({ removeAll: true })).toEqual([]);
+    expect(win.changeRoutePins({ removeAll: true }).pins).toEqual([]);
     const expected = [
       [
         { uri: MAIN, line: 7, offer: 1 },
@@ -1736,7 +1739,9 @@ describe("Route pins", () => {
         pins: [{ line: 10, offer: 1 }],
       }),
     );
-    expect(win.getRoutePins()).toEqual([{ uri: MAIN, line: 10, offer: 1 }]);
+    expect(win.getRouteChoices().pins).toEqual([
+      { uri: MAIN, line: 10, offer: 1 },
+    ]);
     expect(sentPins("preview/setRoutePins")).toEqual([
       [{ uri: MAIN, line: 10, offer: 1 }],
     ]);
@@ -1752,7 +1757,9 @@ describe("Route pins", () => {
     windows = [];
     workspace.current = savedWorkspaceState();
     const reloaded = load();
-    expect(reloaded.getRoutePins()).toEqual([{ uri: MAIN, line: 7, offer: 1 }]);
+    expect(reloaded.getRouteChoices().pins).toEqual([
+      { uri: MAIN, line: 7, offer: 1 },
+    ]);
     expect(reloaded.getActiveEditorForFile("main.sd")?.routePins).toEqual([
       { line: 7, offer: 1 },
     ]);
@@ -1762,7 +1769,10 @@ describe("Route pins", () => {
     const posted: { method: string; params: any }[] = [];
     const sync = createPlayerPreferenceSync(
       (m) => posted.push(m as any),
-      () => [{ uri: MAIN, line: 7, offer: 1 }],
+      () => ({
+        pins: [{ uri: MAIN, line: 7, offer: 1 }],
+        played: [{ uri: MAIN, line: 9, offer: 1 }],
+      }),
     );
     sync.received({
       jsonrpc: "2.0",
@@ -1772,8 +1782,94 @@ describe("Route pins", () => {
     expect(
       posted
         .filter((m) => m.method === "preview/setRoutePins")
-        .map((m) => m.params.pins),
-    ).toEqual([[{ uri: MAIN, line: 7, offer: 1 }]]);
+        .map((m) => m.params),
+    ).toEqual([
+      {
+        pins: [{ uri: MAIN, line: 7, offer: 1 }],
+        played: [{ uri: MAIN, line: 9, offer: 1 }],
+      },
+    ]);
+  });
+
+  const PLAYED = { uri: MAIN, line: 9, offer: 1 };
+  const PLAYED_OTHER = { uri: OTHER, line: 4, offer: 2 };
+
+  it("played choices are stored apart from pins, answered with them, and sent with them even when empty", () => {
+    const win = load();
+    const pin = { uri: MAIN, line: 7, offer: 1 };
+    expect(win.changeRoutePins({ add: [pin] })).toEqual({
+      pins: [pin],
+      played: [],
+    });
+    expect(
+      win.changeRoutePins({ played: { add: [PLAYED, PLAYED_OTHER] } }),
+    ).toEqual({ pins: [pin], played: [PLAYED, PLAYED_OTHER] });
+    expect(
+      win.changeRoutePins({ played: { remove: [PLAYED_OTHER] } }),
+    ).toEqual({ pins: [pin], played: [PLAYED] });
+    expect(win.changeRoutePins({ removeAll: true })).toEqual({
+      pins: [],
+      played: [PLAYED],
+    });
+    win.changeRoutePins({ add: [pin] });
+    expect(win.changeRoutePins({ played: { removeAll: true } })).toEqual({
+      pins: [pin],
+      played: [],
+    });
+    const expected = [
+      [],
+      [PLAYED, PLAYED_OTHER],
+      [PLAYED],
+      [PLAYED],
+      [PLAYED],
+      [],
+    ];
+    expect(sentPlayed("preview/setRoutePins")).toEqual(expected);
+    expect(sentPlayed("editor/setRoutePins")).toEqual(expected);
+  });
+
+  it("an edit that moves or drops played choices is stored and goes to the player, leaving the other scripts'", () => {
+    const win = load();
+    win.changeRoutePins({
+      add: [{ uri: MAIN, line: 7, offer: 1 }],
+      played: { add: [PLAYED, PLAYED_OTHER] },
+    });
+    sent = [];
+    const edited = (played: { line: number; offer: number }[]) =>
+      sendProtocolMessage(
+        ChangedEditorRoutePinsMessage.type.notification({
+          textDocument: { uri: MAIN },
+          pins: [{ line: 8, offer: 1 }],
+          played,
+        }),
+      );
+    edited([{ line: 10, offer: 1 }]);
+    expect(win.getRouteChoices()).toEqual({
+      pins: [{ uri: MAIN, line: 8, offer: 1 }],
+      played: [{ uri: MAIN, line: 10, offer: 1 }, PLAYED_OTHER],
+    });
+    edited([]);
+    expect(win.getRouteChoices().played).toEqual([PLAYED_OTHER]);
+    expect(sentPlayed("preview/setRoutePins")).toEqual([
+      [{ uri: MAIN, line: 10, offer: 1 }, PLAYED_OTHER],
+      [PLAYED_OTHER],
+    ]);
+    expect(sentPlayed("editor/setRoutePins")).toEqual([]);
+  });
+
+  it("played choices are kept for the project through an editor reload, and loaded into its script's editor", async () => {
+    const win = load();
+    win.openFileEditor("main.sd");
+    win.changeRoutePins({ played: { add: [PLAYED] } });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    win.dispose();
+    windows = [];
+    workspace.current = savedWorkspaceState();
+    const reloaded = load();
+    expect(reloaded.getRouteChoices()).toEqual({ pins: [], played: [PLAYED] });
+    expect(reloaded.getActiveEditorForFile("main.sd")?.playedChoices).toEqual([
+      { line: 9, offer: 1 },
+    ]);
   });
 });
 

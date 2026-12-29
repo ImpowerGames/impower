@@ -1,4 +1,8 @@
 import type {
+  ChangeRoutePinsParams,
+  RoutePinsChange,
+} from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
+import type {
   PreviewRoute,
   PreviewRouteDecision,
   PreviewRouteOption,
@@ -12,6 +16,7 @@ export type RouteKind = "pinned" | "played" | "auto" | "forced" | "clipped";
 
 export const ROUTE_KINDS: readonly RouteKind[] = [
   "pinned",
+  "played",
   "auto",
   "forced",
   "clipped",
@@ -60,6 +65,7 @@ export interface RouteViewState {
   tab: RouteTab;
   values?: StartingValuesViewState;
   pins: RoutePin[];
+  played?: RoutePin[];
   pinNote?: string;
   lastRun?: number;
 }
@@ -69,11 +75,12 @@ export const PIN_NOT_SAVED = "The pin was not saved.";
 export const LAST_RUN_CHANGED =
   "The script has changed where the last run chose, so its choices were not pinned.";
 
-export interface RoutePinChange {
-  add?: RoutePin[];
-  remove?: RoutePin[];
-  removeAll?: boolean;
-}
+export const PLAYED_NOT_SAVED = "Played choices could not be saved.";
+
+export const RUN_NOT_KEPT =
+  "The script has changed where the last run chose, so its choices were not kept.";
+
+export type RoutePinChange = ChangeRoutePinsParams;
 
 const samePin = (a: RoutePin, b: RoutePin) =>
   a.uri === b.uri && a.line === b.line && a.offer === b.offer;
@@ -86,6 +93,11 @@ export const pinOf = (option: PreviewRouteOption): RoutePin => ({
 
 export const isPinned = (pins: RoutePin[], option: PreviewRouteOption) =>
   pins.some((pin) => samePin(pin, pinOf(option)));
+
+export const isPlayed = (
+  state: Pick<RouteViewState, "played">,
+  option: PreviewRouteOption,
+) => isPinned(state.played ?? [], option);
 
 const pinsAtStop = (pins: RoutePin[], decision: PreviewRouteDecision) =>
   [
@@ -118,10 +130,20 @@ export const stopIsPinned = (
   decision: PreviewRouteDecision,
 ): boolean => pinsAtStop(pins, decision).length > 0;
 
+export const forgetChange = (
+  state: Pick<RouteViewState, "played">,
+  decision: PreviewRouteDecision,
+): RoutePinChange | null => {
+  const remove = (decision.options ?? [])
+    .filter((option) => isPlayed(state, option))
+    .map(pinOf);
+  return remove.length > 0 ? { played: { remove } } : null;
+};
+
 export const lastRunChange = (
   pins: RoutePin[],
   run: RunMeeting[],
-): RoutePinChange | null => {
+): RoutePinsChange | null => {
   const add = run
     .map((meeting) => meeting.pin)
     .filter((pin) => !pins.some((at) => samePin(at, pin)));
@@ -140,7 +162,7 @@ export const lastRunText = (count: number): string =>
 
 export const changedPins = (
   pins: RoutePin[],
-  change: RoutePinChange,
+  change: RoutePinsChange,
 ): RoutePin[] => {
   const kept = change.removeAll
     ? []
@@ -155,13 +177,72 @@ export const changedPins = (
   return kept;
 };
 
+const withoutPlayed = (decision: PreviewRouteDecision): PreviewRouteDecision => {
+  const { playedNotFollowed: _playedNotFollowed, options, ...rest } = decision;
+  return {
+    ...rest,
+    kind: decision.kind === "played" ? "auto" : decision.kind,
+    ...(options
+      ? { options: options.map(({ played: _played, ...option }) => option) }
+      : {}),
+  };
+};
+
+export const routeDecisionsOf = (
+  state: Pick<RouteViewState, "route" | "played">,
+): PreviewRouteDecision[] => {
+  const decisions = state.route?.decisions ?? [];
+  return state.played ? decisions : decisions.map(withoutPlayed);
+};
+
+const oneOf = (reasons: string[]) =>
+  reasons.length > 1
+    ? `${reasons.slice(0, -1).join(", ")} or ${reasons.at(-1)}`
+    : reasons.join("");
+
+const playedSentence = (
+  decision: PreviewRouteDecision,
+  line: number,
+  kept: Pick<RouteViewState, "pins" | "played">,
+): string | undefined => {
+  if (decision.kind === "played") {
+    return "The preview takes the option you last played here. It is not pinned; pin it to make the preview take it every time.";
+  }
+  const option = decision.options?.find((o) => o.played);
+  if (!decision.playedNotFollowed || !option) {
+    return undefined;
+  }
+  const played = `You last played "${option.text}" here.`;
+  if (decision.playedNotFollowed === "pin") {
+    return `${played} Your pin on "${decision.text}" takes priority.`;
+  }
+  if (decision.playedNotFollowed === "limit") {
+    return `${played} The preview found no route through it to line ${line} within its search limit.`;
+  }
+  const others = (kept.played ?? []).some(
+    (pin) => !samePin(pin, pinOf(option)),
+  );
+  const reasons = [
+    "forcing a condition",
+    ...(kept.pins.length > 0 ? ["dropping a pin"] : []),
+    ...(others ? ["leaving another played choice"] : []),
+  ];
+  return `${played} The preview takes "${decision.text}" because "${option.text}" does not reach line ${line} without ${oneOf(reasons)}.`;
+};
+
 export const choiceSentence = (
   decision: PreviewRouteDecision,
   target: DocumentLocation,
+  kept: Pick<RouteViewState, "pins" | "played"> = { pins: [] },
 ): string => {
   const line = lineOf(target);
+  const played = playedSentence(decision, line, kept);
   if (decision.notFollowed) {
-    return `Previewing line ${line}, which can't be reached through your pin, so the preview took another option here. The pin still holds for other lines.`;
+    const pinned = `Previewing line ${line}, which can't be reached through your pin, so the preview took another option here. The pin still holds for other lines.`;
+    return played ? `${pinned} ${played}` : pinned;
+  }
+  if (played) {
+    return played;
   }
   if (decision.kind === "pinned") {
     return "The preview takes your pinned option here.";
@@ -174,23 +255,32 @@ export const unresolvedPinText = (pin: RoutePin, nameOf: ScriptName) =>
 
 export type ScriptName = (uri: string) => string;
 
-export type RouteIcon = "failure" | "forced" | "clipped" | "pinned" | null;
+export type RouteIcon =
+  | "failure"
+  | "forced"
+  | "clipped"
+  | "pinned"
+  | "played"
+  | null;
+
+const ROUTE_ICON_ORDER = ["forced", "clipped", "pinned", "played"] as const;
+
+const ROUTE_ICON_MEANINGS: Record<(typeof ROUTE_ICON_ORDER)[number], string> = {
+  forced: "The preview forced a branch the game would not take.",
+  clipped: "The preview left a loop before the game would.",
+  pinned: "Your pins steered the route.",
+  played: "Your last played choices steered the route.",
+};
 
 export const routeIcon = (state: RouteViewState): RouteIcon => {
   if (state.failure) {
     return "failure";
   }
-  const decisions = state.route?.decisions ?? [];
-  if (decisions.some((d) => d.kind === "forced")) {
-    return "forced";
-  }
-  if (decisions.some((d) => d.kind === "clipped")) {
-    return "clipped";
-  }
-  if (decisions.some((d) => d.kind === "pinned")) {
-    return "pinned";
-  }
-  return null;
+  const decisions = routeDecisionsOf(state);
+  return (
+    ROUTE_ICON_ORDER.find((kind) => decisions.some((d) => d.kind === kind)) ??
+    null
+  );
 };
 
 const lineOf = (location: DocumentLocation) => location.range.start.line + 1;
@@ -271,14 +361,10 @@ export const routeTitle = (
     : `the top of ${nameOf(route.start.location.uri)}, line ${lineOf(route.start.location)}`;
   const icon = routeIcon(state);
   const how =
-    icon === "forced"
-      ? " The preview forced a branch the game would not take."
-      : icon === "clipped"
-        ? " The preview left a loop before the game would."
-        : icon === "pinned"
-          ? " Your pins steered the route."
-          : " The preview runs this line as the game does.";
-  return `Route from ${from} to ${to}.${how} Show the route.`;
+    icon && icon !== "failure"
+      ? ROUTE_ICON_MEANINGS[icon]
+      : "The preview runs this line as the game does.";
+  return `Route from ${from} to ${to}. ${how} Show the route.`;
 };
 
 export const ordinal = (n: number): string => {
@@ -322,7 +408,7 @@ export const decisionText = (decision: PreviewRouteDecision): string => {
 };
 
 export const kindCounts = (
-  route: PreviewRoute | undefined,
+  decisions: readonly PreviewRouteDecision[],
 ): Record<RouteKind, number> => {
   const counts: Record<RouteKind, number> = {
     pinned: 0,
@@ -331,7 +417,7 @@ export const kindCounts = (
     forced: 0,
     clipped: 0,
   };
-  for (const decision of route?.decisions ?? []) {
+  for (const decision of decisions) {
     counts[decision.kind] += 1;
   }
   return counts;

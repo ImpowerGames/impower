@@ -2,6 +2,7 @@ import {
   StateEffect,
   StateField,
   type EditorState,
+  type StateEffectType,
   type Text,
   type Transaction,
 } from "@codemirror/state";
@@ -18,6 +19,10 @@ interface RoutePinMark {
 }
 
 export const setRoutePinsEffect = StateEffect.define<DocumentRoutePin[]>();
+
+export const setPlayedChoicesEffect = StateEffect.define<DocumentRoutePin[]>();
+
+const OPTION_LINE = /^\s*[*+](?=$|\s|:|#|--)/;
 
 const marksOn = (doc: Text, pins: readonly DocumentRoutePin[]): RoutePinMark[] =>
   pins
@@ -51,35 +56,78 @@ const mapMarks = (
   return mapped;
 };
 
-export const routePinsField = StateField.define<readonly RoutePinMark[]>({
-  create() {
-    return [];
-  },
-  update(marks, tr) {
-    if (tr.docChanged) {
-      marks = mapMarks(marks, tr);
-    }
-    for (const effect of tr.effects) {
-      if (effect.is(setRoutePinsEffect)) {
-        marks = marksOn(tr.state.doc, effect.value);
+const stillOptions = (
+  marks: readonly RoutePinMark[],
+  tr: Transaction,
+): RoutePinMark[] =>
+  mapMarks(
+    marks.filter((mark) => {
+      const from = tr.changes.mapPos(mark.from, 1);
+      return (
+        !OPTION_LINE.test(tr.startState.doc.lineAt(mark.from).text) ||
+        OPTION_LINE.test(tr.newDoc.lineAt(from).text)
+      );
+    }),
+    tr,
+  );
+
+const marksField = (
+  setEffect: StateEffectType<DocumentRoutePin[]>,
+  mapped: typeof mapMarks,
+) =>
+  StateField.define<readonly RoutePinMark[]>({
+    create() {
+      return [];
+    },
+    update(marks, tr) {
+      if (tr.docChanged) {
+        marks = mapped(marks, tr);
       }
-    }
-    return marks;
-  },
-});
+      for (const effect of tr.effects) {
+        if (effect.is(setEffect)) {
+          marks = marksOn(tr.state.doc, effect.value);
+        }
+      }
+      return marks;
+    },
+  });
+
+export const routePinsField = marksField(setRoutePinsEffect, mapMarks);
+
+export const playedChoicesField = marksField(
+  setPlayedChoicesEffect,
+  stillOptions,
+);
 
 export const routePins = (
   pins: readonly DocumentRoutePin[] = [],
   doc?: Text,
 ) => routePinsField.init((state) => marksOn(doc ?? state.doc, pins));
 
-export const getRoutePins = (state: EditorState): DocumentRoutePin[] =>
-  [...state.field(routePinsField, false) ?? []]
+export const playedChoices = (
+  played: readonly DocumentRoutePin[] = [],
+  doc?: Text,
+) => playedChoicesField.init((state) => marksOn(doc ?? state.doc, played));
+
+const linesOf = (
+  state: EditorState,
+  marks: readonly RoutePinMark[] | undefined,
+): DocumentRoutePin[] =>
+  [...marks ?? []]
     .sort((a, b) => a.from - b.from || a.offer - b.offer)
     .map((mark) => ({
       line: state.doc.lineAt(mark.from).number - 1,
       offer: mark.offer,
     }));
 
+export const getRoutePins = (state: EditorState): DocumentRoutePin[] =>
+  linesOf(state, state.field(routePinsField, false));
+
+export const getPlayedChoices = (state: EditorState): DocumentRoutePin[] =>
+  linesOf(state, state.field(playedChoicesField, false));
+
 export const setsRoutePins = (tr: Transaction): boolean =>
-  tr.effects.some((effect) => effect.is(setRoutePinsEffect));
+  tr.effects.some(
+    (effect) =>
+      effect.is(setRoutePinsEffect) || effect.is(setPlayedChoicesEffect),
+  );
