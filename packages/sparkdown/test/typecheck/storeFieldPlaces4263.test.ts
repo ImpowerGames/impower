@@ -115,7 +115,7 @@ const ROOT: Record<string, Body> = {
 const WARES = lines("define ware {", "  price = 1", "  cost = function(self) return 1 end", "}", "define good {", "  price = 1", "}");
 const PUT = lines("function put(t, k)", "  t[k] = 1", "  return 1", "end");
 const FLOWS = lines("scene start", "  Hi.", "end", "scene two(a)", "  Hello.", "end");
-const FILE = "inmemory:///more.luau";
+const FILE = "inmemory:///more.sdm";
 
 interface Place {
   name: string;
@@ -157,7 +157,7 @@ describe.each(Object.entries({ "the default mode": "", strict: STRICT }))("a fie
     expect(await unknownPlaces(head, places, (n) => `bag${n}.extra`, { [OTHER]: head + WARES + PUT + places.map(({ text }) => text).join("") })).toEqual([]);
   });
 
-  test("in a `.luau` file that a script runs", async () => {
+  test("in a `.sdm` file that a script runs", async () => {
     const places = [
       { name: "a function", text: lines("function add()", "  cfg.extra0 = 1", "end") },
       { name: "a method in blocks", text: lines("local m = {}", "function m:run()", "  for i = 1, 2 do", "    if i == 1 then", "      cfg.extra1 = 1", "    end", "  end", "end") },

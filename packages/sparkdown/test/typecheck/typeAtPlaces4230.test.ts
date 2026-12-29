@@ -83,13 +83,13 @@ describe("the type at a place (I-4230)", () => {
     const file = (at: string) =>
       lines("local t = {}", "function f(a: number) return a end", "print(f)", "function t.g(a: number) return a end", "function f(a: string) return a end", "function t.g(a: string) return a end", "return t").replace(at, `¦${at}`);
     const types: Record<string, string> = {};
-    for (const at of ["f(a: number", "f(a: string", "g(a: string"]) types[at] = await typeAt(file(at), "inmemory:///main.luau");
+    for (const at of ["f(a: number", "f(a: string", "g(a: string"]) types[at] = await typeAt(file(at), "inmemory:///main.sdm");
     expect(types).toEqual({ "f(a: number": "(number) -> number", "f(a: string": "(string) -> string", "g(a: string": "(string) -> string" });
   }, LIMIT);
 
   it("reaches the code below a statement that Sparkdown does not read", async () => {
     const file = lines("class Point", "  public x", "end", "local function run(f) f() end", "run(function ()", "  local kept = 1", "  print(¦kept)", "end)");
-    expect(await typeAt(file, "inmemory:///main.luau")).toBe("number");
+    expect(await typeAt(file, "inmemory:///main.sdm")).toBe("number");
   }, LIMIT);
 
   it("finds a type's name in the scope where it stands, not in another one", async () => {

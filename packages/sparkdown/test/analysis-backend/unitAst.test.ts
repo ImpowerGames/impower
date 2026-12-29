@@ -10,7 +10,7 @@ import { analyzedState, DEADLINE, newCompiler } from "./analysisSession";
 
 vi.setConfig({ testTimeout: 60000 });
 
-const FILE = "inmemory:///snippet.luau";
+const FILE = "inmemory:///snippet.sdm";
 let project: AnalysisProject | undefined;
 let version = 0;
 const kinds = new Set<string>();

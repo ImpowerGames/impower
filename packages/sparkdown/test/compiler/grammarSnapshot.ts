@@ -7,7 +7,7 @@ const parsers = new Map<boolean, TextmateGrammarParser>();
 export function getParser(luauFile = false): TextmateGrammarParser {
   let parser = parsers.get(luauFile);
   if (!parser) {
-    parser = createSparkdownParser(luauFile ? "inmemory:///grammar-snapshot.luau" : undefined);
+    parser = createSparkdownParser(luauFile ? "inmemory:///grammar-snapshot.sdm" : undefined);
     parsers.set(luauFile, parser);
   }
   return parser;

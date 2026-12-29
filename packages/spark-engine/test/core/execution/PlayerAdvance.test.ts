@@ -6,8 +6,9 @@ const MENU = [
   { address: 20, parts: ["Right"] },
 ];
 
-const advanceOf = (options: { ended?: boolean; behindLatest?: boolean; chosen?: number; menuShown?: boolean } = {}) => {
+const advanceOf = (options: { ended?: boolean; behindLatest?: boolean; chosen?: number; menuShown?: boolean; passes?: boolean[]; refusal?: string } = {}) => {
   const calls: string[] = [];
+  const passes = [...(options.passes ?? [])];
   const call =
     (name: string) =>
     (...args: unknown[]) =>
@@ -27,7 +28,7 @@ const advanceOf = (options: { ended?: boolean; behindLatest?: boolean; chosen?: 
         play();
       },
     },
-    history: { run: { behindLatest: options.behindLatest ?? false, current }, forgetShownChoices: () => {} },
+    history: { history: "history", skipForwardRefusal: options.refusal ?? null, run: { behindLatest: options.behindLatest ?? false, current }, forgetShownChoices: () => {} },
     reporter: {
       autoAdvancedToContinue: call("report auto"),
       clickedToContinue: call("report click"),
@@ -40,6 +41,12 @@ const advanceOf = (options: { ended?: boolean; behindLatest?: boolean; chosen?: 
     checkpoint: call("checkpoint"),
     forkRun: call("fork"),
     rollForward: call("roll forward"),
+    setSkipping: call("skipping"),
+    finishShown: call("finish shown"),
+    get passesShown() {
+      return passes.shift() ?? false;
+    },
+    stopped: false,
   });
   return { advance, calls, current };
 };
@@ -80,6 +87,37 @@ describe("advancing", () => {
     advance.clickedToFinishRun();
     advance.autoAdvanced();
     expect(calls).toEqual(["roll forward", "roll forward"]);
+  });
+});
+
+describe("skipping ahead", () => {
+  test("holds the skip state while it passes every line that waits for nothing, and clears it", () => {
+    const { advance, calls } = advanceOf({ passes: [true, true] });
+    expect(advance.skip()).toEqual({ moved: true, skipped: true, stopped: false, history: "history" });
+    expect(calls).toEqual([
+      "skipping true",
+      "finish shown",
+      "report click",
+      "continue",
+      "report auto",
+      "continue",
+      "report auto",
+      "continue",
+      "skipping false",
+    ]);
+  });
+
+  test("gives up its press after a hundred lines that never wait", () => {
+    const { advance, calls } = advanceOf({ passes: Array(500).fill(true) });
+    advance.skip();
+    expect(calls.filter((name) => name === "continue")).toHaveLength(101);
+    expect(calls.at(-1)).toBe("skipping false");
+  });
+
+  test("is refused with the history's reason before anything changes", () => {
+    const { advance, calls } = advanceOf({ refusal: "Make a choice to skip on." });
+    expect(advance.skip()).toEqual({ moved: false, reason: "Make a choice to skip on.", history: "history" });
+    expect(calls).toEqual([]);
   });
 });
 

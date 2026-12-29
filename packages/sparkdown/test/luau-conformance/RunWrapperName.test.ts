@@ -20,7 +20,7 @@ function compileWithFiles(files: File[], uriPathsAsWritten = false) {
           /\.[^.]+$/,
           "",
         ) || "main",
-      ext: f.uri.endsWith(".luau") ? "luau" : "sd",
+      ext: f.uri.endsWith(".sdm") ? "sdm" : "sd",
       text: f.text,
       version: 1,
       languageId: "sparkdown",
@@ -73,12 +73,12 @@ const BODY = `harness_record(debug.info(1, "n"))\nharness_record(debug.traceback
 describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
   test.each([
     { spelling: "a name", line: "run helper" },
-    { spelling: "a quoted path", line: 'run "helper.luau"' },
+    { spelling: "a quoted path", line: 'run "helper.sdm"' },
     { spelling: "a quoted path without its extension", line: 'run "helper"' },
-  ])("shows helper.luau as helper when run by $spelling", ({ line }) => {
+  ])("shows helper.sdm as helper when run by $spelling", ({ line }) => {
     const { recorded, paths, frames, traces } = probe([
       { uri: "file:///C:/proj/main.sd", text: `${EXTERNALS}scene start\n  ${line}\n  done\nend\n` },
-      { uri: "file:///C:/proj/helper.luau", text: BODY },
+      { uri: "file:///C:/proj/helper.sdm", text: BODY },
     ]);
     expect(recorded[0]).toBe("helper");
     expect(String(recorded[1])).toContain("helper");
@@ -91,13 +91,13 @@ describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
     expect(traces[0]).not.toContain("__run_");
   });
 
-  test("decodes the file's name: my helper.luau shows as my helper", () => {
+  test("decodes the file's name: my helper.sdm shows as my helper", () => {
     const { recorded, paths, frames } = probe([
       {
         uri: "file:///C:/proj/main.sd",
         text: `${EXTERNALS}scene start\n  run "my helper"\n  done\nend\n`,
       },
-      { uri: "file:///C:/proj/my%20helper.luau", text: BODY },
+      { uri: "file:///C:/proj/my%20helper.sdm", text: BODY },
     ]);
     expect(recorded[0]).toBe("my helper");
     expect(paths[0]).toContain("my helper");
@@ -110,8 +110,8 @@ describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
         uri: "file:///C:/proj/main.sd",
         text: `${EXTERNALS}scene start\n  run "a/helper"\n  run "b dir/helper"\n  done\nend\n`,
       },
-      { uri: "file:///C:/proj/a/helper.luau", text: BODY },
-      { uri: "file:///C:/proj/b%20dir/helper.luau", text: BODY },
+      { uri: "file:///C:/proj/a/helper.sdm", text: BODY },
+      { uri: "file:///C:/proj/b%20dir/helper.sdm", text: BODY },
     ]);
     expect([recorded[0], recorded[2]]).toEqual(["a/helper", "b dir/helper"]);
     expect(paths.map((path) => path[1])).toEqual(["a/helper", "b dir/helper"]);
@@ -129,11 +129,11 @@ describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
     const files = [
       { uri: "file:///C:/proj/main.sd", text: mainWith('  run "a/helper"\n') },
       {
-        uri: "file:///C:/proj/a/helper.luau",
+        uri: "file:///C:/proj/a/helper.sdm",
         text: `harness_record(debug.info(1, "n"))\n`,
       },
       {
-        uri: "file:///C:/proj/b/helper.luau",
+        uri: "file:///C:/proj/b/helper.sdm",
         text: `harness_record(debug.info(1, "n"))\n`,
       },
     ];
@@ -169,7 +169,7 @@ describe("a run file's wrapper is shown by the file's name (I-1266)", () => {
   });
 
   test("prints the wrapper's function value by the file's name, before and after a save", () => {
-    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
     const main = `${EXTERNALS}scene start
   run hold
   First line.
@@ -180,13 +180,13 @@ end
 `;
     const { result, errs } = compileWithFiles([
       { uri: "file:///C:/proj/main.sd", text: main },
-      { uri: "file:///C:/proj/helper.luau", text: `harness_record(1)\n` },
+      { uri: "file:///C:/proj/helper.sdm", text: `harness_record(1)\n` },
       {
-        uri: "file:///C:/proj/hold.luau",
+        uri: "file:///C:/proj/hold.sdm",
         text: `held = ${wrapper}\nharness_record(tostring(held))\n`,
       },
       {
-        uri: "file:///C:/proj/show.luau",
+        uri: "file:///C:/proj/show.sdm",
         text: `harness_record(tostring(held))\n`,
       },
     ]);
@@ -239,7 +239,7 @@ end
           text: `${EXTERNALS}scene start\n  run "my helper"\n  done\nend\n`,
         },
         {
-          uri: "file:///C:/proj/my%20helper.luau",
+          uri: "file:///C:/proj/my%20helper.sdm",
           text: `${define}\n  harness_record(debug.info(1, "n"))\n  harness_probe()\nend\n${call}\n`,
         },
       ]);
@@ -266,16 +266,16 @@ end
   ])(
     "keeps the name of an author's function spelled like the wrapper $shape",
     ({ hold, call, label }) => {
-      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
       const named = (text: string) => text.split("WRAPPER").join(wrapper);
       const { recorded, paths } = probe([
         {
           uri: "file:///C:/proj/main.sd",
           text: `${EXTERNALS}scene start\n  run helper\n  run shadow\n  done\nend\n`,
         },
-        { uri: "file:///C:/proj/helper.luau", text: `harness_record(1)\n` },
+        { uri: "file:///C:/proj/helper.sdm", text: `harness_record(1)\n` },
         {
-          uri: "file:///C:/proj/shadow.luau",
+          uri: "file:///C:/proj/shadow.sdm",
           text: named(
             `${hold}\n  harness_record(debug.info(1, "n"))\n  harness_probe()\nend\n${call}\n`,
           ),
@@ -298,7 +298,7 @@ end
       shown: "my%20helper",
     },
   ])(
-    "shows my%20helper.luau as the file system names it on $host",
+    "shows my%20helper.sdm as the file system names it on $host",
     ({ asWritten, shown }) => {
       const { recorded, paths } = probe(
         [
@@ -306,7 +306,7 @@ end
             uri: "file:///C:/proj/main.sd",
             text: `${EXTERNALS}scene start\n  run "${asWritten ? "my%20helper" : "my helper"}"\n  done\nend\n`,
           },
-          { uri: "file:///C:/proj/my%20helper.luau", text: BODY },
+          { uri: "file:///C:/proj/my%20helper.sdm", text: BODY },
         ],
         asWritten,
       );
@@ -318,22 +318,22 @@ end
   test.each(["an execution snapshot", "the state's JSON"])(
     "prints a carried wrapper value by the running program's name after restoring %s",
     (carrier) => {
-      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fa_2fhelper_2eluau__";
+      const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fa_2fhelper_2esdm__";
       const mainWith = (runs: string) =>
         `${EXTERNALS}scene start\n  run hold\n  First line.\n  run show\n${runs}  done\nend\n`;
       const files = [
         { uri: "file:///C:/proj/main.sd", text: mainWith('  run "a/helper"\n') },
-        { uri: "file:///C:/proj/hold.luau", text: `held = ${wrapper}\n` },
+        { uri: "file:///C:/proj/hold.sdm", text: `held = ${wrapper}\n` },
         {
-          uri: "file:///C:/proj/show.luau",
+          uri: "file:///C:/proj/show.sdm",
           text: `harness_record(tostring(held))\n`,
         },
         {
-          uri: "file:///C:/proj/a/helper.luau",
+          uri: "file:///C:/proj/a/helper.sdm",
           text: `harness_record(debug.info(1, "n"))\n`,
         },
         {
-          uri: "file:///C:/proj/b/helper.luau",
+          uri: "file:///C:/proj/b/helper.sdm",
           text: `harness_record(debug.info(1, "n"))\n`,
         },
       ];
@@ -380,13 +380,13 @@ end
     },
   );
 
-  test("shows a file name that holds a dot whole: my.helper.luau shows as my.helper", () => {
+  test("shows a file name that holds a dot whole: my.helper.sdm shows as my.helper", () => {
     const { recorded, paths } = probe([
       {
         uri: "file:///C:/proj/main.sd",
-        text: `${EXTERNALS}scene start\n  run "my.helper.luau"\n  done\nend\n`,
+        text: `${EXTERNALS}scene start\n  run "my.helper.sdm"\n  done\nend\n`,
       },
-      { uri: "file:///C:/proj/my.helper.luau", text: BODY },
+      { uri: "file:///C:/proj/my.helper.sdm", text: BODY },
     ]);
     expect(recorded[0]).toBe("my.helper");
     expect(paths[0]).toContain("my.helper");
@@ -409,7 +409,7 @@ end
     const { recorded } = probe([
       { uri: "file:///C:/proj/main.sd", text: main },
       {
-        uri: "file:///C:/proj/helper.luau",
+        uri: "file:///C:/proj/helper.sdm",
         text: `harness_record(debug.info(1, "n"))\n`,
       },
     ]);
@@ -417,7 +417,7 @@ end
   });
 
   test("keeps a wrapper and an author function of the shown name apart as table keys", () => {
-    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2eluau__";
+    const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fhelper_2esdm__";
     const keys = `local t = {}
 t[__run_helper__] = 1
 t[__run_helper] = 2
@@ -450,9 +450,9 @@ end
 `;
     const { recorded } = probe([
       { uri: "file:///C:/proj/main.sd", text: main },
-      { uri: "file:///C:/proj/keys.luau", text: keys },
+      { uri: "file:///C:/proj/keys.sdm", text: keys },
       {
-        uri: "file:///C:/proj/helper.luau",
+        uri: "file:///C:/proj/helper.sdm",
         text: `harness_record(debug.info(1, "n"))\n`,
       },
     ]);

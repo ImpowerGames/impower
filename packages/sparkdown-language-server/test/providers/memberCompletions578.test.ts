@@ -1069,7 +1069,7 @@ describe("a member on the line after its dot or colon (I-578)", () => {
   });
 
   test("is offered in a Luau file outside any function", () => {
-    const uri = "file:///proj/lib.luau";
+    const uri = "file:///proj/lib.sdm";
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     const text = "local hero = { hp = 10 }\nreturn hero.\n  h";
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });

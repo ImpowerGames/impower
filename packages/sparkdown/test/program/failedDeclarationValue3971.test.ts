@@ -349,7 +349,7 @@ describe("a statement that is no declaration's value and fails when the program 
   it("is one error at the statement, and the declarations around it hold their values", (context) => {
     const texts = {
       [MAIN_URI]: `store before = 1\nrun "broken"\nstore after = 2\n${scene("{before} {after}")}`,
-      "inmemory:///broken.luau": 'local a = 1\nerror("bad")\n',
+      "inmemory:///broken.sdm": 'local a = 1\nerror("bad")\n',
     };
     const { program } = programCompiler(texts).compile();
     expect(errorsIn(program)).toEqual([["1:0-1:12", "This statement raised an error when it ran: bad"]]);

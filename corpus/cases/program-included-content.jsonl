@@ -2,7 +2,7 @@
 {"file":"includes/first.sd","text":"store api = {}\n\nfunction api.twice(n)\n  return n * 2\nend\n"}
 {"file":"includes/second.sd","text":"store base = 10\n\nfunction api.add(n)\n  return n + base\nend\n\nscene S\n  In S {api.twice(base)}.\nend\n"}
 {"file":"main.sd","text":"store total = 2\nrun start\n\nscene start\n  Main {api.twice(total)} {api.add(1)}.\n  -> S\nend\n"}
-{"file":"start.luau","text":"total = total + 1\n"}
+{"file":"start.sdm","text":"total = total + 1\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:5:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Main 6 11.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Main 6 11."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:3","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -39,7 +39,7 @@
 {"file":"includes/first.sd","text":"store step = 1\nconst big = 10\ntype Point = { x: number, y: number }\n\ndefine character.hero {\n  name = \"Hero\"\n}\n\nfunction bump()\n  counter += step\n  return counter\nend\n"}
 {"file":"includes/second.sd","text":"scene S\n  In S {bump()}.\n  -> .more\n  branch more\n    More.\n  end\nend\n"}
 {"file":"main.sd","text":"store counter = 0\nrun start\n\nscene start\n  Main {counter}.\n  -> S\nend\n"}
-{"file":"start.luau","text":"counter = 7\n"}
+{"file":"start.sdm","text":"counter = 7\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:5:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Main 7.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Main 7."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:3","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -253,7 +253,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:11:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:11:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"runs-a-top-level-run-statement-s-luau-file-with-the-declaration-a6bbbcee","marks":{"area":"program-included-content","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/programIncludedContent.test.ts","test":"a script other than main > runs a top-level `run` statement's Luau file with the declarations, before the story's first line"}}}
 {"file":"main.sd","text":"store counter = 0\nrun start\n\nscene start\n  Main {counter}.\nend\n"}
-{"file":"start.luau","text":"counter = 7\n"}
+{"file":"start.sdm","text":"counter = 7\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:5:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Main 7.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Main 7."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

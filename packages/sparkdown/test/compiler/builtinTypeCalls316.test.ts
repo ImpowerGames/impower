@@ -5,7 +5,7 @@ import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const OTHER = "inmemory:///other.sd";
-const HELPERS = "inmemory:///helpers.luau";
+const HELPERS = "inmemory:///helpers.sdm";
 
 const MODES: [string, boolean][] = [
   ["unseeded", false],
@@ -26,7 +26,7 @@ const compilerOf = (texts: Record<string, string>, seedBuiltinsIntoStory: boolea
         ext,
         text,
         version: 1,
-        languageId: ext === "luau" ? "luau" : "sparkdown",
+        languageId: ext === "sdm" ? "luau" : "sparkdown",
       };
     }),
   });
@@ -111,7 +111,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
 
   test("reports each script's own calls, and none of a type another script assigns", () => {
     const texts = {
-      [MAIN]: `run "helpers.luau"\n${inScene("& game()", "& mixer()")}`,
+      [MAIN]: `run "helpers.sdm"\n${inScene("& game()", "& mixer()")}`,
       [OTHER]: `scene other\n  & mixer = ${CALLABLE}\n  & color()\nend\n`,
       [HELPERS]: "function help()\n  return theme()\nend\n",
     };

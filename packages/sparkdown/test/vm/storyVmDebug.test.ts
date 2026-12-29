@@ -264,7 +264,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
         text: script("store g = nil", "store s = nil", "store c = nil", "scene start", '  run "helper"', "  Line.", "  done", "end"),
       },
       {
-        uri: "file:///C:/proj/helper.luau",
+        uri: "file:///C:/proj/helper.sdm",
         text: script(
           "function greet()",
           "  return 1",
@@ -288,7 +288,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
         uri: file.uri,
         type: "script",
         name: file.uri.split("/").pop()!.replace(/\.[^.]+$/, ""),
-        ext: file.uri.endsWith(".luau") ? "luau" : "sd",
+        ext: file.uri.endsWith(".sdm") ? "sdm" : "sd",
         text: file.text,
         version: 1,
         languageId: "sparkdown",
@@ -469,10 +469,10 @@ describe("the story VM's debug operations over ProgramStory", () => {
       files: [
         main(script("store g = nil", "store c = nil", "scene start", '  run "helper"', "  Beat 1.", "  Beat 2.", "end"), 1),
         {
-          uri: "file:///C:/proj/helper.luau",
+          uri: "file:///C:/proj/helper.sdm",
           type: "script",
           name: "helper",
-          ext: "luau",
+          ext: "sdm",
           text: script("function greet()", "  return 1", "end", "local k = 10", "local function cap()", "  return k", "end", "g = greet", "c = cap"),
           version: 1,
           languageId: "sparkdown",

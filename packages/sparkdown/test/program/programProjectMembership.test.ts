@@ -119,7 +119,7 @@ describe("a project folder", () => {
   it("reads only .sd files as its scripts, whatever else a host registers as one", () => {
     const program = compileProject({
       [MAIN]: lines('run "helper"', "scene start", "  Main {x}.", "end"),
-      [`${ROOT}helper.luau`]: lines("x = 1"),
+      [`${ROOT}helper.sdm`]: lines("x = 1"),
     });
     expect(errorsOf(program)).toEqual([]);
     const shown = quiet(() => storyRun(new ProgramStory(program.chunks!)));

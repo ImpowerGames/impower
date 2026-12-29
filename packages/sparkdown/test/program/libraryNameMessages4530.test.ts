@@ -74,8 +74,8 @@ describe("a declaration named like a library function is one error in the author
     ]);
   });
 
-  test("a .luau file that is compiled on its own", () => {
-    const uri = "inmemory:///helpers.luau";
+  test("a .sdm file that is compiled on its own", () => {
+    const uri = "inmemory:///helpers.sdm";
     const { program } = programCompiler({ [uri]: "function print() end\nfunction print() end\nconst next = 1\n" }).compile(uri);
     expect(reportedIn(program, uri)).toEqual([
       [placeOf(0, 9, "print"), libraryFunction("print", "function")],
@@ -183,10 +183,10 @@ describe("a library name that is not refused (#4530)", () => {
     ]);
   });
 
-  test("a function of a .luau file that a script runs keeps its warning", () => {
-    const uri = "inmemory:///tools.luau";
+  test("a function of a .sdm file that a script runs keeps its warning", () => {
+    const uri = "inmemory:///tools.sdm";
     const { program } = programCompiler({
-      [MAIN_URI]: `run "tools.luau"\n${START}`,
+      [MAIN_URI]: `run "tools.sdm"\n${START}`,
       [uri]: "function print() end\nprint()\nconst function next() end\nnext()\n",
     }).compile();
     expect(reportedIn(program)).toEqual([]);

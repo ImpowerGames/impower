@@ -12,17 +12,17 @@ const inStart = (body: string) =>
 
 describe("lowerer grammar distinctions", () => {
   test("run paths distinguish quoted and unquoted content", () => {
-    expect(stripAnsi(dumpTree('run "scripts/start.luau"\n'))).toContain("RunQuotedPath");
+    expect(stripAnsi(dumpTree('run "scripts/start.sdm"\n'))).toContain("RunQuotedPath");
     expect(stripAnsi(dumpTree("run scripts/start\n"))).toContain("RunUnquotedPath");
-    for (const [source, quote] of [['run "scripts/start.luau"\n', '"'], ["run 'scripts/start'\n", "'"]]) {
+    for (const [source, quote] of [['run "scripts/start.sdm"\n', '"'], ["run 'scripts/start'\n", "'"]]) {
       expect(compileSource(source!).find((e) => e.block?.run)?.block?.run).toMatchObject({
         path: "scripts/start",
         quote,
       });
     }
-    expect(compileSource("run start.luau\n").find((e) => e.block?.run)?.block?.run).toMatchObject({
+    expect(compileSource("run start.sdm\n").find((e) => e.block?.run)?.block?.run).toMatchObject({
       path: "start",
-      written: "start.luau",
+      written: "start.sdm",
       quote: "",
     });
     const unquotedPath = compileSource("run scripts/start\n");
@@ -49,9 +49,9 @@ describe("lowerer grammar distinctions", () => {
   });
 
   test.each([
-    'run "scripts/start.luau" ',
-    "run 'scripts/start.luau'\t",
-    'run "scripts/start.luau"  # tag',
+    'run "scripts/start.sdm" ',
+    "run 'scripts/start.sdm'\t",
+    'run "scripts/start.sdm"  # tag',
   ])("%s retains its quoted path with trailing whitespace", (line) => {
     expect(compileSource(`${line}\n`).find((e) => e.block?.run)?.block?.run?.path).toBe("scripts/start");
   });
