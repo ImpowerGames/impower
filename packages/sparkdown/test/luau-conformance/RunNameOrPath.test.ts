@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { guideExamples } from "../compiler/guideExamples";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -365,4 +366,13 @@ describe("run by quoted path", () => {
       "Could not find 'missing.luau' for 'run' statement.",
     ]);
   });
+});
+
+test("the guide's example of both forms reports nothing", () => {
+  const [example] = guideExamples("Structure.md").filter(({ code }) => /^run /m.test(code));
+  const { errors } = compileProject({
+    "main.sd": `${example!.code}\nscene start\n  done\nend\n`,
+    "lib/helpers.sdm": "helped = 1\n",
+  });
+  expect(errors).toEqual([]);
 });
