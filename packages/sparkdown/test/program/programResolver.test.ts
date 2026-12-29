@@ -414,7 +414,8 @@ describe("a store that starts with more than a name", () => {
     const reads = carriedSubtreeReads(s, () => s.edit("  Second line.", "  Second line, again."));
     expect(reads).toEqual([]);
     expect(diagnostics(s.program)).toEqual(diagnostics(cold({ [MAIN_URI]: s.text })));
-    expect(diagnostics(s.program).filter((d) => d.includes("has no value yet here"))).toHaveLength(below ? 5 : 0);
+    const reported = Object.values(s.program.diagnostics ?? {}).flat();
+    expect(reported.filter(({ code }) => code === "starting-value-set-later")).toHaveLength(below ? 5 : 0);
   });
 });
 
