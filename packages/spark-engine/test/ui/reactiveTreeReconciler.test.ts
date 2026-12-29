@@ -202,6 +202,7 @@ function layoutOf(initial: Record<string, Stored>, components: ComponentNode[] =
       styled: (event: string) => (event === "show" ? motion.shows : motion.hides),
       arrive: (elements: Element[]) => void arrived.push(elements.map(said)),
       arrivesInGroup: () => {},
+      comesBack: () => {},
       dropHeldBack: () => false,
       leavesAtOnce: () => false,
       retireElement: (el: Element, ...rest: unknown[]) => {

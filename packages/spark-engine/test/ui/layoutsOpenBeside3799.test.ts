@@ -434,7 +434,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     }
   });
 
-  test("a layout opened again while it still leaves is a new one, and only the old one is removed", async () => {
+  test("a layout opened again while it still leaves takes over from the old one, and only the old one is removed", async () => {
     const h = await open(MENU, ["main", "save"]);
     const old = layoutRoot(h, "save");
     await play(h, { end: 1, text: { said: letters("One.") }, layout: [{ control: "close", name: "save" }] });
@@ -443,7 +443,8 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const again = layoutRoot(h, "save");
     expect(again).toBeDefined();
     expect(again).not.toBe(old);
-    expect(presences(h.messages)).toContainEqual({ element: again, presence: "show" });
+    expect(presences(h.messages)).toContainEqual({ element: again, presence: "show", continues: old });
+    expect(destroyed(h)).toEqual([old]);
     await finish(h, "hide");
     await finish(h, "show");
     expect(destroyed(h)).toEqual([old]);
@@ -473,7 +474,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(layoutRoot(h, "menu")).toBe(again);
   });
 
-  test("an outer layout opened while its closed root still leaves mounts a root of its own", async () => {
+  test("an outer layout opened while its closed root still leaves mounts a root of its own and ends the old one", async () => {
     const h = await open(MENU, ["main", "pause"]);
     const old = layoutRoot(h, "menu");
     await play(h, {
@@ -494,8 +495,9 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(animated(h.messages).map(({ element, names }) => [element, ...names])).toEqual([
       [again, "fadein"],
     ]);
+    expect(destroyed(h)).toEqual([old]);
     await end(h, "fadein");
-    expect(destroyed(h)).toEqual([]);
+    expect(destroyed(h)).toEqual([old]);
     expect(layoutRoot(h, "menu")).toBe(again);
   });
 });

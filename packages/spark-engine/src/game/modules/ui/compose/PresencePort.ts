@@ -17,6 +17,7 @@ export interface PresenceComposer {
   holdStarted(element: Element, beat: BeatWait): void;
   readonly holds: Pick<WaitHolds, "startsLater">;
   schedule(): void;
+  withLine(work: () => void): void;
   flush(): void;
   ask<R>(request: RequestMessage<string, unknown, R>): Promise<R>;
   sendAlone(work: () => void): void;

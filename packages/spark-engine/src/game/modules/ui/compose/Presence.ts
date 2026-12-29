@@ -24,6 +24,11 @@ export interface Departure {
   gone?: ((cut?: boolean) => void)[];
 }
 
+export interface StandingPlace {
+  owner: object;
+  key: unknown;
+}
+
 export interface Retirement extends Departure {
   closes?: boolean;
   held: Set<string>;
@@ -35,6 +40,7 @@ export interface Retirement extends Departure {
   swaps?: boolean;
   stays?: boolean;
   turn?: SwapTurn;
+  place?: StandingPlace;
 }
 
 export interface PictureExit extends Departure {

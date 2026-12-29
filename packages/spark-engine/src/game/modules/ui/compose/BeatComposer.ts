@@ -214,7 +214,7 @@ export class BeatComposer {
     }
   }
 
-  enterGroup(work: () => IMessage[], time: number, number = this.startBeat()): void {
+  enterGroup(work: () => IMessage[], time: number, number = this.startBeat(), entered: () => void = () => {}): void {
     this.flush();
     const sent: IMessage[] = (this._alone = []);
     this._grouping = true;
@@ -222,6 +222,8 @@ export class BeatComposer {
       const messages = work();
       this.flush();
       sent.push(...messages);
+      entered();
+      this.flush();
     } finally {
       this._alone = undefined;
       this._grouping = false;

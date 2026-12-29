@@ -4,6 +4,7 @@ export const NO_SWAPS = {
   known: false,
   entered: 0,
   waiting: [],
+  afterEntry: () => false,
   arrive: () => {},
   forget: () => {},
   hold: () => {},

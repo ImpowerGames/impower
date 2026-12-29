@@ -862,6 +862,7 @@ export default class UIManager extends Manager {
     presence: this._presence,
     motion: this._layoutMotion,
     leaving: this._leaving,
+    remove: (id) => this.removeElementById(id),
   });
 
   protected _leaveCheck?: () => void;

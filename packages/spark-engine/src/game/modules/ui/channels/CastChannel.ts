@@ -22,7 +22,7 @@ export interface CastParts {
   readonly recorder: CastRecorder;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "dropExits" | "exitsWithin" | "moving" | "styled">;
+  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "comesBack" | "dropExits" | "exitsWithin" | "moving" | "styled">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -279,13 +279,14 @@ export class CastChannel {
   ): CastEntryView {
     const { timeline } = this._parts;
     let view = mount.views.get(entry.id);
-    const built = !view;
+    const byStyle = !view && !instant && timeline.moving() && timeline.styled("show", [mount.element]);
     if (!view) {
       view = this.build(mount, entry);
       mount.views.set(entry.id, view);
       if (!instant) {
         timeline.arrivesInGroup(collectNodes(view.group));
       }
+      timeline.comesBack({ owner: mount, key: entry.speaker }, collectNodes(view.group), byStyle);
     }
     view.entry = entry;
     const sent = instant ? writes : writes.map((write) => this.hidingAgain(view, write));
@@ -298,7 +299,7 @@ export class CastChannel {
     }
     this.mark(view, entry, cast);
     this.sync(view, entry, sent, instant, time, rewrite);
-    if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
+    if (byStyle) {
       timeline.arrive(collectNodes(view.group));
     }
     return view;
@@ -384,7 +385,7 @@ export class CastChannel {
     if (cut) {
       this._parts.reconciler.destroyGroup(view.group);
     } else {
-      this._parts.reconciler.removeGroup(view.group);
+      this._parts.reconciler.removeGroup(view.group, false, undefined, { owner: mount, key: view.entry?.speaker });
     }
   }
 

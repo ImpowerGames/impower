@@ -108,6 +108,7 @@ function castOf(entries: CastEntry[] = []) {
     styled: (event: string) => (event === "show" ? now.shows : now.hides),
     arrive: (elements: Element[]) => void log.push(["arrive", ...elements.map(({ id }) => id)]),
     arrivesInGroup: () => {},
+    comesBack: () => {},
     dropHeldBack: () => false,
     dropExits: () => void exits.splice(0).forEach((work) => queueMicrotask(() => work(true))),
     leavesAtOnce: () => false,

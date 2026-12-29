@@ -29,12 +29,15 @@ import type { WaitHolds } from "./WaitHolds";
 
 export interface SwapTurn {
   ended(work: () => void): void;
+  claimed(claimed: boolean): void;
+  taken(): void;
 }
 
 interface Turn {
   element: Element;
   empties: boolean;
   gone?: true;
+  claimed?: boolean;
   work?: () => void;
 }
 
@@ -55,12 +58,13 @@ interface SwapGroup {
   waiting: Set<Element>;
   kept: KeptMessage[];
   words: KeptWords[];
+  entries: Map<Element, () => void>;
   number?: number;
 }
 
 export interface SwapComposer {
   readonly composing: boolean;
-  enterGroup(work: () => IMessage[], time: number, number?: number): void;
+  enterGroup(work: () => IMessage[], time: number, number?: number, entered?: () => void): void;
   settleGroup(work: () => IMessage[]): void;
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
   readonly holds: Pick<WaitHolds, "entered">;
@@ -169,11 +173,22 @@ export class SwapGroups {
     if (!holder || this.valueOf(holder) !== "wait") {
       return undefined;
     }
-    const group: SwapGroup = this._groups.get(holder) ?? { holder, turns: new Set(), waiting: new Set(), kept: [], words: [] };
+    const group: SwapGroup = this._groups.get(holder) ?? { holder, turns: new Set(), waiting: new Set(), kept: [], words: [], entries: new Map() };
     this._groups.set(holder, group);
     const turn: Turn = { element, empties };
     group.turns.add(turn);
-    return { ended: (work) => this.turnEnded(group, turn, work) };
+    return {
+      ended: (work) => this.turnEnded(group, turn, work),
+      claimed: (claimed) => {
+        turn.claimed = claimed;
+      },
+      taken: () => {
+        group.turns.delete(turn);
+        if (this._groups.get(holder) === group && !this.leaving(group)) {
+          this.checkSoon();
+        }
+      },
+    };
   }
 
   pagesWait(stream: Element): boolean {
@@ -223,6 +238,11 @@ export class SwapGroups {
     }
     this.noteIdle();
     return true;
+  }
+
+  afterEntry(element: Element, work: () => void): boolean {
+    this.groupOf(element)?.entries.set(element, work);
+    return this.waits(element);
   }
 
   waits(element: Element): boolean {
@@ -395,7 +415,7 @@ export class SwapGroups {
   }
 
   protected leaving({ turns }: SwapGroup): boolean {
-    return [...turns].some((turn) => !turn.work && this.live(turn));
+    return [...turns].some((turn) => !turn.work && !turn.claimed && this.live(turn));
   }
 
   protected turnEnded(group: SwapGroup, turn: Turn, work: () => void): void {
@@ -440,14 +460,21 @@ export class SwapGroups {
       if (outer) {
         outer.kept.push(...group.kept);
         outer.words.push(...group.words);
+        group.entries.forEach((work, element) => outer.entries.set(element, work));
+        group.entries.clear();
         return [];
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
       return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
-    }, this._port.shownNow(), group.number);
+    }, this._port.shownNow(), group.number, () => this.runEntries(group, waiting));
+    this.runEntries(group, unsent);
     unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
     this._entered += 1;
     this.noteIdle();
+  }
+
+  protected runEntries({ entries }: SwapGroup, elements: readonly Element[]): void {
+    elements.forEach((element) => entries.get(element)?.());
   }
 
   protected layoutMotion(): IMessage[] {

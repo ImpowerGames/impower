@@ -121,6 +121,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     styled: (event: string) => (event === "show" ? now.shows : now.hides),
     arrive: () => {},
     arrivesInGroup: () => {},
+    comesBack: () => {},
     dropHeldBack: () => false,
     leavesAtOnce: () => false,
     retireElement: (el: Element) => void leaving.push(el),

@@ -1,0 +1,121 @@
+import { click, holdLines, step } from "./pictureOpacityPage";
+import "./leavingPage";
+import { assetFiles } from "./playerBoot";
+
+for (const [name, file] of [["mia@happy", "happy"], ["mia@angry", "angry"], ["sam@calm", "calm"]] as const) {
+  assetFiles.push({ uri: `inmemory:///${name}.png`, type: "image", name, ext: "png", src: `https://example.com/${file}.png`, version: 1 });
+}
+
+export interface Shown {
+  id: string;
+  name: string;
+  leaving: boolean;
+  presence: string | null;
+  shown: number;
+  picture: string | null;
+  look: Record<string, string>;
+  width: number;
+  left: number;
+}
+
+export interface Shot {
+  at: number;
+  seen: Shown[];
+}
+
+const elements = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`));
+
+const shownOf = (el: HTMLElement): number => {
+  let shown = 1;
+  for (let node: HTMLElement | null = el; node && node.id !== "game-ui"; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    shown *= style.display === "none" || style.visibility === "hidden" ? 0 : Number(style.opacity);
+  }
+  return shown;
+};
+
+const pictureOf = (el: HTMLElement): string | null =>
+  [el, ...el.querySelectorAll<HTMLElement>("*")]
+    .map((each) => `${getComputedStyle(each).backgroundImage} ${each.getAttribute("src") ?? ""}`)
+    .join(" ")
+    .match(/example\.com\/(\w+)/)?.[1] ?? null;
+
+const see = (el: HTMLElement, properties: readonly string[]): Shown => {
+  const style = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  return {
+    id: String((el as any).__sdId),
+    name: el.closest("[data-speaker]")?.getAttribute("data-speaker") ?? el.textContent?.trim() ?? "",
+    leaving: el.closest("[data-leaving]") != null,
+    presence: el.getAttribute("data-presence"),
+    shown: shownOf(el),
+    picture: pictureOf(el),
+    look: Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)])),
+    width: box.width,
+    left: box.left,
+  };
+};
+
+const moving = () =>
+  document
+    .getAnimations()
+    .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+
+const block = (ms: number) => {
+  for (const end = performance.now() + ms; performance.now() < end; );
+};
+
+async function quickly(
+  selector: string,
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string },
+): Promise<{ shots: Shot[]; turns: number[] }> {
+  const shots: Shot[] = [];
+  const turns: number[] = [];
+  const start = performance.now();
+  let previous = start;
+  const shoot = async () => {
+    const now = performance.now();
+    await step(now - previous);
+    previous = now;
+    shots.push({ at: Number(document.timeline.currentTime), seen: elements(selector).map((el) => see(el, properties)) });
+  };
+  const until = async (done: () => boolean, what: string) => {
+    for (let i = 0; !done(); i += 1) {
+      if (i === 600) {
+        throw new Error(what);
+      }
+      await shoot();
+    }
+  };
+  await shoot();
+  let before = new Set<string>();
+  for (let turn = 0; turn < clicks; turn += 1) {
+    if (turn > 0) {
+      await until(() => shots.at(-1)!.seen.some(({ id, leaving, shown }) => leaving && !before.has(id) && shown < below && shown > 0.05), "nothing was on its way out");
+    }
+    before = new Set(shots.at(-1)!.seen.flatMap(({ id, leaving }) => (leaving ? [id] : [])));
+    turns.push(shots.length);
+    click();
+    if (busy > 0) {
+      await step(1);
+      block(busy);
+    }
+  }
+  if (last) {
+    await until(() => elements(last).length > 0, `${last} never came`);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    await shoot();
+  }
+  await until(() => !moving() && !shots.at(-1)!.seen.some(({ leaving }) => leaving), "the page never came to rest");
+  await shoot();
+  return { shots, turns };
+}
+
+async function look(selector: string, properties: string[] = []): Promise<Shown[]> {
+  await step(16);
+  return elements(selector).map((el) => see(el, properties));
+}
+
+const probe = (window as unknown as { leavingProbe: Record<string, unknown> }).leavingProbe;
+Object.assign(probe, { quickly, look, click, holdLines });

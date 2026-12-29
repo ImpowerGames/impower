@@ -199,7 +199,7 @@ end
     const [badge] = ids(h, "badge");
     await turn(h, false);
     const [back] = ids(h, "plate").filter((id) => id !== plate);
-    expect(destroyed(h.messages)).toEqual([badge]);
+    expect(destroyed(h.messages)).toEqual([badge, plate]);
     await settle(h);
     expect(destroyed(h.messages)).toEqual([badge, plate]);
     expect(looks(h.messages).filter(([id, look]) => id === back && look === "show")).toHaveLength(1);
