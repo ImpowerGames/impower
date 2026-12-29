@@ -27701,11 +27701,8 @@
           ]
         },
         "2": {
-          "patterns": [
-            {
-              "include": "#StringCharacter"
-            }
-          ]
+          "tag": "content",
+          "name": "markup.raw.whitespace.sd"
         }
       }
     },

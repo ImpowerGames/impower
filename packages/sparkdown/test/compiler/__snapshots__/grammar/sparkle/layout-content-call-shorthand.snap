@@ -193,8 +193,7 @@ sparkdown [0..133]
  │   │       │   │   │       │   │   │               │           ├─ StringEscape [110..112]
  │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [110..111]
  │   │       │   │   │       │   │   │               │           │   │   └─ EscapeMark [110..111]: "\\"
- │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [111..112]
- │   │       │   │   │       │   │   │               │           │       └─ StringCharacter [111..112]: "{"
+ │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [111..112]: "{"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [112..113]: "b"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [113..114]: "r"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [114..115]: "a"
@@ -203,8 +202,7 @@ sparkdown [0..133]
  │   │       │   │   │       │   │   │               │           ├─ StringEscape [117..119]
  │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [117..118]
  │   │       │   │   │       │   │   │               │           │   │   └─ EscapeMark [117..118]: "\\"
- │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [118..119]
- │   │       │   │   │       │   │   │               │           │       └─ StringCharacter [118..119]: "}"
+ │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [118..119]: "}"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [119..120]: " "
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [120..121]: "s"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [121..122]: "t"

@@ -919,7 +919,11 @@ repository:
     match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{SINGLE_QUOTED_CHAR}}*)
 
   StringEscape:
-    match: '{{#EscapeMark}}{{#StringCharacter}}'
+    match: '{{#EscapeMark}}(?<#EscapedStringCharacter>.)'
+
+  EscapedStringCharacter:
+    tag: content
+    name: markup.raw.whitespace.sd
 
   StringCharacter:
     tag: content
