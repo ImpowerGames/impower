@@ -5,7 +5,14 @@ import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type { SourceMetadata } from "../types/Error";
 import type { RunOperand } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
-import { displayScriptPath, hasLuauExtension } from "../syntax/parser";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import { publishedData } from "../diagnostics/wordedDiagnostics";
+import {
+  displayScriptPath,
+  hasLuauExtension,
+  hasUnreadLuauExtension,
+  renamedLuauFile,
+} from "../syntax/parser";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import {
@@ -20,6 +27,7 @@ import {
   type RunFix,
   type RunFixData,
 } from "./runOperand";
+import diagnostics from "./runOperand.diagnostics.ts";
 import {
   runDeclarationText,
   runWrapperFunctionName,
@@ -31,7 +39,46 @@ export interface RunResolutionHost {
   readonly uriPathsAsWritten: boolean | undefined;
   readonly documents: Pick<SparkdownDocumentRegistry, "get" | "has" | "add">;
   allFiles(): Iterable<File>;
-  projectLuauFilesOf(uri: string): string[];
+  projectLuauFilesOf(uri: string, files?: readonly string[]): string[];
+}
+
+function unreadRunReport(
+  run: RunOperand,
+  scriptUri: string,
+  program: SparkProgram,
+  host: RunResolutionHost,
+): Reported | undefined {
+  const asWritten = host.uriPathsAsWritten;
+  const uris = new Set([...host.allFiles()].map((file) => file.uri));
+  const unread = new Map(
+    [...uris]
+      .filter(hasUnreadLuauExtension)
+      .map((uri): [renamed: string, uri: string] => [renamedLuauFile(uri), uri])
+      .filter(([renamed]) => !uris.has(renamed)),
+  );
+  if (unread.size === 0) {
+    return undefined;
+  }
+  const written = hasUnreadLuauExtension(run.written)
+    ? renamedLuauFile(run.written)
+    : run.written;
+  const renamed = [...unread.keys()];
+  const found = run.quote
+    ? findRunPath(scriptUri, written, renamed, asWritten)
+    : findRunName(
+        written,
+        host.projectLuauFilesOf(program.uri, renamed),
+        asWritten,
+      ).matches[0];
+  if (found === undefined) {
+    return undefined;
+  }
+  return report(diagnostics["unread-luau-file"], {
+    file: displayScriptPath(unread.get(found)!, program.uri, asWritten),
+    file_renamed: displayScriptPath(found, program.uri, asWritten)
+      .split("/")
+      .at(-1)!,
+  });
 }
 
 function resolveRunOperand(
@@ -39,7 +86,7 @@ function resolveRunOperand(
   scriptUri: string,
   program: SparkProgram,
   host: RunResolutionHost,
-): { uri?: string; message?: string; fixes?: RunFix[] } {
+): { uri?: string; report?: Reported; message?: string; fixes?: RunFix[] } {
   const asWritten = host.uriPathsAsWritten;
   const resolved = (resolvedUri: string) => {
     program.scripts[resolvedUri] = host.documents.get(resolvedUri)?.version ?? -1;
@@ -58,6 +105,10 @@ function resolveRunOperand(
     );
     if (foundUri) {
       return resolved(foundUri);
+    }
+    const unread = unreadRunReport(run, scriptUri, program, host);
+    if (unread) {
+      return { report: unread };
     }
     const spellings = runPathNearMisses(
       run.written,
@@ -98,6 +149,10 @@ function resolveRunOperand(
         return { title: `Use ${newText}`, newText };
       }),
     };
+  }
+  const unread = unreadRunReport(run, scriptUri, program, host);
+  if (unread) {
+    return { report: unread };
   }
   return {
     message: missingRunNameMessage(run.written, nearMisses),
@@ -153,7 +208,16 @@ export function resolveRunWrapper(
     endCharacterNumber: run.source.endCharacterNumber,
   };
   let wrapper: string | undefined;
-  if (!resolvedFilePath) {
+  if (resolution.report) {
+    onDiagnostic(
+      resolution.report.message.value,
+      ErrorType.Error,
+      sourceMetadata,
+      undefined,
+      publishedData(undefined, resolution.report),
+      resolution.report.code,
+    );
+  } else if (!resolvedFilePath) {
     const fixes = resolution.fixes ?? [];
     onDiagnostic(
       resolution.message!,

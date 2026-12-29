@@ -22,7 +22,7 @@ import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/synta
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView, ITEM } from "@impower/sparkdown/src/compiler/validators";
 import { isLuauFile, nodeNameSet, propertyValueCandidates } from "@impower/sparkdown/src/compiler/syntax";
-import { luauFileName, unshadowedLuauFiles } from "@impower/sparkdown/src/compiler/syntax";
+import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   quotedRunPath,
@@ -1257,18 +1257,18 @@ const addRunCompletions = (
   };
   if (quote) {
     for (const uri of luauFiles) {
-      add(quotedRunPath(relativeRunPath(scriptUri, uri, asWritten)), "Luau file");
+      add(quotedRunPath(relativeRunPath(scriptUri, uri, asWritten)), "Module file");
     }
     return;
   }
   const counts = new Map<string, number>();
-  for (const uri of unshadowedLuauFiles(luauFiles)) {
+  for (const uri of luauFiles) {
     const name = luauFileName(uri, asWritten);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   for (const [name, count] of counts) {
     if (count === 1) {
-      add(name, "Luau file");
+      add(name, "Module file");
     }
   }
 };
