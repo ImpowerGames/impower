@@ -108,6 +108,13 @@ describe("each clause of a directive is described in completion and hover (I-486
     expect((await hoverOn("((play music theme over 1s |wait))"))?.value).toContain("Holds the rest of the line");
   });
 
+  it.each(["[[open banner with shake |loop wait]]", "[[close banner with shake |once]]"])(
+    "%s describes the word as the animation's, where completion does not offer it",
+    async (source) => {
+      expect((await hoverOn(source))?.value).toContain("the animation of the `with` it is written after");
+    },
+  );
+
   it("describes a clause from its end, and every `with` of a line", async () => {
     expect((await hoverOn("[[open banner wait|]]"))?.marked).toBe("wait");
     expect((await hoverOn("[[hero with shake |with spin]]"))?.marked).toBe("with");

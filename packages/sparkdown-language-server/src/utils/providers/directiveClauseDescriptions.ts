@@ -14,11 +14,13 @@ const LAYOUT_TIMING = {
 
 const LAYOUT_CLAUSES = {
   ...LAYOUT_TIMING,
-  with: "Plays an animation beside the layout's arrival or departure, such as `with shake`. A line can have several, and they all start with the line. The `over`, `after` and `ease` written after a `with` time that animation.",
+  with: "Plays an animation beside the layout's arrival or departure, such as `with shake`. A line can have several, and they all start with the line. The `over`, `after`, `ease`, `loop` and `once` written after a `with` belong to that animation.",
   using:
     "The transition the layout arrives or leaves by, in place of its own motion, such as `using fade`. A line takes one.",
   wait: "Holds the story until the longest motion the line plays has ended. With words after it, it holds the words; otherwise it holds the end of the line, so the next line starts after the motion. A line with only directives and no `wait` moves on at once. A click finishes the motion, and a motion that repeats forever is not waited for.",
   morph: "Picks a portrait's speech morph on a line that shows a picture. It does nothing on a line that opens or closes a layout.",
+  loop: "Repeats the animation of the `with` it is written after, without end. `wait` does not wait for it.",
+  once: "Plays the animation of the `with` it is written after through one time, whatever its definition says.",
 };
 
 const clearIsNotTimed = (word: string) =>
