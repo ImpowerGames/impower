@@ -90,6 +90,17 @@ describe("each clause of a directive is described in completion and hover (I-486
     expect(described(clausesAt("[[open banner wa|]]").find((item) => item.label === "wait"))).toBeTruthy();
   });
 
+  it.each([
+    ["[[open banner with shake lo|]]", "loop", true],
+    ["[[close banner with shake on|]]", "once", true],
+    ["[[open banner lo|]]", "loop", false],
+    ["[[open banner mo|]]", "morph", false],
+    ["[[clear textstream ov|]]", "over", false],
+    ["[[load Chapter2 af|]]", "after", false],
+  ])("%s offers `%s` while it is being typed: %s", (source, clause, offered) => {
+    expect(clausesAt(source).some((item) => item.label === clause)).toBe(offered);
+  });
+
   it.each(["[[open banner w|ait]]", "[[close banner w|ait]]", "[[show portrait hero w|ait]]"])(
     "%s says what `wait` holds, as the guide does",
     async (source) => {
