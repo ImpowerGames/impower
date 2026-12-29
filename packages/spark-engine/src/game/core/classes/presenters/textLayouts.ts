@@ -131,10 +131,6 @@ export function presentsText(instructions: Instructions): boolean {
   );
 }
 
-export function waitsForMotion(instructions: Instructions): boolean {
-  return !showsText(instructions) || layoutEvents(instructions).some((event) => event.wait);
-}
-
 function elementName(target: string): string {
   return target.split("#")[0]!.split(" ")[0]!;
 }
@@ -193,7 +189,7 @@ export function changesTextLayout(
   );
 }
 
-function showsText(instructions: Instructions): boolean {
+export function showsText(instructions: Instructions): boolean {
   return (
     (instructions.choices?.length ?? 0) > 0 ||
     Object.values(instructions.text ?? {}).some((events) =>

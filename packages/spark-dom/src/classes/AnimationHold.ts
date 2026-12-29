@@ -42,11 +42,11 @@ export default class AnimationHold {
     this._gated ??= new Set();
   }
 
-  open(start?: number): void {
+  open(start?: number, told = false): void {
     const gated = this._gated;
     this._gated = undefined;
     for (const animation of gated ?? []) {
-      this.startFrom(animation, start);
+      this.startFrom(animation, start, told);
       if (!this._held) {
         this.restart(animation);
       }
@@ -83,11 +83,12 @@ export default class AnimationHold {
     this._animations.clear();
   }
 
-  protected startFrom(animation: Animation, start: number | undefined): void {
+  protected startFrom(animation: Animation, start: number | undefined, told: boolean): void {
     const time = animation.currentTime;
     const now = animation.timeline?.currentTime;
     if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
-      if (start > Number(now) && (this._timed.has(animation) || this.endsBy(animation, Number(time)))) {
+      const keepsTime = !told && this._timed.has(animation);
+      if (start > Number(now) && (keepsTime || this.endsBy(animation, Number(time)))) {
         return;
       }
       animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;

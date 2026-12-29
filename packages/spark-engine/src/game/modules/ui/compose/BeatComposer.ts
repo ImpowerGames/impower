@@ -32,6 +32,7 @@ import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Com
 import type { SettledPictures } from "./SettledPictures";
 import { LeftWrites } from "./LeftWrites";
 import { ShowingMarks } from "./ShowingMarks";
+import { WaitHolds } from "./WaitHolds";
 import { WordWaits } from "./WordWaits";
 
 export interface EndComposeOptions {
@@ -72,6 +73,8 @@ export class BeatComposer {
 
   protected readonly _words: WordWaits;
 
+  readonly holds: WaitHolds;
+
   protected readonly _left = new LeftWrites();
 
   constructor(
@@ -92,6 +95,12 @@ export class BeatComposer {
       removedIds: _port.removedIds,
       inside: _port.inside,
       expect: (request) => _port.wire.expect(request),
+    });
+    this.holds = new WaitHolds({
+      waits: (element) => _port.swaps().waits(element),
+      settledStoryLag: _port.settledStoryLag,
+      now: () => _port.context()?.system.now() ?? 0,
+      ask: (until) => this._words.askEnd(until),
     });
   }
 
@@ -121,6 +130,13 @@ export class BeatComposer {
 
   get grouping(): boolean {
     return this._grouping;
+  }
+
+  holdStarted(element: Element, beat: BeatWait): void {
+    const messages = this.holds.started(element);
+    if (messages.length > 0) {
+      this.sendBatch({ messages }, beat.number);
+    }
   }
 
   noteOp(): void {
@@ -317,11 +333,11 @@ export class BeatComposer {
   }
 
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[] {
-    const ask = beat.waitsForMotion ? undefined : this._words.awaitEntry(beat, writes);
+    const ask = this._words.awaitEntry(beat, writes);
     return (enters) => {
       const current = enters && this._port.beat() === beat && !beat.started;
       const entered = current ? writes.filter((write) => beat.held.includes(write)) : [];
-      const question = ask?.(entered, beat.time + this._port.settledStoryLag() - beat.lag);
+      const question = ask(entered, beat.time + this._port.settledStoryLag() - beat.lag);
       const held = entered.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
       return question ? [...held, question] : held;
     };
@@ -737,10 +753,11 @@ export class BeatComposer {
     const swaps = this._port.swaps();
     c.messages = swaps.keep(c.messages, holder);
     swaps.sent(c.number);
-    const ask = holder && this._words.askWith(c, holder);
+    const holds = holder ? this.holds.sent(holder) : [];
+    const ask = holder && this._words.askWith(c, holder, this.holds.holdsWords(holder));
     const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
-    this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
+    this.sendBatch({ ...batch, messages: [...batch.messages, ...(ask ? [ask] : []), ...holds] }, c.number);
     this.keepStanding(c);
     this.runAfterSent(c);
     if (beat) {

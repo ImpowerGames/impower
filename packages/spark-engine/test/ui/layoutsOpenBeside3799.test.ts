@@ -379,7 +379,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(destroyed(h)).toEqual([menu]);
   });
 
-  test("a line with no words holds until what leaves and what arrives have both ended", async () => {
+  test("a line with no words moves on at once, and what leaves and what arrives both play to their end (#3804)", async () => {
     for (const [first, second] of [
       ["fadein", "fadeout"],
       ["fadeout", "fadein"],
@@ -388,27 +388,25 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
       const coordinator = await play(h, {
         layout: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
       });
-      expect(coordinator.shouldContinue()).toBe(0);
-      await end(h, first);
-      await tick(coordinator, 1);
-      expect(coordinator.shouldContinue()).toBe(0);
-      await end(h, second);
-      await tick(coordinator, 1);
       expect(coordinator.shouldContinue()).toBe(1);
+      expect(destroyed(h)).toEqual([]);
+      await end(h, first);
+      expect(retiring(h)).toBe(first === "fadeout" ? 0 : 1);
+      await end(h, second);
+      expect(retiring(h)).toBe(0);
     }
   });
 
-  test("a line with no words that only closes a layout by its own styles holds until it has left", async () => {
+  test("a line with no words that only closes a layout by its own styles moves on while it leaves (#3804)", async () => {
     const h = await open(MENU, ["main", "save"]);
     const save = layoutRoot(h, "save");
     h.reset();
     const coordinator = await play(h, { layout: [{ control: "close", name: "save" }] });
     expect(presences(h.messages)).toEqual([{ element: save, presence: "hide", lifts: true, removed: true }]);
-    expect(coordinator.shouldContinue()).toBe(0);
-    await finish(h, "hide");
-    await tick(coordinator, 1);
-    expect(destroyed(h)).toEqual([save]);
     expect(coordinator.shouldContinue()).toBe(1);
+    expect(destroyed(h)).toEqual([]);
+    await finish(h, "hide");
+    expect(destroyed(h)).toEqual([save]);
   });
 
   test("one click finishes both halves, before the words and during them", async () => {
