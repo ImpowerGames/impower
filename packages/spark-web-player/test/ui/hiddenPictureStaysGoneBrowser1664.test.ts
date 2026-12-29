@@ -112,6 +112,9 @@ const tell = (frames: Frame[]) =>
 const drawnOf = (frames: Frame[], picture: string): number[] =>
   frames.map(({ looks }) => Math.max(0, ...looks.flatMap((l) => l.drawnEach.filter((_, i) => l.pictures[i] === picture))));
 
+const mounted = (frames: Frame[], picture: string): Frame[] =>
+  frames.filter(({ looks }) => looks.some(({ pictures }) => pictures.includes(picture)));
+
 const SHOWN = "[[show portrait raffles]] Raffles is here.";
 
 type Turn = [name: string, lines: string[]];
@@ -205,17 +208,31 @@ describe("in Chromium, a picture that was hidden is not drawn again by the show 
     expect(frames.at(-1)!.looks[0]!.pictures, told).toEqual(["bunny"]);
   };
 
-  test.each(names(OVERLAPPING))("%s", async (name) => neverRises(await unstyled(name)), 300_000);
+  const leavesFromPartWay = (frames: Frame[]) => {
+    neverRises(frames);
+    const released = mounted(frames, "bunny").filter(({ looks }) => looks[0]!.opacity === 1);
+    expect(Math.max(...drawnOf(released, "raffles")), tell(frames)).toBeGreaterThan(0.2);
+  };
+
+  const goesAtOnce = (frames: Frame[]) => {
+    neverRises(frames);
+    expect(Math.max(...drawnOf(mounted(frames, "bunny"), "raffles")), tell(frames)).toBe(0);
+  };
+
+  test.each(names(OVERLAPPING))("%s", async (name) => leavesFromPartWay(await unstyled(name)), 300_000);
 
   test.each(["screenfade", "fade over 0.5s"])("a click while the hide still fades, then `using %s`", async (using) => {
     const lines = [SHOWN, "[[hide portrait using fade over 1s]] <speed=0>Go.", `[[show portrait bunny using ${using}]] Bunny arrives.`];
-    neverRises(await open("", lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
+    leavesFromPartWay(await open("", lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
   }, 300_000);
 
-  test("a click while the style's own `@hide` still fades, when `animation.hide` sets no opacity", async () => {
+  test.each([
+    ["with the built-in `animation.hide`", ""],
+    ["when `animation.hide` sets no opacity", BARE_HIDE],
+  ])("a click while the style's own `@hide` still fades removes the picture, %s", async (_, hide) => {
     const lines = [SHOWN, "[[hide portrait]] <speed=0>Go.", "[[show portrait bunny using screenfade]] Bunny arrives."];
-    const styles = `${FADES.replace("0.3s", "1s")}\n\n${BARE_HIDE}`;
-    neverRises(await open(styles, lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
+    const styles = `${FADES.replace("0.3s", "1s")}\n\n${hide}`;
+    goesAtOnce(await open(styles, lines, (page) => call<Frame[]>(page, "cut", ".portrait", 400, 1400)));
   }, 300_000);
 
   test.each(names(VISIBLE))("a picture still on screen leaves with `using %s`", async (name) => {
