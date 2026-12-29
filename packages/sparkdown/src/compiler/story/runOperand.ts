@@ -38,7 +38,7 @@ export const missingRunNameMessage = (
   name: string,
   suggestions: string[] = [],
 ): string =>
-  `Could not find a Luau file named '${name}' in the project.${didYouMean(suggestions)}`;
+  `Could not find a module file named '${name}' in the project.${didYouMean(suggestions)}`;
 
 export const missingRunPathMessage = (
   path: string,
@@ -47,7 +47,7 @@ export const missingRunPathMessage = (
   `Could not find '${runPathDisplay(path)}' for 'run' statement.${didYouMean(suggestions)}`;
 
 export const ambiguousRunNameMessage = (name: string, paths: string[]): string =>
-  `More than one Luau file in the project is named '${name}': ${quotedList(paths, "and")}. Quote the path of the one to run.`;
+  `More than one module file in the project is named '${name}': ${quotedList(paths, "and")}. Quote the path of the one to run.`;
 
 export interface RunFix {
   title: string;

@@ -1353,7 +1353,7 @@ const addRunCompletions = (
   };
   if (quote) {
     for (const uri of luauFiles) {
-      add(quotedRunPath(relativeRunPath(scriptUri, uri, asWritten)), "Luau file");
+      add(quotedRunPath(relativeRunPath(scriptUri, uri, asWritten)), "Module file");
     }
     return;
   }
@@ -1364,7 +1364,7 @@ const addRunCompletions = (
   }
   for (const [name, count] of counts) {
     if (count === 1) {
-      add(name, "Luau file");
+      add(name, "Module file");
     }
   }
 };

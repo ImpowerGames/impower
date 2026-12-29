@@ -24,9 +24,9 @@ vi.mock("vscode", () => ({
     showInformationMessage: () => {},
   },
   workspace: {
-    getConfiguration: () => ({ scriptFiles: "*.{sd,sdm}", fontFiles: "*.ttf" }),
+    getConfiguration: () => ({ scriptFiles: "*.{sd,sdm,luau}", fontFiles: "*.ttf" }),
     findFiles: async (pattern: string) =>
-      pattern.endsWith(".ttf") ? [] : ["main.sd", "helpers.sdm"].map(uriOf),
+      pattern.endsWith(".ttf") ? [] : ["main.sd", "helpers.sdm", "helpers.luau"].map(uriOf),
     fs: { readFile: async (uri: { path: string }) => new TextEncoder().encode(`text of ${uri.path}`) },
   },
 }));
@@ -83,7 +83,7 @@ describe("a .sdm file in the extension", () => {
     expect(file).toMatchObject({ name: "helpers", ext: "sdm", languageId: "luau", version: 4 });
   });
 
-  it("is left out of an exported screenplay", async () => {
+  it("is left out of an exported screenplay, and so is a .luau file a setting names", async () => {
     state.documents.set(`${FOLDER}main.sd`, { languageId: "sparkdown", version: 1 });
     const worker = {
       onmessage: undefined as ((event: unknown) => void) | undefined,

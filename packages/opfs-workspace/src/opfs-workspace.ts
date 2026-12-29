@@ -3200,7 +3200,7 @@ const renameFiles = async (
 };
 
 const getFileType = (uri: string): string => {
-  if (State.scriptFilePattern?.test(uri)) {
+  if (!uri.endsWith(".luau") && State.scriptFilePattern?.test(uri)) {
     return "script";
   }
   if (State.imageFilePattern?.test(uri)) {

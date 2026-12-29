@@ -102,7 +102,7 @@ describe("run by name", () => {
     expect(diagnostics(MAIN)).toEqual([
       {
         message:
-          "More than one Luau file in the project is named 'helpers': 'lib/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.",
+          "More than one module file in the project is named 'helpers': 'lib/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.",
         severity: 1,
         range: operandRange("helpers"),
       },
@@ -143,7 +143,7 @@ describe("run by name", () => {
     });
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: "Could not find a Luau file named 'missing' in the project.",
+        message: "Could not find a module file named 'missing' in the project.",
         severity: 1,
         range: operandRange("missing"),
       },
@@ -161,7 +161,7 @@ describe("run by name", () => {
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: `Could not find a Luau file named '${operand}' in the project. Did you mean ${meant}?`,
+        message: `Could not find a module file named '${operand}' in the project. Did you mean ${meant}?`,
         severity: 1,
         range: operandRange(operand!),
       },
@@ -176,7 +176,7 @@ describe("run by name", () => {
       "b/HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find a Luau file named 'Helpers' in the project. Did you mean 'helpers' or 'HELPERS'?",
+      "Could not find a module file named 'Helpers' in the project. Did you mean 'helpers' or 'HELPERS'?",
     ]);
   });
 
@@ -189,7 +189,7 @@ describe("run by name", () => {
       "scripts/util.sdm": "harness_record(2)\n",
     });
     expect(errors).toEqual([
-      "More than one Luau file in the project is named 'util': 'lib/O'Brien/util.sdm' and 'scripts/util.sdm'. Quote the path of the one to run.",
+      "More than one module file in the project is named 'util': 'lib/O'Brien/util.sdm' and 'scripts/util.sdm'. Quote the path of the one to run.",
     ]);
     const [diagnostic] = (result.program.diagnostics?.[CHAPTER] ?? []).filter(
       (d) => d.severity === 1,
@@ -232,7 +232,7 @@ describe("run by name", () => {
       asWritten,
     );
     expect(ambiguous.errors).toEqual([
-      `More than one Luau file in the project is named 'helpers': '${folder}/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.`,
+      `More than one module file in the project is named 'helpers': '${folder}/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.`,
     ]);
     const [error] = (ambiguous.result.program.diagnostics?.[MAIN] ?? []).filter(
       (d) => d.severity === 1,

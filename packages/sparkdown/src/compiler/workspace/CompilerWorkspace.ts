@@ -44,6 +44,9 @@ import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExten
 import { ScriptDeclarationIndex } from "./ScriptDeclarationIndex";
 
 const FILE_TYPES = GRAMMAR_DEFINITION.fileTypes;
+
+const isReadScript = (file: Pick<File, "type" | "uri">): boolean =>
+  file.type === "script" && !hasUnreadLuauExtension(file.uri);
 const VALIDATION_ANNOTATORS = ["references", "validations"] as const;
 
 export interface WorkspaceConfigureCallbacks {
@@ -263,7 +266,7 @@ export class CompilerWorkspace {
     this._config.files = files;
     for (const file of files) {
       if (
-        file.type === "script" &&
+        isReadScript(file) &&
         file.version !== undefined &&
         file.languageId !== undefined
       ) {
@@ -499,7 +502,7 @@ export class CompilerWorkspace {
     const result = this._files.add(params);
     const file = params.file;
     if (
-      file.type === "script" &&
+      isReadScript(file) &&
       file.version !== undefined &&
       file.languageId !== undefined
     ) {
@@ -528,7 +531,7 @@ export class CompilerWorkspace {
       (params.file.text || "");
     const file = params.file;
     if (
-      file.type === "script" &&
+      isReadScript(file) &&
       file.version !== undefined &&
       file.languageId !== undefined
     ) {

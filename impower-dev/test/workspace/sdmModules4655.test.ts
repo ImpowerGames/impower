@@ -37,7 +37,7 @@ describe("a .sdm file in storage", () => {
       data: {
         jsonrpc: "2.0",
         method: "workspace/didChangeConfiguration",
-        params: { settings: { scriptFiles: SCRIPT_FILES_GLOB } },
+        params: { settings: { scriptFiles: "*.{sd,sdm,luau}" } },
       },
     });
     const paths = ["main.sd", "helpers.sdm", "helpers.luau"];

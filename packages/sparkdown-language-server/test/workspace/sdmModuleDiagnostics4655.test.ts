@@ -22,25 +22,16 @@ async function diagnosticsOf(tools: string) {
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   const files = Object.entries({ [MAIN]: STORY, [tools]: TOOLS }).map(([uri, text]) => {
     const [, name = "", ext = ""] = /([^/]+)\.(\w+)$/.exec(uri)!;
-    const read = ext !== "luau";
-    return {
-      uri,
-      type: read ? "script" : "",
-      name,
-      ext,
-      text,
-      version: read ? 1 : null,
-      languageId: read ? (ext === "sd" ? "sparkdown" : "sparkdown-luau") : null,
-    };
+    return { uri, type: "script", name, ext, text, version: 1, languageId: ext === "sdm" ? "sparkdown-luau" : "sparkdown" };
   });
   target.loadFile = async ({ uri }: { uri: string }) => files.find((file) => file.uri === uri);
-  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,sdm}" });
+  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,sdm,luau}" });
   workspace.loadDocuments({ files: files.map((file) => ({ ...file })) });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   for (const file of files) target._watchedFiles.set(file.uri, file);
   target.markProjectLoaded();
   for (const { uri, languageId, text } of files) {
-    if (!languageId) continue;
+    if (uri.endsWith(".luau")) continue;
     await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId, version: 1, text } }));
   }
   type Published = { uri: string; diagnostics: { range: unknown; message: string; code?: unknown }[] };
@@ -68,7 +59,7 @@ describe("an open .sdm file (I-4655)", () => {
 });
 
 describe("a .luau file in the workspace (I-4657)", () => {
-  it("is not compiled and gets no messages, and the line that runs it says so", async () => {
+  it("is not compiled and gets no messages where a setting names its extension, and the line that runs it says so", async () => {
     const { main, tools, scripts } = await diagnosticsOf("file:///project/tools.luau");
     expect(main).toMatchObject([
       {

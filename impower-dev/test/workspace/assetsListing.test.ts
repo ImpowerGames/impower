@@ -59,6 +59,13 @@ describe("a .luau file outside the assets folder", () => {
     expect(assetsPageLists("Scripts/lib/tools.luau", ["Scripts/lib"])).toBe(true);
     expect(assetsPageLists("Scripts/lib/tools.csv", ["Scripts/lib"])).toBe(false);
   });
+
+  it("is found by its whole name and by its folder's", () => {
+    const found = (query: string) =>
+      assetSearch({ listing: project, query, sort: "name-asc", endings: ENDINGS }).flatMap(({ rows }) => rows.map(({ path, location }) => [path, location]));
+    expect(found("helpers")).toEqual([["helpers.luau", undefined]]);
+    expect(found("scripts tools")).toEqual([["Scripts/lib/tools.luau", "Scripts/lib"]]);
+  });
 });
 
 describe("the asset type table", () => {

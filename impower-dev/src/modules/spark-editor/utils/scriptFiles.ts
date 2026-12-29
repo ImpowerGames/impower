@@ -1,4 +1,4 @@
-import { LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
+import { LUAU_EXTENSION, UNREAD_LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
 import { computed, signal } from "@preact/signals";
 import { endingsPattern, patternEndings } from "../workspace/settings/fileEndings";
 
@@ -11,7 +11,7 @@ const scriptExtensions = signal<readonly string[]>(SCRIPT_EXTENSIONS);
 export const scriptFilesGlob = computed(() => endingsPattern(scriptExtensions.value));
 
 export const setScriptFiles = (pattern: string): void => {
-  const endings = patternEndings(pattern);
+  const endings = patternEndings(pattern).filter((ending) => ending !== UNREAD_LUAU_EXTENSION.slice(1));
   const next = endings.length > 0 ? endings : SCRIPT_EXTENSIONS;
   const current = scriptExtensions.peek();
   if (next.length !== current.length || next.some((ending, i) => ending !== current[i])) {

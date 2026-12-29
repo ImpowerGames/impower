@@ -421,13 +421,11 @@ export const assetSearch = ({
   }
   const homes = assetHomes(listing);
   const files = assetFiles(listing);
-  const hits = new Set(
-    files.filter((path) =>
-      words.every((word) =>
-        path.slice((homeOf(path, homes) ?? "").length + 1).toLowerCase().includes(word),
-      ),
-    ),
-  );
+  const searched = (path: string): string => {
+    const home = homeOf(path, homes);
+    return (home === undefined ? path : path.slice(home.length + 1)).toLowerCase();
+  };
+  const hits = new Set(files.filter((path) => words.every((word) => searched(path).includes(word))));
   return ASSET_TYPES.map(({ type, title }) => {
     const ofType = files.filter((path) => typeOf(listing, path, endings) === type);
     const root = typeFolder(listing, type);
@@ -441,7 +439,7 @@ export const assetSearch = ({
       type,
       title,
       rows: sortEntries(
-        withUsage(listing, stackedRows(listing, shown, type, (path) => placeOf(root, path, type)), usage),
+        withUsage(listing, stackedRows(listing, shown, type, (path) => placeOf(root, path, type) || undefined), usage),
         sortOf(sort, usage),
       ),
     };

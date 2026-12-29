@@ -83,7 +83,7 @@ describe("helpers.sdm and helpers.luau in one folder", () => {
   });
 
   test.each([
-    ["helpers.luau", "Could not find a Luau file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
+    ["helpers.luau", "Could not find a module file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
     ['"lib/helpers.luau"', "Could not find 'lib/helpers.luau' for 'run' statement. Did you mean 'lib/helpers.sdm'?", '"lib/helpers.sdm"'],
   ])("offer the .sdm file where the script names the .luau one: run %s", (operand, message, fixed) => {
     const { inMain } = compileProject({ "main.sd": mainRunning(operand), ...BOTH });
@@ -135,7 +135,7 @@ describe("a project whose helpers file is a .luau file", () => {
       "other/main.sd": "scene start\n  done\nend\n",
       "other/helpers.luau": BROKEN,
     });
-    expect(inMain.map(({ message }) => message)).toEqual(["Could not find a Luau file named 'helpers' in the project."]);
+    expect(inMain.map(({ message }) => message)).toEqual(["Could not find a module file named 'helpers' in the project."]);
   });
 
   test("follows the file as it is added and renamed", () => {
@@ -184,9 +184,9 @@ describe("a module name the project cannot settle", () => {
     ['"Helpers"', "Could not find 'Helpers.sdm' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers"'],
     ['"helpers.SDM"', "Could not find 'helpers.SDM' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers.sdm"'],
     ['"helpers.luau"', "Could not find 'helpers.luau' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers.sdm"'],
-    ["Helpers", "Could not find a Luau file named 'Helpers' in the project. Did you mean 'helpers'?", "helpers"],
-    ["helpers.SDM", "Could not find a Luau file named 'helpers.SDM' in the project. Did you mean 'helpers'?", "helpers"],
-    ["helpers.luau", "Could not find a Luau file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
+    ["Helpers", "Could not find a module file named 'Helpers' in the project. Did you mean 'helpers'?", "helpers"],
+    ["helpers.SDM", "Could not find a module file named 'helpers.SDM' in the project. Did you mean 'helpers'?", "helpers"],
+    ["helpers.luau", "Could not find a module file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
   ])("offers the file that is there: run %s", ([operand, message, fixed], context) => {
     const { inMain } = compileProject({ "main.sd": mainRunning(operand!), "helpers.sdm": "harness_record(1)\n" });
     expect(inMain.map((d) => [d.message, d.data.runFixes[0].newText])).toEqual([[message, fixed]]);
