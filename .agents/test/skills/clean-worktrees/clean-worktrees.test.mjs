@@ -2240,6 +2240,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../repos.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "repos.mjs")).href));
   text = text.replace('"../../scripts/review-job-root.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "review-job-root.mjs")).href));
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
+  text = text.replace('"./after-merge-records.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "after-merge-records.mjs")).href));
   text = text.replace('"./apply-lock.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "apply-lock.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
   text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
