@@ -44,6 +44,16 @@ const backing = file("backing", [["back", "#696", 15]]);
 const low = file("low", [["edge", "#a33", 20]]);
 const high = file("high", [["edge", "#a33", 80]]);
 
+const shine = file("shine", [["edge", "#ff6", 100]]);
+const shade = file("shade", [["edge", "#339", 5]]);
+const asRaster = (svg: SvgFile): SvgFile => ({ ...svg, uri: svg.uri.replace(".svg", ".png"), ext: "png" });
+
+const layered = (...layers: [key: string, name: string][]) => `define layeredimage.kit {
+  assets = {
+${layers.map(([key, name]) => `    ["${key}"] = image.${name},`).join("\n")}
+  }
+}`;
+
 const speech = `define morph.talk {
   method = "match"
   default = true
@@ -110,7 +120,7 @@ scene start
   [[show portrait ${after}]]
   Second.
 end`;
-  const h = createDOMHarness(story, 0, { files });
+  const h = createDOMHarness(story, 0, { files: files.map((entry) => (entry.ext === "png" ? { ...entry, data: undefined } : entry)) });
   restore = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({
@@ -165,6 +175,11 @@ end`;
     const pose = options.decoding ? stack.includes("decodePicture") : !!args[6] && stack.includes("drawPoses");
     if (!pose || !holding(args[0].text ?? "")) return raster(...args);
     return new Promise((resolve) => held.push({ text: args[0].text ?? "", go: () => resolve(raster(...args)) }));
+  });
+  const picture = playback.picture.bind(playback);
+  vi.spyOn(playback, "picture").mockImplementation((src) => {
+    if (!options.decoding || !src.includes(".png") || !new Error().stack?.includes("decodePicture") || !holding(src)) return picture(src);
+    return new Promise((resolve) => held.push({ text: src, go: () => resolve(picture(src)) }));
   });
   return {
     h,
@@ -346,6 +361,50 @@ define filteredimage.high_panel {
         ["#a33", 20],
       ],
     });
+  });
+
+  const BACK = ["#696", 15];
+  const LOW = ["#a33", 20];
+  const SHADE = ["#339", 5];
+
+  test.each([
+    { name: "a file is added on top at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shine rim.high", "shine"]], start: [BACK, LOW] },
+    { name: "a file is added underneath at the end", layers: [["shine rim.high", "shine"], ["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]], start: [BACK, LOW] },
+    { name: "a file on top goes away at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shade rim.low", "shade"]], start: [BACK, LOW, SHADE] },
+    { name: "a file underneath goes away at the end", layers: [["shade rim.low", "shade"], ["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]], start: [SHADE, BACK, LOW] },
+    { name: "files below and above give way to one file above", layers: [["shade rim.low", "shade"], ["base", "backing"], ["rim.low", "low"], ["shine rim.high", "shine"]], start: [SHADE, BACK, LOW] },
+  ] as { name: string; layers: [string, string][]; start: unknown[] }[])("an authored layered image shows only its start layers while its files decode when $name (#3119)", async ({ layers, start }) => {
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine, shade], `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
+    expect(p.firstPaths).toEqual(start);
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({ waiting: start, firstPose: start });
+  });
+
+  test.each([
+    { name: "the same number of files", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]] },
+    { name: "a file added at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shine rim.high", "shine"]] },
+  ] as { name: string; layers: [string, string][] }[])("a layered image of raster files with $name shows its start layers while its files decode (#3119)", async ({ layers }) => {
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine].map(asRaster), `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
+    await p.advance();
+    const waiting = p.paths();
+    p.release();
+    await vi.waitFor(() => expect(p.layer()?.drawn && p.layer()?.live).toBe(true), { timeout: 4000 });
+    expect({ waiting, firstPose: p.paths() }).toEqual({ waiting: [BACK, LOW], firstPose: [BACK, LOW] });
+  });
+
+  test("a raster file added over vector files at the end stays hidden while the picture's files decode (#3119)", async () => {
+    const p = await changed(
+      "kit:rim.low",
+      "kit:rim.high",
+      [backing, low, high, asRaster(shine)],
+      `${layered(["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shine rim.high", "shine"])}\n${change("bend", "rim")}`,
+      { decoding: true },
+    );
+    await p.advance();
+    expect(p.paths()).toEqual([BACK, LOW]);
   });
 
   test("another active layer prepared for the same element does not change where the change starts", async () => {
