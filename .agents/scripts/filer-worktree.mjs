@@ -203,7 +203,7 @@ async function removeOwned(recordPath, owner, { defer = false }) {
   }
   const leftovers = saveLeftovers(r, recordPath);
   const result = spawnSync(process.execPath, [guard, "--apply", "--root", r.root, "--remove", r.tree], { cwd: r.root, env: gitEnvironment(), encoding: "utf8", windowsHide: true });
-  if (result.error || result.status !== 0) throw new Error(`Guarded cleanup refused or failed; preserve ownership and artifacts${leftovers ? ` (leftover changes were saved to ${leftovers})` : ""}: ${result.error?.message ?? result.stdout + result.stderr}`);
+  if (result.error || result.status !== 0) throw new Error(`Guarded cleanup refused or failed; preserve tree ${r.tree}, record ${recordPath} and artifacts${leftovers ? ` (leftover changes were saved to ${leftovers})` : ""}; a person finishes it from ${r.root} with \`node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root "${r.root}" --remove "${r.tree}"\`: ${result.error?.message ?? result.stdout + result.stderr}`);
   if (fs.existsSync(r.tree) || entries(r.root).some(e => same(e.path, r.tree))) throw new Error("Cleanup result could not be verified; preserve ownership and artifacts");
   const tip = git(r.root, ["for-each-ref", "--format=%(objectname)", `refs/heads/${r.branch}`]);
   if (tip && tip !== r.head) throw new Error("Owned branch moved; preserve it");
