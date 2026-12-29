@@ -385,6 +385,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       const faded = firstWhere(hidden, (s) => s.opacity < before!.opacity - 1 / 60);
       expect(faded, told(hidden)).toBeGreaterThan(0);
       expect(firstWhere(hidden, (s) => s.wide < before!.wide - 0.5), told(hidden)).toBe(faded);
+      expect(hidden.flat().filter((s) => s.pictured === 0), told(hidden)).toEqual([]);
       await probe("click");
       const again: BendSample[][] = await probe("watch", ".box", ".guest", 900);
       const shown = again.map(([sample]) => sample!).filter((s) => s.presence === "show");

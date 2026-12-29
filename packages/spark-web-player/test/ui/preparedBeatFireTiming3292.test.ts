@@ -88,6 +88,23 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(during.playState).toBe("running");
   });
 
+  test("a start still to come keeps a fade at its beginning and leaves a picture that shows at once shown (I-4469)", () => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const fade = animated();
+    const reveal = new FakeTransition(fade.effect.target, "opacity", 0) as unknown as Animation & FakeTransition;
+    void hold.add(fade);
+    void hold.add(reveal);
+    for (const each of [fade, reveal]) {
+      each.startTime = null;
+      each.pause();
+      each.currentTime = 0;
+    }
+    hold.open(10);
+    expect(fade.currentTime).toBe(-10);
+    expect(reveal.currentTime).toBe(0);
+  });
+
   test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {
     const hold = new AnimationHold();
     hold.gate();

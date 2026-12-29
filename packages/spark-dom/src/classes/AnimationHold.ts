@@ -82,7 +82,10 @@ export default class AnimationHold {
     const time = animation.currentTime;
     const now = animation.timeline?.currentTime;
     if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
-      animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;
+      const begun = Number(time) + (Number(now) - start) * animation.playbackRate;
+      if (!this.endsBy(animation, Number(time)) || this.endsBy(animation, begun)) {
+        animation.currentTime = begun;
+      }
     }
   }
 
