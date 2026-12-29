@@ -1333,7 +1333,7 @@ define style.stroke {
   (>> *) {
     display = "inline"
   }
-  (@supports(anchor-name: --outlined-text)) {
+  (@supports(anchor-name: none)) {
     (&:has(+ .text):not(:has(~ .stroke))) {
       position_anchor = "--outlined-text"
       top = "anchor(top)"

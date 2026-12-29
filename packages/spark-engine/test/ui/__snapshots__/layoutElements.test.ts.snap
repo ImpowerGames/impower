@@ -3817,7 +3817,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   ">> *": {
                     "display": "inline",
                   },
-                  "@supports(anchor-name: --outlined-text)": {
+                  "@supports(anchor-name: none)": {
                     "&:has(+ .text):not(:has(~ .stroke))": {
                       "bottom": "anchor(bottom)",
                       "left": "anchor(left)",

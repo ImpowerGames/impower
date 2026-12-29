@@ -3390,7 +3390,7 @@ exports[`style > style + variables construction stream 1`] = `
             ">> *": {
               "display": "inline",
             },
-            "@supports(anchor-name: --outlined-text)": {
+            "@supports(anchor-name: none)": {
               "&:has(+ .text):not(:has(~ .stroke))": {
                 "bottom": "anchor(bottom)",
                 "left": "anchor(left)",
