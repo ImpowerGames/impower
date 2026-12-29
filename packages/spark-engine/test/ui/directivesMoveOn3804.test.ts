@@ -125,11 +125,40 @@ describe("`wait` holds until its motion has ended (#3804)", () => {
     expect(typed!.at).toBeGreaterThanOrEqual(left!.end);
   });
 
-  test("before a menu it holds the options, and after a line's words it holds none of them", async () => {
-    const page = await open("[[open phone using fade over 1s wait]]\nchoose\n+ [Go]\n  Went.\nend");
-    await page.run(1200);
-    const [option] = page.h.startedTexts().filter(({ text }) => text.includes("Go"));
-    expect(option!.at).toBeGreaterThanOrEqual(1000);
+  test.each([
+    ["before a menu it holds the options", "[[open phone using fade over 1s wait]]\nchoose", 1000, 1100],
+    ["after a line's words it holds none of the options that follow them", "choose\nWords. [[open phone using fade over 1s wait]]", 100, 300],
+  ])("%s", async (_, line, from, to) => {
+    for (const transitions of [true, false]) {
+      const page = await open(`${line}\n+ [Go]\n  Went.\nend`, "", transitions);
+      await page.run(1500);
+      const [option] = page.h.startedTexts().filter(({ text }) => text.includes("Go"));
+      expect(option!.at).toBeGreaterThanOrEqual(from);
+      expect(option!.at).toBeLessThanOrEqual(to);
+    }
+  });
+
+  test.each([
+    ["one that waits beside a longer one that does not", "[[open phone using fade over 0.4s wait]] [[close menu using fade over 3s]]", undefined, 3000],
+    ["two that wait", "[[open phone using fade over 1s wait]] [[close menu using fade over 1s wait]]", undefined, 1000],
+    ["one that waits beside a longer one, before words", "[[open phone using fade over 0.4s wait]] [[close menu using fade over 3s]] Words.", 3000, 3170],
+    ["two that wait, before words", "[[open phone using fade over 1s wait]] [[close menu using fade over 1s wait]] Words.", 1000, 1170],
+    ["one before the words and a longer one after them", "[[open phone using fade over 0.4s wait]] Words. [[close menu using fade over 3s wait]]", 3175, 3350],
+    ["one after the words and a longer one that does not wait", "Words. [[close menu using fade over 0.1s wait]] [[open phone using fade over 1s]]", 0, 1175],
+    ["one between two words", "Before [[close menu using fade over 1s wait]] after.", 1175, 1500],
+  ])("a line holds once, for the longest motion it plays: %s", async (_, line, words, hold) => {
+    for (const transitions of [true, false]) {
+      const page = await open(`[[open menu]]\n${line}${words === undefined ? "" : " >>"}\nNext.`, "", transitions);
+      await page.runTo("Next.");
+      const began = page.turns[1]!.at;
+      if (words !== undefined) {
+        const typed = page.h.startedTexts().find(({ text }) => /Words|Before/.test(text))!.at - began;
+        expect(typed).toBeGreaterThanOrEqual(words);
+        expect(typed).toBeLessThanOrEqual(words + SOON);
+      }
+      expect(page.now - began).toBeGreaterThanOrEqual(hold);
+      expect(page.now - began).toBeLessThanOrEqual(hold + SOON);
+    }
   });
 
   test("a click while it holds finishes the motion and does not skip the line", async () => {

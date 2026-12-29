@@ -23,7 +23,7 @@ import {
   type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
-import { joinLayoutWaits, joinWordHolds, orderLineStart } from "../utils/lineStart";
+import { holdForLayouts, joinLayoutWaits, joinWordHolds, orderLineStart } from "../utils/lineStart";
 import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 
 export type { BoxPair };
@@ -257,7 +257,15 @@ export class BeatQueueStore {
   }
 
   flush(): Instructions | undefined {
-    return this.state.buffer?.shift();
+    const beat = this.state.buffer?.shift();
+    return beat && this.holdUnplayed(beat);
+  }
+
+  holdUnplayed(beat: Instructions): Instructions {
+    if (!this._contextView.composesLayoutTransitions) {
+      holdForLayouts(beat, (event) => this._contextView.layoutEnd(event));
+    }
+    return beat;
   }
 
   clearBoxAndRouting(): void {
@@ -281,9 +289,7 @@ export class BeatQueueStore {
 
   merge(a: Instructions, b: Instructions, prefix = false): void {
     joinWordHolds(a, prefix ? b : a, prefix ? a : b);
-    if (this._contextView.composesLayoutTransitions) {
-      joinLayoutWaits(prefix ? b : a, prefix ? a : b);
-    }
+    joinLayoutWaits(prefix ? b : a, prefix ? a : b);
     if (a.imageOrder || b.imageOrder) {
       const order = (inst: Instructions) =>
         inst.imageOrder ??

@@ -221,9 +221,7 @@ export class StoryLineParser {
   }
 
   createLayoutChunk(directive: CompiledDirective): Chunk {
-    const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
-    this.applyLayoutWaitDuration(layoutChunk);
-    return layoutChunk;
+    return this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
   }
 
   createCutsceneChunk(directive: CompiledDirective): Chunk {
@@ -263,12 +261,6 @@ export class StoryLineParser {
       duration: 0,
       speed: 1,
     };
-  }
-
-  protected applyLayoutWaitDuration(layoutChunk: Chunk): void {
-    if (layoutChunk.clauses?.wait && !this._contextView.composesLayoutTransitions) {
-      layoutChunk.duration += this._contextView.layoutHold(layoutChunk);
-    }
   }
 
   protected createScanState(

@@ -1,4 +1,4 @@
-import type { ImageInstruction, IInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, IInstruction, LayoutInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 
@@ -69,6 +69,28 @@ export const joinLayoutWaits = ({ layout, text, choices }: Instructions, second:
     event.holdsWords = true;
   }
   holdTexts(second.text, () => true);
+};
+
+export const holdForLayouts = (instructions: Instructions, endOf: (event: LayoutInstruction) => number): void => {
+  const layout = instructions.layout ?? [];
+  if (!layout.some((event) => event.wait)) {
+    return;
+  }
+  const end = Math.max(...layout.map(endOf));
+  const held = instructions.wordsAfter ?? 0;
+  const seconds = end - held;
+  if (seconds > 0) {
+    instructions.timed = true;
+    if (layout.some((event) => event.holdsWords)) {
+      instructions.wordsAfter = end;
+      mapLists(instructions.text, (event) => laterText(event, seconds));
+      mapLists(instructions.writes, (event) => (event.reached ? laterText(event, seconds) : event));
+    } else {
+      instructions.end = Math.max(instructions.end, seconds);
+    }
+  }
+  mapLists(instructions.text, ({ afterWait: _afterWait, ...event }) => event);
+  mapList(layout, ({ holdsWords: _holdsWords, ...event }) => event);
 };
 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {

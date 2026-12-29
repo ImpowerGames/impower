@@ -480,7 +480,7 @@ export class BeatTimelineCompiler {
       if (chunk.clauses.ease != null) event.ease = chunk.clauses.ease;
       if (chunk.clauses.wait) {
         event.wait = true;
-        if (this._contextView.composesLayoutTransitions) state.waits.push(event);
+        state.waits.push(event);
       }
     }
     state.result.layout ??= [];
