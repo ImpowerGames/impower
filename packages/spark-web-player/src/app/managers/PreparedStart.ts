@@ -44,7 +44,7 @@ export class PreparedStart<Batch> {
     const host = this._host;
     host.fired(armed.batch);
     const at = this.startOf(armed);
-    host.hold.open(at === undefined ? undefined : at + host.lag());
+    host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
 

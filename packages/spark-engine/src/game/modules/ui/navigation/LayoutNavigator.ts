@@ -123,7 +123,7 @@ export class LayoutNavigator {
     protected readonly _tree: LayoutTree,
     protected readonly _stage: {
       bindings: Pick<VmBindingRuntime, "withoutChanges">;
-      composer: Pick<BeatComposer, "composing" | "composingBeat" | "ownMount" | "releaseMount">;
+      composer: Pick<BeatComposer, "composing" | "composingBeat" | "holds" | "ownMount" | "releaseMount">;
       motions: Pick<BeatMotions, "own">;
       timeline: Pick<
         PresenceTimeline,
@@ -331,6 +331,10 @@ export class LayoutNavigator {
     if (instructions.some((e) => !e.auto)) {
       this._stage.elements.screenEdits += 1;
     }
+    if (!instant && layout.some((e) => e.wait)) {
+      const clears = layout.flatMap((e) => (e.control === LayoutVerb.clear ? [e.name] : []));
+      this._stage.composer.holds.begin(this._stage.composer.composingBeat(), layout.some((e) => e.holdsWords), clears);
+    }
     await Promise.all(steps.map((step) => this.take(step, instant)));
   }
 
@@ -475,6 +479,7 @@ export class LayoutNavigator {
       return;
     }
     const { timeline, composer, motions } = this._stage;
+    effects.forEach(({ element }) => composer.holds.add(composer.composingBeat(), element));
     const playing = timeline.animateElements(effects);
     const beat = composer.composingBeat();
     if (beat) {
@@ -678,6 +683,9 @@ export class LayoutNavigator {
     const enter = routed ? [] : layoutAnimations(this._port.context(), "enter", clauses, instant, styled);
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;
+    if (!routed) {
+      [element, ...accompanying.map((part) => part.element)].forEach((moving) => composer.holds.add(composer.composingBeat(), moving));
+    }
     const effects = () => [...own, ...accompanying.filter((part) => this._port.live(part.element))];
     if (styled) {
       timeline.arrive([element]);
@@ -695,7 +703,7 @@ export class LayoutNavigator {
           },
           finish: () => {},
           settle: () => {
-            if (started) {
+            if (started && this._port.live(element)) {
               this._port.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
             }
           },
@@ -748,6 +756,9 @@ export class LayoutNavigator {
       this._mounted.delete(...inside);
       inside.forEach(({ key }) => assets?.releaseLayout(key));
       return;
+    }
+    if (!routed) {
+      composer.holds.add(composer.composingBeat(), element);
     }
     this._mounted.delete(...inside);
     const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
