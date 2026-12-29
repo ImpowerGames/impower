@@ -64,6 +64,7 @@ export function clearedKeys(entries: readonly ObjectExpressionEntry[]): ClearedK
   for (const { key, value } of entries) {
     const name = writtenKeyText(key);
     if (name === null) continue;
+    delete cleared[name];
     if (value instanceof NullExpression) setStructField(cleared, name, true);
     else if (isFields(value)) {
       const inner = clearedKeys(value.entries);
