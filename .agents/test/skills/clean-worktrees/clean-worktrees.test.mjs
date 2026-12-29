@@ -3819,9 +3819,10 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   settled(path.join(tmp, "impower-suite-direct-broken"), { "run.json": "{" }, 30 * HOUR);
   settled(path.join(suites, "stopped"), {}, 30 * HOUR);
   settled(path.join(tmp, "node-compile-cache"), { "a.cache": "code" }, 30 * HOUR);
+  for (const name of ["tsx-someone", "playwright-artifacts-Ab12Cd", "playwright_chromiumdev_profile-Ab12Cd"]) settled(path.join(tmp, name), { "a.txt": "left" }, 30 * HOUR);
   settled(path.join(tmp, "impower-measure-Ab12Cd"), { "main.sd": "x" }, 30 * HOUR);
   settled(path.join(tmp, "impower-timing-Ab12Cd"), { "main.sd": "x" }, 2 * HOUR);
-  const expiredTmp = ["impower-suite-direct-stopped", "node-compile-cache", "impower-measure-Ab12Cd"];
+  const expiredTmp = ["impower-suite-direct-stopped", "node-compile-cache", "impower-measure-Ab12Cd", "tsx-someone", "playwright-artifacts-Ab12Cd", "playwright_chromiumdev_profile-Ab12Cd"];
   fs.writeFileSync(path.join(tmp, "unrelated-old", "inner.log"), "12345");
   ago(path.join(tmp, "unrelated-old", "inner.log"), 5 * HOUR);
   ago(path.join(tmp, "unrelated-old"), 48 * HOUR);
