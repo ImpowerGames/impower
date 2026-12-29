@@ -19,7 +19,7 @@ import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { pictureLineAnimations, type AnimationContext } from "../utils/lineAnimations";
+import { beatOffset, heldPose, pictureLineAnimations, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
 import type { ImagePort } from "./ImagePort";
@@ -62,7 +62,7 @@ export interface ImageParts {
   readonly motions: Pick<BeatMotions, "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
-    "composing" | "composingBeat" | "exitReport" | "flush" | "knownEmpty" | "noteContent" | "onBeat" | "sendBend"
+    "composing" | "composingBeat" | "dropLeftPictures" | "exitReport" | "flush" | "knownEmpty" | "noteContent" | "onBeat" | "sendBend"
   >;
 }
 
@@ -75,6 +75,12 @@ interface PictureWriteOptions {
   departing?: boolean;
   beat?: number;
   revealLayer?: boolean;
+  over?: { picture?: ImageState };
+}
+
+interface SentPictures {
+  over?: ImageState;
+  shows: { event: ImageInstruction; request: PictureRequest }[];
 }
 
 interface PictureWrite extends PictureWriteOptions {
@@ -100,6 +106,12 @@ type PictureRequest = ReturnType<typeof WriteImageMessage.type.request>;
 
 type StyleWriteOptions = [departing?: boolean, beat?: number];
 
+const dueAt = ({ event, request }: SentPictures["shows"][number]): number =>
+  (request.params.time ?? -Infinity) + (event.after ?? 0) * 1000;
+
+const lastPicture = (events: readonly ImageState[] | undefined): ImageState | undefined =>
+  events?.findLast((e) => e.control === "show" && e.assets?.length);
+
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
 
@@ -107,6 +119,10 @@ export class ImageChannel {
   readonly overwritten = new WeakSet<Element>();
 
   readonly emptied = new EmptiedPictures();
+
+  protected readonly _undrawn = new Set<string>();
+
+  protected readonly _sent = new Map<string, SentPictures>();
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
@@ -257,8 +273,82 @@ export class ImageChannel {
     return state;
   }
 
+  settleSent(): void {
+    this._sent.clear();
+  }
+
+  protected visibleAt(target: string, from: number): ImageState | undefined {
+    const sent = this._sent.get(target);
+    return sent ? (sent.shows.findLast((show) => dueAt(show) < from)?.event ?? sent.over) : lastPicture(ownEntry(this._state.image, target));
+  }
+
+  protected takeBack(target: string, from: number, kept: (element: Element) => boolean = () => false): boolean {
+    if (this.simulating()) {
+      return false;
+    }
+    const left = this._parts.composer.dropLeftPictures(target, from);
+    const shows = this._sent.get(target)?.shows.filter(({ request }) => !left.includes(request.id));
+    if (!shows?.some((show) => dueAt(show) >= from)) {
+      return left.length > 0;
+    }
+    const visible = this.visibleAt(target, from);
+    this._sent.delete(target);
+    void this.applyChanges(target, visible ? [this.standing(visible)] : null, true, {
+      elements: this.pictureElements(target).filter((el) => !kept(el)),
+      revealLayer: false,
+    });
+    return true;
+  }
+
+  protected standing({ with: played, ...picture }: ImageState): ImageState {
+    const pose = heldPose(this._port.context() as AnimationContext, withEntries({ with: played }));
+    return { ...picture, ...(pose.length > 0 ? { with: pose } : {}) };
+  }
+
+  protected now(): number {
+    return this._port.context()?.system?.now() ?? -Infinity;
+  }
+
+  protected startOf(event: ImageInstruction, time: number | undefined): number {
+    const line = event.startsWithLine ? time : this._parts.motions.wordsTime(time);
+    return line == null ? -Infinity : line + (event.after ?? 0) * 1000;
+  }
+
+  protected withUndrawn(target: string, sequence: ImageInstruction[], before: readonly ImageState[], time: number | undefined, kept: (element: Element) => boolean): ImageInstruction[] {
+    if (this.simulating()) {
+      return sequence;
+    }
+    const opening = sequence.find((e) => e.control !== "animate");
+    if (opening?.control === "hide" && !opening.assets?.length && this.takeBack(target, this.startOf(opening, time), kept)) {
+      this._undrawn.add(target);
+    }
+    const at = this._undrawn.has(target) ? sequence.findIndex((e) => e.control === "show") : -1;
+    const show = sequence[at];
+    if (!show) {
+      return sequence;
+    }
+    this._undrawn.delete(target);
+    const picture = show.assets?.length
+      ? undefined
+      : lastPicture(this.recorded(structuredClone([...before]), sequence.slice(0, at)));
+    if (!picture) {
+      return sequence;
+    }
+    const { after, startsWithLine, place } = show;
+    const drawn: ImageInstruction = {
+      ...this.standing(picture),
+      ...(after != null ? { after } : {}),
+      ...beatOffset(show),
+      ...(startsWithLine ? { startsWithLine } : {}),
+      ...(place ? { place } : {}),
+    };
+    return [...sequence.slice(0, at), drawn, ...sequence.slice(at)];
+  }
+
   forget(targets: readonly string[], emptied: readonly string[]): void {
     for (const target of targets) {
+      this.takeBack(target, this.now());
+      this._undrawn.delete(target);
       delete this._state.image?.[target];
       delete this._clearedPictures?.[target];
       delete this._clearedStyleShows?.[target];
@@ -279,6 +369,9 @@ export class ImageChannel {
   }
 
   async restore(target: string, within?: (element: Element) => boolean) {
+    if (!within) {
+      this._undrawn.delete(target);
+    }
     const state = ownEntry(this._state.image, target);
     if (state) {
       await this.applyChanges(
@@ -357,6 +450,8 @@ export class ImageChannel {
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
         if (fully) {
+          this.takeBack(target, this.now(), (element) => kept.has(element));
+          this._undrawn.delete(target);
           delete this._state.image?.[target];
           this._parts.styleImages.forgetStyleImageShows(target, kept);
         }
@@ -550,9 +645,12 @@ export class ImageChannel {
     target: string,
     sequence: ImageInstruction[] | null,
     instant: boolean,
-    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true }: PictureWriteOptions = {},
+    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true, over }: PictureWriteOptions = {},
   ) {
     const targetEls = elements ?? this.pictureElements(target);
+    if (instant && revealLayer) {
+      this._sent.delete(target);
+    }
     const animateOnly = this.supersede(targetEls, sequence, instant);
     if (!sequence && this._parts.composer.knownEmpty("image", targetEls)) {
       return;
@@ -579,6 +677,12 @@ export class ImageChannel {
     this.present(arriving, later);
     const plays = this.plays(write, writing, arriving);
     const requests = this.requests(write, writing, later, { exit, leaves: leaving.length > 0, plays });
+    if (over) {
+      const shows = pictureParts(sequence ?? [], instant).flatMap((part, i) =>
+        part.sequence.flatMap((event) => (event.control === "show" && event.assets?.length ? [{ event, request: requests[i]! }] : [])),
+      );
+      this._sent.set(target, { over: over.picture, shows });
+    }
     this.noteForBeat(write, targetEls, writing, plays);
     await Promise.all(requests.map((request) => this.send(request, exit, beat)));
   }
@@ -777,6 +881,7 @@ export class ImageChannel {
   }
 
   async clear(target: string) {
+    this._undrawn.delete(target);
     this.saveState(target, null);
     this._parts.styleImages.forgetStyleImageShows(target);
     if (!this.simulating()) {
@@ -830,6 +935,9 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
+    const drawn = this.withUndrawn(target, sequence, ownEntry(this._state.image, target) ?? [], time, (el) => pinnedViews.has(el));
+    const show = instant ? undefined : drawn.find((e) => e.control === "show" && e.assets?.length);
+    const over = show && { picture: structuredClone(this.visibleAt(target, this.startOf(show, time))) };
     this.saveState(target, sequence);
     const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
     if (replaces) {
@@ -857,13 +965,13 @@ export class ImageChannel {
     if (!this.simulating()) {
       const exits = onScreen && !pictureShown(ownEntry(this._state.image, target));
       if (replaces || !styled) {
-        await this.applyChanges(target, sequence, instant, { time, view, exits });
+        await this.applyChanges(target, drawn, instant, { time, view, exits, over });
         return;
       }
       const rest = this.pictureElements(target).filter((el) => !pinnedViews.has(el));
       await Promise.all([
         ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
-        ...(rest.length > 0 ? [this.applyChanges(target, sequence, instant, { time, view, exits, elements: rest })] : []),
+        ...(rest.length > 0 ? [this.applyChanges(target, drawn, instant, { time, view, exits, elements: rest })] : []),
       ]);
     }
   }

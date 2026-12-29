@@ -73,7 +73,7 @@ function motionsOf() {
       askEntered: (beat, line) => log.push(`ask entered ${beat.number} ${line}`),
       sendBatch: (params, beat) => sent.push({ params, beat }),
     },
-    { attached: (element) => !now.gone.has(element) },
+    { attached: (element) => !now.gone.has(element), textElements: () => [] },
     {
       wire: {
         send: (message) => log.push(`send ${(message as { method?: string }).method}`),

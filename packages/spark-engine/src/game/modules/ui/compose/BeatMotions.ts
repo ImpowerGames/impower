@@ -41,7 +41,7 @@ export class BeatMotions {
 
   constructor(
     protected readonly _composer: BeatMotionComposer,
-    protected readonly _tree: Pick<ElementTree, "attached">,
+    protected readonly _tree: Pick<ElementTree, "attached" | "textElements">,
     protected readonly _port: BeatMotionPort,
   ) {}
 
@@ -356,6 +356,10 @@ export class BeatMotions {
       if (WriteImageMessage.type.isRequest(request)) {
         placeAfterWords(request.params, beat, clock);
         delete request.params.reportsExit;
+        const elements = request.params.elements ?? this._tree.textElements(request.params.target, "all").map(({ id }) => id);
+        if (elements.length > 0) {
+          request.params.elements = elements;
+        }
         return true;
       }
       return WriteTextMessage.type.isRequest(request);
