@@ -2828,8 +2828,9 @@ const branches = () => git(mainRoot, "for-each-ref", "--format=%(refname:short)"
 const worktreePaths = () => git(mainRoot, "worktree", "list", "--porcelain").split(/\r?\n/).filter((l) => l.startsWith("worktree ")).length;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const holders = [];
+const UNTIL_PARENT_EXITS = "setInterval(() => { try { process.kill(process.ppid, 0); } catch { process.exit(); } }, 1000)";
 const hold = (cwd, ...args) => {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)", ...args], { cwd, windowsHide: true, stdio: "ignore" });
+  const child = spawn(process.execPath, ["-e", UNTIL_PARENT_EXITS, ...args], { cwd, windowsHide: true, stdio: "ignore" });
   holders.push(child);
   return child;
 };
@@ -2953,7 +2954,8 @@ try {
     const now = Date.now();
     fs.writeFileSync(path.join(driverDir("fix/12-ff-merged"), "abc123", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now - 60_000 }));
     fs.writeFileSync(path.join(ownerClaimed, "s1", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now }));
-    fs.utimesSync(freshLock, new Date(now), new Date(now));
+    const afterThisRun = new Date(now + 60 * 60_000);
+    fs.utimesSync(freshLock, afterThisRun, afterThisRun);
   };
   const driverRow = (out, dir) => out.split(/\r?\n/).find((l) => l.includes(`  ${path.basename(dir)}  `));
 
