@@ -164,6 +164,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   } as unknown as StreamRecorder;
   const composer = {
     composingBeat: () => now.beat as never,
+    holds: { addCleared: () => {} } as never,
     composeDisplay: (work: () => void) => void work(),
     afterSent: (work: (number: number) => void) => void sent.push(() => work(LINE)),
     follow: (number: number | undefined, work: () => void) => {

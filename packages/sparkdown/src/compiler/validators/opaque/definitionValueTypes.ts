@@ -10,7 +10,7 @@ import { typeNameNode } from "../../lower/luau/fileDeclarations";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
-import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { HIDDEN_LINES, readDocumentUnits, type LuauUnit, type TableGiven } from "../../typecheck/bridge/LuauDocumentChecker";
 import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
@@ -63,7 +63,6 @@ import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
-const TABLE_GIVEN = "\u0001table";
 const WHOLE = "\u0001whole";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
@@ -237,6 +236,10 @@ export interface GivenProperties extends ValuePlaces {
 
 const movedUp = ({ begin, end }: Location, lines: number): Location => new Location(new Position(begin.line - lines, begin.column), new Position(end.line - lines, end.column));
 
+const isInside = (outer: Location, { begin, end }: Location): boolean => outer.begin.lt(begin) && outer.end.gt(end);
+
+const tableWith = (table: Location, values: readonly Location[]): TableGiven => ({ table, values: values.filter((value) => isInside(table, value)) });
+
 interface CheckedValue {
   statement: AstStat;
   message: string | undefined;
@@ -272,6 +275,7 @@ interface ValueSurroundings {
 
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
+  private readonly tablesGiven: Location[] = [];
 
   constructor(
     private readonly reading: CheckedReading,
@@ -295,7 +299,9 @@ class DefinitionValues {
     const unit = { ...written, lines: written.lines.map((at) => this.places.documentLine(at)) };
     const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flat()].join(NEXT_TYPE);
     const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
-    return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
+    const values = unit.root.body.map(({ location }) => movedUp(location, line));
+    const tablesGiven = this.tablesGiven.map((given) => tableWith(movedUp(given, line), values));
+    return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }), ...(tablesGiven.length > 0 && { tablesGiven }) }];
   }
 
   private fields(table: { fields: readonly ConfigField[]; dropsKeys?: true }, path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
@@ -508,18 +514,20 @@ class DefinitionValues {
     const isAnnotated = writtenType(expected.written) !== undefined;
     if (!isWrong && isAnnotated && !isInList) {
       if (isList(value)) this.listGiven(this.places.locationOf(value), fields, expected, path);
-      else if (expected.inner.length === 0) this.tableGiven(this.places.locationOf(value), fields, expected);
+      else this.tableGiven(this.places.locationOf(value), fields, expected);
     }
     const isRead = fields.every((field) => field.kind === "field" || (field.kind === "item" && !field.misread));
     if (!isWrong && !(isInList && isRead && isAnnotated)) return false;
     const location = this.places.locationOf(value);
     const shape = isListOfScalars(expected) ? valueOfType(location, namedTableType(fields)) : tableShape(fields, location);
+    if (!isWrong) this.tablesGiven.push(location);
     this.check(isWrong ? shape : keysOf(fields, location), expected);
     return isWrong;
   }
 
   private tableGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType): void {
-    this.check(tableShape(fields, location), { ...expected, path: [...expected.path, TABLE_GIVEN] });
+    this.tablesGiven.push(location);
+    this.check(tableShape(fields, location), { ...expected, path: this.document.definitions.held.tablePlaceOf(this.target, expected), inner: [] });
   }
 
   private listGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType, path: readonly string[]): void {

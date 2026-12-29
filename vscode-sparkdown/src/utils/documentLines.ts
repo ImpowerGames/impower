@@ -10,5 +10,6 @@ export const documentLines = (document: vscode.TextDocument): DocumentLines => (
       lineEnd: document.offsetAt(range.end),
     };
   },
+  lineText: (line) => document.lineAt(line).text,
   lineAt: (offset) => document.positionAt(offset).line,
 });

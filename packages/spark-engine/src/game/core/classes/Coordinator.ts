@@ -19,11 +19,11 @@ import {
 } from "./presenters/InteractiveFictionPresenter";
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
 import {
-  waitsForMotion,
   layoutEvents,
   openInitialLayouts,
   presentsText,
   routeLine,
+  showsText,
   textLayoutOpenAfter,
 } from "./presenters/textLayouts";
 import { advancesInStream, streamRun } from "./presenters/streamRuns";
@@ -449,6 +449,9 @@ export class Coordinator<G extends Game> {
       this._interacted = false;
       this.showWhole();
     }
+    if (!waitingForChoice && this.endHold()) {
+      return 0;
+    }
     if (instructions.hold) {
       return this.continueOnInteraction(waitingForChoice);
     }
@@ -459,14 +462,7 @@ export class Coordinator<G extends Game> {
       this._timeTypedMS = this._elapsedMS;
     }
     if (!instructions.text && !waitingForChoice && !instructions.audio) {
-      const totalDurationMS = (instructions.end ?? 0) * 1000;
-      if (
-        skipping ||
-        this._elapsedMS - (this._beatStartedMS ?? 0) >= totalDurationMS
-      ) {
-        return 1;
-      }
-      return 0;
+      return skipping || this.lasted() ? 1 : 0;
     }
     const timeMSSinceTyped = this._elapsedMS - this._timeTypedMS;
     if (instructions.auto) {
@@ -483,6 +479,21 @@ export class Coordinator<G extends Game> {
       }
     }
     return this.continueOnInteraction(waitingForChoice);
+  }
+
+  protected endHold(): boolean {
+    if (!this._interacted || !this._startedExecution || this._finishedExecution || !this._game.module.ui.holding) {
+      return false;
+    }
+    this._interacted = false;
+    this._beatStartedMS = Math.min(this._beatStartedMS ?? 0, this._elapsedMS);
+    this.showWhole();
+    return true;
+  }
+
+  protected lasted(): boolean {
+    const totalDurationMS = (this._instructions.end ?? 0) * 1000;
+    return this._elapsedMS - (this._beatStartedMS ?? 0) >= totalDurationMS && !this._game.module.ui.holding;
   }
 
   carryOn(): boolean {
@@ -774,7 +785,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, waitsForMotion(instructions));
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, !showsText(instructions));
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -832,7 +843,8 @@ export class Coordinator<G extends Game> {
         if (
           started &&
           elapsedMS >= totalDurationMS &&
-          cutsceneTriggerId == null
+          cutsceneTriggerId == null &&
+          !game.module.ui.holding
         ) {
           finished = true;
           handleFinished();

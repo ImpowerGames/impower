@@ -37,10 +37,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/DidChangeRouteTogglesMessage";
 import { ListSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
 import { RenameSaveMessage } from "@impower/spark-editor-protocol/src/protocols/preview/RenameSaveMessage";
-import {
-  SetRoutePinsMessage,
-  type RoutePin,
-} from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
+import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import {
   SetRouteTogglesMessage,
   type RouteTogglesParams,
@@ -77,6 +74,7 @@ import {
   changePreviewSetting,
   openPreviewSettings,
   PLAY_INSPECTOR_AUDIO_SETTING,
+  previewFollowsPlayed,
   previewSettingsNotification,
 } from "../utils/previewSettings";
 import { isSystemMotionReport } from "../utils/gamePreviewWebview";
@@ -298,17 +296,22 @@ export class SparkdownPreviewGamePanelManager {
   };
 
   constructor() {
-    SparkdownRoutePinsManager.instance.onDidChangePins((pins) =>
-      this.sendRoutePins(pins),
+    SparkdownRoutePinsManager.instance.onDidChangeChoices((choices) =>
+      this.sendRouteChoices(choices),
     );
     SparkdownStartingValuesManager.instance.onDidChangeValues((values) =>
       this.sendStartingValues(values),
     );
   }
 
-  protected sendRoutePins(pins: RoutePin[]) {
+  protected sendRouteChoices(
+    choices = SparkdownRoutePinsManager.instance.choices,
+  ) {
     this._panel?.webview.postMessage(
-      SetRoutePinsMessage.type.request({ pins }),
+      SetRoutePinsMessage.type.request({
+        ...choices,
+        followPlayed: previewFollowsPlayed(),
+      }),
     );
   }
 
@@ -497,7 +500,7 @@ export class SparkdownPreviewGamePanelManager {
           ),
         }).catch(console.error);
         this.sendStartingValues(SparkdownStartingValuesManager.instance.values);
-        this.sendRoutePins(SparkdownRoutePinsManager.instance.pins);
+        this.sendRouteChoices();
         this.sendStartingDisplayMode();
         const locked = this.sendAspectRatioLock();
         this.notifyChangedColorTheme();
@@ -530,11 +533,7 @@ export class SparkdownPreviewGamePanelManager {
         await this.answerRequest(
           ChangeRoutePinsMessage.type,
           message.id,
-          async () => ({
-            pins: await SparkdownRoutePinsManager.instance.change(
-              message.params,
-            ),
-          }),
+          () => SparkdownRoutePinsManager.instance.change(message.params),
         );
       }
       if (ChangeStartingValuesMessage.type.isRequest(message)) {
@@ -935,6 +934,7 @@ export class SparkdownPreviewGamePanelManager {
     this.sendStartingDisplayMode();
     this.sendAspectRatioLock();
     this.sendBeatPlayback();
+    this.sendRouteChoices();
     this.notifyDefinitionPreview();
   }
 

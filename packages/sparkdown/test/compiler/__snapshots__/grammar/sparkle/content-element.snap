@@ -452,6 +452,7 @@ sparkdown [0..383]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 313
  │   │       └─ LuauSparkdownVariableAssignment_end 313
  │   └─ LuauSparkdownVariableDefinition_end 313
+ │       └─ LuauSparkdownVariableDefinition_end_c1 313
  ├─ Newline [313..314]: "\n"
  ├─ Newline [314..315]: "\n"
  ├─ SceneBlock [315..382]

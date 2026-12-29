@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { attributeInputSample, imageWrites, metronomeRow, metronomeSamples, pairMetronome, parseTimingArgs, runMetronome, stats, summarizeInput, summarizeMetronome, timingFailed } from "../../../skills/drive-web-editor/timing.mjs";
 import { buildInputFixture, buildMetronomeFixture, clickWav } from "../../../skills/drive-web-editor/timing-fixture.mjs";

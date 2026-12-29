@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import { testShell } from "../../../skills/drive-web-editor/redgreen.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

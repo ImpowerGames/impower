@@ -9,6 +9,7 @@ import type { LineClock } from "../utils/lineClock";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
 import type { Retirement } from "./Presence";
+import type { WaitHolds } from "./WaitHolds";
 
 export interface BeatMotionComposer {
   readonly turning: boolean;
@@ -23,6 +24,7 @@ export interface BeatMotionComposer {
   askEntered(beat: BeatWait, line: number): void;
   flush(): void;
   leave(messages: readonly IMessage[]): void;
+  readonly holds: Pick<WaitHolds, "release">;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
 
@@ -33,7 +35,6 @@ export interface BeatMotionPort {
   settledStoryLag(): number;
   moving(): boolean;
   transitionsLayout(): boolean;
-  groupsEntered(): Promise<void> | undefined;
   retiring(): Iterable<Retirement>;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;

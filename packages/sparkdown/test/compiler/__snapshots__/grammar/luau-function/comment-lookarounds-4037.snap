@@ -2286,6 +2286,7 @@ sparkdown [0..1253]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 1134
  │   │       └─ LuauSparkdownVariableAssignment_end 1134
  │   └─ LuauSparkdownVariableDefinition_end 1134
+ │       └─ LuauSparkdownVariableDefinition_end_c1 1134
  ├─ Newline [1134..1135]: "\n"
  ├─ LuauSparkdownVariableDefinition [1135..1165]
  │   ├─ LuauSparkdownVariableDefinition_begin [1135..1141]
@@ -2385,6 +2386,7 @@ sparkdown [0..1253]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 1165
  │   │       └─ LuauSparkdownVariableAssignment_end 1165
  │   └─ LuauSparkdownVariableDefinition_end 1165
+ │       └─ LuauSparkdownVariableDefinition_end_c1 1165
  ├─ Newline [1165..1166]: "\n"
  ├─ Newline [1166..1167]: "\n"
  ├─ SceneBlock [1167..1252]

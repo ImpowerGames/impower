@@ -8,13 +8,33 @@ import * as vscode from "vscode";
 import { documentLines } from "../utils/documentLines";
 import {
   allRoutePins,
+  mapPlayedChoiceMarks,
   mapRoutePinMarks,
   routePinMarks,
   routePinsOfMarks,
   type RoutePinMark,
 } from "../utils/routePins";
 
-const ROUTE_PINS_STATE_KEY = "sparkdown.gamePreview.routePins";
+export interface RouteChoices {
+  pins: RoutePin[];
+  played: RoutePin[];
+}
+
+type RouteChoiceKind = keyof RouteChoices;
+
+type RouteChoicesByScript = Record<RouteChoiceKind, RoutePinsByScript>;
+
+const KINDS: readonly RouteChoiceKind[] = ["pins", "played"];
+
+const STATE_KEYS: Record<RouteChoiceKind, string> = {
+  pins: "sparkdown.gamePreview.routePins",
+  played: "sparkdown.gamePreview.playedChoices",
+};
+
+const MAP_MARKS: Record<RouteChoiceKind, typeof mapRoutePinMarks> = {
+  pins: mapRoutePinMarks,
+  played: mapPlayedChoiceMarks,
+};
 
 export class SparkdownRoutePinsManager {
   private static _instance: SparkdownRoutePinsManager;
@@ -27,10 +47,13 @@ export class SparkdownRoutePinsManager {
 
   protected _workspaceState?: vscode.Memento;
 
-  protected _marksOfOpenDocuments = new Map<string, RoutePinMark[]>();
+  protected _marksOfOpenDocuments = new Map<
+    string,
+    Record<RouteChoiceKind, RoutePinMark[]>
+  >();
 
-  protected _onDidChangePins = new vscode.EventEmitter<RoutePin[]>();
-  readonly onDidChangePins = this._onDidChangePins.event;
+  protected _onDidChangeChoices = new vscode.EventEmitter<RouteChoices>();
+  readonly onDidChangeChoices = this._onDidChangeChoices.event;
 
   activate(context: vscode.ExtensionContext) {
     this._workspaceState = context.workspaceState;
@@ -38,7 +61,7 @@ export class SparkdownRoutePinsManager {
       this.markOpenDocument(document);
     }
     context.subscriptions.push(
-      this._onDidChangePins,
+      this._onDidChangeChoices,
       vscode.workspace.onDidOpenTextDocument((document) =>
         this.markOpenDocument(document),
       ),
@@ -48,32 +71,48 @@ export class SparkdownRoutePinsManager {
     );
   }
 
-  get byScript(): RoutePinsByScript {
+  protected kept(kind: RouteChoiceKind): RoutePinsByScript {
     return (
-      this._workspaceState?.get<RoutePinsByScript>(ROUTE_PINS_STATE_KEY) ?? {}
+      this._workspaceState?.get<RoutePinsByScript>(STATE_KEYS[kind]) ?? {}
     );
   }
 
-  get pins(): RoutePin[] {
-    return allRoutePins(this.byScript);
+  protected get byScript(): RouteChoicesByScript {
+    return { pins: this.kept("pins"), played: this.kept("played") };
   }
 
-  async change(change: ChangeRoutePinsParams): Promise<RoutePin[]> {
-    const byScript = changedRoutePins(this.byScript, change);
+  get choices(): RouteChoices {
+    const { pins, played } = this.byScript;
+    return { pins: allRoutePins(pins), played: allRoutePins(played) };
+  }
+
+  async change(change: ChangeRoutePinsParams): Promise<RouteChoices> {
+    const kept = this.byScript;
+    const byScript: RouteChoicesByScript = {
+      pins: changedRoutePins(kept.pins, change),
+      played: changedRoutePins(kept.played, change.played ?? {}),
+    };
     const saved = this.store(byScript);
     for (const document of vscode.workspace.textDocuments) {
       this.markOpenDocument(document, byScript);
     }
     await saved;
-    return this.pins;
+    return this.choices;
   }
 
-  protected async store(byScript: RoutePinsByScript) {
-    if (!this._workspaceState) {
-      throw new Error("Pins are not kept before the extension activates");
+  protected async store(byScript: Partial<RouteChoicesByScript>) {
+    const state = this._workspaceState;
+    if (!state) {
+      throw new Error(
+        "Pins and played choices are not kept before the extension activates",
+      );
     }
-    await this._workspaceState.update(ROUTE_PINS_STATE_KEY, byScript);
-    this._onDidChangePins.fire(this.pins);
+    await Promise.all(
+      KINDS.filter((kind) => byScript[kind]).map((kind) =>
+        state.update(STATE_KEYS[kind], byScript[kind]),
+      ),
+    );
+    this._onDidChangeChoices.fire(this.choices);
   }
 
   protected markOpenDocument(
@@ -81,15 +120,17 @@ export class SparkdownRoutePinsManager {
     byScript = this.byScript,
   ) {
     const uri = document.uri.toString();
-    const pins = byScript[uri];
-    if (pins) {
-      this._marksOfOpenDocuments.set(
-        uri,
-        routePinMarks(documentLines(document), pins),
-      );
-    } else {
+    const pins = byScript.pins[uri] ?? [];
+    const played = byScript.played[uri] ?? [];
+    if (pins.length === 0 && played.length === 0) {
       this._marksOfOpenDocuments.delete(uri);
+      return;
     }
+    const lines = documentLines(document);
+    this._marksOfOpenDocuments.set(uri, {
+      pins: routePinMarks(lines, pins),
+      played: routePinMarks(lines, played),
+    });
   }
 
   moveThroughEdit(change: vscode.TextDocumentChangeEvent) {
@@ -99,18 +140,20 @@ export class SparkdownRoutePinsManager {
       return;
     }
     const lines = documentLines(change.document);
-    const moved = mapRoutePinMarks(marks, change.contentChanges, lines);
-    this._marksOfOpenDocuments.set(uri, moved);
-    const pins = routePinsOfMarks(moved, lines);
-    if (JSON.stringify(pins) === JSON.stringify(this.byScript[uri])) {
-      return;
+    const moved: Partial<RouteChoicesByScript> = {};
+    for (const kind of KINDS) {
+      marks[kind] = MAP_MARKS[kind](marks[kind], change.contentChanges, lines);
+      const choices = routePinsOfMarks(marks[kind], lines);
+      const kept = this.kept(kind);
+      if (JSON.stringify(choices) === JSON.stringify(kept[uri] ?? [])) {
+        continue;
+      }
+      const { [uri]: _before, ...others } = kept;
+      moved[kind] =
+        choices.length > 0 ? { ...others, [uri]: choices } : others;
     }
-    const byScript = { ...this.byScript };
-    if (pins.length > 0) {
-      byScript[uri] = pins;
-    } else {
-      delete byScript[uri];
+    if (moved.pins || moved.played) {
+      this.store(moved).catch(console.error);
     }
-    this.store(byScript).catch(console.error);
   }
 }

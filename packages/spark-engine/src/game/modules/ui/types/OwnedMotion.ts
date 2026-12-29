@@ -13,7 +13,6 @@ export interface OwnedMotion {
   shows?: Element[];
   together?: boolean;
   late?: boolean;
-  closes?: boolean;
   started?: Promise<unknown>;
   start: () => Promise<unknown>;
   finish: () => void;
