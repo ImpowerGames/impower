@@ -330,6 +330,7 @@ class GivenToNew {
   readonly diagnostics: SparkDiagnostic[] = [];
   readonly warnings: DefinitionWarning[] = [];
   private readonly refusedPlaces: Range[] = [];
+  private readonly constants = new WeakSet<SourceSpan>();
   private readonly kinds: KindsNamed;
 
   constructor(
@@ -414,7 +415,7 @@ class GivenToNew {
     };
     const lines = linesByKey(fields);
     const places: SourceSpan[] = [];
-    for (const { span, told } of refusedGivenValues(target, fields, this.definitions)) {
+    for (const { span, told } of refusedGivenValues(target, fields, this.definitions, (value) => this.constants.has(value))) {
       const range = rangeOf(span);
       if (this.document.errors.some((error) => rangesMeet(error, range))) continue;
       this.refused.push({ range, ...told({ uri, range }), source: LANGUAGE_NAME, origin: "definition-ranges" });
@@ -474,6 +475,7 @@ class GivenToNew {
       };
       const value: ConfigValue = inner instanceof AstExprTable ? tableOf(inner) : { kind: "scalar", expr: settled ?? inner, span, reported: settled === undefined };
       locations.set(value.span, inner.location);
+      if (this.kinds.valueOf(inner, part.locals)?.local.isConst) this.constants.add(value.span);
       return value;
     };
     return table.items.flatMap((item): ConfigField[] => {

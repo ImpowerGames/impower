@@ -103,7 +103,7 @@ const RIGHT: readonly [kind: string, table: string][] = [
   ["morph", "{}"],
   ["style", "{ opacity = 0.5, width = 5, overflow = true, text_color = color.black }"],
   ["style", '{ opacity = "0.5", width = "10px", display = "nope" }'],
-  ["style", "{ opacity = held_text, width = held, overflow = give(), text_size = FIXED }"],
+  ["style", "{ opacity = held_text, width = held, overflow = give(), visible = FIXED }"],
   ["style", "{ opacity = nil, width = nil }"],
   ["style", "{ opacity = 1 + 1, overflow = not held, width = `{held}px` }"],
   ["style", "{ [held_text] = true }"],
@@ -166,6 +166,26 @@ test.each([
 test("a local that nothing assigns counts as its value", async () => {
   expect(await placesIn(inScene('& local s = "x\\"y"', "& local _made = new morph { depth = s }", "& local _other = new style { opacity = s }", "Made."))).toEqual(["error morph: s", "error property-type: s"]);
   expect(await placesIn(inScene('& local s = "x"', '& s = "rest"', "& local _made = new morph { depth = s }", "Made."))).toEqual([]);
+});
+
+test("a constant is let through in a scene and in a function", async () => {
+  const uses = ["new morph { depth = FIXED, layers = { lid = { spread = FIXED } } }", "new style { opacity = FIXED }"];
+  for (const use of uses) {
+    expect(await placesIn(HELD + inScene(`& local _made = ${use}`, "Made."))).toEqual([]);
+    expect(await placesIn(HELD + lines("function _make()", `  return ${use}`, "end") + inScene("Made."))).toEqual([]);
+  }
+});
+
+test("a theme's table has the reports of a theme's define", async () => {
+  const inDefine = (kinds: string, value: string) => toldIn(kinds + lines("define theme.mine {", `  ${value}`, "}") + inScene("Made."));
+  const own = lines("define theme {", "  spacing = 5", "}");
+  for (const value of ['font_size = "big"', "background_color = 123"]) {
+    expect(await inDefine("", value)).toEqual([]);
+    expect(await toldIn(made(`{ ${value} }`, "theme"))).toEqual([]);
+  }
+  const refused = await inDefine(own, 'spacing = "x"');
+  expect(refused).toMatchObject([{ at: '"x"' }]);
+  expect(await toldIn(own + made('{ spacing = "x" }', "theme"))).toEqual(refused);
 });
 
 test("nothing for a table with a name, a kind of the author's own, and a file without type checks", async () => {

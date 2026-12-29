@@ -50,7 +50,10 @@ class KnownValues {
   private text = "";
   private lines = 0;
 
-  constructor(private readonly definitions: Definitions) {}
+  constructor(
+    private readonly definitions: Definitions,
+    private readonly isConstant: (value: SourceSpan) => boolean,
+  ) {}
 
   evaluate(fields: readonly ConfigField[], kind: ConfigDefineKind): ConfigEvaluation & { fields: ConfigField[] } {
     const known = this.fieldsOf(fields);
@@ -75,7 +78,7 @@ class KnownValues {
       const fields = this.fieldsOf(value.fields);
       return { ...value, fields: value.dropsKeys ? [...fields, unknownItem(NOWHERE)] : fields };
     }
-    const expr = value.reported ? undefined : this.literalOf(value.expr);
+    const expr = value.reported || this.isConstant(value.span) ? undefined : this.literalOf(value.expr);
     return expr && { ...value, expr };
   }
 
@@ -122,8 +125,8 @@ const recordsIn = (value: unknown): Record<string, unknown>[] => (value && typeo
 const emptyIn = (record: object): object[] =>
   Object.values(record).flatMap((held) => (!held || typeof held !== "object" ? [] : Object.keys(held).length === 0 ? [held] : emptyIn(held)));
 
-function refusedInMorph(fields: readonly ConfigField[], definitions: Definitions): RefusedValue[] {
-  const { body, sources, issues } = new KnownValues(definitions).evaluate(fields, MORPH);
+function refusedInMorph(fields: readonly ConfigField[], values: KnownValues): RefusedValue[] {
+  const { body, sources, issues } = values.evaluate(fields, MORPH);
   const { keyframes, timing, clips, paints, rest } = body;
   const unread = unreadFields(body, sources).map(({ path }) => path);
   const hasPoses = Array.isArray(keyframes) && keyframes.length > 0;
@@ -143,8 +146,8 @@ function refusedInMorph(fields: readonly ConfigField[], definitions: Definitions
   return found.filter(({ from }) => from !== NOWHERE.from).map(morphIssue);
 }
 
-function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions): RefusedValue[] {
-  const { values, fields: known } = new KnownValues(definitions).evaluate(fields, type as ConfigDefineKind);
+function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions, given: KnownValues): RefusedValue[] {
+  const { values, fields: known } = given.evaluate(fields, type as ConfigDefineKind);
   return known.flatMap((field) => {
     const value = field.kind === "field" ? values.get(field) : undefined;
     if (field.kind !== "field" || value === undefined) return [];
@@ -153,9 +156,10 @@ function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigFiel
   });
 }
 
-export function refusedGivenValues(target: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions): RefusedValue[] {
-  if (isRecursiveType(definitions.view, target.type)) return refusedTypes(target, fields, definitions);
-  return target.type === MORPH ? refusedInMorph(fields, definitions) : [];
+export function refusedGivenValues(target: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions, isConstant: (value: SourceSpan) => boolean): RefusedValue[] {
+  const values = new KnownValues(definitions, isConstant);
+  if (isRecursiveType(definitions.view, target.type)) return refusedTypes(target, fields, definitions, values);
+  return target.type === MORPH ? refusedInMorph(fields, values) : [];
 }
 
 export const withoutValuesAt = (fields: readonly ConfigField[], refused: readonly SourceSpan[]): ConfigField[] =>
