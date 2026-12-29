@@ -118,6 +118,20 @@ try {
     fs.unlinkSync(above);
   }
 
+  {
+    const target = path.join(outside, "swapped"), moved = `${folder}-moved`, names = ["launch-101-a", "launch-101-b"];
+    for (const at of [folder, target]) for (const name of names) fs.mkdirSync(path.join(at, name), { recursive: true });
+    const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }), { remove: (dir) => {
+      fs.rmSync(dir, { recursive: true });
+      if (fs.existsSync(moved)) return;
+      fs.renameSync(folder, moved);
+      fs.symlinkSync(target, folder, "junction");
+    } });
+    assert.deepEqual([removed.length, kept.map((k) => k.dir), fs.readdirSync(target)], [1, [path.join(folder, names[1])], names], "a folder that becomes a link between two removals loses what the link leads to");
+    fs.unlinkSync(folder);
+    fs.rmSync(moved, { recursive: true });
+  }
+
   for (const at of [folder, path.dirname(folder)]) {
     const target = path.join(outside, `behind-${path.basename(at)}`), behind = path.join(target, path.relative(at, folder), "launch-101-L4");
     fs.mkdirSync(behind, { recursive: true });

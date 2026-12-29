@@ -3115,7 +3115,7 @@ export function cleanJobFiles(ctx, deps, apply, record) {
     const itself = behindLink(root, ctx, deps) ?? (nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting));
     const blocked = itself && `the ${kind} job folder cannot be cleaned: ${itself}`;
     const place = `directly under the ${kind} job folder`;
-    return settleFiles(names.map((name) => ({ file: path.join(root, name), blocked })), ctx, deps, apply, record, { base: root, place, where: `${place}, where only job directories live` });
+    return settleFiles(names.map((name) => ({ file: path.join(root, name), blocked, late: () => behindLink(root, ctx, deps) })), ctx, deps, apply, record, { base: root, place, where: `${place}, where only job directories live` });
   });
   return { failed: results.reduce((sum, r) => sum + r.failed, 0), rows: results.flatMap((r) => r.rows) };
 }
@@ -3129,7 +3129,7 @@ function settleFiles(files, ctx, deps, apply, record, { base, place, where }) {
   let failed = 0;
   let removable = 0;
   let bytes = 0;
-  for (const { file, blocked, folder } of files) {
+  for (const { file, blocked, folder, late } of files) {
     const name = path.relative(base, file);
     const verdict = folder ? classifyEmptiedFolder(file, deps, ctx) : unless(classifyRootFile(file, deps, ctx, where), () => blocked);
     let size = null;
@@ -3145,6 +3145,8 @@ function settleFiles(files, ctx, deps, apply, record, { base, place, where }) {
       else {
         record({ decision: "removing", path: file, why });
         try {
+          const link = late?.();
+          if (link) throw new Refusal(link);
           if (folder) deps.removeEmptyDir(file);
           else deps.removeFile(file);
           decision = "removed";
@@ -3152,8 +3154,8 @@ function settleFiles(files, ctx, deps, apply, record, { base, place, where }) {
           removeEmptyParent(file, ctx.root, ctx, deps, notes);
           why = [why, ...notes].join("; ");
         } catch (err) {
-          failed++;
-          decision = "failed";
+          if (err instanceof Refusal) decision = "kept";
+          else { failed++; decision = "failed"; }
           why = `${err.code ?? err.message}; the ${folder ? "folder" : "file"} is ${deps.exists(file) ? "still there" : "gone"}; ${why}`;
         }
       }
@@ -3591,7 +3593,8 @@ function readTicketFolder(dir, ctx, deps) {
   const folder = { dir, issue: ticketOfFolder(dir), artifacts: [], others: [], loose: [], records: [], unread: null };
   let entries;
   try {
-    if (deps.isLink(dir)) return { ...folder, unread: "it is a link" };
+    const link = deps.isLink(dir) ? "it is a link" : behindLink(dir, ctx, deps);
+    if (link) return { ...folder, unread: link };
     entries = deps.readEntries(dir);
   } catch (err) { return { ...folder, unread: errorText(err) }; }
   folder.records = scratchRecordsIn(dir, entries, deps.readFile).map((r) => ({ ...r, key: r.scratch ? scratchKey(r.scratch, ctx, deps) : null }));
@@ -3787,30 +3790,32 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     sessions.header(`session scratch under ${item.root} (${item.label}):`);
     const inLayout = item.layout !== null;
     const linked = () => behindLink(item.scratch, ctx, deps);
-    const outside = { remove: false, reason: linked() ?? `it is in ${item.scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed` };
+    const link = linked();
+    const outside = link || !inLayout ? { remove: false, reason: link ?? `it is in ${item.scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed` } : null;
+    const lasting = Boolean(outside);
+    const sizeOf = async (dir) => (link ? null : scanOf(dir));
     const verdicts = [];
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
     const foreign = foreignOf();
     const label = (dir) => path.relative(item.root, dir) || path.basename(dir);
-    const lasting = !inLayout || Boolean(linked());
     const judgeDir = (dir, from, scan, fresh, judged) => unless(judge(dir, item.layout, from, scan, fresh, judged), linked);
     for (const dir of item.dirs) {
-      const scan = await scanOf(dir);
+      const scan = await sizeOf(dir);
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
       const judged = new Map();
-      const went = await sessions.settle(dir, label(dir), inLayout ? judgeDir(dir, foreign, scan, false) : outside, scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judgeDir(dir, foreignOf(), scan, true, judged))), { lasting });
+      const went = await sessions.settle(dir, label(dir), outside ?? judgeDir(dir, foreign, scan, false), scan?.bytes ?? null, () => removeJobDir(dir, recheck(() => judgeDir(dir, foreignOf(), scan, true, judged))), { lasting });
       if (went) goes(item, dir);
       verdicts.push({ writer, remove: went });
     }
     for (const dir of item.others) {
-      const scan = await scanOf(dir);
-      await sessions.settle(dir, label(dir), { remove: false, reason: unrecognisedReason(dir, scan, foreign, ctx, deps) }, scan?.bytes ?? null, null, { lasting: true });
+      const scan = await sizeOf(dir);
+      await sessions.settle(dir, label(dir), { remove: false, reason: link ?? unrecognisedReason(dir, scan, foreign, ctx, deps) }, scan?.bytes ?? null, null, { lasting: true });
     }
     if (item.files.length) {
       const unjudged = sessionArtifactDirs(item.scratch, deps).filter((dir) => !item.dirs.includes(dir)).map(() => ({ writer: false, remove: false }));
       const waits = scratchWaits(item.key, jobs, ctx, deps, gone);
       const judgeFiles = (found, now, fresh, waiting, layout = item.layout) => unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => linked() ?? itselfReason(item.scratch, now, deps, fresh));
-      const verdict = inLayout ? judgeFiles([...verdicts, ...unjudged], ctx, false, waits) : outside;
+      const verdict = outside ?? judgeFiles([...verdicts, ...unjudged], ctx, false, waits);
       let size = 0;
       for (const name of item.files) { try { size += deps.lstat(path.join(item.scratch, name)).size ?? 0; } catch {} }
       const elsewhere = Boolean(waits?.folders.length) && waits.folders.every((folder) => !chosen.includes(folder));
