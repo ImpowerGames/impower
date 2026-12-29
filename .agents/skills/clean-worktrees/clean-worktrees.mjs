@@ -2833,7 +2833,14 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   }
 
   log("fetching origin with --prune ...");
-  gitOrDie(deps, ["fetch", "--prune", "origin"], mainRoot);
+  const fetched = deps.exec("git", ["fetch", "--prune", "origin"], mainRoot);
+  const stale = fetched.status !== 0;
+  if (stale) {
+    const why = fetched.err || fetched.out;
+    if (apply) die(`git fetch --prune origin failed in ${mainRoot}: ${why}; nothing was removed. --apply judges only against refs it just fetched; the dry run still classifies without them, and --remove <path> removes one directory without fetching`);
+    log(`git fetch --prune origin failed: ${why}`);
+    log("the rows below are judged against the origin refs as of the last successful fetch, so a branch merged since then can still show as unmerged");
+  }
   if (apply) {
     const dropped = pruneDeadRecords(entries, ctx, deps);
     if (dropped.pruned.length) {
@@ -2929,6 +2936,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     summary = `${n(worktrees.length, "worktree")} besides the main checkout: ${removable.length} to remove (${formatBytes(toFree)}), ${kept} kept${strayNote}${scanNote}.`;
     log(summary);
     log(`Dry run; nothing was removed. Run again with --apply --root ${mainRoot} to remove the ${removable.length}.`);
+    if (stale) log("The fetch failed, so this used the origin refs as of the last successful fetch; --apply refuses until a fetch succeeds, and --apply with --remove <path> needs none.");
   } else {
     const removed = removable.filter((r) => r.decision === "removed").length;
     const free = deps.freeSpace(mainRoot);
