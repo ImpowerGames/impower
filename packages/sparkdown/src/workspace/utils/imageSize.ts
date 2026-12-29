@@ -180,6 +180,11 @@ export const imageSizeAnswerOf = (file: Uint8Array): ImageSizeAnswer => {
   return (png ? pngCarriesExif(file, viewOf(file)) : jpegCarriesExif(file)) ? { unsized: "exif" } : null;
 };
 
+export const usableSizeAnswer = (answer: ImageSizeAnswer | undefined): ImageSize | UnsizedImage | undefined => {
+  if (!answer) return undefined;
+  return "unsized" in answer ? { unsized: answer.unsized } : sized(answer.width, answer.height);
+};
+
 const RASTER_EXTENSIONS = new Set(["png", "apng", "jpg", "jpeg", "gif", "webp", "bmp"]);
 
 export const isRasterImageFile = (file: { type: string; ext: string }) =>

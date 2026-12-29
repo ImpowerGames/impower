@@ -1,5 +1,5 @@
 import { ImageVocabularyCache, imageFileForCompiler } from "../utils/prepareImageFile";
-import { isRasterImageFile, type ImageSize, type ImageSizeAnswer, type UnsizedImage } from "../utils/imageSize";
+import { isRasterImageFile, usableSizeAnswer, type ImageSize, type ImageSizeAnswer, type UnsizedImage } from "../utils/imageSize";
 import { fontStyleSuffixOf } from "../../attributes/fontFileName";
 import { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";
 import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/WorkerMessageConnection";
@@ -575,11 +575,7 @@ export abstract class SparkdownWorkspace {
   }): Promise<ImageSize | UnsizedImage | undefined> {
     if (!isRasterImageFile(file)) return undefined;
     try {
-      const size = await this.getFileImageSize(file.uri);
-      if (size && "unsized" in size) return { unsized: size.unsized };
-      return size && size.width > 0 && size.height > 0
-        ? { width: size.width, height: size.height }
-        : undefined;
+      return usableSizeAnswer(await this.getFileImageSize(file.uri));
     } catch {
       return undefined;
     }
