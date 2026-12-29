@@ -13,6 +13,7 @@ import { modelId, readReviewerDefaults, routeVendor, writerEfforts } from "../..
 import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/native-reviewer.mjs";
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { githubCacheDir } from "../drive-web-editor/scratch-locations.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
 import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
@@ -617,8 +618,7 @@ export function parseWorktrees(text) {
 
 export const fieldOptions = (values) => { const option = (name) => values.find((v) => v.issue_field_name === name)?.single_select_option?.name ?? null; return { effort: option("Effort"), priority: option("Priority") }; };
 
-export const CONDITIONAL_CACHE_DIR = path.join(os.tmpdir(), "impower-gh-conditional");
-export function conditionalCache(dir = CONDITIONAL_CACHE_DIR) {
+export function conditionalCache(dir = githubCacheDir()) {
   const fileOf = (key) => path.join(dir, `${createHash("sha256").update(key).digest("hex")}.json`);
   return {
     get: (key) => {

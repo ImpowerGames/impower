@@ -15,7 +15,7 @@ const root = path.join(scratch, "impower.worktrees");
 const temp = path.join(scratch, "temp");
 const lockFile = path.join(mainRoot, ".git", "clean-worktrees.lock");
 const env = {
-  ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp, IMPOWER_DRIVER_HOME: path.join(scratch, "driver"),
+  ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp, IMPOWER_DRIVER_HOME: path.join(scratch, "driver"), IMPOWER_SYSTEM_TMPDIR: temp, IMPOWER_CLEAN_SUITE_ROOT: path.join(scratch, "suite-root"),
   GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid",
   GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false", GIT_CONFIG_KEY_1: "init.defaultBranch", GIT_CONFIG_VALUE_1: "main",
 };

@@ -17,4 +17,4 @@ The profile maximises the window. RUN opens the Debug Console as it does for an 
 
 With the machine at full CPU load, the preview's three-second hang guard (`WORKER_HANG_AFTER_MS` in `packages/spark-web-player/src/main/workers/WorkerWatchdog.ts`) can fire while the preview replays to a late start line; such a run is marked not quiet in any case.
 
-`--out` holds `report.json`, a screenshot of the preview after each line (`line-NN-<line>.png`), each run's `desktop.log` and `host-report.json`, and with `--keep-trace` each line's trace. Inspect the screenshots: a run whose preview showed the wrong lines or an empty game is not evidence.
+`--out` (without it, a new directory in the checkout's `.tmp/`, which clean-worktrees removes after 24 hours) holds `report.json`, a screenshot of the preview after each line (`line-NN-<line>.png`), each run's `desktop.log` and `host-report.json`, and with `--keep-trace` each line's trace. Inspect the screenshots: a run whose preview showed the wrong lines or an empty game is not evidence.

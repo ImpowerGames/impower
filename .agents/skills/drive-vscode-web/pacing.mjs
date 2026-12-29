@@ -9,6 +9,7 @@ import { connectCDP } from "./cdp.mjs";
 import { command, ensurePreviewVisible, freePort, pollUntil, previewRead, stopDesktop } from "./desktop.mjs";
 import { processStartedMs } from "../drive-web-editor/driver.mjs";
 import { PACING_DEFAULTS, playLines, readFixture } from "../drive-web-editor/pacing-run.mjs";
+import { scratchDir } from "../drive-web-editor/scratch-locations.mjs";
 import { QUIET_LIMIT_PERCENT, formatReport, repeatability } from "../drive-web-editor/pacing-analysis.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +33,7 @@ export const PACING_USAGE = [
   "  --runs <n>             launch and play this many times and compare the talking lines (default 1)",
   "  --rest <ms>            idle time before each click and after each line finishes typing (default 1500)",
   `  --quiet-limit <pct>    CPU load at or over which a run is marked not quiet (default ${QUIET_LIMIT_PERCENT})`,
-  "  --out <dir>            evidence directory (default: a new temporary directory)",
+  "  --out <dir>            evidence directory (default: a new directory in the checkout's .tmp/)",
   "  --keep-trace           keep each line's trace file",
   "  --timeout <seconds>    each setup wait (default 240)",
 ];
@@ -259,7 +260,7 @@ export async function pacing(args) {
     line: options.project ? options.line : fixture.start,
     fixture,
   };
-  const out = options.out ?? fs.mkdtempSync(path.join(os.tmpdir(), "impower-pacing-"));
+  const out = options.out ?? scratchDir("pacing");
   if (fs.existsSync(path.join(out, "report.json"))) throw new Error(`Evidence directory already used: ${out}`);
   fs.mkdirSync(out, { recursive: true });
   const report = {
