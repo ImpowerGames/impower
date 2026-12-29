@@ -551,22 +551,23 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it, and a call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot.
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it. A call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot, as Luau's compiler counts one for a call. The running function's `...` takes a slot for each value it holds and none where it holds none, and it is the multiple value that a local of the function holds.
     fn make_table(&mut self, pairs: u32, last: LastValue) -> Result<(), Fault> {
         let count = (pairs as usize).saturating_mul(2);
         let base = self.floor(count)?;
         let written = self.stack.get(base..).unwrap_or_default();
         let (written, _) = written.as_chunks::<2>();
-        let given = |index: usize, value: Value| match (last, value) {
-            (LastValue::Spread, Value::Tuple(tuple))
-                if index.saturating_add(1) == written.len() =>
-            {
-                self.heap.tuple(tuple).map_or(Given::One, Given::Each)
+        let given = |index: usize, value: Value| {
+            let spread = last == LastValue::Spread && index.saturating_add(1) == written.len();
+            match (spread, value) {
+                (true, Value::Tuple(tuple)) => match self.heap.tuple(tuple) {
+                    Some([]) if !self.frames.holds(value) => Given::Nothing,
+                    Some(values) => Given::Each(values),
+                    None => Given::One,
+                },
+                (true, Value::Void) => Given::Nothing,
+                _ => Given::One,
             }
-            (LastValue::Spread, Value::Void) if index.saturating_add(1) == written.len() => {
-                Given::Nothing
-            }
-            _ => Given::One,
         };
         let (mut listed, mut named) = (0_usize, 0_usize);
         for (index, [key, value]) in written.iter().enumerate() {
@@ -802,9 +803,9 @@ impl Story {
 enum Given<'heap> {
     /// One value: the pair's own, the first of those it holds where it holds several, and nil where it has none.
     One,
-    /// Each of these values, to the pair's key and the whole-number keys after it: what the last pair holds where the constructor's code spreads it.
+    /// Each of these values, to the pair's key and the whole-number keys after it: what the last pair holds where the constructor's code spreads it. It takes a slot for each, so the running function's `...` takes none where it holds none.
     Each(&'heap [Value]),
-    /// No value and no entry: the last pair where the constructor's code spreads it and it is a call that returned nothing.
+    /// No value and no entry: the last pair where the constructor's code spreads it and it is a call that returned nothing, whose place in the list keeps its slot.
     Nothing,
 }
 
@@ -1097,7 +1098,7 @@ mod tests {
         assert_eq!(made(&keyed(core::slice::from_ref(&none))), kept);
         assert_eq!(made(&keyed(&of_the_library)), kept);
         assert_eq!(made(&keyed(&a_nil)), (3, 1, texts(&["a", "b"])));
-        assert_eq!(made(&keyed(&[Code::call("pass", 0)])).2, kept.2);
+        assert_eq!(made(&keyed(&[Code::call("pass", 0)])), kept);
         let (array, hash, _) = made(&alone);
         assert_eq!((array, hash), (1, 0));
         let (array, hash, _) = made(&named);
@@ -1106,7 +1107,8 @@ mod tests {
     }
 
     #[test]
-    fn a_last_call_that_returned_nothing_keeps_its_slot_in_a_table_constructor() {
+    fn a_table_constructor_keeps_a_slot_for_a_last_call_and_none_for_a_last_varargs_without_values()
+    {
         let holed = |last: &[Code]| {
             let earlier = [
                 Code::Int(1),
@@ -1126,34 +1128,47 @@ mod tests {
             ];
             [&earlier[..], last, &length].concat()
         };
-        let given = Function::named("given")
-            .variadic()
-            .body(&holed(&[Code::get("__varargs$")]));
-        let length = |code: &[Code]| evaluate_beside(&[none(), pass(), given.clone()], code);
+        let variadic =
+            |name: &str, last: &[Code]| Function::named(name).variadic().body(&holed(last));
+        let functions = [
+            none(),
+            pass(),
+            variadic("given", &[Code::get("__varargs$")]),
+            variadic("inner", &[Code::call("pass", 0)]),
+            variadic("relay", &[Code::get("__varargs$"), Code::call("pass", 1)]),
+        ];
+        let length = |code: &[Code]| evaluate_beside(&functions, code);
         let of = |last: &[Code]| length(&holed(last));
         let passed = |arguments: &[Code]| {
             let count = u16::try_from(arguments.len()).unwrap();
             of(&[arguments, &[Code::call("pass", count)]].concat())
         };
-        let given_to = |arguments: &[Code]| {
+        let called = |function: &str, arguments: &[Code]| {
             let count = u16::try_from(arguments.len()).unwrap();
-            length(&[arguments, &[Code::call("given", count), Code::Return]].concat())
+            length(&[arguments, &[Code::call(function, count), Code::Return]].concat())
         };
         let e = || Code::str("e");
+        let is = |length: f64| gives(&[number(length)]);
 
-        assert_eq!(of(&[Code::call("none", 0)]), gives(&[number(1.0)]));
+        assert_eq!(of(&[Code::call("none", 0)]), is(1.0));
         assert_eq!(
             of(&[Code::Int(2), e(), Code::call_std("select", 2)]),
-            gives(&[number(1.0)])
+            is(1.0)
         );
-        assert_eq!(passed(&[e()]), gives(&[number(5.0)]));
-        assert_eq!(passed(&[e(), Code::str("f")]), gives(&[number(6.0)]));
-        assert_eq!(passed(&[Code::Nil]), gives(&[number(1.0)]));
-        assert_eq!(passed(&[Code::Nil, Code::Nil]), gives(&[number(4.0)]));
-        assert_eq!(passed(&[e(), Code::Nil]), gives(&[number(5.0)]));
-        assert_eq!(given_to(&[]), gives(&[number(4.0)]));
-        assert_eq!(given_to(&[Code::Nil]), gives(&[number(1.0)]));
-        assert_eq!(given_to(&[e()]), gives(&[number(5.0)]));
+        assert_eq!(passed(&[]), is(1.0));
+        assert_eq!(passed(&[e()]), is(5.0));
+        assert_eq!(passed(&[e(), Code::str("f")]), is(6.0));
+        assert_eq!(passed(&[Code::Nil]), is(1.0));
+        assert_eq!(passed(&[Code::Nil, Code::Nil]), is(4.0));
+        assert_eq!(passed(&[e(), Code::Nil]), is(5.0));
+        assert_eq!(called("given", &[]), is(4.0));
+        assert_eq!(called("given", &[Code::Nil]), is(1.0));
+        assert_eq!(called("given", &[e()]), is(5.0));
+        assert_eq!(called("inner", &[]), is(1.0));
+        assert_eq!(called("inner", &[e()]), is(1.0));
+        assert_eq!(called("relay", &[]), is(1.0));
+        assert_eq!(called("relay", &[e()]), is(5.0));
+        assert_eq!(called("relay", &[Code::Nil]), is(1.0));
     }
 
     #[test]

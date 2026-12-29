@@ -188,6 +188,13 @@ impl Frames {
         None
     }
 
+    /// Whether a local of the newest frame holds `value` itself, as the local that a variadic function's `...` reads holds the multiple value of the function's extra arguments.
+    pub(crate) fn holds(&self, value: Value) -> bool {
+        let from = self.top().map_or(0, |frame| frame.locals);
+        let locals = self.locals.get(from..).unwrap_or_default();
+        locals.iter().any(|local| local.value == value)
+    }
+
     /// The local at `place` among the call stack's locals.
     pub(crate) fn at(&self, place: usize) -> Option<LocalSlot> {
         self.locals.get(place).copied()
@@ -263,6 +270,7 @@ impl Trace for Frames {
 #[cfg(test)]
 mod tests {
     use alloc::boxed::Box;
+    use alloc::vec::Vec;
 
     use super::{BlockEntry, FrameKind, Frames};
     use crate::heap::{Heap, StringId};
@@ -301,6 +309,29 @@ mod tests {
         frames.end_scope();
         assert_eq!(held(&frames, x), Some(Value::Number(1.0)));
         assert_eq!(held(&frames, y), None);
+    }
+
+    #[test]
+    fn a_value_is_held_by_the_newest_frame_where_one_of_that_frame_s_locals_holds_it() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+        let extras = Value::Tuple(heap.new_tuple(Vec::new()));
+        let returned = Value::Tuple(heap.new_tuple(Vec::new()));
+
+        frames.declare(x, 0, extras);
+        assert!(frames.begin_scope());
+        frames.declare(y, 0, Value::Nil);
+        assert!(frames.holds(extras));
+        assert!(!frames.holds(returned), "another value that holds none");
+
+        frames.push(FrameKind::Function, None, 0);
+        assert!(!frames.holds(extras), "a local of the frame beneath");
+        frames.declare(x, 0, returned);
+        assert!(frames.holds(returned));
+
+        frames.pop();
+        assert!(frames.holds(extras) && !frames.holds(returned));
     }
 
     #[test]
