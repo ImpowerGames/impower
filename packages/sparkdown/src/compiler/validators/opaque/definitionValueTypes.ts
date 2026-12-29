@@ -493,7 +493,8 @@ class DefinitionValues {
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(given, keepsWords);
     const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
-    if (elsewhere === "string" || literalType(given) === "s" || this.joinsText(given)) this.textFits(elsewhere ? value : given, expected);
+    const isFirstText = elsewhere === "string" && this.around.statement !== undefined;
+    if (isFirstText || literalType(given) === "s" || this.joinsText(given)) this.textFits(elsewhere ? value : given, expected);
   }
 
   private textFits(text: AstExpr, expected: ExpectedType): void {
@@ -514,7 +515,7 @@ class DefinitionValues {
   private startingLiteral(expr: AstExpr): AstExpr | undefined {
     const global = globalAt(expr);
     if (global === undefined || this.document.definitions.isType(global)) return undefined;
-    const literal = this.document.definitions.held.startingLiteral(expr);
+    const literal = this.document.definitions.held.startingLiteral(this.around.statement, expr);
     return literal && !(this.reading.readsNumbers && holdsNumber(literal)) ? placedAt(literal, expr.location) : undefined;
   }
 

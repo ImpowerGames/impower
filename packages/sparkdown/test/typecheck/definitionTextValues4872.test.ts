@@ -84,6 +84,14 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     for (const value of ['"slow"', "word", '"a" .. word', '"a" .. n .. 2', "`a {n}`"]) expect(await inBothModes(made(value))).toEqual(slow("Opt", value));
   });
 
+  test("not by a store in `new` whose written type allows a table, since a scene may have stored one", async () => {
+    const stores = lines('store wide: string | { duration: number? } = "slow"', 'store loose: any = "slow"', 'store held: { word: string | { duration: number? } } = { word = "slow" }');
+    const made = (value: string) => kind("timing: Opt = {}") + inScene("& wide = { duration = 1 }", `& print(new hero({ timing = ${value} }))`);
+    for (const value of ["wide", "loose", "held.word"]) expect(await inBothModes(stores + made(value))).toEqual([]);
+    for (const value of ["wide", "loose"]) expect(await inBothModes(made(value), { [OTHER]: stores })).toEqual([]);
+    expect(await inBothModes(lines('const fixed: string = "slow"') + kind("timing: Opt = {}") + inScene("& print(new hero({ timing = fixed }))"))).toEqual(slow("Opt", "fixed"));
+  });
+
   test("the messages of a number and of a block without a written type stay", async () => {
     expect(await inBothModes(giving("timing: Opt = {}", "timing = 5"))).toEqual([wrong("5", "Opt", "number")]);
     expect(await inBothModes(giving("timing = { duration = 1 }", 'timing = "slow"'))).toEqual(slow("hero.timing"));

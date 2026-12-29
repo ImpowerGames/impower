@@ -50,7 +50,7 @@ export interface HeldFields {
   tablePlaceOf(target: DefinedTarget, expected: ExpectedType): Path;
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
-  startingLiteral(value: AstExpr): AstExpr | undefined;
+  startingLiteral(statement: StatementPlace | undefined, value: AstExpr): AstExpr | undefined;
   linesOf(type: string, name: string): readonly string[];
   holdsValue(type: string, name: string, path: Path): boolean;
 }
@@ -76,6 +76,7 @@ interface StartingValue {
   uri: string;
   value: AstExpr | undefined;
   isAnnotated: boolean;
+  isConst: boolean;
 }
 
 interface HeldTable {
@@ -197,24 +198,25 @@ class ProgramHeldFields implements HeldFields {
     return start?.uri === statement?.uri && !start?.isAnnotated && table instanceof AstExprTable && table.items.length === 0;
   }
 
-  startingLiteral(value: AstExpr): AstExpr | undefined {
-    const start = this.startingValue(value);
+  startingLiteral(statement: StatementPlace | undefined, value: AstExpr): AstExpr | undefined {
+    const start = this.startingValue(value, statement === undefined);
     return start instanceof AstExprConstantString || start instanceof AstExprConstantBool ? start : undefined;
   }
 
-  private startingValue(value: AstExpr, through: ReadonlySet<string> = new Set()): AstExpr | undefined {
+  private startingValue(value: AstExpr, isLater: boolean, through: ReadonlySet<string> = new Set()): AstExpr | undefined {
     if (isAsserted(value)) return undefined;
     const place = withoutBrackets(value);
     const name = place instanceof AstExprGlobal ? place.name : place instanceof AstExprLocal ? place.local.name : undefined;
     if (name !== undefined) {
       const start = through.has(name) ? undefined : this.startOf(name);
-      return start?.value && this.startingValue(start.value, new Set([...through, name]));
+      if (!start?.value || (isLater && start.isAnnotated && !start.isConst)) return undefined;
+      return this.startingValue(start.value, isLater, new Set([...through, name]));
     }
     if (!(place instanceof AstExprIndexName)) return place;
-    const holder = this.startingValue(place.expr, through);
+    const holder = this.startingValue(place.expr, isLater, through);
     if (!(holder instanceof AstExprTable) || holder.items.some(({ kind, key }) => kind === TableItemKind.General && !(key instanceof AstExprConstantString))) return undefined;
     const held = holder.items.findLast(({ key }) => key instanceof AstExprConstantString && key.value === place.index);
-    return held && this.startingValue(held.value, through);
+    return held && this.startingValue(held.value, isLater, through);
   }
 
   linesOf(type: string, name: string): readonly string[] {
@@ -360,8 +362,8 @@ function startsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed<Sta
   let found = startsRead.get(tree);
   if (found) return found;
   found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat) => {
-    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]) }));
-    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]) }));
+    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]), isConst: false }));
+    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]), isConst: true }));
     return [];
   });
   startsRead.set(tree, found);
