@@ -18,6 +18,7 @@ import {
 } from "../utils/fileListModel";
 import { ASSETS_HOME } from "@impower/spark-editor-protocol/src/utils/assetFolders";
 import { isScriptPath } from "../utils/scriptFiles";
+import { hasUnreadLuauExtension } from "@impower/sparkdown/src/program/luauExtensions";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { imageStacks, isStacked, portraitOfFolder, stackFolderOf, type ImageStack } from "../utils/imageStacks";
 import { storyPlace, usesOf, type AssetUsage } from "./assetUsage";
@@ -132,7 +133,7 @@ export const assetHomes = (listing: AssetPaths): string[] => {
 };
 
 export const listsAsset = (path: string, homes: readonly string[]): boolean =>
-  homes.some((home) => isInside(path, home) && path !== home) &&
+  (homes.some((home) => isInside(path, home) && path !== home) || hasUnreadLuauExtension(path)) &&
   !nameOf(path).startsWith(".") &&
   !isScriptPath(path);
 
@@ -167,12 +168,14 @@ export const assetName = (path: string): string => {
 
 export const assetFiles = (listing: AssetPaths): string[] => {
   const homes = assetHomes(listing);
-  return Object.keys(listing.files).filter((path) => homeOf(path, homes) !== undefined);
+  return Object.keys(listing.files).filter(
+    (path) => homeOf(path, homes) !== undefined || hasUnreadLuauExtension(path),
+  );
 };
 
 const knownFolders = (listing: AssetListing, homes: readonly string[]): string[] => {
   const result = new Set(listing.folders.filter((folder) => homeOf(folder, homes) !== undefined));
-  for (const path of assetFiles(listing)) {
+  for (const path of assetFiles(listing).filter((file) => homeOf(file, homes) !== undefined)) {
     for (let folder = parentOf(path); folder && !homes.includes(folder); folder = parentOf(folder)) {
       result.add(folder);
     }
@@ -378,10 +381,11 @@ export const assetLevel = ({
           ofType.filter(
             (path) =>
               homes.includes(parentOf(path)) ||
+              homeOf(path, homes) === undefined ||
               (outside(path) && typeRoots.some((typeRoot) => isInside(path, typeRoot))),
           ),
           type,
-          parentOf,
+          (path) => parentOf(path) || undefined,
         )
       : []),
   ];

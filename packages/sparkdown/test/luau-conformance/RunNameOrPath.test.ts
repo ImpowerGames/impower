@@ -301,9 +301,9 @@ describe("run by quoted path", () => {
   );
 
   test.for([
-    ['"Helpers"', "Helpers.luau", "helpers.sdm"],
+    ['"Helpers"', "Helpers.sdm", "helpers.sdm"],
     ['"helpers.SDM"', "helpers.SDM", "helpers.sdm"],
-    ['"./Lib/helpers"', "./Lib/helpers.luau", "./lib/helpers.sdm"],
+    ['"./Lib/helpers"', "./Lib/helpers.sdm", "./lib/helpers.sdm"],
   ])(
     "says the spelling of a path that differs only by case: run %s",
     ([operand, written, meant], context) => {
@@ -334,7 +334,7 @@ describe("run by quoted path", () => {
       ...files,
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'other/Helpers.luau' for 'run' statement. Did you mean 'other/helpers.sdm'?",
+      "Could not find 'other/Helpers.sdm' for 'run' statement. Did you mean 'other/helpers.sdm'?",
     ]);
     const [error] = (result.program.diagnostics?.[MAIN] ?? []).filter((d) => d.severity === 1);
     expect(error!.data).toEqual({
@@ -353,7 +353,7 @@ describe("run by quoted path", () => {
       "HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'Helpers.luau' for 'run' statement. Did you mean 'HELPERS.sdm' or 'helpers.sdm'?",
+      "Could not find 'Helpers.sdm' for 'run' statement. Did you mean 'HELPERS.sdm' or 'helpers.sdm'?",
     ]);
   });
 
@@ -363,7 +363,7 @@ describe("run by quoted path", () => {
       "helpers.sdm": "harness_record(1)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'missing.luau' for 'run' statement.",
+      "Could not find 'missing.sdm' for 'run' statement.",
     ]);
   });
 });

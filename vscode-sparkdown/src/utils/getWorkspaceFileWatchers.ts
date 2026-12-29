@@ -14,6 +14,7 @@ export const getWorkspaceFileWatchers = (): [
   videoWatcher: vscode.FileSystemWatcher,
   fontWatcher: vscode.FileSystemWatcher,
   worldWatcher: vscode.FileSystemWatcher,
+  unreadLuauWatcher: vscode.FileSystemWatcher,
 ] => {
   const workspaceFilePatterns = getWorkspaceFilePatterns();
   return workspaceFilePatterns.map((pattern) => {
@@ -34,5 +35,6 @@ export const getWorkspaceFileWatchers = (): [
     videoWatcher: vscode.FileSystemWatcher,
     fontWatcher: vscode.FileSystemWatcher,
     worldWatcher: vscode.FileSystemWatcher,
+    unreadLuauWatcher: vscode.FileSystemWatcher,
   ];
 };

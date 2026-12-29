@@ -1,8 +1,8 @@
-import { LUAU_EXTENSIONS } from "@impower/sparkdown/src/program/luauExtensions";
+import { LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
 import { computed, signal } from "@preact/signals";
 import { endingsPattern, patternEndings } from "../workspace/settings/fileEndings";
 
-const SCRIPT_EXTENSIONS = ["sd", ...LUAU_EXTENSIONS.map((extension) => extension.slice(1))];
+const SCRIPT_EXTENSIONS = ["sd", LUAU_EXTENSION.slice(1)];
 
 export const SCRIPT_FILES_GLOB = endingsPattern(SCRIPT_EXTENSIONS);
 

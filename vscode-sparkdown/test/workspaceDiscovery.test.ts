@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ watchers: [] as any[], videos: [] as string[] }));
+const state = vi.hoisted(() => ({ watchers: [] as any[], videos: [] as string[], luau: [] as string[] }));
 const root = "/workspace/.checkout/author";
 const uri = (relative: string) => ({ path: `${root}/${relative}`, toString() { return this.path; } });
 vi.mock("vscode", () => ({ workspace: {
@@ -8,7 +8,7 @@ vi.mock("vscode", () => ({ workspace: {
   getWorkspaceFolder: () => ({ uri: { path: "/workspace/.checkout/author" } }),
   findFiles: async (pattern: string) => pattern.endsWith(".sd") ? [
     uri("project/main.sd"), uri(".claude/worktrees/old/main.sd"), uri("project/.cache/broken.sd"), uri("node_modules/example/main.sd"),
-  ] : pattern.endsWith(".mp4") ? state.videos.map(uri) : [],
+  ] : pattern.endsWith(".mp4") ? state.videos.map(uri) : pattern === "**/*.luau" ? state.luau.map(uri) : [],
   createFileSystemWatcher: () => {
     const callbacks: Record<string, ((value: any) => void)[]> = { create: [], change: [], delete: [] };
     const event = (kind: string) => (callback: (value: any) => void) => { callbacks[kind]!.push(callback); return { dispose() {} }; };
@@ -27,7 +27,7 @@ import { getWorkspaceFiles } from "../src/utils/getWorkspaceFiles";
 import { getWorkspaceFileWatchers } from "../src/utils/getWorkspaceFileWatchers";
 
 describe("repository-root discovery (#1762)", () => {
-  beforeEach(() => { state.watchers.length = 0; state.videos.length = 0; });
+  beforeEach(() => { state.watchers.length = 0; state.videos.length = 0; state.luau.length = 0; });
   it("loads project scripts without importing dependencies or hidden nested checkouts", async () => {
     expect((await getWorkspaceFiles()).map(file => file.uri)).toEqual([uri("project/main.sd").path]);
   });
@@ -35,7 +35,14 @@ describe("repository-root discovery (#1762)", () => {
     state.videos.push("project/intro.mp4");
     const files = await getWorkspaceFiles();
     expect(files.filter(file => file.type === "video").map(file => [file.uri, file.name, file.ext])).toEqual([[uri("project/intro.mp4").path, "intro", "mp4"]]);
-    expect(getWorkspaceFileWatchers()).toHaveLength(6);
+    expect(getWorkspaceFileWatchers()).toHaveLength(7);
+  });
+  it("lists a .luau file by its name, without its text or a type, so a run line can say it is not read", async () => {
+    state.luau.push("project/lib/helpers.luau", "node_modules/pkg/init.luau");
+    const files = await getWorkspaceFiles();
+    expect(files.filter(file => file.ext === "luau")).toEqual([
+      { type: "", uri: uri("project/lib/helpers.luau").path, name: "helpers", ext: "luau", version: null, languageId: null },
+    ]);
   });
   it("applies the same boundary to create, change and delete notifications", () => {
     const [watcher] = getWorkspaceFileWatchers();

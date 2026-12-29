@@ -268,28 +268,6 @@ export class Story extends FlowBase {
     () => "externals",
   );
 
-  /** Declare the bare globals the builtins prelude creates at runtime (its
-   *  type roots), without initializing them here. A compile that does not
-   *  seed the prelude into the story (the editor's diagnostics compiler)
-   *  still has every builtin table at runtime, because every host seeds it;
-   *  without these markers a reference such as `game.loading.percent`
-   *  reports "Cannot find item or path" in the editor and nowhere else.
-   *
-   *  Runs before the program path's resolution, so the markers are always
-   *  the incumbents when the program's own declarations register during
-   *  preparation. An authored define of the same name then takes the slot
-   *  outright and the marker is dropped; an authored `store` or `const` of that name is reported as a
-   *  duplicate identifier, as it is in a seeded compile (see
-   *  FlowBase.AddNewVariableDeclaration).
-   *
-   *  `names` must hold only names the seeded runtime really has: a marker
-   *  captures every `-> name` divert as a variable divert, exactly as the
-   *  real global does in a seeded compile, so a name that is not a runtime
-   *  global would make a same-named scene unreachable. The compiler reports
-   *  each divert so captured and each function of a `.luau` file that shares
-   *  a real global's name (SparkdownCompiler.reportBuiltinGlobalCollisions),
-   *  and each top-level scene, function or branch outside a scene that does
-   *  (validators/script/builtinGlobalNames). */
   public DeclareBuiltinGlobals(names: Iterable<string>): void {
     const declared = new Set<string>();
     for (const name of names) {

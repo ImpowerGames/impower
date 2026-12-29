@@ -1,3 +1,4 @@
+import { UNREAD_LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
 import * as vscode from "vscode";
 
 export const getWorkspaceFilePatterns = (): [
@@ -7,6 +8,7 @@ export const getWorkspaceFilePatterns = (): [
   videoFiles: string,
   fontFiles: string,
   worldFiles: string,
+  unreadLuauFiles: string,
 ] => {
   const sparkdownConfig = vscode.workspace.getConfiguration("sparkdown");
   const scriptFiles = sparkdownConfig["scriptFiles"];
@@ -22,6 +24,7 @@ export const getWorkspaceFilePatterns = (): [
     videoFiles,
     fontFiles,
     worldFiles,
+    `*${UNREAD_LUAU_EXTENSION}`,
   ].map((pattern) => "**/" + pattern) as [
     scriptFiles: string,
     imageFiles: string,
@@ -29,6 +32,7 @@ export const getWorkspaceFilePatterns = (): [
     videoFiles: string,
     fontFiles: string,
     worldFiles: string,
+    unreadLuauFiles: string,
   ];
   return workspaceFilePatterns;
 };

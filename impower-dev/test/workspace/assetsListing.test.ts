@@ -45,6 +45,22 @@ const listing = (
 
 const paths = (rows: { path: string }[]) => rows.map((row) => row.path);
 
+describe("a .luau file outside the assets folder", () => {
+  const project = listing({ "helpers.luau": 1, "Scripts/lib/tools.luau": 1, "Assets/Other/data.csv": 1 }, ["Scripts", "Scripts/lib", "Assets", "Assets/Other"]);
+
+  it("is on the Other tab with its folder, and its folder is not", () => {
+    const { rows, files } = assetLevel({ listing: project, type: "other", sort: "name-asc", endings: ENDINGS });
+    expect(rows.map(({ kind, path, location }) => [kind, path, location])).toEqual([
+      ["file", "Assets/Other/data.csv", undefined],
+      ["file", "helpers.luau", undefined],
+      ["file", "Scripts/lib/tools.luau", "Scripts/lib"],
+    ]);
+    expect(files).toBe(3);
+    expect(assetsPageLists("Scripts/lib/tools.luau", ["Scripts/lib"])).toBe(true);
+    expect(assetsPageLists("Scripts/lib/tools.csv", ["Scripts/lib"])).toBe(false);
+  });
+});
+
 describe("the asset type table", () => {
   it("reads a file's type from its extension through the File types settings", () => {
     expect(assetTypeOf("Assets/Images/bunny.PNG", ENDINGS)).toBe("image");

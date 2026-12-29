@@ -24,9 +24,9 @@ vi.mock("vscode", () => ({
     showInformationMessage: () => {},
   },
   workspace: {
-    getConfiguration: () => ({ scriptFiles: "*.{sd,sdm,luau}", fontFiles: "*.ttf" }),
+    getConfiguration: () => ({ scriptFiles: "*.{sd,sdm}", fontFiles: "*.ttf" }),
     findFiles: async (pattern: string) =>
-      pattern.endsWith(".ttf") ? [] : ["main.sd", "helpers.sdm", "helpers.luau"].map(uriOf),
+      pattern.endsWith(".ttf") ? [] : ["main.sd", "helpers.sdm"].map(uriOf),
     fs: { readFile: async (uri: { path: string }) => new TextEncoder().encode(`text of ${uri.path}`) },
   },
 }));
@@ -63,18 +63,18 @@ beforeEach(() => {
 });
 
 describe("a .sdm file in the extension", () => {
-  it("opens with the language of a .luau file", () => {
-    const languages: { id: string; extensions: string[] }[] = manifest.contributes.languages;
+  it("opens as a Sparkdown Module, and a .luau file as no language of the extension", () => {
+    const languages: { id: string; aliases: string[]; extensions: string[] }[] = manifest.contributes.languages;
     const languageOf = (extension: string) =>
-      languages.filter(({ extensions }) => extensions.includes(extension)).map(({ id }) => id);
-    expect(languageOf(".sdm")).toEqual(["sparkdown-luau"]);
-    expect(languageOf(".luau")).toEqual(["sparkdown-luau"]);
+      languages.filter(({ extensions }) => extensions.includes(extension)).map(({ id, aliases }) => [id, ...aliases]);
+    expect(languageOf(".sdm")).toEqual([["sparkdown-luau", "Sparkdown Module"]]);
+    expect(languageOf(".luau")).toEqual([]);
   });
 
-  it("is a script by the default setting", () => {
+  it("is a script by the default setting, and a .luau file is none", () => {
     const settings = JSON.stringify(manifest.contributes.configuration);
     const pattern = globToRegex(/"sparkdown\.scriptFiles":\{"type":"string","default":"([^"]+)"/.exec(settings)![1]!);
-    expect(["main.sd", "helpers.sdm", "helpers.luau"].map((file) => pattern.test(FOLDER + file))).toEqual([true, true, true]);
+    expect(["main.sd", "helpers.sdm", "helpers.luau"].map((file) => pattern.test(FOLDER + file))).toEqual([true, true, false]);
   });
 
   it("is loaded as a module, whatever language its open document has", async () => {

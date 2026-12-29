@@ -23,6 +23,7 @@ import { collectLayoutElementNames, structElementNames } from "../syntax/layoutE
 import {
   displayScriptPath,
   hasLuauExtension,
+  hasUnreadLuauExtension,
   projectRootUri,
 } from "../syntax/parser";
 import { builtinTypeNames, NO_NAMES, type NameSet } from "../syntax/ruleNames";
@@ -632,18 +633,24 @@ export class CompilerWorkspace {
     const files =
       root === undefined
         ? []
-        : [...this._files.all()].filter((file) =>
-            isInProject(root, file.uri, mainScriptFilename, hasScript),
+        : [...this._files.all()].filter(
+            (file) =>
+              !hasUnreadLuauExtension(file.uri) &&
+              isInProject(root, file.uri, mainScriptFilename, hasScript),
           );
     this._projectFiles = { uri, filesEpoch: this._filesEpoch, files };
     return files;
   }
 
-  projectLuauFilesOf(uri: string): string[] {
-    const files = this._files.all().map((file) => file.uri);
+  projectLuauFilesOf(
+    uri: string,
+    files: readonly string[] = [...this._files.all()]
+      .map((file) => file.uri)
+      .filter((file) => this.documents.has(file)),
+  ): string[] {
     return projectLuauFiles(
       uri,
-      files.filter((file) => this.documents.has(file)),
+      files,
       (script) => this.documents.has(script),
       this._config.mainScriptFilename ?? DEFAULT_MAIN_SCRIPT_FILENAME,
       this._config.uriPathsAsWritten,
@@ -816,7 +823,8 @@ export class CompilerWorkspace {
       projectScriptsOf: (uri: string) => workspace.projectScriptsOf(uri),
       syncLayoutElementNames: (scripts: readonly string[]) =>
         workspace.syncLayoutElementNames(scripts),
-      projectLuauFilesOf: (uri: string) => workspace.projectLuauFilesOf(uri),
+      projectLuauFilesOf: (uri: string, files?: readonly string[]) =>
+        workspace.projectLuauFilesOf(uri, files),
       flowEndsOf: (uri: string) => workspace.flowEndsOf(uri),
       topLevelStatementsOf: (
         uri: string,
