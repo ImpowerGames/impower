@@ -58,6 +58,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PREPARED_FRAME_MS, PreparedStart } from "./PreparedStart";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
@@ -376,12 +377,6 @@ function singleFileSlicePicture(
 const COMMIT_WAIT_LIMIT_MS = 1_000;
 
 const HELD_REVEAL_MS = 3_600_000;
-
-const PREPARED_FRAME_MS = 1000 / 60;
-
-const PREPARED_FIRE_LIMIT_MS = 100;
-
-const TOLD_FRAME_SLACK_MS = 1;
 
 const LATE_GRACE_MS = 100;
 
@@ -1390,7 +1385,7 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false);
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this.fireAt(this._wordStarts.resume());
+    this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
   }
 
@@ -1434,7 +1429,7 @@ export default class UIManager extends Manager {
     this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
     this._leaveCut = false;
-    this._unfired?.drop();
+    this._unfired.drop();
     this._hold.release();
     this.morphs?.open(false);
     for (const id of Object.keys(this._listeners)) {
@@ -1794,7 +1789,7 @@ export default class UIManager extends Manager {
     return (
       this._waitingBatches.length > 0 ||
       this._applying > 0 ||
-      !!this._unfired ||
+      this._unfired.pending ||
       !!this._veil ||
       !!(this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch
     );
@@ -1815,10 +1810,10 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending() && !this.followsWords()) {
+      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsWords()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
-        if (this._unfired || this.drawingPending()) {
+        if (this._unfired.pending || this.drawingPending()) {
           this._waitingBatches.unshift(next);
           break;
         }
@@ -3455,7 +3450,7 @@ export default class UIManager extends Manager {
 
   protected flushPendingBatch(force = false) {
     if (force) {
-      this._unfired?.fire();
+      this._unfired.fire();
     }
     this.applyPendingBatch(force);
     if (!force || this._applying > 0) {
@@ -3726,7 +3721,7 @@ export default class UIManager extends Manager {
     veil = false,
     now = false,
   ) {
-    this._unfired?.fire();
+    this._unfired.fire();
     const overlay = this.app.overlay;
     const staged = this.stagedSwap?.params === params;
     const before =
@@ -3751,7 +3746,7 @@ export default class UIManager extends Manager {
     } finally {
       this._applying -= 1;
       if (gated) {
-        this.armFire(params, now || !moves);
+        this._unfired.arm(params, now || !moves);
       } else if (!before) {
         this._batchMarks.fired(params);
       }
@@ -3759,73 +3754,22 @@ export default class UIManager extends Manager {
     if (before) {
       this.veilMade(params, before);
     }
-    this.fireAt(this._wordStarts.start(params, !this._unfired));
+    this._unfired.tell(this._wordStarts.start(params, !this._unfired.pending));
   }
 
-  protected _unfired?: { fire: () => void; drop: () => void; at?: number };
-
-  protected fireAt(told: number | undefined) {
-    if (this._unfired) {
-      this._unfired.at = told ?? this._unfired.at;
-    }
-  }
-
-  protected armFire(params: BatchElementsParams, now: boolean) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const settled = () => {
-      if (this._unfired !== unfired) {
-        return false;
-      }
-      this._unfired = undefined;
-      clearTimeout(timer);
-      return true;
-    };
-    const drop = () => {
-      if (settled()) {
-        this._batchMarks.dropped(params);
-      }
-    };
-    const fire = () => {
-      if (settled()) {
-        this._batchMarks.fired(params);
-        this._hold.open(unfired.at);
-        this.morphs?.open(this._inFrame, Math.max(0, this.documentNow() - (unfired.at ?? Infinity)) / 1000);
-      }
-    };
-    const unfired: NonNullable<UIManager["_unfired"]> = { fire, drop };
-    this._unfired = unfired;
-    const view = this.app.overlay?.ownerDocument.defaultView;
-    if (now || !view?.requestAnimationFrame) {
-      fire();
-      return;
-    }
-    const fireThenDrain = () => {
-      if (this._unfired === unfired) {
-        fire();
-        setTimeout(() => this.drainWaiting(), 0);
-      }
-    };
-    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
-    const frame = (time: number) => {
-      if (this._unfired !== unfired) {
-        return;
-      }
-      if (time < (unfired.at === undefined ? due : unfired.at - TOLD_FRAME_SLACK_MS)) {
-        view.requestAnimationFrame(frame);
-        return;
-      }
-      this.inFrame(fireThenDrain);
-    };
-    const framesMissing = () => {
-      if (!view.document.hidden && this.documentNow() < (unfired.at ?? 0)) {
-        timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
-        return;
-      }
-      fireThenDrain();
-    };
-    timer = setTimeout(framesMissing, PREPARED_FIRE_LIMIT_MS);
-    view.requestAnimationFrame(frame);
-  }
+  protected _unfired = new PreparedStart<BatchElementsParams>({
+    hold: this._hold,
+    morphs: () => this.morphs,
+    view: () => this.app.overlay?.ownerDocument.defaultView,
+    now: () => this.documentNow(),
+    preciseNow: (now) => this.preciseNow(now),
+    lag: (now) => this.lag(now),
+    framed: () => this._inFrame,
+    inFrame: (run) => this.inFrame(run),
+    fired: (params) => this._batchMarks.fired(params),
+    dropped: (params) => this._batchMarks.dropped(params),
+    drain: () => this.drainWaiting(),
+  });
 
   protected _batchOps: readonly IMessage[] = [];
 

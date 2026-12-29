@@ -631,15 +631,17 @@ define style.shape {
   }, 120_000);
 
   test.each([
-    [400, 0],
-    [1200, 0],
-    [400, 250],
-    [1200, 250],
-  ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay)", async (overdue, latency) => {
-    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue }, ".dialogue", { ui_box: UI_BOX });
+    [400, 0, 0],
+    [1200, 0, 0],
+    [400, 250, 0],
+    [1200, 250, 0],
+    [400, 0, 200],
+    [400, 250, 200],
+  ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay, busy for %i ms more once it shows)", async (overdue, latency, after) => {
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue, gap: { before: 0, after } }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, appears, heard, at } = read(followed, latency);
     expect(appears, told).toBeGreaterThan(0);
-    expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200);
+    expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200 - after);
     expect(followed.seen[typed]!.bends, told).toBeLessThan(120);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);

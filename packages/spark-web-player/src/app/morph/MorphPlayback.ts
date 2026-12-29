@@ -44,6 +44,8 @@ import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
+import { ToldStart } from "./ToldStart";
+import { Holders } from "./Holders";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
 import { browserSvgLayerRasterizer, fittedDraw, readSvgLayer, svgContentRect, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
@@ -231,40 +233,6 @@ export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
   const image = await decodeImage(doc, url);
   return { url, image, release: () => urls.revokeObjectURL(url) };
 };
-
-export interface Hold {
-  readonly ahead: boolean;
-  release(): boolean;
-}
-
-export class Holders {
-  protected shownHolds = 0;
-  protected aheadHolds = 0;
-
-  hold(ahead: boolean): Hold {
-    if (ahead) this.aheadHolds += 1;
-    else this.shownHolds += 1;
-    let held = true;
-    return {
-      ahead,
-      release: () => {
-        if (!held) return false;
-        held = false;
-        if (ahead) this.aheadHolds -= 1;
-        else this.shownHolds -= 1;
-        return true;
-      },
-    };
-  }
-
-  get idle(): boolean {
-    return this.shownHolds === 0 && this.aheadHolds === 0;
-  }
-
-  get shown(): boolean {
-    return this.shownHolds > 0;
-  }
-}
 
 interface Outline {
   key: string;
@@ -1453,29 +1421,36 @@ export class MorphPlayback {
     if (!unpainted && seconds === 0) return;
     this.render();
     if (unpainted) this.startUnpainted();
+    else if (!this.told.early) this.told.set(undefined);
     this.wakeWaiters();
   }
 
   protected gated = false;
 
+  readonly told = new ToldStart();
+
   gate() {
     this.gated = true;
+    this.told.set(undefined);
   }
 
-  open(advanced: boolean, late = 0) {
+  open(advanced: boolean, lateness?: () => number) {
     this.gated = false;
-    if (!advanced || this.paused || !this.holdUnpainted(late)) return;
+    this.told.set(lateness);
+    if (!advanced || this.paused || !this.holdUnpainted()) return;
     this.render();
-    this.startUnpainted(late);
+    this.startUnpainted();
   }
 
-  protected startUnpainted(late = 0) {
-    this.holdWaiters(late);
-    if (this.gated) return;
+  protected startUnpainted() {
+    this.holdWaiters();
+    if (this.gated || this.told.early) return;
     for (const layer of this.layers) layer.paintedChanges();
+    this.told.set(undefined);
   }
 
-  protected holdUnpainted(late = 0): boolean {
+  protected holdUnpainted(): boolean {
+    const { late } = this.told;
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
@@ -1504,8 +1479,9 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
-  protected holdWaiters(late = 0) {
+  protected holdWaiters() {
     if (this.waiters.length === 0) return;
+    const { late } = this.told;
     const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {

@@ -134,7 +134,7 @@ const holdFrames = (time: number) => {
   if (fault.gap && player().ui?.batchWaiting && !told.some(({ method }) => method === "answer")) {
     spend(fault.gap.before);
   }
-  if (fault.late && player().ui?._unfired) {
+  if (fault.late && player().ui?._unfired.pending) {
     lateStarts += 1;
     spend(fault.late);
   }
@@ -200,7 +200,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
       if (message?.method === "ui/start-words") {
         told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
         if (fault.gap) {
-          setTimeout(() => spend(fault.gap!.after), 0);
+          queueMicrotask(() => spend(fault.gap!.after));
         }
       }
       if (message?.method !== "ui/start-words" || !("result" in message)) {

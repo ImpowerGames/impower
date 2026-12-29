@@ -37,14 +37,14 @@ export default class AnimationHold {
     this._gated ??= new Set();
   }
 
-  open(start = Infinity): void {
+  open(start?: number): void {
     const gated = this._gated;
     this._gated = undefined;
-    if (!gated || this._held) {
-      return;
-    }
-    for (const animation of gated) {
-      this.restart(animation, start);
+    for (const animation of gated ?? []) {
+      this.startFrom(animation, start);
+      if (!this._held) {
+        this.restart(animation);
+      }
     }
   }
 
@@ -78,7 +78,15 @@ export default class AnimationHold {
     this._animations.clear();
   }
 
-  protected restart(animation: Animation, start = Infinity): void {
+  protected startFrom(animation: Animation, start: number | undefined): void {
+    const time = animation.currentTime;
+    const now = animation.timeline?.currentTime;
+    if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
+      animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;
+    }
+  }
+
+  protected restart(animation: Animation): void {
     const time = animation.currentTime;
     const now = animation.timeline?.currentTime;
     if (
@@ -89,7 +97,7 @@ export default class AnimationHold {
     ) {
       return;
     }
-    animation.startTime = Math.min(Number(now), start) - Number(time) / animation.playbackRate;
+    animation.startTime = Number(now) - Number(time) / animation.playbackRate;
   }
 
   protected position(animation: Animation): number | null {
