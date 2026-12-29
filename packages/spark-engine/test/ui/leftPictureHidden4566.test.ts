@@ -71,7 +71,27 @@ const finish = async (story: Story) => {
   expect(coordinator(story.h)?._finishedExecution).toBe(true);
 };
 
-const leaveLine = async (source: string, before: (story: Story) => Promise<void>): Promise<Story> => {
+const chooseYes = async (story: Story) => {
+  story.h.reset();
+  await story.h.game.onReceive(EventMessage.type.notification({ type: "keydown", key: "1" } as never));
+  await step(story, 16);
+};
+
+const playUntil = async (story: Story, event: string, act = () => {}) => {
+  for (let i = 0; i < 40 && !events(story.h).includes(event); i += 1) {
+    act();
+    await step(story, 16);
+  }
+  expect(events(story.h)).toContain(event);
+};
+
+const typeUntil = (story: Story, event: string) =>
+  playUntil(story, event, () => {
+    story.h.releasePresence();
+    story.h.releaseWords();
+  });
+
+const leaveLine = async (source: string, before: (story: Story) => Promise<void>, after: (story: Story) => Promise<void> = async () => {}): Promise<Story> => {
   const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
@@ -95,9 +115,8 @@ const leaveLine = async (source: string, before: (story: Story) => Promise<void>
   await step(story, 0);
   expect(h.heldWords()).toHaveLength(1);
   await before(story);
-  h.reset();
-  await h.game.onReceive(EventMessage.type.notification({ type: "keydown", key: "1" } as never));
-  await step(story, 16);
+  await chooseYes(story);
+  await after(story);
   await finish(story);
   return story;
 };
@@ -208,6 +227,53 @@ define style.portrait {
     const story = await leaveTypingLine(SOURCE({ first: "[[show portrait OLD]] SAM: One.", next: HIDES, after: "SAM: After. [[show portrait]]" }));
     await nextLine(story);
     expect(once(events(story.h)).slice(0, 2)).toEqual(["show HERO", "show"]);
+  });
+
+  test("is not what a later left line goes back to, once it was kept out of a fade", async () => {
+    const next = `choose
+        [[hide portrait using fade]] SAM: Gone.
+        + [Yes]
+          choose
+            SAM: Never shown. [[show portrait BOB]]
+            + [Yes]
+              [[hide portrait using fade]]
+              They stay away.
+          end
+      end`;
+    const seen: string[] = [];
+    const story = await leaveLine(SOURCE({ first: "[[show portrait OLD]] SAM: One.", next }), async () => {}, async (left) => {
+      await playUntil(left, "hide");
+      seen.push(...events(left.h));
+      await chooseYes(left);
+      await typeUntil(left, "show BOB");
+      seen.push(...events(left.h));
+      await chooseYes(left);
+    });
+    seen.push(...events(story.h));
+    expect(once(pictureWrites(story.h))).toEqual(["none", "hide"]);
+    expect(once(seen)).toEqual(["hide", "show BOB", "hide"]);
+  });
+
+  test("is taken back with the picture of a second line left the same way", async () => {
+    const next = `choose
+        SAM: Never shown. [[show portrait BOB]]
+        + [Yes]
+          [[hide portrait using fade]]
+          They walk away.
+      end`;
+    const story = await leaveLine(
+      SOURCE({ first: "[[show portrait OLD]] SAM: One.", next }),
+      async (left) => {
+        left.h.releaseWords();
+        await step(left, 10);
+        expect(events(left.h)).toContain("show HERO");
+      },
+      async (left) => {
+        await typeUntil(left, "show BOB");
+        await chooseYes(left);
+      },
+    );
+    expect(once(pictureWrites(story.h))).toEqual(["show OLD", "hide"]);
   });
 
   test("stays in the fade once it has shown", async () => {
