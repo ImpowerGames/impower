@@ -170,16 +170,17 @@ export class StreamEntryViews {
     return {
       start: (enter) => {
         const own = tree.attached(origin) ? collectNodes(view.group) : [];
-        let travelled: Promise<unknown> | undefined;
+        let played: Promise<unknown>[] = [];
         composer.enterGroup(() => {
           this.startFrom(own, origin);
-          travelled = composer.ask(LayoutMotionMessage.type.request({}));
+          played = [enter(), composer.ask(LayoutMotionMessage.type.request({}))];
           return [];
         }, motions.leadTime(), beat);
-        const entered = enter();
-        this.unmarkFrom(own);
-        end();
-        return Promise.all([entered, travelled]);
+        composer.follow(beat, () => {
+          this.unmarkFrom(own);
+          end();
+        });
+        return Promise.all(played);
       },
       end,
     };

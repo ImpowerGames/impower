@@ -4993,7 +4993,7 @@ export default class UIManager extends Manager {
       return;
     }
     const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (this.holdsDirect() || this.holdsFollower(follows))) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
       this._waitingBatches.push({ messages: [], direct: { msg }, ...(follows === undefined ? {} : { follows }) });
       return;
     }

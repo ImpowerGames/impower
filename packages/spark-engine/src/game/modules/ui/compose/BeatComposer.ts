@@ -70,6 +70,8 @@ export class BeatComposer {
 
   protected _beatRemovals = false;
 
+  protected _grouping = false;
+
   protected readonly _words: WordWaits;
 
   protected readonly _left = new LeftWrites();
@@ -116,6 +118,10 @@ export class BeatComposer {
 
   get mounting(): boolean {
     return this._mountOwners.size > 0;
+  }
+
+  get grouping(): boolean {
+    return this._grouping;
   }
 
   noteOp(): void {
@@ -196,12 +202,14 @@ export class BeatComposer {
   enterGroup(work: () => IMessage[], time: number, number = this.startBeat()): void {
     this.flush();
     const sent: IMessage[] = (this._alone = []);
+    this._grouping = true;
     try {
       const messages = work();
       this.flush();
       sent.push(...messages);
     } finally {
       this._alone = undefined;
+      this._grouping = false;
     }
     this.noteShowing();
     sent.push(...this.takeBatch());

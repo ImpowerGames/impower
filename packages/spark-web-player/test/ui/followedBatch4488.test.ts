@@ -55,8 +55,19 @@ const makePage = async () => {
       await pass(20);
     }
   };
+  const drawing = () => {
+    let drawn = () => {};
+    const done = new Promise<void>((resolve) => (drawn = resolve));
+    const layer = { drawn: false, whenDrawn: () => done, overdue: () => {} };
+    vi.spyOn(ui as any, "drawBatch").mockReturnValueOnce({ layers: [layer], pictures: new Map(), waits: new Set(), notes: new Set(), srcs: new Set(), prepared: [], later: new Set(), release: () => {} });
+    return async () => {
+      layer.drawn = true;
+      drawn();
+      await flushMicrotasks(20);
+    };
+  };
   const entry = ui.getElement("entry") as HTMLElement;
-  return { pass, send, settle, shown: () => entry.getAttribute("data-line"), marked: () => entry.getAttribute(MARK), held: () => (overlay as any).__sdBatch?.params.beat as number | undefined };
+  return { pass, send, settle, drawing, shown: () => entry.getAttribute("data-line"), marked: () => entry.getAttribute(MARK), held: () => (overlay as any).__sdBatch?.params.beat as number | undefined };
 };
 
 let savedCSS: SavedProperty | undefined;
@@ -101,6 +112,21 @@ describe("a change that follows a line the player holds (I-4488)", () => {
     await page.settle();
     expect([page.shown(), page.marked()]).toEqual(["1", "origin 1"]);
     await page.send(line(2, 600), unmark(1));
+    expect([page.held(), page.shown(), page.marked()]).toEqual([2, "1", null]);
+    await page.pass(500);
+    await page.settle();
+    expect([page.held(), page.shown(), page.marked()]).toEqual([undefined, "2", "origin 2"]);
+  });
+
+  test("leaves the next line held when it comes while that line's picture is still being drawn", async () => {
+    const page = await makePage();
+    await page.send(line(1));
+    await page.settle();
+    const drawn = page.drawing();
+    await page.send(line(2, 600), unmark(1));
+    expect([page.held(), page.shown(), page.marked()]).toEqual([2, "1", null]);
+    await page.pass(20);
+    await drawn();
     expect([page.held(), page.shown(), page.marked()]).toEqual([2, "1", null]);
     await page.pass(500);
     await page.settle();
