@@ -153,6 +153,13 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
       expect(await inBothModes(text, { [OTHER]: TYPES + store })).toEqual([]);
     });
 
+    test("a store of another file is held to its written type, not to its first value", async () => {
+      const stores = TYPES + lines('store may_be: Mood? = "calm"', 'store loose: any = "slow"', 'store wide: string | { duration: number } = "slow"', 'store mixed: Mood | number = "calm"');
+      const text = (type: string, value: string) => kind(`mood: ${type} = nil :: any`) + inScene(`& print(new hero({ mood = ${value} }))`);
+      for (const [type, value] of [["Mood?", "may_be"], ["Mood", "loose"], ["{ duration: number }", "loose"], ["{ duration: number }", "wide"], ["Mood | number", "mixed"]] as const) expect(await inBothModes(text(type, value), { [OTHER]: stores })).toEqual([]);
+      expect(await inBothModes(text("Opt", "mixed"), { [OTHER]: stores })).toEqual(await inBothModes(stores.replace(TYPES, "") + text("Opt", "mixed")));
+    });
+
     test("a field of a store in brackets", async () => {
       const held = lines('store held = { tone = "calm", word = "slow" }');
       expect(await inBothModes(held + kind('mood: Mood = "calm"') + inScene("& print(new hero({ mood = (held).tone }))"))).toEqual([]);
