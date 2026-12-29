@@ -65,4 +65,5 @@ sparkdown [0..36]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 35
  │   │       └─ LuauSparkdownVariableAssignment_end 35
  │   └─ LuauSparkdownVariableDefinition_end 35
+ │       └─ LuauSparkdownVariableDefinition_end_c1 35
  └─ Newline [35..36]: "\n"
