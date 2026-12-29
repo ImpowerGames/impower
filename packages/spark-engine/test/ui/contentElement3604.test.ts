@@ -833,4 +833,41 @@ describe("the name and the classes of an ordinary element (I-3605)", () => {
     expect(steps["Noted."]).toEqual({ open: ["board"], words: { board: ["Noted."] } });
     expect(steps["Captioned."]!.words["board"]).toContain("Captioned.");
   });
+
+  test.each([
+    ["#clear", ""],
+    ["#clear={flag}", "store flag = true\n\n"],
+  ])("%s on an element with a kind's name as a class empties it on the next line", async (mark, flag) => {
+    const heard = async (name: string) => {
+      const board = `${flag}layout board {
+  frame.${name} ${mark} { text }
+}
+`;
+      const steps = await played(story(board, `[[open board]]
+      @frame: Framed.
+      MARA: Spoken.`), ["Framed.", "Spoken."]);
+      return [steps["Framed."]!.words, steps["Spoken."]!.words];
+    };
+    expect(await heard("action")).toEqual([{ board: ["Framed."] }, { dialogue: ["Spoken."] }]);
+    expect(await heard("plain")).toEqual(await heard("action"));
+  });
+
+  test("an unmarked element with a kind's name as a class keeps none of that kind's words in a save", async () => {
+    const saved = async (name: string) => {
+      const main = `replace layout main {
+  frame.${name} { text "Still" }
+  textbox {
+    content #kind=action #clear { text }
+    content #kind=dialogue #clear { text }
+  }
+}
+`;
+      const h = await started(story(main, `An action line.
+      MARA: Spoken.`));
+      await playTo(h, "Spoken.");
+      return Object.keys(h.game.module.ui.state.text ?? {});
+    };
+    expect(await saved("action")).not.toContain("action");
+    expect(await saved("action")).toEqual(await saved("plain"));
+  });
 });

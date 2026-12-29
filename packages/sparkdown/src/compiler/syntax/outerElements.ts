@@ -152,18 +152,14 @@ const writtenClasses = (node: ElementNode): string[] => {
 
 export const carriesComponentName = (node: ElementNode): boolean => Boolean(componentNames.get(node)?.size);
 
-const nameOf = (node: ElementNode, around: string | undefined, isShown: (name: string) => boolean): string => {
+const takesLineByName = (name: string): boolean => !isBuiltInLineKind(name);
+
+export const lineName = (node: ElementNode, around?: string): string => {
   const kind = kindOf(node, around);
   return isContent(node)
     ? (kind ?? node.tag)
-    : [...[node.tag, ...writtenClasses(node)].filter(isShown), ...(kind ? [kind] : [])].join(" ");
+    : [...[node.tag, ...writtenClasses(node)].filter(takesLineByName), ...(kind ? [kind] : [])].join(" ");
 };
-
-export const writtenName = (node: ElementNode, around?: string): string => nameOf(node, around, () => true);
-
-const takesLineByName = (name: string): boolean => !isBuiltInLineKind(name);
-
-export const lineName = (node: ElementNode, around?: string): string => nameOf(node, around, takesLineByName);
 
 export const ownNames = (node: ElementNode): string[] =>
   isContent(node) ? [] : [node.tag, node.name, ...writtenClasses(node)].filter((name): name is string => Boolean(name));

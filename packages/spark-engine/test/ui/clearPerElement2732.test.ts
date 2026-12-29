@@ -352,14 +352,14 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    checkbox.title #clear "Heading"
+    checkbox.badge #clear "Heading"
     content #kind=action #clear { text }
   }
 }
 ${SCENE}`);
-    const marked = (ui.textElements("title") as any[]).find((el) => el.name === "checkbox title");
+    const marked = (ui.textElements("badge") as any[]).find((el) => el.name === "checkbox badge");
     expect(marked).toBeDefined();
-    const atNextLine = ["title", "checkbox title"].flatMap((target) =>
+    const atNextLine = ["badge", "checkbox badge"].flatMap((target) =>
       emptied(ui, h.messages.slice(beats[1]), "ui/write-text", target),
     );
     expect(atNextLine).toContain(marked.id);
