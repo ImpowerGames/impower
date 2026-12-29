@@ -2,13 +2,21 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { loadOfficialLuauVm } from "../test/luau-conformance/officialLuauVm.ts";
 import {
   formatNumberCases,
+  formatOperatorCases,
+  formatReadCases,
   formatTableCases,
+  NUMBER_READ,
   NUMBER_TEXT,
   numbersToRecord,
+  OPERATOR_RULES,
+  operatorsToRecord,
   parseTableCases,
+  playedOperators,
   playedTable,
+  readNumbers,
   TABLE_RULES,
   tableCasesToRecord,
+  textsToRead,
   writtenNumbers,
 } from "../test/rust-vm/luauFixtures.ts";
 
@@ -28,10 +36,18 @@ const tables = formatTableCases(
 const bits = numbersToRecord();
 const texts = writtenNumbers(vm, bits);
 const numbers = formatNumberCases(bits.map((each, at) => ({ bits: each, text: texts[at] ?? "" })));
+const written = textsToRead();
+const read = readNumbers(vm, written);
+const readings = formatReadCases(written.map((text, at) => ({ text, read: read[at] ?? "" })));
+const operators = operatorsToRecord();
+const results = playedOperators(vm, operators);
+const rules = formatOperatorCases(operators.map((each, at) => ({ ...each, result: results[at] ?? "" })));
 
 const files: readonly (readonly [URL, string])[] = [
   [TABLE_RULES, tables],
   [NUMBER_TEXT, numbers],
+  [NUMBER_READ, readings],
+  [OPERATOR_RULES, rules],
 ];
 
 if (mode === CHECK) {

@@ -2,10 +2,16 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { loadOfficialLuauVm, type LuauVm } from "../luau-conformance/officialLuauVm";
 import {
   heldNumberCases,
+  heldOperatorCases,
+  heldReadCases,
   heldTableCases,
   numbersToRecord,
+  operatorsToRecord,
+  playedOperators,
   playedTable,
+  readNumbers,
   tableCasesToRecord,
+  textsToRead,
   writtenNumbers,
 } from "./luauFixtures";
 
@@ -15,7 +21,7 @@ beforeAll(async () => {
   vm = await loadOfficialLuauVm();
 });
 
-describe("the cases the Rust VM's tables and number text are held to, read as crates/spark-vm/tests/luau.rs plays them", () => {
+describe("the cases the Rust VM's tables, number text and operators are held to, read as crates/spark-vm/tests/luau.rs plays them", () => {
   test("each table rule case holds what the official Luau VM prints for its operations", () => {
     const held = heldTableCases();
 
@@ -44,5 +50,31 @@ describe("the cases the Rust VM's tables and number text are held to, read as cr
 
     expect(held.length).toBeGreaterThan(4000);
     expect(held.map(({ bits }) => bits)).toEqual(numbersToRecord());
+  });
+
+  test("each number read case holds what the official Luau VM's tonumber reads its text as", () => {
+    const held = heldReadCases();
+
+    expect(readNumbers(vm, held.map(({ text }) => text))).toEqual(held.map(({ read }) => read));
+  });
+
+  test("the number read cases are the texts the recorder draws", () => {
+    const held = heldReadCases();
+
+    expect(held.length).toBeGreaterThan(900);
+    expect(held.map(({ text }) => text)).toEqual(textsToRead());
+  });
+
+  test("each operator rule case holds what the official Luau VM gives or raises for the operator", () => {
+    const held = heldOperatorCases();
+
+    expect(playedOperators(vm, held)).toEqual(held.map(({ result }) => result));
+  });
+
+  test("the operator rule cases are the operators and operands the recorder draws", () => {
+    const held = heldOperatorCases();
+
+    expect(held.length).toBeGreaterThan(3000);
+    expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(operatorsToRecord());
   });
 });

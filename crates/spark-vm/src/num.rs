@@ -1,10 +1,12 @@
 // Copyright (c) 2019-2025 Roblox Corporation
 // Copyright (c) 1994–2019 Lua.org, PUC-Rio.
-// The conversion of a number to its shortest decimal and the two tables it reads follow VM/src/lnumprint.cpp of Luau, under the MIT licence in crates/spark-vm/LICENSE-LUAU.txt.
+// The conversion of a number to its shortest decimal and the two tables it reads follow VM/src/lnumprint.cpp of Luau, and the reading of a number from text follows luaO_str2d of VM/src/lobject.cpp, under the MIT licence in crates/spark-vm/LICENSE-LUAU.txt.
 
-//! Luau's number text: how a number is written.
+//! Luau's number text: how a number is written, and how one is read.
 //!
 //! [`number_text`] writes a number as Luau's `tostring` writes it, on every machine alike: the shortest decimal that reads back as the same number, with the digit nearest the number where two are as short, in the layout Luau gives it. It is the one place a number becomes text, so a table key copied out, a number joined to a string and a number shown in a line are all written the same way.
+//!
+//! [`read_number`] reads a number from text as Luau's `tonumber` reads a string, which is also how an operator reads a string it is given for a number. It is the one place text becomes a number, and it reads back every text that [`number_text`] writes as the number written.
 
 use alloc::string::{String, ToString};
 
@@ -269,11 +271,212 @@ const fn multiply(left: u64, right: u64) -> (u64, u64) {
     (product as u64, (product >> 64) as u64)
 }
 
+/// How many bits of a number's significand a 64-bit float holds.
+const SIGNIFICAND_BITS: i64 = 53;
+
+/// The power of two of the least number a 64-bit float holds with every bit of its significand.
+const LEAST_NORMAL_POWER: i64 = -1022;
+
+/// The power of two of the greatest number a 64-bit float holds.
+const GREATEST_POWER: i64 = 1023;
+
+/// The number that `text` reads as, or `None` when it is no number.
+///
+/// The text is read as Luau's `tonumber` reads a string: spaces before and after the number are passed over, and so is everything from the first zero byte on. A number is a decimal with an optional point and exponent, a hexadecimal number after `0x` with an optional point and an exponent of two after `p`, or `inf`, `infinity` or `nan` in letters of either case, each after an optional sign. The digits read as the nearest number a 64-bit float holds, and as the even one of two as near.
+///
+/// ```
+/// use spark_vm::num::read_number;
+///
+/// assert_eq!(read_number(b" 10 "), Some(10.0));
+/// assert_eq!(read_number(b"-.5e1"), Some(-5.0));
+/// assert_eq!(read_number(b"0x10"), Some(16.0));
+/// assert_eq!(read_number(b"0x.8p1"), Some(1.0));
+/// assert_eq!(read_number(b"-inf"), Some(f64::NEG_INFINITY));
+/// assert!(read_number(b"nan").is_some_and(f64::is_nan));
+/// assert_eq!(read_number(b"1e"), None);
+/// assert_eq!(read_number(b"1 2"), None);
+/// assert_eq!(read_number(b""), None);
+/// ```
+#[must_use]
+pub fn read_number(text: &[u8]) -> Option<f64> {
+    let text = text.split(|byte| *byte == 0).next().unwrap_or_default();
+    let start = text.iter().position(|byte| !is_space(*byte))?;
+    let body = text.get(start..)?;
+    let (negative, unsigned) = match body.split_first() {
+        Some((b'-', rest)) => (true, rest),
+        Some((b'+', rest)) => (false, rest),
+        _ => (false, body),
+    };
+    let (number, rest) = read_named(unsigned)
+        .or_else(|| read_hexadecimal(unsigned, negative))
+        .or_else(|| read_decimal(unsigned))?;
+    let number = if negative { -number } else { number };
+    rest.iter().all(|byte| is_space(*byte)).then_some(number)
+}
+
+/// Whether C's `isspace` holds for `byte`.
+const fn is_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
+}
+
+/// `text` without the letters of `word` it begins with, in either case, or `None` when it does not begin with them.
+fn after_word<'text>(text: &'text [u8], word: &[u8]) -> Option<&'text [u8]> {
+    let (start, rest) = text.split_at_checked(word.len())?;
+    start.eq_ignore_ascii_case(word).then_some(rest)
+}
+
+/// An infinity or a NaN written in letters, with what follows it.
+fn read_named(text: &[u8]) -> Option<(f64, &[u8])> {
+    if let Some(rest) = after_word(text, b"inf") {
+        let rest = after_word(rest, b"inity").unwrap_or(rest);
+        return Some((f64::INFINITY, rest));
+    }
+    let rest = after_word(text, b"nan")?;
+    let payload = rest.strip_prefix(b"(").and_then(|inside| {
+        let named = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
+        let length = inside.iter().take_while(|byte| named(byte)).count();
+        inside.get(length..)?.strip_prefix(b")")
+    });
+    Some((f64::NAN, payload.unwrap_or(rest)))
+}
+
+/// A decimal number with what follows it: digits with an optional point, and an exponent where digits follow its `e`.
+fn read_decimal(text: &[u8]) -> Option<(f64, &[u8])> {
+    let digits = |from: usize| {
+        let rest = text.get(from..).unwrap_or_default();
+        rest.iter().take_while(|byte| byte.is_ascii_digit()).count()
+    };
+    let whole = digits(0);
+    let mut length = whole;
+    let mut fraction = 0;
+    if text.get(length) == Some(&b'.') {
+        fraction = digits(length.saturating_add(1));
+        length = length.saturating_add(1).saturating_add(fraction);
+    }
+    if whole == 0 && fraction == 0 {
+        return None;
+    }
+    if matches!(text.get(length), Some(b'e' | b'E')) {
+        let signed = matches!(text.get(length.saturating_add(1)), Some(b'+' | b'-'));
+        let from = length.saturating_add(1).saturating_add(usize::from(signed));
+        let exponent = digits(from);
+        if exponent > 0 {
+            length = from.saturating_add(exponent);
+        }
+    }
+    let (number, rest) = text.split_at_checked(length)?;
+    let number = core::str::from_utf8(number).ok()?.parse().ok()?;
+    Some((number, rest))
+}
+
+/// A hexadecimal number after `0x`, with what follows it. One with no digit reads as zero whatever the sign before it, `negative`, which is what the C library that Luau reads numbers with makes of it.
+fn read_hexadecimal(text: &[u8], negative: bool) -> Option<(f64, &[u8])> {
+    let digits = after_word(text, b"0x")?;
+    let mut significand: u64 = 0;
+    let mut power: i64 = 0;
+    let mut inexact = false;
+    let mut read = 0_usize;
+    let mut point = None;
+    let mut length = 0_usize;
+    for byte in digits {
+        let digit = match (*byte as char).to_digit(16) {
+            Some(digit) => u64::from(digit),
+            None if *byte == b'.' && point.is_none() => {
+                point = Some(read);
+                length = length.saturating_add(1);
+                continue;
+            }
+            None => break,
+        };
+        length = length.saturating_add(1);
+        read = read.saturating_add(1);
+        if significand >> 60 == 0 {
+            significand = (significand << 4) | digit;
+        } else {
+            inexact |= digit != 0;
+            power = power.saturating_add(4);
+        }
+    }
+    if read == 0 {
+        return Some((if negative { -0.0 } else { 0.0 }, digits));
+    }
+    let after_point = read.saturating_sub(point.unwrap_or(read));
+    let after_point = i64::try_from(after_point).unwrap_or(i64::MAX);
+    power = power.saturating_sub(after_point.saturating_mul(4));
+    let mut rest = digits.get(length..).unwrap_or_default();
+    if let Some((exponent, after)) = read_binary_exponent(rest) {
+        power = power.saturating_add(exponent);
+        rest = after;
+    }
+    Some((binary_float(significand, power, inexact), rest))
+}
+
+/// The exponent of two after a `p`, with what follows it, or `None` when no digit follows the `p` and its sign.
+fn read_binary_exponent(text: &[u8]) -> Option<(i64, &[u8])> {
+    let (letter, rest) = text.split_first()?;
+    if !letter.eq_ignore_ascii_case(&b'p') {
+        return None;
+    }
+    let (negative, rest) = match rest.split_first() {
+        Some((b'-', rest)) => (true, rest),
+        Some((b'+', rest)) => (false, rest),
+        _ => (false, rest),
+    };
+    let length = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    let (digits, rest) = rest.split_at_checked(length).filter(|_| length > 0)?;
+    let size = digits.iter().fold(0_i64, |size, digit| {
+        size.saturating_mul(10)
+            .saturating_add(i64::from(digit.saturating_sub(b'0')))
+    });
+    Some((
+        if negative {
+            size.saturating_neg()
+        } else {
+            size
+        },
+        rest,
+    ))
+}
+
+/// The 64-bit float nearest `significand` times two to the power `power`, and the even one of two as near. `inexact` says that the number is a little above that product, as when digits past those the significand holds were not all zero.
+fn binary_float(significand: u64, power: i64, inexact: bool) -> f64 {
+    if significand == 0 {
+        return 0.0;
+    }
+    let lead = significand.leading_zeros();
+    let bits = significand << lead;
+    let top = power.saturating_add(63).saturating_sub(i64::from(lead));
+    if top > GREATEST_POWER {
+        return f64::INFINITY;
+    }
+    let kept = SIGNIFICAND_BITS.saturating_sub(LEAST_NORMAL_POWER.saturating_sub(top).max(0));
+    let Ok(kept) = u32::try_from(kept) else {
+        return 0.0;
+    };
+    let half = 1_u64 << 63;
+    let (held, dropped) = if kept == 0 {
+        (0, bits)
+    } else {
+        (
+            bits >> 64_u32.saturating_sub(kept),
+            bits.checked_shl(kept).unwrap_or(0),
+        )
+    };
+    let above_half = dropped > half || (dropped == half && inexact);
+    let up = above_half || (dropped == half && held & 1 == 1);
+    let exponent = top.saturating_sub(LEAST_NORMAL_POWER).max(0).unsigned_abs();
+    f64::from_bits(
+        (exponent << 52)
+            .wrapping_add(held)
+            .wrapping_add(u64::from(up)),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use alloc::vec::Vec;
 
-    use super::number_text;
+    use super::{number_text, read_number};
 
     fn texts(numbers: &[f64]) -> Vec<alloc::string::String> {
         numbers.iter().map(|number| number_text(*number)).collect()
@@ -368,6 +571,52 @@ mod tests {
             texts(&numbers),
             ["2251799813685246.2", "2251799813685247.8"]
         );
+    }
+
+    #[test]
+    fn a_text_is_read_as_a_decimal_a_hexadecimal_number_or_a_number_s_name() {
+        let bits = |text: &[u8]| read_number(text).map(f64::to_bits);
+
+        assert_eq!(bits(b"  12.5e1\t"), Some(125.0_f64.to_bits()));
+        assert_eq!(bits(b"-.5"), Some((-0.5_f64).to_bits()));
+        assert_eq!(bits(b"0x1F"), Some(31.0_f64.to_bits()));
+        assert_eq!(bits(b"0x.8p1"), Some(1.0_f64.to_bits()));
+        assert_eq!(bits(b"-0x0"), Some((-0.0_f64).to_bits()));
+        assert_eq!(bits(b"0x"), Some(0.0_f64.to_bits()));
+        assert_eq!(bits(b"-0x"), Some(0.0_f64.to_bits()));
+        assert_eq!(bits(b"Infinity"), Some(f64::INFINITY.to_bits()));
+        assert_eq!(bits(b"-inf"), Some(f64::NEG_INFINITY.to_bits()));
+        assert!(read_number(b"NaN(payload)").is_some_and(f64::is_nan));
+        assert_eq!(bits(b"7\0junk"), Some(7.0_f64.to_bits()));
+    }
+
+    #[test]
+    fn a_text_that_is_no_number_or_holds_more_than_one_reads_as_none() {
+        let texts: [&[u8]; 12] = [
+            b"", b" ", b"-", b".", b"1e", b"1 2", b"1x", b"0x.", b"0xg", b"infi", b"nan(", b"\x001",
+        ];
+
+        for text in texts {
+            assert_eq!(read_number(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn digits_read_as_the_nearest_number_and_the_even_one_of_two_as_near() {
+        let bits = |text: &[u8]| read_number(text).map(f64::to_bits);
+        let two_to_the_53 = 9_007_199_254_740_992.0_f64;
+
+        assert_eq!(bits(b"9007199254740993"), Some(two_to_the_53.to_bits()));
+        assert_eq!(bits(b"0x20000000000001"), Some(two_to_the_53.to_bits()));
+        assert_eq!(
+            bits(b"0x20000000000003"),
+            Some((two_to_the_53 + 4.0).to_bits())
+        );
+        assert_eq!(bits(b"0x1p-1074"), Some(1));
+        assert_eq!(bits(b"0x1p-1075"), Some(0));
+        assert_eq!(bits(b"0x1.8p-1075"), Some(1));
+        assert_eq!(bits(b"0x1p1024"), Some(f64::INFINITY.to_bits()));
+        assert_eq!(bits(b"1e309"), Some(f64::INFINITY.to_bits()));
     }
 
     #[test]

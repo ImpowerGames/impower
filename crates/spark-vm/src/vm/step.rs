@@ -1,21 +1,33 @@
 //! The loop that executes instructions.
 //!
-//! [`Vm::run`] executes one instruction after another until a line ends or the story does. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the instruction's address. Nothing a program holds makes a handler panic.
+//! [`Vm::run`] executes one instruction after another until a line ends, a limit is reached or the story stops. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the address of the instruction that was executing. Nothing a program holds makes a handler panic.
+//!
+//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one is where a run that watches each instruction, as the debugger's and the search's do, does its watching, so a run that watches nothing pays for none of it.
+//!
+//! A run stops only between two instructions of the story's own code. A library function that calls back into the script, and an operator that calls a metamethod, run what they call as part of the one instruction that called them: [`Story::run_callback`] executes those instructions, which count towards the run's steps and against the instruction's own allowance, `callback_steps`.
 
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::mem;
 
 use spark_program::{
-    Address, CallResult, DoneForm, Instruction, LastValue, StrForm, StringIndex, TableForm,
+    Address, CallResult, Constant, Decision, DoneForm, Instruction, Keep, LastValue, LeaveTo,
+    NumberIndex, PointerScope, StrForm, StringIndex, SymbolId, TableForm, Truth,
 };
 
-use super::flow::Standing;
+use super::flow::{Next, Position, Standing};
+use super::frame::BlockEntry;
 use super::output::Beat;
 use super::{Story, Vm};
-use crate::error::{Diagnostic, Fault, Severity};
+use crate::error::{Diagnostic, Fault, Raised, Severity};
 use crate::heap::Table;
 use crate::host::{Host, PROGRESS_STEPS};
-use crate::value::Value;
+use crate::native::{Payload, ScriptError, VmAbort};
+use crate::num::number_text;
+use crate::value::{SymbolRef, Value};
+
+/// The most values a story's stack holds, which is the most Luau's does.
+pub(super) const MOST_VALUES: usize = 1_000_000;
 
 /// How a story came to its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +57,10 @@ pub enum Stop {
         /// Whether the story ended at a tunnel's return.
         tunnel_return: bool,
     },
+    /// The run executed as many instructions as it was given, and the story is paused inside its line.
+    StepLimit,
+    /// An instruction left the call stack deeper than the run allows, and the story is paused inside its line.
+    DepthLimit,
 }
 
 /// A decision condition that a run evaluated, and the value it took.
@@ -75,18 +91,57 @@ pub struct RunResult {
     pub ambient_reads: u32,
 }
 
+/// The limits of one run. A run with none goes on to the next finished line or to the story's end.
+///
+/// ```
+/// use spark_vm::RunOptions;
+///
+/// let mut options = RunOptions::default();
+/// options.steps = Some(1);
+///
+/// assert_eq!(options.call_depth, None);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RunOptions {
+    /// How many instructions the run executes before it stops with [`Stop::StepLimit`]. A limit below 1 is taken as 1, so a run always executes an instruction.
+    pub steps: Option<u64>,
+    /// The most instructions that one instruction of the story's own code may execute in the script that its library functions call back. Passing it ends the story with an error that no protected call catches.
+    pub callback_steps: Option<u64>,
+    /// How many frames the call stack may hold after an instruction before the run stops with [`Stop::DepthLimit`]. A limit below 1 is taken as 1.
+    pub call_depth: Option<u32>,
+}
+
+impl RunOptions {
+    /// Whether the run asks for each instruction to be watched, which is what the instrumented loop does. No option asks for it yet: the debugger's and the search's options are the ones that will.
+    const fn is_instrumented(&self) -> bool {
+        false
+    }
+}
+
+/// A run's limits, as the loop compares them.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Limits {
+    /// The count of executed instructions at which the run stops.
+    steps: Option<u64>,
+    /// The most frames the call stack may hold after an instruction.
+    call_depth: Option<usize>,
+    /// The most instructions one instruction may execute in callbacks.
+    callback_steps: Option<u64>,
+}
+
 impl<H: Host> Vm<H> {
-    /// Runs the story until it finishes a line or stops, and says which.
+    /// Runs the story until it finishes a line, reaches a limit of `options` or stops, and says which.
     ///
     /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
-    pub fn run(&mut self) -> RunResult {
-        let executed = self.story.executed;
+    pub fn run(&mut self, options: &RunOptions) -> RunResult {
+        let story = &mut self.story;
+        let executed = story.executed;
         let mut diagnostics = Vec::new();
-        self.story.untouched = false;
-        self.story.refs.begin_run();
-        let stop = if self.story.has_stopped() {
+        story.begin_operation();
+        let stop = if story.has_stopped() {
             Stop::Ended {
                 ending: None,
                 last: None,
@@ -94,15 +149,26 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
-            self.story.play(&mut self.host, &mut diagnostics)
+            let limits = Limits {
+                steps: options
+                    .steps
+                    .map(|steps| executed.saturating_add(steps.max(1))),
+                call_depth: options.call_depth.map(|depth| depth.max(1) as usize),
+                callback_steps: options.callback_steps,
+            };
+            if options.is_instrumented() {
+                story.step_loop::<true>(&mut self.host, limits, &mut diagnostics)
+            } else {
+                story.step_loop::<false>(&mut self.host, limits, &mut diagnostics)
+            }
         };
-        self.story.collect_when_wanted();
+        story.collect_when_wanted();
         RunResult {
             stop,
-            standing: self.story.standing(),
-            steps: self.story.executed.saturating_sub(executed),
+            standing: story.standing(),
+            steps: story.executed.saturating_sub(executed),
             diagnostics,
-            conditions: Vec::new(),
+            conditions: mem::take(&mut story.conditions),
             draws: 0,
             ambient_reads: 0,
         }
@@ -110,9 +176,18 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, or the story does. The line it hands back is no longer the story's, and neither are the tables the line showed.
-    fn play(&mut self, host: &mut dyn Host, diagnostics: &mut Vec<Diagnostic>) -> Stop {
+    /// Executes instructions until the line the story is writing ends, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed.
+    ///
+    /// `INSTRUMENTED` is whether the loop watches each instruction for the run. Both loops execute the same instructions and stop for the same reasons.
+    pub(super) fn step_loop<const INSTRUMENTED: bool>(
+        &mut self,
+        host: &mut dyn Host,
+        limits: Limits,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> Stop {
         loop {
+            self.callback_limit = limits.callback_steps;
+            self.callback_left = limits.callback_steps;
             if let Some(ending) = self.step(host, diagnostics) {
                 let address = match ending {
                     Ending::Out => self.previous,
@@ -128,32 +203,40 @@ impl Story {
             if self.line.has_ended()
                 && let Some(beat) = self.line.take(&self.heap)
             {
+                self.paused = false;
                 return Stop::Beat { beat };
             }
             self.collect_when_wanted();
+            if limits
+                .call_depth
+                .is_some_and(|depth| self.frames.depth() > depth)
+            {
+                self.paused = true;
+                return Stop::DepthLimit;
+            }
+            if limits.steps.is_some_and(|steps| self.executed >= steps) {
+                self.paused = true;
+                return Stop::StepLimit;
+            }
         }
     }
 
     /// Executes the story's next instruction, and says how the story ended when that ended it.
     fn step(&mut self, host: &mut dyn Host, diagnostics: &mut Vec<Diagnostic>) -> Option<Ending> {
-        let next = self.next();
-        self.executed = self.executed.saturating_add(1);
-        if self.executed.is_multiple_of(PROGRESS_STEPS) {
-            host.progress(next.map(|next| next.address));
-        }
-        let Some(next) = next else {
-            self.stop();
-            return Some(Ending::Out);
+        let next = self.fetch();
+        self.count(host, next.map(|next| next.address));
+        let done = match next {
+            Some(next) => self.perform(host, next),
+            None if self.frames.depth() > 1 => Err(VmAbort::RanOut.into()),
+            None => {
+                self.stop();
+                return Some(Ending::Out);
+            }
         };
-        self.advance(next.address, next.after);
-        match self.execute(next.instruction) {
+        match done {
             Ok(()) => self.has_stopped().then_some(Ending::Out),
             Err(fault) => {
-                diagnostics.push(Diagnostic {
-                    severity: Severity::Error,
-                    message: fault.to_string(),
-                    address: Some(next.address),
-                });
+                diagnostics.push(self.diagnostic_of(&fault));
                 self.stop();
                 self.previous = None;
                 Some(Ending::Error)
@@ -161,25 +244,187 @@ impl Story {
         }
     }
 
+    /// Counts one executed instruction, and tells the host that the VM is still running once in every [`PROGRESS_STEPS`] of them.
+    pub(super) fn count(&mut self, host: &mut dyn Host, address: Option<Address>) {
+        self.executed = self.executed.saturating_add(1);
+        if self.executed.is_multiple_of(PROGRESS_STEPS) {
+            host.progress(address);
+        }
+    }
+
+    /// Moves the story past `next` and runs its handler.
+    pub(super) fn perform(&mut self, host: &mut dyn Host, next: Next) -> Result<(), Fault> {
+        self.advance(next.address, next.after);
+        self.executing = Some(next.at);
+        self.running = Some(next.address);
+        let done = self.execute(host, next.instruction);
+        let done = done.and_then(|()| {
+            if self.stack.len() > MOST_VALUES {
+                Err(Raised::StackOverflow.into())
+            } else {
+                Ok(())
+            }
+        });
+        done.map_err(|fault| self.raised_by(next.address, fault))
+    }
+
+    /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already.
+    fn raised_by(&mut self, address: Address, fault: Fault) -> Fault {
+        match fault {
+            Fault::ScriptError(error) => Fault::ScriptError(error.raised_at(Some(address))),
+            Fault::VmAbort(abort) => {
+                self.aborted = self.aborted.or(Some(address));
+                Fault::VmAbort(abort)
+            }
+        }
+    }
+
+    /// The diagnostic of a fault that ends the story: its message, and the instruction that was executing when it was raised, which is none where none was.
+    pub(super) fn diagnostic_of(&self, fault: &Fault) -> Diagnostic {
+        let (message, address) = match fault {
+            Fault::ScriptError(error) => (self.message_of(error), error.address()),
+            Fault::VmAbort(abort @ (VmAbort::CallbackSteps { .. } | VmAbort::RanOut)) => {
+                (abort.to_string(), self.previous)
+            }
+            Fault::VmAbort(
+                abort @ (VmAbort::CallbackDepth { .. }
+                | VmAbort::StackUnderflow { .. }
+                | VmAbort::Unlinked
+                | VmAbort::Misplaced),
+            ) => (abort.to_string(), self.aborted),
+        };
+        Diagnostic {
+            severity: Severity::Error,
+            message,
+            address,
+        }
+    }
+
+    /// What the diagnostic of a script error that ends the story says: the message, or the value that was raised when it is a string or a number, or what kind of value it is.
+    fn message_of(&self, error: &ScriptError) -> String {
+        match error.payload() {
+            Payload::Message(message) => message.clone(),
+            Payload::Value(value) => match self.heap.single(*value) {
+                Value::String(string) => {
+                    let bytes = self.heap.string(string).unwrap_or_default();
+                    String::from_utf8_lossy(bytes).into_owned()
+                }
+                Value::Number(number) => number_text(number),
+                other @ (Value::Nil
+                | Value::Void
+                | Value::Bool(_)
+                | Value::Text(_)
+                | Value::Table(_)
+                | Value::Closure(_)
+                | Value::Tuple(_)
+                | Value::Symbol(_)
+                | Value::Builtin(_)
+                | Value::Iterator(_)
+                | Value::Userdata(_)
+                | Value::VarPtr(_)) => {
+                    alloc::format!("(error object is a {} value)", self.type_name(other))
+                }
+            },
+        }
+    }
+
     /// Runs the handler of `instruction`.
-    fn execute(&mut self, instruction: Instruction) -> Result<(), Fault> {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the match lists every instruction, and each arm calls the instruction's handler"
+    )]
+    pub(super) fn execute(
+        &mut self,
+        host: &mut dyn Host,
+        instruction: Instruction,
+    ) -> Result<(), Fault> {
         match instruction {
             Instruction::LineStart(_) => Ok(()),
             Instruction::Str { string, form } => self.push_string(string, form),
+            Instruction::Int(number) => self.push(Value::Number(f64::from(number))),
+            Instruction::Num(number) => self.push_number(number),
+            Instruction::Const(constant) => self.push(match constant {
+                Constant::Nil => Value::Nil,
+                Constant::Void => Value::Void,
+                Constant::True => Value::Bool(true),
+                Constant::False => Value::Bool(false),
+            }),
+            Instruction::Sym(symbol) => self.push_symbol(symbol),
+            Instruction::VarPtr {
+                name,
+                scope: scope @ (PointerScope::Nearest | PointerScope::Global),
+            } => self.push_pointer(name, scope),
             Instruction::MakeTable {
                 pairs,
-                last: LastValue::One,
+                last,
                 form: TableForm::Plain,
-            } => self.make_table(pairs),
+            } => self.make_table(pairs, last),
+            Instruction::MakeClosure { captures, arity } => self.make_closure(captures, arity),
+            Instruction::Dup => self.duplicate(),
+            Instruction::Pop => self.pop(1).map(drop),
+            Instruction::Pack(count) => self.pack(count),
+            Instruction::Unpack(count) => self.unpack(count),
+            Instruction::DeclareValue(global) => {
+                self.declare_value(global);
+                Ok(())
+            }
+            Instruction::GuardValue { to, values } => {
+                self.guard_value(to, values);
+                Ok(())
+            }
+            Instruction::Index => self.index(host),
+            Instruction::StoreIndex => self.store_index(host),
+            Instruction::GetVar(name) => self.get_variable(host, name),
+            Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
+                self.set_variable(name, assignment)
+            }
+            Instruction::BeginScope => self.begin_scope(),
+            Instruction::EndScope => {
+                self.frames.end_scope();
+                Ok(())
+            }
+            Instruction::Intrinsic(operator) => self.operate(host, operator),
+            Instruction::Native {
+                name,
+                arguments,
+                form,
+            } => self.call_native(host, name, arguments, form),
             Instruction::CallStd {
                 name,
                 arity,
-                result: CallResult::Discard,
-            } => self.call_library(name, arity),
-            Instruction::Done(DoneForm::Always) => {
-                self.stop();
+                result,
+            } => {
+                self.call_library(host, name, arity)?;
+                if result == CallResult::Discard {
+                    self.stack.pop();
+                }
                 Ok(())
             }
+            Instruction::Jump { to } => {
+                self.jump(to);
+                Ok(())
+            }
+            Instruction::JumpIfFalse {
+                to,
+                truth,
+                decision,
+                alternator: _,
+            } => self.jump_if_false(to, truth, decision),
+            Instruction::JumpIfKeep { to, keep, decision } => self.jump_if_keep(to, keep, decision),
+            Instruction::Call { symbol, arguments } => self.call_symbol(symbol, arguments),
+            Instruction::CallVar { name, arguments } => self.call_variable(host, name, arguments),
+            Instruction::CallValue { arguments, callee } => {
+                self.call_value(host, arguments, callee)
+            }
+            Instruction::CallMethod {
+                name,
+                arguments,
+                receiver,
+            } => self.call_method(host, name, arguments, receiver),
+            Instruction::Return => self.return_from_function(),
+            Instruction::EnterBlock(block) => self.enter_block(block),
+            Instruction::Leave(to) => self.leave(to),
+            Instruction::Done(DoneForm::Always) => self.done(),
             Instruction::Text(_)
             | Instruction::Newline
             | Instruction::Out
@@ -189,81 +434,1021 @@ impl Story {
             | Instruction::BeginString
             | Instruction::EndString(_)
             | Instruction::Run(_)
-            | Instruction::Int(_)
-            | Instruction::Num(_)
-            | Instruction::Const(_)
-            | Instruction::Sym(_)
-            | Instruction::VarPtr { .. }
-            | Instruction::MakeTable { .. }
-            | Instruction::MakeClosure { .. }
-            | Instruction::Dup
-            | Instruction::Pop
-            | Instruction::Pack(_)
-            | Instruction::Unpack(_)
-            | Instruction::DeclareValue(_)
-            | Instruction::GuardValue { .. }
-            | Instruction::Index
-            | Instruction::StoreIndex
-            | Instruction::GetVar(_)
+            | Instruction::VarPtr {
+                scope: PointerScope::RootSlot,
+                ..
+            }
+            | Instruction::MakeTable {
+                form: TableForm::Written,
+                ..
+            }
             | Instruction::SetVar { .. }
             | Instruction::GetCount(_)
             | Instruction::CountOf(_)
             | Instruction::VisitIndex(_)
             | Instruction::ShuffleIndex(_)
             | Instruction::Visit(_)
-            | Instruction::BeginScope
-            | Instruction::EndScope
-            | Instruction::Intrinsic(_)
-            | Instruction::Native { .. }
-            | Instruction::CallStd { .. }
-            | Instruction::Jump { .. }
-            | Instruction::JumpIfFalse { .. }
-            | Instruction::JumpIfKeep { .. }
             | Instruction::JumpSym { .. }
             | Instruction::JumpVar(_)
-            | Instruction::Call { .. }
-            | Instruction::CallVar { .. }
             | Instruction::Tunnel { .. }
             | Instruction::TunnelVar(_)
-            | Instruction::CallValue { .. }
-            | Instruction::CallMethod { .. }
-            | Instruction::Return
             | Instruction::TunnelReturn
             | Instruction::Thread { .. }
-            | Instruction::EnterBlock(_)
-            | Instruction::Leave(_)
             | Instruction::Choice { .. }
             | Instruction::Done(DoneForm::WhenChoicesWait)
-            | Instruction::End => Err(Fault::Unlinked),
+            | Instruction::End => Err(VmAbort::Unlinked.into()),
         }
     }
 
-    /// `Str`: pushes a string of the program, as a string or as story text.
-    fn push_string(&mut self, string: StringIndex, form: StrForm) -> Result<(), Fault> {
-        let value = self.linked(string, form).ok_or(Fault::Unlinked)?;
+    /// Pushes `value`.
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "it is the handler of the instructions that push a constant, and a handler returns a result"
+    )]
+    fn push(&mut self, value: Value) -> Result<(), Fault> {
         self.stack.push(value);
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value.
-    fn make_table(&mut self, pairs: u32) -> Result<(), Fault> {
-        let values = self.pop((pairs as usize).saturating_mul(2))?;
-        let (pairs, _) = values.as_chunks::<2>();
-        let mut table = Table::new();
-        for [key, value] in pairs {
-            table.set(*key, *value).map_err(Fault::Table)?;
+    /// `Str`: pushes a string of the program, as a string or as story text.
+    fn push_string(&mut self, string: StringIndex, form: StrForm) -> Result<(), Fault> {
+        let value = self.linked_string(string, form).ok_or(VmAbort::Unlinked)?;
+        self.stack.push(value);
+        Ok(())
+    }
+
+    /// `Num`: pushes a number of the program.
+    fn push_number(&mut self, number: NumberIndex) -> Result<(), Fault> {
+        let number = self.program.numbers().get(number);
+        self.stack
+            .push(Value::Number(number.ok_or(VmAbort::Unlinked)?));
+        Ok(())
+    }
+
+    /// `Sym`: pushes the value that names a symbol of the program.
+    fn push_symbol(&mut self, symbol: SymbolId) -> Result<(), Fault> {
+        let symbol = SymbolRef::new(symbol.get(), self.program.generation());
+        self.stack.push(Value::Symbol(symbol));
+        Ok(())
+    }
+
+    /// `Dup`: pushes the value on top of the stack again.
+    fn duplicate(&mut self) -> Result<(), Fault> {
+        let top = self
+            .stack
+            .last()
+            .copied()
+            .ok_or(VmAbort::StackUnderflow { needed: 1, held: 0 })?;
+        self.stack.push(top);
+        Ok(())
+    }
+
+    /// `Pack`: pops `count` values and pushes the one multiple value they make. The last of them gives each of its values and the others one each, as the values of a call's arguments are taken.
+    fn pack(&mut self, count: u32) -> Result<(), Fault> {
+        let base = self.floor(count as usize)?;
+        let mut values = Vec::new();
+        self.gather(base, &mut values);
+        self.stack.truncate(base);
+        if count == 0
+            && let Some(Value::Tuple(tuple)) = self.stack.last().copied()
+        {
+            let held = self.heap.tuple(tuple).unwrap_or_default();
+            let first = held.first().copied().unwrap_or(Value::Nil);
+            values.extend(held.iter().skip(1));
+            self.stack.pop();
+            self.stack.push(first);
         }
+        let packed = self.heap.new_tuple(values);
+        self.stack.push(Value::Tuple(packed));
+        Ok(())
+    }
+
+    /// `Unpack`: pops a value and pushes `count` values of it, the first on top: its own values when it holds several, and nil for each it does not have.
+    fn unpack(&mut self, count: u32) -> Result<(), Fault> {
+        let count = count as usize;
+        if count > MOST_VALUES {
+            return Err(Raised::StackOverflow.into());
+        }
+        let value = self.pop_one()?;
+        let base = self.stack.len();
+        self.stack.resize(base.saturating_add(count), Value::Nil);
+        let values = match value {
+            Value::Tuple(tuple) => self.heap.tuple(tuple).unwrap_or_default(),
+            Value::Void => &[],
+            Value::Nil
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Text(_)
+            | Value::Table(_)
+            | Value::Closure(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Userdata(_)
+            | Value::VarPtr(_) => core::slice::from_ref(&value),
+        };
+        let slots = self.stack.get_mut(base..).unwrap_or_default();
+        for (slot, value) in slots.iter_mut().rev().zip(values) {
+            *slot = self.heap.single(*value);
+        }
+        Ok(())
+    }
+
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries.
+    fn make_table(&mut self, pairs: u32, last: LastValue) -> Result<(), Fault> {
+        let count = (pairs as usize).saturating_mul(2);
+        let base = self.floor(count)?;
+        let written = self.stack.get(base..).unwrap_or_default();
+        let (written, _) = written.as_chunks::<2>();
+        let spread = |index: usize, value: Value| match (last, value) {
+            (LastValue::Spread, Value::Tuple(tuple))
+                if index.saturating_add(1) == written.len() =>
+            {
+                self.heap.tuple(tuple)
+            }
+            _ => None,
+        };
+        let (mut listed, mut named) = (0_usize, 0_usize);
+        for (index, [key, value]) in written.iter().enumerate() {
+            let next = self.heap.single(*key) == Value::Number((listed.saturating_add(1)) as f64);
+            let values = spread(index, *value).map_or(1, <[Value]>::len);
+            if next {
+                listed = listed.saturating_add(values);
+            } else {
+                named = named.saturating_add(1);
+            }
+        }
+        let mut table = Table::with_capacity(listed, named)?;
+        for (index, [key, value]) in written.iter().enumerate() {
+            let key = self.heap.single(*key);
+            match (spread(index, *value), key) {
+                (Some(values), Value::Number(first)) => {
+                    for (value, offset) in values.iter().zip(0_u32..) {
+                        let key = Value::Number(first + f64::from(offset));
+                        table.set(key, self.heap.single(*value))?;
+                    }
+                }
+                _ => table.set(key, self.heap.single(*value))?,
+            }
+        }
+        self.stack.truncate(base);
         self.stack.push(Value::Table(self.heap.new_table(table)));
         Ok(())
     }
 
-    /// Takes the top `count` values off the stack, in the order they were pushed.
-    pub(super) fn pop(&mut self, count: usize) -> Result<Vec<Value>, Fault> {
+    /// `BeginScope`: opens a scope of local variables.
+    fn begin_scope(&mut self) -> Result<(), Fault> {
+        if self.frames.begin_scope() {
+            Ok(())
+        } else {
+            Err(Raised::StackOverflow.into())
+        }
+    }
+
+    /// `EnterBlock`: enters the body of the block `block` of the statement that is executing.
+    fn enter_block(&mut self, block: u32) -> Result<(), Fault> {
+        let at = self.executing.ok_or(VmAbort::Unlinked)?;
+        let entered = BlockEntry {
+            sequence: at.sequence(),
+            entry: at.entry(),
+            block,
+        };
+        let body = self.block(entered).ok_or(VmAbort::Unlinked)?.body;
+        self.frames.enter_block(entered);
+        self.position = Some(Position::new(body, 0, 0));
+        Ok(())
+    }
+
+    /// `Leave`: leaves the body of the nearest loop, and goes on after the loop or with its next pass.
+    fn leave(&mut self, to: LeaveTo) -> Result<(), Fault> {
+        while let Some(left) = self.frames.leave_block() {
+            let block = *self.block(left).ok_or(VmAbort::Unlinked)?;
+            if !block.form.is_loop() {
+                continue;
+            }
+            let instruction = match to {
+                LeaveTo::Break => block.break_to.ok_or(VmAbort::Misplaced)?,
+                LeaveTo::Continue => block.resume,
+            };
+            self.position = Some(Position::new(left.sequence, left.entry, instruction));
+            return Ok(());
+        }
+        Err(VmAbort::Misplaced.into())
+    }
+
+    /// `JumpIfFalse`: pops a value, and jumps to `to` when it is not true.
+    fn jump_if_false(&mut self, to: u32, truth: Truth, decision: Decision) -> Result<(), Fault> {
+        let value = self.pop_one()?;
+        let value = self.heap.single(value);
+        let holds = match truth {
+            Truth::Luau => {
+                let holds = is_true(value);
+                if decision == Decision::Site && !self.decides_quietly() {
+                    self.note_condition(holds);
+                }
+                holds
+            }
+            Truth::Story => {
+                let holds = self.story_truth(value)?;
+                if decision == Decision::Site {
+                    self.note_condition(holds);
+                }
+                holds
+            }
+        };
+        if !holds {
+            self.jump(to);
+        }
+        Ok(())
+    }
+
+    /// `JumpIfKeep`: jumps to `to` and keeps the value on top of the stack when that decides the result of an `and` or an `or`, and otherwise pops it.
+    fn jump_if_keep(&mut self, to: u32, keep: Keep, decision: Decision) -> Result<(), Fault> {
+        let top = self.pop_one()?;
+        let top = self.heap.single(top);
+        let holds = is_true(top);
+        if decision == Decision::Site && !self.decides_quietly() {
+            self.note_condition(holds);
+        }
+        let decides = match keep {
+            Keep::And => !holds,
+            Keep::Or => holds,
+        };
+        if decides {
+            self.stack.push(top);
+            self.jump(to);
+        }
+        Ok(())
+    }
+
+    /// Whether a decision of a Luau expression goes unlisted where the story stands: inside a function, and while the declarations run.
+    fn decides_quietly(&self) -> bool {
+        self.declaring.is_some() || self.executing.is_some_and(|at| self.in_function(at))
+    }
+
+    /// Lists the condition the executing jump evaluated among those the operation took.
+    fn note_condition(&mut self, value: bool) {
+        if let Some(site) = self.running {
+            self.conditions.push(ConditionTaken { site, value });
+        }
+    }
+
+    /// What a story's own logic counts `value` as: false for nil, false, zero, the empty string and a table with no entry, and true for anything else.
+    fn story_truth(&self, value: Value) -> Result<bool, Fault> {
+        match value {
+            Value::Nil | Value::Void => Ok(false),
+            Value::Bool(holds) => Ok(holds),
+            Value::Number(number) => Ok(number != 0.0),
+            Value::String(string) => Ok(self
+                .heap
+                .string(string)
+                .is_some_and(|text| !text.is_empty())),
+            Value::Table(table) => {
+                let held = self.heap.table(table);
+                Ok(held.is_some_and(|held| held.entries().next().is_some()))
+            }
+            Value::Symbol(symbol) => Err(Raised::ConditionTarget {
+                label: self.symbol_label(symbol),
+            }
+            .into()),
+            Value::Text(_)
+            | Value::Closure(_)
+            | Value::Tuple(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Userdata(_)
+            | Value::VarPtr(_) => Ok(true),
+        }
+    }
+
+    /// `Done`: stops the story, or ends the function that the VM is waiting for where it runs inside one.
+    fn done(&mut self) -> Result<(), Fault> {
+        if self.waiting.is_empty() {
+            self.stop();
+            Ok(())
+        } else {
+            self.finish_waited()
+        }
+    }
+
+    /// Where the stack stands below its top `count` values.
+    pub(super) fn floor(&self, count: usize) -> Result<usize, Fault> {
         let held = self.stack.len();
-        let base = held.checked_sub(count).ok_or(Fault::StackUnderflow {
+        let floor = held.checked_sub(count);
+        Ok(floor.ok_or(VmAbort::StackUnderflow {
             needed: count,
             held,
-        })?;
+        })?)
+    }
+
+    /// Takes the top `count` values off the stack, in the order they were pushed.
+    pub(super) fn pop(&mut self, count: usize) -> Result<Vec<Value>, Fault> {
+        let base = self.floor(count)?;
         Ok(self.stack.split_off(base))
+    }
+
+    /// Takes the value on top of the stack.
+    pub(super) fn pop_one(&mut self) -> Result<Value, Fault> {
+        let held = self.stack.len();
+        let top = self.stack.pop();
+        Ok(top.ok_or(VmAbort::StackUnderflow { needed: 1, held })?)
+    }
+
+    /// Adds the stack's values from `base` on to `values`, as the arguments of a call are taken: the last gives each value it holds and none when it is no value at all, and each one before it gives one.
+    pub(super) fn gather(&self, base: usize, values: &mut Vec<Value>) {
+        let written = self.stack.get(base..).unwrap_or_default();
+        let Some((last, earlier)) = written.split_last() else {
+            return;
+        };
+        values.extend(earlier.iter().map(|value| self.heap.single(*value)));
+        match *last {
+            Value::Tuple(tuple) => values.extend(self.heap.tuple(tuple).unwrap_or_default()),
+            Value::Void => {}
+            last @ (Value::Nil
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Text(_)
+            | Value::Table(_)
+            | Value::Closure(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Userdata(_)
+            | Value::VarPtr(_)) => values.push(last),
+        }
+    }
+}
+
+/// Whether Luau counts `value` as true: everything but nil and false.
+pub(super) const fn is_true(value: Value) -> bool {
+    !matches!(value, Value::Nil | Value::Void | Value::Bool(false))
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Body, BodyKind, Code, Function, Packed, Statement};
+    use spark_program::{Address, Decision, IntrinsicOp, Keep, LeaveTo, Truth};
+
+    use super::{ConditionTaken, Ending, RunOptions, Stop};
+    use crate::fixture::{
+        Silent, evaluate, evaluate_beside, evaluate_statements, number, text, vm,
+    };
+    use crate::host::PROGRESS_STEPS;
+    use crate::value::{SurfaceValue, Value};
+    use crate::vm::{Status, Vm};
+
+    type Returned = Result<Vec<SurfaceValue>, String>;
+
+    fn gives(values: &[SurfaceValue]) -> Returned {
+        Ok(values.to_vec())
+    }
+
+    fn raises(message: &str) -> Returned {
+        Err(message.into())
+    }
+
+    /// A function that returns the numbers 10 and 20.
+    fn two() -> Function {
+        Function::named("two").body(&[Code::Int(10), Code::Int(20), Code::Pack(2), Code::Return])
+    }
+
+    /// The address of the instruction `index` of the first chunk of `vm`'s program whose code is `length` instructions long.
+    fn address_in(vm: &Vm<Silent>, length: usize, index: u32) -> Address {
+        let mut chunks = vm.program().chunks();
+        let chunk = chunks.find(|chunk| chunk.code().len() == length).unwrap();
+        chunk.address(index)
+    }
+
+    fn steps(steps: u64) -> RunOptions {
+        RunOptions {
+            steps: Some(steps),
+            ..RunOptions::default()
+        }
+    }
+
+    fn call_depth(depth: u32) -> RunOptions {
+        RunOptions {
+            call_depth: Some(depth),
+            ..RunOptions::default()
+        }
+    }
+
+    fn ended(stop: &Stop) -> Option<Ending> {
+        match stop {
+            Stop::Ended { ending, .. } => *ending,
+            Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => None,
+        }
+    }
+
+    #[test]
+    fn a_constant_pushes_its_value() {
+        let code = [
+            Code::Nil,
+            Code::True,
+            Code::False,
+            Code::Int(-3),
+            Code::Num(1.5),
+            Code::str("text"),
+            Code::Dup,
+            Code::Pack(7),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            evaluate(&code),
+            gives(&[
+                SurfaceValue::Nil,
+                SurfaceValue::Bool(true),
+                SurfaceValue::Bool(false),
+                number(-3.0),
+                number(1.5),
+                text("text"),
+                text("text"),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_pack_makes_one_value_of_several_and_takes_the_last_as_each_value_it_holds() {
+        let pack = |code: &[Code]| {
+            let mut code = Vec::from(code);
+            code.push(Code::Return);
+            evaluate_beside(&[two()], &code)
+        };
+        let two = Code::call("two", 0);
+
+        assert_eq!(
+            pack(&[Code::Int(1), two.clone(), Code::Pack(2)]),
+            gives(&[number(1.0), number(10.0), number(20.0)])
+        );
+        assert_eq!(
+            pack(&[two.clone(), Code::Int(1), Code::Pack(2)]),
+            gives(&[number(10.0), number(1.0)])
+        );
+        assert_eq!(
+            pack(&[Code::Void, Code::Int(1), Code::Pack(2)]),
+            gives(&[SurfaceValue::Nil, number(1.0)])
+        );
+        assert_eq!(
+            pack(&[Code::Int(1), Code::Void, Code::Pack(2)]),
+            gives(&[number(1.0)])
+        );
+        assert_eq!(pack(&[Code::Pack(0)]), gives(&[]));
+        assert_eq!(
+            pack(&[two, Code::Pack(0), Code::Pack(2)]),
+            gives(&[number(10.0), number(20.0)])
+        );
+    }
+
+    #[test]
+    fn an_unpack_gives_as_many_values_as_it_is_asked_for_with_the_first_on_top() {
+        let unpack = |value: Code, count: u32| {
+            let code = [value, Code::Unpack(count), Code::Pack(count), Code::Return];
+            evaluate_beside(&[two()], &code)
+        };
+        let two = Code::call("two", 0);
+
+        assert_eq!(
+            unpack(two.clone(), 3),
+            gives(&[SurfaceValue::Nil, number(20.0), number(10.0)])
+        );
+        assert_eq!(unpack(two, 1), gives(&[number(10.0)]));
+        assert_eq!(
+            unpack(Code::Int(7), 2),
+            gives(&[SurfaceValue::Nil, number(7.0)])
+        );
+        assert_eq!(
+            unpack(Code::Void, 2),
+            gives(&[SurfaceValue::Nil, SurfaceValue::Nil])
+        );
+        assert_eq!(unpack(Code::Int(7), 2_000_000), raises("stack overflow"));
+    }
+
+    /// The table that `code` leaves on the stack, read back through a global: how many slots its array part has, how many keys its hash part has room for, and its entries as a copy.
+    fn made(code: &[Code]) -> (usize, usize, SurfaceValue) {
+        let mut code = Vec::from(code);
+        code.extend([Code::set("made"), Code::Done]);
+        let mut packed = Packed::of_scene(&code);
+        packed.function(two());
+        let mut vm = vm(&packed);
+        let ran = vm.run(&RunOptions::default());
+        assert_eq!(ran.diagnostics, [], "{code:?}");
+        let name = vm.story.heap.intern(b"made");
+        let slot = vm.story.globals.slot_of(name).unwrap();
+        let Some(Value::Table(table)) = vm.story.globals.get(slot, &vm.story.heap) else {
+            panic!("no table");
+        };
+        let held = vm.story.heap.table(table).unwrap();
+        let sizes = (held.array_size(), held.hash_size());
+        (sizes.0, sizes.1, vm.global("made").unwrap())
+    }
+
+    fn list(numbers: &[f64]) -> SurfaceValue {
+        SurfaceValue::List(numbers.iter().copied().map(number).collect())
+    }
+
+    #[test]
+    fn a_table_constructor_sizes_its_table_for_its_list_items_and_its_named_entries() {
+        let listed = [
+            Code::Int(1),
+            Code::Int(10),
+            Code::Int(2),
+            Code::Int(20),
+            Code::Int(3),
+            Code::Int(30),
+            Code::MakeTable { pairs: 3 },
+        ];
+        let named = [
+            Code::str("a"),
+            Code::Int(1),
+            Code::str("b"),
+            Code::Int(2),
+            Code::str("c"),
+            Code::Int(3),
+            Code::MakeTable { pairs: 3 },
+        ];
+        let mixed = [
+            Code::Int(1),
+            Code::Int(10),
+            Code::str("x"),
+            Code::Int(1),
+            Code::Int(2),
+            Code::Int(20),
+            Code::MakeTable { pairs: 3 },
+        ];
+
+        assert_eq!(made(&listed), (3, 0, list(&[10.0, 20.0, 30.0])));
+        let (array, hash, _) = made(&named);
+        assert_eq!((array, hash), (0, 4));
+        let (array, hash, _) = made(&mixed);
+        assert_eq!((array, hash), (2, 1));
+        let (array, hash, _) = made(&[Code::MakeTable { pairs: 0 }]);
+        assert_eq!((array, hash), (0, 0));
+    }
+
+    #[test]
+    fn a_table_constructor_spreads_its_last_value_where_its_code_says_so() {
+        let two = Code::call("two", 0);
+        let last = [
+            Code::Int(1),
+            Code::Int(5),
+            Code::Int(2),
+            two.clone(),
+            Code::MakeTableSpread { pairs: 2 },
+        ];
+        let earlier = [
+            Code::Int(1),
+            two.clone(),
+            Code::Int(2),
+            Code::Int(5),
+            Code::MakeTableSpread { pairs: 2 },
+        ];
+        let single = [Code::Int(1), two, Code::MakeTable { pairs: 1 }];
+
+        assert_eq!(made(&last), (3, 0, list(&[5.0, 10.0, 20.0])));
+        assert_eq!(made(&earlier), (2, 0, list(&[10.0, 5.0])));
+        assert_eq!(made(&single), (1, 0, list(&[10.0])));
+    }
+
+    #[test]
+    fn a_table_constructor_keeps_the_last_value_of_a_key_and_no_entry_for_nil() {
+        let read = |pairs: &[Code], key: Code| {
+            let mut code = Vec::from(pairs);
+            let pairs = u32::try_from(pairs.len() / 2).unwrap();
+            code.extend([Code::MakeTable { pairs }, key, Code::Index, Code::Return]);
+            evaluate(&code)
+        };
+        let twice = [Code::str("a"), Code::Int(1), Code::str("a"), Code::Int(2)];
+        let hole = [
+            Code::Int(1),
+            Code::Int(10),
+            Code::Int(2),
+            Code::Nil,
+            Code::Int(3),
+            Code::Int(30),
+        ];
+        let length = |pairs: &[Code]| {
+            let mut code = Vec::from(pairs);
+            let pairs = u32::try_from(pairs.len() / 2).unwrap();
+            code.extend([
+                Code::MakeTable { pairs },
+                Code::Intrinsic(IntrinsicOp::Length),
+                Code::Return,
+            ]);
+            evaluate(&code)
+        };
+
+        assert_eq!(read(&twice, Code::str("a")), gives(&[number(2.0)]));
+        assert_eq!(read(&hole, Code::Int(2)), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read(&hole, Code::Int(3)), gives(&[number(30.0)]));
+        assert_eq!(length(&hole), gives(&[number(3.0)]));
+        assert_eq!(
+            read(&[Code::Nil, Code::Int(1)], Code::Int(1)),
+            raises("table index is nil")
+        );
+        assert_eq!(
+            read(&[Code::Num(f64::NAN), Code::Int(1)], Code::Int(1)),
+            raises("table index is NaN")
+        );
+    }
+
+    #[test]
+    fn a_block_s_body_runs_in_the_scope_its_statement_opened_for_it() {
+        let branch = Statement::new(&[
+            Code::get("x"),
+            Code::jump_if_false(5),
+            Code::BeginScope,
+            Code::EnterBlock(0),
+            Code::EndScope,
+        ])
+        .block(Body::new(BodyKind::Plain, &[], 4).of(&[
+            Statement::new(&[Code::Int(2), Code::set("x")]),
+            Statement::new(&[Code::Int(7), Code::local("y")]),
+        ]));
+        let statements = [
+            Statement::new(&[Code::Int(1), Code::local("x")]),
+            branch,
+            Statement::new(&[Code::get("x"), Code::get("y"), Code::Pack(2), Code::Return]),
+        ];
+
+        assert_eq!(
+            evaluate_statements(&statements),
+            gives(&[number(2.0), SurfaceValue::Nil])
+        );
+    }
+
+    /// The statement `if i == <number> then <leave> end`, as a compiler writes it inside the body of a loop whose every pass has a scope of its own: the code closes the branch's scope and the pass's before it leaves.
+    fn leaving_at(number: i32, to: LeaveTo) -> Statement {
+        Statement::new(&[
+            Code::get("i"),
+            Code::Int(number),
+            Code::Intrinsic(IntrinsicOp::Equal),
+            Code::jump_if_false(7),
+            Code::BeginScope,
+            Code::EnterBlock(0),
+            Code::EndScope,
+        ])
+        .block(Body::new(
+            BodyKind::Plain,
+            &[Code::EndScope, Code::EndScope, Code::Leave(to)],
+            6,
+        ))
+    }
+
+    #[test]
+    fn a_loop_s_body_runs_each_pass_in_a_scope_of_its_own_and_a_leave_goes_on_where_the_block_says()
+    {
+        let body = [
+            Statement::new(&[
+                Code::get("i"),
+                Code::Int(1),
+                Code::Intrinsic(IntrinsicOp::Add),
+                Code::set("i"),
+            ]),
+            Statement::new(&[Code::get("i"), Code::local("pass")]),
+            leaving_at(3, LeaveTo::Continue),
+            leaving_at(6, LeaveTo::Break),
+            Statement::new(&[
+                Code::get("sum"),
+                Code::get("pass"),
+                Code::Intrinsic(IntrinsicOp::Add),
+                Code::set("sum"),
+            ]),
+        ];
+        let repeat = Statement::new(&[
+            Code::BeginScope,
+            Code::Int(10),
+            Code::local("limit"),
+            Code::get("i"),
+            Code::get("limit"),
+            Code::Intrinsic(IntrinsicOp::Less),
+            Code::jump_if_false(11),
+            Code::BeginScope,
+            Code::EnterBlock(0),
+            Code::EndScope,
+            Code::Jump { to: 3 },
+            Code::EndScope,
+        ])
+        .block(
+            Body::new(BodyKind::PassLoop, &[], 10)
+                .breaking_to(11)
+                .of(&body),
+        );
+        let statements = [
+            Statement::new(&[Code::Int(0), Code::local("i")]),
+            Statement::new(&[Code::Int(0), Code::local("sum")]),
+            repeat,
+            Statement::new(&[
+                Code::get("sum"),
+                Code::get("i"),
+                Code::get("pass"),
+                Code::get("limit"),
+                Code::Pack(4),
+                Code::Return,
+            ]),
+        ];
+
+        assert_eq!(
+            evaluate_statements(&statements),
+            gives(&[
+                number(12.0),
+                number(6.0),
+                SurfaceValue::Nil,
+                SurfaceValue::Nil
+            ])
+        );
+    }
+
+    #[test]
+    fn a_conditional_jump_takes_what_luau_counts_as_true_or_what_a_story_does() {
+        let taken = |value: &[Code], truth: Truth| {
+            let mut code = Vec::from(value);
+            let to = u32::try_from(code.len()).unwrap() + 3;
+            code.extend([
+                Code::JumpIfFalse {
+                    to,
+                    truth,
+                    decision: Decision::None,
+                },
+                Code::True,
+                Code::Return,
+                Code::False,
+                Code::Return,
+            ]);
+            evaluate(&code)
+        };
+        let yes = gives(&[SurfaceValue::Bool(true)]);
+        let no = gives(&[SurfaceValue::Bool(false)]);
+        let empty = [Code::MakeTable { pairs: 0 }];
+        let held = [Code::Int(1), Code::Int(1), Code::MakeTable { pairs: 1 }];
+
+        for truth in [Truth::Luau, Truth::Story] {
+            assert_eq!(taken(&[Code::Nil], truth), no);
+            assert_eq!(taken(&[Code::False], truth), no);
+            assert_eq!(taken(&[Code::Void], truth), no);
+            assert_eq!(taken(&[Code::True], truth), yes);
+            assert_eq!(taken(&[Code::Int(1)], truth), yes);
+            assert_eq!(taken(&[Code::str("x")], truth), yes);
+            assert_eq!(taken(&held, truth), yes);
+        }
+        assert_eq!(taken(&[Code::Int(0)], Truth::Luau), yes);
+        assert_eq!(taken(&[Code::str("")], Truth::Luau), yes);
+        assert_eq!(taken(&empty, Truth::Luau), yes);
+        assert_eq!(taken(&[Code::Int(0)], Truth::Story), no);
+        assert_eq!(taken(&[Code::str("")], Truth::Story), no);
+        assert_eq!(taken(&empty, Truth::Story), no);
+        let target = taken(&[Code::sym("main")], Truth::Story).unwrap_err();
+        assert!(
+            target.starts_with("Shouldn't use a divert target (to "),
+            "{target}"
+        );
+    }
+
+    #[test]
+    fn a_short_circuit_keeps_the_value_that_decides_the_result() {
+        let both = |left: Code, keep: Keep, right: Code| {
+            evaluate(&[
+                left,
+                Code::JumpIfKeep {
+                    to: 3,
+                    keep,
+                    decision: Decision::None,
+                },
+                right,
+                Code::Return,
+            ])
+        };
+
+        assert_eq!(
+            both(Code::Nil, Keep::And, Code::Int(1)),
+            gives(&[SurfaceValue::Nil])
+        );
+        assert_eq!(
+            both(Code::Int(1), Keep::And, Code::Int(2)),
+            gives(&[number(2.0)])
+        );
+        assert_eq!(
+            both(Code::False, Keep::Or, Code::Int(3)),
+            gives(&[number(3.0)])
+        );
+        assert_eq!(
+            both(Code::Int(1), Keep::Or, Code::Int(2)),
+            gives(&[number(1.0)])
+        );
+    }
+
+    #[test]
+    fn a_run_lists_the_decisions_of_the_story_and_inside_a_function_only_those_of_story_logic() {
+        let decision = |truth: Truth, to: u32| Code::JumpIfFalse {
+            to,
+            truth,
+            decision: Decision::Site,
+        };
+        let check = Function::named("check").body(&[
+            Code::True,
+            decision(Truth::Luau, 2),
+            Code::False,
+            decision(Truth::Story, 4),
+            Code::Nil,
+            Code::JumpIfKeep {
+                to: 6,
+                keep: Keep::Or,
+                decision: Decision::Site,
+            },
+            Code::Void,
+            Code::Return,
+            Code::LineStart,
+        ]);
+        let mut packed = Packed::of_scene(&[
+            Code::call("check", 0),
+            Code::Pop,
+            Code::True,
+            decision(Truth::Luau, 4),
+            Code::Nil,
+            Code::JumpIfKeep {
+                to: 6,
+                keep: Keep::And,
+                decision: Decision::Site,
+            },
+            Code::Pop,
+            Code::Done,
+        ]);
+        packed.function(check);
+        let mut vm = vm(&packed);
+
+        let ran = vm.run(&RunOptions::default());
+
+        let taken = |site: Address, value: bool| ConditionTaken { site, value };
+        assert_eq!(
+            ran.conditions,
+            [
+                taken(address_in(&vm, 9, 3), false),
+                taken(address_in(&vm, 8, 3), true),
+                taken(address_in(&vm, 8, 5), false),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_run_given_a_number_of_steps_pauses_when_it_has_executed_them_and_the_next_goes_on() {
+        let mut vm = vm(&Packed::of_scene(&[
+            Code::Int(1),
+            Code::Pop,
+            Code::Int(2),
+            Code::Pop,
+            Code::Done,
+        ]));
+
+        let first = vm.run(&steps(2));
+        assert_eq!((first.stop.clone(), first.steps), (Stop::StepLimit, 2));
+        assert_eq!(first.standing.status, Status::Paused);
+        assert_eq!(first.standing.at, Some(address_in(&vm, 5, 2)));
+
+        let second = vm.run(&steps(0));
+        assert_eq!((second.stop.clone(), second.steps), (Stop::StepLimit, 1));
+
+        let last = vm.run(&RunOptions::default());
+        assert_eq!((ended(&last.stop), last.steps), (Some(Ending::Out), 2));
+        assert_eq!(last.standing.status, Status::Stopped);
+    }
+
+    #[test]
+    fn a_run_given_a_call_depth_pauses_after_each_instruction_that_leaves_the_stack_deeper() {
+        let mut packed = Packed::of_scene(&[Code::call("two", 0), Code::Pop, Code::Done]);
+        packed.function(two());
+        let mut vm = vm(&packed);
+
+        let entered = vm.run(&call_depth(1));
+        assert_eq!((entered.stop.clone(), entered.steps), (Stop::DepthLimit, 1));
+        assert_eq!(entered.standing.status, Status::Paused);
+        assert_eq!(entered.standing.call_depth, 2);
+
+        let inside = vm.run(&call_depth(0));
+        assert_eq!((inside.stop.clone(), inside.steps), (Stop::DepthLimit, 1));
+
+        let both = RunOptions {
+            call_depth: Some(1),
+            ..steps(1)
+        };
+        assert_eq!(vm.run(&both).stop, Stop::DepthLimit);
+
+        let allowed = vm.run(&call_depth(2));
+        assert_eq!(ended(&allowed.stop), Some(Ending::Out));
+    }
+
+    #[test]
+    fn a_stack_that_holds_more_values_than_luau_s_does_raises_an_overflow() {
+        let mut vm = vm(&Packed::of_scene(&[Code::Int(1), Code::Jump { to: 0 }]));
+
+        let ran = vm.run(&RunOptions::default());
+
+        assert_eq!(ran.diagnostics[0].message, "stack overflow");
+        assert_eq!(ended(&ran.stop), Some(Ending::Error));
+        assert!(vm.story.stack.is_empty());
+    }
+
+    #[test]
+    fn a_done_stops_the_story_and_inside_a_function_called_from_outside_ends_the_call() {
+        let stops = Function::named("stops").body(&[Code::Done]);
+        let mut packed = Packed::of_scene(&[
+            Code::call("stops", 0),
+            Code::Pop,
+            Code::Int(1),
+            Code::Pop,
+            Code::Done,
+        ]);
+        packed.function(stops);
+        let mut vm = vm(&packed);
+
+        let called = vm.call("stops", &[]).unwrap();
+        assert_eq!(called.values, []);
+        assert_eq!(vm.standing().status, Status::Ready);
+
+        let ran = vm.run(&RunOptions::default());
+        assert_eq!((ended(&ran.stop), ran.steps), (Some(Ending::Out), 3));
+    }
+
+    #[test]
+    fn code_that_no_compiler_writes_ends_the_story_with_an_error_and_never_a_panic() {
+        let message = |packed: &Packed| {
+            let mut vm = vm(packed);
+            let ran = vm.run(&RunOptions::default());
+            assert_eq!(ended(&ran.stop), Some(Ending::Error));
+            ran.diagnostics[0].message.clone()
+        };
+        let mut runs_out = Packed::new();
+        runs_out.scene(&[
+            Statement::new(&[Code::call("open", 0), Code::Pop, Code::Done]),
+            Statement::new(&[Code::Int(1)]).export("open", 0),
+        ]);
+
+        assert_eq!(
+            message(&Packed::of_scene(&[Code::Pop])),
+            "The instruction takes 1 values off the stack, and the stack holds 0."
+        );
+        assert_eq!(
+            message(&Packed::of_scene(&[Code::Int(1), Code::Return])),
+            "The instruction closes a scope, leaves a loop or returns from a function where none is open."
+        );
+        assert_eq!(
+            message(&Packed::of_scene(&[Code::Leave(LeaveTo::Break)])),
+            "The instruction closes a scope, leaves a loop or returns from a function where none is open."
+        );
+        assert_eq!(
+            message(&runs_out),
+            "The code of a function ended where the function has to return."
+        );
+        let mut closes = vm(&Packed::of_scene(&[Code::EndScope, Code::Done]));
+        assert_eq!(
+            ended(&closes.run(&RunOptions::default()).stop),
+            Some(Ending::Out)
+        );
+    }
+
+    /// The statement that adds 1 to the global `count` until it is `passes`, which takes nine instructions a pass.
+    fn counting(passes: i32) -> Statement {
+        Statement::new(&[
+            Code::Int(0),
+            Code::global("count"),
+            Code::get("count"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::set("count"),
+            Code::get("count"),
+            Code::Int(passes),
+            Code::Intrinsic(IntrinsicOp::Less),
+            Code::jump_if_false(11),
+            Code::Jump { to: 2 },
+        ])
+    }
+
+    #[test]
+    fn the_host_hears_of_every_1024th_instruction_of_the_declarations_a_call_and_a_run() {
+        let mut packed = Packed::new();
+        packed.declare(counting(300));
+        packed.function(Function::named("spin").statements(&[counting(100)]));
+        packed.scene(&[counting(100), Statement::new(&[Code::Done])]);
+        let mut vm = vm(&packed);
+        let heard = |vm: &mut Vm<Silent>| {
+            let heard = vm.host_mut().progress.len() as u64;
+            assert_eq!(heard, vm.story.executed / PROGRESS_STEPS);
+            heard
+        };
+
+        let declared = heard(&mut vm);
+        vm.call("spin", &[]).unwrap();
+        let called = heard(&mut vm);
+        vm.run(&RunOptions::default());
+        let ran = heard(&mut vm);
+
+        assert_eq!(PROGRESS_STEPS, 1024);
+        assert_eq!((declared, called, ran), (2, 3, 4));
+        let inside = vm.host_mut().progress.iter().all(Option::is_some);
+        assert!(inside);
     }
 }

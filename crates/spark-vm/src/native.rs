@@ -1,55 +1,152 @@
 //! The interface a library function is written against.
 //!
-//! A library function is a [`NativeFunction`]. It is given a [`NativeContext`], and reaches its arguments and the story through that alone, so nothing a library does can depend on how the VM holds its state. A [`Library`] holds the functions a program may call by name. [`Vm::new`](crate::Vm::new) resolves every name a program calls against the library once, so a call looks nothing up by name while the story runs.
+//! A library function is a [`NativeFunction`]. It is given a [`NativeContext`], and reaches its arguments and the story through that alone, so nothing a library does can depend on how the VM holds its state. A [`Library`] holds the functions a program may call by name, each as a [`Builtin`]. [`Vm::new`](crate::Vm::new) resolves every name a program calls against the library once, so a call looks nothing up by name while the story runs.
+//!
+//! # Slots
+//!
+//! A function's arguments and whatever it keeps while it works are values in slots of the story's own stack, numbered from 0 at its first argument. A slot is a root of the heap, so a value in one lives through anything the function does, a call back into the script and the collection that call may run among them. A [`Value`] that the function holds in a variable of its own is a copy that keeps nothing alive: once the function has called back into the script, an object that only such a copy names may be gone, and every operation then declines the copy as it declines any stale id. So a function pushes what it makes before it calls the script, and reads it back from its slot afterwards.
+//!
+//! # Results and errors
+//!
+//! A function returns how many of the values on top of its slots are its results. It fails with a [`NativeFault`]: a [`ScriptError`], which a script catches with a protected call, or a [`VmAbort`], which nothing catches and which ends the story. A function that calls the script passes on whatever fault the call returns, and [`NativeContext::call_protected`] is the one place a [`ScriptError`] stops.
 
 use alloc::boxed::Box;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::fmt;
 
-use crate::heap::TableId;
+use spark_program::Address;
+
+use crate::heap::{NativeIterator, Table, TableId, Userdata};
+use crate::host::Host;
 use crate::value::Value;
 use crate::vm::Story;
 
 /// A function of a library, which a program calls by the name the library holds it under.
-pub type NativeFunction = fn(&mut NativeContext<'_>);
+///
+/// It returns how many of the values on top of its slots it returns to its caller.
+///
+/// # Errors
+///
+/// The function's own [`NativeFault`], or the one a call it made into the script returned.
+pub type NativeFunction = fn(&mut NativeContext<'_>) -> Result<usize, NativeFault>;
 
 /// The place of a function in the library that a VM was linked against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct BuiltinId(usize);
+pub struct BuiltinId(u16);
 
 impl BuiltinId {
     /// The place, counted from 0.
     pub(crate) const fn index(self) -> usize {
-        self.0
+        self.0 as usize
     }
 
     /// The function at the place `index`, for a test that needs a library function to name.
     #[cfg(test)]
-    pub(crate) const fn at(index: usize) -> Self {
+    pub(crate) const fn at(index: u16) -> Self {
         Self(index)
+    }
+}
+
+/// How many of a call's arguments a library function is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Parameters {
+    /// This many at most: the arguments a call wrote past them are not given to the function. The code of a `Native` in its fixed form brings the values on the stack to this number itself.
+    Fixed(u16),
+    /// As many as the call wrote.
+    Written,
+}
+
+/// Whether a call of a library function is one the story counts among the calls it made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    /// The call is counted.
+    Call,
+    /// The call is not counted, as that of a function the compiler itself writes for a line of text.
+    Nothing,
+}
+
+/// A library function as a library holds it: the function, how many values it takes and whether a call of it counts.
+#[derive(Clone, Copy, Debug)]
+pub struct Builtin {
+    function: NativeFunction,
+    parameters: Parameters,
+    counted: Counted,
+}
+
+impl Builtin {
+    /// `function` as a library function that takes as many values as a call writes, and whose calls the story counts.
+    #[must_use]
+    pub const fn new(function: NativeFunction) -> Self {
+        Self {
+            function,
+            parameters: Parameters::Written,
+            counted: Counted::Call,
+        }
+    }
+
+    /// The same function, given the first `parameters` arguments of a call at most.
+    #[must_use]
+    pub const fn taking(self, parameters: u16) -> Self {
+        Self {
+            parameters: Parameters::Fixed(parameters),
+            ..self
+        }
+    }
+
+    /// The same function, whose calls the story does not count.
+    #[must_use]
+    pub const fn uncounted(self) -> Self {
+        Self {
+            counted: Counted::Nothing,
+            ..self
+        }
+    }
+
+    /// The function.
+    #[must_use]
+    pub const fn function(&self) -> NativeFunction {
+        self.function
+    }
+
+    /// How many values the function takes.
+    #[must_use]
+    pub const fn parameters(&self) -> Parameters {
+        self.parameters
+    }
+
+    /// Whether a call of the function is counted.
+    #[must_use]
+    pub const fn counted(&self) -> Counted {
+        self.counted
     }
 }
 
 /// The functions a program may call by name.
 ///
 /// ```
-/// use spark_vm::native::{Library, NativeContext};
+/// use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
 ///
-/// fn show(context: &mut NativeContext<'_>) {
+/// fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 ///     if let Some(table) = context.table(0) {
 ///         context.show(table);
 ///     }
 ///     context.end_line();
+///     Ok(0)
 /// }
 ///
 /// let mut library = Library::new();
-/// library.define("show", show);
+/// library.define("show", Builtin::new(show).uncounted());
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct Library {
-    functions: Vec<(Box<str>, NativeFunction)>,
+    functions: Vec<(Box<str>, Builtin)>,
 }
 
 impl Library {
+    /// The most functions a library holds, which is how many a [`BuiltinId`] can name.
+    const MOST: usize = u16::MAX as usize;
+
     /// A library that holds no function.
     #[must_use]
     pub const fn new() -> Self {
@@ -58,26 +155,30 @@ impl Library {
         }
     }
 
-    /// Holds `function` under `name`, in place of a function the library held under that name.
-    pub fn define(&mut self, name: &str, function: NativeFunction) {
+    /// Holds `function` under `name`, in place of a function the library held under that name. A library that already holds as many functions as it can name holds no more.
+    pub fn define(&mut self, name: &str, function: Builtin) {
         match self.search(name.as_bytes()) {
             Ok(held) => {
                 if let Some(entry) = self.functions.get_mut(held) {
                     entry.1 = function;
                 }
             }
-            Err(place) => self.functions.insert(place, (name.into(), function)),
+            Err(place) if self.functions.len() < Self::MOST => {
+                self.functions.insert(place, (name.into(), function));
+            }
+            Err(_) => {}
         }
     }
 
     /// The function the library holds under `name`, or `None` when it holds none.
     pub(crate) fn find(&self, name: &[u8]) -> Option<BuiltinId> {
-        self.search(name).ok().map(BuiltinId)
+        let place = self.search(name).ok()?;
+        u16::try_from(place).ok().map(BuiltinId)
     }
 
     /// The function at the place that [`Library::find`] gave.
-    pub(crate) fn function(&self, id: BuiltinId) -> Option<NativeFunction> {
-        self.functions.get(id.0).map(|(_, function)| *function)
+    pub(crate) fn builtin(&self, id: BuiltinId) -> Option<Builtin> {
+        self.functions.get(id.index()).map(|(_, builtin)| *builtin)
     }
 
     fn search(&self, name: &[u8]) -> Result<usize, usize> {
@@ -86,17 +187,276 @@ impl Library {
     }
 }
 
-/// What a library function is given: the arguments of the call it answers, and the story it is called in.
-#[derive(Debug)]
-pub struct NativeContext<'story> {
-    story: &'story mut Story,
-    base: usize,
+/// An error that a script raised, or that the VM or a library function raised for it, which a protected call catches.
+///
+/// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with the script and line it was raised at before it, as Luau writes the errors it raises: the line of the instruction that raised it, or of the instruction that called the library function that did. A message that a library function raised while another library function was calling it has no such line, and reads alone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScriptError {
+    payload: Payload,
+    address: Option<Address>,
+    bare: bool,
 }
 
-impl<'story> NativeContext<'story> {
-    /// The context of a call whose first argument is the value at `base` of the story's stack.
-    pub(crate) const fn new(story: &'story mut Story, base: usize) -> Self {
-        Self { story, base }
+/// What a script error carries.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Payload {
+    /// The value a script raised.
+    Value(Value),
+    /// A message, without the place it was raised at.
+    Message(String),
+}
+
+impl ScriptError {
+    /// The error that says `message`.
+    #[must_use]
+    pub fn message(message: impl Into<String>) -> Self {
+        Self {
+            payload: Payload::Message(message.into()),
+            address: None,
+            bare: false,
+        }
+    }
+
+    /// The error that carries `value`, as `error(value)` raises it.
+    ///
+    /// The value is a copy that keeps nothing alive, so it is raised at once, before anything else runs the script.
+    #[must_use]
+    pub const fn value(value: Value) -> Self {
+        Self {
+            payload: Payload::Value(value),
+            address: None,
+            bare: false,
+        }
+    }
+
+    /// What the error carries.
+    pub(crate) const fn payload(&self) -> &Payload {
+        &self.payload
+    }
+
+    /// The instruction that was executing when the error was raised, once the VM has noted it.
+    pub(crate) const fn address(&self) -> Option<Address> {
+        self.address
+    }
+
+    /// The same error, raised while the instruction at `address` was executing, unless it already says where it was raised.
+    pub(crate) fn raised_at(mut self, address: Option<Address>) -> Self {
+        self.address = self.address.or(address);
+        self
+    }
+
+    /// Whether a script that catches the error's message reads the message alone, with no script and line before it.
+    pub(crate) const fn is_bare(&self) -> bool {
+        self.bare
+    }
+
+    /// The same error where an instruction of the script raised it. Where none did, which is where a library function raised it while another was calling it, its message is one a script reads alone, as Luau gives the message of an error that no function of the script was running for.
+    pub(crate) fn raised_for_library(mut self) -> Self {
+        self.bare |= self.address.is_none();
+        self
+    }
+}
+
+/// An error that ends the story and that no protected call catches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VmAbort {
+    /// The script that library functions called back ran more instructions than one instruction of the story may run there.
+    CallbackSteps {
+        /// The most it may run, which the run was given.
+        limit: u64,
+    },
+    /// Library functions called back into the script from inside one another more deeply than the VM lets them.
+    CallbackDepth {
+        /// How deep they may go.
+        limit: u32,
+    },
+    /// An instruction takes more values off the stack than the stack holds.
+    StackUnderflow {
+        /// How many values the instruction takes.
+        needed: usize,
+        /// How many values the stack holds.
+        held: usize,
+    },
+    /// An instruction is one that linking refuses, or names a string, a symbol or a function that linking did not resolve.
+    Unlinked,
+    /// The code the story stands in ran out where it has to return or to go on.
+    RanOut,
+    /// An instruction that belongs to a scope, a block or a function ran where none is open.
+    Misplaced,
+}
+
+impl fmt::Display for VmAbort {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CallbackSteps { limit } => write!(
+                f,
+                "A library function ran more than {limit} instructions of the script it called back."
+            ),
+            Self::CallbackDepth { limit } => write!(
+                f,
+                "Library functions called back into the script more than {limit} deep."
+            ),
+            Self::StackUnderflow { needed, held } => write!(
+                f,
+                "The instruction takes {needed} values off the stack, and the stack holds {held}."
+            ),
+            Self::Unlinked => f.write_str(
+                "The instruction is one that the VM did not link, or names a string, a symbol or a library function that it did not.",
+            ),
+            Self::RanOut => f.write_str(
+                "The code of a function ended where the function has to return.",
+            ),
+            Self::Misplaced => f.write_str(
+                "The instruction closes a scope, leaves a loop or returns from a function where none is open.",
+            ),
+        }
+    }
+}
+
+impl core::error::Error for VmAbort {}
+
+/// Why a library function, or the script it called, did not finish.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NativeFault {
+    /// An error a protected call catches.
+    ScriptError(ScriptError),
+    /// An error that ends the story.
+    VmAbort(VmAbort),
+}
+
+impl From<ScriptError> for NativeFault {
+    fn from(error: ScriptError) -> Self {
+        Self::ScriptError(error)
+    }
+}
+
+impl From<VmAbort> for NativeFault {
+    fn from(abort: VmAbort) -> Self {
+        Self::VmAbort(abort)
+    }
+}
+
+/// What a protected call did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Protected {
+    /// The function returned, and this many values on top of the slots are what it returned.
+    Returned(usize),
+    /// The function raised an error, and the value on top of the slots is what it raised.
+    Raised,
+}
+
+/// What a library function is given: the arguments of the call it answers, and the story it is called in.
+///
+/// A function that calls back into the script keeps what it needs afterwards in its slots. This one calls the function it is given once for each of the numbers 1 to 3, and returns a table of what the calls returned:
+///
+/// ```
+/// use std::sync::Arc;
+///
+/// use spark_corpus::{Code, CorpusHost, Function, Packed};
+/// use spark_program::{IntrinsicOp, Program};
+/// use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
+/// use spark_vm::value::{SurfaceValue, Value};
+/// use spark_vm::Vm;
+///
+/// fn collect(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+///     let gathered = context.new_table(3, 0)?;
+///     let results = context.push(Value::Table(gathered));
+///     for number in 1..=3 {
+///         context.push(context.value(0));
+///         context.push(Value::Number(f64::from(number)));
+///         context.call(1)?;
+///         let returned = context.pop();
+///         let Value::Table(gathered) = context.value(results) else {
+///             return Err(context.error("the table of results is gone"));
+///         };
+///         context.raw_set(gathered, Value::Number(f64::from(number)), returned)?;
+///     }
+///     Ok(1)
+/// }
+///
+/// let mut story = Packed::new();
+/// let garbage = |_| [Code::MakeTable { pairs: 0 }, Code::Pop];
+/// let mut doubled: Vec<Code> = (0..4096).flat_map(garbage).collect();
+/// doubled.extend([Code::get("n"), Code::Int(2), Code::Intrinsic(IntrinsicOp::Multiply), Code::Return]);
+/// story.function(Function::named("double").parameters(&["n"]).body(&doubled));
+/// story.function(Function::named("main").body(&[
+///     Code::get("double"),
+///     Code::call_std("collect", 1),
+///     Code::Return,
+/// ]));
+/// let mut library = Library::new();
+/// library.define("collect", Builtin::new(collect));
+///
+/// let program = Arc::new(Program::from_bytes(&story.pack())?);
+/// let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost)?;
+/// let called = vm.call("main", &[])?;
+///
+/// let doubles = [2.0, 4.0, 6.0].map(SurfaceValue::Number).to_vec();
+/// assert_eq!(called.values, [SurfaceValue::List(doubles)]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// Each call of `double` makes enough tables for the heap to collect while it runs, and the table of results lives through that because a slot holds it.
+pub struct NativeContext<'vm> {
+    story: &'vm mut Story,
+    host: &'vm mut dyn Host,
+    base: usize,
+    arguments: usize,
+    callee: Value,
+}
+
+impl fmt::Debug for NativeContext<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NativeContext")
+            .field("base", &self.base)
+            .field("arguments", &self.arguments)
+            .field("callee", &self.callee)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'vm> NativeContext<'vm> {
+    /// The context of a call of `callee` whose `arguments` arguments are the values from `base` of the story's stack on.
+    pub(crate) fn new(
+        story: &'vm mut Story,
+        host: &'vm mut dyn Host,
+        base: usize,
+        arguments: usize,
+        callee: Value,
+    ) -> Self {
+        Self {
+            story,
+            host,
+            base,
+            arguments,
+            callee,
+        }
+    }
+
+    /// How many arguments the call passed.
+    #[must_use]
+    pub const fn arguments(&self) -> usize {
+        self.arguments
+    }
+
+    /// How many slots hold a value: the arguments, and what the function has pushed and not popped.
+    #[must_use]
+    pub fn slots(&self) -> usize {
+        self.story.stack.len().saturating_sub(self.base)
+    }
+
+    /// The value in `slot`, which is nil for a slot that holds none.
+    #[must_use]
+    pub fn value(&self, slot: usize) -> Value {
+        let held = self.base.checked_add(slot);
+        let held = held.and_then(|at| self.story.stack.get(at));
+        held.map_or(Value::Nil, |value| value.or_nil())
+    }
+
+    /// The argument `index`, counted from 0, or `None` when the call passed fewer.
+    #[must_use]
+    pub fn argument(&self, index: usize) -> Option<Value> {
+        (index < self.arguments).then(|| self.value(index))
     }
 
     /// The table the call passed as its argument `index`, counted from 0.
@@ -104,12 +464,214 @@ impl<'story> NativeContext<'story> {
     /// `None` when the call passed fewer arguments, or passed a value there that is no table.
     #[must_use]
     pub fn table(&self, index: usize) -> Option<TableId> {
-        let argument = self.story.stack.get(self.base.checked_add(index)?)?;
-        if let Value::Table(table) = argument {
-            Some(*table)
+        if let Some(Value::Table(table)) = self.argument(index) {
+            Some(table)
         } else {
             None
         }
+    }
+
+    /// The value the script called to reach this function: the function itself, or the iterator whose step it is.
+    #[must_use]
+    pub const fn callee(&self) -> Value {
+        self.callee
+    }
+
+    /// Puts `value` in the next slot, and gives the slot's number.
+    pub fn push(&mut self, value: Value) -> usize {
+        let slot = self.slots();
+        self.story.stack.push(value);
+        slot
+    }
+
+    /// Takes the value out of the last slot, which is nil when the function has no slot left of its own.
+    pub fn pop(&mut self) -> Value {
+        if self.slots() == 0 {
+            return Value::Nil;
+        }
+        self.story.stack.pop().map_or(Value::Nil, Value::or_nil)
+    }
+
+    /// Puts `value` in `slot`, in place of what it held. A slot past the last is left alone.
+    pub fn set(&mut self, slot: usize, value: Value) {
+        let held = self.base.checked_add(slot);
+        if let Some(held) = held.and_then(|at| self.story.stack.get_mut(at)) {
+            *held = value;
+        }
+    }
+
+    /// Puts `value` in `slot` and moves what stood there, and everything after it, one slot up. A slot past the last takes the value as the next slot.
+    pub fn insert(&mut self, slot: usize, value: Value) {
+        let at = self.base.saturating_add(slot).min(self.story.stack.len());
+        self.story.stack.insert(at, value);
+    }
+
+    /// Drops every slot from `slots` on.
+    pub fn truncate(&mut self, slots: usize) {
+        self.story.stack.truncate(self.base.saturating_add(slots));
+    }
+
+    /// The string of the bytes `bytes`, as a value.
+    pub fn string(&mut self, bytes: &[u8]) -> Value {
+        Value::String(self.story.heap.intern(bytes))
+    }
+
+    /// The bytes of `value`, or `None` when it is no string.
+    #[must_use]
+    pub fn bytes(&self, value: Value) -> Option<&[u8]> {
+        if let Value::String(string) = value {
+            self.story.heap.string(string)
+        } else {
+            None
+        }
+    }
+
+    /// The number `value` is, or reads as when it is a string, as an operator takes it. `None` for any other value.
+    #[must_use]
+    pub fn number(&self, value: Value) -> Option<f64> {
+        self.story.number_of(value)
+    }
+
+    /// What Luau's `type` calls `value`.
+    #[must_use]
+    pub fn type_name(&self, value: Value) -> &'static str {
+        self.story.type_name(value)
+    }
+
+    /// Makes a table with an array part of `array` slots and a hash part with room for `hash` keys.
+    ///
+    /// The table is the function's to keep alive: it pushes it, or stores it in something a slot holds, before it next calls the script.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when a part would be larger than a table can have.
+    pub fn new_table(&mut self, array: usize, hash: usize) -> Result<TableId, NativeFault> {
+        let table = Table::with_capacity(array, hash);
+        let table = table.map_err(|error| self.error(error))?;
+        Ok(self.story.heap.new_table(table))
+    }
+
+    /// The value `table` holds under `key`, read from the table itself: its metatable is not asked.
+    #[must_use]
+    pub fn raw_get(&self, table: TableId, key: Value) -> Value {
+        self.story.own_entry(table, key)
+    }
+
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the table is frozen, when the key is nil or NaN, and when the table cannot grow to hold the key.
+    pub fn raw_set(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
+        self.story.raw_set(table, key, value)
+    }
+
+    /// Whether `table` is frozen, so that nothing writes to it.
+    #[must_use]
+    pub fn is_frozen(&self, table: TableId) -> bool {
+        let held = self.story.heap.table(table);
+        held.is_some_and(Table::is_frozen)
+    }
+
+    /// Freezes `table`: from then on a write to it, and a change of its metatable, raises Luau's error. A table that is frozen already stays so.
+    pub fn freeze(&mut self, table: TableId) {
+        if !self.is_frozen(table)
+            && let Ok(mut held) = self.story.heap.table_mut(table)
+        {
+            held.freeze();
+        }
+    }
+
+    /// Makes a userdata with the metatable `metatable`, or with none. It is the function's to keep alive, as a table it makes is.
+    pub fn new_userdata(&mut self, metatable: Option<TableId>) -> Value {
+        Value::Userdata(self.story.heap.new_userdata(Userdata::new(metatable)))
+    }
+
+    /// The library function named `name`, as a value a script can call, or `None` when the library holds none of that name.
+    #[must_use]
+    pub fn function(&self, name: &str) -> Option<Value> {
+        self.story
+            .library_function(name.as_bytes())
+            .map(Value::Builtin)
+    }
+
+    /// Makes an iterator: a value that, when a script calls it, calls the library function `step` with the call's arguments, and gives that function the values of `state` through [`NativeContext::state`]. `None` when `step` is no library function.
+    ///
+    /// An iterator never changes once it is made, so one that counts keeps its count in a table among its state.
+    pub fn new_iterator(&mut self, step: Value, state: &[Value]) -> Option<Value> {
+        let Value::Builtin(step) = step else {
+            return None;
+        };
+        let iterator = NativeIterator::new(step, state.to_vec());
+        Some(Value::Iterator(self.story.heap.new_iterator(iterator)))
+    }
+
+    /// The value `index` of the state of the iterator whose step this call is, counted from 0. Nil when the function was not reached through an iterator, or the iterator holds fewer values.
+    #[must_use]
+    pub fn state(&self, index: usize) -> Value {
+        let Value::Iterator(iterator) = self.callee else {
+            return Value::Nil;
+        };
+        let held = self.story.heap.iterator(iterator);
+        let held = held.and_then(|held| held.state().get(index));
+        held.copied().unwrap_or(Value::Nil)
+    }
+
+    /// The metatable of `value`, or `None` when it has none.
+    #[must_use]
+    pub fn metatable(&self, value: Value) -> Option<TableId> {
+        self.story.metatable(value)
+    }
+
+    /// Gives `table` the metatable `metatable`, or none.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the table is frozen.
+    pub fn set_metatable(
+        &mut self,
+        table: TableId,
+        metatable: Option<TableId>,
+    ) -> Result<(), NativeFault> {
+        self.story.set_metatable(table, metatable)
+    }
+
+    /// Calls the function in the slot below the last `arguments` slots with those as its arguments, takes the function and the arguments off, and leaves what the call returned in their place. The answer is how many values that is.
+    ///
+    /// The values are spread as a call's are: several values held at once in the last argument are each an argument.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] the call raised, which the function passes on, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
+    pub fn call(&mut self, arguments: usize) -> Result<usize, NativeFault> {
+        let floor = self.call_floor(arguments)?;
+        self.story.call_back_for_library(self.host, arguments)?;
+        Ok(self.story.spread_result(floor))
+    }
+
+    /// Calls a function as [`NativeContext::call`] does, and catches a [`ScriptError`] it raises: the function and its arguments are then replaced by the one value that was raised.
+    ///
+    /// # Errors
+    ///
+    /// The [`VmAbort`] the call raised, which nothing catches, and a [`VmAbort`] when the function and its arguments are not all there.
+    pub fn call_protected(&mut self, arguments: usize) -> Result<Protected, VmAbort> {
+        let floor = self.call_floor(arguments)?;
+        self.story.call_back_protected(self.host, arguments, floor)
+    }
+
+    /// Where the stack stands below a function and its `arguments` arguments, which are the function's own slots.
+    fn call_floor(&self, arguments: usize) -> Result<usize, VmAbort> {
+        let needed = arguments.saturating_add(1);
+        let held = self.slots();
+        let floor = self.story.stack.len().checked_sub(needed);
+        floor
+            .filter(|_| needed <= held)
+            .ok_or(VmAbort::StackUnderflow { needed, held })
+    }
+
+    /// The error that says `message`, for the function to return.
+    pub fn error(&self, message: impl fmt::Display) -> NativeFault {
+        NativeFault::ScriptError(ScriptError::message(message.to_string()))
     }
 
     /// Writes `table` to the line the story is writing, as a display table: the table is shown with the line's beat, and its `text` is the line's text.
@@ -125,28 +687,43 @@ impl<'story> NativeContext<'story> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::String;
+    use alloc::vec::Vec;
     use core::ptr::fn_addr_eq;
 
-    use super::{Library, NativeContext, NativeFunction};
+    use spark_corpus::{Code, Function};
+    use spark_program::Instruction;
 
-    fn ends_line(context: &mut NativeContext<'_>) {
+    use super::{
+        Builtin, Counted, Library, NativeContext, NativeFault, NativeFunction, Parameters,
+        Protected,
+    };
+    use crate::error::CallError;
+    use crate::fixture;
+    use crate::value::{SurfaceValue, Value};
+
+    type Returned = Result<Vec<SurfaceValue>, String>;
+
+    fn ends_line(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         context.end_line();
+        Ok(0)
     }
 
-    fn reads_table(context: &mut NativeContext<'_>) {
+    fn reads_table(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let _ = context.table(0);
+        Ok(0)
     }
 
     fn holds(library: &Library, name: &[u8], function: NativeFunction) -> bool {
-        let held = library.find(name).and_then(|id| library.function(id));
-        held.is_some_and(|held| fn_addr_eq(held, function))
+        let held = library.find(name).and_then(|id| library.builtin(id));
+        held.is_some_and(|held| fn_addr_eq(held.function(), function))
     }
 
     #[test]
     fn a_function_is_found_by_the_name_it_is_held_under() {
         let mut library = Library::new();
-        library.define("print", ends_line);
-        library.define("display", reads_table);
+        library.define("print", Builtin::new(ends_line));
+        library.define("display", Builtin::new(reads_table));
 
         assert!(holds(&library, b"display", reads_table));
         assert!(holds(&library, b"print", ends_line));
@@ -156,9 +733,219 @@ mod tests {
     #[test]
     fn a_name_defined_again_holds_the_later_function() {
         let mut library = Library::new();
-        library.define("display", ends_line);
-        library.define("display", reads_table);
+        library.define("display", Builtin::new(ends_line));
+        library.define("display", Builtin::new(reads_table));
 
         assert!(holds(&library, b"display", reads_table));
+    }
+
+    #[test]
+    fn a_function_takes_what_a_call_writes_and_counts_unless_it_says_otherwise() {
+        let plain = Builtin::new(ends_line);
+        let shaped = Builtin::new(ends_line).taking(2).uncounted();
+
+        assert_eq!(
+            (plain.parameters(), plain.counted()),
+            (Parameters::Written, Counted::Call)
+        );
+        assert_eq!(
+            (shaped.parameters(), shaped.counted()),
+            (Parameters::Fixed(2), Counted::Nothing)
+        );
+    }
+
+    fn calling(name: &str, function: NativeFunction, code: &[Code]) -> Returned {
+        let mut library = fixture::library();
+        library.define(name, Builtin::new(function));
+        let fails = Function::named("fails").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]);
+        let story = fixture::story(&[fails, fixture::main(code)]);
+        fixture::called(&mut fixture::vm_with(&story, library), "main")
+    }
+
+    fn number(number: f64) -> SurfaceValue {
+        SurfaceValue::Number(number)
+    }
+
+    fn arranges(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let first = context.push(Value::Number(1.0));
+        context.push(Value::Number(2.0));
+        context.set(first, Value::Number(10.0));
+        context.set(99, Value::Number(-1.0));
+        context.insert(first, Value::Number(5.0));
+        let popped = context.pop();
+        context.insert(99, popped);
+        let held = context.slots();
+        context.push(Value::Number(held as f64));
+        Ok(4)
+    }
+
+    #[test]
+    fn a_function_keeps_values_in_slots_after_its_arguments_and_returns_the_last_of_them() {
+        let code = [
+            Code::str("a"),
+            Code::str("b"),
+            Code::call_std("arranges", 2),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            calling("arranges", arranges, &code),
+            Ok(Vec::from([5.0, 10.0, 2.0, 5.0].map(number)))
+        );
+    }
+
+    fn reads(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let given = context.arguments();
+        let absent = context.argument(given).is_none() && context.value(given).is_nil();
+        let table = context.table(0).is_some() && context.table(1).is_none();
+        let bytes = context.bytes(context.value(1)) == Some(b"0x10");
+        let read = context.number(context.value(1)) == Some(16.0);
+        let named = context.type_name(context.value(0)) == "table";
+        let own = context.function("reads") == Some(context.callee());
+        let unknown = context.function("nowhere").is_none();
+        let all = absent && table && bytes && read && named && own && unknown;
+        context.truncate(0);
+        let emptied = context.slots() == 0 && context.pop().is_nil();
+        context.push(Value::Number(given as f64));
+        context.push(Value::Bool(all && emptied));
+        Ok(9)
+    }
+
+    #[test]
+    fn a_function_reads_its_arguments_by_their_place_and_what_they_are() {
+        let code = [
+            Code::MakeTable { pairs: 0 },
+            Code::str("0x10"),
+            Code::call_std("reads", 2),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            calling("reads", reads, &code),
+            Ok(Vec::from([number(2.0), SurfaceValue::Bool(true)]))
+        );
+    }
+
+    fn fills(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(2, 1)?;
+        context.push(Value::Table(table));
+        let key = context.string(b"name");
+        context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
+        context.raw_set(table, key, Value::Number(7.0))?;
+        let read = context.raw_get(table, key);
+        context.push(read);
+        let refused = context.raw_set(table, Value::Nil, Value::Bool(true));
+        let refused = refused.is_err() && context.new_table(usize::MAX, 0).is_err();
+        context.freeze(table);
+        let frozen = context.is_frozen(table) && context.raw_set(table, key, Value::Nil).is_err();
+        context.push(Value::Bool(refused && frozen));
+        Ok(3)
+    }
+
+    #[test]
+    fn a_function_makes_a_table_and_reads_and_writes_it_past_its_metatable() {
+        let code = [Code::call_std("fills", 0), Code::Return];
+        let table = SurfaceValue::Map(Vec::from([
+            (b"1"[..].into(), SurfaceValue::Bool(true)),
+            (b"name"[..].into(), number(7.0)),
+        ]));
+
+        let returned = calling("fills", fills, &code).unwrap();
+
+        assert_eq!(
+            returned.get(1..),
+            Some(&[number(7.0), SurfaceValue::Bool(true)][..])
+        );
+        assert_eq!(returned.first(), Some(&table), "{returned:?}");
+    }
+
+    fn guards(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let kept = context.push(Value::Number(1.0));
+        context.push(context.value(0));
+        context.push(Value::Number(2.0));
+        let caught = context.call_protected(1)?;
+        let raised = context.pop();
+        let intact = context.slots() == kept.saturating_add(1);
+        context.push(Value::Bool(caught == Protected::Raised && intact));
+        context.push(raised);
+        Ok(2)
+    }
+
+    #[test]
+    fn a_protected_call_leaves_what_was_raised_in_place_of_the_function_and_its_arguments() {
+        let code = [
+            Code::get("fails"),
+            Code::call_std("guards", 1),
+            Code::Return,
+        ];
+
+        let returned = calling("guards", guards, &code).unwrap();
+
+        let [SurfaceValue::Bool(true), SurfaceValue::String(message)] = &returned[..] else {
+            panic!("{returned:?}");
+        };
+        assert!(message.ends_with(b": no"), "{returned:?}");
+    }
+
+    fn overreaches(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.call(context.slots())
+    }
+
+    #[test]
+    fn a_call_of_more_slots_than_the_function_has_ends_the_story() {
+        let code = [
+            Code::Int(0),
+            Code::get("fails"),
+            Code::call_std("overreaches", 1),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            calling("overreaches", overreaches, &code),
+            Err("The instruction takes 2 values off the stack, and the stack holds 1.".into())
+        );
+    }
+
+    fn passes_on(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.push(context.value(0));
+        context.call(0)
+    }
+
+    #[test]
+    fn an_error_a_callback_raised_is_the_function_s_to_pass_on_and_names_where_it_was_raised() {
+        let code = [
+            Code::get("fails"),
+            Code::call_std("passes_on", 1),
+            Code::Return,
+        ];
+        let mut library = fixture::library();
+        library.define("passes_on", Builtin::new(passes_on));
+        let fails = Function::named("fails").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]);
+        let story = fixture::story(&[fails, fixture::main(&code)]);
+        let mut vm = fixture::vm_with(&story, library);
+
+        let Err(CallError::Raised { diagnostics, .. }) = vm.call("main", &[]) else {
+            panic!("the call returned");
+        };
+
+        let program = vm.program();
+        let raising = program.chunks().find(|chunk| {
+            let code = chunk.code();
+            code.len() == 3 && matches!(code.first(), Some(Instruction::Str { .. }))
+        });
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].message, "no");
+        assert_eq!(
+            diagnostics[0].address,
+            raising.map(|chunk| chunk.address(1))
+        );
     }
 }

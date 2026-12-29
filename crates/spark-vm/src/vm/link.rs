@@ -1,0 +1,577 @@
+//! Linking: what a program's instructions name, resolved once when a VM is made of the program.
+//!
+//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, and the slot of the global of that name. It holds where each function is entered and how it takes its arguments, and which globals a story begins with slots for. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
+
+use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use spark_program::{
+    Address, DoneForm, Instruction, Place, PointerScope, Program, StrForm, StringIndex, SymbolId,
+    SymbolKind, TableForm,
+};
+
+use super::flow::Position;
+use crate::error::LinkError;
+use crate::native::{BuiltinId, Counted, Library, Parameters};
+
+/// The name under which a script reads the table of its globals.
+pub(super) const GLOBALS_TABLE: &[u8] = b"_G";
+
+/// The last bit of the set of shadowed namespaces, which every namespace past it shares.
+const LAST_NAMESPACE: u8 = 63;
+
+/// The place of a global among a story's globals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct GlobalSlot(u32);
+
+impl GlobalSlot {
+    /// The slot at `index` of a story's globals, or `None` past the last a story can hold.
+    pub(crate) fn at(index: usize) -> Option<Self> {
+        u32::try_from(index).ok().map(Self)
+    }
+
+    /// The place, counted from 0.
+    pub(crate) const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The library that a global of a name replaces the functions of, once a script gives the global a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Namespace {
+    /// The namespace's bit in the set of shadowed namespaces.
+    pub(crate) bit: u8,
+    /// The global of the namespace's name.
+    pub(crate) global: GlobalSlot,
+}
+
+/// A library function as an instruction calls it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Linkage {
+    /// The function's place in the library.
+    pub(crate) id: BuiltinId,
+    /// How many of a call's arguments the function is given.
+    pub(crate) parameters: Parameters,
+    /// Whether a call of the function counts among the calls a story made.
+    pub(crate) counted: Counted,
+    /// The namespace the function's name begins with, as `math` in `math.floor`, or `None` for a name with no namespace.
+    pub(crate) namespace: Option<Namespace>,
+}
+
+/// What an instruction means by one string of a program.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Name {
+    /// The library function of that name, when an instruction calls it or reads a variable of the name.
+    pub(crate) function: Option<Linkage>,
+    /// The scene or function of that name, which a read of a variable of the name falls back to.
+    pub(crate) flow: Option<SymbolId>,
+    /// The slot of the global of that name, when an instruction reads or writes a variable of the name.
+    pub(crate) global: Option<GlobalSlot>,
+    /// Whether an instruction pushes the string as story text.
+    pub(crate) story_text: bool,
+    /// Whether the string is the name of the table of globals.
+    pub(crate) globals_table: bool,
+}
+
+/// Where a function is entered, and how many values its entry takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    /// The first instruction of the function's entry.
+    pub(crate) position: Position,
+    /// How many values the entry binds: the function's parameters, and the variables it captured.
+    pub(crate) bindings: usize,
+    /// Whether the function's last parameter is `...`, which takes every argument past the others.
+    pub(crate) variadic: bool,
+}
+
+/// A global a story begins with a slot for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GlobalName {
+    /// The global's name.
+    pub(crate) name: Box<[u8]>,
+    /// The bit of the namespace the global shadows once it has a value, where it is the name of one.
+    pub(crate) namespace: Option<u8>,
+}
+
+/// What linking resolved of one program against one library.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Linked {
+    names: Box<[Name]>,
+    targets: Box<[Option<Target>]>,
+    globals: Box<[GlobalName]>,
+    flows: BTreeMap<Box<[u8]>, SymbolId>,
+}
+
+impl Linked {
+    /// What an instruction means by the string `string`.
+    pub(crate) fn name(&self, string: StringIndex) -> Name {
+        self.names.get(string.get()).copied().unwrap_or_default()
+    }
+
+    /// What every string of the program means, in the order of the program's string table.
+    pub(crate) fn names(&self) -> &[Name] {
+        &self.names
+    }
+
+    /// Where the function `symbol` is entered, or `None` when the program defines no function of that symbol.
+    pub(crate) fn target(&self, symbol: SymbolId) -> Option<Target> {
+        let symbol = usize::try_from(symbol.get()).ok()?;
+        self.targets.get(symbol).copied().flatten()
+    }
+
+    /// The scene or function named `name`, or `None` when the program has none of that name.
+    pub(crate) fn function(&self, name: &[u8]) -> Option<SymbolId> {
+        self.flows.get(name).copied()
+    }
+
+    /// The globals a story begins with slots for, in the order of their slots.
+    pub(crate) fn globals(&self) -> &[GlobalName] {
+        &self.globals
+    }
+}
+
+/// Resolves what the instructions of `program` name against `library`.
+///
+/// # Errors
+///
+/// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, and [`LinkError::Instruction`] when it holds an instruction this VM does not run yet.
+pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkError> {
+    let mut linker = Linker {
+        program,
+        library,
+        names: vec![Name::default(); program.strings().len()],
+        globals: Vec::new(),
+        slots: BTreeMap::new(),
+        namespaces: BTreeMap::new(),
+        flows: flows_by_name(program),
+    };
+    let code = program.chunks().flat_map(|chunk| {
+        let addresses = (0..).map(|index| chunk.address(index));
+        addresses.zip(chunk.code())
+    });
+    for (address, instruction) in code {
+        linker.instruction(address, *instruction)?;
+    }
+    for (index, string) in program.strings().iter().enumerate() {
+        if string == GLOBALS_TABLE
+            && let Some(name) = linker.names.get_mut(index)
+        {
+            name.globals_table = true;
+        }
+    }
+    let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
+    let targets = (0..symbols).map(|number| target_of(program, number));
+    let flows = linker.flows.iter();
+    Ok(Linked {
+        names: linker.names.into_boxed_slice(),
+        targets: targets.collect(),
+        globals: linker.globals.into_boxed_slice(),
+        flows: flows
+            .map(|(name, symbol)| (Box::from(*name), *symbol))
+            .collect(),
+    })
+}
+
+/// The scenes and functions of `program` by their names.
+fn flows_by_name(program: &Program) -> BTreeMap<&[u8], SymbolId> {
+    let flows = program.flows().iter();
+    let flows = flows.filter_map(|sequence| match program.sequence(*sequence)?.place() {
+        Place::Flow {
+            symbol,
+            kind: SymbolKind::Scene | SymbolKind::Function,
+            ..
+        } => Some((program.symbol_name(symbol)?, symbol)),
+        Place::Flow {
+            kind:
+                SymbolKind::Branch | SymbolKind::Label | SymbolKind::Alternator | SymbolKind::Choice,
+            ..
+        }
+        | Place::Declarations { .. }
+        | Place::Block { .. } => None,
+    });
+    flows.collect()
+}
+
+/// Where the function that the symbol numbered `number` names is entered, or `None` when the symbol is no function the program defines.
+fn target_of(program: &Program, number: u32) -> Option<Target> {
+    let symbol = program.symbol(number)?;
+    let definition = program.definition(symbol)?;
+    if definition.kind != Some(SymbolKind::Function) {
+        return None;
+    }
+    let entry = definition.entry?;
+    let (sequence, place) = program.holder(entry.chunk())?;
+    let chunk = sequence.chunks().get(place)?;
+    let instruction = entry.offset() / 2;
+    let code = chunk.code().get(instruction as usize..)?;
+    let bound = |instruction: &&Instruction| matches!(instruction, Instruction::SetVar { .. });
+    let variadic = matches!(
+        code.first(),
+        Some(Instruction::SetVar { assignment, .. }) if assignment.keeps_every_value()
+    );
+    Some(Target {
+        position: Position::new(sequence.id(), place, instruction),
+        bindings: code.iter().take_while(bound).count(),
+        variadic,
+    })
+}
+
+/// The tables a linking fills as it reads a program's instructions.
+struct Linker<'program> {
+    program: &'program Program,
+    library: &'program Library,
+    names: Vec<Name>,
+    globals: Vec<GlobalName>,
+    slots: BTreeMap<&'program [u8], GlobalSlot>,
+    namespaces: BTreeMap<&'program [u8], u8>,
+    flows: BTreeMap<&'program [u8], SymbolId>,
+}
+
+impl<'program> Linker<'program> {
+    /// Resolves what `instruction`, which stands at `address`, names.
+    fn instruction(&mut self, address: Address, instruction: Instruction) -> Result<(), LinkError> {
+        match instruction {
+            Instruction::Str {
+                string,
+                form: StrForm::StoryText,
+            } => {
+                if let Some(name) = self.names.get_mut(string.get()) {
+                    name.story_text = true;
+                }
+            }
+            Instruction::GetVar(name) => {
+                self.variable(name);
+                self.fallbacks(name);
+            }
+            Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
+                self.variable(name);
+            }
+            Instruction::VarPtr {
+                name,
+                scope: PointerScope::Nearest | PointerScope::Global,
+            }
+            | Instruction::CallVar { name, .. } => self.variable(name),
+            Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
+                self.function(name)?;
+            }
+            Instruction::LineStart(_)
+            | Instruction::Str {
+                form: StrForm::String,
+                ..
+            }
+            | Instruction::Int(_)
+            | Instruction::Num(_)
+            | Instruction::Const(_)
+            | Instruction::Sym(_)
+            | Instruction::MakeTable {
+                form: TableForm::Plain,
+                ..
+            }
+            | Instruction::MakeClosure { .. }
+            | Instruction::Dup
+            | Instruction::Pop
+            | Instruction::Pack(_)
+            | Instruction::Unpack(_)
+            | Instruction::DeclareValue(_)
+            | Instruction::GuardValue { .. }
+            | Instruction::Index
+            | Instruction::StoreIndex
+            | Instruction::BeginScope
+            | Instruction::EndScope
+            | Instruction::Intrinsic(_)
+            | Instruction::Jump { .. }
+            | Instruction::JumpIfFalse { .. }
+            | Instruction::JumpIfKeep { .. }
+            | Instruction::Call { .. }
+            | Instruction::CallValue { .. }
+            | Instruction::CallMethod { .. }
+            | Instruction::Return
+            | Instruction::EnterBlock(_)
+            | Instruction::Leave(_)
+            | Instruction::Done(DoneForm::Always) => {}
+            Instruction::Text(_)
+            | Instruction::Newline
+            | Instruction::Out
+            | Instruction::BeginTag
+            | Instruction::EndTag
+            | Instruction::Tag(_)
+            | Instruction::BeginString
+            | Instruction::EndString(_)
+            | Instruction::Run(_)
+            | Instruction::VarPtr {
+                scope: PointerScope::RootSlot,
+                ..
+            }
+            | Instruction::MakeTable {
+                form: TableForm::Written,
+                ..
+            }
+            | Instruction::SetVar { .. }
+            | Instruction::GetCount(_)
+            | Instruction::CountOf(_)
+            | Instruction::VisitIndex(_)
+            | Instruction::ShuffleIndex(_)
+            | Instruction::Visit(_)
+            | Instruction::JumpSym { .. }
+            | Instruction::JumpVar(_)
+            | Instruction::Tunnel { .. }
+            | Instruction::TunnelVar(_)
+            | Instruction::TunnelReturn
+            | Instruction::Thread { .. }
+            | Instruction::Choice { .. }
+            | Instruction::Done(DoneForm::WhenChoicesWait)
+            | Instruction::End => return Err(LinkError::Instruction { address }),
+        }
+        Ok(())
+    }
+
+    /// The bytes of the string `string` of the program.
+    fn bytes(&self, string: StringIndex) -> &'program [u8] {
+        self.program.strings().get(string).unwrap_or_default()
+    }
+
+    /// The slot of the global named `name`, which is given one when it has none.
+    fn slot(&mut self, name: &'program [u8]) -> Option<GlobalSlot> {
+        if let Some(slot) = self.slots.get(name) {
+            return Some(*slot);
+        }
+        let slot = GlobalSlot::at(self.globals.len())?;
+        self.globals.push(GlobalName {
+            name: name.into(),
+            namespace: None,
+        });
+        self.slots.insert(name, slot);
+        Some(slot)
+    }
+
+    /// Gives the variable that the string `name` names its global's slot.
+    fn variable(&mut self, name: StringIndex) {
+        let slot = self.slot(self.bytes(name));
+        if let Some(held) = self.names.get_mut(name.get()) {
+            held.global = slot;
+        }
+    }
+
+    /// Resolves what a read of the variable `name` falls back to where the story holds no variable of the name: the scene or function of that name, and the library function of that name.
+    fn fallbacks(&mut self, name: StringIndex) {
+        let bytes = self.bytes(name);
+        let flow = self.flows.get(bytes).copied();
+        let function = self.linkage(bytes);
+        if let Some(held) = self.names.get_mut(name.get()) {
+            held.flow = flow;
+            held.function = held.function.or(function);
+        }
+    }
+
+    /// Resolves the library function that an instruction calls by the string `name`.
+    fn function(&mut self, name: StringIndex) -> Result<(), LinkError> {
+        let bytes = self.bytes(name);
+        let unknown = || LinkError::UnknownFunction {
+            name: String::from_utf8_lossy(bytes).into_owned(),
+        };
+        let function = self.linkage(bytes).ok_or_else(unknown)?;
+        if let Some(held) = self.names.get_mut(name.get()) {
+            held.function = Some(function);
+        }
+        Ok(())
+    }
+
+    /// The library function named `name` as an instruction calls it, or `None` when the library holds none.
+    fn linkage(&mut self, name: &'program [u8]) -> Option<Linkage> {
+        let id = self.library.find(name)?;
+        let builtin = self.library.builtin(id)?;
+        let namespace = name.iter().position(|byte| *byte == b'.');
+        let namespace = namespace.and_then(|dot| self.namespace(name.get(..dot)?));
+        Some(Linkage {
+            id,
+            parameters: builtin.parameters(),
+            counted: builtin.counted(),
+            namespace,
+        })
+    }
+
+    /// The namespace named `name`, whose global is given a slot and whose bit is the next one where it has none.
+    fn namespace(&mut self, name: &'program [u8]) -> Option<Namespace> {
+        let global = self.slot(name)?;
+        let next = u8::try_from(self.namespaces.len()).unwrap_or(LAST_NAMESPACE);
+        let bit = *self
+            .namespaces
+            .entry(name)
+            .or_insert(next.min(LAST_NAMESPACE));
+        if let Some(held) = self.globals.get_mut(global.index()) {
+            held.namespace = Some(bit);
+        }
+        Some(Namespace { bit, global })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::ToString;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, Function, Packed};
+    use spark_program::{NativeForm, Program};
+
+    use super::{LAST_NAMESPACE, Linked, link};
+    use crate::error::LinkError;
+    use crate::fixture::{library, type_of};
+    use crate::native::{Builtin, Counted, Library, Parameters};
+
+    fn linked(packed: &Packed, library: &Library) -> (Program, Result<Linked, LinkError>) {
+        let program = Program::from_bytes(&packed.pack()).unwrap();
+        let linked = link(&program, library);
+        (program, linked)
+    }
+
+    /// What `linked` holds for the string `name` of `program`.
+    fn named(program: &Program, linked: &Linked, name: &str) -> super::Name {
+        let mut strings = program.strings().iter();
+        let index = strings.position(|held| held == name.as_bytes()).unwrap();
+        linked.names()[index]
+    }
+
+    fn native(name: &str) -> Code {
+        Code::Native {
+            name: name.into(),
+            arguments: 1,
+            form: NativeForm::Call,
+        }
+    }
+
+    #[test]
+    fn a_name_an_instruction_reads_or_writes_has_the_slot_of_its_global() {
+        let packed = Packed::of_scene(&[
+            Code::Int(1),
+            Code::set("score"),
+            Code::get("lives"),
+            Code::get("_G"),
+            Code::str("text"),
+            Code::Done,
+        ]);
+
+        let (program, linked) = linked(&packed, &library());
+        let linked = linked.unwrap();
+
+        let slot = |name: &str| named(&program, &linked, name).global;
+        let globals: Vec<&[u8]> = linked
+            .globals()
+            .iter()
+            .map(|global| &*global.name)
+            .collect();
+        assert_eq!(globals, [&b"score"[..], b"lives", b"_G"]);
+        assert_eq!(slot("score").map(|slot| slot.index()), Some(0));
+        assert_eq!(slot("lives").map(|slot| slot.index()), Some(1));
+        assert_eq!(slot("text"), None);
+        assert!(named(&program, &linked, "_G").globals_table);
+        assert!(!named(&program, &linked, "score").globals_table);
+    }
+
+    #[test]
+    fn a_name_read_as_a_variable_falls_back_to_the_function_of_that_name() {
+        let mut packed = Packed::of_scene(&[
+            Code::get("helper"),
+            Code::get("pcall"),
+            Code::get("nowhere"),
+            Code::Done,
+        ]);
+        packed.function(Function::named("helper").parameters(&["a", "b"]).variadic());
+
+        let (program, linked) = linked(&packed, &library());
+        let linked = linked.unwrap();
+
+        let helper = named(&program, &linked, "helper").flow.unwrap();
+        let target = linked.target(helper).unwrap();
+        assert_eq!(linked.function(b"helper"), Some(helper));
+        assert_eq!((target.bindings, target.variadic), (3, true));
+        assert!(named(&program, &linked, "pcall").function.is_some());
+        assert_eq!(named(&program, &linked, "pcall").flow, None);
+        assert_eq!(
+            named(&program, &linked, "nowhere"),
+            super::Name {
+                global: named(&program, &linked, "nowhere").global,
+                ..super::Name::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_library_function_an_instruction_calls_is_linked_with_how_it_is_called() {
+        let mut library = library();
+        library.define("math.floor", Builtin::new(type_of).taking(1));
+        library.define("math.ceil", Builtin::new(type_of).uncounted());
+        library.define("string.len", Builtin::new(type_of));
+        let packed = Packed::of_scene(&[
+            native("math.floor"),
+            native("math.ceil"),
+            native("string.len"),
+            Code::call_std("type", 1),
+            Code::Done,
+        ]);
+
+        let (program, linked) = linked(&packed, &library);
+        let linked = linked.unwrap();
+
+        let function = |name: &str| named(&program, &linked, name).function.unwrap();
+        let (floor, ceil, length) = (
+            function("math.floor"),
+            function("math.ceil"),
+            function("string.len"),
+        );
+        assert_eq!(
+            (floor.parameters, floor.counted),
+            (Parameters::Fixed(1), Counted::Call)
+        );
+        assert_eq!(
+            (ceil.parameters, ceil.counted),
+            (Parameters::Written, Counted::Nothing)
+        );
+        assert_eq!(floor.namespace, ceil.namespace);
+        assert_ne!(floor.namespace, length.namespace);
+        assert_eq!(function("type").namespace, None);
+        let shadowed = linked.globals().iter().map(|global| global.namespace);
+        assert_eq!(shadowed.collect::<Vec<_>>(), [Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn every_namespace_past_the_set_s_last_bit_shares_that_bit() {
+        let mut library = Library::new();
+        let names: Vec<_> = (0..70)
+            .map(|number| alloc::format!("n{number}.f"))
+            .collect();
+        for name in &names {
+            library.define(name, Builtin::new(type_of));
+        }
+        let code: Vec<Code> = names.iter().map(|name| native(name)).collect();
+
+        let (program, linked) = linked(&Packed::of_scene(&code), &library);
+        let linked = linked.unwrap();
+
+        let bit = |name: &str| {
+            let function = named(&program, &linked, name).function.unwrap();
+            function.namespace.unwrap().bit
+        };
+        assert_eq!(bit("n0.f"), 0);
+        assert_eq!(bit("n62.f"), 62);
+        assert_eq!(bit("n63.f"), LAST_NAMESPACE);
+        assert_eq!(bit("n69.f"), LAST_NAMESPACE);
+    }
+
+    #[test]
+    fn a_program_that_calls_a_function_the_library_does_not_hold_is_refused_by_its_name() {
+        let packed = Packed::of_scene(&[native("math.nowhere"), Code::Done]);
+
+        let (_, linked) = linked(&packed, &library());
+
+        let refused = linked.unwrap_err();
+        assert_eq!(
+            refused,
+            LinkError::UnknownFunction {
+                name: "math.nowhere".to_string()
+            }
+        );
+    }
+}

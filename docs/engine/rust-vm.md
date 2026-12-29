@@ -51,14 +51,14 @@ Dependencies point one way: `spark-program`, then `spark-vm`, then `spark-stdlib
 Modules hold one concept each:
 
 - `spark-program`: `address`, `instruction`, `intrinsic`, `decode`, `chunk`, `chunk_part`, `sequence`, `symbol`, `table`, `keyed`, `data`, `json`, `story_part`, `struct_definition`, `file`, `contents`, `program`, `location`, `reader`, `validate`, `update`, `error`
-- `spark-vm`: `value`, `literal`, `num`, `heap` with `arena` (generational slots), `index` (open addressing), `strings` (interning), `table` (a Luau table), `versions` (table identity, the version pool, the one way the story writes a table and the host's fields), `changes` (what was written, for the next snapshot, the write summary and the changed set), `objects` (closures, iterators, userdata), `collect` (roots, marking and the sweep) and `copy` (`SurfaceValue` out and in), `refs` (`ValueRef`, `Argument`, the ids the surface names tables and functions by, holds and what was handed out until the script next runs), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
+- `spark-vm`: `value`, `literal`, `num`, `heap` with `arena` (generational slots), `index` (open addressing), `strings` (interning), `table` (a Luau table), `versions` (table identity, the version pool, the one way the story writes a table and the host's fields), `changes` (what was written, for the next snapshot, the write summary and the changed set), `objects` (closures, iterators, userdata), `collect` (roots, marking and the sweep) and `copy` (`SurfaceValue` out and in), `refs` (`ValueRef`, `Argument`, the ids the surface names tables and functions by, holds and what was handed out until the script next runs), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `link` (what a program's instructions name, resolved once), `step` (the loop and the one `match` over the instructions), `operate` (the operators), `access` (variables and the entries of tables), `call`, `frame` (call frames, locals, scopes and blocks), `globals`, `meta` (metatables), `declare` (declarations), `flow`, `output` and `choice`
 - `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`, and `library`, which gathers their functions under the names a program calls them by
 - `spark-wire`: `writer`, `result`, `failure`
 - `spark-vm-ffi`: `status`, `bytes`, `host`, `vm`
 - `spark-vm-wasm`: `host`, `vm`
-- `spark-corpus`: `case`, `play`, `record`, `compare`, `ratchet`, `faulting`, `host`, `error`
+- `spark-corpus`: `case`, `play`, `record`, `compare`, `ratchet`, `faulting`, `pack` (a program packed from instructions a test writes out), `host`, `error`
 
-`lib.rs` holds only `mod` declarations and `pub use` re-exports. A module with children is `foo.rs` beside a `foo/` directory, never `mod.rs`. Bytes or a host that several test modules of one crate share are in that crate's `fixture` module, which is compiled for tests only.
+`lib.rs` holds only `mod` declarations and `pub use` re-exports. A module with children is `foo.rs` beside a `foo/` directory, never `mod.rs`. Bytes, a host, library functions or programs that several test modules of one crate share are in that crate's `fixture` module, which is compiled for tests only.
 
 ## Conventions
 
@@ -115,6 +115,8 @@ Each shape below is set by the file named beside it, and new code follows that f
 | An error enum | One enum for each operation that can decline, with one variant for each rule that can be broken. A variant carries what the message needs as named fields, each documented, and no text. `Display` writes the sentence a caller is shown, and the enum implements `core::error::Error`. The module of the operation lists each rule it checks beside the variant it raises | `ProgramError` in `crates/spark-program/src/error.rs`, and the table of rules in `crates/spark-program/src/program.rs` |
 | A module's doc comment | The first line says the module's one concept. The paragraph after it names the type that holds the concept and states the invariants the module keeps, as what a caller may rely on | `crates/spark-vm/src/heap.rs`, `crates/spark-program/src/reader.rs` |
 | A unit test | In a `tests` module at the end of the file it tests. Its name is a sentence that says what holds. It builds the least input that shows the rule, acts once, and asserts on what a caller sees, with expected values written out | `crates/spark-program/src/chunk.rs`, `crates/spark-wire/src/result.rs` |
+| A test of an instruction | It packs the least program that holds the instruction with `spark_corpus::Packed`, which writes what it is given and checks nothing, makes a VM of it through the crate's `fixture`, and asserts on what a call returns or a run says | `crates/spark-vm/src/vm/operate.rs`, `crates/spark-vm/src/vm/step.rs` |
+| A library function | `fn(&mut NativeContext<'_>) -> Result<usize, NativeFault>`. It reads its arguments from its first slots, keeps every value it needs across a call back into the script in a slot, and returns how many of its last slots are its results | `display` in `crates/spark-stdlib/src/story.rs`, and the example on `NativeContext` in `crates/spark-vm/src/native.rs` |
 | A doc example | On the item whose calls have an order or a precondition. It runs and ends in assertions. Where it needs a program, it takes one from a corpus case by name, through `spark-corpus` | `Vm` in `crates/spark-vm/src/vm.rs`, `Program::from_bytes` in `crates/spark-program/src/program.rs` |
 | A rule of Luau's that the Rust code implements for itself | A case under `packages/sparkdown/test/rust-vm/luau/`, recorded from the official Luau VM. A vitest file holds the cases to that VM, and a test under the crate's `tests/` holds the Rust code to the cases, so neither side needs the other's toolchain | `crates/spark-vm/tests/luau.rs`, `packages/sparkdown/test/rust-vm/luauOracle.test.ts` |
 | Code that follows a file of Luau's | The file begins with Luau's copyright lines and one line that names the file it follows and the licence, `crates/spark-vm/LICENSE-LUAU.txt` | `crates/spark-vm/src/heap/table.rs`, `crates/spark-vm/src/num.rs` |
@@ -132,13 +134,14 @@ Rules for the core:
 
 ### Outside crates
 
-A slice that needs an outside crate adds the crate, each crate it brings and their licences to `deny.toml`, and records each one here with its reason. The core crates use none.
+A slice that needs an outside crate adds the crate, each crate it brings and their licences to `deny.toml`, and records each one here with its reason.
 
 | Crate | Used by | Reason | Brings |
 | --- | --- | --- | --- |
+| `libm` | `spark-vm` | `floor`, `ceil`, `sqrt` and `pow` for the operators, which `core` does not have. It is `no_std` and computes the same result on every host | None |
 | `wasm-bindgen` | `spark-vm-wasm` | It writes the JavaScript that calls the wasm layer's functions and the imports through which the layer calls its host. `Cargo.toml` pins it to one version, because the `wasm-bindgen` tool that writes the JavaScript has to be that same version | `wasm-bindgen-macro`, `wasm-bindgen-macro-support`, `wasm-bindgen-shared`, `bumpalo`, `cfg-if`, `rustversion`, `proc-macro2`, `quote`, `syn`, `unicode-ident` |
 | `serde_json` | `spark-corpus` | It reads the JSON of the corpus's cases and positions files and holds the records a test compares. It is in no crate that ships | `serde_core`, `itoa`, `memchr`, `zmij` |
-| `proptest` | `spark-corpus`, for its tests | It makes up the sections and chunks that the reader's hostile-input tests read, and shrinks one that fails to its least form. It is in no crate that ships | `autocfg`, `bitflags`, `chacha20`, `core_detect`, `cpufeatures`, `getrandom`, `libc`, `num-traits`, `r-efi`, `rand`, `rand_core`, `rand_xorshift`, `regex-syntax`, `unarray` |
+| `proptest` | `spark-corpus`, for its tests | It makes up the sections and chunks that the reader's hostile-input tests read and the programs of arbitrary instructions that the VM's are made of, and shrinks one that fails to its least form. It is in no crate that ships | `autocfg`, `bitflags`, `chacha20`, `core_detect`, `cpufeatures`, `getrandom`, `libc`, `num-traits`, `r-efi`, `rand`, `rand_core`, `rand_xorshift`, `regex-syntax`, `unarray` |
 
 Every crate is under the MIT licence, alone or as one of the licences it offers, and `unicode-ident` is under Unicode-3.0 as well, for the Unicode data it holds.
 
@@ -265,7 +268,7 @@ After such a point the sizes of the two parts can differ from Luau's, and with t
 
 A part can have 2^26 slots or places, as in Luau, and a value under the key one past an array part of that size raises `table overflow`, as it does in Luau.
 
-`Table::with_capacity` makes a table with the parts a constructor or `table.create` asks for, and `Table::resize_array` gives the array part the room a run of values from 1 needs, as Luau does before it writes one. `MakeTable` gives its table no parts before it writes its pairs, which holds the same entries in parts of other sizes than a constructor's. Sizing a constructor's table as Luau's compiler does, an array part for its list items and a hash part for its named entries, comes with the Luau core in I-3037.
+`Table::with_capacity` makes a table with the parts a constructor or `table.create` asks for, and `Table::resize_array` gives the array part the room a run of values from 1 needs, as Luau does before it writes one. `MakeTable` sizes its table as Luau's compiler sizes a constructor's: an array part with a slot for each pair whose key runs on from 1 in the order the pairs are written, which is what a list item is, each value of a last value that is spread among them, and a hash part with room for the other pairs.
 
 ### Ids
 
@@ -279,7 +282,7 @@ Every id goes stale when the story's tables are replaced, and stays stale. The o
 
 ### Collection
 
-`Heap::collect` frees what no root reaches, and runs only where everything a story uses is in a root. `Story::collect_when_wanted` is called at each such place, which is after every instruction and before a run returns, whatever stopped the run and whether or not it executed anything: it collects once the heap has allocated as much as its last collection left alive, as much as its slots hold at 16 bytes each, since a collection looks through every slot the heap ever filled, and at least 64 KiB. An operation that calls into the script from outside collects the same way once its call has returned. The roots a story marks are in `Roots` in `crates/spark-vm/src/vm.rs`, and a slice that adds a place where values live, such as globals, call frames or the captured variables of a snapshot, adds it there in the same pull request. A story holds a line's tables until the run hands the line to its caller, and its stack until it stops.
+`Heap::collect` frees what no root reaches, and runs only where everything a story uses is in a root. `Story::collect_when_wanted` is called at each such place, which is after every instruction and before a run returns, whatever stopped the run and whether or not it executed anything: it collects once the heap has allocated as much as its last collection left alive, as much as its slots hold at 16 bytes each, since a collection looks through every slot the heap ever filled, and at least 64 KiB. An operation that calls into the script from outside collects the same way once its call has returned. The roots a story marks are in `Roots` in `crates/spark-vm/src/vm.rs`: the strings and story texts of its program, the names it asks metatables by, what code outside the VM holds, its stack, the line it is writing, the local variables of its call frames and its globals. A slice that adds a place where values live, such as the captured variables of a snapshot, adds it there in the same pull request. A story holds a line's tables until the run hands the line to its caller, and its stack until it stops. A collection can run between any two instructions, those a library function's callback runs included, so a library function keeps every value it still needs in a slot of its `NativeContext`, which is a place on the story's stack.
 
 Two kinds of root are the heap's own, and no caller marks them. A snapshot keeps what a table held with `Heap::retain_version` and ends the hold with `Heap::release_version`, and a version held that way is kept with everything it refers to and with the table it is a version of, so a restore finds the table where it was. A table kept for an earlier version keeps what it holds now as well. A table that the write summary or the changed set is still to list is the other kind.
 
@@ -296,7 +299,7 @@ Nothing a script or a caller can tell depends on when the heap collected. A tabl
 | `SurfaceValue`, through `Heap::copy_out` and `Heap::copy_in` | 64 tables inside each other | 64 lists and maps inside each other |
 | `Literal`, through `Heap::literal_of` and `Heap::value_of_literal` | 8 tables inside each other | 64 tables inside each other |
 
-A table nested deeper has no plain form where it stands: it is nil as an element of a list, is left out of a map, and is left out of a literal table, which is then `partial`. The limits keep the depth of what a script nests from becoming the depth of a call stack, in the VM and in whatever reads the copy. 8 is the depth the TypeScript VM reads a literal to, and 64 the depth at which the reader of literal text in `packages/sparkdown/src/program/startingValueLiterals.ts` stops. The TypeScript VM copies a `Value` out to any depth.
+A table nested deeper has no plain form where it stands: it is nil as an element of a list, is left out of a map, and is left out of a literal table, which is then `partial`. The limits keep the depth of what a script nests from becoming the depth of a call stack, in the VM and in whatever reads the copy. 8 is the depth the TypeScript VM reads a literal to, and 64 the depth at which the reader of literal text in `packages/sparkdown/src/program/startingValueLiterals.ts` stops. The TypeScript VM copies a `Value` out to any depth: the cases of the corpus area `deep-value-copies` return a list and a table nested 70 deep, expect the copy this table gives, and are on that VM's exemption list.
 
 Story text is a value of its own kind, `Text`: parts that no script can change, with no entries, no metatable and no frozen mark. Two story-text values are the same value, and the same key of a table, when they are one object. It copies out as the list of its parts, crosses as `ValueRef::Text`, and its literal is a table whose one entry is the key `$parts`.
 
@@ -304,7 +307,9 @@ A userdata and a reference to a variable have no form outside the VM, and severa
 
 ### Number text
 
-`spark_vm::num::number_text` writes a number as Luau's `tostring` does, following `VM/src/lnumprint.cpp`: the shortest decimal that reads back as the number, the nearer of two that are as short and the even one of two as near, written in full from 0.000001 up to 21 digits before the point, and otherwise with an exponent of at least two digits. It is the one place a number becomes text, which a table key copied out as a map's key already needs. Reading a number from text comes with the Luau core in I-3037.
+`spark_vm::num::number_text` writes a number as Luau's `tostring` does, following `VM/src/lnumprint.cpp`: the shortest decimal that reads back as the number, the nearer of two that are as short and the even one of two as near, written in full from 0.000001 up to 21 digits before the point, and otherwise with an exponent of at least two digits. It is the one place a number becomes text, which a table key copied out as a map's key already needs.
+
+`spark_vm::num::read_number` reads a number from text as Luau's `tonumber` reads a string, following `luaO_str2d` of `VM/src/lobject.cpp` and the C library it calls, and it is how an operator reads a string it is given for a number. Spaces around the number are passed over, and so is everything from the first zero byte on. A number is a decimal with an optional point and exponent, a hexadecimal number after `0x` with an optional point and an exponent of two after `p`, or `inf`, `infinity` or `nan` in letters of either case, each after an optional sign, and its digits read as the nearest number a 64-bit float holds. It reads back every text `number_text` writes as the number written.
 
 ### Strings that are not UTF-8
 
@@ -326,7 +331,7 @@ The TypeScript VM's tables hold text keys alone, so its saves write the number 1
 
 ### The Luau cases
 
-`packages/sparkdown/test/rust-vm/luau/tableRules.txt` holds cases of table operations with what the official Luau VM prints for them, and `numberText.txt` holds numbers by their bits with the text Luau writes for them. `node packages/sparkdown/scripts/recordLuauFixtures.ts` records both from the official VM under `packages/sparkdown/test/luau-conformance/upstream/vm/`, and with `--check` fails when a file is not what that VM records. `luauOracle.test.ts` holds the files to the official VM and to the cases the script draws, in the Test Suite workflow, and `crates/spark-vm/tests/luau.rs` holds the Rust tables and `number_text` to the files, in the Rust workflow.
+`packages/sparkdown/test/rust-vm/luau/` holds four files of cases with what the official Luau VM does for each: `tableRules.txt`, operations on a table and what Luau prints for them; `numberText.txt`, numbers by their bits and the text Luau writes for them; `numberRead.txt`, texts by their bytes and the number `tonumber` reads each as; and `operatorRules.txt`, operators with their operands and what Luau gives or raises for them. `node packages/sparkdown/scripts/recordLuauFixtures.ts` records them from the official VM under `packages/sparkdown/test/luau-conformance/upstream/vm/`, and with `--check` fails when a file is not what that VM records. `luauOracle.test.ts` holds the files to the official VM and to the cases the script draws, in the Test Suite workflow, and `crates/spark-vm/tests/luau.rs` holds the Rust tables, `number_text`, `read_number` and the VM's operators to the files, in the Rust workflow.
 
 A case is a title after `case`, one operation on each line, and the lines Luau printed, each after `= `. A case written by hand is added as its title and operations, and the script writes what Luau prints under it. The cases whose titles begin with `random` are drawn from fixed seeds by `luauFixtures.ts`.
 
@@ -342,6 +347,38 @@ A case is a title after `case`, one operation on each line, and the lines Luau p
 | `freeze`, `clear` | `table.freeze` and `table.clear` |
 
 A value is `nil`, `true`, `false`, a number, `nan`, `inf`, `-inf`, `s:` before the text of a string, or `t:1` to `t:4`, four tables a case can use as keys and values.
+
+A line of `numberRead.txt` is a text as its bytes in hex, where `-` is the text of no byte, and what it reads as: the 16 hex digits of the number's bits, `nil`, or `nan` for a number that is none. The texts written by hand are in `luauFixtures.ts`, beside the decimals, the hexadecimal numbers and the surroundings it draws from fixed seeds.
+
+A line of `operatorRules.txt` is an operator, its operands as values, and after ` = ` the value Luau gives, or after ` ! ` the message of the error it raises, without the script and line before it. The operators are `add`, `sub`, `mul`, `div`, `idiv`, `mod`, `pow`, `unm`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `concat`, `len` and `not`. A power whose exponent is 2, 0.5 or 3 is recorded with the exponent written out in the script, where Luau's compiler multiplies or takes the square root. Any other power is the one result the Rust VM may give one unit in the last place away from Luau's, since the two compute it with different math libraries.
+
+## Running the script
+
+The module documentation of `crates/spark-vm/src/vm.rs` and of each module under it states what the module keeps. This section records the choices the code makes where Luau or the surface leaves one.
+
+### Linking
+
+`Vm::new` links a program against a library once, and `Vm::sibling` shares what it resolved. `Linked` in `crates/spark-vm/src/vm/link.rs` holds, for each string of the program, the library function an instruction calls by it, as a `BuiltinId(u16)` with whether a call of it counts and how many arguments it is given; the scene or function that a read of a variable of that name falls back to; and the slot of the global of that name. It holds where each function is entered and how many values its entry binds, and the globals a story begins with slots for. Each story interns the program's strings into its own heap when it is made. So an instruction looks nothing up by name while it runs: a global is reached by its slot, a local by its place among its frame's locals, and a library function by its id.
+
+A script that gives the global of a library's namespace a value, as `math = { floor = mine }` does, puts its table in the library's place for the functions of that namespace. Each namespace has one bit, which is set when its global is first assigned, and a call of a library function with a namespace looks at the global only while the bit is set.
+
+### Calls and library functions
+
+A call of a function of the script pushes a frame and goes on at the function's entry, so the function's instructions are the story's own and a run can stop between them. A metamethod, and a function that a library function calls back, run to their return inside the instruction that reached them. The instructions they execute count towards a run's `steps` and against its `callback_steps`, and a run cannot pause among them.
+
+Each such call that is waiting is a level of the machine's own stack, so the VM holds at most 100 at once (`MOST_WAITING` in `crates/spark-vm/src/vm/call.rs`), and one more ends the story with an error that no protected call catches. Luau lets its library functions nest 200 deep and raises an error a script can catch. The VM holds half as many because a build with no optimisation takes up to 4 KB of a wasm module's 1 MB stack for each level, before the library function's own share: 200 nested callbacks of the debug build took between 620 KB and 792 KB of that stack, by the operator that reached them. The call stack holds 20,000 frames and the value stack 1,000,000 values, which are Luau's limits, and passing either raises `stack overflow`, which a protected call catches.
+
+A library function is `fn(&mut NativeContext<'_>) -> Result<usize, NativeFault>`. The call's arguments are the first slots of its context, and it returns how many of its last slots are its results. Every slot is a place on the story's stack, so a value in a slot lives through whatever the script runs when the function calls it back. A `NativeFault` is a `ScriptError`, which a protected call catches, or a `VmAbort`, which ends the story and which `NativeContext::call_protected` passes on. A function registered with `Builtin::taking(n)` is given at most the first `n` arguments of a call. The fixed form of the `Native` instruction is written for such a function: its code brings the values on the stack to `n` itself, and the instruction keeps the number of arguments the script wrote, so the VM gives the function the arguments that were written and none of the values the code pushed to fill the rest.
+
+### Errors
+
+A runtime error is worded as Luau words it: `Raised` in `crates/spark-vm/src/error.rs` has a variant for each. An error names the instruction that was executing when it was raised, which is the innermost one while a callback runs, and names none where none was executing, as when a call from outside cannot begin its function. The diagnostic of a declaration also names the declaration's own instruction and how many of the declaration's globals had been declared.
+
+A script that catches a message reads it after the script and the line it was raised at, as in `main:12: attempt to index nil with 'x'`: the line of the instruction that raised it, or of the instruction that called the library function that did. A message that a library function raised while another library function was calling it has no such line and reads alone, and so does the message of a call that a library function made and that could not begin. So `pcall(error, "no")` gives `no` and `pcall(5)` gives `attempt to call a number value`, as in Luau. A value that is raised, a string included, is caught as it is.
+
+### Declarations
+
+Making a VM runs the program's declarations, each to its end in a frame of its own, and a program compiled from a Luau script runs none. A declaration and a call from outside take no limit, as `docs/engine/vm-surface.md` decides: the host hears a progress call once in every 1,024 instructions of every operation that runs the script, and a host that will not wait stops there.
 
 ## Boundary layer
 
@@ -396,7 +433,9 @@ The crate also gives a player in another language what to be held to, and its tw
 
 The program reader reads every section of a packed program and of an update, and holds the whole program to the rules that the module documentation of `crates/spark-program/src/program.rs` lists, each beside the error it raises. It decodes every instruction of the format. An update decodes the chunks it holds and shares the others with the program it applies to, and the checks that relate one section to another then run over the whole of the result, so an updated program has passed what a program read whole has.
 
-The VM does not run every instruction the reader decodes. `Vm::new` refuses a program that holds one it does not run, as `LinkError::Instruction`, and a program that runs declarations, as `LinkError::Declarations`. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped.
+The VM does not run every instruction the reader decodes. `Vm::new` refuses a program that holds one it does not run, as `LinkError::Instruction`: the instructions that write a story's output, that move its flow between scenes, branches, tunnels and threads, that count visits and that offer choices, a table constructor written as a property of a definition, and a variable kept in a root slot. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped.
+
+Two more tests of `spark-corpus` are the VM's. `tests/reckless.rs` gives the VM code that no compiler wrote: each program of the corpus with a bit changed, and programs that `proptest` packs from arbitrary instructions, with declarations, functions, blocks and library functions that call back. Each is refused when a VM is made of it, or is called and run within limits, and none makes the VM panic; a declaration and a call from outside take no limit, so the tests' host gives up after a fixed number of progress calls. `tests/upstream.rs` plays the upstream Luau files whose every instruction the VM runs, `ifelseexpr` and `explicit-type-instantiations`, with the three library functions they call, `assert`, `pcall` and `print`, registered by the test, since the library the VM ships with holds none of them and the ratchet therefore lists neither file.
 
 The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads every program of the corpus and applies every update, compares what each update makes with the whole program that the pack step writes beside it, checks that the two versions share every chunk that did not change, and finds every address where its positions file places it. `tests/hostile.rs` cuts each program and each update short and changes bits of them, and gives the reader sections and chunks that `proptest` makes up. Each result is an error or a program whose every operand is then checked again.
 
@@ -413,6 +452,9 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 | A table's two parts, their sizes and the border `#` finds | Luau, as [Tables](#tables) gives it |
 | The order `next` visits a table in | The array part by key, then the hash part in the order its keys arrived |
 | Runtime error wording | Luau |
+| `%` | Luau: `a - floor(a / b) * b`, so the result has the sign of `b` and is NaN where `b` is zero or infinite |
+| `^` | A multiplication for the exponents 2 and 3 and a square root for 0.5, as Luau computes an exponent a script writes out, and `libm`'s `pow` for any other |
+| Calls that wait inside one another for a metamethod or a library function's callback | At most 100, where Luau raises an error a script can catch at 200. One more ends the story with an error no protected call catches |
 | `os.date` in local time | Luau's rules over the host's local offset |
 | `tostring(table)` and `tostring(function)` | Per-VM deterministic counters, counted in `ambient_reads` |
 | `math.sin`, `math.exp`, `math.pow` and similar | One portable library (`libm`) on every host; the corpus compares `one-ulp` where marked |
@@ -424,8 +466,7 @@ Each is settled in the slice named and recorded in this document.
 
 - A save from the TypeScript VM (including legacy `"__closure_*"` tables, `"3.0f"` floats and text-only table keys) has to load, and a save has to say which VM wrote it, so that a string key of the TypeScript VM's that begins with `"` is read as it is and not by [the Rust VM's names](#table-keys-in-a-save). Where a save holds an entry whose key is a table, a function or another object is open too. Settled in I-3046, confined strictly to `spark_vm::save`.
 - Whether a build on Windows and a build in CI produce the same wasm bytes. Settled in I-3055; if they differ, CI is the only producer.
-- The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, and a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files. Each is checked and recorded when a slice first needs it.
-- A table copied out as a `Value` is read 64 tables deep, where the TypeScript VM reads to any depth, and no corpus case shows the difference: a case that nests a table deeper can pass only once the Rust VM runs the instructions that build one, which I-3037 adds.
+- The outside crates still to come. A candidate is a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files. Each is checked and recorded when a slice first needs it.
 - When a host function throws, the wasm layer lets the VM's own call run to its end on a zero or no answer before it throws what the function threw, where the TypeScript VM's call is abandoned at the instruction. Both leave a VM that plays on. Whether the Rust VM should stop at the instruction is settled in I-3053, which completes the wasm layer.
 - The surface's `log` also gives the address of the instruction that printed and the warnings raised before the line, and the surface has a sixth host function, `toggleConsole`. `Host` carries neither, and the corpus runner's host keeps no printed line, so its records hold no `logged`. Settled in I-3044, which makes `print` and the console reach the host.
 

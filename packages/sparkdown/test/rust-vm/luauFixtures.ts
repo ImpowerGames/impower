@@ -3,6 +3,8 @@ import type { LuauVm } from "../luau-conformance/officialLuauVm.ts";
 
 export const TABLE_RULES = new URL("./luau/tableRules.txt", import.meta.url);
 export const NUMBER_TEXT = new URL("./luau/numberText.txt", import.meta.url);
+export const NUMBER_READ = new URL("./luau/numberRead.txt", import.meta.url);
+export const OPERATOR_RULES = new URL("./luau/operatorRules.txt", import.meta.url);
 
 const RANDOM_TITLE = "random ";
 
@@ -15,6 +17,17 @@ export interface TableCase {
 export interface NumberCase {
   readonly bits: bigint;
   readonly text: string;
+}
+
+export interface ReadCase {
+  readonly text: string;
+  readonly read: string;
+}
+
+export interface OperatorCase {
+  readonly op: string;
+  readonly operands: readonly string[];
+  readonly result: string;
 }
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/;
@@ -102,6 +115,115 @@ export const writtenNumbers = (vm: LuauVm, bits: readonly bigint[]): string[] =>
   return texts;
 };
 
+const READER = `
+local function r(s)
+  local n = tonumber(s)
+  if n == nil then
+    print("nil")
+  elseif n ~= n then
+    print("nan")
+  else
+    local low, high = string.unpack("<I4I4", string.pack("<d", n))
+    print(string.format("%08x%08x", high, low))
+  end
+end
+`;
+
+const EMPTY_TEXT = "-";
+
+const luauBytes = (hex: string): string => {
+  if (hex === EMPTY_TEXT) return '""';
+  if (!/^(?:[0-9a-f]{2})+$/.test(hex)) throw new Error(`The text ${JSON.stringify(hex)} is no bytes written in hex.`);
+  return `"${hex.replace(/../g, (byte) => `\\x${byte}`)}"`;
+};
+
+export const readNumbers = (vm: LuauVm, texts: readonly string[]): string[] => {
+  const read: string[] = [];
+  for (let from = 0; from < texts.length; from += 256) {
+    const lines = texts.slice(from, from + 256).map((text) => `r(${luauBytes(text)})`);
+    const run = vm([READER, ...lines].join("\n"));
+    if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for a text.`);
+    read.push(...run.prints);
+  }
+  return read;
+};
+
+const OPERATORS = `
+local ops = {
+  add = function(a, b) return a + b end,
+  sub = function(a, b) return a - b end,
+  mul = function(a, b) return a * b end,
+  div = function(a, b) return a / b end,
+  idiv = function(a, b) return a // b end,
+  mod = function(a, b) return a % b end,
+  pow = function(a, b) return a ^ b end,
+  unm = function(a) return -a end,
+  eq = function(a, b) return a == b end,
+  ne = function(a, b) return a ~= b end,
+  lt = function(a, b) return a < b end,
+  le = function(a, b) return a <= b end,
+  gt = function(a, b) return a > b end,
+  ge = function(a, b) return a >= b end,
+  concat = function(a, b) return a .. b end,
+  len = function(a) return #a end,
+  ["not"] = function(a) return not a end,
+}
+local written = {
+  [2] = function(a) return a ^ 2 end,
+  [0.5] = function(a) return a ^ 0.5 end,
+  [3] = function(a) return a ^ 3 end,
+}
+local function run(name, a, b)
+  local op = ops[name]
+  if name == "pow" and type(b) == "number" and written[b] then op = written[b] end
+  local ok, result = pcall(op, a, b)
+  if ok then print("= " .. fmt(result)) else print("! " .. (string.gsub(result, "^.-:%d+: ", ""))) end
+end
+`;
+
+export const playedOperators = (vm: LuauVm, cases: readonly Pick<OperatorCase, "op" | "operands">[]): string[] => {
+  const results: string[] = [];
+  for (let from = 0; from < cases.length; from += 256) {
+    const lines = cases
+      .slice(from, from + 256)
+      .map(({ op, operands }) => `run(${[JSON.stringify(op), ...operands.map(luauValue)].join(", ")})`);
+    const run = vm([PRELUDE, OPERATORS, ...lines].join("\n"));
+    if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for an operator.`);
+    results.push(...run.prints);
+  }
+  return results;
+};
+
+export const parseReadCases = (text: string): ReadCase[] =>
+  text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [written, read] = line.split(" ");
+      if (written === undefined || read === undefined || !/^(?:[0-9a-f]{16}|nil|nan)$/.test(read)) {
+        throw new Error(`The line ${JSON.stringify(line)} is no text and what it reads as.`);
+      }
+      return { text: written, read };
+    });
+
+export const formatReadCases = (cases: readonly ReadCase[]): string =>
+  cases.map(({ text, read }) => `${text} ${read}\n`).join("");
+
+export const parseOperatorCases = (text: string): OperatorCase[] =>
+  text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const at = line.search(/ [=!] /);
+      if (at < 0) throw new Error(`The line ${JSON.stringify(line)} is no operator, its operands and what it gives.`);
+      const [op, ...operands] = line.slice(0, at).split(" ");
+      if (op === undefined) throw new Error(`The line ${JSON.stringify(line)} names no operator.`);
+      return { op, operands, result: line.slice(at + 1) };
+    });
+
+export const formatOperatorCases = (cases: readonly OperatorCase[]): string =>
+  cases.map(({ op, operands, result }) => `${[op, ...operands].join(" ")} ${result}\n`).join("");
+
 export const parseTableCases = (text: string): TableCase[] => {
   const cases: { title: string; ops: string[]; outputs: string[] }[] = [];
   for (const line of text.split("\n")) {
@@ -142,6 +264,10 @@ export const formatNumberCases = (cases: readonly NumberCase[]): string =>
 export const heldTableCases = (): TableCase[] => parseTableCases(readFileSync(TABLE_RULES, "utf8"));
 
 export const heldNumberCases = (): NumberCase[] => parseNumberCases(readFileSync(NUMBER_TEXT, "utf8"));
+
+export const heldReadCases = (): ReadCase[] => parseReadCases(readFileSync(NUMBER_READ, "utf8"));
+
+export const heldOperatorCases = (): OperatorCase[] => parseOperatorCases(readFileSync(OPERATOR_RULES, "utf8"));
 
 const random = (seed: number): ((below: number) => number) => {
   let state = seed >>> 0;
@@ -253,4 +379,105 @@ export const numbersToRecord = (): bigint[] => {
     bits.push(bitsOf(Number(odd) / 4), bitsOf(Number(odd) / 2), bitsOf(Number(odd)), bitsOf(Number(odd % 1000000n) / 8));
   }
   return bits;
+};
+
+const WRITTEN_TEXTS: readonly string[] = [
+  "", " ", "0", "1", "10", " 10 ", "\t10\n", "\v\f\r 10 \v\f\r", "1.", ".5", "1.5", "-1.5", "+1.5", "- 1", "-", "+", ".", "-.",
+  "--1", "+-1", "-+1", "1e5", "1E5", "1e+5", "1e-5", "1e", "1e+", "1e-", "e5", ".e5", "1.e5", "1e5.5", "1e 5", "1 e5",
+  "1 2", "1a", "1..2", "1.2.3", "1,5", "1_000", "1f", "1d5", "1L", "0b101", "0o7", "0b", "00012", "-00.50",
+  "0x", "0X", "-0x", "+0x", "0x.", "0xg", "0x10", "0X10", "0x1F", "0xfF", "-0x10", "+0x10", " 0x10 ", "0x.8", "0x8.", "0x8.8",
+  "0x.p1", "0x1p4", "0x1P4", "0x1p-4", "0x1p+4", "0x1p", "0x1p+", "0x1p-", "0x1.8p1", "0x.8p1", "0x1e5", "0x1e+5", "0xp1",
+  "0x1.2.3", "0x 10", "0x1 0", "0x-1", "0xffffffffffffffff", "0x10000000000000000", "0x1fffffffffffff", "0x20000000000001",
+  "0x20000000000002", "0x20000000000003", "0x3fffffffffffff", "0x1.fffffffffffffp1023", "0x1.fffffffffffff8p1023",
+  "0x1p1024", "0x1p-1074", "0x1p-1075", "0x1.8p-1075", "0x1.0000000000001p-1075", "0x0.8p-1073", "0x1p99999",
+  "0x1p-99999", "-0x1p-99999", "0x0p99999", "0x00000000000000000000000001", "0x000000000000000000000000.1",
+  `0x1${"0".repeat(300)}`, `0x.${"0".repeat(300)}1`, "1e308", "1.7976931348623157e308", "1.7976931348623158e308",
+  "1.7976931348623159e308", "1e309", "-1e309", "1e-323", "1e-324", "4.9e-324", "2.4703282292062327e-324",
+  "2.4703282292062328e-324", "2.4703282292062329e-324", "2.2250738585072011e-308", "2.2250738585072012e-308",
+  "2.2250738585072014e-308", "0.1", "0.30000000000000004", "9007199254740992", "9007199254740993", "9007199254740994",
+  "9007199254740995", "123456789012345678901234567890", `1${"0".repeat(400)}`, `0.${"0".repeat(400)}1`,
+  `1.${"0".repeat(800)}1`, `${"9".repeat(400)}e-400`, "inf", "INF", "Inf", "infinity", "Infinity", "INFINITY", "-inf",
+  "+inf", " inf ", "infi", "infinit", "infinityx", "inf inity", "in", "i", "nan", "NaN", "NAN", "-nan", "+nan", " nan ",
+  "nan()", "nan(abc)", "nan(a_1)", "nan(", "nan(a b)", "nan(a)b", "nanx", "na", "n", "1\x00", "1\x00x", "\x001",
+  "1 \x00 2", " \x00", "0x\x00", "1e\x005", "\xef\xbc\x91", "1\xa0", "\xa01", "true", "nil", "one", "0x1p4f", "1e5f",
+  "0x1.8", "1e400", "-1e400", "1e-400", "-1e-400", "-0", "-0.0", "+0", "-0x0", "0e0", "0x0p0", "-.0", "0.", "00",
+  "0000.0000",
+];
+
+const hexOfBytes = (text: string): string =>
+  text === ""
+    ? EMPTY_TEXT
+    : Array.from(text, (byte) => {
+        const code = byte.charCodeAt(0);
+        if (code > 0xff) throw new Error(`The text ${JSON.stringify(text)} holds more than bytes.`);
+        return code.toString(16).padStart(2, "0");
+      }).join("");
+
+const drawnDecimals = (): string[] =>
+  Array.from({ length: 300 }, (_, number) => {
+    const next = random(5000 + number);
+    const digits = Array.from({ length: 1 + next(25) }, () => String(next(10))).join("");
+    const point = next(3) === 0 ? digits.length : next(digits.length + 1);
+    const body = point === digits.length ? digits : `${digits.slice(0, point)}.${digits.slice(point)}`;
+    const exponent = next(4) === 0 ? "" : `${next(2) === 0 ? "e" : "E"}${next(661) - 330}`;
+    return `${["", "-", "+"][next(3)]}${body}${exponent}`;
+  });
+
+const drawnHexadecimals = (): string[] =>
+  Array.from({ length: 300 }, (_, number) => {
+    const next = random(6000 + number);
+    const digits = Array.from({ length: 1 + next(20) }, () => "0123456789abcdefABCDEF"[next(22)]).join("");
+    const point = next(2) === 0 ? digits.length : next(digits.length + 1);
+    const body = point === digits.length ? digits : `${digits.slice(0, point)}.${digits.slice(point)}`;
+    const exponent = next(3) === 0 ? "" : `${next(2) === 0 ? "p" : "P"}${next(2131) - 1100}`;
+    return `${["", "-"][next(2)]}0${next(2) === 0 ? "x" : "X"}${body}${exponent}`;
+  });
+
+const drawnSurroundings = (): string[] =>
+  Array.from({ length: 120 }, (_, number) => {
+    const next = random(7000 + number);
+    const around = [" ", "\t", "\n", "\r", "\v", "\f", "x", ".", "e", "\x00", "-", "0"];
+    const bodies = ["7", "-7", "0.5", "1e2", "0x1f", "inf", "nan", ".5", "5."];
+    const before = Array.from({ length: next(3) }, () => around[next(6)]).join("");
+    const after = Array.from({ length: next(4) }, () => around[next(around.length)]).join("");
+    return `${before}${bodies[next(bodies.length)]}${after}`;
+  });
+
+export const textsToRead = (): string[] =>
+  [...WRITTEN_TEXTS, ...drawnDecimals(), ...drawnHexadecimals(), ...drawnSurroundings()].map(hexOfBytes);
+
+const ARITHMETIC = ["add", "sub", "mul", "div", "idiv", "mod", "pow"];
+const COMPARISONS = ["eq", "ne", "lt", "le", "gt", "ge"];
+const NUMBERS = ["0", "-0", "1", "-1", "2", "3", "0.5", "-0.5", "1.5", "7", "-7", "10", "9007199254740992", "inf", "-inf", "nan"];
+const COMPARED = ["0", "-0", "1", "-1", "1.5", "inf", "-inf", "nan"];
+const MIXED = ["1", "s:10", "s:abc", "nil", "true", "t:1"];
+const COERCED: readonly (readonly [string, string])[] = [
+  ["s:10", "1"],
+  ["1", "s:10"],
+  ["s:0x10", "s:1e2"],
+  ["s:1.5", "s:-5"],
+  ["s:.5", "2"],
+  ["s:inf", "1"],
+  ["s:nan", "1"],
+  ["s:", "1"],
+  ["s:10", "s:abc"],
+];
+const STRINGS = ["s:a", "s:b", "s:10", "s:9", "s:", "s:abc"];
+const UNLIKE = ["1", "s:1", "nil", "true", "false", "t:1", "t:2"];
+const JOINED = ["1", "1.5", "-0", "9007199254740992", "inf", "nan", "s:a", "s:", "nil", "true", "t:1"];
+const SINGLE = [...NUMBERS, "s:10", "s:-5", "s:0x10", "s:1e2", "s:abc", "s:", "nil", "true", "false", "t:1"];
+
+export const operatorsToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
+  const pairs = (ops: readonly string[], left: readonly string[], right: readonly string[]) =>
+    ops.flatMap((op) => left.flatMap((a) => right.map((b) => ({ op, operands: [a, b] }))));
+  return [
+    ...pairs(ARITHMETIC, NUMBERS, NUMBERS),
+    ...pairs(ARITHMETIC, MIXED, MIXED),
+    ...ARITHMETIC.flatMap((op) => COERCED.map((operands) => ({ op, operands: [...operands] }))),
+    ...pairs(COMPARISONS, COMPARED, COMPARED),
+    ...pairs(COMPARISONS, STRINGS, STRINGS),
+    ...pairs(COMPARISONS, UNLIKE, UNLIKE),
+    ...pairs(["concat"], JOINED, JOINED),
+    ...["unm", "len", "not"].flatMap((op) => SINGLE.map((a) => ({ op, operands: [a] }))),
+  ];
 };

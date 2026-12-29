@@ -9,7 +9,7 @@ use core::{ptr, slice};
 use std::panic::catch_unwind;
 
 use spark_program::Program;
-use spark_vm::Vm;
+use spark_vm::{RunOptions, Vm};
 use spark_wire::{ProgramFailure, result};
 
 use crate::bytes::{SparkBytes, SparkErrorBuffer};
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn spark_vm_run(
     // SAFETY: the caller promised that `vm` is null or a VM that is still held, which no other thread is calling.
     let status = unsafe {
         call(vm, |state| {
-            state.answer = result::run(&state.vm.run());
+            state.answer = result::run(&state.vm.run(&RunOptions::default()));
             result = SparkBytes::of(&state.answer);
         })
     };
@@ -213,7 +213,7 @@ mod tests {
 
     use spark_corpus::CorpusHost;
     use spark_program::Program;
-    use spark_vm::Vm;
+    use spark_vm::{RunOptions, Vm};
     use spark_wire::result;
 
     use super::{SparkVm, call, spark_vm_free, spark_vm_new, spark_vm_run, spark_vm_start};
@@ -308,13 +308,19 @@ mod tests {
         assert_eq!(made.declared, [0; 8]);
         assert_eq!(made.message_length, 0);
         for _ in 0..3 {
-            assert_eq!(run(made.vm), result::run(&native.run()));
+            assert_eq!(
+                run(made.vm),
+                result::run(&native.run(&RunOptions::default()))
+            );
         }
 
         // SAFETY: `made.vm` is a VM this test made and has not freed.
         assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
         native.start();
-        assert_eq!(run(made.vm), result::run(&native.run()));
+        assert_eq!(
+            run(made.vm),
+            result::run(&native.run(&RunOptions::default()))
+        );
         // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
         assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);
         assert!(Heard::take(heard).progress.is_empty());
@@ -456,7 +462,10 @@ mod tests {
         let status = unsafe { call(made.vm, |_| panic!("a fault of the VM's own")) };
 
         assert_eq!(status, SparkStatus::Panic);
-        assert_eq!(run(made.vm), result::run(&native.run()));
+        assert_eq!(
+            run(made.vm),
+            result::run(&native.run(&RunOptions::default()))
+        );
         // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
         assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);
         Heard::take(heard);
@@ -473,7 +482,10 @@ mod tests {
         let refused = unsafe { spark_vm_run(made.vm, ptr::null_mut()) };
         assert_eq!(refused, SparkStatus::NullPointer);
 
-        assert_eq!(run(made.vm), result::run(&native.run()));
+        assert_eq!(
+            run(made.vm),
+            result::run(&native.run(&RunOptions::default()))
+        );
         // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
         assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);
         Heard::take(heard);
@@ -496,7 +508,10 @@ mod tests {
             assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
         }
         native.start();
-        assert_eq!(run(made.vm), result::run(&native.run()));
+        assert_eq!(
+            run(made.vm),
+            result::run(&native.run(&RunOptions::default()))
+        );
 
         // SAFETY: `made.vm` is a VM this test made, which it frees here and does not use again.
         assert_eq!(unsafe { spark_vm_free(made.vm) }, SparkStatus::Ok);

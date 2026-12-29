@@ -1,0 +1,3200 @@
+add 0 0 = 0
+add 0 -0 = 0
+add 0 1 = 1
+add 0 -1 = -1
+add 0 2 = 2
+add 0 3 = 3
+add 0 0.5 = 0.5
+add 0 -0.5 = -0.5
+add 0 1.5 = 1.5
+add 0 7 = 7
+add 0 -7 = -7
+add 0 10 = 10
+add 0 9007199254740992 = 9007199254740992
+add 0 inf = inf
+add 0 -inf = -inf
+add 0 nan = nan
+add -0 0 = 0
+add -0 -0 = -0
+add -0 1 = 1
+add -0 -1 = -1
+add -0 2 = 2
+add -0 3 = 3
+add -0 0.5 = 0.5
+add -0 -0.5 = -0.5
+add -0 1.5 = 1.5
+add -0 7 = 7
+add -0 -7 = -7
+add -0 10 = 10
+add -0 9007199254740992 = 9007199254740992
+add -0 inf = inf
+add -0 -inf = -inf
+add -0 nan = nan
+add 1 0 = 1
+add 1 -0 = 1
+add 1 1 = 2
+add 1 -1 = 0
+add 1 2 = 3
+add 1 3 = 4
+add 1 0.5 = 1.5
+add 1 -0.5 = 0.5
+add 1 1.5 = 2.5
+add 1 7 = 8
+add 1 -7 = -6
+add 1 10 = 11
+add 1 9007199254740992 = 9007199254740992
+add 1 inf = inf
+add 1 -inf = -inf
+add 1 nan = nan
+add -1 0 = -1
+add -1 -0 = -1
+add -1 1 = 0
+add -1 -1 = -2
+add -1 2 = 1
+add -1 3 = 2
+add -1 0.5 = -0.5
+add -1 -0.5 = -1.5
+add -1 1.5 = 0.5
+add -1 7 = 6
+add -1 -7 = -8
+add -1 10 = 9
+add -1 9007199254740992 = 9007199254740991
+add -1 inf = inf
+add -1 -inf = -inf
+add -1 nan = nan
+add 2 0 = 2
+add 2 -0 = 2
+add 2 1 = 3
+add 2 -1 = 1
+add 2 2 = 4
+add 2 3 = 5
+add 2 0.5 = 2.5
+add 2 -0.5 = 1.5
+add 2 1.5 = 3.5
+add 2 7 = 9
+add 2 -7 = -5
+add 2 10 = 12
+add 2 9007199254740992 = 9007199254740994
+add 2 inf = inf
+add 2 -inf = -inf
+add 2 nan = nan
+add 3 0 = 3
+add 3 -0 = 3
+add 3 1 = 4
+add 3 -1 = 2
+add 3 2 = 5
+add 3 3 = 6
+add 3 0.5 = 3.5
+add 3 -0.5 = 2.5
+add 3 1.5 = 4.5
+add 3 7 = 10
+add 3 -7 = -4
+add 3 10 = 13
+add 3 9007199254740992 = 9007199254740996
+add 3 inf = inf
+add 3 -inf = -inf
+add 3 nan = nan
+add 0.5 0 = 0.5
+add 0.5 -0 = 0.5
+add 0.5 1 = 1.5
+add 0.5 -1 = -0.5
+add 0.5 2 = 2.5
+add 0.5 3 = 3.5
+add 0.5 0.5 = 1
+add 0.5 -0.5 = 0
+add 0.5 1.5 = 2
+add 0.5 7 = 7.5
+add 0.5 -7 = -6.5
+add 0.5 10 = 10.5
+add 0.5 9007199254740992 = 9007199254740992
+add 0.5 inf = inf
+add 0.5 -inf = -inf
+add 0.5 nan = nan
+add -0.5 0 = -0.5
+add -0.5 -0 = -0.5
+add -0.5 1 = 0.5
+add -0.5 -1 = -1.5
+add -0.5 2 = 1.5
+add -0.5 3 = 2.5
+add -0.5 0.5 = 0
+add -0.5 -0.5 = -1
+add -0.5 1.5 = 1
+add -0.5 7 = 6.5
+add -0.5 -7 = -7.5
+add -0.5 10 = 9.5
+add -0.5 9007199254740992 = 9007199254740992
+add -0.5 inf = inf
+add -0.5 -inf = -inf
+add -0.5 nan = nan
+add 1.5 0 = 1.5
+add 1.5 -0 = 1.5
+add 1.5 1 = 2.5
+add 1.5 -1 = 0.5
+add 1.5 2 = 3.5
+add 1.5 3 = 4.5
+add 1.5 0.5 = 2
+add 1.5 -0.5 = 1
+add 1.5 1.5 = 3
+add 1.5 7 = 8.5
+add 1.5 -7 = -5.5
+add 1.5 10 = 11.5
+add 1.5 9007199254740992 = 9007199254740994
+add 1.5 inf = inf
+add 1.5 -inf = -inf
+add 1.5 nan = nan
+add 7 0 = 7
+add 7 -0 = 7
+add 7 1 = 8
+add 7 -1 = 6
+add 7 2 = 9
+add 7 3 = 10
+add 7 0.5 = 7.5
+add 7 -0.5 = 6.5
+add 7 1.5 = 8.5
+add 7 7 = 14
+add 7 -7 = 0
+add 7 10 = 17
+add 7 9007199254740992 = 9007199254741000
+add 7 inf = inf
+add 7 -inf = -inf
+add 7 nan = nan
+add -7 0 = -7
+add -7 -0 = -7
+add -7 1 = -6
+add -7 -1 = -8
+add -7 2 = -5
+add -7 3 = -4
+add -7 0.5 = -6.5
+add -7 -0.5 = -7.5
+add -7 1.5 = -5.5
+add -7 7 = 0
+add -7 -7 = -14
+add -7 10 = 3
+add -7 9007199254740992 = 9007199254740985
+add -7 inf = inf
+add -7 -inf = -inf
+add -7 nan = nan
+add 10 0 = 10
+add 10 -0 = 10
+add 10 1 = 11
+add 10 -1 = 9
+add 10 2 = 12
+add 10 3 = 13
+add 10 0.5 = 10.5
+add 10 -0.5 = 9.5
+add 10 1.5 = 11.5
+add 10 7 = 17
+add 10 -7 = 3
+add 10 10 = 20
+add 10 9007199254740992 = 9007199254741002
+add 10 inf = inf
+add 10 -inf = -inf
+add 10 nan = nan
+add 9007199254740992 0 = 9007199254740992
+add 9007199254740992 -0 = 9007199254740992
+add 9007199254740992 1 = 9007199254740992
+add 9007199254740992 -1 = 9007199254740991
+add 9007199254740992 2 = 9007199254740994
+add 9007199254740992 3 = 9007199254740996
+add 9007199254740992 0.5 = 9007199254740992
+add 9007199254740992 -0.5 = 9007199254740992
+add 9007199254740992 1.5 = 9007199254740994
+add 9007199254740992 7 = 9007199254741000
+add 9007199254740992 -7 = 9007199254740985
+add 9007199254740992 10 = 9007199254741002
+add 9007199254740992 9007199254740992 = 18014398509481984
+add 9007199254740992 inf = inf
+add 9007199254740992 -inf = -inf
+add 9007199254740992 nan = nan
+add inf 0 = inf
+add inf -0 = inf
+add inf 1 = inf
+add inf -1 = inf
+add inf 2 = inf
+add inf 3 = inf
+add inf 0.5 = inf
+add inf -0.5 = inf
+add inf 1.5 = inf
+add inf 7 = inf
+add inf -7 = inf
+add inf 10 = inf
+add inf 9007199254740992 = inf
+add inf inf = inf
+add inf -inf = nan
+add inf nan = nan
+add -inf 0 = -inf
+add -inf -0 = -inf
+add -inf 1 = -inf
+add -inf -1 = -inf
+add -inf 2 = -inf
+add -inf 3 = -inf
+add -inf 0.5 = -inf
+add -inf -0.5 = -inf
+add -inf 1.5 = -inf
+add -inf 7 = -inf
+add -inf -7 = -inf
+add -inf 10 = -inf
+add -inf 9007199254740992 = -inf
+add -inf inf = nan
+add -inf -inf = -inf
+add -inf nan = nan
+add nan 0 = nan
+add nan -0 = nan
+add nan 1 = nan
+add nan -1 = nan
+add nan 2 = nan
+add nan 3 = nan
+add nan 0.5 = nan
+add nan -0.5 = nan
+add nan 1.5 = nan
+add nan 7 = nan
+add nan -7 = nan
+add nan 10 = nan
+add nan 9007199254740992 = nan
+add nan inf = nan
+add nan -inf = nan
+add nan nan = nan
+sub 0 0 = 0
+sub 0 -0 = 0
+sub 0 1 = -1
+sub 0 -1 = 1
+sub 0 2 = -2
+sub 0 3 = -3
+sub 0 0.5 = -0.5
+sub 0 -0.5 = 0.5
+sub 0 1.5 = -1.5
+sub 0 7 = -7
+sub 0 -7 = 7
+sub 0 10 = -10
+sub 0 9007199254740992 = -9007199254740992
+sub 0 inf = -inf
+sub 0 -inf = inf
+sub 0 nan = nan
+sub -0 0 = -0
+sub -0 -0 = 0
+sub -0 1 = -1
+sub -0 -1 = 1
+sub -0 2 = -2
+sub -0 3 = -3
+sub -0 0.5 = -0.5
+sub -0 -0.5 = 0.5
+sub -0 1.5 = -1.5
+sub -0 7 = -7
+sub -0 -7 = 7
+sub -0 10 = -10
+sub -0 9007199254740992 = -9007199254740992
+sub -0 inf = -inf
+sub -0 -inf = inf
+sub -0 nan = nan
+sub 1 0 = 1
+sub 1 -0 = 1
+sub 1 1 = 0
+sub 1 -1 = 2
+sub 1 2 = -1
+sub 1 3 = -2
+sub 1 0.5 = 0.5
+sub 1 -0.5 = 1.5
+sub 1 1.5 = -0.5
+sub 1 7 = -6
+sub 1 -7 = 8
+sub 1 10 = -9
+sub 1 9007199254740992 = -9007199254740991
+sub 1 inf = -inf
+sub 1 -inf = inf
+sub 1 nan = nan
+sub -1 0 = -1
+sub -1 -0 = -1
+sub -1 1 = -2
+sub -1 -1 = 0
+sub -1 2 = -3
+sub -1 3 = -4
+sub -1 0.5 = -1.5
+sub -1 -0.5 = -0.5
+sub -1 1.5 = -2.5
+sub -1 7 = -8
+sub -1 -7 = 6
+sub -1 10 = -11
+sub -1 9007199254740992 = -9007199254740992
+sub -1 inf = -inf
+sub -1 -inf = inf
+sub -1 nan = nan
+sub 2 0 = 2
+sub 2 -0 = 2
+sub 2 1 = 1
+sub 2 -1 = 3
+sub 2 2 = 0
+sub 2 3 = -1
+sub 2 0.5 = 1.5
+sub 2 -0.5 = 2.5
+sub 2 1.5 = 0.5
+sub 2 7 = -5
+sub 2 -7 = 9
+sub 2 10 = -8
+sub 2 9007199254740992 = -9007199254740990
+sub 2 inf = -inf
+sub 2 -inf = inf
+sub 2 nan = nan
+sub 3 0 = 3
+sub 3 -0 = 3
+sub 3 1 = 2
+sub 3 -1 = 4
+sub 3 2 = 1
+sub 3 3 = 0
+sub 3 0.5 = 2.5
+sub 3 -0.5 = 3.5
+sub 3 1.5 = 1.5
+sub 3 7 = -4
+sub 3 -7 = 10
+sub 3 10 = -7
+sub 3 9007199254740992 = -9007199254740989
+sub 3 inf = -inf
+sub 3 -inf = inf
+sub 3 nan = nan
+sub 0.5 0 = 0.5
+sub 0.5 -0 = 0.5
+sub 0.5 1 = -0.5
+sub 0.5 -1 = 1.5
+sub 0.5 2 = -1.5
+sub 0.5 3 = -2.5
+sub 0.5 0.5 = 0
+sub 0.5 -0.5 = 1
+sub 0.5 1.5 = -1
+sub 0.5 7 = -6.5
+sub 0.5 -7 = 7.5
+sub 0.5 10 = -9.5
+sub 0.5 9007199254740992 = -9007199254740992
+sub 0.5 inf = -inf
+sub 0.5 -inf = inf
+sub 0.5 nan = nan
+sub -0.5 0 = -0.5
+sub -0.5 -0 = -0.5
+sub -0.5 1 = -1.5
+sub -0.5 -1 = 0.5
+sub -0.5 2 = -2.5
+sub -0.5 3 = -3.5
+sub -0.5 0.5 = -1
+sub -0.5 -0.5 = 0
+sub -0.5 1.5 = -2
+sub -0.5 7 = -7.5
+sub -0.5 -7 = 6.5
+sub -0.5 10 = -10.5
+sub -0.5 9007199254740992 = -9007199254740992
+sub -0.5 inf = -inf
+sub -0.5 -inf = inf
+sub -0.5 nan = nan
+sub 1.5 0 = 1.5
+sub 1.5 -0 = 1.5
+sub 1.5 1 = 0.5
+sub 1.5 -1 = 2.5
+sub 1.5 2 = -0.5
+sub 1.5 3 = -1.5
+sub 1.5 0.5 = 1
+sub 1.5 -0.5 = 2
+sub 1.5 1.5 = 0
+sub 1.5 7 = -5.5
+sub 1.5 -7 = 8.5
+sub 1.5 10 = -8.5
+sub 1.5 9007199254740992 = -9007199254740990
+sub 1.5 inf = -inf
+sub 1.5 -inf = inf
+sub 1.5 nan = nan
+sub 7 0 = 7
+sub 7 -0 = 7
+sub 7 1 = 6
+sub 7 -1 = 8
+sub 7 2 = 5
+sub 7 3 = 4
+sub 7 0.5 = 6.5
+sub 7 -0.5 = 7.5
+sub 7 1.5 = 5.5
+sub 7 7 = 0
+sub 7 -7 = 14
+sub 7 10 = -3
+sub 7 9007199254740992 = -9007199254740985
+sub 7 inf = -inf
+sub 7 -inf = inf
+sub 7 nan = nan
+sub -7 0 = -7
+sub -7 -0 = -7
+sub -7 1 = -8
+sub -7 -1 = -6
+sub -7 2 = -9
+sub -7 3 = -10
+sub -7 0.5 = -7.5
+sub -7 -0.5 = -6.5
+sub -7 1.5 = -8.5
+sub -7 7 = -14
+sub -7 -7 = 0
+sub -7 10 = -17
+sub -7 9007199254740992 = -9007199254741000
+sub -7 inf = -inf
+sub -7 -inf = inf
+sub -7 nan = nan
+sub 10 0 = 10
+sub 10 -0 = 10
+sub 10 1 = 9
+sub 10 -1 = 11
+sub 10 2 = 8
+sub 10 3 = 7
+sub 10 0.5 = 9.5
+sub 10 -0.5 = 10.5
+sub 10 1.5 = 8.5
+sub 10 7 = 3
+sub 10 -7 = 17
+sub 10 10 = 0
+sub 10 9007199254740992 = -9007199254740982
+sub 10 inf = -inf
+sub 10 -inf = inf
+sub 10 nan = nan
+sub 9007199254740992 0 = 9007199254740992
+sub 9007199254740992 -0 = 9007199254740992
+sub 9007199254740992 1 = 9007199254740991
+sub 9007199254740992 -1 = 9007199254740992
+sub 9007199254740992 2 = 9007199254740990
+sub 9007199254740992 3 = 9007199254740989
+sub 9007199254740992 0.5 = 9007199254740992
+sub 9007199254740992 -0.5 = 9007199254740992
+sub 9007199254740992 1.5 = 9007199254740990
+sub 9007199254740992 7 = 9007199254740985
+sub 9007199254740992 -7 = 9007199254741000
+sub 9007199254740992 10 = 9007199254740982
+sub 9007199254740992 9007199254740992 = 0
+sub 9007199254740992 inf = -inf
+sub 9007199254740992 -inf = inf
+sub 9007199254740992 nan = nan
+sub inf 0 = inf
+sub inf -0 = inf
+sub inf 1 = inf
+sub inf -1 = inf
+sub inf 2 = inf
+sub inf 3 = inf
+sub inf 0.5 = inf
+sub inf -0.5 = inf
+sub inf 1.5 = inf
+sub inf 7 = inf
+sub inf -7 = inf
+sub inf 10 = inf
+sub inf 9007199254740992 = inf
+sub inf inf = nan
+sub inf -inf = inf
+sub inf nan = nan
+sub -inf 0 = -inf
+sub -inf -0 = -inf
+sub -inf 1 = -inf
+sub -inf -1 = -inf
+sub -inf 2 = -inf
+sub -inf 3 = -inf
+sub -inf 0.5 = -inf
+sub -inf -0.5 = -inf
+sub -inf 1.5 = -inf
+sub -inf 7 = -inf
+sub -inf -7 = -inf
+sub -inf 10 = -inf
+sub -inf 9007199254740992 = -inf
+sub -inf inf = -inf
+sub -inf -inf = nan
+sub -inf nan = nan
+sub nan 0 = nan
+sub nan -0 = nan
+sub nan 1 = nan
+sub nan -1 = nan
+sub nan 2 = nan
+sub nan 3 = nan
+sub nan 0.5 = nan
+sub nan -0.5 = nan
+sub nan 1.5 = nan
+sub nan 7 = nan
+sub nan -7 = nan
+sub nan 10 = nan
+sub nan 9007199254740992 = nan
+sub nan inf = nan
+sub nan -inf = nan
+sub nan nan = nan
+mul 0 0 = 0
+mul 0 -0 = -0
+mul 0 1 = 0
+mul 0 -1 = -0
+mul 0 2 = 0
+mul 0 3 = 0
+mul 0 0.5 = 0
+mul 0 -0.5 = -0
+mul 0 1.5 = 0
+mul 0 7 = 0
+mul 0 -7 = -0
+mul 0 10 = 0
+mul 0 9007199254740992 = 0
+mul 0 inf = nan
+mul 0 -inf = nan
+mul 0 nan = nan
+mul -0 0 = -0
+mul -0 -0 = 0
+mul -0 1 = -0
+mul -0 -1 = 0
+mul -0 2 = -0
+mul -0 3 = -0
+mul -0 0.5 = -0
+mul -0 -0.5 = 0
+mul -0 1.5 = -0
+mul -0 7 = -0
+mul -0 -7 = 0
+mul -0 10 = -0
+mul -0 9007199254740992 = -0
+mul -0 inf = nan
+mul -0 -inf = nan
+mul -0 nan = nan
+mul 1 0 = 0
+mul 1 -0 = -0
+mul 1 1 = 1
+mul 1 -1 = -1
+mul 1 2 = 2
+mul 1 3 = 3
+mul 1 0.5 = 0.5
+mul 1 -0.5 = -0.5
+mul 1 1.5 = 1.5
+mul 1 7 = 7
+mul 1 -7 = -7
+mul 1 10 = 10
+mul 1 9007199254740992 = 9007199254740992
+mul 1 inf = inf
+mul 1 -inf = -inf
+mul 1 nan = nan
+mul -1 0 = -0
+mul -1 -0 = 0
+mul -1 1 = -1
+mul -1 -1 = 1
+mul -1 2 = -2
+mul -1 3 = -3
+mul -1 0.5 = -0.5
+mul -1 -0.5 = 0.5
+mul -1 1.5 = -1.5
+mul -1 7 = -7
+mul -1 -7 = 7
+mul -1 10 = -10
+mul -1 9007199254740992 = -9007199254740992
+mul -1 inf = -inf
+mul -1 -inf = inf
+mul -1 nan = nan
+mul 2 0 = 0
+mul 2 -0 = -0
+mul 2 1 = 2
+mul 2 -1 = -2
+mul 2 2 = 4
+mul 2 3 = 6
+mul 2 0.5 = 1
+mul 2 -0.5 = -1
+mul 2 1.5 = 3
+mul 2 7 = 14
+mul 2 -7 = -14
+mul 2 10 = 20
+mul 2 9007199254740992 = 18014398509481984
+mul 2 inf = inf
+mul 2 -inf = -inf
+mul 2 nan = nan
+mul 3 0 = 0
+mul 3 -0 = -0
+mul 3 1 = 3
+mul 3 -1 = -3
+mul 3 2 = 6
+mul 3 3 = 9
+mul 3 0.5 = 1.5
+mul 3 -0.5 = -1.5
+mul 3 1.5 = 4.5
+mul 3 7 = 21
+mul 3 -7 = -21
+mul 3 10 = 30
+mul 3 9007199254740992 = 27021597764222976
+mul 3 inf = inf
+mul 3 -inf = -inf
+mul 3 nan = nan
+mul 0.5 0 = 0
+mul 0.5 -0 = -0
+mul 0.5 1 = 0.5
+mul 0.5 -1 = -0.5
+mul 0.5 2 = 1
+mul 0.5 3 = 1.5
+mul 0.5 0.5 = 0.25
+mul 0.5 -0.5 = -0.25
+mul 0.5 1.5 = 0.75
+mul 0.5 7 = 3.5
+mul 0.5 -7 = -3.5
+mul 0.5 10 = 5
+mul 0.5 9007199254740992 = 4503599627370496
+mul 0.5 inf = inf
+mul 0.5 -inf = -inf
+mul 0.5 nan = nan
+mul -0.5 0 = -0
+mul -0.5 -0 = 0
+mul -0.5 1 = -0.5
+mul -0.5 -1 = 0.5
+mul -0.5 2 = -1
+mul -0.5 3 = -1.5
+mul -0.5 0.5 = -0.25
+mul -0.5 -0.5 = 0.25
+mul -0.5 1.5 = -0.75
+mul -0.5 7 = -3.5
+mul -0.5 -7 = 3.5
+mul -0.5 10 = -5
+mul -0.5 9007199254740992 = -4503599627370496
+mul -0.5 inf = -inf
+mul -0.5 -inf = inf
+mul -0.5 nan = nan
+mul 1.5 0 = 0
+mul 1.5 -0 = -0
+mul 1.5 1 = 1.5
+mul 1.5 -1 = -1.5
+mul 1.5 2 = 3
+mul 1.5 3 = 4.5
+mul 1.5 0.5 = 0.75
+mul 1.5 -0.5 = -0.75
+mul 1.5 1.5 = 2.25
+mul 1.5 7 = 10.5
+mul 1.5 -7 = -10.5
+mul 1.5 10 = 15
+mul 1.5 9007199254740992 = 13510798882111488
+mul 1.5 inf = inf
+mul 1.5 -inf = -inf
+mul 1.5 nan = nan
+mul 7 0 = 0
+mul 7 -0 = -0
+mul 7 1 = 7
+mul 7 -1 = -7
+mul 7 2 = 14
+mul 7 3 = 21
+mul 7 0.5 = 3.5
+mul 7 -0.5 = -3.5
+mul 7 1.5 = 10.5
+mul 7 7 = 49
+mul 7 -7 = -49
+mul 7 10 = 70
+mul 7 9007199254740992 = 63050394783186940
+mul 7 inf = inf
+mul 7 -inf = -inf
+mul 7 nan = nan
+mul -7 0 = -0
+mul -7 -0 = 0
+mul -7 1 = -7
+mul -7 -1 = 7
+mul -7 2 = -14
+mul -7 3 = -21
+mul -7 0.5 = -3.5
+mul -7 -0.5 = 3.5
+mul -7 1.5 = -10.5
+mul -7 7 = -49
+mul -7 -7 = 49
+mul -7 10 = -70
+mul -7 9007199254740992 = -63050394783186940
+mul -7 inf = -inf
+mul -7 -inf = inf
+mul -7 nan = nan
+mul 10 0 = 0
+mul 10 -0 = -0
+mul 10 1 = 10
+mul 10 -1 = -10
+mul 10 2 = 20
+mul 10 3 = 30
+mul 10 0.5 = 5
+mul 10 -0.5 = -5
+mul 10 1.5 = 15
+mul 10 7 = 70
+mul 10 -7 = -70
+mul 10 10 = 100
+mul 10 9007199254740992 = 90071992547409920
+mul 10 inf = inf
+mul 10 -inf = -inf
+mul 10 nan = nan
+mul 9007199254740992 0 = 0
+mul 9007199254740992 -0 = -0
+mul 9007199254740992 1 = 9007199254740992
+mul 9007199254740992 -1 = -9007199254740992
+mul 9007199254740992 2 = 18014398509481984
+mul 9007199254740992 3 = 27021597764222976
+mul 9007199254740992 0.5 = 4503599627370496
+mul 9007199254740992 -0.5 = -4503599627370496
+mul 9007199254740992 1.5 = 13510798882111488
+mul 9007199254740992 7 = 63050394783186940
+mul 9007199254740992 -7 = -63050394783186940
+mul 9007199254740992 10 = 90071992547409920
+mul 9007199254740992 9007199254740992 = 8.112963841460668e+31
+mul 9007199254740992 inf = inf
+mul 9007199254740992 -inf = -inf
+mul 9007199254740992 nan = nan
+mul inf 0 = nan
+mul inf -0 = nan
+mul inf 1 = inf
+mul inf -1 = -inf
+mul inf 2 = inf
+mul inf 3 = inf
+mul inf 0.5 = inf
+mul inf -0.5 = -inf
+mul inf 1.5 = inf
+mul inf 7 = inf
+mul inf -7 = -inf
+mul inf 10 = inf
+mul inf 9007199254740992 = inf
+mul inf inf = inf
+mul inf -inf = -inf
+mul inf nan = nan
+mul -inf 0 = nan
+mul -inf -0 = nan
+mul -inf 1 = -inf
+mul -inf -1 = inf
+mul -inf 2 = -inf
+mul -inf 3 = -inf
+mul -inf 0.5 = -inf
+mul -inf -0.5 = inf
+mul -inf 1.5 = -inf
+mul -inf 7 = -inf
+mul -inf -7 = inf
+mul -inf 10 = -inf
+mul -inf 9007199254740992 = -inf
+mul -inf inf = -inf
+mul -inf -inf = inf
+mul -inf nan = nan
+mul nan 0 = nan
+mul nan -0 = nan
+mul nan 1 = nan
+mul nan -1 = nan
+mul nan 2 = nan
+mul nan 3 = nan
+mul nan 0.5 = nan
+mul nan -0.5 = nan
+mul nan 1.5 = nan
+mul nan 7 = nan
+mul nan -7 = nan
+mul nan 10 = nan
+mul nan 9007199254740992 = nan
+mul nan inf = nan
+mul nan -inf = nan
+mul nan nan = nan
+div 0 0 = nan
+div 0 -0 = nan
+div 0 1 = 0
+div 0 -1 = -0
+div 0 2 = 0
+div 0 3 = 0
+div 0 0.5 = 0
+div 0 -0.5 = -0
+div 0 1.5 = 0
+div 0 7 = 0
+div 0 -7 = -0
+div 0 10 = 0
+div 0 9007199254740992 = 0
+div 0 inf = 0
+div 0 -inf = -0
+div 0 nan = nan
+div -0 0 = nan
+div -0 -0 = nan
+div -0 1 = -0
+div -0 -1 = 0
+div -0 2 = -0
+div -0 3 = -0
+div -0 0.5 = -0
+div -0 -0.5 = 0
+div -0 1.5 = -0
+div -0 7 = -0
+div -0 -7 = 0
+div -0 10 = -0
+div -0 9007199254740992 = -0
+div -0 inf = -0
+div -0 -inf = 0
+div -0 nan = nan
+div 1 0 = inf
+div 1 -0 = -inf
+div 1 1 = 1
+div 1 -1 = -1
+div 1 2 = 0.5
+div 1 3 = 0.3333333333333333
+div 1 0.5 = 2
+div 1 -0.5 = -2
+div 1 1.5 = 0.6666666666666666
+div 1 7 = 0.14285714285714285
+div 1 -7 = -0.14285714285714285
+div 1 10 = 0.1
+div 1 9007199254740992 = 1.1102230246251565e-16
+div 1 inf = 0
+div 1 -inf = -0
+div 1 nan = nan
+div -1 0 = -inf
+div -1 -0 = inf
+div -1 1 = -1
+div -1 -1 = 1
+div -1 2 = -0.5
+div -1 3 = -0.3333333333333333
+div -1 0.5 = -2
+div -1 -0.5 = 2
+div -1 1.5 = -0.6666666666666666
+div -1 7 = -0.14285714285714285
+div -1 -7 = 0.14285714285714285
+div -1 10 = -0.1
+div -1 9007199254740992 = -1.1102230246251565e-16
+div -1 inf = -0
+div -1 -inf = 0
+div -1 nan = nan
+div 2 0 = inf
+div 2 -0 = -inf
+div 2 1 = 2
+div 2 -1 = -2
+div 2 2 = 1
+div 2 3 = 0.6666666666666666
+div 2 0.5 = 4
+div 2 -0.5 = -4
+div 2 1.5 = 1.3333333333333333
+div 2 7 = 0.2857142857142857
+div 2 -7 = -0.2857142857142857
+div 2 10 = 0.2
+div 2 9007199254740992 = 2.220446049250313e-16
+div 2 inf = 0
+div 2 -inf = -0
+div 2 nan = nan
+div 3 0 = inf
+div 3 -0 = -inf
+div 3 1 = 3
+div 3 -1 = -3
+div 3 2 = 1.5
+div 3 3 = 1
+div 3 0.5 = 6
+div 3 -0.5 = -6
+div 3 1.5 = 2
+div 3 7 = 0.42857142857142855
+div 3 -7 = -0.42857142857142855
+div 3 10 = 0.3
+div 3 9007199254740992 = 3.3306690738754696e-16
+div 3 inf = 0
+div 3 -inf = -0
+div 3 nan = nan
+div 0.5 0 = inf
+div 0.5 -0 = -inf
+div 0.5 1 = 0.5
+div 0.5 -1 = -0.5
+div 0.5 2 = 0.25
+div 0.5 3 = 0.16666666666666666
+div 0.5 0.5 = 1
+div 0.5 -0.5 = -1
+div 0.5 1.5 = 0.3333333333333333
+div 0.5 7 = 0.07142857142857142
+div 0.5 -7 = -0.07142857142857142
+div 0.5 10 = 0.05
+div 0.5 9007199254740992 = 5.551115123125783e-17
+div 0.5 inf = 0
+div 0.5 -inf = -0
+div 0.5 nan = nan
+div -0.5 0 = -inf
+div -0.5 -0 = inf
+div -0.5 1 = -0.5
+div -0.5 -1 = 0.5
+div -0.5 2 = -0.25
+div -0.5 3 = -0.16666666666666666
+div -0.5 0.5 = -1
+div -0.5 -0.5 = 1
+div -0.5 1.5 = -0.3333333333333333
+div -0.5 7 = -0.07142857142857142
+div -0.5 -7 = 0.07142857142857142
+div -0.5 10 = -0.05
+div -0.5 9007199254740992 = -5.551115123125783e-17
+div -0.5 inf = -0
+div -0.5 -inf = 0
+div -0.5 nan = nan
+div 1.5 0 = inf
+div 1.5 -0 = -inf
+div 1.5 1 = 1.5
+div 1.5 -1 = -1.5
+div 1.5 2 = 0.75
+div 1.5 3 = 0.5
+div 1.5 0.5 = 3
+div 1.5 -0.5 = -3
+div 1.5 1.5 = 1
+div 1.5 7 = 0.21428571428571427
+div 1.5 -7 = -0.21428571428571427
+div 1.5 10 = 0.15
+div 1.5 9007199254740992 = 1.6653345369377348e-16
+div 1.5 inf = 0
+div 1.5 -inf = -0
+div 1.5 nan = nan
+div 7 0 = inf
+div 7 -0 = -inf
+div 7 1 = 7
+div 7 -1 = -7
+div 7 2 = 3.5
+div 7 3 = 2.3333333333333335
+div 7 0.5 = 14
+div 7 -0.5 = -14
+div 7 1.5 = 4.666666666666667
+div 7 7 = 1
+div 7 -7 = -1
+div 7 10 = 0.7
+div 7 9007199254740992 = 7.771561172376096e-16
+div 7 inf = 0
+div 7 -inf = -0
+div 7 nan = nan
+div -7 0 = -inf
+div -7 -0 = inf
+div -7 1 = -7
+div -7 -1 = 7
+div -7 2 = -3.5
+div -7 3 = -2.3333333333333335
+div -7 0.5 = -14
+div -7 -0.5 = 14
+div -7 1.5 = -4.666666666666667
+div -7 7 = -1
+div -7 -7 = 1
+div -7 10 = -0.7
+div -7 9007199254740992 = -7.771561172376096e-16
+div -7 inf = -0
+div -7 -inf = 0
+div -7 nan = nan
+div 10 0 = inf
+div 10 -0 = -inf
+div 10 1 = 10
+div 10 -1 = -10
+div 10 2 = 5
+div 10 3 = 3.3333333333333335
+div 10 0.5 = 20
+div 10 -0.5 = -20
+div 10 1.5 = 6.666666666666667
+div 10 7 = 1.4285714285714286
+div 10 -7 = -1.4285714285714286
+div 10 10 = 1
+div 10 9007199254740992 = 1.1102230246251565e-15
+div 10 inf = 0
+div 10 -inf = -0
+div 10 nan = nan
+div 9007199254740992 0 = inf
+div 9007199254740992 -0 = -inf
+div 9007199254740992 1 = 9007199254740992
+div 9007199254740992 -1 = -9007199254740992
+div 9007199254740992 2 = 4503599627370496
+div 9007199254740992 3 = 3002399751580330.5
+div 9007199254740992 0.5 = 18014398509481984
+div 9007199254740992 -0.5 = -18014398509481984
+div 9007199254740992 1.5 = 6004799503160661
+div 9007199254740992 7 = 1286742750677284.5
+div 9007199254740992 -7 = -1286742750677284.5
+div 9007199254740992 10 = 900719925474099.2
+div 9007199254740992 9007199254740992 = 1
+div 9007199254740992 inf = 0
+div 9007199254740992 -inf = -0
+div 9007199254740992 nan = nan
+div inf 0 = inf
+div inf -0 = -inf
+div inf 1 = inf
+div inf -1 = -inf
+div inf 2 = inf
+div inf 3 = inf
+div inf 0.5 = inf
+div inf -0.5 = -inf
+div inf 1.5 = inf
+div inf 7 = inf
+div inf -7 = -inf
+div inf 10 = inf
+div inf 9007199254740992 = inf
+div inf inf = nan
+div inf -inf = nan
+div inf nan = nan
+div -inf 0 = -inf
+div -inf -0 = inf
+div -inf 1 = -inf
+div -inf -1 = inf
+div -inf 2 = -inf
+div -inf 3 = -inf
+div -inf 0.5 = -inf
+div -inf -0.5 = inf
+div -inf 1.5 = -inf
+div -inf 7 = -inf
+div -inf -7 = inf
+div -inf 10 = -inf
+div -inf 9007199254740992 = -inf
+div -inf inf = nan
+div -inf -inf = nan
+div -inf nan = nan
+div nan 0 = nan
+div nan -0 = nan
+div nan 1 = nan
+div nan -1 = nan
+div nan 2 = nan
+div nan 3 = nan
+div nan 0.5 = nan
+div nan -0.5 = nan
+div nan 1.5 = nan
+div nan 7 = nan
+div nan -7 = nan
+div nan 10 = nan
+div nan 9007199254740992 = nan
+div nan inf = nan
+div nan -inf = nan
+div nan nan = nan
+idiv 0 0 = nan
+idiv 0 -0 = nan
+idiv 0 1 = 0
+idiv 0 -1 = -0
+idiv 0 2 = 0
+idiv 0 3 = 0
+idiv 0 0.5 = 0
+idiv 0 -0.5 = -0
+idiv 0 1.5 = 0
+idiv 0 7 = 0
+idiv 0 -7 = -0
+idiv 0 10 = 0
+idiv 0 9007199254740992 = 0
+idiv 0 inf = 0
+idiv 0 -inf = -0
+idiv 0 nan = nan
+idiv -0 0 = nan
+idiv -0 -0 = nan
+idiv -0 1 = -0
+idiv -0 -1 = 0
+idiv -0 2 = -0
+idiv -0 3 = -0
+idiv -0 0.5 = -0
+idiv -0 -0.5 = 0
+idiv -0 1.5 = -0
+idiv -0 7 = -0
+idiv -0 -7 = 0
+idiv -0 10 = -0
+idiv -0 9007199254740992 = -0
+idiv -0 inf = -0
+idiv -0 -inf = 0
+idiv -0 nan = nan
+idiv 1 0 = inf
+idiv 1 -0 = -inf
+idiv 1 1 = 1
+idiv 1 -1 = -1
+idiv 1 2 = 0
+idiv 1 3 = 0
+idiv 1 0.5 = 2
+idiv 1 -0.5 = -2
+idiv 1 1.5 = 0
+idiv 1 7 = 0
+idiv 1 -7 = -1
+idiv 1 10 = 0
+idiv 1 9007199254740992 = 0
+idiv 1 inf = 0
+idiv 1 -inf = -0
+idiv 1 nan = nan
+idiv -1 0 = -inf
+idiv -1 -0 = inf
+idiv -1 1 = -1
+idiv -1 -1 = 1
+idiv -1 2 = -1
+idiv -1 3 = -1
+idiv -1 0.5 = -2
+idiv -1 -0.5 = 2
+idiv -1 1.5 = -1
+idiv -1 7 = -1
+idiv -1 -7 = 0
+idiv -1 10 = -1
+idiv -1 9007199254740992 = -1
+idiv -1 inf = -0
+idiv -1 -inf = 0
+idiv -1 nan = nan
+idiv 2 0 = inf
+idiv 2 -0 = -inf
+idiv 2 1 = 2
+idiv 2 -1 = -2
+idiv 2 2 = 1
+idiv 2 3 = 0
+idiv 2 0.5 = 4
+idiv 2 -0.5 = -4
+idiv 2 1.5 = 1
+idiv 2 7 = 0
+idiv 2 -7 = -1
+idiv 2 10 = 0
+idiv 2 9007199254740992 = 0
+idiv 2 inf = 0
+idiv 2 -inf = -0
+idiv 2 nan = nan
+idiv 3 0 = inf
+idiv 3 -0 = -inf
+idiv 3 1 = 3
+idiv 3 -1 = -3
+idiv 3 2 = 1
+idiv 3 3 = 1
+idiv 3 0.5 = 6
+idiv 3 -0.5 = -6
+idiv 3 1.5 = 2
+idiv 3 7 = 0
+idiv 3 -7 = -1
+idiv 3 10 = 0
+idiv 3 9007199254740992 = 0
+idiv 3 inf = 0
+idiv 3 -inf = -0
+idiv 3 nan = nan
+idiv 0.5 0 = inf
+idiv 0.5 -0 = -inf
+idiv 0.5 1 = 0
+idiv 0.5 -1 = -1
+idiv 0.5 2 = 0
+idiv 0.5 3 = 0
+idiv 0.5 0.5 = 1
+idiv 0.5 -0.5 = -1
+idiv 0.5 1.5 = 0
+idiv 0.5 7 = 0
+idiv 0.5 -7 = -1
+idiv 0.5 10 = 0
+idiv 0.5 9007199254740992 = 0
+idiv 0.5 inf = 0
+idiv 0.5 -inf = -0
+idiv 0.5 nan = nan
+idiv -0.5 0 = -inf
+idiv -0.5 -0 = inf
+idiv -0.5 1 = -1
+idiv -0.5 -1 = 0
+idiv -0.5 2 = -1
+idiv -0.5 3 = -1
+idiv -0.5 0.5 = -1
+idiv -0.5 -0.5 = 1
+idiv -0.5 1.5 = -1
+idiv -0.5 7 = -1
+idiv -0.5 -7 = 0
+idiv -0.5 10 = -1
+idiv -0.5 9007199254740992 = -1
+idiv -0.5 inf = -0
+idiv -0.5 -inf = 0
+idiv -0.5 nan = nan
+idiv 1.5 0 = inf
+idiv 1.5 -0 = -inf
+idiv 1.5 1 = 1
+idiv 1.5 -1 = -2
+idiv 1.5 2 = 0
+idiv 1.5 3 = 0
+idiv 1.5 0.5 = 3
+idiv 1.5 -0.5 = -3
+idiv 1.5 1.5 = 1
+idiv 1.5 7 = 0
+idiv 1.5 -7 = -1
+idiv 1.5 10 = 0
+idiv 1.5 9007199254740992 = 0
+idiv 1.5 inf = 0
+idiv 1.5 -inf = -0
+idiv 1.5 nan = nan
+idiv 7 0 = inf
+idiv 7 -0 = -inf
+idiv 7 1 = 7
+idiv 7 -1 = -7
+idiv 7 2 = 3
+idiv 7 3 = 2
+idiv 7 0.5 = 14
+idiv 7 -0.5 = -14
+idiv 7 1.5 = 4
+idiv 7 7 = 1
+idiv 7 -7 = -1
+idiv 7 10 = 0
+idiv 7 9007199254740992 = 0
+idiv 7 inf = 0
+idiv 7 -inf = -0
+idiv 7 nan = nan
+idiv -7 0 = -inf
+idiv -7 -0 = inf
+idiv -7 1 = -7
+idiv -7 -1 = 7
+idiv -7 2 = -4
+idiv -7 3 = -3
+idiv -7 0.5 = -14
+idiv -7 -0.5 = 14
+idiv -7 1.5 = -5
+idiv -7 7 = -1
+idiv -7 -7 = 1
+idiv -7 10 = -1
+idiv -7 9007199254740992 = -1
+idiv -7 inf = -0
+idiv -7 -inf = 0
+idiv -7 nan = nan
+idiv 10 0 = inf
+idiv 10 -0 = -inf
+idiv 10 1 = 10
+idiv 10 -1 = -10
+idiv 10 2 = 5
+idiv 10 3 = 3
+idiv 10 0.5 = 20
+idiv 10 -0.5 = -20
+idiv 10 1.5 = 6
+idiv 10 7 = 1
+idiv 10 -7 = -2
+idiv 10 10 = 1
+idiv 10 9007199254740992 = 0
+idiv 10 inf = 0
+idiv 10 -inf = -0
+idiv 10 nan = nan
+idiv 9007199254740992 0 = inf
+idiv 9007199254740992 -0 = -inf
+idiv 9007199254740992 1 = 9007199254740992
+idiv 9007199254740992 -1 = -9007199254740992
+idiv 9007199254740992 2 = 4503599627370496
+idiv 9007199254740992 3 = 3002399751580330
+idiv 9007199254740992 0.5 = 18014398509481984
+idiv 9007199254740992 -0.5 = -18014398509481984
+idiv 9007199254740992 1.5 = 6004799503160661
+idiv 9007199254740992 7 = 1286742750677284
+idiv 9007199254740992 -7 = -1286742750677285
+idiv 9007199254740992 10 = 900719925474099
+idiv 9007199254740992 9007199254740992 = 1
+idiv 9007199254740992 inf = 0
+idiv 9007199254740992 -inf = -0
+idiv 9007199254740992 nan = nan
+idiv inf 0 = inf
+idiv inf -0 = -inf
+idiv inf 1 = inf
+idiv inf -1 = -inf
+idiv inf 2 = inf
+idiv inf 3 = inf
+idiv inf 0.5 = inf
+idiv inf -0.5 = -inf
+idiv inf 1.5 = inf
+idiv inf 7 = inf
+idiv inf -7 = -inf
+idiv inf 10 = inf
+idiv inf 9007199254740992 = inf
+idiv inf inf = nan
+idiv inf -inf = nan
+idiv inf nan = nan
+idiv -inf 0 = -inf
+idiv -inf -0 = inf
+idiv -inf 1 = -inf
+idiv -inf -1 = inf
+idiv -inf 2 = -inf
+idiv -inf 3 = -inf
+idiv -inf 0.5 = -inf
+idiv -inf -0.5 = inf
+idiv -inf 1.5 = -inf
+idiv -inf 7 = -inf
+idiv -inf -7 = inf
+idiv -inf 10 = -inf
+idiv -inf 9007199254740992 = -inf
+idiv -inf inf = nan
+idiv -inf -inf = nan
+idiv -inf nan = nan
+idiv nan 0 = nan
+idiv nan -0 = nan
+idiv nan 1 = nan
+idiv nan -1 = nan
+idiv nan 2 = nan
+idiv nan 3 = nan
+idiv nan 0.5 = nan
+idiv nan -0.5 = nan
+idiv nan 1.5 = nan
+idiv nan 7 = nan
+idiv nan -7 = nan
+idiv nan 10 = nan
+idiv nan 9007199254740992 = nan
+idiv nan inf = nan
+idiv nan -inf = nan
+idiv nan nan = nan
+mod 0 0 = nan
+mod 0 -0 = nan
+mod 0 1 = 0
+mod 0 -1 = 0
+mod 0 2 = 0
+mod 0 3 = 0
+mod 0 0.5 = 0
+mod 0 -0.5 = 0
+mod 0 1.5 = 0
+mod 0 7 = 0
+mod 0 -7 = 0
+mod 0 10 = 0
+mod 0 9007199254740992 = 0
+mod 0 inf = nan
+mod 0 -inf = nan
+mod 0 nan = nan
+mod -0 0 = nan
+mod -0 -0 = nan
+mod -0 1 = 0
+mod -0 -1 = 0
+mod -0 2 = 0
+mod -0 3 = 0
+mod -0 0.5 = 0
+mod -0 -0.5 = 0
+mod -0 1.5 = 0
+mod -0 7 = 0
+mod -0 -7 = 0
+mod -0 10 = 0
+mod -0 9007199254740992 = 0
+mod -0 inf = nan
+mod -0 -inf = nan
+mod -0 nan = nan
+mod 1 0 = nan
+mod 1 -0 = nan
+mod 1 1 = 0
+mod 1 -1 = 0
+mod 1 2 = 1
+mod 1 3 = 1
+mod 1 0.5 = 0
+mod 1 -0.5 = 0
+mod 1 1.5 = 1
+mod 1 7 = 1
+mod 1 -7 = -6
+mod 1 10 = 1
+mod 1 9007199254740992 = 1
+mod 1 inf = nan
+mod 1 -inf = nan
+mod 1 nan = nan
+mod -1 0 = nan
+mod -1 -0 = nan
+mod -1 1 = 0
+mod -1 -1 = 0
+mod -1 2 = 1
+mod -1 3 = 2
+mod -1 0.5 = 0
+mod -1 -0.5 = 0
+mod -1 1.5 = 0.5
+mod -1 7 = 6
+mod -1 -7 = -1
+mod -1 10 = 9
+mod -1 9007199254740992 = 9007199254740991
+mod -1 inf = nan
+mod -1 -inf = nan
+mod -1 nan = nan
+mod 2 0 = nan
+mod 2 -0 = nan
+mod 2 1 = 0
+mod 2 -1 = 0
+mod 2 2 = 0
+mod 2 3 = 2
+mod 2 0.5 = 0
+mod 2 -0.5 = 0
+mod 2 1.5 = 0.5
+mod 2 7 = 2
+mod 2 -7 = -5
+mod 2 10 = 2
+mod 2 9007199254740992 = 2
+mod 2 inf = nan
+mod 2 -inf = nan
+mod 2 nan = nan
+mod 3 0 = nan
+mod 3 -0 = nan
+mod 3 1 = 0
+mod 3 -1 = 0
+mod 3 2 = 1
+mod 3 3 = 0
+mod 3 0.5 = 0
+mod 3 -0.5 = 0
+mod 3 1.5 = 0
+mod 3 7 = 3
+mod 3 -7 = -4
+mod 3 10 = 3
+mod 3 9007199254740992 = 3
+mod 3 inf = nan
+mod 3 -inf = nan
+mod 3 nan = nan
+mod 0.5 0 = nan
+mod 0.5 -0 = nan
+mod 0.5 1 = 0.5
+mod 0.5 -1 = -0.5
+mod 0.5 2 = 0.5
+mod 0.5 3 = 0.5
+mod 0.5 0.5 = 0
+mod 0.5 -0.5 = 0
+mod 0.5 1.5 = 0.5
+mod 0.5 7 = 0.5
+mod 0.5 -7 = -6.5
+mod 0.5 10 = 0.5
+mod 0.5 9007199254740992 = 0.5
+mod 0.5 inf = nan
+mod 0.5 -inf = nan
+mod 0.5 nan = nan
+mod -0.5 0 = nan
+mod -0.5 -0 = nan
+mod -0.5 1 = 0.5
+mod -0.5 -1 = -0.5
+mod -0.5 2 = 1.5
+mod -0.5 3 = 2.5
+mod -0.5 0.5 = 0
+mod -0.5 -0.5 = 0
+mod -0.5 1.5 = 1
+mod -0.5 7 = 6.5
+mod -0.5 -7 = -0.5
+mod -0.5 10 = 9.5
+mod -0.5 9007199254740992 = 9007199254740992
+mod -0.5 inf = nan
+mod -0.5 -inf = nan
+mod -0.5 nan = nan
+mod 1.5 0 = nan
+mod 1.5 -0 = nan
+mod 1.5 1 = 0.5
+mod 1.5 -1 = -0.5
+mod 1.5 2 = 1.5
+mod 1.5 3 = 1.5
+mod 1.5 0.5 = 0
+mod 1.5 -0.5 = 0
+mod 1.5 1.5 = 0
+mod 1.5 7 = 1.5
+mod 1.5 -7 = -5.5
+mod 1.5 10 = 1.5
+mod 1.5 9007199254740992 = 1.5
+mod 1.5 inf = nan
+mod 1.5 -inf = nan
+mod 1.5 nan = nan
+mod 7 0 = nan
+mod 7 -0 = nan
+mod 7 1 = 0
+mod 7 -1 = 0
+mod 7 2 = 1
+mod 7 3 = 1
+mod 7 0.5 = 0
+mod 7 -0.5 = 0
+mod 7 1.5 = 1
+mod 7 7 = 0
+mod 7 -7 = 0
+mod 7 10 = 7
+mod 7 9007199254740992 = 7
+mod 7 inf = nan
+mod 7 -inf = nan
+mod 7 nan = nan
+mod -7 0 = nan
+mod -7 -0 = nan
+mod -7 1 = 0
+mod -7 -1 = 0
+mod -7 2 = 1
+mod -7 3 = 2
+mod -7 0.5 = 0
+mod -7 -0.5 = 0
+mod -7 1.5 = 0.5
+mod -7 7 = 0
+mod -7 -7 = 0
+mod -7 10 = 3
+mod -7 9007199254740992 = 9007199254740985
+mod -7 inf = nan
+mod -7 -inf = nan
+mod -7 nan = nan
+mod 10 0 = nan
+mod 10 -0 = nan
+mod 10 1 = 0
+mod 10 -1 = 0
+mod 10 2 = 0
+mod 10 3 = 1
+mod 10 0.5 = 0
+mod 10 -0.5 = 0
+mod 10 1.5 = 1
+mod 10 7 = 3
+mod 10 -7 = -4
+mod 10 10 = 0
+mod 10 9007199254740992 = 10
+mod 10 inf = nan
+mod 10 -inf = nan
+mod 10 nan = nan
+mod 9007199254740992 0 = nan
+mod 9007199254740992 -0 = nan
+mod 9007199254740992 1 = 0
+mod 9007199254740992 -1 = 0
+mod 9007199254740992 2 = 0
+mod 9007199254740992 3 = 2
+mod 9007199254740992 0.5 = 0
+mod 9007199254740992 -0.5 = 0
+mod 9007199254740992 1.5 = 0
+mod 9007199254740992 7 = 4
+mod 9007199254740992 -7 = -4
+mod 9007199254740992 10 = 2
+mod 9007199254740992 9007199254740992 = 0
+mod 9007199254740992 inf = nan
+mod 9007199254740992 -inf = nan
+mod 9007199254740992 nan = nan
+mod inf 0 = nan
+mod inf -0 = nan
+mod inf 1 = nan
+mod inf -1 = nan
+mod inf 2 = nan
+mod inf 3 = nan
+mod inf 0.5 = nan
+mod inf -0.5 = nan
+mod inf 1.5 = nan
+mod inf 7 = nan
+mod inf -7 = nan
+mod inf 10 = nan
+mod inf 9007199254740992 = nan
+mod inf inf = nan
+mod inf -inf = nan
+mod inf nan = nan
+mod -inf 0 = nan
+mod -inf -0 = nan
+mod -inf 1 = nan
+mod -inf -1 = nan
+mod -inf 2 = nan
+mod -inf 3 = nan
+mod -inf 0.5 = nan
+mod -inf -0.5 = nan
+mod -inf 1.5 = nan
+mod -inf 7 = nan
+mod -inf -7 = nan
+mod -inf 10 = nan
+mod -inf 9007199254740992 = nan
+mod -inf inf = nan
+mod -inf -inf = nan
+mod -inf nan = nan
+mod nan 0 = nan
+mod nan -0 = nan
+mod nan 1 = nan
+mod nan -1 = nan
+mod nan 2 = nan
+mod nan 3 = nan
+mod nan 0.5 = nan
+mod nan -0.5 = nan
+mod nan 1.5 = nan
+mod nan 7 = nan
+mod nan -7 = nan
+mod nan 10 = nan
+mod nan 9007199254740992 = nan
+mod nan inf = nan
+mod nan -inf = nan
+mod nan nan = nan
+pow 0 0 = 1
+pow 0 -0 = 1
+pow 0 1 = 0
+pow 0 -1 = inf
+pow 0 2 = 0
+pow 0 3 = 0
+pow 0 0.5 = 0
+pow 0 -0.5 = inf
+pow 0 1.5 = 0
+pow 0 7 = 0
+pow 0 -7 = inf
+pow 0 10 = 0
+pow 0 9007199254740992 = 0
+pow 0 inf = 0
+pow 0 -inf = inf
+pow 0 nan = nan
+pow -0 0 = 1
+pow -0 -0 = 1
+pow -0 1 = -0
+pow -0 -1 = -inf
+pow -0 2 = 0
+pow -0 3 = -0
+pow -0 0.5 = -0
+pow -0 -0.5 = inf
+pow -0 1.5 = 0
+pow -0 7 = -0
+pow -0 -7 = -inf
+pow -0 10 = 0
+pow -0 9007199254740992 = 0
+pow -0 inf = 0
+pow -0 -inf = inf
+pow -0 nan = nan
+pow 1 0 = 1
+pow 1 -0 = 1
+pow 1 1 = 1
+pow 1 -1 = 1
+pow 1 2 = 1
+pow 1 3 = 1
+pow 1 0.5 = 1
+pow 1 -0.5 = 1
+pow 1 1.5 = 1
+pow 1 7 = 1
+pow 1 -7 = 1
+pow 1 10 = 1
+pow 1 9007199254740992 = 1
+pow 1 inf = 1
+pow 1 -inf = 1
+pow 1 nan = 1
+pow -1 0 = 1
+pow -1 -0 = 1
+pow -1 1 = -1
+pow -1 -1 = -1
+pow -1 2 = 1
+pow -1 3 = -1
+pow -1 0.5 = nan
+pow -1 -0.5 = nan
+pow -1 1.5 = nan
+pow -1 7 = -1
+pow -1 -7 = -1
+pow -1 10 = 1
+pow -1 9007199254740992 = 1
+pow -1 inf = 1
+pow -1 -inf = 1
+pow -1 nan = nan
+pow 2 0 = 1
+pow 2 -0 = 1
+pow 2 1 = 2
+pow 2 -1 = 0.5
+pow 2 2 = 4
+pow 2 3 = 8
+pow 2 0.5 = 1.4142135623730951
+pow 2 -0.5 = 0.7071067811865476
+pow 2 1.5 = 2.8284271247461903
+pow 2 7 = 128
+pow 2 -7 = 0.0078125
+pow 2 10 = 1024
+pow 2 9007199254740992 = inf
+pow 2 inf = inf
+pow 2 -inf = 0
+pow 2 nan = nan
+pow 3 0 = 1
+pow 3 -0 = 1
+pow 3 1 = 3
+pow 3 -1 = 0.3333333333333333
+pow 3 2 = 9
+pow 3 3 = 27
+pow 3 0.5 = 1.7320508075688772
+pow 3 -0.5 = 0.5773502691896257
+pow 3 1.5 = 5.196152422706632
+pow 3 7 = 2187
+pow 3 -7 = 0.0004572473708276177
+pow 3 10 = 59049
+pow 3 9007199254740992 = inf
+pow 3 inf = inf
+pow 3 -inf = 0
+pow 3 nan = nan
+pow 0.5 0 = 1
+pow 0.5 -0 = 1
+pow 0.5 1 = 0.5
+pow 0.5 -1 = 2
+pow 0.5 2 = 0.25
+pow 0.5 3 = 0.125
+pow 0.5 0.5 = 0.7071067811865476
+pow 0.5 -0.5 = 1.4142135623730951
+pow 0.5 1.5 = 0.3535533905932738
+pow 0.5 7 = 0.0078125
+pow 0.5 -7 = 128
+pow 0.5 10 = 0.0009765625
+pow 0.5 9007199254740992 = 0
+pow 0.5 inf = 0
+pow 0.5 -inf = inf
+pow 0.5 nan = nan
+pow -0.5 0 = 1
+pow -0.5 -0 = 1
+pow -0.5 1 = -0.5
+pow -0.5 -1 = -2
+pow -0.5 2 = 0.25
+pow -0.5 3 = -0.125
+pow -0.5 0.5 = nan
+pow -0.5 -0.5 = nan
+pow -0.5 1.5 = nan
+pow -0.5 7 = -0.0078125
+pow -0.5 -7 = -128
+pow -0.5 10 = 0.0009765625
+pow -0.5 9007199254740992 = 0
+pow -0.5 inf = 0
+pow -0.5 -inf = inf
+pow -0.5 nan = nan
+pow 1.5 0 = 1
+pow 1.5 -0 = 1
+pow 1.5 1 = 1.5
+pow 1.5 -1 = 0.6666666666666666
+pow 1.5 2 = 2.25
+pow 1.5 3 = 3.375
+pow 1.5 0.5 = 1.224744871391589
+pow 1.5 -0.5 = 0.816496580927726
+pow 1.5 1.5 = 1.8371173070873836
+pow 1.5 7 = 17.0859375
+pow 1.5 -7 = 0.05852766346593507
+pow 1.5 10 = 57.6650390625
+pow 1.5 9007199254740992 = inf
+pow 1.5 inf = inf
+pow 1.5 -inf = 0
+pow 1.5 nan = nan
+pow 7 0 = 1
+pow 7 -0 = 1
+pow 7 1 = 7
+pow 7 -1 = 0.14285714285714285
+pow 7 2 = 49
+pow 7 3 = 343
+pow 7 0.5 = 2.6457513110645907
+pow 7 -0.5 = 0.37796447300922725
+pow 7 1.5 = 18.520259177452136
+pow 7 7 = 823543
+pow 7 -7 = 0.0000012142656789020123
+pow 7 10 = 282475249
+pow 7 9007199254740992 = inf
+pow 7 inf = inf
+pow 7 -inf = 0
+pow 7 nan = nan
+pow -7 0 = 1
+pow -7 -0 = 1
+pow -7 1 = -7
+pow -7 -1 = -0.14285714285714285
+pow -7 2 = 49
+pow -7 3 = -343
+pow -7 0.5 = nan
+pow -7 -0.5 = nan
+pow -7 1.5 = nan
+pow -7 7 = -823543
+pow -7 -7 = -0.0000012142656789020123
+pow -7 10 = 282475249
+pow -7 9007199254740992 = inf
+pow -7 inf = inf
+pow -7 -inf = 0
+pow -7 nan = nan
+pow 10 0 = 1
+pow 10 -0 = 1
+pow 10 1 = 10
+pow 10 -1 = 0.1
+pow 10 2 = 100
+pow 10 3 = 1000
+pow 10 0.5 = 3.1622776601683795
+pow 10 -0.5 = 0.31622776601683794
+pow 10 1.5 = 31.622776601683793
+pow 10 7 = 10000000
+pow 10 -7 = 1e-07
+pow 10 10 = 10000000000
+pow 10 9007199254740992 = inf
+pow 10 inf = inf
+pow 10 -inf = 0
+pow 10 nan = nan
+pow 9007199254740992 0 = 1
+pow 9007199254740992 -0 = 1
+pow 9007199254740992 1 = 9007199254740992
+pow 9007199254740992 -1 = 1.1102230246251565e-16
+pow 9007199254740992 2 = 8.112963841460668e+31
+pow 9007199254740992 3 = 7.307508186654515e+47
+pow 9007199254740992 0.5 = 94906265.62425156
+pow 9007199254740992 -0.5 = 1.0536712127723509e-08
+pow 9007199254740992 1.5 = 8.548396450010093e+23
+pow 9007199254740992 7 = 4.8098152095208105e+111
+pow 9007199254740992 -7 = 2.07908195312898e-112
+pow 9007199254740992 10 = 3.514776401986872e+159
+pow 9007199254740992 9007199254740992 = inf
+pow 9007199254740992 inf = inf
+pow 9007199254740992 -inf = 0
+pow 9007199254740992 nan = nan
+pow inf 0 = 1
+pow inf -0 = 1
+pow inf 1 = inf
+pow inf -1 = 0
+pow inf 2 = inf
+pow inf 3 = inf
+pow inf 0.5 = inf
+pow inf -0.5 = 0
+pow inf 1.5 = inf
+pow inf 7 = inf
+pow inf -7 = 0
+pow inf 10 = inf
+pow inf 9007199254740992 = inf
+pow inf inf = inf
+pow inf -inf = 0
+pow inf nan = nan
+pow -inf 0 = 1
+pow -inf -0 = 1
+pow -inf 1 = -inf
+pow -inf -1 = -0
+pow -inf 2 = inf
+pow -inf 3 = -inf
+pow -inf 0.5 = nan
+pow -inf -0.5 = 0
+pow -inf 1.5 = inf
+pow -inf 7 = -inf
+pow -inf -7 = -0
+pow -inf 10 = inf
+pow -inf 9007199254740992 = inf
+pow -inf inf = inf
+pow -inf -inf = 0
+pow -inf nan = nan
+pow nan 0 = 1
+pow nan -0 = 1
+pow nan 1 = nan
+pow nan -1 = nan
+pow nan 2 = nan
+pow nan 3 = nan
+pow nan 0.5 = nan
+pow nan -0.5 = nan
+pow nan 1.5 = nan
+pow nan 7 = nan
+pow nan -7 = nan
+pow nan 10 = nan
+pow nan 9007199254740992 = nan
+pow nan inf = nan
+pow nan -inf = nan
+pow nan nan = nan
+add 1 1 = 2
+add 1 s:10 = 11
+add 1 s:abc ! attempt to perform arithmetic (add) on number and string
+add 1 nil ! attempt to perform arithmetic (add) on number and nil
+add 1 true ! attempt to perform arithmetic (add) on number and boolean
+add 1 t:1 ! attempt to perform arithmetic (add) on number and table
+add s:10 1 = 11
+add s:10 s:10 = 20
+add s:10 s:abc ! attempt to perform arithmetic (add) on string
+add s:10 nil ! attempt to perform arithmetic (add) on string and nil
+add s:10 true ! attempt to perform arithmetic (add) on string and boolean
+add s:10 t:1 ! attempt to perform arithmetic (add) on string and table
+add s:abc 1 ! attempt to perform arithmetic (add) on string and number
+add s:abc s:10 ! attempt to perform arithmetic (add) on string
+add s:abc s:abc ! attempt to perform arithmetic (add) on string
+add s:abc nil ! attempt to perform arithmetic (add) on string and nil
+add s:abc true ! attempt to perform arithmetic (add) on string and boolean
+add s:abc t:1 ! attempt to perform arithmetic (add) on string and table
+add nil 1 ! attempt to perform arithmetic (add) on nil and number
+add nil s:10 ! attempt to perform arithmetic (add) on nil and string
+add nil s:abc ! attempt to perform arithmetic (add) on nil and string
+add nil nil ! attempt to perform arithmetic (add) on nil
+add nil true ! attempt to perform arithmetic (add) on nil and boolean
+add nil t:1 ! attempt to perform arithmetic (add) on nil and table
+add true 1 ! attempt to perform arithmetic (add) on boolean and number
+add true s:10 ! attempt to perform arithmetic (add) on boolean and string
+add true s:abc ! attempt to perform arithmetic (add) on boolean and string
+add true nil ! attempt to perform arithmetic (add) on boolean and nil
+add true true ! attempt to perform arithmetic (add) on boolean
+add true t:1 ! attempt to perform arithmetic (add) on boolean and table
+add t:1 1 ! attempt to perform arithmetic (add) on table and number
+add t:1 s:10 ! attempt to perform arithmetic (add) on table and string
+add t:1 s:abc ! attempt to perform arithmetic (add) on table and string
+add t:1 nil ! attempt to perform arithmetic (add) on table and nil
+add t:1 true ! attempt to perform arithmetic (add) on table and boolean
+add t:1 t:1 ! attempt to perform arithmetic (add) on table
+sub 1 1 = 0
+sub 1 s:10 = -9
+sub 1 s:abc ! attempt to perform arithmetic (sub) on number and string
+sub 1 nil ! attempt to perform arithmetic (sub) on number and nil
+sub 1 true ! attempt to perform arithmetic (sub) on number and boolean
+sub 1 t:1 ! attempt to perform arithmetic (sub) on number and table
+sub s:10 1 = 9
+sub s:10 s:10 = 0
+sub s:10 s:abc ! attempt to perform arithmetic (sub) on string
+sub s:10 nil ! attempt to perform arithmetic (sub) on string and nil
+sub s:10 true ! attempt to perform arithmetic (sub) on string and boolean
+sub s:10 t:1 ! attempt to perform arithmetic (sub) on string and table
+sub s:abc 1 ! attempt to perform arithmetic (sub) on string and number
+sub s:abc s:10 ! attempt to perform arithmetic (sub) on string
+sub s:abc s:abc ! attempt to perform arithmetic (sub) on string
+sub s:abc nil ! attempt to perform arithmetic (sub) on string and nil
+sub s:abc true ! attempt to perform arithmetic (sub) on string and boolean
+sub s:abc t:1 ! attempt to perform arithmetic (sub) on string and table
+sub nil 1 ! attempt to perform arithmetic (sub) on nil and number
+sub nil s:10 ! attempt to perform arithmetic (sub) on nil and string
+sub nil s:abc ! attempt to perform arithmetic (sub) on nil and string
+sub nil nil ! attempt to perform arithmetic (sub) on nil
+sub nil true ! attempt to perform arithmetic (sub) on nil and boolean
+sub nil t:1 ! attempt to perform arithmetic (sub) on nil and table
+sub true 1 ! attempt to perform arithmetic (sub) on boolean and number
+sub true s:10 ! attempt to perform arithmetic (sub) on boolean and string
+sub true s:abc ! attempt to perform arithmetic (sub) on boolean and string
+sub true nil ! attempt to perform arithmetic (sub) on boolean and nil
+sub true true ! attempt to perform arithmetic (sub) on boolean
+sub true t:1 ! attempt to perform arithmetic (sub) on boolean and table
+sub t:1 1 ! attempt to perform arithmetic (sub) on table and number
+sub t:1 s:10 ! attempt to perform arithmetic (sub) on table and string
+sub t:1 s:abc ! attempt to perform arithmetic (sub) on table and string
+sub t:1 nil ! attempt to perform arithmetic (sub) on table and nil
+sub t:1 true ! attempt to perform arithmetic (sub) on table and boolean
+sub t:1 t:1 ! attempt to perform arithmetic (sub) on table
+mul 1 1 = 1
+mul 1 s:10 = 10
+mul 1 s:abc ! attempt to perform arithmetic (mul) on number and string
+mul 1 nil ! attempt to perform arithmetic (mul) on number and nil
+mul 1 true ! attempt to perform arithmetic (mul) on number and boolean
+mul 1 t:1 ! attempt to perform arithmetic (mul) on number and table
+mul s:10 1 = 10
+mul s:10 s:10 = 100
+mul s:10 s:abc ! attempt to perform arithmetic (mul) on string
+mul s:10 nil ! attempt to perform arithmetic (mul) on string and nil
+mul s:10 true ! attempt to perform arithmetic (mul) on string and boolean
+mul s:10 t:1 ! attempt to perform arithmetic (mul) on string and table
+mul s:abc 1 ! attempt to perform arithmetic (mul) on string and number
+mul s:abc s:10 ! attempt to perform arithmetic (mul) on string
+mul s:abc s:abc ! attempt to perform arithmetic (mul) on string
+mul s:abc nil ! attempt to perform arithmetic (mul) on string and nil
+mul s:abc true ! attempt to perform arithmetic (mul) on string and boolean
+mul s:abc t:1 ! attempt to perform arithmetic (mul) on string and table
+mul nil 1 ! attempt to perform arithmetic (mul) on nil and number
+mul nil s:10 ! attempt to perform arithmetic (mul) on nil and string
+mul nil s:abc ! attempt to perform arithmetic (mul) on nil and string
+mul nil nil ! attempt to perform arithmetic (mul) on nil
+mul nil true ! attempt to perform arithmetic (mul) on nil and boolean
+mul nil t:1 ! attempt to perform arithmetic (mul) on nil and table
+mul true 1 ! attempt to perform arithmetic (mul) on boolean and number
+mul true s:10 ! attempt to perform arithmetic (mul) on boolean and string
+mul true s:abc ! attempt to perform arithmetic (mul) on boolean and string
+mul true nil ! attempt to perform arithmetic (mul) on boolean and nil
+mul true true ! attempt to perform arithmetic (mul) on boolean
+mul true t:1 ! attempt to perform arithmetic (mul) on boolean and table
+mul t:1 1 ! attempt to perform arithmetic (mul) on table and number
+mul t:1 s:10 ! attempt to perform arithmetic (mul) on table and string
+mul t:1 s:abc ! attempt to perform arithmetic (mul) on table and string
+mul t:1 nil ! attempt to perform arithmetic (mul) on table and nil
+mul t:1 true ! attempt to perform arithmetic (mul) on table and boolean
+mul t:1 t:1 ! attempt to perform arithmetic (mul) on table
+div 1 1 = 1
+div 1 s:10 = 0.1
+div 1 s:abc ! attempt to perform arithmetic (div) on number and string
+div 1 nil ! attempt to perform arithmetic (div) on number and nil
+div 1 true ! attempt to perform arithmetic (div) on number and boolean
+div 1 t:1 ! attempt to perform arithmetic (div) on number and table
+div s:10 1 = 10
+div s:10 s:10 = 1
+div s:10 s:abc ! attempt to perform arithmetic (div) on string
+div s:10 nil ! attempt to perform arithmetic (div) on string and nil
+div s:10 true ! attempt to perform arithmetic (div) on string and boolean
+div s:10 t:1 ! attempt to perform arithmetic (div) on string and table
+div s:abc 1 ! attempt to perform arithmetic (div) on string and number
+div s:abc s:10 ! attempt to perform arithmetic (div) on string
+div s:abc s:abc ! attempt to perform arithmetic (div) on string
+div s:abc nil ! attempt to perform arithmetic (div) on string and nil
+div s:abc true ! attempt to perform arithmetic (div) on string and boolean
+div s:abc t:1 ! attempt to perform arithmetic (div) on string and table
+div nil 1 ! attempt to perform arithmetic (div) on nil and number
+div nil s:10 ! attempt to perform arithmetic (div) on nil and string
+div nil s:abc ! attempt to perform arithmetic (div) on nil and string
+div nil nil ! attempt to perform arithmetic (div) on nil
+div nil true ! attempt to perform arithmetic (div) on nil and boolean
+div nil t:1 ! attempt to perform arithmetic (div) on nil and table
+div true 1 ! attempt to perform arithmetic (div) on boolean and number
+div true s:10 ! attempt to perform arithmetic (div) on boolean and string
+div true s:abc ! attempt to perform arithmetic (div) on boolean and string
+div true nil ! attempt to perform arithmetic (div) on boolean and nil
+div true true ! attempt to perform arithmetic (div) on boolean
+div true t:1 ! attempt to perform arithmetic (div) on boolean and table
+div t:1 1 ! attempt to perform arithmetic (div) on table and number
+div t:1 s:10 ! attempt to perform arithmetic (div) on table and string
+div t:1 s:abc ! attempt to perform arithmetic (div) on table and string
+div t:1 nil ! attempt to perform arithmetic (div) on table and nil
+div t:1 true ! attempt to perform arithmetic (div) on table and boolean
+div t:1 t:1 ! attempt to perform arithmetic (div) on table
+idiv 1 1 = 1
+idiv 1 s:10 = 0
+idiv 1 s:abc ! attempt to perform arithmetic (idiv) on number and string
+idiv 1 nil ! attempt to perform arithmetic (idiv) on number and nil
+idiv 1 true ! attempt to perform arithmetic (idiv) on number and boolean
+idiv 1 t:1 ! attempt to perform arithmetic (idiv) on number and table
+idiv s:10 1 = 10
+idiv s:10 s:10 = 1
+idiv s:10 s:abc ! attempt to perform arithmetic (idiv) on string
+idiv s:10 nil ! attempt to perform arithmetic (idiv) on string and nil
+idiv s:10 true ! attempt to perform arithmetic (idiv) on string and boolean
+idiv s:10 t:1 ! attempt to perform arithmetic (idiv) on string and table
+idiv s:abc 1 ! attempt to perform arithmetic (idiv) on string and number
+idiv s:abc s:10 ! attempt to perform arithmetic (idiv) on string
+idiv s:abc s:abc ! attempt to perform arithmetic (idiv) on string
+idiv s:abc nil ! attempt to perform arithmetic (idiv) on string and nil
+idiv s:abc true ! attempt to perform arithmetic (idiv) on string and boolean
+idiv s:abc t:1 ! attempt to perform arithmetic (idiv) on string and table
+idiv nil 1 ! attempt to perform arithmetic (idiv) on nil and number
+idiv nil s:10 ! attempt to perform arithmetic (idiv) on nil and string
+idiv nil s:abc ! attempt to perform arithmetic (idiv) on nil and string
+idiv nil nil ! attempt to perform arithmetic (idiv) on nil
+idiv nil true ! attempt to perform arithmetic (idiv) on nil and boolean
+idiv nil t:1 ! attempt to perform arithmetic (idiv) on nil and table
+idiv true 1 ! attempt to perform arithmetic (idiv) on boolean and number
+idiv true s:10 ! attempt to perform arithmetic (idiv) on boolean and string
+idiv true s:abc ! attempt to perform arithmetic (idiv) on boolean and string
+idiv true nil ! attempt to perform arithmetic (idiv) on boolean and nil
+idiv true true ! attempt to perform arithmetic (idiv) on boolean
+idiv true t:1 ! attempt to perform arithmetic (idiv) on boolean and table
+idiv t:1 1 ! attempt to perform arithmetic (idiv) on table and number
+idiv t:1 s:10 ! attempt to perform arithmetic (idiv) on table and string
+idiv t:1 s:abc ! attempt to perform arithmetic (idiv) on table and string
+idiv t:1 nil ! attempt to perform arithmetic (idiv) on table and nil
+idiv t:1 true ! attempt to perform arithmetic (idiv) on table and boolean
+idiv t:1 t:1 ! attempt to perform arithmetic (idiv) on table
+mod 1 1 = 0
+mod 1 s:10 = 1
+mod 1 s:abc ! attempt to perform arithmetic (mod) on number and string
+mod 1 nil ! attempt to perform arithmetic (mod) on number and nil
+mod 1 true ! attempt to perform arithmetic (mod) on number and boolean
+mod 1 t:1 ! attempt to perform arithmetic (mod) on number and table
+mod s:10 1 = 0
+mod s:10 s:10 = 0
+mod s:10 s:abc ! attempt to perform arithmetic (mod) on string
+mod s:10 nil ! attempt to perform arithmetic (mod) on string and nil
+mod s:10 true ! attempt to perform arithmetic (mod) on string and boolean
+mod s:10 t:1 ! attempt to perform arithmetic (mod) on string and table
+mod s:abc 1 ! attempt to perform arithmetic (mod) on string and number
+mod s:abc s:10 ! attempt to perform arithmetic (mod) on string
+mod s:abc s:abc ! attempt to perform arithmetic (mod) on string
+mod s:abc nil ! attempt to perform arithmetic (mod) on string and nil
+mod s:abc true ! attempt to perform arithmetic (mod) on string and boolean
+mod s:abc t:1 ! attempt to perform arithmetic (mod) on string and table
+mod nil 1 ! attempt to perform arithmetic (mod) on nil and number
+mod nil s:10 ! attempt to perform arithmetic (mod) on nil and string
+mod nil s:abc ! attempt to perform arithmetic (mod) on nil and string
+mod nil nil ! attempt to perform arithmetic (mod) on nil
+mod nil true ! attempt to perform arithmetic (mod) on nil and boolean
+mod nil t:1 ! attempt to perform arithmetic (mod) on nil and table
+mod true 1 ! attempt to perform arithmetic (mod) on boolean and number
+mod true s:10 ! attempt to perform arithmetic (mod) on boolean and string
+mod true s:abc ! attempt to perform arithmetic (mod) on boolean and string
+mod true nil ! attempt to perform arithmetic (mod) on boolean and nil
+mod true true ! attempt to perform arithmetic (mod) on boolean
+mod true t:1 ! attempt to perform arithmetic (mod) on boolean and table
+mod t:1 1 ! attempt to perform arithmetic (mod) on table and number
+mod t:1 s:10 ! attempt to perform arithmetic (mod) on table and string
+mod t:1 s:abc ! attempt to perform arithmetic (mod) on table and string
+mod t:1 nil ! attempt to perform arithmetic (mod) on table and nil
+mod t:1 true ! attempt to perform arithmetic (mod) on table and boolean
+mod t:1 t:1 ! attempt to perform arithmetic (mod) on table
+pow 1 1 = 1
+pow 1 s:10 = 1
+pow 1 s:abc ! attempt to perform arithmetic (pow) on number and string
+pow 1 nil ! attempt to perform arithmetic (pow) on number and nil
+pow 1 true ! attempt to perform arithmetic (pow) on number and boolean
+pow 1 t:1 ! attempt to perform arithmetic (pow) on number and table
+pow s:10 1 = 10
+pow s:10 s:10 = 10000000000
+pow s:10 s:abc ! attempt to perform arithmetic (pow) on string
+pow s:10 nil ! attempt to perform arithmetic (pow) on string and nil
+pow s:10 true ! attempt to perform arithmetic (pow) on string and boolean
+pow s:10 t:1 ! attempt to perform arithmetic (pow) on string and table
+pow s:abc 1 ! attempt to perform arithmetic (pow) on string and number
+pow s:abc s:10 ! attempt to perform arithmetic (pow) on string
+pow s:abc s:abc ! attempt to perform arithmetic (pow) on string
+pow s:abc nil ! attempt to perform arithmetic (pow) on string and nil
+pow s:abc true ! attempt to perform arithmetic (pow) on string and boolean
+pow s:abc t:1 ! attempt to perform arithmetic (pow) on string and table
+pow nil 1 ! attempt to perform arithmetic (pow) on nil and number
+pow nil s:10 ! attempt to perform arithmetic (pow) on nil and string
+pow nil s:abc ! attempt to perform arithmetic (pow) on nil and string
+pow nil nil ! attempt to perform arithmetic (pow) on nil
+pow nil true ! attempt to perform arithmetic (pow) on nil and boolean
+pow nil t:1 ! attempt to perform arithmetic (pow) on nil and table
+pow true 1 ! attempt to perform arithmetic (pow) on boolean and number
+pow true s:10 ! attempt to perform arithmetic (pow) on boolean and string
+pow true s:abc ! attempt to perform arithmetic (pow) on boolean and string
+pow true nil ! attempt to perform arithmetic (pow) on boolean and nil
+pow true true ! attempt to perform arithmetic (pow) on boolean
+pow true t:1 ! attempt to perform arithmetic (pow) on boolean and table
+pow t:1 1 ! attempt to perform arithmetic (pow) on table and number
+pow t:1 s:10 ! attempt to perform arithmetic (pow) on table and string
+pow t:1 s:abc ! attempt to perform arithmetic (pow) on table and string
+pow t:1 nil ! attempt to perform arithmetic (pow) on table and nil
+pow t:1 true ! attempt to perform arithmetic (pow) on table and boolean
+pow t:1 t:1 ! attempt to perform arithmetic (pow) on table
+add s:10 1 = 11
+add 1 s:10 = 11
+add s:0x10 s:1e2 = 116
+add s:1.5 s:-5 = -3.5
+add s:.5 2 = 2.5
+add s:inf 1 = inf
+add s:nan 1 = nan
+add s: 1 ! attempt to perform arithmetic (add) on string and number
+add s:10 s:abc ! attempt to perform arithmetic (add) on string
+sub s:10 1 = 9
+sub 1 s:10 = -9
+sub s:0x10 s:1e2 = -84
+sub s:1.5 s:-5 = 6.5
+sub s:.5 2 = -1.5
+sub s:inf 1 = inf
+sub s:nan 1 = nan
+sub s: 1 ! attempt to perform arithmetic (sub) on string and number
+sub s:10 s:abc ! attempt to perform arithmetic (sub) on string
+mul s:10 1 = 10
+mul 1 s:10 = 10
+mul s:0x10 s:1e2 = 1600
+mul s:1.5 s:-5 = -7.5
+mul s:.5 2 = 1
+mul s:inf 1 = inf
+mul s:nan 1 = nan
+mul s: 1 ! attempt to perform arithmetic (mul) on string and number
+mul s:10 s:abc ! attempt to perform arithmetic (mul) on string
+div s:10 1 = 10
+div 1 s:10 = 0.1
+div s:0x10 s:1e2 = 0.16
+div s:1.5 s:-5 = -0.3
+div s:.5 2 = 0.25
+div s:inf 1 = inf
+div s:nan 1 = nan
+div s: 1 ! attempt to perform arithmetic (div) on string and number
+div s:10 s:abc ! attempt to perform arithmetic (div) on string
+idiv s:10 1 = 10
+idiv 1 s:10 = 0
+idiv s:0x10 s:1e2 = 0
+idiv s:1.5 s:-5 = -1
+idiv s:.5 2 = 0
+idiv s:inf 1 = inf
+idiv s:nan 1 = nan
+idiv s: 1 ! attempt to perform arithmetic (idiv) on string and number
+idiv s:10 s:abc ! attempt to perform arithmetic (idiv) on string
+mod s:10 1 = 0
+mod 1 s:10 = 1
+mod s:0x10 s:1e2 = 16
+mod s:1.5 s:-5 = -3.5
+mod s:.5 2 = 0.5
+mod s:inf 1 = nan
+mod s:nan 1 = nan
+mod s: 1 ! attempt to perform arithmetic (mod) on string and number
+mod s:10 s:abc ! attempt to perform arithmetic (mod) on string
+pow s:10 1 = 10
+pow 1 s:10 = 1
+pow s:0x10 s:1e2 = 2.5822498780869086e+120
+pow s:1.5 s:-5 = 0.13168724279835392
+pow s:.5 2 = 0.25
+pow s:inf 1 = inf
+pow s:nan 1 = nan
+pow s: 1 ! attempt to perform arithmetic (pow) on string and number
+pow s:10 s:abc ! attempt to perform arithmetic (pow) on string
+eq 0 0 = true
+eq 0 -0 = true
+eq 0 1 = false
+eq 0 -1 = false
+eq 0 1.5 = false
+eq 0 inf = false
+eq 0 -inf = false
+eq 0 nan = false
+eq -0 0 = true
+eq -0 -0 = true
+eq -0 1 = false
+eq -0 -1 = false
+eq -0 1.5 = false
+eq -0 inf = false
+eq -0 -inf = false
+eq -0 nan = false
+eq 1 0 = false
+eq 1 -0 = false
+eq 1 1 = true
+eq 1 -1 = false
+eq 1 1.5 = false
+eq 1 inf = false
+eq 1 -inf = false
+eq 1 nan = false
+eq -1 0 = false
+eq -1 -0 = false
+eq -1 1 = false
+eq -1 -1 = true
+eq -1 1.5 = false
+eq -1 inf = false
+eq -1 -inf = false
+eq -1 nan = false
+eq 1.5 0 = false
+eq 1.5 -0 = false
+eq 1.5 1 = false
+eq 1.5 -1 = false
+eq 1.5 1.5 = true
+eq 1.5 inf = false
+eq 1.5 -inf = false
+eq 1.5 nan = false
+eq inf 0 = false
+eq inf -0 = false
+eq inf 1 = false
+eq inf -1 = false
+eq inf 1.5 = false
+eq inf inf = true
+eq inf -inf = false
+eq inf nan = false
+eq -inf 0 = false
+eq -inf -0 = false
+eq -inf 1 = false
+eq -inf -1 = false
+eq -inf 1.5 = false
+eq -inf inf = false
+eq -inf -inf = true
+eq -inf nan = false
+eq nan 0 = false
+eq nan -0 = false
+eq nan 1 = false
+eq nan -1 = false
+eq nan 1.5 = false
+eq nan inf = false
+eq nan -inf = false
+eq nan nan = false
+ne 0 0 = false
+ne 0 -0 = false
+ne 0 1 = true
+ne 0 -1 = true
+ne 0 1.5 = true
+ne 0 inf = true
+ne 0 -inf = true
+ne 0 nan = true
+ne -0 0 = false
+ne -0 -0 = false
+ne -0 1 = true
+ne -0 -1 = true
+ne -0 1.5 = true
+ne -0 inf = true
+ne -0 -inf = true
+ne -0 nan = true
+ne 1 0 = true
+ne 1 -0 = true
+ne 1 1 = false
+ne 1 -1 = true
+ne 1 1.5 = true
+ne 1 inf = true
+ne 1 -inf = true
+ne 1 nan = true
+ne -1 0 = true
+ne -1 -0 = true
+ne -1 1 = true
+ne -1 -1 = false
+ne -1 1.5 = true
+ne -1 inf = true
+ne -1 -inf = true
+ne -1 nan = true
+ne 1.5 0 = true
+ne 1.5 -0 = true
+ne 1.5 1 = true
+ne 1.5 -1 = true
+ne 1.5 1.5 = false
+ne 1.5 inf = true
+ne 1.5 -inf = true
+ne 1.5 nan = true
+ne inf 0 = true
+ne inf -0 = true
+ne inf 1 = true
+ne inf -1 = true
+ne inf 1.5 = true
+ne inf inf = false
+ne inf -inf = true
+ne inf nan = true
+ne -inf 0 = true
+ne -inf -0 = true
+ne -inf 1 = true
+ne -inf -1 = true
+ne -inf 1.5 = true
+ne -inf inf = true
+ne -inf -inf = false
+ne -inf nan = true
+ne nan 0 = true
+ne nan -0 = true
+ne nan 1 = true
+ne nan -1 = true
+ne nan 1.5 = true
+ne nan inf = true
+ne nan -inf = true
+ne nan nan = true
+lt 0 0 = false
+lt 0 -0 = false
+lt 0 1 = true
+lt 0 -1 = false
+lt 0 1.5 = true
+lt 0 inf = true
+lt 0 -inf = false
+lt 0 nan = false
+lt -0 0 = false
+lt -0 -0 = false
+lt -0 1 = true
+lt -0 -1 = false
+lt -0 1.5 = true
+lt -0 inf = true
+lt -0 -inf = false
+lt -0 nan = false
+lt 1 0 = false
+lt 1 -0 = false
+lt 1 1 = false
+lt 1 -1 = false
+lt 1 1.5 = true
+lt 1 inf = true
+lt 1 -inf = false
+lt 1 nan = false
+lt -1 0 = true
+lt -1 -0 = true
+lt -1 1 = true
+lt -1 -1 = false
+lt -1 1.5 = true
+lt -1 inf = true
+lt -1 -inf = false
+lt -1 nan = false
+lt 1.5 0 = false
+lt 1.5 -0 = false
+lt 1.5 1 = false
+lt 1.5 -1 = false
+lt 1.5 1.5 = false
+lt 1.5 inf = true
+lt 1.5 -inf = false
+lt 1.5 nan = false
+lt inf 0 = false
+lt inf -0 = false
+lt inf 1 = false
+lt inf -1 = false
+lt inf 1.5 = false
+lt inf inf = false
+lt inf -inf = false
+lt inf nan = false
+lt -inf 0 = true
+lt -inf -0 = true
+lt -inf 1 = true
+lt -inf -1 = true
+lt -inf 1.5 = true
+lt -inf inf = true
+lt -inf -inf = false
+lt -inf nan = false
+lt nan 0 = false
+lt nan -0 = false
+lt nan 1 = false
+lt nan -1 = false
+lt nan 1.5 = false
+lt nan inf = false
+lt nan -inf = false
+lt nan nan = false
+le 0 0 = true
+le 0 -0 = true
+le 0 1 = true
+le 0 -1 = false
+le 0 1.5 = true
+le 0 inf = true
+le 0 -inf = false
+le 0 nan = false
+le -0 0 = true
+le -0 -0 = true
+le -0 1 = true
+le -0 -1 = false
+le -0 1.5 = true
+le -0 inf = true
+le -0 -inf = false
+le -0 nan = false
+le 1 0 = false
+le 1 -0 = false
+le 1 1 = true
+le 1 -1 = false
+le 1 1.5 = true
+le 1 inf = true
+le 1 -inf = false
+le 1 nan = false
+le -1 0 = true
+le -1 -0 = true
+le -1 1 = true
+le -1 -1 = true
+le -1 1.5 = true
+le -1 inf = true
+le -1 -inf = false
+le -1 nan = false
+le 1.5 0 = false
+le 1.5 -0 = false
+le 1.5 1 = false
+le 1.5 -1 = false
+le 1.5 1.5 = true
+le 1.5 inf = true
+le 1.5 -inf = false
+le 1.5 nan = false
+le inf 0 = false
+le inf -0 = false
+le inf 1 = false
+le inf -1 = false
+le inf 1.5 = false
+le inf inf = true
+le inf -inf = false
+le inf nan = false
+le -inf 0 = true
+le -inf -0 = true
+le -inf 1 = true
+le -inf -1 = true
+le -inf 1.5 = true
+le -inf inf = true
+le -inf -inf = true
+le -inf nan = false
+le nan 0 = false
+le nan -0 = false
+le nan 1 = false
+le nan -1 = false
+le nan 1.5 = false
+le nan inf = false
+le nan -inf = false
+le nan nan = false
+gt 0 0 = false
+gt 0 -0 = false
+gt 0 1 = false
+gt 0 -1 = true
+gt 0 1.5 = false
+gt 0 inf = false
+gt 0 -inf = true
+gt 0 nan = false
+gt -0 0 = false
+gt -0 -0 = false
+gt -0 1 = false
+gt -0 -1 = true
+gt -0 1.5 = false
+gt -0 inf = false
+gt -0 -inf = true
+gt -0 nan = false
+gt 1 0 = true
+gt 1 -0 = true
+gt 1 1 = false
+gt 1 -1 = true
+gt 1 1.5 = false
+gt 1 inf = false
+gt 1 -inf = true
+gt 1 nan = false
+gt -1 0 = false
+gt -1 -0 = false
+gt -1 1 = false
+gt -1 -1 = false
+gt -1 1.5 = false
+gt -1 inf = false
+gt -1 -inf = true
+gt -1 nan = false
+gt 1.5 0 = true
+gt 1.5 -0 = true
+gt 1.5 1 = true
+gt 1.5 -1 = true
+gt 1.5 1.5 = false
+gt 1.5 inf = false
+gt 1.5 -inf = true
+gt 1.5 nan = false
+gt inf 0 = true
+gt inf -0 = true
+gt inf 1 = true
+gt inf -1 = true
+gt inf 1.5 = true
+gt inf inf = false
+gt inf -inf = true
+gt inf nan = false
+gt -inf 0 = false
+gt -inf -0 = false
+gt -inf 1 = false
+gt -inf -1 = false
+gt -inf 1.5 = false
+gt -inf inf = false
+gt -inf -inf = false
+gt -inf nan = false
+gt nan 0 = false
+gt nan -0 = false
+gt nan 1 = false
+gt nan -1 = false
+gt nan 1.5 = false
+gt nan inf = false
+gt nan -inf = false
+gt nan nan = false
+ge 0 0 = true
+ge 0 -0 = true
+ge 0 1 = false
+ge 0 -1 = true
+ge 0 1.5 = false
+ge 0 inf = false
+ge 0 -inf = true
+ge 0 nan = false
+ge -0 0 = true
+ge -0 -0 = true
+ge -0 1 = false
+ge -0 -1 = true
+ge -0 1.5 = false
+ge -0 inf = false
+ge -0 -inf = true
+ge -0 nan = false
+ge 1 0 = true
+ge 1 -0 = true
+ge 1 1 = true
+ge 1 -1 = true
+ge 1 1.5 = false
+ge 1 inf = false
+ge 1 -inf = true
+ge 1 nan = false
+ge -1 0 = false
+ge -1 -0 = false
+ge -1 1 = false
+ge -1 -1 = true
+ge -1 1.5 = false
+ge -1 inf = false
+ge -1 -inf = true
+ge -1 nan = false
+ge 1.5 0 = true
+ge 1.5 -0 = true
+ge 1.5 1 = true
+ge 1.5 -1 = true
+ge 1.5 1.5 = true
+ge 1.5 inf = false
+ge 1.5 -inf = true
+ge 1.5 nan = false
+ge inf 0 = true
+ge inf -0 = true
+ge inf 1 = true
+ge inf -1 = true
+ge inf 1.5 = true
+ge inf inf = true
+ge inf -inf = true
+ge inf nan = false
+ge -inf 0 = false
+ge -inf -0 = false
+ge -inf 1 = false
+ge -inf -1 = false
+ge -inf 1.5 = false
+ge -inf inf = false
+ge -inf -inf = true
+ge -inf nan = false
+ge nan 0 = false
+ge nan -0 = false
+ge nan 1 = false
+ge nan -1 = false
+ge nan 1.5 = false
+ge nan inf = false
+ge nan -inf = false
+ge nan nan = false
+eq s:a s:a = true
+eq s:a s:b = false
+eq s:a s:10 = false
+eq s:a s:9 = false
+eq s:a s: = false
+eq s:a s:abc = false
+eq s:b s:a = false
+eq s:b s:b = true
+eq s:b s:10 = false
+eq s:b s:9 = false
+eq s:b s: = false
+eq s:b s:abc = false
+eq s:10 s:a = false
+eq s:10 s:b = false
+eq s:10 s:10 = true
+eq s:10 s:9 = false
+eq s:10 s: = false
+eq s:10 s:abc = false
+eq s:9 s:a = false
+eq s:9 s:b = false
+eq s:9 s:10 = false
+eq s:9 s:9 = true
+eq s:9 s: = false
+eq s:9 s:abc = false
+eq s: s:a = false
+eq s: s:b = false
+eq s: s:10 = false
+eq s: s:9 = false
+eq s: s: = true
+eq s: s:abc = false
+eq s:abc s:a = false
+eq s:abc s:b = false
+eq s:abc s:10 = false
+eq s:abc s:9 = false
+eq s:abc s: = false
+eq s:abc s:abc = true
+ne s:a s:a = false
+ne s:a s:b = true
+ne s:a s:10 = true
+ne s:a s:9 = true
+ne s:a s: = true
+ne s:a s:abc = true
+ne s:b s:a = true
+ne s:b s:b = false
+ne s:b s:10 = true
+ne s:b s:9 = true
+ne s:b s: = true
+ne s:b s:abc = true
+ne s:10 s:a = true
+ne s:10 s:b = true
+ne s:10 s:10 = false
+ne s:10 s:9 = true
+ne s:10 s: = true
+ne s:10 s:abc = true
+ne s:9 s:a = true
+ne s:9 s:b = true
+ne s:9 s:10 = true
+ne s:9 s:9 = false
+ne s:9 s: = true
+ne s:9 s:abc = true
+ne s: s:a = true
+ne s: s:b = true
+ne s: s:10 = true
+ne s: s:9 = true
+ne s: s: = false
+ne s: s:abc = true
+ne s:abc s:a = true
+ne s:abc s:b = true
+ne s:abc s:10 = true
+ne s:abc s:9 = true
+ne s:abc s: = true
+ne s:abc s:abc = false
+lt s:a s:a = false
+lt s:a s:b = true
+lt s:a s:10 = false
+lt s:a s:9 = false
+lt s:a s: = false
+lt s:a s:abc = true
+lt s:b s:a = false
+lt s:b s:b = false
+lt s:b s:10 = false
+lt s:b s:9 = false
+lt s:b s: = false
+lt s:b s:abc = false
+lt s:10 s:a = true
+lt s:10 s:b = true
+lt s:10 s:10 = false
+lt s:10 s:9 = true
+lt s:10 s: = false
+lt s:10 s:abc = true
+lt s:9 s:a = true
+lt s:9 s:b = true
+lt s:9 s:10 = false
+lt s:9 s:9 = false
+lt s:9 s: = false
+lt s:9 s:abc = true
+lt s: s:a = true
+lt s: s:b = true
+lt s: s:10 = true
+lt s: s:9 = true
+lt s: s: = false
+lt s: s:abc = true
+lt s:abc s:a = false
+lt s:abc s:b = true
+lt s:abc s:10 = false
+lt s:abc s:9 = false
+lt s:abc s: = false
+lt s:abc s:abc = false
+le s:a s:a = true
+le s:a s:b = true
+le s:a s:10 = false
+le s:a s:9 = false
+le s:a s: = false
+le s:a s:abc = true
+le s:b s:a = false
+le s:b s:b = true
+le s:b s:10 = false
+le s:b s:9 = false
+le s:b s: = false
+le s:b s:abc = false
+le s:10 s:a = true
+le s:10 s:b = true
+le s:10 s:10 = true
+le s:10 s:9 = true
+le s:10 s: = false
+le s:10 s:abc = true
+le s:9 s:a = true
+le s:9 s:b = true
+le s:9 s:10 = false
+le s:9 s:9 = true
+le s:9 s: = false
+le s:9 s:abc = true
+le s: s:a = true
+le s: s:b = true
+le s: s:10 = true
+le s: s:9 = true
+le s: s: = true
+le s: s:abc = true
+le s:abc s:a = false
+le s:abc s:b = true
+le s:abc s:10 = false
+le s:abc s:9 = false
+le s:abc s: = false
+le s:abc s:abc = true
+gt s:a s:a = false
+gt s:a s:b = false
+gt s:a s:10 = true
+gt s:a s:9 = true
+gt s:a s: = true
+gt s:a s:abc = false
+gt s:b s:a = true
+gt s:b s:b = false
+gt s:b s:10 = true
+gt s:b s:9 = true
+gt s:b s: = true
+gt s:b s:abc = true
+gt s:10 s:a = false
+gt s:10 s:b = false
+gt s:10 s:10 = false
+gt s:10 s:9 = false
+gt s:10 s: = true
+gt s:10 s:abc = false
+gt s:9 s:a = false
+gt s:9 s:b = false
+gt s:9 s:10 = true
+gt s:9 s:9 = false
+gt s:9 s: = true
+gt s:9 s:abc = false
+gt s: s:a = false
+gt s: s:b = false
+gt s: s:10 = false
+gt s: s:9 = false
+gt s: s: = false
+gt s: s:abc = false
+gt s:abc s:a = true
+gt s:abc s:b = false
+gt s:abc s:10 = true
+gt s:abc s:9 = true
+gt s:abc s: = true
+gt s:abc s:abc = false
+ge s:a s:a = true
+ge s:a s:b = false
+ge s:a s:10 = true
+ge s:a s:9 = true
+ge s:a s: = true
+ge s:a s:abc = false
+ge s:b s:a = true
+ge s:b s:b = true
+ge s:b s:10 = true
+ge s:b s:9 = true
+ge s:b s: = true
+ge s:b s:abc = true
+ge s:10 s:a = false
+ge s:10 s:b = false
+ge s:10 s:10 = true
+ge s:10 s:9 = false
+ge s:10 s: = true
+ge s:10 s:abc = false
+ge s:9 s:a = false
+ge s:9 s:b = false
+ge s:9 s:10 = true
+ge s:9 s:9 = true
+ge s:9 s: = true
+ge s:9 s:abc = false
+ge s: s:a = false
+ge s: s:b = false
+ge s: s:10 = false
+ge s: s:9 = false
+ge s: s: = true
+ge s: s:abc = false
+ge s:abc s:a = true
+ge s:abc s:b = false
+ge s:abc s:10 = true
+ge s:abc s:9 = true
+ge s:abc s: = true
+ge s:abc s:abc = true
+eq 1 1 = true
+eq 1 s:1 = false
+eq 1 nil = false
+eq 1 true = false
+eq 1 false = false
+eq 1 t:1 = false
+eq 1 t:2 = false
+eq s:1 1 = false
+eq s:1 s:1 = true
+eq s:1 nil = false
+eq s:1 true = false
+eq s:1 false = false
+eq s:1 t:1 = false
+eq s:1 t:2 = false
+eq nil 1 = false
+eq nil s:1 = false
+eq nil nil = true
+eq nil true = false
+eq nil false = false
+eq nil t:1 = false
+eq nil t:2 = false
+eq true 1 = false
+eq true s:1 = false
+eq true nil = false
+eq true true = true
+eq true false = false
+eq true t:1 = false
+eq true t:2 = false
+eq false 1 = false
+eq false s:1 = false
+eq false nil = false
+eq false true = false
+eq false false = true
+eq false t:1 = false
+eq false t:2 = false
+eq t:1 1 = false
+eq t:1 s:1 = false
+eq t:1 nil = false
+eq t:1 true = false
+eq t:1 false = false
+eq t:1 t:1 = true
+eq t:1 t:2 = false
+eq t:2 1 = false
+eq t:2 s:1 = false
+eq t:2 nil = false
+eq t:2 true = false
+eq t:2 false = false
+eq t:2 t:1 = false
+eq t:2 t:2 = true
+ne 1 1 = false
+ne 1 s:1 = true
+ne 1 nil = true
+ne 1 true = true
+ne 1 false = true
+ne 1 t:1 = true
+ne 1 t:2 = true
+ne s:1 1 = true
+ne s:1 s:1 = false
+ne s:1 nil = true
+ne s:1 true = true
+ne s:1 false = true
+ne s:1 t:1 = true
+ne s:1 t:2 = true
+ne nil 1 = true
+ne nil s:1 = true
+ne nil nil = false
+ne nil true = true
+ne nil false = true
+ne nil t:1 = true
+ne nil t:2 = true
+ne true 1 = true
+ne true s:1 = true
+ne true nil = true
+ne true true = false
+ne true false = true
+ne true t:1 = true
+ne true t:2 = true
+ne false 1 = true
+ne false s:1 = true
+ne false nil = true
+ne false true = true
+ne false false = false
+ne false t:1 = true
+ne false t:2 = true
+ne t:1 1 = true
+ne t:1 s:1 = true
+ne t:1 nil = true
+ne t:1 true = true
+ne t:1 false = true
+ne t:1 t:1 = false
+ne t:1 t:2 = true
+ne t:2 1 = true
+ne t:2 s:1 = true
+ne t:2 nil = true
+ne t:2 true = true
+ne t:2 false = true
+ne t:2 t:1 = true
+ne t:2 t:2 = false
+lt 1 1 = false
+lt 1 s:1 ! attempt to compare number < string
+lt 1 nil ! attempt to compare number < nil
+lt 1 true ! attempt to compare number < boolean
+lt 1 false ! attempt to compare number < boolean
+lt 1 t:1 ! attempt to compare number < table
+lt 1 t:2 ! attempt to compare number < table
+lt s:1 1 ! attempt to compare string < number
+lt s:1 s:1 = false
+lt s:1 nil ! attempt to compare string < nil
+lt s:1 true ! attempt to compare string < boolean
+lt s:1 false ! attempt to compare string < boolean
+lt s:1 t:1 ! attempt to compare string < table
+lt s:1 t:2 ! attempt to compare string < table
+lt nil 1 ! attempt to compare nil < number
+lt nil s:1 ! attempt to compare nil < string
+lt nil nil ! attempt to compare nil < nil
+lt nil true ! attempt to compare nil < boolean
+lt nil false ! attempt to compare nil < boolean
+lt nil t:1 ! attempt to compare nil < table
+lt nil t:2 ! attempt to compare nil < table
+lt true 1 ! attempt to compare boolean < number
+lt true s:1 ! attempt to compare boolean < string
+lt true nil ! attempt to compare boolean < nil
+lt true true ! attempt to compare boolean < boolean
+lt true false ! attempt to compare boolean < boolean
+lt true t:1 ! attempt to compare boolean < table
+lt true t:2 ! attempt to compare boolean < table
+lt false 1 ! attempt to compare boolean < number
+lt false s:1 ! attempt to compare boolean < string
+lt false nil ! attempt to compare boolean < nil
+lt false true ! attempt to compare boolean < boolean
+lt false false ! attempt to compare boolean < boolean
+lt false t:1 ! attempt to compare boolean < table
+lt false t:2 ! attempt to compare boolean < table
+lt t:1 1 ! attempt to compare table < number
+lt t:1 s:1 ! attempt to compare table < string
+lt t:1 nil ! attempt to compare table < nil
+lt t:1 true ! attempt to compare table < boolean
+lt t:1 false ! attempt to compare table < boolean
+lt t:1 t:1 ! attempt to compare table < table
+lt t:1 t:2 ! attempt to compare table < table
+lt t:2 1 ! attempt to compare table < number
+lt t:2 s:1 ! attempt to compare table < string
+lt t:2 nil ! attempt to compare table < nil
+lt t:2 true ! attempt to compare table < boolean
+lt t:2 false ! attempt to compare table < boolean
+lt t:2 t:1 ! attempt to compare table < table
+lt t:2 t:2 ! attempt to compare table < table
+le 1 1 = true
+le 1 s:1 ! attempt to compare number <= string
+le 1 nil ! attempt to compare number <= nil
+le 1 true ! attempt to compare number <= boolean
+le 1 false ! attempt to compare number <= boolean
+le 1 t:1 ! attempt to compare number <= table
+le 1 t:2 ! attempt to compare number <= table
+le s:1 1 ! attempt to compare string <= number
+le s:1 s:1 = true
+le s:1 nil ! attempt to compare string <= nil
+le s:1 true ! attempt to compare string <= boolean
+le s:1 false ! attempt to compare string <= boolean
+le s:1 t:1 ! attempt to compare string <= table
+le s:1 t:2 ! attempt to compare string <= table
+le nil 1 ! attempt to compare nil <= number
+le nil s:1 ! attempt to compare nil <= string
+le nil nil ! attempt to compare nil <= nil
+le nil true ! attempt to compare nil <= boolean
+le nil false ! attempt to compare nil <= boolean
+le nil t:1 ! attempt to compare nil <= table
+le nil t:2 ! attempt to compare nil <= table
+le true 1 ! attempt to compare boolean <= number
+le true s:1 ! attempt to compare boolean <= string
+le true nil ! attempt to compare boolean <= nil
+le true true ! attempt to compare boolean <= boolean
+le true false ! attempt to compare boolean <= boolean
+le true t:1 ! attempt to compare boolean <= table
+le true t:2 ! attempt to compare boolean <= table
+le false 1 ! attempt to compare boolean <= number
+le false s:1 ! attempt to compare boolean <= string
+le false nil ! attempt to compare boolean <= nil
+le false true ! attempt to compare boolean <= boolean
+le false false ! attempt to compare boolean <= boolean
+le false t:1 ! attempt to compare boolean <= table
+le false t:2 ! attempt to compare boolean <= table
+le t:1 1 ! attempt to compare table <= number
+le t:1 s:1 ! attempt to compare table <= string
+le t:1 nil ! attempt to compare table <= nil
+le t:1 true ! attempt to compare table <= boolean
+le t:1 false ! attempt to compare table <= boolean
+le t:1 t:1 ! attempt to compare table <= table
+le t:1 t:2 ! attempt to compare table <= table
+le t:2 1 ! attempt to compare table <= number
+le t:2 s:1 ! attempt to compare table <= string
+le t:2 nil ! attempt to compare table <= nil
+le t:2 true ! attempt to compare table <= boolean
+le t:2 false ! attempt to compare table <= boolean
+le t:2 t:1 ! attempt to compare table <= table
+le t:2 t:2 ! attempt to compare table <= table
+gt 1 1 = false
+gt 1 s:1 ! attempt to compare string < number
+gt 1 nil ! attempt to compare nil < number
+gt 1 true ! attempt to compare boolean < number
+gt 1 false ! attempt to compare boolean < number
+gt 1 t:1 ! attempt to compare table < number
+gt 1 t:2 ! attempt to compare table < number
+gt s:1 1 ! attempt to compare number < string
+gt s:1 s:1 = false
+gt s:1 nil ! attempt to compare nil < string
+gt s:1 true ! attempt to compare boolean < string
+gt s:1 false ! attempt to compare boolean < string
+gt s:1 t:1 ! attempt to compare table < string
+gt s:1 t:2 ! attempt to compare table < string
+gt nil 1 ! attempt to compare number < nil
+gt nil s:1 ! attempt to compare string < nil
+gt nil nil ! attempt to compare nil < nil
+gt nil true ! attempt to compare boolean < nil
+gt nil false ! attempt to compare boolean < nil
+gt nil t:1 ! attempt to compare table < nil
+gt nil t:2 ! attempt to compare table < nil
+gt true 1 ! attempt to compare number < boolean
+gt true s:1 ! attempt to compare string < boolean
+gt true nil ! attempt to compare nil < boolean
+gt true true ! attempt to compare boolean < boolean
+gt true false ! attempt to compare boolean < boolean
+gt true t:1 ! attempt to compare table < boolean
+gt true t:2 ! attempt to compare table < boolean
+gt false 1 ! attempt to compare number < boolean
+gt false s:1 ! attempt to compare string < boolean
+gt false nil ! attempt to compare nil < boolean
+gt false true ! attempt to compare boolean < boolean
+gt false false ! attempt to compare boolean < boolean
+gt false t:1 ! attempt to compare table < boolean
+gt false t:2 ! attempt to compare table < boolean
+gt t:1 1 ! attempt to compare number < table
+gt t:1 s:1 ! attempt to compare string < table
+gt t:1 nil ! attempt to compare nil < table
+gt t:1 true ! attempt to compare boolean < table
+gt t:1 false ! attempt to compare boolean < table
+gt t:1 t:1 ! attempt to compare table < table
+gt t:1 t:2 ! attempt to compare table < table
+gt t:2 1 ! attempt to compare number < table
+gt t:2 s:1 ! attempt to compare string < table
+gt t:2 nil ! attempt to compare nil < table
+gt t:2 true ! attempt to compare boolean < table
+gt t:2 false ! attempt to compare boolean < table
+gt t:2 t:1 ! attempt to compare table < table
+gt t:2 t:2 ! attempt to compare table < table
+ge 1 1 = true
+ge 1 s:1 ! attempt to compare string <= number
+ge 1 nil ! attempt to compare nil <= number
+ge 1 true ! attempt to compare boolean <= number
+ge 1 false ! attempt to compare boolean <= number
+ge 1 t:1 ! attempt to compare table <= number
+ge 1 t:2 ! attempt to compare table <= number
+ge s:1 1 ! attempt to compare number <= string
+ge s:1 s:1 = true
+ge s:1 nil ! attempt to compare nil <= string
+ge s:1 true ! attempt to compare boolean <= string
+ge s:1 false ! attempt to compare boolean <= string
+ge s:1 t:1 ! attempt to compare table <= string
+ge s:1 t:2 ! attempt to compare table <= string
+ge nil 1 ! attempt to compare number <= nil
+ge nil s:1 ! attempt to compare string <= nil
+ge nil nil ! attempt to compare nil <= nil
+ge nil true ! attempt to compare boolean <= nil
+ge nil false ! attempt to compare boolean <= nil
+ge nil t:1 ! attempt to compare table <= nil
+ge nil t:2 ! attempt to compare table <= nil
+ge true 1 ! attempt to compare number <= boolean
+ge true s:1 ! attempt to compare string <= boolean
+ge true nil ! attempt to compare nil <= boolean
+ge true true ! attempt to compare boolean <= boolean
+ge true false ! attempt to compare boolean <= boolean
+ge true t:1 ! attempt to compare table <= boolean
+ge true t:2 ! attempt to compare table <= boolean
+ge false 1 ! attempt to compare number <= boolean
+ge false s:1 ! attempt to compare string <= boolean
+ge false nil ! attempt to compare nil <= boolean
+ge false true ! attempt to compare boolean <= boolean
+ge false false ! attempt to compare boolean <= boolean
+ge false t:1 ! attempt to compare table <= boolean
+ge false t:2 ! attempt to compare table <= boolean
+ge t:1 1 ! attempt to compare number <= table
+ge t:1 s:1 ! attempt to compare string <= table
+ge t:1 nil ! attempt to compare nil <= table
+ge t:1 true ! attempt to compare boolean <= table
+ge t:1 false ! attempt to compare boolean <= table
+ge t:1 t:1 ! attempt to compare table <= table
+ge t:1 t:2 ! attempt to compare table <= table
+ge t:2 1 ! attempt to compare number <= table
+ge t:2 s:1 ! attempt to compare string <= table
+ge t:2 nil ! attempt to compare nil <= table
+ge t:2 true ! attempt to compare boolean <= table
+ge t:2 false ! attempt to compare boolean <= table
+ge t:2 t:1 ! attempt to compare table <= table
+ge t:2 t:2 ! attempt to compare table <= table
+concat 1 1 = s:11
+concat 1 1.5 = s:11.5
+concat 1 -0 = s:1-0
+concat 1 9007199254740992 = s:19007199254740992
+concat 1 inf = s:1inf
+concat 1 nan = s:1nan
+concat 1 s:a = s:1a
+concat 1 s: = s:1
+concat 1 nil ! attempt to concatenate number with nil
+concat 1 true ! attempt to concatenate number with boolean
+concat 1 t:1 ! attempt to concatenate number with table
+concat 1.5 1 = s:1.51
+concat 1.5 1.5 = s:1.51.5
+concat 1.5 -0 = s:1.5-0
+concat 1.5 9007199254740992 = s:1.59007199254740992
+concat 1.5 inf = s:1.5inf
+concat 1.5 nan = s:1.5nan
+concat 1.5 s:a = s:1.5a
+concat 1.5 s: = s:1.5
+concat 1.5 nil ! attempt to concatenate number with nil
+concat 1.5 true ! attempt to concatenate number with boolean
+concat 1.5 t:1 ! attempt to concatenate number with table
+concat -0 1 = s:-01
+concat -0 1.5 = s:-01.5
+concat -0 -0 = s:-0-0
+concat -0 9007199254740992 = s:-09007199254740992
+concat -0 inf = s:-0inf
+concat -0 nan = s:-0nan
+concat -0 s:a = s:-0a
+concat -0 s: = s:-0
+concat -0 nil ! attempt to concatenate number with nil
+concat -0 true ! attempt to concatenate number with boolean
+concat -0 t:1 ! attempt to concatenate number with table
+concat 9007199254740992 1 = s:90071992547409921
+concat 9007199254740992 1.5 = s:90071992547409921.5
+concat 9007199254740992 -0 = s:9007199254740992-0
+concat 9007199254740992 9007199254740992 = s:90071992547409929007199254740992
+concat 9007199254740992 inf = s:9007199254740992inf
+concat 9007199254740992 nan = s:9007199254740992nan
+concat 9007199254740992 s:a = s:9007199254740992a
+concat 9007199254740992 s: = s:9007199254740992
+concat 9007199254740992 nil ! attempt to concatenate number with nil
+concat 9007199254740992 true ! attempt to concatenate number with boolean
+concat 9007199254740992 t:1 ! attempt to concatenate number with table
+concat inf 1 = s:inf1
+concat inf 1.5 = s:inf1.5
+concat inf -0 = s:inf-0
+concat inf 9007199254740992 = s:inf9007199254740992
+concat inf inf = s:infinf
+concat inf nan = s:infnan
+concat inf s:a = s:infa
+concat inf s: = s:inf
+concat inf nil ! attempt to concatenate number with nil
+concat inf true ! attempt to concatenate number with boolean
+concat inf t:1 ! attempt to concatenate number with table
+concat nan 1 = s:nan1
+concat nan 1.5 = s:nan1.5
+concat nan -0 = s:nan-0
+concat nan 9007199254740992 = s:nan9007199254740992
+concat nan inf = s:naninf
+concat nan nan = s:nannan
+concat nan s:a = s:nana
+concat nan s: = s:nan
+concat nan nil ! attempt to concatenate number with nil
+concat nan true ! attempt to concatenate number with boolean
+concat nan t:1 ! attempt to concatenate number with table
+concat s:a 1 = s:a1
+concat s:a 1.5 = s:a1.5
+concat s:a -0 = s:a-0
+concat s:a 9007199254740992 = s:a9007199254740992
+concat s:a inf = s:ainf
+concat s:a nan = s:anan
+concat s:a s:a = s:aa
+concat s:a s: = s:a
+concat s:a nil ! attempt to concatenate string with nil
+concat s:a true ! attempt to concatenate string with boolean
+concat s:a t:1 ! attempt to concatenate string with table
+concat s: 1 = s:1
+concat s: 1.5 = s:1.5
+concat s: -0 = s:-0
+concat s: 9007199254740992 = s:9007199254740992
+concat s: inf = s:inf
+concat s: nan = s:nan
+concat s: s:a = s:a
+concat s: s: = s:
+concat s: nil ! attempt to concatenate string with nil
+concat s: true ! attempt to concatenate string with boolean
+concat s: t:1 ! attempt to concatenate string with table
+concat nil 1 ! attempt to concatenate nil with number
+concat nil 1.5 ! attempt to concatenate nil with number
+concat nil -0 ! attempt to concatenate nil with number
+concat nil 9007199254740992 ! attempt to concatenate nil with number
+concat nil inf ! attempt to concatenate nil with number
+concat nil nan ! attempt to concatenate nil with number
+concat nil s:a ! attempt to concatenate nil with string
+concat nil s: ! attempt to concatenate nil with string
+concat nil nil ! attempt to concatenate nil with nil
+concat nil true ! attempt to concatenate nil with boolean
+concat nil t:1 ! attempt to concatenate nil with table
+concat true 1 ! attempt to concatenate boolean with number
+concat true 1.5 ! attempt to concatenate boolean with number
+concat true -0 ! attempt to concatenate boolean with number
+concat true 9007199254740992 ! attempt to concatenate boolean with number
+concat true inf ! attempt to concatenate boolean with number
+concat true nan ! attempt to concatenate boolean with number
+concat true s:a ! attempt to concatenate boolean with string
+concat true s: ! attempt to concatenate boolean with string
+concat true nil ! attempt to concatenate boolean with nil
+concat true true ! attempt to concatenate boolean with boolean
+concat true t:1 ! attempt to concatenate boolean with table
+concat t:1 1 ! attempt to concatenate table with number
+concat t:1 1.5 ! attempt to concatenate table with number
+concat t:1 -0 ! attempt to concatenate table with number
+concat t:1 9007199254740992 ! attempt to concatenate table with number
+concat t:1 inf ! attempt to concatenate table with number
+concat t:1 nan ! attempt to concatenate table with number
+concat t:1 s:a ! attempt to concatenate table with string
+concat t:1 s: ! attempt to concatenate table with string
+concat t:1 nil ! attempt to concatenate table with nil
+concat t:1 true ! attempt to concatenate table with boolean
+concat t:1 t:1 ! attempt to concatenate table with table
+unm 0 = -0
+unm -0 = 0
+unm 1 = -1
+unm -1 = 1
+unm 2 = -2
+unm 3 = -3
+unm 0.5 = -0.5
+unm -0.5 = 0.5
+unm 1.5 = -1.5
+unm 7 = -7
+unm -7 = 7
+unm 10 = -10
+unm 9007199254740992 = -9007199254740992
+unm inf = -inf
+unm -inf = inf
+unm nan = nan
+unm s:10 = -10
+unm s:-5 = 5
+unm s:0x10 = -16
+unm s:1e2 = -100
+unm s:abc ! attempt to perform arithmetic (unm) on string
+unm s: ! attempt to perform arithmetic (unm) on string
+unm nil ! attempt to perform arithmetic (unm) on nil
+unm true ! attempt to perform arithmetic (unm) on boolean
+unm false ! attempt to perform arithmetic (unm) on boolean
+unm t:1 ! attempt to perform arithmetic (unm) on table
+len 0 ! attempt to get length of a number value
+len -0 ! attempt to get length of a number value
+len 1 ! attempt to get length of a number value
+len -1 ! attempt to get length of a number value
+len 2 ! attempt to get length of a number value
+len 3 ! attempt to get length of a number value
+len 0.5 ! attempt to get length of a number value
+len -0.5 ! attempt to get length of a number value
+len 1.5 ! attempt to get length of a number value
+len 7 ! attempt to get length of a number value
+len -7 ! attempt to get length of a number value
+len 10 ! attempt to get length of a number value
+len 9007199254740992 ! attempt to get length of a number value
+len inf ! attempt to get length of a number value
+len -inf ! attempt to get length of a number value
+len nan ! attempt to get length of a number value
+len s:10 = 2
+len s:-5 = 2
+len s:0x10 = 4
+len s:1e2 = 3
+len s:abc = 3
+len s: = 0
+len nil ! attempt to get length of a nil value
+len true ! attempt to get length of a boolean value
+len false ! attempt to get length of a boolean value
+len t:1 = 0
+not 0 = false
+not -0 = false
+not 1 = false
+not -1 = false
+not 2 = false
+not 3 = false
+not 0.5 = false
+not -0.5 = false
+not 1.5 = false
+not 7 = false
+not -7 = false
+not 10 = false
+not 9007199254740992 = false
+not inf = false
+not -inf = false
+not nan = false
+not s:10 = false
+not s:-5 = false
+not s:0x10 = false
+not s:1e2 = false
+not s:abc = false
+not s: = false
+not nil = true
+not true = false
+not false = true
+not t:1 = false

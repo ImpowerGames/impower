@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use spark_program::Program;
-use spark_vm::Vm;
+use spark_vm::{RunOptions, Vm};
 use spark_wire::{ProgramFailure, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -66,7 +66,7 @@ impl WasmVm {
     ///
     /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
     pub fn run(&self) -> Result<Vec<u8>, JsValue> {
-        self.call(|vm| result::run(&vm.run()))
+        self.call(|vm| result::run(&vm.run(&RunOptions::default())))
     }
 }
 
