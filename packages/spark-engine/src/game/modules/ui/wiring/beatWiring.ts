@@ -136,7 +136,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     settledStoryLag: () => game().settledStoryLag(),
     moving: () => ui.timeline.moving(),
     transitionsLayout: () => ui.timeline.transitionsLayout(),
-    groupsEntered: () => ui.swaps.idle(),
     retiring: () => ui.timeline.retiring,
     dropExits: (drops) => ui.timeline.dropExits(drops),
     emitSettled: (request) => host.emitSettled(request),

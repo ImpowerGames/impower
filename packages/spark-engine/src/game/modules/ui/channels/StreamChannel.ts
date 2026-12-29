@@ -33,7 +33,7 @@ export interface StreamParts {
   readonly layouts: Pick<MountedLayouts, "get">;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "insideStream">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "contentsOf" | "finishLeaves" | "moving" | "styled">;
+  readonly timeline: Pick<PresenceTimeline, "arrivesInGroup" | "contentsOf" | "finishLeaves" | "moving" | "styled">;
   readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime" | "stage">;
   readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat">;
   readonly swaps: Pick<SwapGroups, "pagesWait">;
@@ -446,6 +446,9 @@ export class StreamChannel {
     const view = views.build(mount, entry);
     mount.entries.push(view);
     mount.rendered.push(pass.signatures[index]!);
+    if (!pass.instant) {
+      this._parts.timeline.arrivesInGroup(collectNodes(view.group));
+    }
     if (index < started) {
       views.restate(view, null);
     }
@@ -532,7 +535,7 @@ export class StreamChannel {
     );
     const views = [...keeps].map((index) => mount.entries[index]!);
     const previous = [...keeps].map((index) => mount.rendered[index]!);
-    const inTurn = beat !== undefined && keeps.size < mount.entries.length && this._parts.swaps.pagesWait(mount.element);
+    const inTurn = beat !== undefined && !(beat.wordless && entries.length === 0) && keeps.size < mount.entries.length && this._parts.swaps.pagesWait(mount.element);
     let waits = false;
     for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
       if (!keeps.has(i) && reconciler.removeGroup(mount.entries[i]!.group, inTurn).length > 0) {

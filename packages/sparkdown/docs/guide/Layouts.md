@@ -763,7 +763,7 @@ A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hid
 | `over <time>`         | how long the line's own motion takes (`over 1s`, `over 300ms`)       |
 | `after <time>`        | delay before the line's own motion starts (`after 0.2s`)             |
 | `ease <ease>`         | the easing curve of the line's own motion (`ease ease_out`)          |
-| `wait`                | block the story until everything on the line has finished           |
+| `wait`                | hold the story until the motion of the line's layouts has ended     |
 
 ```sparkdown
 scene start
@@ -792,7 +792,7 @@ end
 
 The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `[[open menu to settings]]`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended. Without `wait`, a line's words wait neither for the layouts that open nor for the ones that close, only for their own box to have its size, as [Styling](./StyleProps.md#appearing-and-leaving) describes: the words of `[[close inventory]] You look up.` start while the inventory leaves, and those of `[[close inventory wait]] You look up.` start once it is gone. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. When the line has a `to`, the departing and the arriving half play at the same time:
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended. With words written after the `wait`, it holds the line's words; with none after it, the line's words type at once and the `wait` holds the end of the line, so the next line starts when both are done. A click during the hold finishes the motion. A motion that repeats forever is not waited for. Without `wait`, a line's words wait neither for the layouts that open nor for the ones that close, only for their own box to have its size, as [Styling](./StyleProps.md#appearing-and-leaving) describes: the words of `[[close inventory]] You look up.` start while the inventory leaves, and those of `[[close inventory wait]] You look up.` start once it is gone. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. When the line has a `to`, the departing and the arriving half play at the same time:
 
 ```sparkdown
 scene start
@@ -800,7 +800,19 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once, with or without `wait`. A layout that closes is removed once its departure and its last `with` have ended.
+
+A line with only directives and no `wait` ends in the frame it starts, so the next line starts beside its motion:
+
+```sparkdown
+scene start
+  [[close inventory using fade over 0.4s]]
+  [[open menu using fade over 0.4s]]
+  Your pockets are empty.
+end
+```
+
+The inventory fades out while the menu fades in, and the words type meanwhile. A click finishes what is still moving, whichever line started it, together with the words. Write `wait` on a line to have the next one start after it.
 
 To play the two halves one after the other, write `#swap=wait` on the element around the `slot`:
 
@@ -825,7 +837,7 @@ scene start
 end
 ```
 
-The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
+The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. Without the `wait`, the next line starts at once: its words type while `home` fades out and `settings` then fades in, and only words inside the `settings` page start once that page is on screen. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
 
 ---
 

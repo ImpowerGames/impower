@@ -12,6 +12,8 @@ export interface PresenceComposer {
   readonly composing: boolean;
   readonly heldForBeat: boolean;
   composingBeat(): BeatWait | undefined;
+  holdsLater(element: Element): void;
+  holdStarted(element: Element, beat: BeatWait): void;
   schedule(): void;
   flush(): void;
   ask<R>(request: RequestMessage<string, unknown, R>): Promise<R>;

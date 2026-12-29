@@ -709,13 +709,17 @@ export class PresenceTimeline {
     styled: boolean,
     effects: ElementEffect[],
   ): void {
-    const leave = () =>
-      this._retiring.has(retiring)
+    this._composer.holdsLater(retiring.element);
+    const leave = () => {
+      const left = this._retiring.has(retiring)
         ? Promise.all([
             styled ? this.present([retiring.element], "hide", () => ({ retiring }), null, beat) : undefined,
             this.animateElements(effects, true, retiring.stays),
           ])
         : undefined;
+      this._composer.holdStarted(retiring.element, beat);
+      return left;
+    };
     const start = () => {
       void this.animateElements([{ element: retiring.element, animations: [] }], true, retiring.stays);
       return after.then(leave);
@@ -728,7 +732,7 @@ export class PresenceTimeline {
   }
 
   protected ownClosing(beat: BeatWait, start: () => Promise<unknown>, end: () => void): void {
-    this._motions.own(beat, { phase: "leave", together: true, closes: true, start, finish: end, settle: end });
+    this._motions.own(beat, { phase: "leave", together: true, start, finish: end, settle: end });
   }
 
   protected superseded(epoch: number): boolean {
@@ -926,7 +930,6 @@ export class PresenceTimeline {
     this._motions.own(beat, {
       phase: "leave",
       ...(together ? { together } : {}),
-      ...([...motions.values()].some((motion) => motion.retiring?.closes) ? { closes: true } : {}),
       ...([...motions.values()].some((motion) => motion.retiring?.swaps) ? { drops: true } : {}),
       hides: elements,
       start: () =>

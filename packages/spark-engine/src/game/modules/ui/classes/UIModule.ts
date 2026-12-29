@@ -587,6 +587,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.motions.turning;
   }
 
+  get holding(): boolean {
+    return this.composer.holding;
+  }
+
   protected attached(element: Element): boolean {
     return this.elementTree.attached(element);
   }

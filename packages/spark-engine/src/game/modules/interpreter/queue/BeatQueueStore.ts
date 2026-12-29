@@ -23,7 +23,7 @@ import {
   type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
-import { joinWordHolds, orderLineStart } from "../utils/lineStart";
+import { joinLayoutWaits, joinWordHolds, orderLineStart } from "../utils/lineStart";
 import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 
 export type { BoxPair };
@@ -281,6 +281,9 @@ export class BeatQueueStore {
 
   merge(a: Instructions, b: Instructions, prefix = false): void {
     joinWordHolds(a, prefix ? b : a, prefix ? a : b);
+    if (this._contextView.composesLayoutTransitions) {
+      joinLayoutWaits(prefix ? b : a, prefix ? a : b);
+    }
     if (a.imageOrder || b.imageOrder) {
       const order = (inst: Instructions) =>
         inst.imageOrder ??
@@ -317,7 +320,7 @@ export class BeatQueueStore {
     const { layout, end, kind: _kind, source: _source, clears: _clears, ...rest } = earlier;
     if (!layout || Object.keys(rest).length > 0) return undefined;
     const joined = structuredClone(beat);
-    this.merge(joined, { layout, end }, true);
+    this.merge(joined, structuredClone({ layout, end }), true);
     return joined;
   }
 

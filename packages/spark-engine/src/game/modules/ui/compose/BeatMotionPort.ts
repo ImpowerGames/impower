@@ -23,6 +23,7 @@ export interface BeatMotionComposer {
   askEntered(beat: BeatWait, line: number): void;
   flush(): void;
   leave(messages: readonly IMessage[]): void;
+  releaseLine(beat?: BeatWait): void;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
 
@@ -33,7 +34,6 @@ export interface BeatMotionPort {
   settledStoryLag(): number;
   moving(): boolean;
   transitionsLayout(): boolean;
-  groupsEntered(): Promise<void> | undefined;
   retiring(): Iterable<Retirement>;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;

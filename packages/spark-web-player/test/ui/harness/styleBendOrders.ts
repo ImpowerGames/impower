@@ -168,7 +168,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},
-    groupsEntered: () => undefined,
   });
 
   const visible = (element: Drawn) => timeline.contentsOf(element).size > 0;

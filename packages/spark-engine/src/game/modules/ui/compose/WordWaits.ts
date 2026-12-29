@@ -3,11 +3,12 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { resizesBox } from "../../../core/utils/boxSizeStyles";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
-import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
+import { StartWordsMessage, type StartWordsParams, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
-import { writesOnReached } from "../utils/lineClock";
+import { opensLater, writesOnReached } from "../utils/lineClock";
 import { arrivesInTurn, dropsPage } from "../utils/togetherMotions";
 import type { AnsweredStarts, BeatWait, Composition } from "./Composition";
+import type { HoldQuestion } from "./WaitHolds";
 
 export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
@@ -100,10 +101,7 @@ export class WordWaits {
       );
   }
 
-  askWith(c: Composition, beat: BeatWait): RequestMessage | undefined {
-    if (beat.waitsForMotion) {
-      return undefined;
-    }
+  askWith(c: Composition, beat: BeatWait, holdsWords: boolean): RequestMessage | undefined {
     beat.entersInTurn ||= beat.motions.some(arrivesInTurn);
     const held = c.messages.filter((message) => beat.held.includes(message) && this._texts.has(message));
     const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
@@ -121,9 +119,13 @@ export class WordWaits {
     beat.held = beat.held.filter(
       (message) =>
         asked.has(message) ||
-        ((beat.turns || beat.entersInTurn) && (!texts.includes(message) || writesOnReached(writeOf(message)!.instructions))),
+        ((beat.turns || beat.entersInTurn || holdsWords) && (!texts.includes(message) || writesOnReached(writeOf(message)!.instructions))),
     );
     return undefined;
+  }
+
+  askEnd(until: readonly string[]): HoldQuestion {
+    return this.send({ texts: [{ elements: [], waits: "motion", until: [...until] }] });
   }
 
   askEntered(beat: BeatWait, line: number): RequestMessage | undefined {
@@ -138,19 +140,24 @@ export class WordWaits {
     return request;
   }
 
-  protected question(texts: readonly IMessage[], line?: number): { request: RequestMessage; answered: Promise<AnsweredStarts | undefined> } {
+  protected question(texts: readonly IMessage[], line?: number): HoldQuestion {
     const removed = this._port.removedIds();
-    const request = StartWordsMessage.type.request({
+    return this.send({
       texts: texts.map((message) => {
         const { text, elements } = this._texts.get(message)!;
         return {
           ...text,
           elements: text.elements.filter((id) => !removed.has(id)),
           ...(this._port.resizesOnArrival(elements) ? { arrives: true as const } : {}),
+          ...(opensLater(writeOf(message)?.instructions ?? []) ? { told: true as const } : {}),
         };
       }),
       ...(line !== undefined ? { line } : {}),
     });
+  }
+
+  protected send(params: StartWordsParams): HoldQuestion {
+    const request = StartWordsMessage.type.request(params);
     const answered = this._port.expect<WordStarts | undefined>(request).then(
       (starts) => starts && { ...starts, lag: this._port.settledStoryLag() },
       () => undefined,

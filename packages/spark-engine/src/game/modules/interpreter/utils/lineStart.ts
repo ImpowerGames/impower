@@ -42,6 +42,35 @@ export const holdOpenings = ({ text }: Instructions): void => {
   }
 };
 
+const holdTexts = (lists: Record<string, TextInstruction[]> | undefined, holds: (event: TextInstruction) => boolean): void =>
+  mapLists(lists, (event) => (holds(event) ? { ...event, afterWait: true as const } : event));
+
+export const holdTextsAfter = (
+  { text }: Instructions,
+  targets: ReadonlySet<string>,
+  shown: WeakSet<TextInstruction>,
+): void => {
+  for (const target of targets) {
+    holdTexts({ [target]: ownList(text ?? {}, target) }, (event) => !shown.has(event));
+  }
+};
+
+const startsSomething = ({ text, writes, image, audio }: Instructions): boolean =>
+  Boolean(image || audio) ||
+  [...Object.values(text ?? {}), ...Object.values(writes ?? {})].some((events) => events.some((event) => event.text.trim().length > 0));
+
+export const joinLayoutWaits = ({ layout, text, choices }: Instructions, second: Instructions): void => {
+  const waits = (layout ?? []).filter((event) => event.wait);
+  const optionsAfterWords = second.choices && text && !choices && !waits.some((event) => event.holdsWords);
+  if (waits.length === 0 || optionsAfterWords || !startsSomething(second)) {
+    return;
+  }
+  for (const event of waits) {
+    event.holdsWords = true;
+  }
+  holdTexts(second.text, () => true);
+};
+
 const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.image, (event) => (event.startsWithLine ? laterWithEntries(event, seconds) : event));
   mapList(instructions.layout ?? [], (event) => laterWithEntries(event, seconds));
