@@ -26,6 +26,7 @@ export type StartingValueRefusal =
   | "starting-value-not-defined"
   | "starting-value-builtin"
   | "starting-value-place"
+  | "starting-value-style"
   | "starting-value-running";
 
 export interface StartingValue {

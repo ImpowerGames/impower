@@ -29,6 +29,10 @@ export default defineDiagnostics({
     severity: "error",
     text: "`{{name}}` is a place in the story, not a value, so `{{store}}` cannot start with it.",
   },
+  "starting-value-style": {
+    severity: "error",
+    text: "`{{name}}` is a style, not a value, so `{{store}}` cannot start with it.",
+  },
   "starting-value-running": {
     severity: "error",
     text: "`{{name}}` has a value only while the story runs, so `{{store}}` cannot start with it.",

@@ -53,6 +53,8 @@ import { isStdLibConstantName, isStdLibFunctionName, isStdLibNamespaceName } fro
 import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../../../compiler/syntax/amendSyntax";
 
+const namesStyle = ([kind, name]: readonly string[]): boolean => kind === "style" && name !== undefined;
+
 const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
@@ -819,6 +821,7 @@ export class Story extends FlowBase {
     if (name === undefined || this.WritesField(functionKey(path.join(".")))) return null;
     if (this.NamesLocal(reference)) return null;
     if (this.constants.has(name)) return { name, declarations: [] };
+    if (namesStyle(path)) return null;
     if (member !== undefined && this.HoldsDefinition(name, member)) {
       const amendments = this.AmendmentsWriting(name, member, path.slice(2));
       if (path.length > 2 && amendments.length === 0 && !this.ReadsFieldAlong(path)) return null;
@@ -864,6 +867,7 @@ export class Story extends FlowBase {
     const written = path.join(".");
     if (this.WritesField(functionKey(written))) return "starting-value-running";
     if (this.NamesLocal(reference)) return "starting-value-running";
+    if (namesStyle(path)) return "starting-value-style";
     const flow = asOrNull(new Path(reference.pathIdentifiers).ResolveFromContext(reference), FlowBase);
     if (flow) return flow.isFunction ? "starting-value-running" : "starting-value-place";
     if (isStdLibFunctionName(written) || isStdLibConstantName(written)) return "starting-value-builtin";

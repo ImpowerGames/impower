@@ -90,6 +90,8 @@ describe("store initialized from another variable", () => {
     ["a name nothing declares, by the globals table, beside a parameter of the name", "function g(nope)\n  store a = _G.nope\nend\n", "not-found", "_G.nope"],
     ["a name nothing declares, by the globals table, beside a local of the name", "function g()\n  local nope = 1\n  store a = _G.nope\nend\n", "not-found", "_G.nope"],
     ["a builtin kind, by the globals table, beside a parameter of the name", "function g(color)\n  store a = _G.color\nend\n", "builtin", "_G.color"],
+    ["a style", "define style.box {\n  width = 3\n}\nstore a = style.box\n", "style", "style.box"],
+    ["a field of a style that reads a store", "store w = 4\ndefine style.box {\n  width = w\n}\nstore a = style.box.width\n", "style", "style.box.width"],
     ["a parameter of a function's name", `${DOUBLE}function g(double)\n  store a = double\nend\n`, "running", "double"],
   ])("reports on a store initialized from %s", (_, source, problem, name) => {
     const found = initializerDiagnostics(source);
