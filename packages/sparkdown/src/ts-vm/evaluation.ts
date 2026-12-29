@@ -1,3 +1,4 @@
+import { holdsValue } from "./tableEntries";
 import { InkObject } from "./Object";
 import type { CallStack } from "./CallStack";
 import { ControlCommand } from "./ControlCommand";
@@ -964,7 +965,7 @@ function newindexThroughMetatable(
   const MAX_DEPTH = 32;
   if (depth > MAX_DEPTH) return false;
   if (!(base instanceof ObjectValue)) return false;
-  if (keyStr !== null && base.value?.has(keyStr)) {
+  if (keyStr !== null && base.value && holdsValue(base.value, keyStr)) {
     if (depth > 0) {
       rawStore(story, base, key, keyStr, newVal);
       return true;
