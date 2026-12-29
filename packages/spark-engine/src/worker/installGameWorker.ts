@@ -43,7 +43,7 @@ import { UnpauseGameMessage } from "../game/core/classes/messages/UnpauseGameMes
 import { UpdateGameMessage } from "../game/core/classes/messages/UpdateGameMessage";
 import { HISTORY_REASONS } from "../game/core/constants/HISTORY_REASONS";
 import type { GameConfiguration } from "../game/core/types/GameConfiguration";
-import type { RollResult } from "../game/core/types/RunHistory";
+import type { SkipResult } from "../game/core/types/RunHistory";
 import type { SystemConfiguration } from "../game/core/types/SystemConfiguration";
 import { sharedNow } from "../game/core/utils/sharedClock";
 
@@ -59,10 +59,10 @@ export class RefusedStepError extends Error implements ResponseError {
 
 export const PAGE_FRAME_TIMEOUT_MS = 100;
 
-const rollHolding = async (
+const rollHolding = async <R extends SkipResult>(
   game: Game,
   hold: boolean | undefined,
-  roll: () => Promise<RollResult>,
+  roll: () => Promise<R>,
 ) => {
   const held =
     hold === true &&
@@ -71,7 +71,8 @@ const rollHolding = async (
   if (held && result.moved) {
     game.pause();
   }
-  return { ...result, held: held && result.moved };
+  const stopped = "stopped" in result && result.stopped;
+  return { ...result, held: held && result.moved && !stopped };
 };
 
 export function installGameWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
@@ -370,7 +371,7 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
         if (!game) {
           throw new NoGameError();
         }
-        return rollHolding(game, hold, () => game.rollForward(to));
+        return rollHolding(game, hold, () => game.skipForward(to));
       });
       return;
     }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
 
-const passesInternally = (source: string, name = "repro.luau") => {
+const passesInternally = (source: string, name = "repro.sdm") => {
   const r = runConformanceSourceInternally(source, name);
   expect(r.errorMessages.join("\n")).toBe("");
   expect(r.returnedOK).toBe(true);
@@ -24,48 +24,48 @@ assert(err == ${JSON.stringify(expected)}, err)`);
 describe("a colon call of a missing method", () => {
   test("on a table", () => {
     trapped(`local t = {}
-return t:foo()`, "repro.luau:3: attempt to call missing method 'foo' of table");
+return t:foo()`, "repro.sdm:3: attempt to call missing method 'foo' of table");
   });
 
   test("on a table constructor", () => {
     trapped(
       `return ({}):foo()`,
-      "repro.luau:2: attempt to call missing method 'foo' of table",
+      "repro.sdm:2: attempt to call missing method 'foo' of table",
     );
   });
 
   test("on a string", () => {
     trapped(
       `return ("s"):foo()`,
-      "repro.luau:2: attempt to call missing method 'foo' of string",
+      "repro.sdm:2: attempt to call missing method 'foo' of string",
     );
   });
 
   test("on a table whose __index table lacks it", () => {
     trapped(`local t = setmetatable({}, { __index = { bar = function() end } })
-return t:foo()`, "repro.luau:3: attempt to call missing method 'foo' of table");
+return t:foo()`, "repro.sdm:3: attempt to call missing method 'foo' of table");
   });
 
   test("on a table whose __index function returns nil", () => {
     trapped(`local t = setmetatable({}, { __index = function() return nil end })
-return t:foo()`, "repro.luau:3: attempt to call missing method 'foo' of table");
+return t:foo()`, "repro.sdm:3: attempt to call missing method 'foo' of table");
   });
 
   test("on a userdata whose __index table lacks it", () => {
     trapped(`local ud = newproxy(true)
 getmetatable(ud).__index = {}
-return ud:foo()`, "repro.luau:4: attempt to call missing method 'foo' of userdata");
+return ud:foo()`, "repro.sdm:4: attempt to call missing method 'foo' of userdata");
   });
 
   test("on a userdata whose __index function returns nothing", () => {
     trapped(`local ud = newproxy(true)
 getmetatable(ud).__index = function() end
-return ud:foo()`, "repro.luau:4: attempt to call missing method 'foo' of userdata");
+return ud:foo()`, "repro.sdm:4: attempt to call missing method 'foo' of userdata");
   });
 
   test("names the method the call wrote, with arguments", () => {
     trapped(`local t = {}
-return t:someMethod(1, 2, 3)`, "repro.luau:3: attempt to call missing method 'someMethod' of table");
+return t:someMethod(1, 2, 3)`, "repro.sdm:3: attempt to call missing method 'someMethod' of table");
   });
 
   test("a chained receiver is evaluated once and named by its own type", () => {
@@ -73,7 +73,7 @@ return t:someMethod(1, 2, 3)`, "repro.luau:3: attempt to call missing method 'so
 local o = { get = function(self) calls += 1 return {} end }
 local ok, err = pcall(function() return o:get():foo() end)
 assert(not ok)
-assert(err == "repro.luau:3: attempt to call missing method 'foo' of table", err)
+assert(err == "repro.sdm:3: attempt to call missing method 'foo' of table", err)
 assert(calls == 1, calls)`);
   });
 
@@ -89,37 +89,37 @@ t:foo()`, context);
 
 describe("calls that keep their own errors", () => {
   test("a colon call of a field that is not callable", () => {
-    trapped(`return ({foo=42}):foo()`, "repro.luau:2: attempt to call a number value");
+    trapped(`return ({foo=42}):foo()`, "repro.sdm:2: attempt to call a number value");
   });
 
   test("a dot call of a missing field", () => {
     trapped(`local t = {}
-return t.foo()`, "repro.luau:3: attempt to call a nil value");
+return t.foo()`, "repro.sdm:3: attempt to call a nil value");
   });
 
   test("a dot call of a missing field passing the table", () => {
     trapped(`local t = {}
-return t.foo(t)`, "repro.luau:3: attempt to call a nil value");
+return t.foo(t)`, "repro.sdm:3: attempt to call a nil value");
   });
 
   test("a colon call on a number", () => {
-    trapped(`return (42):foo()`, "repro.luau:2: attempt to index number with 'foo'");
+    trapped(`return (42):foo()`, "repro.sdm:2: attempt to index number with 'foo'");
   });
 
   test("a colon call on a boolean", () => {
     trapped(`local b = true
-return b:foo()`, "repro.luau:3: attempt to index boolean with 'foo'");
+return b:foo()`, "repro.sdm:3: attempt to index boolean with 'foo'");
   });
 
   test("a colon call on nil", () => {
     trapped(`local n = nil
-return n:foo()`, "repro.luau:3: attempt to index nil with 'foo'");
+return n:foo()`, "repro.sdm:3: attempt to index nil with 'foo'");
   });
 
   test("a userdata's __index error", () => {
     trapped(`local ud = newproxy(true)
 getmetatable(ud).__index = function() error("nope") end
-return ud:foo()`, "repro.luau:3: nope");
+return ud:foo()`, "repro.sdm:3: nope");
   });
 
   test("a __namecall handler still takes the call", (context) => {

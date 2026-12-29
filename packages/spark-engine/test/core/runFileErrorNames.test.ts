@@ -3,14 +3,14 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///C:/proj/main.sd";
-const HELPER = "file:///C:/proj/helper.luau";
+const HELPER = "file:///C:/proj/helper.sdm";
 
 function files(texts: Record<string, string>) {
   return Object.entries(texts).map(([uri, text]) => ({
     uri,
     type: "script",
     name: uri.split("/").pop()!.replace(/\.[^.]+$/, ""),
-    ext: uri.endsWith(".luau") ? "luau" : "sd",
+    ext: uri.endsWith(".sdm") ? "sdm" : "sd",
     text,
     version: 1,
     languageId: "sparkdown",

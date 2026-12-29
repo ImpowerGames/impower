@@ -7,6 +7,7 @@ export type BatchElementsMethod = typeof BatchElementsMessage.method;
 export interface BatchElementsParams {
   messages: IMessage[];
   beat?: number;
+  follows?: number;
   time?: number;
   sweep?: boolean;
   swap?: boolean;

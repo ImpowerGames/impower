@@ -125,8 +125,8 @@ const editedUris = (edit: ReturnType<typeof getRenameEdits>) =>
   Object.keys(edit?.changes ?? {}).sort();
 
 describe("renaming a run operand", () => {
-  const HELPER = `${ROOT}lib/helpers.luau`;
-  const UTIL = `${ROOT}lib/util.luau`;
+  const HELPER = `${ROOT}lib/helpers.sdm`;
+  const UTIL = `${ROOT}lib/util.sdm`;
   const TEXT = lines("run helpers", "scene start", "  Done.", "end", "");
 
   const rename = (
@@ -180,13 +180,13 @@ describe("renaming a run operand", () => {
 
   test("refuses a name a script in another folder has, which would leave run util ambiguous", () => {
     expect(() =>
-      rename([MAIN, HELPER, `${ROOT}other/util.luau`], "util"),
+      rename([MAIN, HELPER, `${ROOT}other/util.sdm`], "util"),
     ).toThrow("util is already a script in this story.");
   });
 
   test("refuses a name only an open document in another folder has", () => {
     expect(() =>
-      rename([MAIN, HELPER], "util", "helpers", [`${ROOT}other/util.luau`]),
+      rename([MAIN, HELPER], "util", "helpers", [`${ROOT}other/util.sdm`]),
     ).toThrow("util is already a script in this story.");
   });
 
@@ -216,7 +216,7 @@ describe("renaming a run operand", () => {
         expect(edit?.documentChanges).toContainEqual({
           kind: "rename",
           oldUri: HELPER,
-          newUri: `${ROOT}lib/${name}.luau`,
+          newUri: `${ROOT}lib/${name}.sdm`,
         });
       }
     },

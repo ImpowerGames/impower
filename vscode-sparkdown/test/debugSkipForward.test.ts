@@ -97,7 +97,7 @@ describe("the debug toolbar's Skip Forward", () => {
     expect(other.requests).toEqual([]);
   });
 
-  it("is enabled only while the run's history has a later played beat", () => {
+  it("is enabled only while the run can skip forward", () => {
     const manager = SparkdownDebugManager.instance;
     manager.setCanSkipForward(true);
     manager.setCanSkipForward(true);

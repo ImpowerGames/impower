@@ -194,7 +194,7 @@ function SkipButton({
   const hold = useHoldRepeat(() => {
     const to = byChoice.current ? "choice" : "beat";
     void withWindow((window) => window.skipBeat(direction, to));
-  });
+  }, reason != null);
   const label = direction < 0 ? "Skip back" : "Skip forward";
   const Icon = direction < 0 ? PreviousIcon : NextIcon;
   return (

@@ -4,7 +4,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 
 const ROOT = "inmemory:///main.sd";
-const MODULE = "inmemory:///module.luau";
+const MODULE = "inmemory:///module.sdm";
 const RUNS_MODULE = "scene start\n  run module\n  Done.\nend\n";
 
 const scriptFile = (uri: string, text: string) => {
