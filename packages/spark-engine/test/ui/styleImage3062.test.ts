@@ -354,18 +354,38 @@ describe("a style's `image` (#3062)", () => {
     expect(writes(h).map(shown)).not.toContain("ui_box:shape.action");
   });
 
-  test("`@variant(none)` tests the label `none`, as the stylesheet does", async () => {
+  test("`@variant(none)` holds on a line with no variant and not on one labelled `none`, as the stylesheet does (#2891)", async () => {
     const source = SCENE.replace("@showing(action)", "@variant(none)").replace(
       /scene start[\s\S]*$/,
-      "scene start\n  HERO [quiet]:\n    Hello.\n  HERO [none]:\n    Again.\n  HERO:\n    Unlabelled.\nend\n",
+      "scene start\n  HERO [quiet]:\n    Hello.\n  HERO [none]:\n    Again.\n  HERO:\n    Unlabelled.\n  HERO [quiet]:\n    Labelled.\nend\n",
     );
     const h = await start({}, source);
     expect(h.game.program?.styleImages).toEqual({ box: { variant: ["none"], always: true } });
-    await displayLive(h);
+    await displayLive(h, "ui_box");
     await report(h, "ui_box");
+    h.reset();
+    await displayLive(h, "ui_box");
+    expect(styleBendRequests(h.messages)).toHaveLength(0);
     h.reset();
     const { page } = await displayLive(h, "ui_box:shape.action");
     expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
+    h.reset();
+    await displayLive(h, "ui_box");
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+  });
+
+  test("`@speaker(none)` holds on a line nobody speaks (#2891)", async () => {
+    const source = SCENE.replace("@showing(action)", "@speaker(none)").replace(
+      /scene start[\s\S]*$/,
+      "scene start\n  HERO:\n    Hello.\n  The door opens.\n  HERO:\n    Again.\nend\n",
+    );
+    const h = await start({}, source);
+    expect(h.game.program?.styleImages).toEqual({ box: { speaker: ["none"], always: true } });
+    await displayLive(h, "ui_box");
+    await report(h, "ui_box");
+    h.reset();
+    const { page } = await displayLive(h, "ui_box:shape.action");
     expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     h.reset();
     await displayLive(h, "ui_box");
