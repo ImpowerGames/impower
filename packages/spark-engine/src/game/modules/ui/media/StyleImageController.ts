@@ -285,7 +285,7 @@ export class StyleImageController<B extends LineBeat> {
     const name = styleImageTarget(element);
     const named = ownEntry(this._store.state.styleImageNames, name);
     const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
-      this._tree.textElements(key === "*" ? name : `${name}#${key}`).includes(element),
+      this._tree.textElements(key === "*" ? name : `${name}#${key}`, "all").includes(element),
     );
     if (reaching.length === 0) {
       return {};
@@ -540,7 +540,7 @@ export class StyleImageController<B extends LineBeat> {
 
   nameShownOn(element: Element): ImageState[] {
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target).indexOf(element);
+    const index = this._tree.textElements(target, "all").indexOf(element);
     if (index < 0) {
       return [];
     }
@@ -632,7 +632,7 @@ export class StyleImageController<B extends LineBeat> {
       return false;
     }
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target).indexOf(element);
+    const index = this._tree.textElements(target, "all").indexOf(element);
     return !ownEntry(this._store.state.image, target) && !(index >= 0 && ownEntry(this._store.state.image, `${target}#${index}`));
   }
 

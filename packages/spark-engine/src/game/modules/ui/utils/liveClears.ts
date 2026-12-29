@@ -2,7 +2,6 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   clearMarkOf,
   marksClear,
-  templateSignature,
   type LayoutTreeElement,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
@@ -233,7 +232,7 @@ export class LiveClears {
 
   protected drawnInReplay(target: string): DrawnElement[] {
     const scopes = this._reads.scopes();
-    const placesIn: PlacesIn = (nodes, root) => scopes.drawnPlaces(nodes, root);
+    const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
     const drawn = this.trapped(() => this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn)).value;
     return numbered(drawn.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }
@@ -321,18 +320,9 @@ export class LiveClears {
     return places.some((place) => this.onKeys(place).length > 0);
   }
 
-  castPlaces(key: string, template: ElementNode | undefined, target: string): ClearPlace[] {
-    if (!this.any || !template) {
-      return [];
-    }
-    const signature = templateSignature(template);
-    return [...this.places.all()].filter(
-      (place) =>
-        place.owner === key &&
-        place.template !== undefined &&
-        templateSignature(place.template) === signature &&
-        covers(place.fullName, target),
-    );
+  placesOf(elements: readonly Pick<LayoutTreeElement, "node" | "path">[], showing: string): ClearPlace[] {
+    const places = this.any ? elements.map((element) => this.places.atPath(element, showing)) : [];
+    return [...new Set(places.filter((place) => place !== undefined))];
   }
 
   clearsCast({ written, live }: CastMarks): boolean {
