@@ -70,6 +70,7 @@ function motionsOf() {
       },
       flush: () => {},
       leave: (messages) => left.push(...messages),
+      holds: { release: () => {} },
       waitingText: (write) => waiting.get(write),
       askEntered: (beat, line) => log.push(`ask entered ${beat.number} ${line}`),
       sendBatch: (params, beat) => sent.push({ params, beat }),
@@ -85,7 +86,6 @@ function motionsOf() {
       settledStoryLag: () => now.settledStoryLag,
       moving: () => now.moving,
       transitionsLayout: () => now.transitionsLayout,
-      groupsEntered: () => undefined,
       retiring: () => now.retiring,
       dropExits: (drops) => log.push(`drop exits ${["a", "b"].filter((id) => drops(elements[id]!))}`),
       emitSettled: async (request: RequestMessage<string, any>) => {
@@ -96,8 +96,8 @@ function motionsOf() {
     },
   );
   const elements: Record<string, Element> = { a: elementOf("a"), b: elementOf("b") };
-  const beatOf = (time = 1000, wordsAfter?: number, waitsForMotion = true) => {
-    const words = motions.beginBeat(time, undefined, wordsAfter, waitsForMotion);
+  const beatOf = (time = 1000, wordsAfter?: number, wordless = false) => {
+    const words = motions.beginBeat(time, undefined, wordsAfter, wordless);
     let at: number | null | undefined;
     void words?.then((value) => {
       at = value;
@@ -140,7 +140,7 @@ function motionsOf() {
 }
 
 describe("the motions of a line", () => {
-  test("what leaves and what joins start with the line, what arrives follows the join, and then the words are said", async () => {
+  test("what leaves and what joins start with the line, what arrives follows the join, and the words wait for none of them", async () => {
     const t = motionsOf();
     const { beat, typesAt } = t.beatOf();
     const [leave, join, arrive] = [t.motion("leave", "leave"), t.motion("join", "leave", { ahead: true }), t.motion("arrive", "arrive")];
@@ -152,12 +152,10 @@ describe("the motions of a line", () => {
     expect([t.said(), beat.arriving]).toEqual([[], undefined]);
     await join.end();
     expect(t.said()).toEqual(["start arrive"]);
-    expect([typesAt(), beat.arriving]).toEqual([undefined, true]);
+    expect([typesAt(), beat.arriving]).toEqual([1000, true]);
     await arrive.end();
-    expect(typesAt()).toBeUndefined();
     await leave.end();
-    expect(typesAt()).toBe(LED);
-    expect(t.said()).toEqual(["finish arrive", "finish join", "finish leave", `words: 1000 1000 ${LED}`]);
+    expect(t.said()).toEqual(["finish arrive", "finish join", "finish leave"]);
     expect(t.motions.beat).toBeUndefined();
   });
 
@@ -181,8 +179,8 @@ describe("the motions of a line", () => {
     expect(t.said()).toEqual(["start leave", "start arrive"]);
     await t.play(beat);
     await arrive.end();
-    expect(typesAt()).toBe(LED);
-    expect(t.said()).toEqual(["finish arrive", `words: 1000 1000 ${LED}`]);
+    expect(typesAt()).toBe(1000);
+    expect(t.said()).toEqual(["finish arrive"]);
     await leave.end();
     expect(t.said()).toEqual(["finish leave"]);
   });
@@ -216,6 +214,7 @@ describe("the motions of a line", () => {
       t.motions.own(beat, arrive.owned);
       const exit = picture({ reportsExit: true });
       beat.held.push(exit);
+      beat.asks.push({ writes: [], answer: new Promise(() => {}) });
       await t.play(beat);
       if (added === "motion") {
         t.motions.own(beat, late.owned);
@@ -303,7 +302,7 @@ describe("the motions of a line", () => {
     await t.play(beat);
     await move.end();
     expect(typesAt()).toBe(10000);
-    expect(t.said()).toEqual(["start move", "finish move", `words: 1000 1000 10000`]);
+    expect(t.said()).toEqual(["start move", "finish move"]);
   });
 
   test("a write that waited for the motions goes out with the words, without what is being removed", async () => {
@@ -435,6 +434,7 @@ describe("a line that ends early", () => {
     t.motions.own(beat, arrive.owned);
     const exit = picture({ reportsExit: true });
     beat.held.push(exit, picture());
+    beat.asks.push({ writes: [], answer: new Promise(() => {}) });
     await t.play(beat);
     t.said();
     t.motions.settleBeat();
@@ -458,7 +458,7 @@ describe("a line that ends early", () => {
     expect(t.motions.beat).toBe(next.beat);
     expect(t.said()).toEqual(["settle arrive"]);
     await join.end();
-    expect(typesAt()).toBeNull();
+    expect(typesAt()).toBe(1000);
     expect(t.said()).toEqual(["finish join"]);
   });
 

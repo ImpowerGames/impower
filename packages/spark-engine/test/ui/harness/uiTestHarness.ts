@@ -15,6 +15,7 @@ import {
 import { cloneMessage } from "../../harness/cloneMessage";
 import { gameUnderTest } from "../../harness/gameUnderTest";
 import { openEveryLayout } from "../../harness/openEveryLayout";
+import { seconds } from "./wireMessages";
 
 export const MAIN_URI = "inmemory:///main.sd";
 
@@ -195,6 +196,7 @@ export function createHarness(
   const heldPresence: any[] = [];
   const heldWords: { request: any; line: number }[] = [];
   const started: StartedText[] = [];
+  const motionEnds = new Map<string, number>();
   const heldLayout: any[] = [];
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
@@ -234,14 +236,18 @@ export function createHarness(
     const { texts } = request.params;
     const from = request.params.line ?? line + (waits.line ?? 0);
     const fires = Math.max(from, line);
-    const starts = Object.fromEntries(texts.map((text: any) => [text.waits, fires + (waits[text.waits as "resize" | "motion"] ?? 0)]));
-    for (const text of texts) {
+    const starts: Record<string, number> = {};
+    for (const { elements, waits: wait, until } of texts) {
+      const moves = elements.length > 0 ? [] : until.map((id: string) => motionEnds.get(id) ?? 0);
+      starts[wait] = Math.max(starts[wait] ?? 0, fires + (waits[wait as "resize" | "motion"] ?? 0), ...moves);
+    }
+    for (const text of texts.filter((each: any) => !each.told && each.elements.length > 0)) {
       const write = messages
         .flatMap((message) => (message?.method === "ui/batch" ? message.params.messages : []))
         .findLast((inner: any) => inner?.method === "ui/write-text" && inner.params.held && (inner.params.elements ?? text.elements).some((id: string) => text.elements.includes(id)));
       if (write) {
         const hold = text.hold ?? 0;
-        const start = Math.max(starts[text.waits], from + hold);
+        const start = Math.max(starts[text.waits]!, from + hold);
         started.push({ ...textAt({ params: { ...write.params, elements: undefined, time: start - hold } }), elements: text.elements });
       }
     }
@@ -258,9 +264,19 @@ export function createHarness(
     }
   };
 
+  const noteMotions = (sent: any[], from: number) => {
+    for (const { element, animations } of sent.flatMap((inner) => (inner?.method === "ui/animate" ? inner.params.effects : []))) {
+      const lengths = animations.flatMap(({ timing = {} }: any) =>
+        timing.iterations === "infinite" ? [] : [(seconds(timing.delay) + seconds(timing.duration) * Number(timing.iterations ?? 1)) * 1000],
+      );
+      motionEnds.set(element, Math.max(motionEnds.get(element) ?? 0, from + Math.max(0, ...lengths)));
+    }
+  };
+
   const respond = (sent: any) => {
     const msg = cloneMessage(sent);
     messages.push(msg);
+    noteMotions(msg?.method === "ui/batch" ? (msg.params?.messages ?? []) : [msg], msg?.params?.time ?? game.context.system.now());
     noteTexts(msg?.method === "ui/batch" ? (msg.params?.messages ?? []) : [msg]);
     if (msg?.method === "ui/batch" && Array.isArray(msg.params?.messages)) {
       for (const inner of msg.params.messages) {
