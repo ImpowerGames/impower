@@ -573,6 +573,27 @@ try {
     }
   });
 
+  check("a clone in the writer directory stays while it has work of its own, and another folder beside the directory holds nothing up", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 19, 119);
+    const copy = path.join(t.writer, "copy");
+    git(scratch, "-c", `url.${path.join(repo, "..", "origin.git")}.insteadOf=${GITHUB}`, "clone", "-q", "-b", t.branch, GITHUB, copy);
+    git(copy, "commit", "-q", "--allow-empty", "-m", "only in the clone");
+    const beside = path.join(path.dirname(t.writer), "notes");
+    fs.mkdirSync(beside);
+    fs.writeFileSync(path.join(beside, "note.txt"), "keep");
+    await t.start();
+    t.settle("merged");
+    const { ended } = await t.ended();
+    holds(ended.why, `it holds a .git at ${copy}, which has `);
+    assert.ok(!ended.why.includes(beside), ended.why);
+    assert.deepEqual(t.standing(), { ...none, writer: true });
+    git(copy, "reset", "-q", "--hard", t.pull.sha);
+    git(copy, "reflog", "expire", "--expire=now", "--all");
+    holds(await preflight(repo), "cleaned  #119");
+    assert.deepEqual([t.standing(), fs.existsSync(t.dir), fs.existsSync(path.join(beside, "note.txt"))], [none, false, true]);
+  });
+
   for (const one of aloneCases) await runCase(one);
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (cases.length) await runCase(cases.shift());

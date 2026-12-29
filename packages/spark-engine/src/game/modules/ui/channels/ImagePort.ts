@@ -13,6 +13,7 @@ export interface ImagePort {
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
   withoutEmptiedLive(target: string): Element[] | undefined;
   holdsRoom(element: Element): boolean;
+  keptHidden(element: Element): boolean;
   noteHidden(element: Element, hidden: boolean): void;
   updateElementUncounted(element: Element, state: ElementState): void;
   namesWriteElements(target: string, elements: Element[]): boolean;
