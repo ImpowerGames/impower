@@ -3621,7 +3621,8 @@ const completionsAt = (
         config,
         braceDefine,
         blockPath,
-        lineText.slice(position.character),
+        lineText,
+        position,
         fieldStart?.form !== "table",
       );
       if (settingCursor) {
