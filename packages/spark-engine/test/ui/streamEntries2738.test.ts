@@ -29,7 +29,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble.said #kind=dialogue { text }
     }
   }
 }
@@ -172,7 +172,7 @@ end
 component feed(n) {
   label "outside {n}"
   stream {
-    template.dialogue.bubble {
+    template.bubble.said #kind=dialogue {
       text
       label "inside {n}"
     }
@@ -433,17 +433,17 @@ define style.bubble {
   });
 
   const NESTED = `${LAYOUT.replace(
-    "dialogue.bubble { text }",
-    `dialogue.bubble {
+    "content.bubble.said #kind=dialogue { text }",
+    `content.bubble.said #kind=dialogue {
         speakername { text }
-        dialogue { text }
+        content.said #kind=dialogue { text }
       }`,
   )}
 define style.bubble {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
-define style.dialogue {
+define style.said {
   (@initial) { opacity = 0 }
 }
 define style.speakername {

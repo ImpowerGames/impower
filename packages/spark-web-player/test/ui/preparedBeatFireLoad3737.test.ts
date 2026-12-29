@@ -20,7 +20,7 @@ const SCRIPT = `define character.RAFFLES {
 
 layout phone {
   stream.thread.messages #advance=auto #pause=0.6s #stack=bottom #height=240px {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

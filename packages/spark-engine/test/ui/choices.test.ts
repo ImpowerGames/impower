@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const LAYOUT = `layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
   choice.0 #clear {

@@ -40,7 +40,7 @@ const warnings = (source: string): string[] =>
 
 const layout = (props: string) => `layout phone {
   stream.thread ${props} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 `;
@@ -131,7 +131,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       `stream #${name}= `,
       `stream #${name} =`,
       `stream #${name}=; strip { text }`,
-      `stream { template.dialogue { text } }; stream #${name}=`,
+      `stream { template #kind=dialogue { text } }; stream #${name}=`,
       `stream #gap=4 #${name}=`,
       `thread { stream #${name}= }`,
     ];
@@ -155,11 +155,11 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       `2 #stack=bottom | ${coded("prop-outside-stream", { prop: "stack" })}`,
     ];
     const places: Record<string, string> = {
-      "a plain element": `layout phone {\n  thread ${props} {\n    dialogue { text }\n  }\n}\n`,
+      "a plain element": `layout phone {\n  thread ${props} {\n    content #kind=dialogue { text }\n  }\n}\n`,
       "a cast": `layout phone {\n  cast ${props} {\n    template.actor { portrait { image } }\n  }\n}\n`,
-      "a stream's template": `layout phone {\n  stream {\n    template.dialogue ${props} { text }\n  }\n}\n`,
+      "a stream's template": `layout phone {\n  stream {\n    template #kind=dialogue ${props} { text }\n  }\n}\n`,
       "a cast's template": `layout phone {\n  cast {\n    template.actor ${props} { portrait { image } }\n  }\n}\n`,
-      "an element inside a template": `layout phone {\n  stream {\n    template.dialogue {\n      line ${props} { text }\n    }\n  }\n}\n`,
+      "an element inside a template": `layout phone {\n  stream {\n    template #kind=dialogue {\n      line ${props} { text }\n    }\n  }\n}\n`,
       "a textstream": `layout phone {\n  textstream ${props} { text }\n}\n`,
       "an element in an `if`": `store open = true\nlayout phone {\n  if open then\n    thread ${props} { text }\n  end\n}\n`,
       "a component's element": `component thread() {\n  panel ${props} {\n    slot\n  }\n}\n`,
@@ -241,7 +241,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
 
   test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are (I-3167)", () => {
     const withProp = (name: string) =>
-      layout("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
+      layout("").replace("template.bubble #kind=dialogue {", `template.bubble #kind=dialogue #${name}=cards {`);
     const unrecognized = (name: string) =>
       reports(withProp(name)).filter((line) => line.includes(`| unknown-prop {"prop":"${name}"`));
     for (const name of ["data_stream", "data_stream_stack", "data_stream_reserved"]) {

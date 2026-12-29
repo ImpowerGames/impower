@@ -17,7 +17,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream #advance=auto #pause=0.2s #stack=bottom #swap=wait ${props} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -400,12 +400,12 @@ store alternate = false
 
 component incoming {
   if alternate then
-    dialogue.bubble.alternate {
+    content.bubble.alternate #kind=dialogue {
       text
       continuemark { text "continue" }
     }
   else
-    dialogue.bubble.original {
+    content.bubble.original #kind=dialogue {
       text
       continuemark { text "continue" }
     }
@@ -414,7 +414,7 @@ component incoming {
 
 layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=1 #swap=wait {
-    template.dialogue { incoming }
+    template #kind=dialogue { incoming }
   }
 }
 
@@ -528,7 +528,7 @@ end
     const replacement = wire(h.messages).find(
       (m: any) =>
         m?.method === "ui/create" &&
-        m.params.name === "dialogue bubble alternate incoming" &&
+        m.params.name === "content bubble alternate incoming" &&
         writtenTo(h, m.params.element).includes("kept"),
     )?.params.element;
     expect(replacement).toBeDefined();

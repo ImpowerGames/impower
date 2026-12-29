@@ -51,7 +51,7 @@ describe("a layout and an element with the same name", () => {
     expect(named).toHaveLength(1);
     expect(named[0]!.parentElement).toBe(roots[1]);
     expect(h.game.module.ui.findIds("textbox")).toEqual([(named[0] as any).__sdId]);
-    expect(named[0]!.querySelector(".action")?.textContent).toContain(
+    expect(named[0]!.querySelector(".action > .content")?.textContent).toContain(
       "Hello there.",
     );
   });

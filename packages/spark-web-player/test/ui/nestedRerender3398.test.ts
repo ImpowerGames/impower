@@ -49,18 +49,18 @@ const rerenderTwice = async (dialogue: string) => {
 };
 
 test("identical rerender leaves nested dialogue letters untouched", async () => {
-  const count = await rerenderTwice(`dialogue.outer {
+  const count = await rerenderTwice(`content.outer #kind=dialogue {
       line {
-        dialogue.inner { text }
+        content.inner #kind=dialogue { text }
       }
     }`);
   expect(count).toBe(0);
 });
 
 test("identical rerender leaves letters untouched three dialogue targets deep", async () => {
-  const count = await rerenderTwice(`dialogue.outer {
-      dialogue.mid {
-        dialogue.inner { text }
+  const count = await rerenderTwice(`content.outer #kind=dialogue {
+      content.mid #kind=dialogue {
+        content.inner #kind=dialogue { text }
       }
     }`);
   expect(count).toBe(0);

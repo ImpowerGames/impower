@@ -188,7 +188,7 @@ text.source.sparkdown [0..1382]
  │       ├─ meta.parameter.luau [312..319]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [312..313]: "("
  │       │   ├─ meta.embedded.block.luau [313..318]
- │       │   │   └─ variable.parameter.function.luau [313..318]: "title"
+ │       │   │   └─ variable.parameter.function.luau [313..318]: "label"
  │       │   └─ punctuation.definition.template-expression.end.sd [318..319]: ")"
  │       ├─ punctuation.whitespace.sd [319..320]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [320..321]: "{"
@@ -198,7 +198,7 @@ text.source.sparkdown [0..1382]
  │       ├─ punctuation.whitespace.sd [322..324]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [324..328]: "text"
  │       ├─ punctuation.whitespace.sd [328..329]: " "
- │       └─ entity.name.type.class.view.sd [329..334]: "title"
+ │       └─ keyword.other.component.builtin.name.sd [329..334]: "label"
  ├─ Newline [334..335]: "\n"
  ├─ meta.component.luau [335..336]
  │   └─ meta.embedded.block.luau [335..336]
@@ -224,7 +224,7 @@ text.source.sparkdown [0..1382]
  │       ├─ meta.parameter.luau [381..388]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [381..382]: "("
  │       │   ├─ meta.embedded.block.luau [382..387]
- │       │   │   └─ variable.parameter.function.luau [382..387]: "title"
+ │       │   │   └─ variable.parameter.function.luau [382..387]: "label"
  │       │   └─ punctuation.definition.template-expression.end.sd [387..388]: ")"
  │       ├─ punctuation.whitespace.optional.sd [388..389]: " "
  │       ├─ keyword.control.as.luau [389..391]: "as"

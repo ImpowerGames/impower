@@ -51,7 +51,7 @@ describe("OpenShowings", () => {
     const { showings, mount } = layoutRecords(`layout menu { text "a" }
 layout phone { slot { menu } }
 layout tablet { slot { menu } }
-layout main { dialogue { text } }
+layout main { content #kind=dialogue { text } }
 `);
     expect(showings.showingOf("menu")).toBe("phone/menu");
     expect(showings.showingsOf("menu")).toEqual(["phone/menu"]);

@@ -532,7 +532,7 @@ layout main {
   box {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }
@@ -576,7 +576,7 @@ layout main {
   box #clear {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

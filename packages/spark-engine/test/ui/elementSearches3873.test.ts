@@ -7,7 +7,7 @@ const ui = (h: UIHarness): any => h.game.module.ui;
 
 const STORY = `layout main {
   panel {
-    dialogue { text }
+    content #kind=dialogue { text }
   }
 }
 
