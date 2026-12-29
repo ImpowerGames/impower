@@ -59,7 +59,7 @@ export function guideExamples(chapter: string): GuideExample[] {
 }
 
 const TOP_LEVEL =
-  /^(layout|component|style|animation|theme|store|scene|function|define|override|replace|morph|framing)\b/m;
+  /^(layout|component|style|animation|theme|store|scene|function|define|override|replace|morph|framing|run)\b/m;
 
 export function isLayoutFragment(code: string): boolean {
   if (TOP_LEVEL.test(code)) return false;

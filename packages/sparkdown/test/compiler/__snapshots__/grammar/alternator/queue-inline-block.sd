@@ -1,5 +1,0 @@
-scene start
-  queue
-    | queue | A | B | C end
-  end
-end

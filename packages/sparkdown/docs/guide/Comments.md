@@ -11,7 +11,7 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
 | Inside a `layout` or `component` body | `--` | `--` | `--[[ ]]` |
-| A `.luau` file | `--` | `--` | `--[[ ]]` |
+| A `.sdm` file | `--` | `--` | `--[[ ]]` |
 
 You do not have to remember the table to comment out a line. Press Ctrl+/ (Cmd+/ on a Mac) in the web editor or in VS Code, and the editor writes the marker that fits the line. Press it again to take the marker away.
 
@@ -156,7 +156,7 @@ end
 
 This shows "Both tickets cost 6 coins."
 
-A `.luau` file is Luau code from its first line to its last, so `--` and `--[[ ]]` are its only markers:
+A `.sdm` file is Luau code from its first line to its last, so `--` and `--[[ ]]` are its only markers:
 
 ```luau
 -- note: shared by every scene

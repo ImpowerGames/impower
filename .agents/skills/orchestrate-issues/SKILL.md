@@ -16,7 +16,7 @@ An explicit request such as "Use orchestrate-issues for #692" grants the coordin
 Before `init`, read [starting a run](references/start.md).
 
 1. Read your own model, effort and permission mode as the [runner notes](../RUNNERS.md) describe, and know which [writer routes](../references/runner-writing.md) your runner offers. Run in bypass permissions mode: writers launch in your own mode; nothing is dispatched until `init` records bypass.
-2. Allocate your private directory with resolve-issue's [allocator](../resolve-issue/references/publishing.md#private-writer-allocation), passing the parent's number as `--issue`; the run record lives there.
+2. Allocate your private directory with resolve-issue's [allocator](../resolve-issue/references/publishing.md#private-writer-allocation), passing the parent's number as `--issue`; the run record and [everything else you make](references/cleanup.md#your-own-scratch) live there.
 3. Run `init`, recording the request verbatim with `--invocation` and who merges with `--merging`. A checkpointed parent is resumed as [checkpoints](references/checkpoints.md) describes, never restarted.
 4. Schedule the 30-minute check-in, as a watch where it can run.
 5. Before any dispatch, report to the user the writer model, the concurrency bound and its basis, and each slice step 2 filed with its Bugs, file set and chain position.

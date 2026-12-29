@@ -120,7 +120,9 @@ single play and a continuous one: `with shake` and `with shake loop`.
 `wait` holds the story until the last of them has ended: the line's own motion
 and every `with`, each counted as its `after` plus its length, with a declared
 `delay` and `duration` standing in for an `after` and an `over` that are not
-written. A `with` that repeats counts one pass.
+written. A `with` that repeats counts one pass. On `[[open]]` and `[[close]]`, a
+`with` that repeats a set number of times counts all of them, and one that
+repeats forever is not waited for.
 
 How the `with` clauses of one line combine when they set the same property:
 

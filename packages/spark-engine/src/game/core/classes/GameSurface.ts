@@ -54,7 +54,12 @@ import type {
   ScriptSource,
 } from "../types/PreviewRoute";
 import type { RouteResumption } from "../types/RouteResumption";
-import type { GameHistory, RollResult, RollTarget } from "../types/RunHistory";
+import type {
+  GameHistory,
+  RollResult,
+  RollTarget,
+  SkipResult,
+} from "../types/RunHistory";
 import type { ScriptLocation } from "../types/ScriptLocation";
 import type { ShownBeatDescription } from "../types/ShownBeatDescription";
 import type { StackFrame } from "../types/StackFrame";
@@ -286,6 +291,12 @@ export abstract class GameSurface {
 
   rollForward(to: RollTarget): Promise<RollResult> {
     return this._runHistory.rollForward(to);
+  }
+
+  async skipForward(to: RollTarget): Promise<SkipResult> {
+    return to !== "beat" || this._runHistory.run.canRollForward
+      ? this.rollForward(to)
+      : this._advance.skip();
   }
 
   clearChoices(reason: "leave choices" | "rollback cleanup") {

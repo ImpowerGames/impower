@@ -149,7 +149,7 @@ export class PageChannel {
     page.entries[at] = {
       ...page.entries[at],
       kind: "chosen",
-      text: option.map(({ after, over, wordsAfter, start_after, ...event }) => event),
+      text: option.map(({ after, over, wordsAfter, afterWait, start_after, ...event }) => event),
     };
     delete page.entries[at]!.options;
     this.show(true);

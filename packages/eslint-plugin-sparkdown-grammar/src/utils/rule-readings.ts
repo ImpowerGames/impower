@@ -38,8 +38,6 @@ export interface RuleReading {
   isEndLast: boolean;
 }
 
-type Rules = GrammarIndex["grammar"]["rules"];
-
 class UnbuiltTopicsError extends UnreadGrammarError {
   readonly problems: readonly GrammarProblem[];
 
@@ -145,9 +143,16 @@ export function writtenOut(index: GrammarIndex, pattern: string, levels: number)
   return writeOutEveryGroup(withCalledGroups(pattern, topicsOf(index).calledGroups), levels);
 }
 
-function variantIncludes(mapping: YAMLMapping, rules: Rules, read: (original: YAMLMapping) => string[]): string[] {
-  const original = rules.get(getStringValue(mapping, "variantOf")?.value ?? "")?.value ?? null;
+interface OriginalReader {
+  old: (original: YAMLMapping) => string[];
+  topic: (built: Record<string, any> | undefined) => string[];
+}
+
+function variantIncludes(mapping: YAMLMapping, index: GrammarIndex, read: OriginalReader): string[] {
+  const variantOf = getStringValue(mapping, "variantOf")?.value ?? "";
+  const original = index.grammar.rules.get(variantOf)?.value ?? null;
   if (!isMapping(original)) return [];
+  const includes = isInTopic(index, "rules", variantOf) ? read.topic(topicsOf(index).repository[variantOf]) : read.old(original);
   const replaced = new Map<string, string>();
   const replace = findPair(mapping, "replace");
   if (replace && isMapping(replace.value)) {
@@ -156,12 +161,17 @@ function variantIncludes(mapping: YAMLMapping, rules: Rules, read: (original: YA
       if (from && isScalar(pair.value) && typeof pair.value.value === "string") replaced.set(from, pair.value.value);
     }
   }
-  return read(original).map((name) => replaced.get(name) ?? name);
+  return includes.map((name) => replaced.get(name) ?? name);
 }
 
-function listedIncludes(mapping: YAMLMapping, rules: Rules): string[] {
+function listedIncludes(mapping: YAMLMapping, index: GrammarIndex): string[] {
   const pair = findPair(mapping, "patterns");
-  if (!pair) return variantIncludes(mapping, rules, (original) => listedIncludes(original, rules));
+  if (!pair) {
+    return variantIncludes(mapping, index, {
+      old: (original) => listedIncludes(original, index),
+      topic: (built) => includedIn(built?.["patterns"]),
+    });
+  }
   if (!isSequence(pair.value)) return [];
   return pair.value.entries.map((entry) => {
     const target = isMapping(entry) ? getStringValue(entry, "include")?.value : undefined;
@@ -187,7 +197,7 @@ const oldReadings = (index: GrammarIndex, document: GrammarDocument): RuleReadin
     mapping,
     name: `${owner.name}${owner.pair?.value !== mapping ? " (inline rule)" : ""}`,
     sites: byMapping.get(mapping) ?? {},
-    includes: listedIncludes(mapping, index.grammar.rules),
+    includes: listedIncludes(mapping, index),
     isEndLast: isEndLast(mapping),
   }));
 };
@@ -275,15 +285,15 @@ export const readSites = (index: GrammarIndex): PatternSite[] =>
     PATTERN_KEYS.flatMap((key) => (reading.sites[key] && !isAsOriginal(index, reading, key) ? [reading.sites[key]] : [])),
   );
 
-const reachedByOld = (mapping: YAMLMapping, rules: Rules): string[] => [
+const reachedByOld = (mapping: YAMLMapping, index: GrammarIndex): string[] => [
   ...includesUnder(mapping),
-  ...variantIncludes(mapping, rules, includesUnder),
+  ...variantIncludes(mapping, index, { old: includesUnder, topic: includedIn }),
 ];
 
 export function rulesReachedFrom(index: GrammarIndex, name: string): string[] {
   const pair = index.grammar.rules.get(name);
   if (pair && !isInTopic(index, "rules", name)) {
-    return isMapping(pair.value) ? reachedByOld(pair.value, index.grammar.rules) : [];
+    return isMapping(pair.value) ? reachedByOld(pair.value, index) : [];
   }
   if (!index.grammar.documents.some((document) => document.isTopic)) return [];
   return includedIn(topicsOf(index).repository[name]);

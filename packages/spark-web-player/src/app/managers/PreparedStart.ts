@@ -43,9 +43,8 @@ export class PreparedStart<Batch> {
     }
     const host = this._host;
     host.fired(armed.batch);
-    const now = host.now() - host.lag();
-    const at = armed.at !== undefined && Math.abs(now - armed.at) <= TOLD_FRAME_SLACK_MS ? now : armed.at;
-    host.hold.open(at === undefined ? undefined : at + host.lag());
+    const at = this.startOf(armed);
+    host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
 
@@ -61,10 +60,11 @@ export class PreparedStart<Batch> {
       return;
     }
     const at = told - this._host.lag();
+    const start = this._host.morphs()?.told;
     if (this._armed) {
       this._armed.at = at;
-    } else if (!this._host.framed()) {
-      this._host.morphs()?.told.setMissed(this.latenessOf(at));
+    } else if (!this._host.framed() && !start?.known) {
+      start?.setMissed(this.latenessOf(at));
     }
   }
 
@@ -95,6 +95,20 @@ export class PreparedStart<Batch> {
     };
     armed.timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);
+  }
+
+  protected startOf({ at }: Armed<Batch>): number | undefined {
+    const painted = this._host.now();
+    const now = painted - this._host.lag();
+    if (at !== undefined) {
+      return Math.abs(now - at) <= TOLD_FRAME_SLACK_MS ? now : at;
+    }
+    if (this._host.framed()) {
+      return undefined;
+    }
+    const missed = Math.floor((this._host.preciseNow(painted) - painted) / PREPARED_FRAME_MS);
+    const start = painted + missed * PREPARED_FRAME_MS;
+    return start - this._host.lag(start);
   }
 
   protected disarm(): Armed<Batch> | undefined {

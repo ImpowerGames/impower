@@ -12,6 +12,8 @@ export interface RoutePin {
 
 export interface SetRoutePinsParams {
   pins: RoutePin[];
+  played?: RoutePin[];
+  followPlayed?: boolean;
 }
 
 export interface SetRoutePinsResult {}

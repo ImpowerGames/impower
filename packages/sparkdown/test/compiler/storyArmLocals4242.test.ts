@@ -17,7 +17,7 @@ describe("a local of a story alternator's arm, below the alternator (I-4242)", (
         .filter((line) => /named|Unknown/.test(line));
     };
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
-    expect(belowIf).toEqual(["1:18", "2:9"].map((place) => `${place} Unknown global 'a'; consider assigning to it first`));
+    expect(belowIf).toEqual(["1:18", "2:9"].map((place) => `${place} Cannot find variable named \`a\``));
     expect(await unknown("cycle", "| local a = 1", "  Shown {a}.", "| Other.", "end")).toEqual(belowIf);
     expect(await unknown("match 1", "| 1 =>", "  & local a = 1", "  Shown {a}.", "| other => Other.", "end")).toEqual(belowIf);
   });

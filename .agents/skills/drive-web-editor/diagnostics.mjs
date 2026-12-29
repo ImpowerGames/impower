@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import {
@@ -19,6 +18,7 @@ import {
   waitServerQuiet,
 } from "./diagnostic-timing.mjs";
 import { privateLaunch } from "./measure.mjs";
+import { browserScratch } from "./scratch-locations.mjs";
 
 const SETUP_STEP_MS = 300_000;
 const SEED_MS = 600_000;
@@ -74,14 +74,14 @@ export async function diagnostics(args, deps) {
   } catch (error) {
     return deps.die([error.message, "", ...diagnosticsUsage("web")].join("\n"));
   }
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-diagnostics-"));
+  const scratch = browserScratch("diagnostics");
   const report = { editor: "web", file: options.file, line: options.line, word: options.word, warmup: options.warmup, samples: [] };
   let pageConsole = [];
   try {
     let project = options.project;
     if (options.fixture) {
       const { writePreviewFixture } = await import("../../../scripts/bench/preview-fixture.mjs");
-      project = path.join(scratch, "fixture");
+      project = path.join(scratch.dir, "fixture");
       const target = writePreviewFixture(project);
       if (options.file === "main.sd") {
         options.line ??= target.line;
@@ -168,13 +168,13 @@ export async function diagnostics(args, deps) {
         report.clock = await readClock(adapter);
         await runDiagnosticSamples(options, adapter, report);
       },
-      { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
+      { headless: !options.headed, launch: privateLaunch(deps, scratch.profile) },
     );
   } catch (error) {
     report.error = String(error?.message ?? error);
   } finally {
     report.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
-    fs.rmSync(scratch, { recursive: true, force: true });
+    scratch.remove();
   }
   const printed = finishReport(report);
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));

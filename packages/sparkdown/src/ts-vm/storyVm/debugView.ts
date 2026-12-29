@@ -1,3 +1,4 @@
+import { newestLocal, newestLocals } from "../../program/localPlaces";
 import type { CallStack } from "../CallStack";
 import type { InkObject } from "../Object";
 import { PushPopType } from "../PushPop";
@@ -127,11 +128,12 @@ export const variablesOf = (
   const seen = new Set<string>();
   const scopes = found.element.temporaryScopes;
   for (let s = scopes.length - 1; s >= 0; s -= 1) {
-    for (const [name, held] of scopes[s]!) {
-      if (isCompilerName(name) || seen.has(name)) {
+    for (const [name, key] of newestLocals(scopes[s]!)) {
+      if (seen.has(name)) {
         continue;
       }
       seen.add(name);
+      const held = scopes[s]!.get(key)!;
       const value =
         held instanceof VariablePointerValue ? valueInThread(story, found.thread, held) : held;
       listed.push({ name, value: refOut(value, refs) });
@@ -163,13 +165,14 @@ export const setVariableIn = (
   }
   const held = isCompilerName(name)
     ? undefined
-    : found.element.temporaryScopes.findLast((scoped) => scoped.has(name));
-  if (!held) {
+    : found.element.temporaryScopes.findLast((scoped) => newestLocal(scoped, name) !== undefined);
+  const key = held && newestLocal(held, name);
+  if (!held || key === undefined) {
     return { ok: false, failure: { kind: "unknownVariable" } };
   }
-  if (held.get(name) instanceof VariablePointerValue) {
+  if (held.get(key) instanceof VariablePointerValue) {
     return { ok: false, failure: { kind: "boundElsewhere" } };
   }
-  held.set(name, valueOfLiteral(value, story.context, story));
+  held.set(key, valueOfLiteral(value, story.context, story));
   return { ok: true };
 };

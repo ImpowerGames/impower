@@ -33,7 +33,6 @@ describe("text after a tunnel chain or an arm divert", () => {
     ["-> a -> > After", "-> a ->", "In a.\n", "> After", "arrow"],
     ["A -> a -> c > y", "A -> a -> c", "A In a.\nIn c.\n", "> y", "target"],
     ["HERO: Go -> a -> c > y", "HERO: Go -> a -> c", "Go In a.\nIn c.\n", "> y", "target"],
-    ["queue\n| queue | -> c >end\nend", "queue\n| queue | -> c end\nend", "In c.\n", ">", "target"],
     [
       "queue\n| -> a -> c > y\n| b\nend",
       "queue\n| -> a -> c\n| b\nend",
@@ -49,7 +48,6 @@ describe("text after a tunnel chain or an arm divert", () => {
       "> y",
       "target",
     ],
-    ["queue\n| queue | -> c > y | b end\nend", "queue\n| queue | -> c | b end\nend", "In c.\n", "> y", "target"],
     ["queue\n| -> c > blend x\n| b\nend", "queue\n| -> c\n| b\nend", "In c.\n", "> blend x", "target"],
     ["queue\n| -> c -- note\n| b\nend", "queue\n| -> c\n| b\nend", "In c.\n", null, "target"],
     ["queue\n| -> c // note\n| b\nend", "queue\n| -> c\n| b\nend", "In c.\n", null, "target"],

@@ -82,9 +82,7 @@ describe("alternator keyword hover", () => {
         const hover = await hoverAt(example, example.indexOf(keyword) + 1);
         expect(hover?.marked, example).toBe(keyword);
       }
-      const arm = /`(\| [a-z]+ [^`]*\| [^`]+ end)`/.exec(documentation)?.[1];
-      expect(arm, keyword).toBeDefined();
-      const nested = `cycle\n${arm}\n| C.\nend`;
+      const nested = `cycle\n| ${examples[0]!.replace(/\n/g, "\n    ")}\n| C.\nend`;
       const inner = await hoverAt(nested, nested.indexOf(keyword, nested.indexOf("|")) + 1);
       expect(inner?.value, nested).toContain("starts an option of the `cycle` around it");
       const inBraces = /In braces: `([^`]+)`/.exec(documentation)![1]!;
@@ -110,7 +108,7 @@ describe("alternator keyword hover", () => {
     const outer = await hoverAt(text, 0);
     expect(outer?.value).not.toContain("starts an option of");
 
-    const multiLine = "cycle\n| shuffle | a | b end\n| two\nend";
+    const multiLine = "cycle\n| shuffle\n    | a\n    | b\n  end\n| two\nend";
     const nested = await hoverAt(multiLine, at(multiLine, "shuffle"));
     expect(nested?.value).toContain("starts an option of the `cycle` around it");
   });
@@ -121,11 +119,6 @@ describe("alternator keyword hover", () => {
       const inner = await hoverAt(text, at(text, keyword) + 1);
       expect(inner?.marked, text).toBe(keyword);
       expect(inner?.value, text).toContain("starts an option of the `cycle` around it");
-      expect(inner?.value, text).toContain("a plain name or dotted name written without spaces");
-      expect(inner?.value, text).toContain("or a number written like `2`, `-1`, `.5`, `1.5e2` or `0x1F`, may go without brackets");
-      expect(inner?.value, text).toContain(
-        "Any other spelling, such as a string, a call, a sum or a name with spaces around its dot, goes in brackets",
-      );
     }
   });
 
@@ -166,7 +159,7 @@ describe("alternator keyword hover", () => {
   it("reads past a comment before an option's content in a multi-line set, as the parser does", async () => {
     const nestedAfterComment = [
       "scene start\n  cycle\n  | // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
-      "scene start\n  cycle\n  | /* c */ queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  | /* c */ queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
       "scene start\n  cycle\n  |\n    // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
     ];
     for (const text of nestedAfterComment) {

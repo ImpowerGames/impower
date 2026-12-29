@@ -92,7 +92,9 @@ export class WordStarts {
       this._foreseen.delete(batch);
       const line = this._host.displayTime(batch.time!)!;
       for (const text of foreseen.texts) {
-        this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
+        if (!text.told) {
+          this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
+        }
       }
     }
     return this.answerAsked(fired);
@@ -130,7 +132,9 @@ export class WordStarts {
     const own: Record<string, number> = {};
     for (const text of texts) {
       const start = Math.max(fires, soonest, this.endOf(text, now, fires));
-      this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
+      if (!text.told) {
+        this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
+      }
       const told = this._host.clockTime(start);
       starts[text.waits] = Math.max(starts[text.waits] ?? -Infinity, told);
       for (const id of text.elements) {
@@ -155,6 +159,9 @@ export class WordStarts {
 
   protected held(elements: readonly string[], until: readonly string[]): { el: HTMLElement; end: HTMLElement }[] {
     const ends = until.flatMap((id) => this._host.element(id) ?? []);
+    if (elements.length === 0) {
+      return ends.map((end) => ({ el: end, end }));
+    }
     return elements.flatMap((id) => {
       const el = this._host.element(id);
       const end = el && ends.find((each) => each.contains(el));

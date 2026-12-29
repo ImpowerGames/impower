@@ -45,7 +45,6 @@ const beatOf = (number: number, motions: OwnedMotion[] = []): BeatWait => ({
   number,
   held: [],
   asks: [],
-  waitsForMotion: true,
   motions,
   settling: new Promise(() => {}),
   settle: () => {},
@@ -273,6 +272,33 @@ describe("composing a beat", () => {
     expect(t.composer.composing).toBe(false);
   });
 
+  test("what follows a sent beat goes out on its own, naming the beat, and leaves what waits to be sent alone (I-4488)", async () => {
+    const t = composerOf();
+    t.composer.begin("beat", 7);
+    t.composer.enqueue(update("a"));
+    t.composer.afterSent((number) => {
+      t.composer.enqueue(update("other"));
+      t.composer.follow(number, () => t.composer.enqueue(update("mark")));
+    });
+    await t.composer.end();
+    await answered();
+    expect(t.sent.map(({ params }) => [params.beat, params.follows, names(params.messages)])).toEqual([
+      [7, undefined, ["ui/batch"]],
+      [undefined, 7, ["ui/update mark"]],
+      [undefined, undefined, ["ui/update other"]],
+    ]);
+  });
+
+  test("what follows a beat joins the next one when that is already being composed (I-4488)", async () => {
+    const t = composerOf();
+    t.composer.begin("beat", 8);
+    t.composer.follow(7, () => t.composer.enqueue(update("mark")));
+    await t.composer.end();
+    await answered();
+    expect(t.sent.map(({ params }) => [params.beat, params.follows])).toEqual([[8, undefined]]);
+    expect(names(t.sent[0]!.params.messages[0].params.messages)).toEqual(["ui/update mark"]);
+  });
+
   test("a held message is a copy, so a later change to it is not sent", async () => {
     const t = composerOf();
     t.composer.begin("beat", 1);
@@ -415,10 +441,11 @@ describe("a beat whose elements move", () => {
     return { ...t, beat };
   };
 
-  test("its timed words and pictures wait for the motions, and the batch names the pictures to load", async () => {
+  test("its words that wait for their box and its pictures are held, and the batch names the pictures to load", async () => {
     const t = moving([motion("arrive")]);
     const words = t.composer.onBeat(text("dialogue"), true);
     const portrait = t.composer.onBeat(picture("portrait"), true);
+    t.composer.noteWaiting(words, [], { waits: "motion", until: [] });
     t.composer.take(words);
     t.composer.take(portrait);
     t.composer.take(t.composer.onBeat(text("note"), false));
@@ -427,7 +454,9 @@ describe("a beat whose elements move", () => {
     expect(messages.map((m: Sent) => [m.params.target, m.params.held])).toEqual([
       ["dialogue", true],
       ["note", undefined],
+      [undefined, undefined],
     ]);
+    expect(messages.at(-1).method).toBe("ui/start-words");
     expect(names(waitsForPictures)).toEqual(["ui/write-image portrait"]);
     expect(names(t.beat.held)).toEqual(["ui/write-text dialogue", "ui/write-image portrait"]);
     expect(t.now.log).toEqual(["bends 6", "start 6", "sent 6 true"]);
@@ -533,6 +562,7 @@ describe("a screen whose styles pick pictures", () => {
         }),
         moving: () => options.moving ?? true,
         attached: (element) => element.id !== "detached",
+        keptHidden: (element) => element.id === "kept",
         hiddenOnceSettled: () => (element) => element.id === "hidden",
       },
     );
@@ -546,6 +576,13 @@ describe("a screen whose styles pick pictures", () => {
     const t = picturesOf();
     expect(targets(t.pictures.afterBeat(beatOf(1), [elementOf("box")]))).toEqual([[["box"], false]]);
     expect(t.resolved).toEqual([{ picture: "lit", instant: false }]);
+  });
+
+  test("a holder the script keeps hidden gets none, after a beat or now", () => {
+    const t = picturesOf();
+    expect(t.pictures.afterBeat(beatOf(1), [elementOf("kept")])).toEqual([]);
+    expect(t.pictures.now([elementOf("kept")])).toEqual([]);
+    expect(targets(t.pictures.now([elementOf("box")]))).toEqual([[["box"], true], [["box"], true]]);
   });
 
   test("a holder not seen yet, or on a screen that does not move, gets its picture at once", () => {

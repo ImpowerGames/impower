@@ -15,14 +15,13 @@ import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import {
-  astIdentifier,
   callsNoMethod,
   errorsOnValue,
   lowerExpression,
   placeRefusedValue,
   placingValues,
-  type PathName,
 } from "../expression/lowerExpression";
+import { astIdentifier, declaredIdentifier, type PathName } from "../expression/pathNames";
 import { rangeOf } from "../luau/luauAst";
 import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
@@ -140,7 +139,7 @@ export function lowerVariableDefinition(
       return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
     }),
   );
-  const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
+  const targetIdentifiers = targets.map((t) => (scope === "local" ? declaredIdentifier(t, ctx) : astIdentifier(t, ctx)));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 
   if (scope === "const") {

@@ -11,7 +11,7 @@ const inScene = (line: string) => `scene start\n  ${line}\n  Hi.\nend\n`;
 function compilerOf(text: string, uri = URI): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
   const ext = uri.slice(uri.lastIndexOf(".") + 1);
-  compiler.configure({ files: [{ uri, type: "script", name: "main", ext, text, version: 1, languageId: ext === "luau" ? "luau" : "sparkdown" }] });
+  compiler.configure({ files: [{ uri, type: "script", name: "main", ext, text, version: 1, languageId: ext === "sdm" ? "luau" : "sparkdown" }] });
   return compiler;
 }
 
@@ -135,8 +135,8 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     ["below a comment holding its name", "@native -- config\nfunction config()\n  return 1\nend\n", ["config 1:9-1:15"], ["config 2:9-2:15"]],
     ["below its attribute", "@native\nfunction game()\n  return 1\nend\n", ["game 1:9-1:13"], ["game 2:9-2:13"]],
     ["twice on one line", "function game() return 1 end function game() return 2 end\n", ["game 0:9-0:13", "game 0:38-0:42"], ["game 1:9-1:13", "game 1:38-1:42"]],
-  ])("a function of a .luau script is reported at its name, and after an edit moves it: %s", (_, text, reports, moved) => {
-    const uri = "inmemory:///helpers.luau";
+  ])("a function of a .sdm script is reported at its name, and after an edit moves it: %s", (_, text, reports, moved) => {
+    const uri = "inmemory:///helpers.sdm";
     const compiler = compilerOf(text, uri);
     expect(reportsOf(compiler, uri)).toEqual(reports);
     insertAtTop(compiler, uri, "\n");

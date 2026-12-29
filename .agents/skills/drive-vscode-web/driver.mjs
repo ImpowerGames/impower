@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
 import { OWNER_EXIT_SECONDS, currentOwner, joinRecord } from "../../../scripts/process-table.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
-import { systemTemp, useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
+import { vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
+import { useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { desktop } from "./desktop.mjs";
 import { diagnostics } from "./diagnostics.mjs";
 import { pacing } from "./pacing.mjs";
@@ -46,7 +47,7 @@ const SERVER_ENTRY = (() => {
     return path.join(REPO_ROOT, "node_modules", "@vscode", "test-web", "out", "server", "index.js");
   }
 })();
-const DEFAULT_DATA_DIR = path.join(systemTemp(), "impower-vscode-test-web");
+const DEFAULT_DATA_DIR = vscodeDataDir();
 const READY_WAIT_MS = 10 * 60_000;
 
 const log = (...a) => console.log(...a);
@@ -82,14 +83,7 @@ export function aliasWorkbenchCss(buildsDir, io = fs) {
   return { aliased, present };
 }
 
-export function dataLayout(root) {
-  return {
-    builds: path.join(root, "builds"),
-    projects: path.join(root, "projects"),
-    logs: path.join(root, "logs"),
-    locks: path.join(root, "locks"),
-  };
-}
+export const dataLayout = vscodeLayout;
 
 export function downloadLockPath(layout, quality) {
   return path.join(layout.locks, `download-${quality}.lock`);

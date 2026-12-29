@@ -52,6 +52,7 @@ function recordingGame(startAddress: ProgramAddress | null) {
       calls.push("start");
     },
     setRoutePins: () => {},
+    setPlayedChoices: () => {},
     module: { assets: { forgetPrediction: () => {} } },
     connection: { receive: () => {} },
     connect: async () => {},

@@ -100,14 +100,18 @@ export const isEndedBlock = (table: ObjectValue): boolean => endedBlocks.has(tab
 
 export const noteEndedBlock = (table: ObjectValue): void => void endedBlocks.add(table);
 
-export const endBlock = (block: ObjectValue, fields: Fields, written: Read): void => {
+export const keepBlocksLinked = (holder: ObjectValue, written: Read): void => {
   const place = new ObjectValue(new Map());
-  place.metatable = block.metatable;
-  for (const [field, value] of block.value!) {
-    if (!isPlacedAt(value, block, field)) continue;
+  place.metatable = holder.metatable;
+  for (const [field, value] of holder.value!) {
+    if (!isPlacedAt(value, holder, field)) continue;
     written(value);
     value.metatable = blockMeta({ holder: place, field });
   }
+};
+
+export const endBlock = (block: ObjectValue, fields: Fields, written: Read): void => {
+  keepBlocksLinked(block, written);
   block.value!.clear();
   for (const [field, value] of fields) block.value!.set(field, value);
   noteEndedBlock(block);
