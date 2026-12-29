@@ -121,7 +121,7 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   return layers;
 };
 
-const namesInChain = (
+export const namesInChain = (
   read: ProjectReadView,
   type: string,
   name: string,

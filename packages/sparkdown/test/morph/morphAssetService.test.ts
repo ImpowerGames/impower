@@ -139,6 +139,6 @@ describe("asset service morph endpoint", () => {
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toContain("<mask");
-    expect(text).toContain("eyeball-white-left");
+    expect(text).toContain("eyeball_white_left");
   });
 });

@@ -113,7 +113,7 @@ describe("morphs that drive different groups play together", () => {
       expect(artifact.rest).toContain(`<g mask='url(#${id})'><path data-name='`);
     }
     const masked = (label: string) => artifact.clipTargets.some(({ aperture }) => artifact.rest.includes(`<g mask='url(#${aperture.slice(artifact.idPrefix.length)})'><path data-name='${label}'`));
-    expect(masked("eyeball-white-left")).toBe(true);
+    expect(masked("eyeball_white_left")).toBe(true);
     expect(masked("teeth")).toBe(true);
   });
 
@@ -179,9 +179,9 @@ describe("morphs that drive different groups play together", () => {
 
 describe("morphs that overlap keep the image still", () => {
   const cases: [string, string, string[], string[], string[]][] = [
-    ["drive the same group", `${blinkScript()}\n${blinkScript().replace("morph.blink", "morph.squint")}\n[[bunny]]\n`, ["eyes"], [], ["eyeball-white-left", "eyelash-left", "pupil-left"]],
+    ["drive the same group", `${blinkScript()}\n${blinkScript().replace("morph.blink", "morph.squint")}\n[[bunny]]\n`, ["eyes"], [], ["eyeball_white_left", "eyelash_left", "pupil_left"]],
     ["move the same label", `${movingNose(blinkScript(), "closed")}\n${movingNose(talkScript(), "open")}\n[[bunny]]\n`, [], ["nose"], []],
-    ["name the same clip label", `${blinkScript()}\n${talkScript().replace('        "teeth"\n', '        "teeth"\n        "pupil-left"\n')}\n[[bunny]]\n`, [], [], ["pupil-left"]],
+    ["name the same clip label", `${blinkScript()}\n${talkScript().replace('        "teeth"\n', '        "teeth"\n        "pupil_left"\n')}\n[[bunny]]\n`, [], [], ["pupil_left"]],
   ];
   for (const [what, text, groups, moved, clips] of cases) {
     test(`two morphs that ${what} get a reference each, and the overlap names what they share`, () => {

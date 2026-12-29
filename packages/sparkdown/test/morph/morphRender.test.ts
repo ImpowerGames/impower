@@ -46,12 +46,12 @@ describe("artifact playback", () => {
   test("at a segment's start the live part shows the start pose", () => {
     const frame = elements(renderMorphFrame(artifact, { segment: 0, progress: 0 }));
     const visible = shown(frame).map((e) => e.attributes["data-name"]);
-    expect(visible).toEqual(["eyeball-white-left", "pupil-left", "eyelash-left", "eyelash-left"]);
+    expect(visible).toEqual(["eyeball_white_left", "pupil_left", "eyelash_left", "eyelash_left"]);
   });
 
   test("at the closed endpoint the shared closed lash is drawn once and the converging tracks are gone", () => {
     const frame = elements(renderMorphFrame(artifact, { segment: 0, progress: 1 }));
-    const lashes = shown(frame).filter((e) => e.attributes["data-name"] === "eyelash-left");
+    const lashes = shown(frame).filter((e) => e.attributes["data-name"] === "eyelash_left");
     expect(lashes).toHaveLength(1);
     expect(lashes[0]!.attributes["d"]).toBe(CLOSED);
   });
@@ -59,12 +59,12 @@ describe("artifact playback", () => {
   test("partway, the open lashes follow their frames and the aperture narrows", () => {
     const start = elements(renderMorphFrame(artifact, { segment: 0, progress: 0 }));
     const mid = elements(renderMorphFrame(artifact, { segment: 0, progress: 0.5 }));
-    const d = (list: Element[]) => shown(list).filter((e) => e.attributes["data-name"] === "eyelash-left").map((e) => e.attributes["d"]);
+    const d = (list: Element[]) => shown(list).filter((e) => e.attributes["data-name"] === "eyelash_left").map((e) => e.attributes["d"]);
     expect(d(mid)).toHaveLength(2);
     expect(d(mid)).not.toEqual(d(start));
     const aperture = (list: Element[]) => list.find((e) => e.tagName === "mask")!.children.find((c) => !!c && typeof c === "object" && (c as Element).tagName === "path") as Element;
     expect(aperture(mid).attributes["d"]).not.toBe(aperture(start).attributes["d"]);
-    expect(shown(mid).map((e) => e.attributes["data-name"])).toContain("eyeball-white-left");
+    expect(shown(mid).map((e) => e.attributes["data-name"])).toContain("eyeball_white_left");
   });
 
   test("the reopening segment plays the closing geometry backwards, one drawing per track", () => {
@@ -72,7 +72,7 @@ describe("artifact playback", () => {
     const opening = elements(renderMorphFrame(artifact, { segment: 1, progress: 0.75 }));
     const lashes = (list: Element[]) =>
       shown(list)
-        .filter((e) => e.attributes["data-name"] === "eyelash-left")
+        .filter((e) => e.attributes["data-name"] === "eyelash_left")
         .map((e) => `${e.attributes["data-morph"]} ${e.attributes["d"]}`)
         .sort();
     expect(lashes(opening)).toHaveLength(2);
@@ -81,7 +81,7 @@ describe("artifact playback", () => {
 
   test("a reopening eye paints its moving shadow below the moving lashes", () => {
     const recipe = blink({
-      clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "eyeball-shadow-left", "pupil-left"] }],
+      clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "eyeball_shadow_left", "pupil_left"] }],
     });
     const shadowed = bakeMorphArtifact({ source: shadowedPortrait(), selection: {}, recipes: [recipe], key: "shadowed" });
     expect(shadowed.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -92,11 +92,11 @@ describe("artifact playback", () => {
     ]) {
       const drawn = shown(elements(renderMorphFrame(shadowed, pose)));
       const order = drawn.map((e) => e.attributes["data-name"]);
-      expect(order.filter((name) => name === "eyelash-left")).toHaveLength(2);
-      const shadows = drawn.filter((e) => e.attributes["data-name"] === "eyeball-shadow-left");
+      expect(order.filter((name) => name === "eyelash_left")).toHaveLength(2);
+      const shadows = drawn.filter((e) => e.attributes["data-name"] === "eyeball_shadow_left");
       expect(shadows).toHaveLength(1);
       expect([UPPER_OPEN, CLOSED]).not.toContain(shadows[0]!.attributes["d"]);
-      expect(order.indexOf("eyeball-shadow-left")).toBeLessThan(order.indexOf("eyelash-left"));
+      expect(order.indexOf("eyeball_shadow_left")).toBeLessThan(order.indexOf("eyelash_left"));
     }
   });
 
@@ -149,9 +149,9 @@ describe("artifact playback", () => {
     const RAISED = "M10,10H30V40H10Z";
     const TORSO = `<path data-name="torso" d="M0,30H60V100H0Z"/>`;
     const arm = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
-<g data-name="arm.down default"><path data-name="arm-left" d="${DOWN}"/></g>
+<g data-name="arm.down default"><path data-name="arm_left" d="${DOWN}"/></g>
 ${TORSO}
-<g data-name="arm.raised"><path data-name="arm-left" d="${RAISED}"/></g>
+<g data-name="arm.raised"><path data-name="arm_left" d="${RAISED}"/></g>
 </svg>`;
     const raise = (root: Record<string, unknown> = {}, states = ["down", "raised", "down"]) =>
       buildMorphRecipe("raise", {
@@ -172,13 +172,13 @@ ${TORSO}
 
     test("a moving shape is drawn at the named pose's place between keyframes, in both directions", () => {
       const rest = bake(raise());
-      const raised = bake(raise({ layers: { "arm-left": { depth: "arm.raised" } } }));
+      const raised = bake(raise({ layers: { "arm_left": { depth: "arm.raised" } } }));
       expect(raised.status).toBe("live");
       expect(raised.diagnostics).toEqual([]);
       for (const segment of [0, 1]) {
         for (const progress of [0.1, 0.5, 0.9]) {
-          expect(above(elements(renderMorphFrame(rest, { segment, progress })), "arm-left", "torso")).toEqual([false]);
-          expect(above(elements(renderMorphFrame(raised, { segment, progress })), "arm-left", "torso")).toEqual([true]);
+          expect(above(elements(renderMorphFrame(rest, { segment, progress })), "arm_left", "torso")).toEqual([false]);
+          expect(above(elements(renderMorphFrame(raised, { segment, progress })), "arm_left", "torso")).toEqual([true]);
         }
       }
       for (const offset of [0, 0.5, 1]) {
@@ -190,19 +190,19 @@ ${TORSO}
     test("segments that do not reach the named pose keep its stacking on its drawing of the label", () => {
       const staged = arm.replace(
         `${TORSO}`,
-        `<g data-name="arm.half"><path data-name="arm-left" d="${HALF}"/></g>\n${TORSO}`,
+        `<g data-name="arm.half"><path data-name="arm_left" d="${HALF}"/></g>\n${TORSO}`,
       );
       const states = ["down", "half", "raised", "half", "down"];
       const plain = bake(raise({}, states), staged);
-      const named = bake(raise({ layers: { "arm-left": { depth: "arm.raised" } } }, states), staged);
+      const named = bake(raise({ layers: { "arm_left": { depth: "arm.raised" } } }, states), staged);
       expect(named.status).toBe("live");
       expect(named.diagnostics).toEqual([]);
       for (const segment of [0, 1, 2, 3]) {
         const frame = midway(named, segment);
-        expect(above(frame, "arm-left", "torso"), `segment ${segment}`).toEqual([true]);
-        expect(shown(frame).find((e) => e.attributes["data-name"] === "arm-left")!.attributes["d"]).not.toBe(RAISED);
+        expect(above(frame, "arm_left", "torso"), `segment ${segment}`).toEqual([true]);
+        expect(shown(frame).find((e) => e.attributes["data-name"] === "arm_left")!.attributes["d"]).not.toBe(RAISED);
       }
-      expect(above(midway(plain, 0), "arm-left", "torso")).toEqual([false]);
+      expect(above(midway(plain, 0), "arm_left", "torso")).toEqual([false]);
       const drawn = (artifact: MorphArtifact, offset: number) =>
         shown(elements(renderMorphAt(artifact, offset))).map((e) => [e.attributes["data-name"], e.attributes["d"]]);
       for (const offset of [0, 0.25, 0.5, 0.75, 1]) {
@@ -214,37 +214,37 @@ ${TORSO}
     test("a drawing of the named pose that a segment holds keeps its own place while a copy carries the moving shape", () => {
       const HELD = "M100,60H120V90H100Z";
       const held = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
-<g data-name="arm.down default"><path data-name="arm-left" d="${DOWN}"/></g>
-<g data-name="arm.half"><path data-name="arm-left" d="${HALF}"/></g>
+<g data-name="arm.down default"><path data-name="arm_left" d="${DOWN}"/></g>
+<g data-name="arm.half"><path data-name="arm_left" d="${HALF}"/></g>
 ${TORSO}
-<g data-name="arm.down.half.raised"><path data-name="arm-left" d="${HELD}"/></g>
+<g data-name="arm.down.half.raised"><path data-name="arm_left" d="${HELD}"/></g>
 <g data-name="arm.off"><path data-name="other" d="M0,0H5V5H0Z"/></g>
 </svg>`;
       const named = bake(raise({ depth: "arm.raised" }, ["down", "half", "raised", "off"]), held);
       expect(named.status).toBe("live");
       const frame = midway(named, 0);
-      const arms = shown(frame).filter((e) => e.attributes["data-name"] === "arm-left");
+      const arms = shown(frame).filter((e) => e.attributes["data-name"] === "arm_left");
       expect(arms.map((e) => e.attributes["d"])).toContain(HELD);
       expect(arms).toHaveLength(2);
-      expect(above(frame, "arm-left", "torso")).toEqual([true, true]);
+      expect(above(frame, "arm_left", "torso")).toEqual([true, true]);
     });
 
     test("several drawings of the named pose are told apart by box centres that include their curves", () => {
       const curved = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
-<g data-name="arm.down default"><path data-name="arm-left" d="M30,60H70V80H30Z"/></g>
-<g data-name="arm.half"><path data-name="arm-left" d="M30,62H70V82H30Z"/></g>
-<g data-name="arm.raised"><path data-name="arm-left" d="M0,50C0,25 100,25 100,50Z"/></g>
+<g data-name="arm.down default"><path data-name="arm_left" d="M30,60H70V80H30Z"/></g>
+<g data-name="arm.half"><path data-name="arm_left" d="M30,62H70V82H30Z"/></g>
+<g data-name="arm.raised"><path data-name="arm_left" d="M0,50C0,25 100,25 100,50Z"/></g>
 ${TORSO}
-<g data-name="arm.raised"><path data-name="arm-left" d="M0,50C0,75 100,75 100,50Z"/></g>
+<g data-name="arm.raised"><path data-name="arm_left" d="M0,50C0,75 100,75 100,50Z"/></g>
 </svg>`;
       const named = bake(raise({ depth: "arm.raised" }, ["down", "half", "raised"]), curved);
       expect(named.status).toBe("live");
-      expect(above(midway(named, 0), "arm-left", "torso")).toEqual([true]);
+      expect(above(midway(named, 0), "arm_left", "torso")).toEqual([true]);
     });
 
     test("a named-pose drawing whose geometry the bake cannot read is not used, and the label warns", () => {
       const unreadable = arm
-        .replace(`${TORSO}`, `<g data-name="arm.half"><path data-name="arm-left" d="${HALF}"/></g>\n${TORSO}`)
+        .replace(`${TORSO}`, `<g data-name="arm.half"><path data-name="arm_left" d="${HALF}"/></g>\n${TORSO}`)
         .replace(`d="${RAISED}"`, `d="${RAISED}" style="d:none"`);
       const states = ["down", "half", "raised"];
       const plain = bake(raise({}, states), unreadable);
@@ -254,15 +254,15 @@ ${TORSO}
     });
 
     test("the root's `depth` applies to every label, and a label's `depth = rest` undoes it", () => {
-      expect(above(midway(bake(raise({ depth: "arm.raised" }))), "arm-left", "torso")).toEqual([true]);
-      const undone = bake(raise({ depth: "arm.raised", layers: { "arm-left": { depth: "rest" } } }));
-      expect(above(midway(undone), "arm-left", "torso")).toEqual([false]);
+      expect(above(midway(bake(raise({ depth: "arm.raised" }))), "arm_left", "torso")).toEqual([true]);
+      const undone = bake(raise({ depth: "arm.raised", layers: { "arm_left": { depth: "rest" } } }));
+      expect(above(midway(undone), "arm_left", "torso")).toEqual([false]);
       expect(midway(bake(raise({ depth: "arm.down" })))).toEqual(midway(bake(raise())));
     });
 
     test("a label's `depth` reaches the moving shapes inside it", () => {
-      const nested = arm.replace(/<path data-name="arm-left" d="([^"]+)"\/>/g, `<g data-name="limb"><path data-name="arm-left" d="$1"/></g>`);
-      expect(above(midway(bake(raise({ layers: { limb: { depth: "arm.raised" } } }), nested)), "arm-left", "torso")).toEqual([true]);
+      const nested = arm.replace(/<path data-name="arm_left" d="([^"]+)"\/>/g, `<g data-name="limb"><path data-name="arm_left" d="$1"/></g>`);
+      expect(above(midway(bake(raise({ layers: { limb: { depth: "arm.raised" } } }), nested)), "arm_left", "torso")).toEqual([true]);
     });
 
     test("tracks sharing one drawing in the named pose are each drawn at its place", () => {
@@ -288,37 +288,37 @@ ${TORSO}
 
     test("a named pose that does not draw the label keeps the rest pose's place and warns once", () => {
       const staged = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
-<g data-name="arm.down default"><path data-name="arm-left" d="${DOWN}"/></g>
+<g data-name="arm.down default"><path data-name="arm_left" d="${DOWN}"/></g>
 ${TORSO}
-<g data-name="arm.half"><path data-name="arm-left" d="${HALF}"/></g>
+<g data-name="arm.half"><path data-name="arm_left" d="${HALF}"/></g>
 <g data-name="arm.raised"><path data-name="hand" d="M40,10H50V20H40Z"/></g>
 </svg>`;
       const states = ["down", "half", "raised"];
       const plain = bake(raise({}, states), staged);
-      const named = bake(raise({ layers: { "arm-left": { depth: "arm.raised" } } }, states), staged);
+      const named = bake(raise({ layers: { "arm_left": { depth: "arm.raised" } } }, states), staged);
       expect(named.status).toBe("live");
       for (const progress of [0.25, 0.5, 0.75]) {
         expect(renderMorphFrame(named, { segment: 0, progress })).toBe(renderMorphFrame(plain, { segment: 0, progress }));
       }
       expect(ignored(named)).toHaveLength(1);
-      expect(ignored(named)[0]).toMatchObject({ severity: "warning", layer: "arm-left", variant: "pose" });
+      expect(ignored(named)[0]).toMatchObject({ severity: "warning", layer: "arm_left", variant: "pose" });
       expect(ignored(named)[0]!.message).toContain('`depth = "arm.raised"`');
     });
 
     test("a one-sided shape under a label whose moving shapes the named pose draws reports nothing", () => {
       const cuffed = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
-<g data-name="arm.down default"><g data-name="limb"><path data-name="arm-left" d="${DOWN}"/><path data-name="cuff" d="M10,88H30V92H10Z"/></g></g>
+<g data-name="arm.down default"><g data-name="limb"><path data-name="arm_left" d="${DOWN}"/><path data-name="cuff" d="M10,88H30V92H10Z"/></g></g>
 ${TORSO}
-<g data-name="arm.raised"><g data-name="limb"><path data-name="arm-left" d="${RAISED}"/></g></g>
+<g data-name="arm.raised"><g data-name="limb"><path data-name="arm_left" d="${RAISED}"/></g></g>
 </svg>`;
       const named = bake(raise({ layers: { limb: { depth: "arm.raised" } } }), cuffed);
       expect(named.status).toBe("live");
       expect(ignored(named)).toEqual([]);
-      expect(above(midway(named), "arm-left", "torso")).toEqual([true]);
+      expect(above(midway(named), "arm_left", "torso")).toEqual([true]);
     });
 
     test("a label that changes with another group than the one `depth` names keeps its place and warns", () => {
-      const other = bake(raise({ layers: { "arm-left": { depth: "eyes.closed" } } }));
+      const other = bake(raise({ layers: { "arm_left": { depth: "eyes.closed" } } }));
       expect(midway(other)).toEqual(midway(bake(raise())));
       expect(ignored(other)).toHaveLength(1);
       expect(ignored(other)[0]!.message).toContain("`arm`");
@@ -418,18 +418,18 @@ describe("a drawing carried in its partner's shape", () => {
       blend: "morph",
       method: "bend",
       fallback: "fade",
-      layers: { "eyeball-shadow-left": { partner: "eyelash-left" } },
+      layers: { "eyeball_shadow_left": { partner: "eyelash_left" } },
       keyframes: [
         { offset: 0, eyes: { state: start } },
         { offset: 0.3, eyes: { state: other } },
         { offset: 0.6, eyes: { state: other } },
         { offset: 1, eyes: { state: start } },
       ],
-      clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "eyeball-shadow-left", "pupil-left"] }],
+      clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "eyeball_shadow_left", "pupil_left"] }],
     });
   const carried = bakeMorphArtifact({ source: partnerPortrait(), selection: {}, recipes: [recipe("open", "closed")], key: "carried", variant: "open" });
   const shadowNode = (artifact: MorphArtifact) => {
-    const leaf = elements(artifact.parts.filter((p) => p.kind === "live").map((p) => p.svg).join("")).find((e) => e.attributes["data-name"] === "eyeball-shadow-left")!;
+    const leaf = elements(artifact.parts.filter((p) => p.kind === "live").map((p) => p.svg).join("")).find((e) => e.attributes["data-name"] === "eyeball_shadow_left")!;
     return leaf.attributes["data-morph"]!;
   };
   const drawn = (svg: string, node: string) => shown(elements(svg)).filter((e) => e.attributes["data-morph"] === node);
@@ -483,20 +483,20 @@ describe("a `paints` entry on a drawing carried in its partner's shape", () => {
         blend: "morph",
         method: "bend",
         fallback: "fade",
-        layers: { "eyeball-shadow-left": { partner: "eyelash-left", ...layer } },
+        layers: { "eyeball_shadow_left": { partner: "eyelash_left", ...layer } },
         keyframes: [
           { offset: 0, eyes: { state: "open" } },
           { offset: 0.3, eyes: { state: "closed" } },
           { offset: 0.6, eyes: { state: "closed" } },
           { offset: 1, eyes: { state: "open" } },
         ],
-        paints: [{ targets: ["eyeball-shadow-left"], state: "eyes.closed", fill, span: "40%" }],
+        paints: [{ targets: ["eyeball_shadow_left"], state: "eyes.closed", fill, span: "40%" }],
       })],
       key: "carried-paints",
       variant: "open",
     });
   const shadowOf = (artifact: MorphArtifact) =>
-    elements(artifact.parts.filter((p) => p.kind === "live").map((p) => p.svg).join("")).find((e) => e.attributes["data-name"] === "eyeball-shadow-left")!.attributes["data-morph"]!;
+    elements(artifact.parts.filter((p) => p.kind === "live").map((p) => p.svg).join("")).find((e) => e.attributes["data-name"] === "eyeball_shadow_left")!.attributes["data-morph"]!;
   const fillAt = (artifact: MorphArtifact, offset: number) => morphFrameState(artifact, morphPosesAt(artifact, offset)).paint.get(shadowOf(artifact))?.["fill"];
   const alpha = (value: string | undefined) => (value === undefined ? undefined : Number(/rgba\(.*,([^,]+)\)/.exec(value)![1]));
 
@@ -538,29 +538,29 @@ describe("split closed lashes whose tips never meet", () => {
   const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#b76"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="eyeball-shadow-left" d="${UPPER_OPEN}" fill="#ccc"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#000"/>
-<path data-name="eyelash-top-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-bottom-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="eyeball_shadow_left" d="${UPPER_OPEN}" fill="#ccc"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#000"/>
+<path data-name="eyelash_top_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_bottom_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-top-left" d="${SPLIT_CLOSED_TOP_SHORT_OF_OUTER_TIP}" fill="#111"/>
-<path data-name="eyelash-bottom-left" d="${SPLIT_CLOSED_BOTTOM_OVERLAPPING_TOP}" fill="#111"/>
+<path data-name="eyelash_top_left" d="${SPLIT_CLOSED_TOP_SHORT_OF_OUTER_TIP}" fill="#111"/>
+<path data-name="eyelash_bottom_left" d="${SPLIT_CLOSED_BOTTOM_OVERLAPPING_TOP}" fill="#111"/>
 </g>
 </svg>`;
   const recipe = buildMorphRecipe("blink", {
     blend: "morph",
     method: "bend",
     fallback: "fade",
-    layers: { "eyeball-shadow-left": { partner: "eyelash-top-left" } },
+    layers: { "eyeball_shadow_left": { partner: "eyelash_top_left" } },
     keyframes: [
       { offset: 0, eyes: { state: "open" } },
       { offset: 0.3, eyes: { state: "closed" } },
       { offset: 0.6, eyes: { state: "closed" } },
       { offset: 1, eyes: { state: "open" } },
     ],
-    clips: [{ between: ["eyelash-top-left", "eyelash-bottom-left"], targets: ["eyeball-white-left", "eyeball-shadow-left", "pupil-left"] }],
+    clips: [{ between: ["eyelash_top_left", "eyelash_bottom_left"], targets: ["eyeball_white_left", "eyeball_shadow_left", "pupil_left"] }],
   });
   const split = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: "split", variant: "open" });
   const apertureArea = (svg: string) => {
@@ -616,14 +616,14 @@ describe("a `paints` entry's `opacity` on a drawing that fades at its pose", () 
         blend: "morph",
         method: "bend",
         fallback: "fade",
-        layers: { "eyeball-shadow-left": { partner: "eyelash-left", ...(blend === "scale" ? { blend } : {}) } },
+        layers: { "eyeball_shadow_left": { partner: "eyelash_left", ...(blend === "scale" ? { blend } : {}) } },
         keyframes: [
           { offset: 0, eyes: { state: "open" } },
           { offset: 0.3, eyes: { state: "closed" } },
           { offset: 0.6, eyes: { state: "closed" } },
           { offset: 1, eyes: { state: "open" } },
         ],
-        paints: [{ targets: ["eyeball-shadow-left"], state: "eyes.closed", opacity: 0, span: "40%" }],
+        paints: [{ targets: ["eyeball_shadow_left"], state: "eyes.closed", opacity: 0, span: "40%" }],
       })],
       key: `carried-opacity-${blend}`,
       variant: "open",
@@ -644,7 +644,7 @@ describe("a clip entry's `spread` between poses", () => {
     bakeMorphArtifact({
       source: portrait(),
       selection: {},
-      recipes: [blink({ clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"], ...(spread === undefined ? {} : { spread }) }] })],
+      recipes: [blink({ clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"], ...(spread === undefined ? {} : { spread }) }] })],
       key: "spread",
       variant: "open",
     });
@@ -865,7 +865,7 @@ describe("a drawing's `spread` between poses", () => {
 
   test("an edge label's `spread` leaves the clip's opening and its reach unchanged", () => {
     const plain = bakeMorphArtifact({ source: portrait(), selection: {}, recipes: [blink()], key: "edge", variant: "edge" });
-    const spread = bakeMorphArtifact({ source: portrait(), selection: {}, recipes: [blink({ layers: { "eyelash-left": { spread: "-1px" } } })], key: "edge", variant: "edge" });
+    const spread = bakeMorphArtifact({ source: portrait(), selection: {}, recipes: [blink({ layers: { "eyelash_left": { spread: "-1px" } } })], key: "edge", variant: "edge" });
     expect(spread.diagnostics).toEqual(plain.diagnostics);
     expect(spread.apertures).toEqual(plain.apertures);
     expect(spread.apertureEdges).toEqual(plain.apertureEdges);
