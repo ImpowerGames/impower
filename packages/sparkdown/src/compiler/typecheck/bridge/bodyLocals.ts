@@ -237,7 +237,7 @@ export class BodyLocals {
   protected depthsFrom(places: readonly DeclaredPlace[], from: number): number[] {
     const depths = new Set<number>();
     for (let i = from; i >= 0; i = places[i]!.hides) depths.add(places[i]!.depth);
-    return [...depths];
+    return [...depths].sort((a, b) => b - a);
   }
 
   protected placesOf(name: string, list: readonly PlacedDeclaration[]): readonly DeclaredPlace[] {
