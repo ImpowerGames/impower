@@ -6337,6 +6337,7 @@ export default class UIManager extends Manager {
       }
     }
 
+    const timed = startTime != null;
     if (targetPlayers.some((player) => player.endTimeUndelayed > 0)) {
       startTime ??= Number(document.timeline.currentTime);
     }
@@ -6349,7 +6350,7 @@ export default class UIManager extends Manager {
       }
     };
     const targetsPlayed = new Map(
-      targetPlayers.map((player) => [player, player.play(startTime, onExitEnd)]),
+      targetPlayers.map((player) => [player, player.play(startTime, onExitEnd, timed)]),
     );
     for (const { video, after } of newMovies) {
       void targetsPlayed.get(after)?.then(() => this.startMovie(video));
@@ -6378,6 +6379,7 @@ export default class UIManager extends Manager {
             ? undefined
             : startTime + (after?.endTimeUndelayed ?? 0),
           onEnd,
+          timed,
         ),
       );
     };

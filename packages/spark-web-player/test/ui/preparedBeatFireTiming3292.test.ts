@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import AnimationHold from "../../../spark-dom/src/classes/AnimationHold";
+import AnimationPlayer from "../../../spark-dom/src/classes/AnimationPlayer";
 import { PreparedStart } from "../../src/app/managers/PreparedStart";
 import UIManager from "../../src/app/managers/UIManager";
 import { ToldStart } from "../../src/app/morph/ToldStart";
@@ -88,21 +89,34 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(during.playState).toBe("running");
   });
 
-  test("a start still to come keeps a fade at its beginning and leaves what has a time of its own at that time (I-4469)", () => {
+  test.each([
+    ["a fade waits for it", 300, false, -10],
+    ["what has a time of its own keeps that time", 300, true, 0],
+    ["what shows at once is shown", 0, false, 0],
+  ])("where the start is still to come, %s (I-4469)", (_, duration, timed, time) => {
     const hold = new AnimationHold();
     hold.gate();
-    const fade = animated();
-    const reveal = new FakeTransition(fade.effect.target, "opacity", 0) as unknown as Animation & FakeTransition;
-    void hold.add(fade);
-    void hold.add(reveal, true);
-    for (const each of [fade, reveal]) {
-      each.startTime = null;
-      each.pause();
-      each.currentTime = 0;
-    }
+    const target = document.body.appendChild(document.createElement("div"));
+    const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation;
+    void hold.add(animation, timed);
+    animation.pause();
+    animation.currentTime = 0;
     hold.open(10);
-    expect(fade.currentTime).toBe(-10);
-    expect(reveal.currentTime).toBe(0);
+    expect(animation.currentTime).toBe(time);
+  });
+
+  test.each([
+    ["given no start", [], false],
+    ["given the line's time", [1200], true],
+    ["that follow another from now on", [1200, undefined, false], false],
+  ] as [string, Parameters<AnimationPlayer["play"]>, boolean][])("animations played %s keep their time only if it is the line's (I-4469)", async (_, given, timed) => {
+    const added = vi.fn(() => Promise.resolve());
+    const player = new AnimationPlayer(undefined as never, { add: added } as never);
+    const animation = Object.assign(animated(), { play: () => {} });
+    (player as unknown as { _instances: unknown[] })._instances.push({ element: animation.effect.target, animation });
+    Object.defineProperty(document, "timeline", { configurable: true, value: { currentTime: 1000 } });
+    await player.play(...given);
+    expect(added).toHaveBeenCalledWith(animation, timed);
   });
 
   test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {
