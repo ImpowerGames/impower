@@ -1,4 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
+import { fileNameOfUri } from "@impower/sparkdown/src/attributes/filePath";
 import {
   resolveImageAttributes,
   resolveImageReference,
@@ -48,7 +49,8 @@ const nameOf = (value: unknown): string | undefined =>
       : undefined;
 
 export function pictureFileName(file: { src: string; uri?: string; name?: string }): string {
-  const path = file.uri ?? file.src;
+  if (file.uri !== undefined) return fileNameOfUri(file.uri) || (file.name ?? "");
+  const path = file.src;
   const leaf = path.slice(path.lastIndexOf("/") + 1).split(/[?#]/)[0] ?? "";
   const name = file.name ?? "";
   try {
