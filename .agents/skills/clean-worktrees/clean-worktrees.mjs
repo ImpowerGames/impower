@@ -384,7 +384,20 @@ export function ticketFolder(entry) {
   return samePath(path.join(folder, entry.branch), abs) ? folder : null;
 }
 
-function reservedReason(p, ctx, deps) {
+function isUnrecognisedJob(p, ctx, deps) {
+  const abs = path.resolve(p);
+  const root = [jobRootOf(ctx.mainRoot), filerJobRootOf(ctx.mainRoot)].find((r) => samePath(path.dirname(abs), r));
+  if (!root) return false;
+  const physical = physicalPath(abs, deps);
+  if (!samePath(path.dirname(physical), physicalPath(root, deps))) return false;
+  if (samePath(root, filerJobRootOf(ctx.mainRoot))) return isGone(path.join(physical, "owner.json"), deps);
+  const name = path.basename(physical);
+  if (!isTestJob(name)) return !JOB_OF_NUMBER.test(name);
+  const { journals, unreadable } = jobJournals(physical);
+  return !journals.length && !unreadable.length;
+}
+
+function reservedReason(p, ctx, deps, { unlessUnrecognised = false } = {}) {
   if (samePath(p, ctx.mainRoot)) return "the main checkout";
   try {
     const physical = physicalPath(p, deps);
@@ -394,7 +407,7 @@ function reservedReason(p, ctx, deps) {
     };
     if (leadsInto(ctx.mainRoot)) return "inside the main checkout, where whatever made it removes it";
     const jobs = [jobRootOf(ctx.mainRoot), filerJobRootOf(ctx.mainRoot)].find(leadsInto);
-    return jobs ? `inside ${jobs}, where it goes with its job` : null;
+    return jobs && !(unlessUnrecognised && isUnrecognisedJob(p, ctx, deps)) ? `inside ${jobs}, where it goes with its job` : null;
   } catch (err) {
     return `at a path that could not be resolved (${err.code ?? err.message}), so whether it is in the main checkout or a job folder cannot be told`;
   }
@@ -614,7 +627,7 @@ function elsewhereReason(abs, ctx, deps, inventory = ctx.worktreeInventory ?? wo
 }
 
 function changedReason(abs, entry, ctx, deps) {
-  const reserved = reservedReason(abs, ctx, deps);
+  const reserved = reservedReason(abs, ctx, deps, { unlessUnrecognised: !entry });
   if (reserved) return reserved;
   const inventory = worktreeInventory(ctx, deps);
   const elsewhere = entry ? elsewhereReason(abs, ctx, deps, inventory) : sharedReason(abs, false, inventory, deps);
@@ -1235,7 +1248,7 @@ async function gatherFactsAsync(entry, ctx, deps) {
   return facts;
 }
 
-export function strayDirs(entries, root, listDirs) {
+export function strayDirs(entries, root, listDirs, emptied = []) {
   const registered = entries.map((e) => path.resolve(e.path));
   const known = (p) => registered.some((r) => samePath(r, p));
   const holds = (p) => registered.some((r) => isUnder(r, p));
@@ -1243,7 +1256,7 @@ export function strayDirs(entries, root, listDirs) {
   for (const name of listDirs(root)) {
     const p = path.join(root, name);
     if (known(p)) continue;
-    if (!holds(p)) {
+    if (!holds(p) && !emptied.some((e) => samePath(e, p))) {
       strays.push(p);
       continue;
     }
@@ -1258,6 +1271,22 @@ export function strayDirs(entries, root, listDirs) {
 function typeFolders(entries, root, listDirs) {
   const registered = entries.map((e) => path.resolve(e.path));
   return listDirs(root).map((name) => path.join(root, name)).filter((p) => !registered.some((r) => samePath(r, p)) && registered.some((r) => isUnder(r, p)));
+}
+
+function emptiedTypeFolders(entries, log, ctx, deps) {
+  const removed = parseLog(log).rows.filter((r) => r.path && r.decision === "removed" && r.worktree).map((r) => path.resolve(r.path));
+  const worktrees = ownWorktreesOf(entries, log);
+  const readEntries = deps.readEntries ?? liveDeps.readEntries;
+  return deps.listDirs(ctx.root).map((name) => path.join(ctx.root, name)).filter((p) => {
+    if (!removed.some((r) => isUnder(r, p)) || worktrees.some((w) => samePath(w, p)) || entries.some((e) => isUnder(e.path, p))) return false;
+    const nesting = nestingIn(p, ctx, deps, false);
+    if (nesting.around || itselfReason(p, ctx, deps, false, nesting)) return false;
+    try {
+      return readEntries(p).every((entry) => entry.isFile() || entry.isDirectory());
+    } catch {
+      return false;
+    }
+  });
 }
 
 const PROBE_SUFFIX = ".removing";
@@ -1552,9 +1581,10 @@ async function removeOne(target, ctx, deps, entries, record) {
   const abs = path.resolve(target);
   const rel = path.relative(path.dirname(ctx.mainRoot), abs);
   if (samePath(abs, ctx.mainRoot)) die("that is the main checkout; nothing was touched");
-  const reserved = reservedReason(abs, ctx, deps);
-  if (reserved) die(`${rel} is ${reserved}; nothing was touched`);
   const entry = entries.find((e) => samePath(e.path, abs));
+  const reserved = reservedReason(abs, ctx, deps, { unlessUnrecognised: !entry });
+  if (reserved) die(`${rel} is ${reserved}; nothing was touched`);
+  const job = [jobRootOf(ctx.mainRoot), filerJobRootOf(ctx.mainRoot)].some((r) => samePath(path.dirname(abs), r));
   const inventory = worktreeInventory(ctx, deps);
   const nesting = nestingOf(abs, inventory, deps);
   const inside = nesting.around;
@@ -1562,8 +1592,8 @@ async function removeOne(target, ctx, deps, entries, record) {
   const known = entry ? null : worktreeLeftovers(deps.readLog(path.join(ctx.mainRoot, ".git", LOG_NAME)), ctx, deps).find((r) => samePath(r.at, abs));
   const shared = sharedReason(abs, Boolean(entry), inventory, deps);
   if (shared) die(`${rel}: ${shared}; nothing was touched`);
-  if (!isWithin(abs, ctx.root, deps) && !entry && !inside && !known) die(`${abs} ${isUnder(abs, ctx.root) ? "leads through a link out of" : "is not under"} ${ctx.root}, and neither git nor this tool's log knows it as a worktree of this repository; nothing was touched`);
-  if (abs.endsWith(PROBE_SUFFIX)) die(`${abs} is the directory an interrupted run's probe renamed; rename it back by hand instead, since removing it would leave the record it points at`);
+  if (!isWithin(abs, ctx.root, deps) && !entry && !inside && !known && !job) die(`${abs} ${isUnder(abs, ctx.root) ? "leads through a link out of" : "is not under"} ${ctx.root}, and neither git nor this tool's log knows it as a worktree of this repository; nothing was touched`);
+  if (abs.endsWith(PROBE_SUFFIX) && !job) die(`${abs} is the directory an interrupted run's probe renamed; rename it back by hand instead, since removing it would leave the record it points at`);
   if (nesting.unknown) die(`${rel}: ${heldReason(nesting)}; nothing was touched`);
   if (nesting.holds.length) die(`${abs} holds another worktree (${listSome(nesting.holds, 2)}); name that worktree instead`);
   if (inside && !entry && !known) die(`${rel} is inside the worktree ${path.relative(path.dirname(ctx.mainRoot), inside)}; name the worktree itself, since removing part of a tree deletes uncommitted work the status check never sees; nothing was touched`);
@@ -2141,24 +2171,28 @@ function finishClassifyJob(m, test, github, dir, deps, ctx) {
   if (live.size) keep.push(`its journal records ${n(live.size, "process", "processes")} still running (pid ${[...live].join(", ")})`);
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
-  if (test && !journals.length) keep.push("a test directory with no journal naming its process; left for a person");
+  if (test && !journals.length) keep.push(`a test directory with no journal naming its process${keep.length ? "" : BY_NAME}`);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   const why = m ? `${github.kind} #${m[1]} is closed and` : "a test's scratch directory, and";
   return { remove: true, judgeClones, reason: `${why} no process its journals record is running; ${n(journals.length, "journal")}` };
 }
 
+const JOB_OF_NUMBER = /^pr-(\d+)$/;
+const isTestJob = (name) => /^test-/.test(name);
+const UNRECOGNISED_JOB = { remove: false, reason: `not a pr-<N> or test-* job directory${BY_NAME}` };
+
 export function classifyJob(name, dir, deps, ctx) {
-  const m = /^pr-(\d+)$/.exec(name);
-  const test = /^test-/.test(name);
-  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const m = JOB_OF_NUMBER.exec(name);
+  const test = isTestJob(name);
+  if (!m && !test) return UNRECOGNISED_JOB;
   const github = m ? numberState(Number(m[1]), deps, ctx.mainRoot) : null;
   return finishClassifyJob(m, test, github, dir, deps, ctx);
 }
 
 async function classifyJobAsync(name, dir, deps, ctx) {
-  const m = /^pr-(\d+)$/.exec(name);
-  const test = /^test-/.test(name);
-  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const m = JOB_OF_NUMBER.exec(name);
+  const test = isTestJob(name);
+  if (!m && !test) return UNRECOGNISED_JOB;
   const github = m ? await numberStateAsync(Number(m[1]), deps, ctx) : null;
   return finishClassifyJob(m, test, github, dir, deps, ctx);
 }
@@ -2271,7 +2305,7 @@ export function classifyFilerJob(dir, deps, ctx) {
     if (!deps.lstat(file).isFile()) return { remove: false, reason: "its owner.json is not a file; left for a person" };
     record = JSON.parse(deps.readFile(file));
   } catch (err) {
-    return { remove: false, reason: err?.code === "ENOENT" ? "holds no owner.json, so whose run it was cannot be told; left for a person" : `its owner.json could not be read (${why(err)})` };
+    return { remove: false, reason: err?.code === "ENOENT" ? `holds no owner.json, so whose run it was cannot be told${BY_NAME}` : `its owner.json could not be read (${why(err)})` };
   }
   const keep = [];
   const protection = jobProtection(dir, deps, ctx);
@@ -2625,7 +2659,7 @@ async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = 
 
 const ROOT_FILE_AGE_MS = 24 * 60 * 60 * 1000;
 
-export function classifyRootFile(file, deps, ctx) {
+export function classifyRootFile(file, deps, ctx, where = "under the worktrees root, where only worktrees live") {
   const keep = [];
   const mtime = deps.mtimeMs(file);
   const age = mtime == null ? null : Date.parse(deps.now()) - mtime;
@@ -2634,11 +2668,17 @@ export function classifyRootFile(file, deps, ctx) {
   const using = commandLineReason(file, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
-  return { remove: true, reason: `a file under the worktrees root, where only worktrees live, last written ${hours(age)} ago` };
+  return { remove: true, reason: `a file ${where}, last written ${hours(age)} ago` };
+}
+
+function classifyEmptiedFolder(dir, deps, ctx) {
+  const using = commandLineReason(dir, deps, ctx);
+  return using ? { remove: false, reason: using } : { remove: true, reason: "an empty type folder whose worktrees are gone" };
 }
 
 export function cleanRootFiles(ctx, deps, apply, record, entries) {
-  const files = [ctx.root, ...typeFolders(entries, ctx.root, deps.listDirs)].flatMap((folder) => {
+  const emptied = (ctx.emptiedFolders ?? []).filter((p) => deps.exists(p) && !entries.some((e) => isUnder(e.path, p)));
+  const files = [ctx.root, ...typeFolders(entries, ctx.root, deps.listDirs), ...emptied].flatMap((folder) => {
     const names = deps.listFiles?.(folder) ?? [];
     if (!names.length) return [];
     const atRoot = folder === ctx.root;
@@ -2648,19 +2688,37 @@ export function cleanRootFiles(ctx, deps, apply, record, entries) {
     const blocked = itself && `${atRoot ? "the worktrees root" : folder} cannot be cleaned: ${itself}`;
     return names.map((name) => ({ file: path.join(folder, name), blocked }));
   });
+  const folders = emptied.filter((p) => deps.isEmptyDir(p)).map((p) => ({ file: p, folder: true }));
+  return settleFiles([...files, ...folders], ctx, deps, apply, record, { base: ctx.root, place: "under the worktrees root" });
+}
+
+export function cleanJobFiles(ctx, deps, apply, record) {
+  const results = [["review", jobRootOf(ctx.mainRoot)], ["filer", filerJobRootOf(ctx.mainRoot)]].map(([kind, root]) => {
+    const names = deps.listFiles?.(root) ?? [];
+    if (!names.length) return { failed: 0, rows: [] };
+    const nesting = nestingIn(root, ctx, deps, apply);
+    const itself = nesting.around ? `it is inside the worktree ${nesting.around}` : itselfReason(root, ctx, deps, apply, nesting);
+    const blocked = itself && `the ${kind} job folder cannot be cleaned: ${itself}`;
+    const place = `directly under the ${kind} job folder`;
+    return settleFiles(names.map((name) => ({ file: path.join(root, name), blocked })), ctx, deps, apply, record, { base: root, place, where: `${place}, where only job directories live` });
+  });
+  return { failed: results.reduce((sum, r) => sum + r.failed, 0), rows: results.flatMap((r) => r.rows) };
+}
+
+function settleFiles(files, ctx, deps, apply, record, { base, place, where }) {
   if (!files.length) return { failed: 0, rows: [] };
   const log = deps.log;
   log("");
-  log(`files under ${ctx.root}:`);
+  log(`files under ${base}:`);
   const rows = [];
   let failed = 0;
   let removable = 0;
   let bytes = 0;
-  for (const { file, blocked } of files) {
-    const name = path.relative(ctx.root, file);
-    const verdict = unless(classifyRootFile(file, deps, ctx), () => blocked);
+  for (const { file, blocked, folder } of files) {
+    const name = path.relative(base, file);
+    const verdict = folder ? classifyEmptiedFolder(file, deps, ctx) : unless(classifyRootFile(file, deps, ctx, where), () => blocked);
     let size = null;
-    try { size = deps.lstat(file).size; } catch { size = null; }
+    try { size = folder ? 0 : deps.lstat(file).size; } catch { size = null; }
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (verdict.remove) {
@@ -2672,7 +2730,8 @@ export function cleanRootFiles(ctx, deps, apply, record, entries) {
       else {
         record({ decision: "removing", path: file, why });
         try {
-          deps.removeFile(file);
+          if (folder) deps.removeEmptyDir(file);
+          else deps.removeFile(file);
           decision = "removed";
           const notes = [];
           removeEmptyParent(file, ctx.root, ctx, deps, notes);
@@ -2680,7 +2739,7 @@ export function cleanRootFiles(ctx, deps, apply, record, entries) {
         } catch (err) {
           failed++;
           decision = "failed";
-          why = `${err.code ?? err.message}; the file is ${deps.exists(file) ? "still there" : "gone"}; ${why}`;
+          why = `${err.code ?? err.message}; the ${folder ? "folder" : "file"} is ${deps.exists(file) ? "still there" : "gone"}; ${why}`;
         }
       }
       record({ decision, path: file, why });
@@ -2688,7 +2747,8 @@ export function cleanRootFiles(ctx, deps, apply, record, entries) {
     rows.push({ name, decision, why, size });
     log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
   }
-  log(`${n(files.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${files.length - removable} kept.`);
+  const folders = files.filter((f) => f.folder).length;
+  log(`${n(files.length - folders, "file")}${folders ? ` and ${n(folders, "empty type folder")}` : ""} ${place}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${files.length - removable} kept.`);
   return { failed, rows };
 }
 
@@ -3111,7 +3171,8 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     }
     return { entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") };
   });
-  const strayRoots = strayDirs(entries, ctx.root, deps.listDirs);
+  ctx.emptiedFolders = emptiedTypeFolders(entries, earlier, ctx, deps);
+  const strayRoots = strayDirs(entries, ctx.root, deps.listDirs, ctx.emptiedFolders);
   const strayPaths = [...strayRoots, ...ownLeftovers(entries, strayRoots, ctx, earlier, deps)];
   for (const p of strayPaths) {
     rows.push({ entry: { path: p, branch: null, detached: false }, verdict: { remove: false }, stray: true, sized: true, size: null, decision: "keep", why: strayReason(p, entries, earlier, deps, ctx) });
@@ -3195,10 +3256,11 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const drivers = await cleanDriverDirs(ctx, deps, apply, record, rows);
   const jobs = await cleanJobsAsync(ctx, deps, apply, record);
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
+  const jobFiles = cleanJobFiles(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
   const launchers = deps.reviewerSlotRoot ? await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, apply, record, formatBytes) : { failed: 0 };
-  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;
+  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {
