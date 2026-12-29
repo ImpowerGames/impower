@@ -159,9 +159,10 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
-    ["with a frame painted during the pause", 1300, 1000, 1500],
-    ["with no frame painted since before the pause", 990, 1000, 1490],
-  ])("what has a time of its own leaves out the pause where its batch starts before the page draws again, %s (I-4816)", (_, painted, paused, from) => {
+    ["with a frame painted during the pause", 1300, [[1000, 1500]], 1500],
+    ["with no frame painted since before the pause", 990, [[1000, 1500]], 1490],
+    ["after two pauses with no frame painted since", 990, [[1000, 1500], [1510, 2010]], 1990],
+  ])("what has a time of its own leaves out the pause where its batch starts before the page draws again, %s (I-4816)", (_, painted, pauses, from) => {
     const hold = new AnimationHold();
     const animation = animated();
     animation.timeline = { currentTime: 990 } as never;
@@ -170,12 +171,28 @@ describe("an animation started while a batch is prepared waits for the batch to 
     animation.pause();
     animation.startTime = null;
     animation.currentTime = 50;
-    hold.pause(paused);
-    animation.timeline = { currentTime: painted } as never;
-    hold.resume(1500);
-    hold.open(1600);
+    for (const [paused, resumed] of pauses) {
+      hold.pause(paused);
+      animation.timeline = { currentTime: painted } as never;
+      hold.resume(resumed);
+    }
+    hold.open(2100);
     expect(animation.playState).toBe("running");
     expect(animation.startTime).toBe(from - 50);
+  });
+
+  test("what has a time of its own and comes after a pause keeps it where its batch starts before the page draws again (I-4816)", () => {
+    const hold = new AnimationHold();
+    hold.pause(1000);
+    hold.resume(1500);
+    hold.gate();
+    const animation = animated();
+    animation.timeline = { currentTime: 1300 } as never;
+    animation.startTime = 1520;
+    void hold.add(animation, true);
+    expect(animation.currentTime).toBe(-220);
+    hold.open(1530);
+    expect(animation.startTime).toBe(1520);
   });
 
   test.each([

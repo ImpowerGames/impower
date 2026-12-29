@@ -6,6 +6,11 @@ const FRAME_MS = 1000 / 60;
 
 const RESTART_LIMIT_MS = 100;
 
+interface Pause {
+  from: number;
+  to: number;
+}
+
 export default class AnimationHold {
   protected _held = false;
   get held(): boolean {
@@ -16,13 +21,11 @@ export default class AnimationHold {
 
   protected _pruneAt = PRUNE_FLOOR;
 
-  protected _gated?: Set<Animation>;
+  protected _gated?: Map<Animation, Pause[]>;
 
   protected _timed = new WeakSet<Animation>();
 
   protected _pausedAt?: number;
-
-  protected _resumedAt?: number;
 
   protected _restarts = new Map<Animation, number>();
 
@@ -51,7 +54,7 @@ export default class AnimationHold {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
     }
-    this._gated?.add(animation);
+    this._gated?.set(animation, this._gated.get(animation) ?? []);
     if (this._held || this._gated) {
       this.hold(animation, reached, this.position(animation));
     }
@@ -73,14 +76,14 @@ export default class AnimationHold {
   }
 
   gate(): void {
-    this._gated ??= new Set();
+    this._gated ??= new Map();
   }
 
   open(start?: number, told = false): void {
     const gated = this._gated;
     this._gated = undefined;
-    for (const animation of gated ?? []) {
-      const from = this.startFrom(animation, start, told);
+    for (const [animation, pauses] of gated ?? []) {
+      const from = this.startFrom(animation, start, told, pauses);
       if (!this._held) {
         this.restart(animation, from);
       }
@@ -107,7 +110,11 @@ export default class AnimationHold {
       return;
     }
     this._held = false;
-    this._resumedAt = at;
+    if (this._pausedAt !== undefined && at !== undefined) {
+      for (const pauses of this._gated?.values() ?? []) {
+        pauses.push({ from: this._pausedAt, to: at });
+      }
+    }
     this.prune();
     for (const animation of this._animations.keys()) {
       if (!this._gated?.has(animation)) {
@@ -127,23 +134,17 @@ export default class AnimationHold {
     this._animations.clear();
   }
 
-  protected startFrom(animation: Animation, start: number | undefined, told: boolean): number | undefined {
+  protected startFrom(animation: Animation, start: number | undefined, told: boolean, pauses: readonly Pause[]): number | undefined {
     const time = animation.currentTime;
     const now = this.paintedTime(animation);
     if (start !== undefined && animation.playState === "paused" && time != null && now !== undefined) {
       const keepsTime = !told && this._timed.has(animation);
       if (start > now && (keepsTime || this.endsBy(animation, Number(time)))) {
-        return this.withoutPause(now);
+        return pauses.reduce((from, pause) => from + Math.max(0, pause.to - Math.max(pause.from, now)), now);
       }
       animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
     }
     return now;
-  }
-
-  protected withoutPause(painted: number): number {
-    const from = this._pausedAt;
-    const to = this._resumedAt;
-    return from === undefined || to === undefined || painted >= to ? painted : to - Math.max(0, from - painted);
   }
 
   protected paintedTime(animation: Animation): number | undefined {
