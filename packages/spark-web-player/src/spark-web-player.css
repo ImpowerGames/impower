@@ -1495,7 +1495,6 @@ spark-web-player .bar-menu {
   background: var(--panel, Canvas);
   color: var(--ink, CanvasText);
   font-size: 12px;
-  white-space: nowrap;
   cursor: default;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
@@ -1606,6 +1605,7 @@ spark-web-player #left-items {
 }
 
 spark-web-player #right-items {
+  position: static;
   flex: none;
 }
 

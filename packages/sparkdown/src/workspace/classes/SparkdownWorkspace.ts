@@ -35,6 +35,7 @@ import { playRefusalOf } from "../../compiler/workspace/programSummary";
 import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { CompileOrder, Overtaken, type CompileAnswer, type StartedCompile } from "./CompileOrder";
+import { hasUnreadLuauExtension } from "../../program/luauExtensions";
 import { CompilerRestartedError, unlessRestarted } from "../utils/compilerRestart";
 import { programLocator } from "../utils/programLocator";
 import { strippedMarkdown } from "../utils/strippedMarkdown";
@@ -638,7 +639,7 @@ export abstract class SparkdownWorkspace {
   }
 
   getFileType(uri: string): string {
-    if (this._scriptFilePattern?.test(uri)) {
+    if (!hasUnreadLuauExtension(uri) && this._scriptFilePattern?.test(uri)) {
       return "script";
     }
     if (this._imageFilePattern?.test(uri)) {

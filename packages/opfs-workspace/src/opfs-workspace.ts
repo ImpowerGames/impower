@@ -87,7 +87,7 @@ const NEWLINE_REGEX = /\r\n|\r|\n/g;
 const LANGUAGE_ID = "sparkdown";
 
 const languageIdOf = (uri: string): string =>
-  uri.endsWith(".sdm") || uri.endsWith(".luau") ? "luau" : LANGUAGE_ID;
+  uri.endsWith(".sdm") ? "luau" : LANGUAGE_ID;
 
 const TRASH_DIR = ".trash";
 const TRASH_MANIFEST = "__manifest.json";
@@ -3200,7 +3200,7 @@ const renameFiles = async (
 };
 
 const getFileType = (uri: string): string => {
-  if (State.scriptFilePattern?.test(uri)) {
+  if (!uri.endsWith(".luau") && State.scriptFilePattern?.test(uri)) {
     return "script";
   }
   if (State.imageFilePattern?.test(uri)) {

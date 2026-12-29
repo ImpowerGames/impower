@@ -14,7 +14,7 @@ With **Play beat audio** off, no beat sound is scheduled and a voiced line's mou
 
 The browser allows no sound until you have clicked or pressed a key in the preview. Until then a beat plays silently, with the mouth following the typed text, and nothing says so; the first click in the preview allows sound from then on.
 
-**Auto-play beats** and **Play beat audio** default to off. In the web editor, both are in **Preview settings**, the gear in the preview's top bar. The Preview section of Settings also has both. In VS Code, both are in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. That menu also holds **Game preview follows cursor** and the choice to play as Visual Novel or Interactive Fiction. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
+**Auto-play beats** and **Play beat audio** default to off. In the web editor, both are in **Preview settings**, the gear in the preview's top bar. The Preview section of Settings also has both. In VS Code, both are in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. That menu also holds **Game preview follows cursor**, **Game preview follows played choices** (see Played choices below) and the choice to play as Visual Novel or Interactive Fiction. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
 
 ## Inspecting and auditioning a synth
 
@@ -141,6 +141,7 @@ One icon before the name says how the route differs from play, the first that ap
 - a detour arrow: the preview forced a branch the game would not take;
 - scissors: the preview left a loop before the game would;
 - a pin: your pins steered the route;
+- a hollow pin with a small play mark: the choices you last played steered the route;
 - no icon: the preview runs this line as the game does.
 
 Hover over the button to read the route in words. Press it, or press Enter while it has focus, to open the route panel; press it again, or press Escape, to close it. While the game plays, the toolbar shows the line that is running instead.
@@ -158,20 +159,21 @@ The route button already names where the route starts.
 
 Each entry starts with its line number. Press the number to move the cursor to that line.
 
-Above the entries, four toggles show or hide each kind of entry, with how many of each the route has. All four are on to begin with, and the preview remembers your choice. When the toggles hide any entries, the foot of the list says how many ("2 hidden by the toggles").
+Above the entries, five toggles show or hide each kind of entry, with how many of each the route has. All five are on to begin with, and the preview remembers your choice. When the toggles hide any entries, the foot of the list says how many ("2 hidden by the toggles").
 
 When the route made no decisions at all, the list says "The preview runs this line as the game does".
 
-## The four kinds
+## The five kinds
 
 | Kind | Icon | Meaning |
 | --- | --- | --- |
 | Pinned | filled pin, in the accent colour | Choices you pinned |
+| Played | hollow pin with a small play mark, in the accent colour | Choices the preview takes because you last played them |
 | Auto | hollow pin, in a muted colour | Choices the preview made where you have no pin; pinning one fills the pin in |
 | Forced | detour arrow | Conditions and arms the preview forced to reach the target line; the game would not go this way |
 | Clipped | scissors | Loops the preview left before the game would; the game runs them to the end |
 
-A Pinned or Auto entry names the option the preview took: `Choice Tell the truth.`. When the route meets the same option more than once, as it does at a menu inside a loop, a later entry says which time it was offered: `Choice Ask about the key. · 2nd time`.
+A Pinned, Played or Auto entry names the option the preview took: `Choice Tell the truth.`. When the route meets the same option more than once, as it does at a menu inside a loop, a later entry says which time it was offered: `Choice Ask about the key. · 2nd time`.
 
 A Forced entry gives the condition as it is written on its line, and the verdict the preview forced: `Condition trust > 3 forced true`. The values after that line are the ones the forced branch gives, which no player reaches the same way.
 
@@ -192,9 +194,11 @@ A `match` or a `plural` is named with its value: `match mood forced to arm 2`. W
 
 A Clipped entry gives how many passes the loop ran before the preview left it: `Loop clipped after 12,480 passes`. The values after the loop are the ones those passes left, which can differ from the game's: in the game the loop runs every pass. A loop is clipped however the preview left it, whether its own test was forced or a forced branch inside it broke out.
 
+The script editor's gutter shows the same pins on the lines of the options the route took: filled for Pinned, hollow with a play mark for Played, hollow for Auto. In the web editor, click one to read its entry, to pin or forget there, or to open the whole route. In VS Code, hover over the option's line to read what its entry says. An option the route took more than once has one mark.
+
 ## Pins
 
-Where you have no pin, the preview chooses an option that reaches your line. Its choice depends only on your script, the line and your pins: previewing another line first, or choosing options while the game plays, does not change it. To decide yourself, pin the option you want it to take.
+Where you have no pin, the preview chooses an option that reaches your line. Its choice depends only on your script, the line, your pins and the choices you last played (see Played choices below): previewing another line first does not change it. To decide yourself, pin the option you want it to take.
 
 Press a choice entry's text to open its pin control. It says what the preview did at that menu, lists the options the menu offered there in the order the script lists them, marks the one taken, and gives each a Pin button. Press Pin to pin that option; its button then reads Pinned, and pressing it again unpins it. Unpin removes the pin at that menu. Pinning an option at a menu removes any other pin at that menu, so each menu has one pin at most. That includes a pin on an option the menu did not offer there, such as one in an `if` whose condition the route left false: the list does not show it, but Unpin removes it and pinning another option replaces it.
 
@@ -211,6 +215,48 @@ A pin has these limits:
 - The preview searches the routes that keep your pins first, for a limited share of its work. A pin whose routes take more work than that to reach your line, such as one that runs a long loop on every route, is not followed, as if the line could not be reached through it.
 - When a menu offers only options a thread (`<- name`) adds, a pin on one of the menu's own options that it did not offer, such as one in an `if` whose condition the route left false, is not shown at that menu: the entry does not say it was not followed, and Unpin and Pin there leave it. Remove it from a route that offers one of the menu's own options, or with Clear pins.
 - A pin follows its line through edits made in this editor. An edit made elsewhere can leave a pin on another line. A pin whose line holds no option is ignored, and the list shows it with Remove.
+
+## Played choices
+
+The preview remembers the option you last chose at each menu while playing, and takes it again when the game is stopped. Play this scene from line 6 and it ends on "B beat.":
+
+```sparkdown
+scene start
+choose
++ [A]
+A beat.
++ [B]
+B beat.
+end
+fin
+end
+```
+
+Stop, and the preview of line 8 shows "B beat." too, with the choice at line 5 listed as Played. Without the run it would show "A beat.", because the route takes the option listed first.
+
+A played choice is weaker than a pin. Of the routes that reach your line, the preview takes:
+
+1. the one that keeps your pins;
+2. then the one that forces the fewest conditions;
+3. then the one that leaves the fewest played choices;
+4. then the one that meets the fewest menus, and the option listed first.
+
+So a played choice never forces a condition and never overrides a pin, and it decides only at a menu the route meets anyway. A longer route you played is taken over a shorter one you did not. Played choices steer every route that pins steer: the one to the line you are previewing, the one Play starts from, and the one a suggestion's preview takes. They never choose for you while you play.
+
+Every run records the option taken at each menu it met, those on the route Play started from included. The choices are kept when the run ends, however it ends, so a run you stop early keeps what you chose up to then. A run played from a save records only what you choose after it. At a menu the run met, its choice replaces the one before; menus it did not meet keep theirs. Like a pin, a played choice names an option's line and which time the route is offered it, so a hub you come back to is remembered meeting by meeting. It stays on its line as you edit, and is dropped when you delete the line or it no longer holds an option. Played choices are kept for you in this project, and are never written into the project's files.
+
+Press a choice entry's text to see what was played there: the option is marked "played". Where the preview takes another option, the entry says why, for example `You last played "Lie." here. Your pin on "Tell the truth." takes priority.` Pinning an option leaves the played choice underneath, and it applies again when you remove the pin.
+
+To forget the choice at one menu, press Forget in its entry; in the web editor, the gutter mark's popover has Forget too. Forget played choices, at the foot of the list, forgets every one in the project and leaves your pins. Clear pins leaves the played choices.
+
+**Game preview follows played choices** turns this off and on. It is on to begin with. In the web editor it is in **Preview settings**, the gear in the preview's top bar, below "Game preview follows cursor", and in the same place in the Preview section of Settings. In VS Code it is in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewFollowsPlayed`. While it is off, the preview ignores played choices, and the list, its toggles and the gutter do not show them. Runs are still recorded, so turning it on again shows your latest choices without playing again.
+
+After you stop, the preview of the line the run ended on follows the run's choices, so it shows the frame the run ended on unless a pin, a forced condition or values from an earlier scene stand in the way. A run that entered the scene from an earlier one can still differ, because the preview starts the scene with its starting values and not with the values that run brought. To see the scene with that run's values, press Load a save at the foot of the Starting values tab and choose the scene's save under Last run (see Saves below).
+
+Played choices have these limits:
+
+- When an edit leaves two played choices due at one menu, the preview takes the option the menu lists first, and the other is not followed.
+- When you edit a menu the run chose at while it plays, none of the run's choices are kept, and the list says "The script has changed where the last run chose, so its choices were not kept."
 
 ## Starting values
 

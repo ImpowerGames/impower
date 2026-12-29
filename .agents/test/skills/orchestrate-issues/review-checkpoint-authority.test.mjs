@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import * as rc from "../../../skills/orchestrate-issues/review-checkpoint.mjs";
 import { extensionAdmission } from "../../../scripts/checkpoint-blocks.mjs";

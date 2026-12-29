@@ -680,6 +680,10 @@ name that ends the line. Everywhere else it is a name, so `replace = 2`,
 declaration out of place, as `define the {lamp}` is. A `{` inside a comment
 (`replace the lamp // {why}`) does not count.
 
+### A module is a `.sdm` file
+
+A file of code that a script loads with `run` is named `.sdm`, so `run helpers` runs `helpers.sdm`. A `.luau` file is not read: nothing in it is compiled or reported, and a `run` that finds only `helpers.luau` is an error that says to rename the file to `helpers.sdm`. See [scripts and projects](../guide/Structure.md#28-scripts-and-projects).
+
 ### No `class` declarations
 
 Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.

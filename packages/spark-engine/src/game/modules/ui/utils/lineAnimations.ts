@@ -250,6 +250,13 @@ const transitionParts = (
     return animation ? [{ ...animation, arm: k }] : [];
   });
 
+const endingLoops = <T extends Animation>(animations: T[]): T[] =>
+  animations.map((animation) =>
+    Number.isFinite(Number(animation.timing.iterations ?? 1))
+      ? animation
+      : { ...animation, timing: { ...animation.timing, iterations: 1 } },
+  );
+
 const releaseAtShow = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
@@ -342,7 +349,7 @@ export const pictureLineAnimations = (
   };
   const layerLeaving = (): LineAnimation[] =>
     leavingOwnMotion(layerElementName ?? "").map((animation) => (revealLayer ? { ...animation, hides: true } : animation));
-  const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()];
+  const leaving = (): Animation[] => endingLoops([...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()]);
   if (pictured) {
     if (e.control === "show") {
       result.enterAnimations = [...arrival(), ...withs(), ...definitions(kept.map(withEvent))];
@@ -356,9 +363,9 @@ export const pictureLineAnimations = (
     result.targetAnimations.push(...usingArms);
   } else if (e.control === "hide" || e.control === "show") {
     result.targetAnimations.push(
-      ...(e.control === "hide" ? layerLeaving() : layerArrival()),
+      ...(e.control === "hide" ? endingLoops(layerLeaving()) : layerArrival()),
       ...usingArms,
-      ...withs(),
+      ...(e.control === "hide" ? endingLoops(withs()) : withs()),
     );
   } else if (e.control === "animate") {
     result.targetAnimations.push(...withs());
@@ -430,10 +437,11 @@ export const layoutAnimations = (
     : styled
       ? undefined
       : layoutAnimation(context, direction, line, instant);
-  return [
+  const played = [
     ...(own ? [own] : []),
     ...written.filter((c) => c.with).flatMap((c) => layoutAnimation(context, direction, c, instant) ?? []),
   ];
+  return direction === "exit" ? endingLoops(played) : played;
 };
 
 export const layoutArrivesByStyle = (

@@ -7,6 +7,7 @@ import { initialPlayerBarState } from "../../../src/components/PlayerBar/playerB
 
 const DEFAULTS: PreviewSettings = {
   followsCursor: true,
+  followsPlayed: true,
   autoPlayBeats: false,
   playAudio: false,
   playInspectorAudio: true,
@@ -16,6 +17,7 @@ const DEFAULTS: PreviewSettings = {
 
 const SWITCHES = [
   ["Game preview follows cursor", "followsCursor"],
+  ["Game preview follows played choices", "followsPlayed"],
   ["Auto-play beats", "autoPlayBeats"],
   ["Play beat audio", "playAudio"],
   ["Play inspector audio", "playInspectorAudio"],
@@ -132,6 +134,7 @@ describe("the bar's Preview settings gear", () => {
     });
     expect(parts).toEqual([
       "Game preview follows cursor",
+      "Game preview follows played choices",
       "Auto-play beats",
       "---",
       "Play beat audio",
@@ -157,6 +160,7 @@ describe("the Preview settings menu's rows", () => {
     open();
     expect(states()).toEqual({
       "Game preview follows cursor": "true",
+      "Game preview follows played choices": "true",
       "Auto-play beats": "false",
       "Play beat audio": "false",
       "Play inspector audio": "true",
@@ -167,6 +171,7 @@ describe("the Preview settings menu's rows", () => {
     show({
       values: {
         followsCursor: false,
+        followsPlayed: false,
         autoPlayBeats: true,
         playAudio: true,
         playInspectorAudio: false,
@@ -175,6 +180,7 @@ describe("the Preview settings menu's rows", () => {
     });
     expect(states()).toEqual({
       "Game preview follows cursor": "false",
+      "Game preview follows played choices": "false",
       "Auto-play beats": "true",
       "Play beat audio": "true",
       "Play inspector audio": "false",
@@ -245,6 +251,7 @@ describe("the Preview settings menu's rows", () => {
     expect(disabled()).toEqual(SWITCHES.map(([name]) => name));
     expect(states()).toMatchObject({
       "Game preview follows cursor": "true",
+      "Game preview follows played choices": "true",
       "Auto-play beats": "true",
       "Play beat audio": "false",
       "Play inspector audio": "true",
@@ -263,7 +270,7 @@ describe("the Preview settings menu's rows", () => {
     open();
     const roles = rows().map((r) => r.getAttribute("role"));
     expect(roles).toEqual([
-      ...Array(4).fill("menuitemcheckbox"),
+      ...Array(5).fill("menuitemcheckbox"),
       ...Array(2).fill("menuitemradio"),
       "menuitem",
     ]);
@@ -280,8 +287,8 @@ describe("the Preview settings menu's rows", () => {
     expect(focused.tagName).toBe("BUTTON");
     click(focused);
     expect(onChange).toHaveBeenCalledWith({
-      setting: "autoPlayBeats",
-      value: true,
+      setting: "followsPlayed",
+      value: false,
     });
   });
 });

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import * as timing from "../../../skills/drive-web-editor/diagnostic-timing.mjs";

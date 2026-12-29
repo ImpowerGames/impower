@@ -1,10 +1,9 @@
 import * as vscode from "vscode";
-import { getWorkspaceFilePatterns } from "./getWorkspaceFilePatterns";
-import { isWorkspaceProjectFile } from "./isWorkspaceProjectFile";
+import { getWorkspaceFilePatterns, isFileOfPattern } from "./getWorkspaceFilePatterns";
 
-const projectEvent = (event: vscode.Event<vscode.Uri>): vscode.Event<vscode.Uri> =>
+const projectEvent = (patternIndex: number, event: vscode.Event<vscode.Uri>): vscode.Event<vscode.Uri> =>
   (listener, thisArgs, disposables) => event(uri => {
-    if (isWorkspaceProjectFile(uri)) listener.call(thisArgs, uri);
+    if (isFileOfPattern(uri, patternIndex)) listener.call(thisArgs, uri);
   }, undefined, disposables);
 
 export const getWorkspaceFileWatchers = (): [
@@ -14,17 +13,18 @@ export const getWorkspaceFileWatchers = (): [
   videoWatcher: vscode.FileSystemWatcher,
   fontWatcher: vscode.FileSystemWatcher,
   worldWatcher: vscode.FileSystemWatcher,
+  unreadLuauWatcher: vscode.FileSystemWatcher,
 ] => {
   const workspaceFilePatterns = getWorkspaceFilePatterns();
-  return workspaceFilePatterns.map((pattern) => {
+  return workspaceFilePatterns.map((pattern, index) => {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
     return {
       ignoreCreateEvents: watcher.ignoreCreateEvents,
       ignoreChangeEvents: watcher.ignoreChangeEvents,
       ignoreDeleteEvents: watcher.ignoreDeleteEvents,
-      onDidCreate: projectEvent(watcher.onDidCreate),
-      onDidChange: projectEvent(watcher.onDidChange),
-      onDidDelete: projectEvent(watcher.onDidDelete),
+      onDidCreate: projectEvent(index, watcher.onDidCreate),
+      onDidChange: projectEvent(index, watcher.onDidChange),
+      onDidDelete: projectEvent(index, watcher.onDidDelete),
       dispose: () => watcher.dispose(),
     };
   }) as [
@@ -34,5 +34,6 @@ export const getWorkspaceFileWatchers = (): [
     videoWatcher: vscode.FileSystemWatcher,
     fontWatcher: vscode.FileSystemWatcher,
     worldWatcher: vscode.FileSystemWatcher,
+    unreadLuauWatcher: vscode.FileSystemWatcher,
   ];
 };

@@ -36,6 +36,9 @@ describe("script file typing", () => {
       setScriptFiles("*.{story}");
       expect(isScriptExtension("sd")).toBe(false);
       expect(isScriptExtension("story")).toBe(true);
+      setScriptFiles("*.{sd,luau}");
+      expect(isScriptPath("scripts/helpers.luau")).toBe(false);
+      expect(scriptFilesGlob.value).toBe("*.{sd}");
       setScriptFiles("");
       expect(scriptFilesGlob.value).toBe(SCRIPT_FILES_GLOB);
       expect(isScriptExtension("story")).toBe(false);
