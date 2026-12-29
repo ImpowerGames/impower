@@ -12,7 +12,12 @@ export default class AnimationHold {
 
   protected _gated?: Set<Animation>;
 
-  add(animation: Animation): Promise<unknown> {
+  protected _timed = new WeakSet<Animation>();
+
+  add(animation: Animation, timed = false): Promise<unknown> {
+    if (timed) {
+      this._timed.add(animation);
+    }
     let reached!: () => void;
     const reachedEnd = new Promise<void>((resolve) => {
       reached = resolve;
@@ -82,10 +87,10 @@ export default class AnimationHold {
     const time = animation.currentTime;
     const now = animation.timeline?.currentTime;
     if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
-      const begun = Number(time) + (Number(now) - start) * animation.playbackRate;
-      if (!this.endsBy(animation, Number(time)) || this.endsBy(animation, begun)) {
-        animation.currentTime = begun;
+      if (start > Number(now) && this._timed.has(animation)) {
+        return;
       }
+      animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;
     }
   }
 

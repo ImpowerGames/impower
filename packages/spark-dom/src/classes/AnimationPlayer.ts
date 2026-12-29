@@ -286,7 +286,7 @@ export default class AnimationPlayer {
         }
         keepAnimation(instance.animation);
         await (this._hold
-          ? this._hold.add(instance.animation)
+          ? this._hold.add(instance.animation, true)
           : instance.animation.finished);
         this.release(instance.animation, instance.element);
         onEnd?.(instance.animation);

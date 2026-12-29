@@ -88,13 +88,13 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(during.playState).toBe("running");
   });
 
-  test("a start still to come keeps a fade at its beginning and leaves a picture that shows at once shown (I-4469)", () => {
+  test("a start still to come keeps a fade at its beginning and leaves what has a time of its own at that time (I-4469)", () => {
     const hold = new AnimationHold();
     hold.gate();
     const fade = animated();
     const reveal = new FakeTransition(fade.effect.target, "opacity", 0) as unknown as Animation & FakeTransition;
     void hold.add(fade);
-    void hold.add(reveal);
+    void hold.add(reveal, true);
     for (const each of [fade, reveal]) {
       each.startTime = null;
       each.pause();
