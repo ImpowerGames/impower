@@ -11,7 +11,7 @@ import {
 } from "./Value";
 import { Void } from "./Void";
 import { StoryException } from "./StoryException";
-import { entriesOf, keysOf, numberedItems, sizeOf } from "./tableEntries";
+import { asTableFields, entriesOf, keysOf, numberedItems, sizeOf, type TableFields } from "./tableEntries";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { blockFields, heldIn } from "./definitionBlocks";
 import { shownText } from "./shownText";
@@ -41,19 +41,17 @@ function asString(
   return v.value ?? "";
 }
 
-type Fields = ReadonlyMap<string, AbstractValue>;
-
 function asTable(
   v: InkObject | undefined,
   method: string,
   position: string,
-): Fields {
+): TableFields {
   if (!(v instanceof ObjectValue)) {
     throw new StoryException(
       `:${method} expected ${position} to be a table`,
     );
   }
-  return blockFields(v);
+  return asTableFields(blockFields(v));
 }
 
 export function checkNumberArg(
@@ -101,7 +99,7 @@ function arrayToObject(arr: AbstractValue[]): ObjectValue {
 
 function rebuildTable(
   arr: AbstractValue[],
-  original: Fields,
+  original: ReadonlyMap<string, AbstractValue> | TableFields,
 ): ObjectValue {
   const next = new Map<string, AbstractValue>();
   for (let i = 0; i < arr.length; i++) {

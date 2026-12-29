@@ -24,18 +24,30 @@ function entries(t)
   table.sort(out)
   return "<" .. table.concat(out, " ") .. " #" .. #t .. ">"
 end
+function unread(t)
+  if table.isfrozen(t) then return "frozen" end
+  local out = {}
+  local through = setmetatable(t, { __index = function(_, key) return "none" end })
+  for _, key in ipairs({ 1, 2, 3, "power", "weight" }) do table.insert(out, text(through[key])) end
+  return "[" .. table.concat(out, " ") .. "]"
+end
 function told(call, t)
   met = {}
+  local returned = {}
   local results = table.pack(pcall(call, t))
   local out = {}
   for i = 1, results.n do
     if type(results[i]) == "table" then
       table.insert(out, entries(results[i]))
+      table.insert(returned, results[i])
     else
       table.insert(out, text(results[i]))
     end
   end
-  return table.concat(out, " ") .. " met " .. table.concat(met, " ") .. " left " .. entries(t)
+  local left = " left " .. entries(t)
+  table.insert(returned, t)
+  for _, one in ipairs(returned) do table.insert(out, unread(one)) end
+  return table.concat(out, " ") .. " met " .. table.concat(met, " ") .. left
 end
 `;
 
@@ -45,26 +57,47 @@ const DEFINITIONS = `define weapon {
   [3] = 30
   power = 1
   weight = 3
+  stats {
+    [1] = 10
+    [2] = 20
+    [3] = 30
+    power = 1
+    weight = 3
+  }
 }
 define weapon.axe { power = 4 }
 define bag { item = weapon.axe }
 `;
 
 const HELD = [
-  ["the last number and a name", "[1] = 11, [2] = 22, [3] = nil, power = nil, weight = 6", "{ 11, 22, weight = 6 }"],
-  ["the first number and a name", "[1] = nil, [2] = 22, power = nil, weight = 6", "{ [2] = 22, weight = 6 }"],
-  ["only names", "power = nil, weight = nil", "{}"],
+  ["the last number and a name", "[1] = 11, [2] = 22, [3] = nil, power = nil, weight = 6", "{ 11, 22, weight = 6 }", "{ 11, 22, weight = 6 }"],
+  ["the first number and a name", "[1] = nil, [2] = 22, power = nil, weight = 6", "{ [2] = 22, weight = 6 }", "{ [2] = 22, [3] = 30, weight = 6 }"],
+  ["only names", "power = nil, weight = nil", "{}", "{ 10, 20, 30 }"],
 ] as const;
 
-function answersOf(calls: readonly string[], cleared: string, never: string): [string, string, string][] {
-  const holders = calls.map((_, i) => `define bag.b${i} { item = weapon.axe }\noverride bag.b${i} { item { ${cleared} } }\n`).join("");
-  const lines = calls.map((call, i) => `  {told(function(t) return ${call} end, bag.b${i}.item)}\n  {told(function(t) return ${call} end, ${never})}\n`).join("");
+type Answer = [call: string, held: string, plain: string];
+
+function answersOf(calls: readonly string[], cleared: string, never: string, part?: "stats"): Answer[] {
+  const [inner, at] = part ? [`${part} { ${cleared} }`, `.${part}`] : [cleared, ""];
+  const holders = calls.map((_, i) => `define bag.b${i} { item = weapon.axe }\noverride bag.b${i} { item { ${inner} } }\n`).join("");
+  const lines = calls.map((call, i) => `  {told(function(t) return ${call} end, bag.b${i}.item${at})}\n  {told(function(t) return ${call} end, ${never})}\n`).join("");
   const { story, errorMessages } = makeRuntimeStoryFromSource(`${HELPERS}${DEFINITIONS}${holders}scene start\n${lines}end\n`);
   const beats = continueBeats(story).map(({ text }) => text.trim());
   expect(errorMessages).toEqual([]);
   expect(beats).toHaveLength(calls.length * 2);
   return calls.map((call, i) => [call, beats[i * 2]!, beats[i * 2 + 1]!]);
 }
+
+const different = (answers: readonly Answer[]): Answer[] => answers.filter(([, held, plain]) => held !== plain);
+
+const CALLS = [
+  "#t",
+  "rawget(t, 1) == nil",
+  "rawget(t, 3) == nil",
+  ...["power", "weight"].map((key) => `({ t, { power = 2, weight = 9 } }):sortby('${key}')`),
+  ...FUNCTIONS.flatMap((name) => FUNCTION_ARGUMENTS.map((given) => `${name}(t${given && `, ${given}`})`)),
+  ...METHODS.filter((name) => name !== "random").flatMap((name) => METHOD_ARGUMENTS.map((given) => `t:${name}(${given})`)),
+];
 
 describe("a name that `nil` cleared is absent for every function of the library that takes a table (I-4299)", () => {
   test("which are named here from the library's own tables", () => {
@@ -73,11 +106,12 @@ describe("a name that `nil` cleared is absent for every function of the library 
   });
 
   test.for(HELD)("in a copy without %s", { timeout: 600_000 }, ([, cleared, never]) => {
-    const functions = FUNCTIONS.flatMap((name) => FUNCTION_ARGUMENTS.map((given) => `${name}(t${given && `, ${given}`})`));
-    const methods = METHODS.filter((name) => name !== "random").flatMap((name) => METHOD_ARGUMENTS.map((given) => `t:${name}(${given})`));
-    const operators = ["#t", "rawget(t, 1) == nil", "rawget(t, 3) == nil"];
-    const answers = answersOf([...operators, ...functions, ...methods], cleared, never);
-    expect(answers.filter(([, held, plain]) => held !== plain)).toEqual([]);
+    expect(different(answersOf(CALLS, cleared, never))).toEqual([]);
+  });
+
+  test.for(HELD)("in a block of a copy without %s", { timeout: 600_000 }, ([, cleared, , never]) => {
+    const calls = CALLS.filter((call) => !call.startsWith("table.remove(") && !call.startsWith("table.clear("));
+    expect(different(answersOf(calls, cleared, never, "stats"))).toEqual([]);
   });
 
   test("and for a host that lists the entries of the table", () => {
@@ -88,6 +122,31 @@ describe("a name that `nil` cleared is absent for every function of the library 
     expect(vm.entries(value.table)).toEqual([{ key: "weight", value: { kind: "value", value: 6 } }]);
   });
 
+  test.for([
+    ["the tags of a line", "{ text = 'Hi.', tags = bag.b.item.tags }", "{ text = 'Hi.', tags = { [3] = 'keep', [5] = 'last' } }"],
+    ["a line that a block holds", "bag.b.item.line", "{ text = 'Hi.' }"],
+  ] as const)("and for `display`, in %s", ([, held, plain]) => {
+    const { vm } = vmOf(
+      script(
+        "define weapon {",
+        "  tags = { [1] = 'old', [3] = 'keep', [5] = 'last' }",
+        "  line { text = 'Hi.', mood = 'sad' }",
+        "}",
+        "define weapon.axe { }",
+        "define bag { item = weapon.axe }",
+        "define bag.b { item = weapon.axe }",
+        "override bag.b { item { tags { [1] = nil }, line { mood = nil } } }",
+        "scene start",
+        `  & display(${held})`,
+        `  & display(${plain})`,
+        "end",
+      ),
+    );
+    const [first, second] = [vm.run().stop, vm.run().stop];
+    expect(first.kind).toBe("beat");
+    expect(first).toEqual(second);
+  });
+
   test("while `props` shows what the definition has, without the cleared name", () => {
     const walk = "function shown(t)\n  local out = {}\n  for k, v in props(t) do table.insert(out, text(k) .. '=' .. text(v)) end\n  table.sort(out)\n  return table.concat(out, ' ')\nend\n";
     const { story, errorMessages } = makeRuntimeStoryFromSource(
@@ -95,6 +154,6 @@ describe("a name that `nil` cleared is absent for every function of the library 
     );
     const beats = continueBeats(story).map(({ text }) => text.trim());
     expect(errorMessages).toEqual([]);
-    expect(beats).toEqual(["2=20 3=30 axe=table weight=6", "1=10 2=20 3=30 axe=table power=4 weight=3"]);
+    expect(beats).toEqual(["2=20 3=30 axe=table stats=table weight=6", "1=10 2=20 3=30 axe=table power=4 stats=table weight=3"]);
   });
 });

@@ -37,7 +37,7 @@ import {
 } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "./storedFields";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
-import { holdsValue, isList, keysOf, valueIn } from "./tableEntries";
+import { asTableFields, entriesOf, holdsValue, isList, keysOf, type TableFields, valueIn, withClearedEntries } from "./tableEntries";
 import {
   changedDefinitionMeta,
   changedDefinitionOf,
@@ -104,15 +104,17 @@ export function readTable(story: any, v: unknown): void {
   }
 }
 
-export function readFields(story: any, table: ObjectValue): ReadonlyMap<string, AbstractValue> {
+export function readFields(story: any, table: ObjectValue): TableFields {
   readTable(story, table);
-  return blockFields(table, (level) => readMetatable(story, level));
+  return asTableFields(blockFields(table, (level) => readMetatable(story, level)));
 }
 
-const readInheritedFields = (story: any, table: ObjectValue): ReadonlyMap<string, AbstractValue> =>
-  blockFields(table, (level) => {
-    if (level !== table) readMetatable(story, level);
-  });
+const readInheritedFields = (story: any, table: ObjectValue): TableFields =>
+  asTableFields(
+    blockFields(table, (level) => {
+      if (level !== table) readMetatable(story, level);
+    }),
+  );
 
 export function readMetatable(story: any, v: unknown): void {
   if (
@@ -287,7 +289,7 @@ function requireTableArg(
   return raw as ObjectValue;
 }
 
-function findTableBorder(x: ReadonlyMap<string, any>): number {
+function findTableBorder(x: ReadonlyMap<string, any> | TableFields): number {
   const cap: number = (x as any).__luauCapacity ?? 0;
   const least = cap > 0 && holdsValue(x, String(cap)) ? cap : 0;
   let b: number = Math.max((x as any).__luauBoundary ?? 0, least);
@@ -1697,7 +1699,7 @@ type IterStep = (
   state: AbstractValue,
   cursor: AbstractValue | null,
   scratch: Map<string, AbstractValue> | null,
-  read: (table: ObjectValue) => ReadonlyMap<string, AbstractValue>,
+  read: (table: ObjectValue) => TableFields,
 ) => { values: AbstractValue[]; nextCursor: AbstractValue } | null;
 
 const ITER_KEY_SNAPSHOT = "__iter_key_snapshot";
@@ -1713,13 +1715,13 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
     let keys: string[];
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
-        keys = Array.from(map.keys());
+        keys = Array.from(withClearedEntries(map).keys());
         scratch.set(ITER_KEY_SNAPSHOT, keys as any);
       } else {
         keys = scratch.get(ITER_KEY_SNAPSHOT) as any as string[];
       }
     } else {
-      keys = Array.from(map.keys());
+      keys = Array.from(withClearedEntries(map).keys());
     }
     let idx: number;
     if (atStart) {
@@ -1735,7 +1737,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
     while (idx < keys.length && !holdsValue(map, keys[idx]!)) idx++;
     if (idx >= keys.length) return null;
     const key = keys[idx]!;
-    const value = map.get(key)! as AbstractValue;
+    const value = valueIn(map, key)!;
     const keyValue: AbstractValue = /^-?\d+$/.test(key)
       ? new IntValue(parseInt(key, 10))
       : new StringValue(key);
@@ -1926,7 +1928,7 @@ export function stepBuiltinIterator(
   iter: ObjectValue,
   stateArg: AbstractValue | null | undefined,
   ctrlArg: AbstractValue | null | undefined,
-  read: (table: ObjectValue) => ReadonlyMap<string, AbstractValue>,
+  read: (table: ObjectValue) => TableFields,
 ): AbstractValue {
   const map = iter.value as Map<string, AbstractValue> | null;
   if (!map) return new NullValue();
@@ -2807,8 +2809,8 @@ function setGivenProperties(story: any, inst: ObjectValue, given: unknown): void
   readTable(story, table);
   const isPropertyList = (key: string) => PROPERTY_LISTS.some((list) => list === key);
   const keys: string[] = [];
-  for (const [key, value] of readFields(story, table)) {
-    if (isPropertyList(key) || value instanceof NullValue) continue;
+  for (const [key, value] of entriesOf(readFields(story, table))) {
+    if (isPropertyList(key)) continue;
     inst.value!.set(key, value);
     keys.push(key);
   }
@@ -2905,6 +2907,10 @@ function clearEntry(target: ObjectValue, key: string, written: Written): void {
   written(target);
   if (isMemberNamed(target, target.value!.get(key), key)) setOwnField(target, key, new NullValue(), written);
   else target.value!.delete(key);
+}
+
+function dropCleared(table: ObjectValue): void {
+  for (const [key, entry] of table.value!) if (entry instanceof NullValue) table.value!.delete(key);
 }
 
 function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEntries): ObjectValue {
@@ -3105,7 +3111,7 @@ function joinDisplayParts(story: any, table: Map<string, AbstractValue>): boolea
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
   const runs: StoryPart[] = [];
   const tags = new Map<string, AbstractValue>();
-  const ordered = [...readFields(story, parts)].sort(
+  const ordered = entriesOf(readFields(story, parts)).sort(
     ([a], [b]) => Number(a) - Number(b),
   );
   for (const [, part] of ordered) {
@@ -3114,7 +3120,7 @@ function joinDisplayParts(story: any, table: Map<string, AbstractValue>): boolea
     } else if (part instanceof StringValue) {
       appendPart(runs, valuePart(part.value ?? ""));
     } else if (part instanceof ObjectValue) {
-      const tag = readFields(story, part).get("tag");
+      const tag = valueIn(readFields(story, part), "tag");
       if (tag instanceof StringValue) {
         tags.set(String(tags.size + 1), tag);
       }
@@ -3407,7 +3413,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const payload = text
       ? new ObjectValue(new Map<string, AbstractValue>([["text", text]]))
       : isBlock(shown)
-        ? new ObjectValue(new Map(readFields(story, shown)))
+        ? new ObjectValue(new Map(entriesOf(readFields(story, shown))))
         : shown;
     if (payload instanceof ObjectValue && payload.value) {
       story.state.variablesState.PrepareTableWrite?.(payload);
@@ -3438,7 +3444,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const tags =
       payload instanceof ObjectValue ? payload.value?.get("tags") : null;
     if (tags instanceof ObjectValue && tags.value) {
-      const ordered = [...readFields(story, tags)].sort(
+      const ordered = entriesOf(readFields(story, tags)).sort(
         ([a], [b]) => Number(a) - Number(b),
       );
       for (const [, tag] of ordered) {
@@ -3498,13 +3504,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     if (isBlock(t)) {
       if (!(mt instanceof ObjectValue)) return t;
-      const fields = new Map(readFields(story, t));
+      const fields = new Map(entriesOf(readFields(story, t)));
       writtenIn(story)(t);
       endBlock(t, fields, writtenIn(story));
     } else {
       writtenIn(story)(t);
     }
+    const changed = changedDefinitionOf(t);
     t.metatable = mt instanceof ObjectValue ? mt : null;
+    if (changed && !changedDefinitionOf(t)) dropCleared(t);
     return t;
   },
   getmetatable: (story, args) => {
@@ -3697,7 +3705,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (map.has(GLOBALS_PROXY_TAG)) {
       return story.state.variablesState.ReadGlobalByName(key) ?? null;
     }
-    if (t instanceof ObjectValue) return readFields(story, t).get(key) ?? nameFieldOf(t, key) ?? null;
+    if (t instanceof ObjectValue) return withClearedEntries(readFields(story, t)).get(key) ?? nameFieldOf(t, key) ?? null;
     return map.get(key) ?? null;
   },
 
@@ -4257,7 +4265,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.foreach: first argument must be a table");
       return new NullValue();
     }
-    for (const [k, v] of readFields(story, t)) {
+    for (const [k, v] of withClearedEntries(readFields(story, t))) {
       if (v instanceof NullValue) continue;
       const keyValue: AbstractValue = /^-?\d+$/.test(k)
         ? new IntValue(parseInt(k, 10))
@@ -4281,8 +4289,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const map = readFields(story, t);
     let i = 1;
-    while (holdsValue(map, String(i))) {
-      const v = map.get(String(i))! as AbstractValue;
+    for (let v = valueIn(map, String(i)); v !== undefined; v = valueIn(map, String(i))) {
       const results = story.CallLuauFunction(fn, [new IntValue(i), v]);
       const top = oneValue(results[0] ?? null);
       if (
@@ -4409,7 +4416,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (len < 2) return undefined;
     const arr: AbstractValue[] = [];
     for (let k = 1; k <= len; k++) {
-      arr.push(held.get(String(k)) ?? new NullValue());
+      arr.push(valueIn(held, String(k)) ?? new NullValue());
     }
     const compArg = args.length > 1 ? args[1] : null;
     const comp =
@@ -4502,10 +4509,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         return null;
       }
     }
-    const next = new Map<string, AbstractValue>();
-    for (const [k, v] of readFields(story, t)) next.set(k, v);
-    const clone = new ObjectValue(next);
-    clone.metatable = blockPlace(t) ? null : (t.metatable ?? null);
+    const fields = readFields(story, t);
+    const place = blockPlace(t);
+    const clone = new ObjectValue(new Map(place ? entriesOf(fields) : withClearedEntries(fields)));
+    clone.metatable = place ? null : (t.metatable ?? null);
     return clone;
   },
   "table.create": (story, args) => {
@@ -4591,13 +4598,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
       const dst = a2.value!;
       const copy = (i: number) => {
-        const v = src.get(String(f + i));
+        const v = valueIn(src, String(f + i));
         const dk = String(t + i);
         if (v !== undefined) dst.set(dk, v);
         else dst.delete(dk);
       };
       writtenIn(story)(a2);
-      if (t > e || t <= f || dst !== src) {
+      if (t > e || t <= f || dst !== withClearedEntries(src)) {
         for (let i = 0; i < n; i++) copy(i);
       } else {
         for (let i = n - 1; i >= 0; i--) copy(i);
@@ -4660,7 +4667,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     if (idx >= keys.length) return new NullValue();
     const nextKey = keys[idx]!;
-    const nextValue = map.get(nextKey)!;
+    const nextValue = valueIn(map, nextKey)!;
     const keyValue: AbstractValue = /^-?\d+$/.test(nextKey)
       ? new IntValue(parseInt(nextKey, 10))
       : new StringValue(nextKey);
@@ -5018,8 +5025,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const map = readFields(story, t);
     const field = (k: string): number | null => {
-      const v = map.get(k);
-      if (v == null || v instanceof NullValue) return null;
+      const v = valueIn(map, k);
+      if (v === undefined) return null;
       const n = coerceNumber(v);
       return n == null ? null : Math.trunc(n);
     };

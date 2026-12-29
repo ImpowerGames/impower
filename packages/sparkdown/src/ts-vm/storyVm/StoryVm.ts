@@ -648,7 +648,7 @@ export class StoryVm implements Vm {
       }
       const entries: TableEntry[] = [];
       const known = this.tableOf(table);
-      for (const [key, value] of entriesOf(known ? blockFields(known) : map)) {
+      for (const [key, value] of entriesOf<InkObject>(known ? blockFields(known) : map)) {
         if (!isKeyedByReference(key)) {
           entries.push({
             key: canonicalNumber(key) ?? key,
