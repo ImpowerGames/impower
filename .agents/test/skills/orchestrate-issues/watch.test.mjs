@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { runWatch, watchFingerprint, watchVerdict } from "../../../skills/orchestrate-issues/watch.mjs";
 
