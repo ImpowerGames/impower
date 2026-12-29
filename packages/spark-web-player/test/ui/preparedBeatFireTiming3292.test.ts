@@ -4,6 +4,7 @@ import AnimationPlayer from "../../../spark-dom/src/classes/AnimationPlayer";
 import { PreparedStart } from "../../src/app/managers/PreparedStart";
 import UIManager from "../../src/app/managers/UIManager";
 import { ToldStart } from "../../src/app/morph/ToldStart";
+import { captureProperty, restoreProperty } from "./domGlobalsRegistry";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
 
@@ -73,6 +74,7 @@ async function setup() {
 describe("an animation started while a batch is prepared waits for the batch to fire (I-3292)", () => {
   const animated = () => {
     const target = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => target.remove());
     return new FakeTransition(target, "opacity", 300) as unknown as Animation & FakeTransition;
   };
 
@@ -97,6 +99,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const hold = new AnimationHold();
     hold.gate();
     const target = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => target.remove());
     const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation;
     void hold.add(animation, timed);
     animation.pause();
@@ -114,7 +117,10 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const player = new AnimationPlayer(undefined as never, { add: added } as never);
     const animation = Object.assign(animated(), { play: () => {} });
     (player as unknown as { _instances: unknown[] })._instances.push({ element: animation.effect.target, animation });
-    Object.defineProperty(document, "timeline", { configurable: true, value: { currentTime: 1000 } });
+    const page = document as unknown as Record<string, unknown>;
+    const timeline = captureProperty(page, "timeline");
+    cleanups.push(() => restoreProperty(page, "timeline", timeline));
+    Object.defineProperty(page, "timeline", { configurable: true, value: { currentTime: 1000 } });
     await player.play(...given);
     expect(added).toHaveBeenCalledWith(animation, timed);
   });
