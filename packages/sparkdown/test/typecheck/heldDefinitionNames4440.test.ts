@@ -113,9 +113,7 @@ describe("a name read or written through a property that holds a definition (I-4
       for (const [before, given] of [["", "leader = { health = 2 }"], ["", "leader { grip { length = 3 } }"], [whole("2"), "leader = mine"]] as const) await inBothModes(text(before, given), []);
       await inBothModes(text("", 'leader { grip { length = "x" } }'), [wrong('"x"', "number", "string")]);
       await inBothModes(text(lines("store mine = { health = 2 }"), "leader = mine"), [wrong("mine", "hero", "{ health: number }")]);
-      const [found, ...others] = await reports(text(whole('"x"'), "leader = mine"));
-      expect(found).toMatch(/^mine: Expected this to be 'hero', but got '.*health: string/);
-      expect(others).toEqual([]);
+      expect(await reports(text(whole('"x"'), "leader = mine"))).toEqual([expect.stringMatching(/^mine: Expected this to be 'hero', but got '.*health: string/)]);
     });
 
     test("a table given to it is held to the lists, the blocks and the held definitions of the kind as well", async () => {
@@ -123,10 +121,9 @@ describe("a name read or written through a property that holds a definition (I-4
       const text = (name: string, arm: string, spare: string) => kinds + lines(`store mine = { health = 2, items = { { name = ${name} } }, arm = { name = ${arm} }, spare = { { name = ${spare} } } }`) + item(leader) + lines("define item.axe {", "  leader = mine", "}") + inScene("Got {item.axe.leader.health}.");
       await inBothModes(text('"b"', '"c"', '"d"'), []);
       for (const [name, arm, spare, given] of [["1", '"c"', '"d"', "items: {{ name: number }}"], ['"b"', "1", '"d"', "arm: { name: number }"], ['"b"', '"c"', "1", "spare: {{ name: number }}"]] as const) {
-        const [found, ...others] = await reports(text(name, arm, spare));
-        expect(found).toMatch(/^mine: Expected this to be 'hero', but got '/);
-        expect(found).toContain(given);
-        expect(others).toEqual([]);
+        const found = await reports(text(name, arm, spare));
+        expect(found).toEqual([expect.stringMatching(/^mine: Expected this to be 'hero', but got '/)]);
+        expect(found).toEqual([expect.stringContaining(given)]);
       }
     });
 
