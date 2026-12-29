@@ -151,7 +151,7 @@ variables:
   # lookaround: as FLOW_STATEMENT_START, for a thread. InlineLogic tries Thread inside a line's text too, where TextChunk owns a `<-` after a bar, so the arm's mark has to begin the line.
   THREAD_START:
     - ^{{#OptionalWhitespace}}
-    - (?=[<][-])(?<=^{{WS}}*[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
+    - (?=[<][-])(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}})
 
 repository:
   FlowStatements:
