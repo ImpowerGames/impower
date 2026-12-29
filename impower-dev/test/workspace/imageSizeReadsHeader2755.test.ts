@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { imageSizeFixtures } from "@impower/sparkdown/test/morph/imageSizeFixtures";
 import { IMAGE_HEADER_BYTES } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import { writeMemoryFile } from "../../../packages/opfs-workspace/test/memoryOpfs";
@@ -58,5 +58,41 @@ describe("the editor's image-size read", () => {
 
     expect(whole.byteLength).toBe(bytes.byteLength);
     expect(new Uint8Array(start)).toEqual(bytes.slice(0, 10));
+  });
+});
+
+describe("the editor's size of an image that carries Exif data (#2753)", () => {
+  const turned = imageSizeFixtures().find((f) => f.name === "jpeg-exif-past-limit-before-frame")!;
+  const stubImage = (decode: () => Promise<void>) => {
+    const decoded: string[] = [];
+    vi.stubGlobal("Image", class {
+      src = "";
+      naturalWidth = turned.decoded!.width;
+      naturalHeight = turned.decoded!.height;
+      decode() {
+        decoded.push(this.src);
+        return decode();
+      }
+    });
+    return decoded;
+  };
+
+  it("decodes the whole file, once, and answers the decoded size", async () => {
+    const { fs, uri, stored } = await load({ "face.jpg": turned.bytes });
+    const decoded = stubImage(async () => undefined);
+    const image = stored["face.jpg"]!;
+    image.bytesRead = 0;
+
+    const sizes = await Promise.all([fs.getFileImageSize(uri("face.jpg")), fs.getFileImageSize(uri("face.jpg"))]);
+
+    expect(sizes).toEqual([turned.decoded, turned.decoded]);
+    expect(decoded).toHaveLength(1);
+    expect(image.bytesRead).toBe(IMAGE_HEADER_BYTES + turned.bytes.byteLength);
+  });
+
+  it("answers null when the file does not decode", async () => {
+    const { fs, uri } = await load({ "face.jpg": turned.bytes });
+    stubImage(() => Promise.reject(new Error("undecodable")));
+    expect(await fs.getFileImageSize(uri("face.jpg"))).toBeNull();
   });
 });

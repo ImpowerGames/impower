@@ -313,7 +313,7 @@ export class MorphChannelMaterializer {
       channelWork[prepared ? "evaluated" : "reused"] += effective.size;
       const {
         channel,
-        warnings,
+        sizeReports,
         imageSizeRequests,
         evaluatedLooks,
         reusedLooks,
@@ -329,15 +329,15 @@ export class MorphChannelMaterializer {
       if (imageSizeRequests.length > 0) {
         program.imageSizeRequests = imageSizeRequests;
       }
-      for (const warning of warnings) {
+      for (const report of sizeReports) {
         const range = {
           start: { line: 0, character: 0 },
           end: { line: 0, character: 0 },
         };
-        ((program.diagnostics ??= {})[warning.uri] ??= []).push({
+        ((program.diagnostics ??= {})[report.uri] ??= []).push({
           range,
-          severity: DiagnosticSeverity.Warning,
-          message: { kind: "markdown", value: warning.message },
+          severity: report.severity === "warning" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Information,
+          message: { kind: "markdown", value: report.message },
           source: LANGUAGE_NAME,
         });
       }
