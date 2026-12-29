@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scratchSlots } from "./fixtures/scratch-slots.mjs";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
@@ -2208,6 +2209,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
   text = text.replace('"./apply-lock.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "apply-lock.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
+  text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -2232,7 +2234,7 @@ async function withTwoClones(label, mainFn, body) {
   };
   const gh = (args) => (/\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" });
   const deps = {
-    ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
+    ...liveDeps, tmpdir: () => temp, reviewerSlotRoot: () => path.join(base, "slots"), driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
     exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
     execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
   };
@@ -2840,7 +2842,7 @@ try {
   await control("directories that are not worktrees are not listed", [["const strayRoots = strayDirs(entries, ctx.root, deps.listDirs, ctx.emptiedFolders);", "const strayRoots = [];"]], ["no row for impower.worktrees"]);
   await control("the rows are not recorded for the next run", [["if (!row.stray) record({ decision: row.decision, ", "if (false) record({ decision: row.decision, "]], [`row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say`]);
   await control("a stray row is recorded over the removal it reports", [["if (!row.stray) record({ decision: row.decision,", "record({ decision: row.decision,"]], ["the log does not hold every worktree row, or holds a stray one", `row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say '; its branch fix/14-grabbed is still local'`]);
-  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
+  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
   await control("a tree that turned dirty after classification is removed", [["if (dirty > 0) return kept(", "if (false) return kept("]], ["fix/25-dirty-late: expected kept, got removed"]);
   await control("the older driver location is not looked at", [['".agents/skills/resolve-issue/driver.mjs"', '".agents/skills/resolve-issue/driver-elsewhere.mjs"']], ["fix/26-old-driver-up: expected keep, got remove"]);
   await control("the VS Code driver is not asked", [['  { driver: ".agents/skills/drive-vscode-web/driver.mjs", states: [".agents/skills/drive-vscode-web/.state.json", ".claude/skills/drive-vscode-web/.state.json"] },\n', ""]], ["row for fix/47-two-servers does not say 'dev servers up at http://localhost:6 (pid 1) through drive-vscode-web'"]);
@@ -2896,6 +2898,7 @@ const env = {
   TEMP: scratchTemp,
   TMP: scratchTemp,
   TMPDIR: scratchTemp,
+  ...scratchSlots(path.join(scratch, "slots"), scratchTemp),
   IMPOWER_DRIVER_HOME: driverHome,
   GIT_AUTHOR_NAME: "check",
   GIT_AUTHOR_EMAIL: "check@example.invalid",
@@ -4341,6 +4344,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     TEMP: path.join(dscratch, "temp"),
     TMP: path.join(dscratch, "temp"),
     TMPDIR: path.join(dscratch, "temp"),
+    ...scratchSlots(path.join(dscratch, "slots"), path.join(dscratch, "temp")),
     IMPOWER_DRIVER_HOME: path.join(dscratch, "driver"),
     GIT_AUTHOR_NAME: "check",
     GIT_AUTHOR_EMAIL: "check@example.invalid",

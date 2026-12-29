@@ -42,6 +42,7 @@ async function withRepo(label, body) {
       ...liveDeps,
       tmpdir: () => temp,
       driverHome: () => path.join(base, "driver"),
+      reviewerSlotRoot: () => path.join(base, "slots"),
       cwd: () => mine,
       processes: () => ({ ok: true, list: world.processes }),
       exec: (cmd, ...rest) => (cmd === "gh" ? gh() : liveDeps.exec(cmd, ...rest)),
