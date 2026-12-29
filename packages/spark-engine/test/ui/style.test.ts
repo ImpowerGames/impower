@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define style.dialogue {
+const SOURCE = `define style.said {
   height = "100%"
   (@screen_size(sm)) {
     width = "100%"
@@ -28,7 +28,7 @@ define color.accent {
 
 layout main {
   textbox {
-    dialogue #clear {
+    content.said #kind=dialogue #clear {
       text
     }
   }

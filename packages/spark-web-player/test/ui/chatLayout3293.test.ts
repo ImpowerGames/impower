@@ -132,8 +132,8 @@ describe("the built-in chat layout (I-3293)", () => {
       `layout chat {
   chatwindow {
     stream.chatthread #advance=auto #pause=0.2s #stack=bottom {
-      template.dialogue.chatmessage { text }
-      template.action.chatnote { text }
+      template.chatmessage #kind=dialogue { text }
+      template.chatnote #kind=action { text }
     }
   }
 }

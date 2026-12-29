@@ -33,7 +33,7 @@ layout main {
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

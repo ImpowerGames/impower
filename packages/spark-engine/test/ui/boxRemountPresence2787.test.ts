@@ -17,7 +17,7 @@ const SOURCE = `define config.ui {
 
 store expanded = true
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "280ms" }
@@ -26,11 +26,11 @@ define style.dialogue {
 
 layout main {
   if expanded then
-    dialogue.first {
+    content.first.said #kind=dialogue {
       text
     }
   else
-    dialogue.second {
+    content.second.said #kind=dialogue {
       text
     }
   end
@@ -91,7 +91,7 @@ describe("a line redelivered to a layout reopened during its beat (#2787)", () =
   test("keeps typing from the beat's start time instead of finishing at once", async () => {
     const h = createHarness(
       `layout panel {
-  action {
+  content #kind=action {
     text
   }
 }
@@ -167,18 +167,18 @@ function toggle()
   expanded = not expanded
 end
 
-define style.dialogue {
+define style.said {
   opacity = 1
   transition = "layout 280ms"
 }
 
 layout main {
   if expanded then
-    dialogue.first {
+    content.first.said #kind=dialogue {
       text
     }
   else
-    dialogue.second {
+    content.second.said #kind=dialogue {
       text
     }
   end

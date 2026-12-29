@@ -146,3 +146,19 @@ define style.card { border = "1px solid rgb(0,0,0) calc(1em + 2px * 3 / 4 - 50%)
   ]=] and false --[[ y ]] ("z") nil --[[
   & r = @/(?<name>a|b){1,3}?[^\d\-x.-z]+(?!\p{L}\u{41}\x4F\1)$/gi .. @`x {y` > "w"
   for k: {a: T} --[[c]], v in a, b --[=========[ d ]=========] :end --[=========[ e ]=========] do end
+  type T<A, B... = (number), C = {x: A}> = (A, n: B?, ...C) -> (string | nil, ...any) & typeof(f(1, {a = 2}))?
+  export type Box = { read name: string, write [number]: a.b.C<<x>>, -- c
+    [string]: { T }; fn: <U>(self: U) -> () } | "lit" | 'x' | true | nil --[[ c
+  c ]] x = 1
+  type A = | number --[[c]] | string? --[=[ d ]=] & B
+    | C -- e
+    & D?? ? | & E |
+  local a: b::c, d: : e, f: number? = x :: string? :: { [T]: U } --[[c]] :: (a: T) -> U y()
+  type function f(t: type): type return t end type = 1 type(x) typeof (y)
+  function g<T, U...>(a: T, ...: U...): (T, U...) --[[c]] return a :: T < b end
+  local r: string.T || number, s: typeof(a.b[1], (c)) , t: -> x, u: <T>(T) = {} :: {} & {read: write, read T}
+  if x :: T? then f<<number, {T}>>(y :: any) end for i: number, v: {T}? in p do end
+type T = a.b.
+scene Start
+branch Next
+  local q: { x: a.b.c.

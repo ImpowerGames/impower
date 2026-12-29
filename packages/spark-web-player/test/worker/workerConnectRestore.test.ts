@@ -23,7 +23,7 @@ const saysIn = (root: Node, cls: string): boolean => {
   return found;
 };
 
-const script = (box: string) =>
+const script = (box: string, cue: string) =>
   [
     `store word = "First."`,
     "",
@@ -51,14 +51,14 @@ const script = (box: string) =>
     "",
     "scene start",
     "  Before.",
-    `  HERO: {set_word("First.")}{word} > {word}{word}`,
+    `  ${cue} {set_word("First.")}{word} > {word}{word}`,
     "  [[show backdrop SKY]]",
     "end",
   ].join("\n");
 
-const TEXT = script("dialogue");
+const TEXT = script("content.said #kind=dialogue", "HERO:");
 
-const SHARED = script("dialogue.action.speakername");
+const SHARED = script("note.speakername.said", "@note:").replace("{word}{word}", "{word}{word}(write speakername HERO)");
 
 const lineOf = (text: string, needle: string) =>
   text.split("\n").findIndex((l) => l.includes(needle));
@@ -106,15 +106,15 @@ describe("a connect restores each target's text in place of what it shows (#1813
     const line = lineOf(TEXT, "HERO:");
     const h = await open(TEXT, line);
     try {
-      expect(lettersIn(h.snapshotDOM() as Node, "dialogue")).toBe("First.First.");
-      expect(saysIn(h.snapshotDOM() as Node, "dialogue")).toBe(false);
+      expect(lettersIn(h.snapshotDOM() as Node, "said")).toBe("First.First.");
+      expect(saysIn(h.snapshotDOM() as Node, "said")).toBe(false);
       await editWord(h, TEXT, line);
       const dom = h.snapshotDOM() as Node;
-      expect(lettersIn(dom, "dialogue")).toBe("Premier.Premier.");
-      expect(lettersIn(dom, "dialogue")).toBe(
-        await freshLetters(edited(TEXT), line, "dialogue"),
+      expect(lettersIn(dom, "said")).toBe("Premier.Premier.");
+      expect(lettersIn(dom, "said")).toBe(
+        await freshLetters(edited(TEXT), line, "said"),
       );
-      expect(saysIn(dom, "dialogue")).toBe(false);
+      expect(saysIn(dom, "said")).toBe(false);
     } finally {
       h.dispose();
     }
@@ -124,14 +124,14 @@ describe("a connect restores each target's text in place of what it shows (#1813
     const line = lineOf(SHARED, "[[show backdrop");
     const h = await open(SHARED, line);
     try {
-      expect(lettersIn(h.snapshotDOM() as Node, "dialogue")).toBe("First.First.HERO");
-      await editWord(h, SHARED, lineOf(SHARED, "HERO:"));
+      expect(lettersIn(h.snapshotDOM() as Node, "said")).toBe("First.First.HERO");
+      await editWord(h, SHARED, lineOf(SHARED, "@note:"));
       const dom = h.snapshotDOM() as Node;
-      expect(lettersIn(dom, "dialogue")).toBe("Premier.Premier.HERO");
-      expect(lettersIn(dom, "dialogue")).toBe(
-        await freshLetters(edited(SHARED), line, "dialogue"),
+      expect(lettersIn(dom, "said")).toBe("Premier.Premier.HERO");
+      expect(lettersIn(dom, "said")).toBe(
+        await freshLetters(edited(SHARED), line, "said"),
       );
-      expect(saysIn(dom, "dialogue")).toBe(false);
+      expect(saysIn(dom, "said")).toBe(false);
     } finally {
       h.dispose();
     }
@@ -140,18 +140,18 @@ describe("a connect restores each target's text in place of what it shows (#1813
   it("shows a standing target the restored state does not write as its placeholder alone, as a fresh page does", async () => {
     const h = await open(TEXT, lineOf(TEXT, "HERO:"));
     try {
-      expect(lettersIn(h.snapshotDOM() as Node, "dialogue")).toBe("First.First.");
+      expect(lettersIn(h.snapshotDOM() as Node, "said")).toBe("First.First.");
       await h.select(lineOf(TEXT, "Before."));
       const dom = h.snapshotDOM() as Node;
-      expect(lettersIn(dom, "dialogue")).toBe("");
-      expect(saysIn(dom, "dialogue")).toBe(true);
+      expect(lettersIn(dom, "said")).toBe("");
+      expect(saysIn(dom, "said")).toBe(true);
     } finally {
       h.dispose();
     }
     const fresh = await open(TEXT, lineOf(TEXT, "Before."));
     try {
-      expect(lettersIn(fresh.snapshotDOM() as Node, "dialogue")).toBe("");
-      expect(saysIn(fresh.snapshotDOM() as Node, "dialogue")).toBe(true);
+      expect(lettersIn(fresh.snapshotDOM() as Node, "said")).toBe("");
+      expect(saysIn(fresh.snapshotDOM() as Node, "said")).toBe(true);
     } finally {
       fresh.dispose();
     }
@@ -161,15 +161,15 @@ describe("a connect restores each target's text in place of what it shows (#1813
     const line = lineOf(TEXT, "HERO:");
     const h = await open(TEXT, line);
     try {
-      expect(lettersIn(h.snapshotDOM() as Node, "dialogue")).toBe("First.First.");
+      expect(lettersIn(h.snapshotDOM() as Node, "said")).toBe("First.First.");
       expect(await h.controller.startGameAndApp()).toBe(true);
-      const shown = () => lettersIn(h.snapshotDOM() as Node, "dialogue");
+      const shown = () => lettersIn(h.snapshotDOM() as Node, "said");
       for (let i = 0; i < 150 && shown() !== "First."; i++) {
         await new Promise((r) => setTimeout(r, 20));
         await settle();
       }
       expect(shown()).toBe("First.");
-      expect(saysIn(h.snapshotDOM() as Node, "dialogue")).toBe(false);
+      expect(saysIn(h.snapshotDOM() as Node, "said")).toBe(false);
       await h.controller.destroyGameAndApp();
     } finally {
       h.dispose();
@@ -180,7 +180,7 @@ describe("a connect restores each target's text in place of what it shows (#1813
     const line = lineOf(TEXT, "HERO:");
     const h = await open(TEXT, line);
     try {
-      expect(lettersIn(h.snapshotDOM() as Node, "dialogue")).toBe("First.First.");
+      expect(lettersIn(h.snapshotDOM() as Node, "said")).toBe("First.First.");
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       const request = h.link.request.bind(h.link);

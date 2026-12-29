@@ -19,13 +19,13 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 layout phone {
   thread {
     stream #advance=auto {
-      template.dialogue.bubble #variant=receive { text }
+      template.bubble #kind=dialogue #variant=receive { text }
     }
   }
 }
@@ -51,7 +51,7 @@ const said = (h: Harness): string =>
     .flatMap((events: any) => events.map((e: any) => e.text))
     .join("");
 
-const BUBBLE = /dialogue_bubble-(\d+)$/;
+const BUBBLE = /template_bubble-(\d+)$/;
 
 const bubbleWrites = (h: Harness) =>
   wire(h.messages).filter(

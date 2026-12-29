@@ -23,7 +23,7 @@ end
 ${frame ? "layout shell {\n  if expanded then\n    panel.first\n  else\n    panel.second { slot { phone } }\n  end\n}\n" : ""}
 layout phone {
   stream.feed {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       ${body}
     }
   }
@@ -154,7 +154,7 @@ describe("stream entries across remounts (#2738)", () => {
   test("a nested target's remounted content receives its own saved line", async () => {
     const h = createDOMHarness(
       source(`wrapper {
-        dialogue {
+        content #kind=dialogue {
           if expanded then
             text.first
           else

@@ -37,8 +37,8 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
-  dialogue.angry #clear { text }
+  content #clear { text }
+  content.angry #clear { text }
 }
 
 scene start

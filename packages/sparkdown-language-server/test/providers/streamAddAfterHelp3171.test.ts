@@ -35,16 +35,16 @@ const labels = (source: string, trigger?: string) => completeAt(source, undefine
 
 describe("`#add` in the editor (I-3171)", () => {
   test("hovering `#add` on a line that continues a stream's template describes it as on the template's own line (I-580)", async () => {
-    const own = await hoverAt(inStream("template.dialogue.bubble #add=after { text }"), "#add");
-    const continued = await hoverAt(inStream("template.dialogue.bubble\n        #add=after { text }"), "#add");
+    const own = await hoverAt(inStream("template.bubble #kind=dialogue #add=after { text }"), "#add");
+    const continued = await hoverAt(inStream("template.bubble #kind=dialogue\n        #add=after { text }"), "#add");
     expect(own?.value).toContain("adds its entry when its line ends");
     expect(continued).toEqual(own);
   });
 
   test.each([
-    "template.dialogue.bubble #|",
-    "template.dialogue.bubble #ad|",
-    "template.dialogue.bubble #variant=send #| { text }",
+    "template.bubble #kind=dialogue #|",
+    "template.bubble #kind=dialogue #ad|",
+    "template.bubble #kind=dialogue #variant=send #| { text }",
   ])("`add` is offered after # on a template inside a stream: %s", (head) => {
     const source = inStream(head);
     const item = completeAt(source, undefined, "#").find((i) => i.label === "add");
@@ -54,7 +54,7 @@ describe("`#add` in the editor (I-3171)", () => {
 
   test.each([
     ["an element in a layout", "layout phone {\n  strip #|\n}\n"],
-    ["an element inside a stream template", inStream("template.bubble { dialogue #| { text } }")],
+    ["an element inside a stream template", inStream("template.bubble { content #kind=dialogue #| { text } }")],
     ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
     ["a template outside a stream", "layout main {\n  template.bubble #|\n}\n"],
   ])("`add` is not offered on %s", (_, source) => {
@@ -62,7 +62,7 @@ describe("`#add` in the editor (I-3171)", () => {
     expect(found).not.toContain("add");
   });
 
-  test.each(["template.dialogue.bubble #add=|", "template.dialogue.bubble #add=af| { text }"])(
+  test.each(["template.bubble #kind=dialogue #add=|", "template.bubble #kind=dialogue #add=af| { text }"])(
     "`after` is offered after `#add=`: %s",
     (head) => {
       const source = inStream(head);
@@ -73,7 +73,7 @@ describe("`#add` in the editor (I-3171)", () => {
   );
 
   test("hover over `#add` on a stream template describes the prop", async () => {
-    const hover = await hoverAt(inStream("template.dialogue.bubble #add=after { text }"), "add=");
+    const hover = await hoverAt(inStream("template.bubble #kind=dialogue #add=after { text }"), "add=");
     expect(hover?.marked).toBe("#add=after");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
     expect(hover?.value).toContain("Without `#add`, the entry is added when its line starts.");
@@ -83,7 +83,7 @@ describe("`#add` in the editor (I-3171)", () => {
     ["the `=`", "=after"],
     ["`after`", "fter {"],
   ])("hover over %s of `#add=after` describes the prop", async (_, needle) => {
-    const hover = await hoverAt(inStream("template.dialogue.bubble #add=after { text }"), needle);
+    const hover = await hoverAt(inStream("template.bubble #kind=dialogue #add=after { text }"), needle);
     expect(hover?.marked).toBe("#add=after");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
   });
@@ -91,15 +91,15 @@ describe("`#add` in the editor (I-3171)", () => {
   const inComponent = (head: string) => `component thread {\n  stream {\n    ${head}\n  }\n}\n`;
 
   test("`add` is offered and described on a template inside a component's stream", async () => {
-    const source = inComponent("template.dialogue.bubble #|");
+    const source = inComponent("template.bubble #kind=dialogue #|");
     expect(labels(source, "#")).toContain("add");
-    const hover = await hoverAt(inComponent("template.dialogue.bubble #add=after { text }"), "add=");
+    const hover = await hoverAt(inComponent("template.bubble #kind=dialogue #add=after { text }"), "add=");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
   });
 
   test.each([
-    ["template.dialogue.bubble #add = af|", "template.dialogue.bubble #add = after"],
-    ['template.dialogue.bubble #add="|', 'template.dialogue.bubble #add="after'],
+    ["template.bubble #kind=dialogue #add = af|", "template.bubble #kind=dialogue #add = after"],
+    ['template.bubble #kind=dialogue #add="|', 'template.bubble #kind=dialogue #add="after'],
   ])("`after` is offered in %s", (head, expected) => {
     const source = inStream(head);
     const items = completeAt(source, undefined);
@@ -108,7 +108,7 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test("`after` is not offered for `#add=` typed inside a string", () => {
-    const found = labels(inStream('template.dialogue.bubble #tooltip="#add=|'));
+    const found = labels(inStream('template.bubble #kind=dialogue #tooltip="#add=|'));
     expect(found).not.toContain("after");
   });
 
@@ -118,7 +118,7 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test("hover over `#add` on a stream template in a component describes the prop", async () => {
-    const hover = await hoverAt("component chat {\n  stream {\n    template.dialogue #add=after { text }\n  }\n}\n", "add=");
+    const hover = await hoverAt("component chat {\n  stream {\n    template #kind=dialogue #add=after { text }\n  }\n}\n", "add=");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
   });
 

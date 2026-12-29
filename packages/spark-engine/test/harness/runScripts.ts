@@ -480,13 +480,13 @@ end
 
 replace layout dialogue {
   stream.thread #advance={mode} #pause={gap} #replace={page} #carry={keep} #stack={side} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
 layout phone {
   stream.log #advance=auto #pause={gap} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -542,7 +542,7 @@ end
 
 replace layout dialogue {
   stream.thread #advance={mode} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -606,10 +606,10 @@ end
 
 layout phone {
   stream.thread #advance=auto {
-    template.dialogue.bubble #add={timing} #from={origin} { text }
+    template.bubble #kind=dialogue #add={timing} #from={origin} { text }
   }
   compose {
-    dialogue.draft { text }
+    content.draft #kind=dialogue { text }
   }
   status.bar { image }
 }

@@ -214,7 +214,7 @@ layout phone {
 });
 
 describe("the compiler's checks read a use's props on its outer element (I-3603)", () => {
-  const SPOKEN = "component spoken {\n  dialogue { text }\n}\n";
+  const SPOKEN = "component spoken {\n  content #kind=dialogue { text }\n}\n";
 
   test("two layouts whose uses name the same variant are marked at the variant on each use, once", () => {
     const text = `${SPOKEN}
@@ -260,49 +260,49 @@ layout radio {
     expect(holds("receive", "sam")).toBe(false);
   });
 
-  test("a component's name leaves its element named exactly after its kind, and a class on the use does not", () => {
+  test("a use holds the line of the content in its component, whatever class is written on it", () => {
     const holds = (use: string) =>
       holdsLine(
-        compile(used(SPOKEN, `if true then\n    dialogue { text }\n  else\n    ${use}\n  end`)).sparkle,
+        compile(used(SPOKEN, `if true then\n    content #kind=dialogue { text }\n  else\n    ${use}\n  end`)).sparkle,
         "phone",
         "dialogue",
         {},
       );
     expect(holds("spoken")).toBe(true);
-    expect(holds("spoken.big")).toBe(false);
+    expect(holds("spoken.big")).toBe(true);
   });
 
-  test("a component named after a kind of line does not hold that kind, and a class on its use does", () => {
+  test("a component named after a kind of line does not hold that kind, and neither does a class on its use", () => {
     const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue"));
     expect(holdsLine(sparkle, "phone", "title", {})).toBe(false);
-    expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(true);
+    expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(false);
     expect(holdsElement(sparkle, "phone", new Set(["title"]))).toBe(false);
   });
 
   test("a component named after a kind of line claims no variant for that kind", () => {
     const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue #variant=receive"));
-    expect(variantLayoutKinds(sparkle, "phone", "receive")).toEqual(["box", "dialogue"]);
+    expect(variantLayoutKinds(sparkle, "phone", "receive")).toEqual(["box"]);
   });
 
   test("a template does not take the kind its component is named after, so a later template can", () => {
     const text = used(
       "component dialogue {\n  box { text }\n}\n",
-      "stream {\n    template.entry { dialogue }\n    template.reply { box.dialogue { text } }\n  }",
+      "stream {\n    template.entry { dialogue }\n    template.reply { content #kind=dialogue { text } }\n  }",
     ) + START;
     const { sparkle } = compile(text);
     expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(true);
   });
 
-  test("a template takes the kinds named on a use inside it", () => {
-    const text = used("component framed {\n  box { text }\n}\n", "stream {\n    template.entry { framed.dialogue }\n  }") + START;
+  test("a template takes the lines written to a class on a use inside it", () => {
+    const text = used("component framed {\n  box { text }\n}\n", "stream {\n    template.entry { framed.note }\n  }") + START.replace("\nend", "\n  @note: Remember.\nend");
     const { sparkle, diagnostics } = compile(text);
     const template = layoutStreams(sparkle, "phone")[0]!.templates[0]!;
-    expect([...templateKinds(template, sparkle?.components)]).toContain("dialogue");
-    expect(diagnostics?.[URI] ?? []).toEqual([]);
+    expect([...templateKinds(template, sparkle?.components)]).toContain("note");
+    expect((diagnostics?.[URI] ?? []).filter(({ code }) => code === "template-kind")).toEqual([]);
   });
 
   test("a stream's own props are taken on the use of a component around a stream, and refused elsewhere", () => {
-    const feed = "component feed {\n  stream { template.dialogue { text } }\n}\n";
+    const feed = "component feed {\n  stream { template #kind=dialogue { text } }\n}\n";
     expect(warned(used(feed, "feed #carry=1"))).toEqual([]);
     expect(warned(used(feed, "feed #carry=lots")).map((line) => line.split(" | ")[0])).toEqual(["6 #carry=lots"]);
     expect(warned(used("component tile {\n  box\n}\n", "tile #carry=1")).map((line) => line.split(" | ")[0])).toEqual([

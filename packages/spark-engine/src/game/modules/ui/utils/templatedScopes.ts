@@ -15,7 +15,7 @@ import {
   type StreamPropName,
   type LayoutTreePath,
   type TemplateLabel,
-  writtenName,
+  lineName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Binding,
@@ -743,7 +743,7 @@ export class TemplatedScopes {
       return [
         {
           name: placeName(node, from.layout),
-          written: writtenName(node, from.layout),
+          written: lineName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
           certain: true,

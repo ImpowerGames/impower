@@ -1,0 +1,4 @@
+is-reported-with-the-line-prefix-a-binary-operator-on-nil-gets
+is-reported-with-the-line-prefix-a-binary-operator-on-nil-gets-2
+raises-luau-s-runtime-error-in-a-local-declaration
+raises-luau-s-runtime-error-in-an-if-condition

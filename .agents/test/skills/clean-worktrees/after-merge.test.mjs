@@ -554,6 +554,33 @@ try {
     await stop(holder);
   });
 
+  check("a removal git stops part-way is tried again with its reason, and the next try finishes it", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 41, 141);
+    const got = await t.start();
+    const record = readRecord(t.dir);
+    process.kill(got.pid, "SIGKILL");
+    t.settle("merged");
+    const probe = path.join(t.tree, ".git");
+    const file = path.join(t.tree, ".gitignore");
+    let stops = 0;
+    const exec = (cmd, args, ...rest) => {
+      const at = cmd === "git" ? args.indexOf("worktree") : -1;
+      if (at < 0 || args[at + 1] !== "remove") return liveDeps.exec(cmd, args, ...rest);
+      stops++;
+      fs.rmSync(git(t.tree, "rev-parse", "--absolute-git-dir"), { recursive: true });
+      fs.unlinkSync(file);
+      return { status: 255, out: "", err: `error: failed to delete '${t.tree}': Filename too long` };
+    };
+    const first = await attempt(record, { exec });
+    holds(first.reason, "git worktree remove stopped part-way (error: failed to delete");
+    assert.match(first.reason, /^failed\b.*nothing more was removed; once nothing holds it, .*--remove <path>. deletes it$/);
+    assert.deepEqual([stops, t.standing(), fs.existsSync(probe), fs.existsSync(file)], [1, all, true, false], first.lines.join("\n"));
+    assert.ok(!git(repo, "worktree", "list", "--porcelain").includes("41-work"), "git still lists the worktree");
+    const second = await attempt(record);
+    assert.deepEqual([second.reason, t.standing()], [null, none], second.lines.join("\n"));
+  });
+
   check("a full disk stops the log and the record, not the removal", async () => {
     const repo = repository();
     const t = ticketIn(repo, 18, 118);

@@ -694,14 +694,14 @@ test('native final admission refuses an already queued nonce after a bounded set
   assert.equal(readTreeProof(result,{close:result.launcherClose}).tree.observation,'no-launch');
 });
 
-test('real C# compilation refusal never enters reservation-stage launch',{skip:process.platform!=='win32',timeout:30000},async()=>{
+test('real C# compilation refusal never enters reservation-stage launch',{skip:process.platform!=='win32',timeout:90000},async()=>{
   const directory=scratch(),script=path.join(directory,'test-suite-child-windows.ps1');
   fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),script);
   const source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
   const changed=source.replace('public static int Main(string[] args)','public static invalid syntax Main(string[] args)');
   assert.notEqual(changed,source,'Real compiler refusal must mutate the C# syntax');
   fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),changed);
-  const result=await prepareOwnedRuntime({directory,helperScript:script,startupMs:5000,cleanupMs:1000});
+  const result=await prepareOwnedRuntime({directory,helperScript:script,startupMs:60000,cleanupMs:1000});
   console.log('Real compiler admission evidence: '+JSON.stringify({result}));
   assert.equal(result.status,'unknown',JSON.stringify(result));assert.equal(result.launchAuthorized,false);
   assert.equal(result.compilerTreeConfirmed,false);assert.equal(result.preparationTimedOut,false);

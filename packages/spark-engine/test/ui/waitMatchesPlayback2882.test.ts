@@ -28,7 +28,7 @@ define transition.only_out {
 }
 layout main {
   backdrop { image }
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 layout menu {
   slot { inventory | other }

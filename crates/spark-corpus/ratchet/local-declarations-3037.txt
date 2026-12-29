@@ -1,0 +1,8 @@
+a-dotted-name-above-a-local-of-its-first-part-reads-the-global
+a-function-written-in-a-block-keeps-the-block-s-local
+a-local-of-a-block-hides-the-scene-s-until-the-block-ends
+a-local-of-a-block-is-not-the-scene-s-local-written-below-it
+a-name-declared-again-means-the-newest-declaration-above-it
+a-read-above-a-local-of-the-name-reads-the-global
+a-write-above-a-local-of-the-name-writes-the-global
+a-write-in-a-block-goes-to-the-block-s-local

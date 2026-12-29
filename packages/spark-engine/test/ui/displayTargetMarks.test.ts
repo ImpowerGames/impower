@@ -23,17 +23,17 @@ function marksOf() {
 describe("the display-target marks", () => {
   test("go on the element a line is written to, each with its target, and only when they change", () => {
     const { tree, root, add, marks, marked } = marksOf();
-    const box = add(root, "dialogue");
-    const both = add(root, "title heading");
-    const choice = add(root, "choice 0");
+    const box = add(root, "backdrop");
+    const both = add(root, "speakername speakerparen");
+    const portrait = add(root, "portrait");
     const plain = add(root, "panel");
     marks.noteChanged(plain);
     expect(marked()).toEqual([]);
     marks.noteChanged(box);
     expect(marked()).toEqual([
-      [box.id, "dialogue"],
-      [both.id, "title heading"],
-      [choice.id, "choice"],
+      [box.id, "backdrop"],
+      [both.id, "speakername speakerparen"],
+      [portrait.id, "portrait"],
     ]);
     const search = vi.spyOn(tree, "displayTargetElements");
     expect(marked()).toEqual([]);
@@ -46,9 +46,9 @@ describe("the display-target marks", () => {
   test("an element no line reaches any more loses its mark", () => {
     const { tree, root, add, marks, marked } = marksOf();
     const stream = add(root, "panel");
-    const box = add(stream, "dialogue");
+    const box = add(stream, "speakername");
     marks.noteChanged(box);
-    expect(marked()).toEqual([[box.id, "dialogue"]]);
+    expect(marked()).toEqual([[box.id, "speakername"]]);
     tree.noteStream(stream);
     marks.noteChanged(box);
     expect(marked()).toEqual([[box.id, null]]);
@@ -56,12 +56,12 @@ describe("the display-target marks", () => {
 
   test("a change noted while the story replays is marked afterwards, and one with no screen is dropped", () => {
     const { tree, root, add, marks, now, marked } = marksOf();
-    const box = add(root, "action");
+    const box = add(root, "backdrop");
     now.replaying = true;
     marks.noteChanged(box);
     expect(marked()).toEqual([]);
     now.replaying = false;
-    expect(marked()).toEqual([[box.id, "action"]]);
+    expect(marked()).toEqual([[box.id, "backdrop"]]);
     tree.root = undefined;
     marks.noteChanged(box);
     expect(marked()).toEqual([]);

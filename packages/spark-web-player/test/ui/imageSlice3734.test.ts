@@ -228,7 +228,7 @@ describe("web player image_slice support (#3734)", () => {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {

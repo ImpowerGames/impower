@@ -1,5 +1,6 @@
 import { readStoryTag } from "../../../display/storyTags";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { CONTENT_TAG, isBuiltInLineKind, KIND_PROP } from "../../syntax/contentKinds";
 import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
@@ -93,10 +94,13 @@ const isHiddenBySuppressTag = (node: NodeView): boolean => {
   return hidden;
 };
 
+const elementTaking = (target: string): string =>
+  isBuiltInLineKind(target) ? `${CONTENT_TAG} #${KIND_PROP}=${target} { text }` : `${target} { text }`;
+
 const hintFor = (target: string, read: ProjectReadView): string | undefined => {
   const declared = read.get(ELEMENT_OF_CLASS, target);
   if (declared) {
-    return ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`;
+    return ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; ${isBuiltInLineKind(target) ? "write" : "name it"} \`${elementTaking(target)}\` to write to it.`;
   }
   const leaf = target.split(".").at(-1) ?? "";
   if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) {
@@ -153,7 +157,7 @@ const checkTextDirective = (
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown" as const,
-          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read) ?? ` Name a layout element after it, such as \`${classified.baseTarget} { text }\`.`}`,
+          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read) ?? ` ${isBuiltInLineKind(classified.baseTarget) ? "Give it a layout element" : "Name a layout element after it"}, such as \`${elementTaking(classified.baseTarget)}\`.`}`,
         },
       },
     ];

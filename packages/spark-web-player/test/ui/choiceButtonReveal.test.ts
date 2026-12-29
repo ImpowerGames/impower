@@ -307,11 +307,11 @@ describe("a lone `>` break", () => {
     expect(Object.values(pause.text!).flat()).toEqual([]);
 
     await play(h, line);
-    expect(h.overlay.querySelector(".action")).not.toBeNull();
+    expect(h.overlay.querySelector(".action > .content")).not.toBeNull();
     expect(h.overlay.querySelector(".textbox")).not.toBeNull();
 
     await play(h, pause);
-    expect(h.overlay.querySelector(".action")).toBeNull();
+    expect(h.overlay.querySelector(".action > .content")).toBeNull();
     expect(h.overlay.querySelector(".textbox")).toBeNull();
   });
 });

@@ -13,11 +13,11 @@ How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-las
 ```sparkdown
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout heading {
-  heading { text }
+  content { text }
 }
 ```
 
@@ -93,7 +93,7 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 
 ## 22.5 A layout for each kind of text
 
-A line goes to every open layout that holds its kind, in an element named after the kind or a [`content`](./Layouts.md#where-a-lines-text-goes-content) that takes it, and when none does, the layout named after the kind opens by itself, inside `textbox` when the box lists it, and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). The body of `textbox` holds the elements those layouts share, and its `slot` lists the layouts that take turns there ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
+A line goes to every open layout that holds its kind, in a [`content`](./Layouts.md#where-a-lines-text-goes-content) that takes it, and when none does, the layout named after the kind opens by itself, inside `textbox` when the box lists it, and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). The body of `textbox` holds the elements those layouts share, and its `slot` lists the layouts that take turns there ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
 
 ```sparkdown
 replace layout textbox {
@@ -104,15 +104,15 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 replace layout heading {
-  heading { text }
+  content { text }
 }
 ```
 
@@ -127,7 +127,7 @@ To keep the box on screen through beats with no text, write `[[open textbox]]`. 
 A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` ([Variants](./Variants.md)). `[<]` is short for `[left]` and `[>]` for `[right]`.
 
 - In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
-- A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)). A layout of your own takes the line even while the story holds the text box open ([A layout of your own for a variant](./Variants.md#a-layout-of-your-own-for-a-variant)).
+- A labelled line opens the layout that holds a `content` or a `template` of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)). A layout of your own takes the line even while the story holds the text box open ([A layout of your own for a variant](./Variants.md#a-layout-of-your-own-for-a-variant)).
 - In a style, `(#variant=left) { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
 
@@ -149,7 +149,7 @@ A `text` element holds one line. A `stream` adds a copy of one of the `template`
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -173,8 +173,8 @@ replace layout exchange {
     speakername #variant=right { text }
   }
   stream.lines #advance=auto {
-    template.dialogue.line #variant=left { text }
-    template.dialogue.line #variant=right { text }
+    template.line #kind=dialogue #variant=left { text }
+    template.line #kind=dialogue #variant=right { text }
   }
 }
 
@@ -262,12 +262,12 @@ A phone thread is the same parts with other names. Received messages are `[recei
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble.incoming.typing #variant=receive {
+      template.bubble.incoming.typing #kind=dialogue #variant=receive {
         dots "• • •"
         text
       }
-      template.dialogue.bubble.incoming #variant=earlier { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=earlier { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -422,14 +422,14 @@ layout phone {
       header_rule
     }
     stream.thread #advance=auto #pause=0.4s #replace=run #swap=wait #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive {
+      template.bubble.incoming #kind=dialogue #variant=receive {
         dots "• • •"
         text
       }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -575,8 +575,6 @@ define style.compose {
 }
 
 define style.draft {
-  width = "100%"
-  margin = 0
   display = "flex"
   flex_direction = "column"
   align_items = "flex-end"
@@ -614,7 +612,6 @@ override style.continuemark {
 
 - The draft holds room for the page's reply from the page's first message, with nothing visible, so the strip is as tall as the reply will be, even one that wraps, and the messages above do not move when the reply starts to type ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - When the reply starts, the draft fades in with its rule over 220ms. The rule is inside the draft, so it fades in with it.
-- The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = "100%"` and `margin = 0` let the draft and its rule span the strip.
 - `min_height` gives the strip its height on a page with no reply, so the arrow has room there.
 - The continue indicator is placed against the strip, `position = "relative"` on `compose`, just past its right edge, so the arrow waits beside the reply. It shows only while the story waits for a click.
 

@@ -40,11 +40,6 @@ variables:
   # referenced-from: definitions/src/language.ts
   STORY_NAME_START: (?<![0-9_\p{L}]|[0-9_\p{L}][@])
 
-  # lookaround: LuauLogicalOperator and the if expression's `then` and `else`
-  # read a reserved word after the name `scene` or `branch` in a function's
-  # brackets. A header's name is never a reserved word, and the bracket's
-  # `end:` that uses this cannot leave the word to a child rule by order.
-  NAMED_BEAT: (?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{WS}}+(?!{{LUAU_KEYWORD}}){{IDENTIFIER_START}})
   AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
   # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
   AFTER_LUAU_THEN: (?:(?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
@@ -371,36 +366,6 @@ repository:
   ArmTagContent:
     tag: content
     name: punctuation.definition.comment.content.sd
-
-  PunctuationBracketOpen:
-    tag: keyword
-    name: punctuation.definition.template-expression.begin.sd
-    match: (\[)
-
-  PunctuationBracketClose:
-    tag: keyword
-    name: punctuation.definition.template-expression.end.sd
-    match: (\])
-
-  PunctuationAngleOpen:
-    tag: keyword
-    name: punctuation.definition.template-expression.begin.sd
-    match: ([<])
-
-  PunctuationAngleClose:
-    tag: keyword
-    name: punctuation.definition.template-expression.end.sd
-    match: ([>])
-
-  PunctuationDoubleAngleOpen:
-    tag: keyword
-    name: punctuation.definition.template-expression.begin.sd
-    match: ([<][<])
-
-  PunctuationDoubleAngleClose:
-    tag: keyword
-    name: punctuation.definition.template-expression.end.sd
-    match: ([>][>])
 
   Styling:
     patterns:

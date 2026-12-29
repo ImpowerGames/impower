@@ -37,6 +37,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "LuauNewClassName",
     "LuauNewKindName",
     "LuauParameterName",
+    "LuauPrimitiveTypeWord",
     "LuauPropertyName",
     "LuauStdLibConstants",
     "LuauStdLibFunctions",

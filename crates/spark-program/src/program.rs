@@ -173,6 +173,14 @@ impl Program {
         self.contents.symbols.len()
     }
 
+    /// The symbol that the tables of this generation number `number`, or `None` when they hold no such symbol.
+    ///
+    /// A value that names a symbol holds the number, and this is how it finds the symbol again.
+    #[must_use]
+    pub fn symbol(&self, number: u32) -> Option<SymbolId> {
+        ((number as usize) < self.symbol_count()).then_some(SymbolId::new(number))
+    }
+
     /// How many symbols are counted, which is one more than the largest count id.
     #[must_use]
     pub const fn counted(&self) -> u32 {

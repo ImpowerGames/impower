@@ -21,7 +21,7 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -157,7 +157,7 @@ describe("dom render · image lifecycle", () => {
 });
 
 const CHOICE_LAYOUT = `layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
   choice.0 #clear {

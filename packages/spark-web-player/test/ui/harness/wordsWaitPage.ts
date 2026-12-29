@@ -88,7 +88,7 @@ const pictureOf = (el: HTMLElement): string =>
     .match(/example\.com\/(\w+)/)?.[1] ?? "?";
 
 function see(at: number, before: string): Shown {
-  const words = letters(".box .dialogue, .box .action");
+  const words = letters(".box .content");
   const old = words.text === before;
   const [box] = elements(".box").filter((el) => !el.closest("[data-leaving]"));
   const rect = box?.getBoundingClientRect();
@@ -487,7 +487,7 @@ const leave = (): void => game.clickedToContinue();
 
 const textIn = (selector: string): string => letters(selector).text;
 
-const text = (): string => letters(".box .dialogue, .box .action").text;
+const text = (): string => letters(".box .content").text;
 
 (window as unknown as { wordsProbe: unknown }).wordsProbe = {
   boot,

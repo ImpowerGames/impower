@@ -5,7 +5,7 @@ import { settle, shownLine, storyWays, type Harness } from "./harness/storyWays"
 
 const { started, playTo, previewed, steppedBack, loaded, resumed } = storyWays();
 
-const TEMPLATE = "{ template.dialogue { text } }";
+const TEMPLATE = "{ template #kind=dialogue { text } }";
 
 const either = (whenTrue: string, whenFalse: string) => `layout stage_ui {
   if cfg then

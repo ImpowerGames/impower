@@ -205,3 +205,18 @@ describe("the language server reads only the sizes the compiler requests (#2755)
     expect(asked(sendRequest)).toEqual([lids, lids]);
   });
 });
+
+describe("a layer file the host could not size because it carries Exif data (#2753)", () => {
+  it("carries the host's answer to the compiler, recompiles once and does not ask again", async () => {
+    const { workspace, sendRequest } = setup();
+    sendRequest.mockImplementation(async () => ({ unsized: "exif" }) as never);
+    const { compilerRequests, debouncedCompile } = watch(workspace);
+    (workspace as any).requestImageSizes([{ imageSizeRequests: [lids] }]);
+    await vi.waitFor(() => expect(debouncedCompile).toHaveBeenCalledWith(main, true));
+    expect(compilerRequests.map(({ file }) => file)).toMatchObject([{ uri: lids, unsized: "exif" }]);
+    (workspace as any).requestImageSizes([{ imageSizeRequests: [lids] }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked(sendRequest)).toEqual([lids]);
+    expect(debouncedCompile).toHaveBeenCalledTimes(1);
+  });
+});

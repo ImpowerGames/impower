@@ -63,7 +63,7 @@ const labels = (source: string, trigger?: string) =>
   completeAt(source, undefined, trigger).map((item) => String(item.label));
 
 describe("`stream` as a define kind has no help of its own (I-3758)", () => {
-  const program = compileProject(`${inLayout("stream { template.dialogue { text } }")}\nscene start\n  Hello.\nend\n`);
+  const program = compileProject(`${inLayout("stream { template #kind=dialogue { text } }")}\nscene start\n  Hello.\nend\n`);
   const block = (kind: string, field: string) => `define ${kind}.phone {\n  ${field}\n}\n`;
   const offered = (source: string) => completeAt(source, program).map((item) => String(item.label));
 
@@ -96,8 +96,8 @@ describe("a stream's props in the editor (I-3757)", () => {
   test.each([
     "stream #|",
     "stream.thread #|",
-    "stream.thread #| {\n      template.dialogue.bubble { text }\n    }",
-    "stream.thread #advance=auto #| { template.dialogue { text } }",
+    "stream.thread #| {\n      template.bubble #kind=dialogue { text }\n    }",
+    "stream.thread #advance=auto #| { template #kind=dialogue { text } }",
   ])("the six props are offered ahead of the others, described: %s", (head) => {
     const source = inLayout(head);
     const items = completeAt(source, undefined, "#");
@@ -125,8 +125,8 @@ describe("a stream's props in the editor (I-3757)", () => {
   });
 
   test.each([
-    ["a template in a stream", inOwner("stream", "template.dialogue #|")],
-    ["an element in a stream's template", inOwner("stream", "template.bubble { dialogue #| { text } }")],
+    ["a template in a stream", inOwner("stream", "template #kind=dialogue #|")],
+    ["an element in a stream's template", inOwner("stream", "template.bubble { content #kind=dialogue #| { text } }")],
     ["a cast", inLayout("cast.actors #|")],
     ["a template in a cast", inOwner("cast", "template.actor #| { portrait { image } }")],
     ["a textstream", inLayout("textstream #|")],
@@ -143,7 +143,7 @@ describe("a stream's props in the editor (I-3757)", () => {
     ["#advance=|", ["click", "auto"]],
     ["#advance=au|", ["auto"]],
     ['#advance="|', ["click", "auto"]],
-    ["#pause=1s #advance=| { template.dialogue { text } }", ["click", "auto"]],
+    ["#pause=1s #advance=| { template #kind=dialogue { text } }", ["click", "auto"]],
     ["#replace=|", ["run"]],
     ["#stack=|", ["top", "bottom"]],
     ["#stack = b|", ["bottom"]],
@@ -157,7 +157,7 @@ describe("a stream's props in the editor (I-3757)", () => {
   });
 
   test("accepting a value replaces the one written", () => {
-    const source = inLayout("stream.thread #stack=t|op { template.dialogue { text } }");
+    const source = inLayout("stream.thread #stack=t|op { template #kind=dialogue { text } }");
     const [item] = completeAt(source, undefined);
     expect(accept(source, item!).text).toBe(source.replace("t|op", "top"));
   });
@@ -172,7 +172,7 @@ describe("a stream's props in the editor (I-3757)", () => {
 
   test.each(Object.entries(WRITTEN))("hovering over `%s` on a stream describes it", async (name, written) => {
     for (const head of ["stream", "stream.thread"]) {
-      const source = inLayout(`${head} ${written} { template.dialogue { text } }`);
+      const source = inLayout(`${head} ${written} { template #kind=dialogue { text } }`);
       expect(await hoverAt(source, name)).toEqual({ value: PROPS[name as keyof typeof PROPS], marked: written });
     }
   });
@@ -196,7 +196,7 @@ describe("a stream's props in the editor (I-3757)", () => {
       "Each line arrives at the bottom of the stream and the entries before it move up.",
     ],
   ])("hovering over the value of `%s` describes the value", async (written, value, description) => {
-    const source = inLayout(`stream.thread ${written} { template.dialogue { text } }`);
+    const source = inLayout(`stream.thread ${written} { template #kind=dialogue { text } }`);
     expect(await hoverAt(source, value)).toEqual({ value: description, marked: value });
   });
 
@@ -205,28 +205,28 @@ describe("a stream's props in the editor (I-3757)", () => {
     ["#carry=1", "=1", "carry"],
     ["#advance=fast", "fast", "advance"],
   ] as const)("hovering over the value of `%s` describes the prop", async (written, needle, name) => {
-    const source = inLayout(`stream.thread ${written} { template.dialogue { text } }`);
+    const source = inLayout(`stream.thread ${written} { template #kind=dialogue { text } }`);
     expect(await hoverAt(source, needle)).toEqual({ value: PROPS[name], marked: written });
   });
 
   test("a live value written over several lines leaves the prop's hover", async () => {
-    const source = `store speed = "1s"\n\n${inLayout("stream.thread #pause={\n      speed\n    } { template.dialogue { text } }")}`;
+    const source = `store speed = "1s"\n\n${inLayout("stream.thread #pause={\n      speed\n    } { template #kind=dialogue { text } }")}`;
     expect((await hoverAt(source, "pause="))?.value).toBe(PROPS.pause);
     expect((await hoverAt(source, "speed\n"))?.value ?? "").not.toBe(PROPS.pause);
   });
 
   test("a live value keeps its own hover", async () => {
-    const source = `store speed = "1s"\n\n${inLayout("stream.thread #pause={speed} { template.dialogue { text } }")}`;
+    const source = `store speed = "1s"\n\n${inLayout("stream.thread #pause={speed} { template #kind=dialogue { text } }")}`;
     expect((await hoverAt(source, "speed}"))?.value ?? "").not.toBe(PROPS.pause);
     expect((await hoverAt(source, "pause="))?.value).toBe(PROPS.pause);
   });
 
   test("hovering over `#clear` gives the stream's sentence on a stream and the element's elsewhere", async () => {
-    expect(await hoverAt(inLayout("stream.thread #clear { template.dialogue { text } }"), "clear")).toEqual({
+    expect(await hoverAt(inLayout("stream.thread #clear { template #kind=dialogue { text } }"), "clear")).toEqual({
       value: PROPS.clear,
       marked: "#clear",
     });
-    expect((await hoverAt("component thread {\n  stream #clear { template.dialogue { text } }\n}\n", "clear"))?.value).toBe(
+    expect((await hoverAt("component thread {\n  stream #clear { template #kind=dialogue { text } }\n}\n", "clear"))?.value).toBe(
       PROPS.clear,
     );
     expect((await hoverAt(inLayout("portrait #clear { image }"), "clear"))?.value).toContain(
@@ -239,7 +239,7 @@ describe("a stream's props in the editor (I-3757)", () => {
       inLayout(`strip ${written} { text }`),
       inLayout(`cast ${written} { template.actor { image } }`),
       inLayout(`textstream ${written}`),
-      inOwner("stream", `template.dialogue ${written} { text }`),
+      inOwner("stream", `template #kind=dialogue ${written} { text }`),
     ]) {
       expect(await hoverAt(source, `${name}=`)).toEqual({
         value: messageText(propOutsideStream(name).message),
@@ -249,7 +249,7 @@ describe("a stream's props in the editor (I-3757)", () => {
   });
 
   test("the hover on `stream` names the props", async () => {
-    const hover = await hoverAt(inLayout("stream { template.dialogue { text } }"), "stream");
+    const hover = await hoverAt(inLayout("stream { template #kind=dialogue { text } }"), "stream");
     for (const name of NAMES) {
       expect(hover?.value).toContain(`\`#${name}\``);
     }
