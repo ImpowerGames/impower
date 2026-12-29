@@ -126,6 +126,7 @@ import {
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { componentSlotCompletion, fillCompletion, holdsFill } from "./componentSlotHelp";
 import {
   getSlotListCompletions,
   holdsLayouts,
@@ -1410,12 +1411,18 @@ const addSparkleBodyCompletions = (
   editedName: string,
   namesBesideCursor: readonly string[],
   owner: string | undefined,
+  offersFill: boolean,
 ) => {
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
+  } else if (type === "component") {
+    completions.set("slot", componentSlotCompletion());
+  }
+  if (offersFill) {
+    completions.set("fill", fillCompletion());
   }
   for (const item of templatedElementCompletions()) {
     completions.set(item.label, item);
@@ -3511,6 +3518,7 @@ const completionsAt = (
         braceDefine.name,
         edited ? elementNamesBesideCursor(edited.node, documentCursorOffset, read) : [],
         templatedOwnerOf(braceBlock, read),
+        holdsFill(tree, documentCursorOffset, braceBlock, program, read),
       );
       return buildCompletions();
     }
