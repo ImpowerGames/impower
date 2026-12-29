@@ -68,7 +68,7 @@ describe("in Chromium, a line's letters stay with their sounds around a pause (I
       const [from, to] = held as [number, number];
       const apart = seen.map((shown, k) => {
         const due = sound + calm.at[k]! - calm.sound;
-        const missed = due > from - (busy.busyBefore ?? 0) - FRAME_MS && shown >= from && shown < to;
+        const missed = due > from - (busy.busyBefore ?? 0) - FRAME_MS && due < from + FRAME_MS && shown > from - FRAME_MS && shown < to;
         return Math.round(shown - (missed ? Math.max(due, from) : due > from && shown >= from ? due + to - from : due));
       });
       expect(Math.max(...apart.map(Math.abs)), `${apart} ${tale}`).toBeLessThanOrEqual(NEAR_MS);
