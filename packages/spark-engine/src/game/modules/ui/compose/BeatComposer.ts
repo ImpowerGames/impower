@@ -3,7 +3,6 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { SUPERSEDED } from "../../../core/classes/Connection";
 import { SWAP_STATE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
-import { setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
@@ -23,7 +22,7 @@ import { WriteImageMessage, type WriteImageParams } from "../classes/messages/Wr
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { StyleImageController } from "../media/StyleImageController";
-import type { LineLabels, UIStateStore } from "../state/UIStateStore";
+import type { UIStateStore } from "../state/UIStateStore";
 import type { OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import { openingOnly } from "../utils/lineClock";
@@ -32,6 +31,7 @@ import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
 import { LeftWrites } from "./LeftWrites";
+import { ShowingMarks } from "./ShowingMarks";
 import { WordWaits } from "./WordWaits";
 
 export interface EndComposeOptions {
@@ -58,10 +58,6 @@ export class BeatComposer {
 
   protected _exitReports = new WeakMap<IMessage, Promise<unknown>>();
 
-  protected _showingSent?: Map<string, number>;
-
-  protected _lineSent?: string;
-
   protected _beatSerial = 0;
 
   protected _beatTimed = new WeakSet<IMessage>();
@@ -72,13 +68,15 @@ export class BeatComposer {
 
   protected _grouping = false;
 
+  protected readonly _marks: ShowingMarks;
+
   protected readonly _words: WordWaits;
 
   protected readonly _left = new LeftWrites();
 
   constructor(
     protected readonly _store: UIStateStore,
-    protected readonly _catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
+    catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
     protected readonly _styleImages: Pick<
       StyleImageController<BeatWait>,
       "registerStyleBends" | "styleImageElements"
@@ -86,6 +84,7 @@ export class BeatComposer {
     protected readonly _pictures: Pick<SettledPictures, "afterBeat" | "now">,
     protected readonly _port: ComposePort,
   ) {
+    this._marks = new ShowingMarks(_store, catalog, _port);
     this._words = new WordWaits({
       mayResize: _port.mayResize,
       resizesOnArrival: _port.resizesOnArrival,
@@ -538,8 +537,7 @@ export class BeatComposer {
   }
 
   forgetSent(): void {
-    this._showingSent = undefined;
-    this._lineSent = undefined;
+    this._marks.forget();
     this._left.forget();
     this._words.forget();
   }
@@ -662,52 +660,17 @@ export class BeatComposer {
   }
 
   protected noteLine(): void {
-    if (this.silent()) {
-      return;
-    }
-    const watched = this._catalog.lineWatched();
-    if (watched.size === 0 && this._lineSent === undefined) {
-      return;
-    }
-    const line = this._store.state.line;
-    const marks: LineLabels = {};
-    if (watched.has("variant") && line?.variant) marks.variant = line.variant;
-    if (watched.has("speaker") && line?.speaker) marks.speaker = line.speaker;
-    const key = JSON.stringify(marks);
-    if (key === this._lineSent) {
-      return;
-    }
-    this._lineSent = key;
-    this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
+    this.addMark(this.silent() ? undefined : this._marks.line());
   }
 
   protected noteShowing(retired = false): void {
-    if (this.silent()) {
-      return;
+    this.addMark(this.silent() ? undefined : this._marks.showing(retired));
+  }
+
+  protected addMark(mark: IMessage | undefined): void {
+    if (mark) {
+      this._uiBatch.push(mark);
     }
-    const sent = this._showingSent;
-    if (this._catalog.showingWatched().size === 0 && !sent?.size) {
-      return;
-    }
-    const claims = this._port.showingClaims();
-    const changes: Record<string, number> = {};
-    for (const name of [...new Set([...claims.keys(), ...(sent?.keys() ?? [])])].sort()) {
-      const change = (claims.get(name) ?? 0) - (sent?.get(name) ?? 0);
-      if (change !== 0) {
-        setOwnEntry(changes, name, change);
-      }
-    }
-    if (sent && Object.keys(changes).length === 0) {
-      return;
-    }
-    this._showingSent = claims;
-    this._uiBatch.push(
-      ShowingMessage.type.notification({
-        changes,
-        ...(sent ? {} : { reset: true }),
-        ...(retired ? { retired } : {}),
-      }),
-    );
   }
 
   protected keepsOpen(open: Composition, number?: number): boolean {
@@ -884,10 +847,8 @@ export class BeatComposer {
   protected settledBy(beat: BeatWait): IMessage[] | undefined {
     const { gone, hidden } = this._port.settlingElements(beat);
     const claims = this._port.showingClaims(true);
-    const sent = this._showingSent ?? new Map<string, number>();
-    const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
     const { waiting } = this._port.swaps();
-    if (gone.length === 0 && hidden.length === 0 && waiting.length === 0 && same) {
+    if (gone.length === 0 && hidden.length === 0 && waiting.length === 0 && this._marks.matches(claims)) {
       return undefined;
     }
     const breakpoints = this._port.breakpoints();
