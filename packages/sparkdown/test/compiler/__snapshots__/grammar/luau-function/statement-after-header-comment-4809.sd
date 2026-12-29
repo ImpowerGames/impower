@@ -1,0 +1,32 @@
+function named(): number
+  --[[ c ]] print(1)
+  return 5
+end
+
+function spanning(): number | nil
+--[=[ c
+]] ]=]print(1)
+  -- note
+  --[[ d ]] return 5
+end
+
+function block(a): Foo --[[ c
+]]do print(a) end
+end
+
+function onward(): Foo
+  --[[ c ]] | nil
+  --[[ d ]] --[[ e ]] local a = 1 :: number
+  --[[ f ]] a = 2 :: number
+  --[[ g
+  ]] a = a :: number
+  --[[ h ]] + 1
+  local b: Foo
+  --[[ i ]] <number>
+  --[[ j ]] do print(b) end
+end
+
+scene start
+  & n = 1
+  Done.
+end

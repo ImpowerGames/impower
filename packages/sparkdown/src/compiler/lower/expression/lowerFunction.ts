@@ -90,6 +90,8 @@ import {
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 import { functionBodyReads } from "./functionBodyReads";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import functionDiagnostics from "./lowerFunction.diagnostics.ts";
 import { wordedText } from "../../diagnostics/wordedDiagnostics";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
@@ -674,6 +676,29 @@ export function capturedPlaces(
   );
 }
 
+export function reportStatementsInHeader(
+  func: AstExprFunction,
+  node: SyntaxNode,
+  source: LuauSource,
+  ctx: LowerContext,
+): void {
+  const content = getFunctionBodyContent(node);
+  if (content?.name !== "LuauFunctionBody_content") return;
+  const misread = source.errors.some((error) => {
+    const at = offsetAt(error.location.begin, ctx);
+    return at >= node.from && at < content.from;
+  });
+  if (misread) return;
+  for (const { location } of func.body.body) {
+    const { from, to } = rangeOf(location, ctx);
+    if (from >= content.from) return;
+    ctx.diagnostics?.push({
+      report: report(functionDiagnostics["statement-in-function-header"]),
+      source: makeSource(from, Math.min(to, content.from), ctx),
+    });
+  }
+}
+
 export function lowerFunctionBody(
   func: AstExprFunction,
   node: SyntaxNode,
@@ -852,6 +877,7 @@ export function lowerFunctionExpression(
     (o) => o instanceof Function && o.identifier?.name === synthName,
   );
   if (!alreadyRegistered) {
+    reportStatementsInHeader(func, node, source, ctx);
     const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
     if (stack && stack.length > 0) {
       stack[stack.length - 1]!.push(fn);
