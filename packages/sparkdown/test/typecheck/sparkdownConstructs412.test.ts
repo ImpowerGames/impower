@@ -403,9 +403,9 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(loops)).toEqual([wrong("i", "string", "number"), wrong("k", "string", "number")]);
     const branch = STRICT + inScene("if true then", "  & local q = 1", "  A {string.upper(q)}.", "else", "  B {q}.", "end", "C {q}.");
     expect((await reports(branch)).sort()).toEqual([
-      `q: ${coded("unresolved-variable", { name: "q" })}`,
-      `q: ${coded("unresolved-variable", { name: "q" })}`,
       wrong("q", "string", "number"),
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
     ]);
   });
 
