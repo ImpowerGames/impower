@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -36,8 +37,6 @@ override pan {
   depth = 2
 }
 `;
-
-const RAISES = "This starting value raised an error when it ran:";
 
 const valueOf = ({ chunkStore }: SparkdownCompiler, name: string) =>
   (chunkStore!.declarationVm!.global(name) as { value?: any } | undefined)?.value;
@@ -318,7 +317,7 @@ ${WARE}${SCENE}`,
     const { program, value } = quietly(() =>
       started({ [MAIN_URI]: `${HELD}define ware {\n  store price = 1\n  store twin = held\n}\n${SCENE}` }),
     );
-    expect(errorsOf(program)).toEqual([[0, expect.stringContaining(RAISES)]]);
+    expect(errorsOf(program)).toEqual([[0, coded("starting-value-built-later", { name: "ware", store: "held" })]]);
     expect(value("held")).toBeNull();
   });
 });

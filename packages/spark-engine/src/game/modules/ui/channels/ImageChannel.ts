@@ -78,6 +78,7 @@ interface PictureWriteOptions {
   beat?: number;
   revealLayer?: boolean;
   sent?: (requests: PictureRequest[]) => void;
+  keepsHidden?: boolean;
 }
 
 interface PictureWrite extends PictureWriteOptions {
@@ -92,6 +93,7 @@ interface PictureReveal {
   sequence: ImageInstruction[] | null;
   animateOnly: boolean;
   revealLayer: boolean;
+  keepsHidden: boolean | undefined;
   moving: boolean;
   hides: "plain" | "timed" | undefined;
   later: LaterArrivals<Element>;
@@ -276,7 +278,7 @@ export class ImageChannel {
   }
 
   async restoreOn(target: string, element: Element, state: ImageState[] | null) {
-    await this.applyChanges(target, state, true, { elements: [element], revealLayer: false });
+    await this.applyChanges(target, state, true, { elements: [element], revealLayer: false, keepsHidden: this._port.keptHidden(element) });
   }
 
   predict(assets: string[], speaker?: string, morph?: string): WriteImageInstruction["content"] | undefined {
@@ -520,7 +522,7 @@ export class ImageChannel {
     target: string,
     sequence: ImageInstruction[] | null,
     instant: boolean,
-    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true, sent }: PictureWriteOptions = {},
+    { time, view, exits = false, elements, bends = false, departing = false, beat, revealLayer = true, sent, keepsHidden }: PictureWriteOptions = {},
   ) {
     const targetEls = elements ?? this.pictureElements(target);
     const animateOnly = this.supersede(targetEls, sequence, instant);
@@ -537,7 +539,7 @@ export class ImageChannel {
     const leaving = this.leave(write, targetEls, hides);
     const writing = targetEls.filter((el) => !leaving.includes(el));
     const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, this._port.context() as AnimationContext);
-    const arriving = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, moving, hides, later });
+    const arriving = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
     if (!departing && !animateOnly) {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
@@ -606,14 +608,16 @@ export class ImageChannel {
   }
 
   protected reveal(writing: Element[], write: PictureReveal): Element[] {
-    const { sequence, animateOnly, revealLayer, moving, hides, later } = write;
+    const { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later } = write;
     const arriving: Element[] = [];
     for (const targetEl of writing) {
       const unseen = revealLayer && this._parts.timeline.waitsToArrive(targetEl);
       const contents = this._parts.timeline.contentsOf(targetEl);
       const waits = later.waits(targetEl, this._parts.timeline.aboutToLeave(targetEl) || (contents.size > 0 && !unseen));
       if (sequence && !animateOnly) {
-        this._port.noteHidden(targetEl, false);
+        if (!keepsHidden) {
+          this._port.noteHidden(targetEl, false);
+        }
         const arrives = this.arrives(targetEl, write) && !waits;
         if (arrives) {
           arriving.push(targetEl);
@@ -623,7 +627,7 @@ export class ImageChannel {
         }
         const settles = hides && !arrives && !waits;
         this._port.updateElementUncounted(targetEl, {
-          style: { display: settles && unseen ? "none" : null },
+          ...(keepsHidden ? {} : { style: { display: settles && unseen ? "none" : null } }),
           ...presenceAttributes(
             !settles
               ? this._parts.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
@@ -890,7 +894,16 @@ export class ImageChannel {
     const view = this.viewAfter(before);
     const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
     if (!this.simulating()) {
-      await this.applyChanges(target, sequence, instant, { view, elements: [element], bends, departing, beat, revealLayer: false });
+      const keepsHidden = this._port.keptHidden(element);
+      await this.applyChanges(target, sequence, instant || keepsHidden, {
+        view,
+        elements: [element],
+        bends,
+        departing,
+        beat,
+        revealLayer: false,
+        keepsHidden,
+      });
     }
   }
 }

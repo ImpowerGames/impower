@@ -51,6 +51,16 @@ const setLayout = async (layout: "phone" | "compact" | "desktop") => {
   await act(async () => mediaListeners.forEach((listener) => listener()));
 };
 
+const { default: PreviewSection } = await import(
+  "../../src/modules/spark-editor/components/settings/PreviewSection"
+);
+const { SETTINGS_SCOPES } = await import(
+  "../../src/modules/spark-editor/components/settings/sections"
+);
+const { PREFERENCES_SCHEMA } = await import(
+  "../../src/modules/spark-editor/workspace/settings/settingsSchema"
+);
+
 const settle = (ms = 0) =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,6 +92,13 @@ const openSettings = async () => {
   return menu!;
 };
 
+const toggles = (menu: HTMLElement) =>
+  Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]'));
+
+const nameOf = (row: HTMLElement) => row.querySelector("strong")?.textContent;
+
+const followsPlayed = () => workspaceSettings.preferences.value.previewFollowsPlayed;
+
 const ratioGroup = (menu: HTMLElement) =>
   menu.querySelector<HTMLElement>('[role="group"][aria-label="Game aspect ratio"]');
 
@@ -103,6 +120,7 @@ beforeEach(() => {
   workspace.current = structuredClone(initial);
   workspaceSettings.setProjectSetting("previewAspectRatio", "auto");
   workspaceSettings.setPreference("previewMode", "game");
+  workspaceSettings.resetPreferences(["previewFollowsPlayed"]);
 });
 
 afterEach(async () => {
@@ -212,4 +230,63 @@ describe("the Preview settings menu", () => {
       expect(menu.textContent).toContain("Game preview follows cursor");
     },
   );
+});
+
+describe("the played-choices option", () => {
+  const NAME = "Game preview follows played choices";
+  const DETAIL = "The stopped preview takes the options you last chose while playing.";
+
+  it("is on by default, a per-user preference", () => {
+    expect(PREFERENCES_SCHEMA.previewFollowsPlayed.default).toBe(true);
+    expect(followsPlayed()).toBe(true);
+  });
+
+  it.each(["game", "textstream"] as const)(
+    "sits in the %s menu directly below Game preview follows cursor, and a click, Space and Enter each switch it",
+    async (mode) => {
+      workspaceSettings.setPreference("previewMode", mode);
+      const menu = await openSettings();
+      const names = toggles(menu).map(nameOf);
+      expect(names.indexOf(NAME)).toBe(names.indexOf("Game preview follows cursor") + 1);
+      const row = () => toggles(menu).find((toggle) => nameOf(toggle) === NAME)!;
+      expect(row().querySelector("small")!.textContent).toBe(DETAIL);
+      expect(row().getAttribute("aria-checked")).toBe("true");
+      const press = async (key: string) => {
+        row().focus();
+        await act(async () => {
+          row().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        });
+      };
+      await act(async () => row().click());
+      expect([followsPlayed(), row().getAttribute("aria-checked")]).toEqual([false, "false"]);
+      await press(" ");
+      expect([followsPlayed(), row().getAttribute("aria-checked")]).toEqual([true, "true"]);
+      await press("Enter");
+      expect([followsPlayed(), row().getAttribute("aria-checked")]).toEqual([false, "false"]);
+      expect(document.querySelector('[role="menu"]')).toBe(menu);
+    },
+  );
+
+  it("is the same row in the Settings page's Preview section", async () => {
+    const section = SETTINGS_SCOPES.flatMap((scope) => [...scope.sections]).find(
+      ({ id }) => id === "preview-preferences",
+    )!;
+    host = document.body.appendChild(document.createElement("div"));
+    await act(async () => render(h(PreviewSection, { section }), host!));
+    const switches = Array.from(
+      host.querySelectorAll<HTMLInputElement>('input[id^="preview-"][id$="-control"]'),
+    );
+    const at = switches.findIndex((input) => input.id === "preview-previewFollowsPlayed-control");
+    expect(switches[at - 1]!.id).toBe("preview-previewFollowsCursor-control");
+    const input = switches[at]!;
+    expect(host.querySelector("#preview-previewFollowsPlayed-name")!.textContent).toBe(NAME);
+    expect(host.querySelector("#preview-previewFollowsPlayed-detail")!.textContent).toBe(DETAIL);
+    expect(input.checked).toBe(true);
+    await act(async () => input.click());
+    expect([followsPlayed(), input.checked]).toEqual([false, false]);
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect([followsPlayed(), input.checked]).toEqual([true, true]);
+  });
 });

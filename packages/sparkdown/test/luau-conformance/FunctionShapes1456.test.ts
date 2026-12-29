@@ -11,7 +11,7 @@ import {
 import { runConformanceSource } from "./conformanceTestHarness";
 import { coded } from "../reportText";
 
-const HELPERS_URI = "inmemory:///helpers.luau";
+const HELPERS_URI = "inmemory:///helpers.sdm";
 const OTHER_URI = "inmemory:///other.sd";
 
 const TOP_LEVEL =
@@ -194,7 +194,7 @@ describe("a function statement in a block reads the block's local after the bloc
     expect(play(inFunctionBody(body), context)).toEqual(got(shown));
   });
 
-  test.for(functionInBlock)("at the top level of a .luau file, in %s", ([, body, shown], context) => {
+  test.for(functionInBlock)("at the top level of a .sdm file, in %s", ([, body, shown], context) => {
     expect(play(inLuauFile(body), context)).toEqual(got(shown));
   });
 });
@@ -271,7 +271,7 @@ describe("two functions on one line keep their own bodies", () => {
     expect(play(inFunctionBody(body), context)).toEqual(got("Got 1 2."));
   });
 
-  test.for(twoOnOneLine)("in a .luau file, %s", ([, body], context) => {
+  test.for(twoOnOneLine)("in a .sdm file, %s", ([, body], context) => {
     expect(play(inLuauFile(body), context)).toEqual(got("Got 1 2."));
   });
 

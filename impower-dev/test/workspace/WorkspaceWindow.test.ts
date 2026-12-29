@@ -169,13 +169,17 @@ vi.mock("@impower/impower-ui/components", async () => {
         children,
       );
     },
-    useHoldRepeat: (action: () => void) => ({
+    useHoldRepeat: (action: () => void, refused = false) => ({
       pressed: false,
       onPointerDown: () => {},
       onPointerUp: () => {},
       onPointerCancel: () => {},
       onPointerLeave: () => {},
-      onClick: () => action(),
+      onClick: () => {
+        if (!refused) {
+          action();
+        }
+      },
     }),
     ...Object.fromEntries(icons.map((name) => [name, element("svg")])),
   };
@@ -350,11 +354,11 @@ describe("WorkspaceWindow store transitions", () => {
     );
   });
 
-  it("getPaneType and getPanelType route a .luau file to the logic/scripts panel", () => {
-    expect(win.getPaneType("scripts/util.luau")).toBe("logic");
-    expect(win.getPanelType("scripts/util.luau")).toBe("scripts");
-    expect(win.getPaneType("main.luau")).toBe("logic");
-    expect(win.getPanelType("main.luau")).toBe("scripts");
+  it("getPaneType and getPanelType route a .sdm file to the logic/scripts panel", () => {
+    expect(win.getPaneType("scripts/util.sdm")).toBe("logic");
+    expect(win.getPanelType("scripts/util.sdm")).toBe("scripts");
+    expect(win.getPaneType("main.sdm")).toBe("logic");
+    expect(win.getPanelType("main.sdm")).toBe("scripts");
   });
 
   it("getPaneType and getPanelType keep .sd routing and give other files no pane", () => {
@@ -364,17 +368,17 @@ describe("WorkspaceWindow store transitions", () => {
     expect(win.getPanelType("scripts/intro.sd")).toBe("scripts");
     expect(win.getPaneType("assets/hero.png")).toBeNull();
     expect(win.getPanelType("assets/hero.png")).toBeNull();
-    expect(win.getPaneType("assets/luau")).toBeNull();
-    expect(win.getPanelType("assets/luau")).toBeNull();
+    expect(win.getPaneType("assets/sdm")).toBeNull();
+    expect(win.getPanelType("assets/sdm")).toBeNull();
   });
 
-  it("openFileEditor opens a .luau file in the logic/scripts editor", () => {
-    win.openFileEditor("scripts/util.luau");
+  it("openFileEditor opens a .sdm file in the logic/scripts editor", () => {
+    win.openFileEditor("scripts/util.sdm");
     const editor = workspace.current.panes.logic.panels.scripts!.activeEditor;
     expect(editor?.open).toBe(true);
-    expect(editor?.filename).toBe("scripts/util.luau");
-    expect(win.getActiveEditorForFile("scripts/util.luau")?.filename).toBe(
-      "scripts/util.luau",
+    expect(editor?.filename).toBe("scripts/util.sdm");
+    expect(win.getActiveEditorForFile("scripts/util.sdm")?.filename).toBe(
+      "scripts/util.sdm",
     );
   });
 
@@ -1058,7 +1062,7 @@ describe("WorkspaceWindow store transitions", () => {
             ".vscode/settings.json",
             "main.sd",
             "scripts/act1.sd",
-            "scripts/util.luau",
+            "scripts/util.sdm",
             "images/cover.png",
             "audio/theme.mp3",
             ".layout",
@@ -1299,6 +1303,7 @@ describe("WorkspaceWindow store transitions", () => {
 const PREVIEW_DEFAULTS = {
   previewMode: "game",
   previewFollowsCursor: true,
+  previewFollowsPlayed: true,
   previewIdleAnimations: true,
   previewTypingPauses: false,
   previewScreenplaySync: true,
@@ -1787,8 +1792,44 @@ describe("Route pins", () => {
       {
         pins: [{ uri: MAIN, line: 7, offer: 1 }],
         played: [{ uri: MAIN, line: 9, offer: 1 }],
+        followPlayed: true,
       },
     ]);
+  });
+
+  it("go to the player with the played-choices option each time they change, and with the pins again each time it changes", () => {
+    const win = load();
+    const posted: { method: string; params: any }[] = [];
+    const sync = createPlayerPreferenceSync(
+      (m) => posted.push(m as any),
+      () => win.getRouteChoices(),
+    );
+    const toPlayer = () =>
+      [...posted.splice(0), ...sent.splice(0)]
+        .filter((m) => m.method === "preview/setRoutePins")
+        .map((m) => m.params);
+    const pins = [{ uri: MAIN, line: 7, offer: 1 }];
+    const played = [{ uri: MAIN, line: 9, offer: 1 }];
+    try {
+      win.changeRoutePins({ add: pins, played: { add: played } });
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: true }]);
+      workspaceSettings.setPreference("previewFollowsPlayed", false);
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: false }]);
+      win.changeRoutePins({ played: { removeAll: true } });
+      expect(toPlayer()).toEqual([{ pins, played: [], followPlayed: false }]);
+      win.changeRoutePins({ played: { add: played } });
+      toPlayer();
+      sync.initialized();
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: false }]);
+      workspaceSettings.setPreference("previewPlayAudio", true);
+      expect(toPlayer()).toEqual([]);
+      workspaceSettings.setPreference("previewFollowsPlayed", true);
+      expect(toPlayer()).toEqual([{ pins, played, followPlayed: true }]);
+    } finally {
+      sync.dispose();
+      workspaceSettings.setPreference("previewFollowsPlayed", true);
+      workspaceSettings.setPreference("previewPlayAudio", false);
+    }
   });
 
   const PLAYED = { uri: MAIN, line: 9, offer: 1 };
@@ -2818,7 +2859,7 @@ describe("the story's front matter", () => {
 
   it("opens a file of a script ending added under File types in the script editor", () => {
     expect(win.getPaneType("scripts/chapter.story")).toBeNull();
-    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,luau,story}");
+    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,sdm,story}");
     try {
       expect(win.getPaneType("scripts/chapter.story")).toBe("logic");
       expect(win.getPanelType("scripts/chapter.story")).toBe("scripts");
@@ -3331,6 +3372,7 @@ describe("The preview's top bar", () => {
     canStepOut: false,
     rollBackRefusal: null,
     rollForwardRefusal: null,
+    skipForwardRefusal: null,
     stepRefusal: "Make the choice, or skip to the latest beat, to step on.",
     stepOutRefusal: "Nothing is calling, so there is nothing to step out of.",
     ...change,
@@ -3356,7 +3398,7 @@ describe("The preview's top bar", () => {
     expect(rollForward.mock.calls).toEqual([["beat"], ["choice"]]);
   });
 
-  it("disables Skip back at the run's first beat and Skip forward at its latest, with their reasons", async () => {
+  it("disables Skip back at the run's first beat and Skip forward at a choice, with their reasons", async () => {
     const rollBack = vi.spyOn(win.debug, "rollBack").mockResolvedValue(true);
     const rollForward = vi.spyOn(win.debug, "rollForward").mockResolvedValue(true);
     holding({
@@ -3365,24 +3407,20 @@ describe("The preview's top bar", () => {
       behindLatest: false,
       rollBackRefusal: "Nothing to go back to.",
       rollForwardRefusal: "No later played beat. Continue the story to play more.",
+      skipForwardRefusal: "Make a choice to skip on.",
       stepRefusal: null,
     });
     show({ running: true });
     expect(control("Skip back")?.getAttribute("aria-disabled")).toBe("true");
     expect(control("Skip back")?.title).toBe("Nothing to go back to.");
     expect(control("Skip forward")?.getAttribute("aria-disabled")).toBe("true");
-    expect(control("Skip forward")?.title).toBe(
-      "No later played beat. Continue the story to play more.",
-    );
+    expect(control("Skip forward")?.title).toBe("Make a choice to skip on.");
     const skipBeat = vi.spyOn(win, "skipBeat");
     control("Skip back")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(1));
     control("Skip forward")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(2));
-    expect(await Promise.all(skipBeat.mock.results.map((result) => result.value))).toEqual([
-      false,
-      false,
-    ]);
+    expect(await win.skipBeat(-1)).toBe(false);
+    expect(await win.skipBeat(1)).toBe(false);
+    expect(skipBeat).toHaveBeenCalledTimes(2);
     expect(rollBack).not.toHaveBeenCalled();
     expect(rollForward).not.toHaveBeenCalled();
   });
@@ -3514,15 +3552,16 @@ describe("The preview's top bar", () => {
       ]);
     expect(names()).toEqual([
       ["Game preview follows cursor", "true"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "false"],
       ["Play inspector audio", "true"],
       ["Show idle animations", "true"],
       ["Color typing pauses", "false"],
     ]);
-    quickToggles()[2]!.click();
-    quickToggles()[4]!.click();
+    quickToggles()[3]!.click();
     quickToggles()[5]!.click();
+    quickToggles()[6]!.click();
     quickToggles()[0]!.click();
     expect(workspaceSettings.preferences.value).toMatchObject({
       previewFollowsCursor: false,
@@ -3534,6 +3573,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],
@@ -3544,6 +3584,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
+      ["Game preview follows played choices", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],

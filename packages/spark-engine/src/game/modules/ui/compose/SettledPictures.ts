@@ -14,6 +14,7 @@ export interface SettledPicturePort {
   image(): Pick<StylePictureChannel, "shownIn" | "styleInstructions">;
   moving(): boolean;
   attached(element: Element): boolean;
+  keptHidden(element: Element): boolean;
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean;
 }
 
@@ -55,7 +56,7 @@ export class SettledPictures {
       return [];
     }
     const writes: IMessage[] = [];
-    for (const element of elements) {
+    for (const element of elements.filter((each) => !this._port.keptHidden(each))) {
       const before = this._store.state.styleImage?.[element.id]?.shows ?? this._styleImages.nameShownOn(element);
       const shown = instant ? undefined : this._port.image().shownIn(before)?.assets.join(" ");
       for (const picture of this._styleImages.stylePicturesOf(element)) {

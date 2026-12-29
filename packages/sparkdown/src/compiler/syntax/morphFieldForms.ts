@@ -144,8 +144,13 @@ export function morphFieldNames(path: readonly string[]): readonly string[] {
   return fields ? [...new Set([...fields.value, ...(fields.either ?? [])])] : [];
 }
 
+const placesIn = (blocks: readonly (readonly string[])[]): readonly (readonly string[])[] =>
+  blocks.flatMap((block) => morphFieldNames(block).map((name) => [...block, name]));
+
+export const MORPH_LISTED_PLACES = placesIn([["replay", LIST_ITEM]]);
+
 export const morphFieldPlaces = (authored: string): readonly (readonly string[])[] =>
-  [
+  placesIn([
     [],
     ["timing"],
     ["replay"],
@@ -155,7 +160,7 @@ export const morphFieldPlaces = (authored: string): readonly (readonly string[])
     ["keyframes", LIST_ITEM, authored],
     ["layers", authored],
     ["rest", authored],
-  ].flatMap((place) => morphFieldNames(place).map((name) => [...place, name]));
+  ]);
 
 export function takesMorphName(path: readonly string[], holdsScalar: boolean): boolean {
   const holdsNamedBlocks = isWhole(path, "layers") || isWhole(path, "rest") || (path[0] === "keyframes" && isListEntry(path.slice(1)));

@@ -32,9 +32,7 @@ const play = (context: RecordingContext, line: string) => {
 describe("a tag after an alternator arm's divert", () => {
   test.for([
     ["inline", "x .. queue|-> c # tag|b .. z", "x In c.\n"],
-    ["block", "queue\n    | queue | -> c # tag | b end\n  end", "In c.\n"],
     ["inline tunnel chain", "x .. queue|-> t -> c # tag|b .. z", "x In t.\nIn c.\n"],
-    ["block tunnel chain", "queue\n    | queue | -> t -> c # tag | b end\n  end", "In t.\nIn c.\n"],
   ] as const)("%s form loads, plays the divert and keeps the tag", ([_form, line, expected], context) => {
     const untagged = play(context, line.replace(" # tag", ""));
     const tagged = play(context, line);

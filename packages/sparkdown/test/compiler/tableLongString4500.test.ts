@@ -51,7 +51,7 @@ const SURFACES: [name: string, write: (table: string) => string, luauFile?: bool
   ["a scene's declaration", (table) => scene(`  local t = ${table}`)],
   ["a `store`", (table) => `${DECLARED}store t = ${table}\nscene start\n  Hi.\nend\n`],
   ["an interpolation", (table) => scene(`  Got {(${table})[1]}.`)],
-  ["a `.luau` file", (table) => `local a, f = 1, 2\nlocal t = ${table}\n`, true],
+  ["a `.sdm` file", (table) => `local a, f = 1, 2\nlocal t = ${table}\n`, true],
   ["a `define` body", (table) => `${DECLARED}define ware {\n  items = nil\n}\ndefine ware.lamp {\n  items = ${table}\n}\nscene start\n  Hi.\nend\n`],
 ];
 

@@ -28,8 +28,13 @@ export interface ShowingPort {
 
 type ContentLeaf = "text" | "stroke" | "image" | "mask";
 
+const hidesElement = (style: NonNullable<ElementState["style"]>): boolean =>
+  style["display"] === "none" || String(style["displayed"]) === "false" || style["displayed"] === "none";
+
 export class ShowingClaims {
   protected readonly _hidden = new WeakSet<Element>();
+
+  protected readonly _keptHidden = new WeakSet<Element>();
 
   protected readonly _content = new WeakSet<Element>();
 
@@ -47,6 +52,22 @@ export class ShowingClaims {
       this._hidden.add(element);
     } else {
       this._hidden.delete(element);
+      this._keptHidden.delete(element);
+    }
+  }
+
+  keptHidden(element: Element): boolean {
+    return this._keptHidden.has(element);
+  }
+
+  noteDisplay(element: Element, style: ElementState["style"]): void {
+    if (style === undefined || (style && !("display" in style) && !("displayed" in style))) {
+      return;
+    }
+    if (style && hidesElement(style)) {
+      this._keptHidden.add(element);
+    } else {
+      this._keptHidden.delete(element);
     }
   }
 

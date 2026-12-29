@@ -24,6 +24,11 @@ export function modeFromName(name: string): Mode | undefined {
   return known === undefined ? undefined : MODES[known];
 }
 
+export interface TableGiven {
+  table: Location;
+  values: readonly Location[];
+}
+
 export interface LuauUnit {
   kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "definitionRead" | "definitionValue";
   root: AstStatBlock;
@@ -39,6 +44,7 @@ export interface LuauUnit {
   unreadTypes?: readonly Location[];
   messages?: ReadonlyMap<string, Reported | PlainText>;
   functionBodies?: readonly Location[];
+  tablesGiven?: readonly TableGiven[];
   failureSubject?: string;
   withArms?: LuauUnit;
   story?: UnitStory;

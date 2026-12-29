@@ -175,7 +175,7 @@ const program = (flags: number): Uint8Array =>
         ],
       ),
       keyed([], [{ key: START, body: text("Start") }]),
-      keyed([], [{ key: SIDE, body: joined(text("file:///run.luau"), text("run")) }]),
+      keyed([], [{ key: SIDE, body: joined(text("file:///run.sdm"), text("run")) }]),
       keyed(
         [],
         [
@@ -318,7 +318,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       declarations: [[MAIN, DECLARATIONS]],
       initialization: [DECLARATION_CHUNK],
       labels: [[START, "Start"]],
-      runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],
+      runFiles: [[SIDE, { uri: "file:///run.sdm", label: "run" }]],
       constantNames: ["LIMIT"],
       luauEntry: true,
       structDefinitions: '{"character":{"hero":{"name":"Hero","tags":[null,true,false,2.5]}}}',
@@ -438,7 +438,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       strings: ["hi", "there", "\u00ff\u00e9", "yo"],
       labels: [[HERE, "Here"]],
       constantNames: ["LIMIT", "FLOOR"],
-      runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],
+      runFiles: [[SIDE, { uri: "file:///run.sdm", label: "run" }]],
       kinds: [ALTERNATOR, LABEL, NONE, SCENE, BRANCH],
       flows: [
         [START, START_SEQUENCE],

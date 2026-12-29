@@ -79,9 +79,16 @@ describe("the settings of a morph in a block over a property that holds one (I-4
     await inBothModes(HERO + ann(`p { ${body} }`) + END, expected);
   });
 
+  test.each(["p = morph.grow", "p: morph = morph.grow"])("a wrong name over `%s` has one message, not a second one for its value", async (held) => {
+    const text = GROW + block("define hero", held);
+    await inBothModes(text + ann("p { keyframes { { offst = 0 } } }") + END, [unknown("offst", "offset")]);
+    await inBothModes(text + ann("p { layers { brows = (-1) } }") + END, [unknown("brows")]);
+    await inBothModes(text + ann("p { layers { brows { method = 3 } } }") + END, [`3: Expected this to be '("bend" | "match" | "trace")?', but got 'number'`]);
+  });
+
   test("a group and a label may hold a variable", async () => {
     const body = "keyframes { (from) { mouth = pose } }; rest { mouth = pose }; layers { mouth = pose }";
-    await inBothModes(lines("store pose = 1") + HERO + ann(`p { ${body} }`) + END, []);
+    await inBothModes(lines('store pose = { state = "off" }') + HERO + ann(`p { ${body} }`) + END, []);
   });
 
   test("are known, and a misspelt one is not, in a table and in the table given to `new`", async () => {

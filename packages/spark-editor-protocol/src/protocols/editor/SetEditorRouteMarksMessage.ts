@@ -8,12 +8,13 @@ export interface EditorChoiceMarkOption {
   text: string;
   taken: boolean;
   pinned: boolean;
+  played: boolean;
 }
 
 export interface EditorChoiceMark {
   uri: string;
   line: number;
-  icon: "pinned" | "auto";
+  icon: "pinned" | "played" | "auto";
   title: string;
   text: string;
   options: EditorChoiceMarkOption[];

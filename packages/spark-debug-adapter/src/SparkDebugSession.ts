@@ -49,7 +49,10 @@ import {
   RollBackGameMessage,
   type RollBackGameResult,
 } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
-import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
+import {
+  RollForwardGameMessage,
+  type RollForwardGameResult,
+} from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { RollTarget } from "@impower/spark-engine/src/game/core/types/RunHistory";
@@ -665,7 +668,7 @@ export class SparkDebugSession extends LoggingDebugSession {
     to: RollTarget,
     choice?: number,
   ) {
-    let result: RollBackGameResult;
+    let result: RollBackGameResult | RollForwardGameResult;
     try {
       result = await this._connection.emit(
         type.request(
@@ -685,7 +688,11 @@ export class SparkDebugSession extends LoggingDebugSession {
     this.sendResponse(response);
     if (result.held) {
       await this.sendStoppedEvent("step", result.run);
-    } else if (result.moved && this._host.syncCursorToExecution) {
+    } else if (
+      result.moved &&
+      !("skipped" in result) &&
+      this._host.syncCursorToExecution
+    ) {
       await this.sendStoppedEvent("awaiting interaction", result.run);
     }
   }

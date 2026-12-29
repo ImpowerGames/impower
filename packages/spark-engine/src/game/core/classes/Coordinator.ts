@@ -1,3 +1,4 @@
+import { SKIPPED_AUDIO_CHANNELS } from "../constants/SKIPPED_AUDIO_CHANNELS";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
@@ -48,6 +49,15 @@ const PRESENTERS: readonly PresenterKind[] = [
       new InteractiveFictionPresenter(game, instructions, options),
   },
 ];
+
+interface DisplayOptions {
+  instant?: boolean;
+  preview?: boolean;
+  presented?: boolean;
+  skipped?: boolean;
+  textOnly?: boolean;
+  endsTransitions?: boolean;
+}
 
 const CHOICE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
@@ -185,6 +195,8 @@ export class Coordinator<G extends Game> {
       this.onPreview();
     } else if (options?.held) {
       this.onHold();
+    } else if (game.context.system.skipping) {
+      this.onSkip();
     } else {
       this.onExecute();
     }
@@ -237,6 +249,12 @@ export class Coordinator<G extends Game> {
 
   onHold() {
     this._onTick = this.display();
+  }
+
+  onSkip() {
+    this.display({ instant: true, skipped: true });
+    this._startedExecution = true;
+    this._onTick = () => {};
   }
 
   onExecute() {
@@ -392,6 +410,7 @@ export class Coordinator<G extends Game> {
   protected nextStep(): number {
     const game = this._game;
     const instructions = this._instructions;
+    const skipping = Boolean(game.context.system.skipping);
     const waitingForChoice =
       instructions.choices && instructions.choices.length > 0;
     if (this._whole && this._startedExecution) {
@@ -441,16 +460,20 @@ export class Coordinator<G extends Game> {
     }
     if (!instructions.text && !waitingForChoice && !instructions.audio) {
       const totalDurationMS = (instructions.end ?? 0) * 1000;
-      if (this._elapsedMS - (this._beatStartedMS ?? 0) >= totalDurationMS) {
+      if (
+        skipping ||
+        this._elapsedMS - (this._beatStartedMS ?? 0) >= totalDurationMS
+      ) {
         return 1;
       }
       return 0;
     }
     const timeMSSinceTyped = this._elapsedMS - this._timeTypedMS;
     if (instructions.auto) {
-      const autoAdvanceDelay =
-        instructions.pause ??
-        game.context.preferences?.["flow"]?.["auto_advance_delay"];
+      const autoAdvanceDelay = skipping
+        ? 0
+        : (instructions.pause ??
+          game.context.preferences?.["flow"]?.["auto_advance_delay"]);
       if (
         !waitingForChoice &&
         this._finishedExecution &&
@@ -495,6 +518,20 @@ export class Coordinator<G extends Game> {
     this.finishExecution();
   }
 
+  finishAtOnce(): void {
+    const ui = this._game.module.ui;
+    if (this._cutscenePlaying) {
+      this._cutscenePlaying = false;
+      ui.skipCutscene();
+      this.finishExecution();
+    } else if (!this._finishedExecution && !this._startedExecution) {
+      this.display({ instant: true });
+    } else if (!this._finishedExecution || ui.turning) {
+      this.showWhole();
+    }
+    ui.setMotion(false);
+  }
+
   protected finishExecution(): void {
     if (!this._finishedExecution) {
       const game = this._game;
@@ -507,18 +544,46 @@ export class Coordinator<G extends Game> {
     }
   }
 
-  protected display(options?: {
-    instant?: boolean;
-    preview?: boolean;
-    presented?: boolean;
-    textOnly?: boolean;
-    endsTransitions?: boolean;
-  }): ((deltaMS: number) => void) | undefined {
+  protected stopLineAudio(oneShots: boolean | undefined): void {
+    const audio = this._game.module.audio;
+    if (oneShots) {
+      audio.stopChannel("sound");
+      audio.stopChannel("voice");
+    }
+    audio.stopChannel("typewriter");
+  }
+
+  protected loadAtOnce(options: DisplayOptions | undefined): void {
+    const load = this._instructions.load;
+    if (
+      load &&
+      options?.instant &&
+      (options.preview || options.skipped) &&
+      !this._game.context.system.simulating
+    ) {
+      this._game.module.assets.runLoad(load);
+    }
+  }
+
+  protected passAudio(audio: ReadonlyMap<string, AudioInstruction[]>): void {
+    const module = this._game.module.audio;
+    const passed = [...audio].flatMap(([channel, events]) =>
+      SKIPPED_AUDIO_CHANNELS.has(channel)
+        ? []
+        : [module.schedule(channel, events)],
+    );
+    this._audioTriggerIds.push(...passed);
+    module.awaitStart(passed);
+    module.endTurn(passed);
+  }
+
+  protected display(options?: DisplayOptions): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
 
     const instant = options?.instant;
     const previewing = options?.preview;
+    const settles = options?.presented || options?.skipped;
 
     game.module.ui.setMotion(
       !instant && !this._still,
@@ -596,12 +661,8 @@ export class Coordinator<G extends Game> {
     const extended = Boolean(instructions.extended);
     const silent = previewing && !instant && !game.previewAudio;
 
-    if ((!instant || options?.presented) && !extended && !silent) {
-      game.module.audio.stopChannel("sound");
-      game.module.audio.stopChannel("voice");
-    }
     if (!silent) {
-      game.module.audio.stopChannel("typewriter");
+      this.stopLineAudio((!instant || settles) && !extended);
     }
 
     const ownAudio = new Map(Object.entries(instructions.audio ?? {}));
@@ -621,6 +682,9 @@ export class Coordinator<G extends Game> {
           );
     this._audioTriggerIds.push(...audioTriggerIds);
     game.module.audio.awaitStart(audioTriggerIds);
+    if (options?.skipped) {
+      this.passAudio(ownAudio);
+    }
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -629,9 +693,7 @@ export class Coordinator<G extends Game> {
     let loadTriggerId: number | null = null;
     let pendingLoad =
       instructions.load && !simulating && !instant ? instructions.load : null;
-    if (instructions.load && !simulating && instant && previewing) {
-      assets.runLoad(instructions.load);
-    }
+    this.loadAtOnce(options);
     const movie = instructions.cutscene?.[0];
     const cutscene = movie && this._playId != null
       ? { ...movie, playId: this._playId }
@@ -649,7 +711,7 @@ export class Coordinator<G extends Game> {
       }
       presenter.present();
       handleFinished();
-      if ((previewing || options?.presented) && !simulating) {
+      if ((previewing || settles) && !simulating) {
         game.module.ui.afterCompose(() => assets.onBeatDisplayed());
       }
       return;

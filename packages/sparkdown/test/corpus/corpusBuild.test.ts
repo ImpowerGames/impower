@@ -182,15 +182,15 @@ describe("the packed-program command", () => {
   test("places an instruction of a file a run line loads at its line of that file", () => {
     const files: Files = new Map([
       [MAIN_FILE, 'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n'],
-      ["helper.luau", "count = 7\nif true then\n  count = count + 1\nend\n"],
+      ["helper.sdm", "count = 7\nif true then\n  count = count + 1\nend\n"],
     ]);
     const positions = Object.values(new CaseProgram(files).positions());
-    const helper = positions.filter((position) => position.startsWith("helper.luau:"));
+    const helper = positions.filter((position) => position.startsWith("helper.sdm:"));
     for (const position of positions) {
-      expect(position).toMatch(/^(start|(main\.sd|helper\.luau):[1-9][0-9]*:[1-9][0-9]*)$/);
+      expect(position).toMatch(/^(start|(main\.sd|helper\.sdm):[1-9][0-9]*:[1-9][0-9]*)$/);
     }
-    expect(helper).toContain("helper.luau:1:1");
-    expect(helper).toContain("helper.luau:3:3");
+    expect(helper).toContain("helper.sdm:1:1");
+    expect(helper).toContain("helper.sdm:3:3");
     expect(helper.every((position) => Number(position.split(":")[1]) <= 5)).toBe(true);
   });
 
