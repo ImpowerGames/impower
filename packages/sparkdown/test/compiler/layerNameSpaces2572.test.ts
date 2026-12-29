@@ -61,8 +61,8 @@ const parsed = (name: string) => {
 
 describe("a layer name is words separated by spaces (#2572)", () => {
   it("reads an SVG layer's name, conditions and default", () => {
-    expect(parsed("hair-top hat.off")).toEqual({
-      label: "hair-top", conditions: [{ group: "hat", options: ["off"] }], default: false, codes: [],
+    expect(parsed("hair_top hat.off")).toEqual({
+      label: "hair_top", conditions: [{ group: "hat", options: ["off"] }], default: false, codes: [],
     });
     expect(parsed("face.neutral default")).toEqual({
       label: "", conditions: [{ group: "face", options: ["neutral"] }], default: true, codes: [],
@@ -87,7 +87,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
 
   it("warns for a name holding a space character that is not an ordinary space", () => {
     for (const space of [" ", " ", "　", "​"]) {
-      const result = parseLayerName(`hair-top${space}hat.off`);
+      const result = parseLayerName(`hair_top${space}hat.off`);
       expect(result.conditions).toEqual([]);
       expect(result.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
       expect(result.diagnostics[0]!.message).toContain("a space character that is not an ordinary space");
@@ -95,7 +95,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
   });
 
   it("reads ':' and '~' as part of one word that is not a valid name, with no conditions", () => {
-    for (const name of ["hair-top:hat.off", "hair-top~hat.off", "face.happy:default", "a:b~c"]) {
+    for (const name of ["hair_top:hat.off", "hair_top~hat.off", "face.happy:default", "a:b~c"]) {
       const result = parseLayerName(name);
       expect(result.conditions).toEqual([]);
       expect(result.default).toBe(false);
@@ -110,7 +110,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
   <g id="happy" data-name="face.happy"/>
   <g id="pupils-camera" data-name="pupils eyes.open look.camera default"/>
   <g id="pupils-left" data-name="pupils eyes.open look.left"/>
-  <g id="hair-top" data-name="hair-top hat.off"/>
+  <g id="hair-top" data-name="hair_top hat.off"/>
   <g id="hat" data-name="hat.on"/>
 </svg>`;
     const ids = (attributes: string[]) => {
@@ -125,9 +125,9 @@ describe("a layer name is words separated by spaces (#2572)", () => {
 });
 
 describe("a layer file in a portrait folder starts with digits and a space (#2572)", () => {
-  it("reads 20 hair-top hat.off.png as layer 20 named hair-top hat.off", () => {
-    expect(rasterLayerOfPath("/proj/assets/Images/mia/20 hair-top hat.off.png")).toEqual({
-      folder: "mia", directory: "/proj/assets/Images/mia", order: 20, name: "hair-top hat.off", folders: [],
+  it("reads 20 hair_top hat.off.png as layer 20 named hair_top hat.off", () => {
+    expect(rasterLayerOfPath("/proj/assets/Images/mia/20 hair_top hat.off.png")).toEqual({
+      folder: "mia", directory: "/proj/assets/Images/mia", order: 20, name: "hair_top hat.off", folders: [],
     });
     expect(rasterLayerOfPath("/proj/assets/Images/mia/7 face.happy.png")?.order).toBe(7);
   });
@@ -157,13 +157,13 @@ describe("a layer file in a portrait folder starts with digits and a space (#257
       `${P}/mia/90 body.png`,
       `${P}/mia/60 face.neutral default.png`,
       `${P}/mia/60 face.happy.png`,
-      `${P}/mia/20 hair-top hat.off.png`,
+      `${P}/mia/20 hair_top hat.off.png`,
       `${P}/mia/10 hat.on.png`,
       `${P}/mia/7 face.happy.png`,
     ].map((uri) => uri.replaceAll(" ", "%20"));
     const program = compile(files, scene("[[mia]]", "[[mia:happy:hat]]"));
     expect(warnings(program)).toEqual([]);
-    expect(drawn(program, "mia")).toEqual(["90 body.png", "60 face.neutral default.png", "20 hair-top hat.off.png"]);
+    expect(drawn(program, "mia")).toEqual(["90 body.png", "60 face.neutral default.png", "20 hair_top hat.off.png"]);
     expect(drawn(program, "mia:happy:hat")).toEqual(["90 body.png", "60 face.happy.png", "10 hat.on.png", "7 face.happy.png"]);
   });
 });

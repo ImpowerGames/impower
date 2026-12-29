@@ -48,6 +48,7 @@ function mountsOf() {
 }
 
 const FOLLOW = { "data-follow": "end" };
+const STREAM = { ...FOLLOW, "data-stream": "" };
 
 describe("mounting a stream", () => {
   test("follows its end with the element around it, and is known by its layout and its place among the streams", () => {
@@ -58,7 +59,7 @@ describe("mounting a stream", () => {
     const at = { layout: "phone@2", index: 1 };
     const stream = { key: "phone@2/1", at, element: el, node: SECOND, scope, entries: [], rendered: [], bottom: false };
     expect(taken()).toEqual([
-      ["update", el.id, FOLLOW],
+      ["update", el.id, STREAM],
       ["update", thread.id, FOLLOW],
       ["stack", at, env],
       ["stream", stream],

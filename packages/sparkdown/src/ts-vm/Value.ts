@@ -464,6 +464,7 @@ export class ObjectValue extends Value<Map<string, AbstractValue>> {
     if (this.value === null) return "{}";
     const parts: string[] = [];
     for (const [k, v] of this.value) {
+      if (v instanceof NullValue) continue;
       parts.push(`${k} = ${v?.toString() ?? "null"}`);
     }
     return `{${parts.join(", ")}}`;
@@ -523,3 +524,5 @@ export function isLuauTruthy(obj: InkObject | null | undefined): boolean {
   }
   return true;
 }
+
+export const CLEARED = new ObjectValue();

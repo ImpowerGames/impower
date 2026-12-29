@@ -3,6 +3,7 @@ import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { isNil } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
 import { typeNameNode } from "../../lower/luau/fileDeclarations";
@@ -430,7 +431,9 @@ class DefinitionValues {
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
-    if (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time)) return;
+    if (this.showsInherited(expr, expected, path)) return;
+    const clears = this.clears(expr, expected, path);
+    if (!clears && (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time))) return;
     if (givesFunctionByLogic(expr) || this.readsLocals(expr)) return;
     const range = this.rangeOf(expr.location);
     if (this.document.errors.some((error) => rangesMeet(error, range))) return;
@@ -446,15 +449,29 @@ class DefinitionValues {
     const place = this.typeGiven(expr, expected, path);
     const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : literalType(expr) === undefined && (this.assigned(path, written)?.storyText ?? true);
-    const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
-    const mayBeNil = (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
+    const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
+    this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
+  }
+
+  private typeTaking(place: AstType, expected: ExpectedType, mayBeText: boolean, mayBeNil: boolean): AstType {
+    const isText = mayBeText && takesText(expected);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
-    const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
-    this.add(value, type);
+    return others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
+  }
+
+  private clears(expr: AstExpr, { written }: ExpectedType, path: readonly string[]): boolean {
+    const isOptional = writtenType(written) !== undefined || written.split(NEXT_TYPE).includes("?");
+    return !this.around.nilIsNoValue && !isOptional && this.reading.amends && !path.includes(ITEM) && literalType(expr) === "nil";
+  }
+
+  private showsInherited(expr: AstExpr, { namedIn, declaredIn }: ExpectedType, path: readonly string[]): boolean {
+    if (this.target.name === KIND_DEFAULTS || !isNil(expr) || path.includes(ITEM)) return false;
+    const removesOnlyValue = this.reading.amends && (namedIn?.name ?? declaredIn) === this.target.name;
+    return !removesOnlyValue;
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {

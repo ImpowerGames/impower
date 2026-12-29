@@ -20,13 +20,13 @@ const WHITE_SHORT = "M20,50 C40,15 95,0 120,45 C100,72 60,78 40,64 C28,66 18,60 
 const eye = (white: string, lower: string, upper = UPPER, closed = CLOSED) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#c96"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${white}" fill="#fff"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#234"/>
-<path data-name="eyelash-left" d="${upper}" fill="#111"/>
-<path data-name="eyelash-left" d="${lower}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${white}" fill="#fff"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#234"/>
+<path data-name="eyelash_left" d="${upper}" fill="#111"/>
+<path data-name="eyelash_left" d="${lower}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${closed}" fill="#111"/>
+<path data-name="eyelash_left" d="${closed}" fill="#111"/>
 </g>
 </svg>`;
 
@@ -239,8 +239,8 @@ describe("a live morph's aperture masks", () => {
 
   const underParent = (parent: string, undo: string) =>
     SVG.replace(
-      `<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>`,
-      `<g transform="${parent}"><path data-name="eyeball-white-left" transform="${undo}" d="${WHITE}" fill="#fff"/></g>`,
+      `<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>`,
+      `<g transform="${parent}"><path data-name="eyeball_white_left" transform="${undo}" d="${WHITE}" fill="#fff"/></g>`,
     );
   const FIXTURES: [string, string, number][] = [
     ["plain art", SVG, 1],
@@ -333,17 +333,17 @@ describe("a live morph's aperture masks", () => {
   const evenOdd = (svg: string) => svg.replace('height="100">', 'height="100" style="fill-rule:evenodd;clip-rule:evenodd">');
   const closedBeneath = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#c96"/>
-<g data-name="eyes.closed"><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/></g>
-<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#234"/>
+<g data-name="eyes.closed"><path data-name="eyelash_left" d="${CLOSED}" fill="#111"/></g>
+<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#234"/>
 <g data-name="eyes.open default">
-<path data-name="eyelash-left" d="${UPPER}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
 </g>
 </svg>`;
   const closedApart = closedBeneath.replace(
-    `<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>`,
-    `<path data-name="eyelash-left" d="M20,50 C50,38 90,34 120,45 C90,40 50,44 20,50Z" fill="#111"/><path data-name="eyelash-left" d="M20,50 C50,49 90,48 120,45 C90,52 50,56 20,50Z" fill="#111"/>`,
+    `<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>`,
+    `<path data-name="eyelash_left" d="M20,50 C50,38 90,34 120,45 C90,40 50,44 20,50Z" fill="#111"/><path data-name="eyelash_left" d="M20,50 C50,49 90,48 120,45 C90,52 50,56 20,50Z" fill="#111"/>`,
   );
   const MOVING: [string, string][] = [
     ["lashes that meet at both corners", SVG],
@@ -378,7 +378,7 @@ describe("a live morph's aperture masks", () => {
 
   const CLOSED_POSES = [...MOVING, ["two closed lashes apart, painted beneath the whites", closedApart] as const].map(([name, source]) => [`${name}, closed`, source, 0.333] as const);
 
-  const atClosedDepth = blink({ layers: { "eyelash-left": { depth: "eyes.closed" } } });
+  const atClosedDepth = blink({ layers: { "eyelash_left": { depth: "eyes.closed" } } });
   const restingClosed = blink({
     keyframes: [
       { offset: 0, eyes: { state: "closed" } },
@@ -413,14 +413,14 @@ describe("a live morph's aperture masks", () => {
     const authored = SVG.replace(
       '<path data-name="face"',
       '<defs><clipPath id="morph-clip-0-0-reach"><path d="M60,0H80V100H60Z"/></clipPath></defs><path data-name="face"',
-    ).replace(`<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>`, `<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff" clip-path="url(#morph-clip-0-0-reach)"/>`);
+    ).replace(`<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>`, `<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff" clip-path="url(#morph-clip-0-0-reach)"/>`);
     const baked = bakeMorphArtifact({ source: authored, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
     expect(baked.status).toBe("live");
     const svg = renderMorphAt(baked, 0.2);
     expect(svg).toContain("-reach");
     const ids = [...svg.matchAll(/\sid='([^']*)'/g)].map((m) => m[1]!);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
-    const ref = /data-name='eyeball-white-left'[^>]*clip-path='url\(#([^)]+)\)'|clip-path='url\(#([^)]+)\)'[^>]*data-name='eyeball-white-left'/.exec(svg);
+    const ref = /data-name='eyeball_white_left'[^>]*clip-path='url\(#([^)]+)\)'|clip-path='url\(#([^)]+)\)'[^>]*data-name='eyeball_white_left'/.exec(svg);
     const target = ref?.[1] ?? ref?.[2];
     expect(target).toBeDefined();
     expect(svg).toContain(`<clipPath id='${target}'><path d='M60,0H80V100H60Z'/></clipPath>`);
@@ -428,7 +428,7 @@ describe("a live morph's aperture masks", () => {
 
   test.each([0.1, 0.2, 0.28])("reach under each eye's own lashes when one clip entry holds both eyes, at %s", (offset) => {
     const recipe = blink({
-      clips: [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-white-left", "pupil-left", "eyeball-white-right", "pupil-right"] }],
+      clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "pupil_left", "eyeball_white_right", "pupil_right"] }],
     });
     const baked = bakeMorphArtifact({ source: portrait({ right: true }), selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
     expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -480,17 +480,17 @@ describe("a live morph's aperture masks", () => {
 
   test.each([["rest"], [0.1], [0.2]] as const)("clip each subpath of one compound target spanning both eyes by the aperture over it, at %s", (when) => {
     const both = portrait({ right: true });
-    const whites = [...both.matchAll(/<path data-name="eyeball-white-(left|right)" d="([^"]+)" fill="#fff"\/>/g)];
+    const whites = [...both.matchAll(/<path data-name="eyeball_white_(left|right)" d="([^"]+)" fill="#fff"\/>/g)];
     expect(whites).toHaveLength(2);
     const source = both
-      .replace(whites[0]![0], `<path data-name="eyeball-whites" d="${whites[0]![2]}${whites[1]![2]}" fill="#fff"/>`)
+      .replace(whites[0]![0], `<path data-name="eyeball_whites" d="${whites[0]![2]}${whites[1]![2]}" fill="#fff"/>`)
       .replace(whites[1]![0], "");
-    const recipe = blink({ clips: [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-whites", "pupil-left", "pupil-right"] }] });
+    const recipe = blink({ clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_whites", "pupil_left", "pupil_right"] }] });
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
     expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     const svg = when === "rest" ? baked.rest : renderMorphAt(baked, when);
-    expect(wrapperOf(svg, "eyeball-whites")).toBeDefined();
+    expect(wrapperOf(svg, "eyeball_whites")).toBeDefined();
     const outline = apertureOutline(svg);
     expect(outline).toHaveLength(2);
     const white = paintList(svg, 20).find((item) => item.fill === "#fff")!;
@@ -516,12 +516,12 @@ describe("a live morph's aperture masks", () => {
   ])("keep a target's own mask inside the aperture's wrapper, so the two intersect: %s", (_name, ownMask) => {
     const source = portrait()
       .replace("<defs>", '<defs><mask id="shade"><path d="M0,0H260V58H0Z" fill="#fff"/></mask>')
-      .replace(/(<path data-name="eyeball-white-left" d="[^"]+" fill="#fff")\/>/, `$1 ${ownMask}/>`);
+      .replace(/(<path data-name="eyeball_white_left" d="[^"]+" fill="#fff")\/>/, `$1 ${ownMask}/>`);
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
     expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0.1), renderMorphAt(baked, 0.2)]) {
-      expect(wrapperOf(svg, "eyeball-white-left")).toBeDefined();
+      expect(wrapperOf(svg, "eyeball_white_left")).toBeDefined();
       const outline = apertureOutline(svg);
       expect(outline.length).toBeGreaterThan(0);
       const white = paintList(svg, 20).find((item) => item.fill === "#fff")!;
@@ -593,7 +593,7 @@ describe("a live morph's aperture masks", () => {
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0)]) {
       const masks = masksOf(svg);
-      const white = masks.filter(({ wrapper }) => (wrapper?.children[0] as Element | undefined)?.attributes["data-name"] === "eyeball-white-left");
+      const white = masks.filter(({ wrapper }) => (wrapper?.children[0] as Element | undefined)?.attributes["data-name"] === "eyeball_white_left");
       expect(white).toHaveLength(1);
       expect(white[0]!.kind).toBe("clipPath");
       expect(white[0]!.wrapper!.attributes["transform"]).toBeUndefined();
@@ -607,7 +607,7 @@ describe("a live morph's aperture masks", () => {
     const source = underParent(`matrix(${parent.join(" ")})`, `matrix(${invert(parent)!.join(" ")})`);
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
     expect(baked.status).toBe("live");
-    const white = masksOf(baked.rest).find(({ wrapper }) => ((wrapper?.children[0] as Element)?.children[0] as Element | undefined)?.attributes["data-name"] === "eyeball-white-left")!;
+    const white = masksOf(baked.rest).find(({ wrapper }) => ((wrapper?.children[0] as Element)?.children[0] as Element | undefined)?.attributes["data-name"] === "eyeball_white_left")!;
     expect(white.kind).toBe("mask");
     expect(white.wrapper!.attributes["transform"]).toBeDefined();
     expect(white.path["style"]).toMatch(/stroke-width:2px/);
@@ -618,19 +618,19 @@ describe("a live morph's aperture masks", () => {
     const wink = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 100" width="280" height="100">
 <path data-name="face" d="M0,0H280V100H0Z" fill="#c96"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>
-<path data-name="eyelash-left" d="${UPPER}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(CLOSED)}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(CLOSED)}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(UPPER)}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(LOWER)}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(UPPER)}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(LOWER)}" fill="#111"/>
 </g>
-<path data-name="eyeball-white-right" d="${right(WHITE)}" fill="#fff"/>
+<path data-name="eyeball_white_right" d="${right(WHITE)}" fill="#fff"/>
 </svg>`;
-    const recipe = blink({ clips: [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-white-left", "eyeball-white-right"] }] });
+    const recipe = blink({ clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "eyeball_white_right"] }] });
     const baked = bakeMorphArtifact({ source: wink, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
     expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
@@ -664,13 +664,13 @@ describe("a live morph's aperture masks", () => {
     const closedFirst = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#c96"/>
 <g data-name="eyes.open">
-<path data-name="eyelash-left" d="${UPPER}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
 </g>
 <g data-name="eyes.closed default">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
 </g>
-<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>
+<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>
 </svg>`;
     const recipe = blink({
       keyframes: [
@@ -710,7 +710,7 @@ describe("a live morph's aperture masks", () => {
     expect(differing.slice(0, 5), `${differing.length} points differ`).toEqual([]);
   });
 
-  const spreadClip = (spread?: number) => blink({ clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"], ...(spread === undefined ? {} : { spread: `${spread}px` }) }] });
+  const spreadClip = (spread?: number) => blink({ clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"], ...(spread === undefined ? {} : { spread: `${spread}px` }) }] });
   const restStyles = (spread?: number) => {
     const baked = bakeMorphArtifact({ source: SVG, selection: {}, recipes: [spreadClip(spread)], key: "k", variant: "bunny" });
     expect(baked.status).toBe("live");
@@ -749,19 +749,19 @@ describe("a live morph's aperture masks", () => {
     const wink = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 100" width="280" height="100">
 <path data-name="face" d="M0,0H280V100H0Z" fill="#c96"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${WHITE}" fill="#fff"/>
-<path data-name="eyelash-left" d="${UPPER}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(CLOSED)}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${WHITE}" fill="#fff"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(CLOSED)}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(UPPER)}" fill="#111"/>
-<path data-name="eyelash-right" d="${right(LOWER)}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(UPPER)}" fill="#111"/>
+<path data-name="eyelash_right" d="${right(LOWER)}" fill="#111"/>
 </g>
-<path data-name="eyeball-white-right" d="${right(WHITE)}" fill="#fff"/>
+<path data-name="eyeball_white_right" d="${right(WHITE)}" fill="#fff"/>
 </svg>`;
-    const recipe = blink({ clips: [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-white-left", "eyeball-white-right"], spread: `${spread}px` }] });
+    const recipe = blink({ clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "eyeball_white_right"], spread: `${spread}px` }] });
     const baked = bakeMorphArtifact({ source: wink, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
     expect(baked.status).toBe("live");
     const doc = parse(baked.rest);

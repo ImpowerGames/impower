@@ -144,8 +144,8 @@ end
   test.each([
     ["it has stopped sliding", 'start_after = "motion"', 'translate = "-40px 0"', "left"],
     ["it has its size", "", 'width = "60px"', "width"],
-    ["it starts to slide", "", 'translate = "-40px 0"', undefined],
-  ] as const)("an entry that joins a stream after the others have moved types once %s", async (_, typewriter, initial, changes) => {
+    ["the stream has its size, while it still slides", "", 'translate = "-40px 0"', undefined],
+  ] as const)("an entry that joins a stream types once %s", async (_, typewriter, initial, changes) => {
     const thread = `define config.ui {
   layouts_initial = { "phone" }
 }
@@ -197,13 +197,14 @@ end
       expect(typed - settled, told).toBeGreaterThanOrEqual(0);
       expect(typed - settled, told).toBeLessThanOrEqual(2);
     } else {
-      expect(settled - typed, told).toBeGreaterThan(20);
+      expect(typed - came, told).toBeLessThan(17);
+      expect(settled - typed, told).toBeGreaterThan(14);
     }
   }, 120_000);
 
   const TOGETHER_MS = 28;
 
-  const PHONE = ({ thread = "", bubble = "", line = `SAM: ${SHORT}` }) => `define config.ui {
+  const PHONE = ({ stream = "", thread = "", bubble = "", line = `SAM: ${SHORT}` }) => `define config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -213,7 +214,7 @@ define image.mia {
 
 layout phone {
   backdrop { image }
-  stream.thread {
+  stream.thread${stream} {
     template.dialogue.bubble { text }
   }
 }
@@ -277,7 +278,7 @@ end
   test.each([
     ["slides in", 'transition = "translate 0.5s linear"\n  (@initial) { translate = "-40px 0" }'],
     ["grows for less than the sound takes to come out", 'transition = "width 0.15s linear"\n  (@initial) { width = "60px" }'],
-  ])("an entry that comes in turn and %s waits for the sound's delay once", async (_, bubble) => {
+  ])("a new entry that %s waits for the sound's delay once", async (_, bubble) => {
     const { told, typed, moves, heard, at } = read(await follow(PHONE({ thread: 'transition = "layout 0.2s linear"', bubble }), 250), 250);
     expect(moves.length, told).toBeGreaterThan(5);
     expect(typed, told).toBeGreaterThan(moves[0]!);
@@ -289,8 +290,8 @@ end
   test.each([
     ["fades in", 'transition = "opacity 0.3s linear"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }'],
     ["grows for less than the sound takes to come out", 'transition = "opacity 0.3s linear, width 0.15s linear"\n  (@initial) { width = "60px" }\n  (@hide) { opacity = 0 }'],
-  ])("an entry that %s once the line has cleared the last ones waits for the sound's delay once", async (_, bubble) => {
-    const source = PHONE({ thread: 'transition = "layout 0.2s linear"', bubble, line: `[[clear phone]] SAM: ${SHORT}` });
+  ])("an entry that %s once the last ones of a `#swap=wait` stream are gone waits for the sound's delay once", async (_, bubble) => {
+    const source = PHONE({ stream: " #swap=wait", thread: 'transition = "layout 0.2s linear"', bubble, line: `[[clear phone]] SAM: ${SHORT}` });
     const { told, typed, moves, appears, heard, at } = read(await follow(source, 250), 250);
     expect(appears, told).toBeGreaterThan(0);
     expect(typed, told).toBeGreaterThan(Math.max(appears, ...moves));
@@ -311,10 +312,10 @@ end
   }, 120_000);
 
   test.each([
-    ["the others move", 400],
+    ["the others move beside it", 400],
     ["the entry grows", 650],
-  ])("a pause while %s keeps the letters of an entry that comes in turn with their sounds", async (_, from) => {
-    const bubble = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
+  ])("a pause while %s keeps the letters of a new entry with their sounds", async (_, from) => {
+    const bubble = 'transition = "width 0.8s linear"\n  (@initial) { width = "60px" }';
     const pause = { at: from, ms: 500 };
     const source = PHONE({ thread: 'transition = "layout 0.2s linear"', bubble });
     const { told, typed, moves, heard, at } = read(await follow(source, 250, pause), 250);
@@ -325,7 +326,7 @@ end
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
-  test("an entry that comes in turn keeps its letters while the game is paused, and types once it has its size", async () => {
+  test("a new entry keeps its letters while the game is paused, and types once it has its size", async () => {
     const bubble = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
     const source = PHONE({ thread: 'transition = "layout 0.2s linear"', bubble });
     const { told, typed, moves, heard, at } = read(await follow(source, 0, undefined, { pause: 500 }), 0);

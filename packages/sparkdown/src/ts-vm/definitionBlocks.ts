@@ -1,5 +1,6 @@
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { stdLibMarkerMapName } from "./StdLibMarker";
+import { isList } from "./tableEntries";
 import {
   changedDefinitionOf,
   changesWithin,
@@ -34,14 +35,6 @@ export const isPlainTable = (value: unknown): value is ObjectValue =>
 
 export const isDefineTable = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
-
-const isList = (fields: Fields): boolean => {
-  for (const key of fields.keys()) {
-    const position = Number(key);
-    if (!Number.isInteger(position) || position < 1 || position > fields.size || String(position) !== key) return false;
-  }
-  return fields.size > 0;
-};
 
 export const isRecordTable = (value: unknown): value is ObjectValue =>
   isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);

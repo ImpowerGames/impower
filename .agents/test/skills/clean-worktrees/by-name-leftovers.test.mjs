@@ -9,6 +9,8 @@ import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, checkoutDir, recordCheckoutOwn
 
 const SESSION_PID = 4242;
 const GITHUB = "https://github.com/acme/widget.git";
+const CLOSED_PULLS = '.[] | [.number, .head.sha, .merged_at // "-", .closed_at] | @tsv';
+const CLOSED_AT = "2026-01-02T03:04:05Z";
 const failures = [];
 const wanted = process.argv[2] ?? "";
 
@@ -67,7 +69,7 @@ function fixture(base) {
     if (issue) return { status: 0, out: `${f.pulls.find((p) => p.number === Number(issue[1])).state} PR`, err: "" };
     const query = new URLSearchParams(args[1].split("?")[1]);
     const found = f.pulls.filter((p) => query.get("head") === `acme:${p.ref}` && (query.get("state") === "all" || p.state === query.get("state")));
-    const lines = args[3].includes(".head.sha") ? found.filter((p) => p.merged).map((p) => `${p.number} ${p.sha}`) : found.map((p) => `${p.number} ${p.ref}`);
+    const lines = args[3] === CLOSED_PULLS ? found.map((p) => [p.number, p.sha, p.merged ? CLOSED_AT : "-", CLOSED_AT].join("\t")) : found.map((p) => `${p.number} ${p.ref}`);
     return { status: 0, out: lines.join("\n"), err: "" };
   };
   f.gh = gh;
@@ -150,6 +152,18 @@ await check("a branch squashed into main goes by its merged pull request, though
   assert.match(r.out, /^origin\/main could not be fetched \(/m);
   rowOf(r.out, "removed", "merged by pull request #13");
   assert.deepEqual(standing(f, "fix/3-squashed", 13), none, r.out);
+});
+
+await check("a branch merged since the last fetch stays when origin cannot be fetched, and the tree goes", async (f) => {
+  const tree = f.ticket("fix/47-unfetched", 47);
+  pullOf(f, 47).merged = false;
+  fs.renameSync(f.origin, `${f.origin}.away`);
+  const r = await f.remove(tree);
+  fs.renameSync(`${f.origin}.away`, f.origin);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /^origin\/main could not be fetched \(.*the branch is judged by what the last fetch left$/ms);
+  rowOf(r.out, "kept", "fix/47-unfetched  1 commit not on origin/main");
+  assert.deepEqual(standing(f, "fix/47-unfetched", 47), { ...none, branch: true }, r.out);
 });
 
 await check("the branch and review job of an open pull request stay with their reasons, and the tree and driver directory go", async (f) => {
