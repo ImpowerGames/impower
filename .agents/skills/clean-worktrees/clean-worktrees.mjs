@@ -10,6 +10,7 @@ import { ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
+import { lockApply, runningApply } from "./apply-lock.mjs";
 
 const norm = (p) => {
   const r = path.resolve(p);
@@ -61,9 +62,13 @@ export async function scanTree(dir) {
     });
   }
   let bytes = 0;
+  let newestMs = null;
   for (let i = 0; i < files.length; i += BATCH) {
     const stats = await Promise.all(files.slice(i, i + BATCH).map((f) => fs.promises.lstat(f).catch(() => null)));
-    for (const s of stats) if (s) bytes += s.size;
+    for (const s of stats) if (s) {
+      bytes += s.size;
+      newestMs = Math.max(newestMs ?? s.mtimeMs, s.mtimeMs);
+    }
   }
   const links = [];
   for (let i = 0; i < linkPaths.length; i += BATCH) {
@@ -74,7 +79,7 @@ export async function scanTree(dir) {
       else links.push({ link, target: path.resolve(path.dirname(link), t.replace(/^\\\\\?\\UNC\\/, "\\\\").replace(/^\\\\\?\\/, "")) });
     });
   }
-  return { bytes, links, unreadable, repos, stores };
+  return { bytes, newestMs, links, unreadable, repos, stores };
 }
 
 export function linkReason(scan, dir) {
@@ -281,6 +286,8 @@ export const liveDeps = {
       return seen.get(pid);
     };
   })(),
+  lockApply,
+  runningApply,
   driverHome: () => driverHome(),
   tmpdir: () => systemTemp(),
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
@@ -1184,11 +1191,12 @@ function ownWorktreesOf(entries, log) {
   return [...paths.values()];
 }
 
-const unfinishedWhat = (r, object = " it") => `the --apply run at ${r.at} ${r.decision === "removing" ? `was removing${object} when that run stopped (${r.why})` : `failed to remove${object} (${r.why})`}`;
+const goingOn = (r, ctx) => Boolean(r.decision === "removing" && ctx?.running && r.at >= ctx.running.at);
+const unfinishedWhat = (r, ctx, object = " it") => goingOn(r, ctx) ? `the --apply run of pid ${ctx.running.pid} is removing${object} now (${r.why}); leave it to that run` : `the --apply run at ${r.at} ${r.decision === "removing" ? `was removing${object} when that run stopped (${r.why})` : `failed to remove${object} (${r.why})`}`;
 const unfinishedNote = (r, log, deps, ctx, object) => {
   const branch = r.branch ?? strandedBranches(log).find((s) => samePath(s.path, r.path))?.branch;
   const branchStays = branch && deps.exec("git", ["rev-parse", "--verify", "-q", `refs/heads/${branch}`], ctx.mainRoot).status === 0;
-  return `${unfinishedWhat(r, object)}${branchStays ? `; its branch ${branch} is still local` : ""}`;
+  return `${unfinishedWhat(r, ctx, object)}${branchStays && !goingOn(r, ctx) ? `; its branch ${branch} is still local` : ""}`;
 };
 
 export function strayReason(p, entries, log, deps, ctx) {
@@ -1269,11 +1277,31 @@ async function removeDirect(abs, deps) {
   return deps.exists(abs) ? bytesUnder(abs, deps) : null;
 }
 
+async function clearLeft(abs, deps, notes, afterHand) {
+  if (!deps.exists(abs)) return null;
+  let unlinked = 0;
+  let stopped = "";
+  try {
+    unlinked = deps.unlinkLinks(abs);
+    deps.removeDir(abs);
+  } catch (err) {
+    stopped = ` (${err.code ?? err.message})`;
+  }
+  if (!deps.exists(abs)) {
+    notes.push(`git worktree remove reported success but left the directory${unlinked ? ` with ${n(unlinked, "link")} in it; ${unlinked === 1 ? "it was" : "they were"} unlinked, targets untouched, and the directory` : ", which"} was removed directly`);
+    return null;
+  }
+  const scan = await deps.scan(abs);
+  const { bytes, links } = scan;
+  const linksLeft = links.length ? ` and ${n(links.length, "link")} (${listSome(links.map((l) => path.relative(abs, l.link)), 3)})` : "";
+  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; once nothing holds it, \`--apply --root <main> --remove <path>\` deletes it${afterHand}`, remaining: scan.unreadable.length ? null : bytes };
+}
+
 async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
   const rm = deps.exec("git", ["worktree", "remove", abs], ctx.mainRoot);
-  if (rm.status === 0) return null;
+  if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);
   const gitErr = rm.err || rm.out;
   if (!deps.exists(abs)) notes.push(`git worktree remove reported an error but the directory is gone (${gitErr})`);
   else {
@@ -1999,6 +2027,7 @@ function unlinkLinksIn(dir, guard = () => {}, removedLink = () => {}) {
   removeTreeEntries(dir, {
     ...jobRemovalRetry,
     linksOnly: true,
+    force: true,
     beforeUnlink: guard,
     onRemoved: () => {
       found++;
@@ -2224,12 +2253,59 @@ export function classifyTestRun(dir, deps, ctx) {
   return { remove: true, reason: run.active === false ? "a finished test-suite run" : `a test-suite run whose coordinator pid ${ownerPid} is dead` };
 }
 
+const DIRECT_RUN_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function classifyDirectRun(dir, deps, ctx) {
+  const verdict = classifyTestRun(dir, deps, ctx);
+  const mtime = deps.mtimeMs(path.join(dir, "run.json"));
+  if (mtime == null) return verdict.remove ? { remove: false, reason: "the age of its run.json could not be read" } : verdict;
+  const age = Date.parse(deps.now()) - mtime;
+  if (age >= DIRECT_RUN_AGE_MS) return { ...verdict, reason: `${verdict.reason}, last written ${hours(age)} ago` };
+  const young = `its run.json was written ${hours(age)} ago, under the ${hours(DIRECT_RUN_AGE_MS)} threshold; a session may still be reading the run's logs`;
+  return { remove: false, reason: verdict.remove ? young : `${verdict.reason}; ${young}` };
+}
+
+async function listOtherScratch(tmp, covered, deps, apply, record) {
+  let entries;
+  try {
+    entries = deps.readEntries(tmp);
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    deps.log("");
+    deps.log(`other entries under ${tmp} could not be listed (${err.code ?? err.message}).`);
+    return [];
+  }
+  const others = entries.filter((e) => !covered.has(e.name) && e.name !== ".gitignore");
+  if (!others.length) return [];
+  deps.log("");
+  deps.log(`other entries under ${tmp}, which no rule covers:`);
+  const rows = [];
+  for (const entry of others) {
+    const file = path.join(tmp, entry.name);
+    let stat = null;
+    try { stat = deps.lstat(file); } catch { stat = null; }
+    const scan = entry.isDirectory() ? await deps.scan(file).catch(() => null) : null;
+    const size = entry.isDirectory() ? scan?.bytes ?? null : stat?.size ?? null;
+    const times = [stat?.mtimeMs, scan?.newestMs].filter((t) => t != null);
+    const written = times.length ? `last written ${hours(Date.parse(deps.now()) - Math.max(...times))} ago` : "when it was last written could not be read";
+    const partial = scan?.unreadable.length ? `; ${unreadIn(scan, file)}, so its size is partial` : "";
+    const why = `${written}${partial}; no rule covers it; left for a person`;
+    const decision = apply ? "kept" : "keep";
+    if (apply) record({ decision, path: file, why });
+    rows.push({ path: file, decision, why, size });
+    deps.log(`${decision.padEnd(DECISION_WIDTH)}  ${entry.name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+  }
+  deps.log(`${n(others.length, "other entry", "other entries")} (${formatBytes(rows.reduce((sum, r) => sum + (r.size ?? 0), 0))}), all kept.`);
+  return rows;
+}
+
 export async function cleanScratch(ctx, deps, apply, record) {
   const log = deps.log;
   const tmp = path.join(ctx.mainRoot, ".tmp");
   const suites = path.join(ctx.mainRoot, ".git", "test-suites");
   const groups = [
     { label: `redgreen snapshots under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^redgreen-/.test(d)), classify: classifyRedgreen },
+    { label: `test-suite runs under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^impower-suite-direct-/.test(d)), classify: classifyDirectRun },
     { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: classifyTestRun },
   ];
   let failed = 0;
@@ -2271,6 +2347,8 @@ export async function cleanScratch(ctx, deps, apply, record) {
     }
     log(`${n(g.names.length, "directory", "directories")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${g.names.length - removable} kept.`);
   }
+  const covered = new Set(groups.filter((g) => g.root === tmp).flatMap((g) => g.names));
+  rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
   return { failed, rows };
 }
 
@@ -2494,7 +2572,10 @@ async function prefetchTicketStates(items, ctx, deps) {
   });
 }
 
-const DESKTOP_PROJECT = /^[0-9a-f]{16}$/;
+const DESKTOP_FOLDERS = [
+  { folder: /^[0-9a-f]{16}$/, session: /./, label: "a desktop app project folder" },
+  { folder: /^s$/, session: /^[0-9]{12}$/, label: "the desktop app's folder for the sessions of every project" },
+];
 const SESSION_ARTIFACT = /^(writer|launch|resume)-(\d+)-/;
 const worktreesRootOf = (ctx) => ctx.root ?? path.join(path.dirname(ctx.mainRoot), `${path.basename(ctx.mainRoot)}.worktrees`);
 const isGone = (p, deps) => {
@@ -2531,14 +2612,16 @@ export function sessionScratches(ctx, deps) {
   if (!tmpdir) return [];
   const sessions = [];
   const cli = sessionScratchRoot(ctx.mainRoot, tmpdir);
-  for (const session of deps.listDirs(cli)) sessions.push({ layout: "cli", root: cli, scratch: path.join(cli, session, "scratchpad") });
+  for (const session of deps.listDirs(cli)) sessions.push({ layout: "cli", label: "the CLI's checkout folder", root: cli, scratch: path.join(cli, session, "scratchpad") });
   const claude = path.join(tmpdir, "claude");
-  for (const project of deps.listDirs(claude).filter((name) => DESKTOP_PROJECT.test(name))) {
-    const root = path.join(claude, project);
-    for (const session of deps.listDirs(root)) {
+  for (const name of deps.listDirs(claude)) {
+    const kind = DESKTOP_FOLDERS.find(({ folder }) => folder.test(name));
+    if (!kind) continue;
+    const root = path.join(claude, name);
+    for (const session of deps.listDirs(root).filter((entry) => kind.session.test(entry))) {
       const scratch = path.join(root, session, "scratchpad");
       const worktrees = sessionArtifactDirs(scratch, deps).map((dir) => readOwner(dir, deps)?.worktree).filter((w) => typeof w === "string");
-      if (worktrees.some((w) => namesCheckout(w, ctx, deps))) sessions.push({ layout: "desktop", root, scratch });
+      if (worktrees.some((w) => namesCheckout(w, ctx, deps))) sessions.push({ layout: "desktop", label: kind.label, root, scratch });
     }
   }
   return sessions;
@@ -2694,7 +2777,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     if (item.root !== shownRoot) {
       shownRoot = item.root;
       log("");
-      log(`session scratch under ${item.root} (${item.layout === "cli" ? "the CLI's checkout folder" : "a desktop app project folder"}):`);
+      log(`session scratch under ${item.root} (${item.label}):`);
     }
     const verdicts = [];
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
@@ -2766,8 +2849,8 @@ export async function main(argv, deps = liveDeps) {
   const cwd = deps.cwd();
   const top = deps.exec("git", ["rev-parse", "--show-toplevel"], cwd);
   if (top.status !== 0) die("not inside a git repository; run from the main checkout");
-  let entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
-  let mainEntry = entries[0];
+  const entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
+  const mainEntry = entries[0];
   if (!mainEntry) die("git worktree list printed nothing; run from the main checkout");
   if (mainEntry.bare) die("the first worktree is bare; run from the main checkout");
   if (!samePath(top.out, mainEntry.path)) die(`run from the main checkout, ${mainEntry.path}; this is the worktree ${top.out}`);
@@ -2784,6 +2867,24 @@ export async function main(argv, deps = liveDeps) {
   if (originHead.status === 0 && originHead.out.startsWith("refs/remotes/origin/")) ctx.defaultBranches.add(originHead.out.slice("refs/remotes/origin/".length));
   else if (apply) die(`origin/HEAD is not recorded in ${mainRoot}, so which branch is the default cannot be told beyond main; \`git remote set-head origin --auto\` records it; nothing was touched`);
   else log(`origin/HEAD is not recorded in ${mainRoot}, so main alone counts as the default branch; \`git remote set-head origin --auto\` records it`);
+  if (!apply) {
+    ctx.running = deps.runningApply(mainRoot);
+    if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
+    return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
+  }
+  const lock = await deps.lockApply(mainRoot, argv.join(" "), log);
+  if (lock.refused) die(lock.refused);
+  try {
+    return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+  } finally {
+    lock.release();
+  }
+}
+
+async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
+  const log = deps.log;
+  const { mainRoot } = ctx;
+  let mainEntry = entries[0];
   const logPath = path.join(mainRoot, ".git", LOG_NAME);
   const record = (obj) => {
     if (!apply) return;
@@ -2846,7 +2947,7 @@ export async function main(argv, deps = liveDeps) {
     if (deps.exec("git", ["rev-parse", "--verify", "-q", `refs/heads/${r.branch}`], mainRoot).status !== 0) continue;
     const own = deps.exec("git", ["rev-list", "--count", `refs/heads/${r.branch}`, "^refs/remotes/origin/main"], mainRoot);
     const finish = own.status !== 0 ? `whether its commits are on origin/main could not be read (${own.err || own.out}); left for a person` : Number(own.out) > 0 ? `it holds ${n(Number(own.out), "commit")} not on origin/main; left for a person` : `every commit on it is on origin/main, so \`git branch -D ${r.branch}\` finishes that removal`;
-    rows.push({ entry: { path: r.path, branch: r.branch, detached: false }, verdict: { remove: false }, stray: true, stranded: true, sized: false, size: null, decision: "keep", why: `its branch ${r.branch} is still local and no worktree holds it: ${unfinishedWhat(r)}; ${finish}` });
+    rows.push({ entry: { path: r.path, branch: r.branch, detached: false }, verdict: { remove: false }, stray: true, stranded: true, sized: false, size: null, decision: "keep", why: `its branch ${r.branch} is still local and no worktree holds it: ${unfinishedWhat(r, ctx)}${goingOn(r, ctx) ? "" : `; ${finish}`}` });
   }
 
   const print = rowPrinter(rows, ctx, log);

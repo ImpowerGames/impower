@@ -1,6 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { isStartAfterValue } from "@impower/sparkdown/src/compiler/syntax";
-import { openedName } from "../../ui/utils/openPath";
 import type {
   AudioInstruction,
   CutsceneInstruction,
@@ -464,10 +463,8 @@ export class BeatTimelineCompiler {
       if (chunk.clauses.ease != null) event.ease = chunk.clauses.ease;
       if (chunk.clauses.wait) event.wait = true;
     }
-    const key = openedName(event);
-    state.result.layout ??= {};
-    ownList(state.result.layout, key);
-    state.result.layout[key]!.push(event);
+    state.result.layout ??= [];
+    state.result.layout.push(event);
   }
 
   protected emitAudioInstruction(state: TimelineState, target: string, chunk: Chunk): void {

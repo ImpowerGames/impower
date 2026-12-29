@@ -294,13 +294,14 @@ ${PAUSE}${scene("One.", "[[open shell to pause]] Two.", "Three.", "[[close shell
     expect(pins()).toEqual(expect.arrayContaining(["shell", "shell/pause"]));
   });
 
-  test("a reset while a line's first layout waits", async () => {
+  test("a reset while a line's layouts wait", async () => {
     const h = await connected(MENU + scene("Hi."), PLAYING);
-    const { ready, pins } = pinned(h, "settings");
+    const { ready, pins } = pinned(h, "settings", "pause");
     const opening = ui(h).applyLayoutInstructions([open("menu", "settings"), open("menu", "pause")], true);
     await flushMicrotasks(5);
     h.game.reset();
     await ready("settings");
+    await ready("pause");
     await opening;
     expect([keys(h), pins()]).toEqual([[], []]);
   });
@@ -380,14 +381,14 @@ describe("a layout opens where the script has it when its fonts are ready", () =
 
   test("an edit moves a layout that the line opens after another", async () => {
     const h = await connected(MENU + scene("Hi."), PLAYING);
-    const { ready, pins } = pinned(h, "settings");
+    const { ready, pins } = pinned(h, "settings", "pause");
     const opening = ui(h).applyLayoutInstructions([open("menu", "settings"), open("menu", "pause")], true);
     await flushMicrotasks(5);
     edited(h, FEED + SETTINGS + PAUSE + scene("Hi."));
     await ready("settings");
+    await ready("pause");
     await opening;
-    expect(keys(h)).toContain("pause");
-    expect(keys(h)).not.toContain("menu/pause");
+    expect(keys(h)).toEqual(["pause"]);
     expect(pins()).not.toContain("menu/pause");
   });
 });

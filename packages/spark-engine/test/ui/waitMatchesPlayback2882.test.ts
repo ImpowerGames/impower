@@ -72,7 +72,7 @@ async function layoutLine(line: Line, effect: string, styled = false) {
     {} as any,
   );
   h.reset();
-  await ui.applyLayoutInstructions(beat.layout![line.split(" ").at(-1)!]!, false);
+  await ui.applyLayoutInstructions(beat.layout!, false);
   await flushMicrotasks(50);
   const played = wire(h.messages)
     .filter((m) => m.method === "ui/animate")
