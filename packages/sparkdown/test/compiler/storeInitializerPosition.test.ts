@@ -100,6 +100,8 @@ describe("store initialized from another variable", () => {
     ["a value past its last name, in place of the error it raises", { main: "store b = 1, a + 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
     ["a value past its last name, in an `or`", { main: "store b = 1, a or 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
     ["a value past the last of several names", { main: "store b, d = 1, 2, 3, a or 0\nstore a = 10\n" }, `main.sd 0:22-0:23 ${early("a", "d")}`],
+    ["a field of a kind that an override's nil shows again", { main: "define tool { power = c }\ndefine tool.axe { power = 2 }\noverride tool.axe { power = nil }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 0:22-0:23 ${early("c", "tool")}`],
+    ["a field beside one that an override's nil removes", { main: "define note { page = { x = 1, y = c } }\noverride note { page = { x = nil } }\nstore b = note.page.y\nstore c = 1\n" }, `main.sd 0:34-0:35 ${early("c", "note")}`],
   ])("reports on a later store that a starting value reads in %s", (_, files, error) => {
     expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
   });
@@ -128,6 +130,10 @@ describe("store initialized from another variable", () => {
     ["a definition that a call changes above an override, by its field alone", `${CUT}define note { page = 1 }\nstore a = cut(note, 2)\nstore b = note.page\nstore d = cut(note, 3)\noverride note { page = 5 }\n`],
     ["a definition that a call changes above an override, in a sum", `${CUT}define note { page = 1 }\nstore a = cut(note, 2)\nstore b = note.page + 0\nstore d = cut(note, 3)\noverride note { page = 5 }\n`],
     ["a define below, built from a store between", `store b = note.page\nstore c = 1\n${IN_NOTE}`],
+    ["a definition's field that an override's nil removes", "define tool { power = 1 }\ndefine tool.axe { power = c }\noverride tool.axe { power = nil }\nstore b = tool.axe.power\nstore c = 1\n"],
+    ["a kind's field that an override's nil removes", `${IN_NOTE}override note { page = nil }\nstore b = note.page\nstore c = 1\n`],
+    ["a definition of a kind whose field an override's nil removes", "define tool { power = c }\noverride tool { power = nil }\ndefine tool.axe { size = 1 }\nstore b = tool.axe\nstore c = 1\n"],
+    ["a nested field that an override's nil removes", "define note { page = { x = c, y = 3 } }\noverride note { page = { x = nil } }\nstore b = note.page\nstore c = 1\n"],
   ])("does not report on a store that starts with %s", (_, source) => {
     expect(errorsOf({ main: `${source}\nscene start\n  Hi.\nend\n` })).toEqual([]);
   });

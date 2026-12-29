@@ -73,18 +73,28 @@ export function startingReadsOf(object: ParsedObject): readonly StartingRead[] {
   return reads;
 }
 
+interface FieldsAbove {
+  readonly written: readonly FieldPath[];
+  readonly cleared: readonly FieldPath[];
+}
+
 export class FieldReads {
   readonly reads: StartingRead[] = [];
   private readonly _written: FieldPath[] = [];
+  private _cleared: FieldPath[] = [];
 
   constructor(private readonly _field: FieldPath) {}
 
-  addLevel(body: ObjectExpression): void {
-    const above = [...this._written];
-    if (!above.some((path) => startsWith(this._field, path))) this.addEntries(body, [], above);
+  startDefinition(): void {
+    this._cleared = [];
   }
 
-  private addEntries(table: ObjectExpression, within: FieldPath, above: readonly FieldPath[]): void {
+  addLevel(body: ObjectExpression): void {
+    const above = { written: [...this._written], cleared: [...this._cleared] };
+    if (!above.written.some((path) => startsWith(this._field, path))) this.addEntries(body, [], above);
+  }
+
+  private addEntries(table: ObjectExpression, within: FieldPath, above: FieldsAbove): void {
     for (const { key, value } of table.entries) {
       const field = writtenKey(key);
       if (field !== null) {
@@ -95,15 +105,20 @@ export class FieldReads {
     }
   }
 
-  private addField(path: FieldPath, value: Expression, above: readonly FieldPath[]): void {
+  private addField(path: FieldPath, value: Expression, above: FieldsAbove): void {
     const isRead = startsWith(path, this._field) || startsWith(this._field, path);
-    if (!isRead || above.some((written) => startsWith(path, written))) return;
+    if (!isRead || [...above.written, ...above.cleared].some((hidden) => startsWith(path, hidden))) return;
+    if (value instanceof NullExpression) {
+      this._cleared.push(path);
+      return;
+    }
     if (value instanceof ObjectExpression) {
       if (value.writtenFields?.isList) this._written.push(path);
       this.addEntries(value, path, above);
       return;
     }
-    if (!(value instanceof NullExpression)) this._written.push(path);
+    this._written.push(path);
+    if (above.cleared.some((cleared) => startsWith(this._field, cleared))) return;
     const alone = pathReadBy(value);
     this.reads.push(
       ...(alone ? [{ ...alone, path: [...alone.path, ...this._field.slice(path.length)] }] : startingReadsOf(value)),

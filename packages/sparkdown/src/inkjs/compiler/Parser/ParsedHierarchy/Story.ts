@@ -903,6 +903,7 @@ export class Story extends FlowBase {
       const amendments = this.amendments.filter(({ amends }) => amends?.type === kind && amends.name === level);
       const replacement = isRoot ? -1 : amendments.findLastIndex(({ amends }) => amends!.mode === "replace");
       const holders = replacement < 0 ? [definition, ...amendments] : amendments.slice(replacement);
+      fields.startDefinition();
       for (const holder of holders.reverse()) {
         const body = holder?.isDefineDeclaration ? writtenBodyOf(holder) : null;
         if (!holder || !body) continue;
