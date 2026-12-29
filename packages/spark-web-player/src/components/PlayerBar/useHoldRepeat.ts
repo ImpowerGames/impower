@@ -49,7 +49,7 @@ export const useHoldRepeat = (action: () => void, refused = false) => {
     onPointerCancel: release,
     onPointerLeave: release,
     onClick: (e: MouseEvent) => {
-      if (e.detail > 0) {
+      if (e.detail > 0 || refused) {
         e.preventDefault();
         return;
       }

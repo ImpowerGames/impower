@@ -100,6 +100,20 @@ describe("useHoldRepeat", () => {
     expect(onSkip).toHaveBeenCalledTimes(3);
   });
 
+  it("does nothing on a click while refused, or on the release of a short press that became refused", async () => {
+    const { button, onSkip, refuse } = await mount();
+    await pointer(button, "pointerdown");
+    await advance(100);
+    await refuse(true);
+    await pointer(button, "pointerup");
+    await pointer(button, "click");
+    await act(() => button.click());
+    expect(onSkip).toHaveBeenCalledTimes(0);
+    await refuse(false);
+    await act(() => button.click());
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
   it("is pressed only while held", async () => {
     const { button } = await mount();
     expect(button.hasAttribute("data-pressed")).toBe(false);

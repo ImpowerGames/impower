@@ -71,7 +71,7 @@ export function useHoldRepeat(
       release();
     },
     onClick: (e: MouseEvent) => {
-      if (repeated.current) {
+      if (repeated.current || refused) {
         repeated.current = false;
         e.preventDefault();
         return;

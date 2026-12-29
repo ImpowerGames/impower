@@ -1,5 +1,5 @@
 import { beatText } from "@impower/sparkdown/test/vmReads";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   createHarness,
   flushMicrotasks,
@@ -51,6 +51,23 @@ const LINES = story(`  The first line.
     * [Leave.]
       Left.
   end`);
+
+const SCREENS = `${DEFINES}
+define video.intro {
+  src = "https://example.com/intro.mp4"
+}
+
+scene start
+  The first line.
+  [[play intro]]
+  [[load Two]]
+  The second line.
+end
+
+scene Two
+  The other scene.
+end
+`;
 
 const coordinator = (h: UIHarness): any => (h.game as any)._coordinator;
 
@@ -149,6 +166,23 @@ describe("skipping forward from the newest line", () => {
     }
     expect(text(h)).toBe("The second line.");
     expect(coordinator(h)._finishedExecution).toBe(false);
+  });
+
+  test("passes a cutscene and a load line without playing the one or opening the loading screen of the other", async () => {
+    const skipped = await begin(SCREENS);
+    const loading = vi.spyOn(skipped.game.module.ui, "beginLoading");
+    skipped.reset();
+    await skip(skipped);
+    expect(text(skipped)).toBe("The second line.");
+    const played = (h: UIHarness) =>
+      wire(h.messages).filter((m: any) => m.method === "ui/play-cutscene").length;
+    expect(played(skipped)).toBe(0);
+    expect(loading).not.toHaveBeenCalled();
+    const clicked = await begin(SCREENS);
+    clicked.reset();
+    await goOn(clicked);
+    expect(played(clicked)).toBe(1);
+    expect(text(clicked)).not.toBe("The second line.");
   });
 
   test("leaves the next line the player goes on to with its own typing", async () => {
