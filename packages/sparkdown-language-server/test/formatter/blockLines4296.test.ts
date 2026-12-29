@@ -1,5 +1,6 @@
 import { compileScript, recordedScript, storyRun, type RecordingContext } from "@impower/sparkdown/test/program/programHarness";
-import { describe, expect, test } from "vitest";
+import { testStory } from "@impower/sparkdown/test/engineUnderTest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { formatSource, formatTyped } from "./formatSource";
 
 const PRELUDE = [
@@ -242,6 +243,13 @@ const BRACES: Script[] = [
     calling(["component card(title) {", '  text "x"', "  text #content=title", "}"], "1"),
   ],
 ];
+
+beforeAll(() => {
+  const text = script(scene("match n", "  | 1 =>", "      It pours.", "end"));
+  expect(formatSource(text)).toBe(text);
+  const { program } = compileScript(text);
+  expect(storyRun(testStory(program.chunks!)).beats).not.toEqual([]);
+}, 120_000);
 
 describe("Format Document gives each line of a block its own line (I-4296)", () => {
   test.for([...IN_SCENE, ...IN_FUNCTION, ...CLOSERS, ...BRACES])("%s", ([, written, formatted], context) => {
