@@ -11,6 +11,7 @@ import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
+import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
 
 const norm = (p) => {
@@ -1755,6 +1756,15 @@ function ancestorsOf(pid, list) {
   return chain;
 }
 
+const lockOptions = (deps) => ({
+  processes: () => {
+    const listed = deps.processes();
+    if (!listed.ok) return listed;
+    const mine = ancestorsOf(deps.pid(), listed.list);
+    return { ok: true, list: listed.list.filter((p) => !mine.has(p.pid)) };
+  },
+});
+
 export function checkoutSpellings(p) {
   const r = path.resolve(p);
   const out = new Set([r]);
@@ -2948,13 +2958,13 @@ export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli
   return { remove: true, reason: "files left at the top of a finished session's scratchpad, whose every writer directory goes" };
 }
 
-export async function cleanWriterArtifacts(ctx, deps, apply, record) {
+export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null) {
   const sessions = sessionScratches(ctx, deps);
   ctx.pointers = runPointers(ctx, deps);
   const items = [];
   for (const session of sessions) {
-    const dirs = sessionArtifactDirs(session.scratch, deps);
-    const files = deps.listFiles?.(session.scratch) ?? [];
+    const dirs = sessionArtifactDirs(session.scratch, deps).filter((dir) => !only || only(dir, readOwner(dir, deps)));
+    const files = only ? [] : deps.listFiles?.(session.scratch) ?? [];
     if (dirs.length || files.length) items.push({ ...session, dirs, files });
   }
   if (!items.length) return { failed: 0, rows: [] };
@@ -3097,10 +3107,35 @@ export async function main(argv, deps = liveDeps) {
     if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
     return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
   }
-  const lock = await deps.lockApply(mainRoot, argv.join(" "), log);
+  const lock = await deps.lockApply(mainRoot, argv.join(" "), log, lockOptions(deps));
   if (lock.refused) die(lock.refused);
   try {
     return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+  } finally {
+    lock.release();
+  }
+}
+
+export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch = null, writer = null, launchers = false }, deps = liveDeps) {
+  const lock = await deps.lockApply(mainRoot, "what a merged ticket left", deps.log, lockOptions(deps));
+  if (lock.refused) return { failed: 1, refused: lock.refused };
+  try {
+    const logPath = path.join(mainRoot, ".git", LOG_NAME);
+    const record = (obj) => deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
+    if (launchers) return await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, true, record, formatBytes);
+    const entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], mainRoot));
+    const originHead = deps.exec("git", ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], mainRoot);
+    if (originHead.status !== 0) die(`origin/HEAD is not recorded in ${mainRoot}, so which branch is the default cannot be told beyond main; \`git remote set-head origin --auto\` records it; nothing was touched`);
+    const ctx = {
+      mainRoot,
+      root: path.join(path.dirname(mainRoot), `${path.basename(mainRoot)}.worktrees`),
+      firstParent: new Set(),
+      defaultBranches: new Set(["main", originHead.out.slice("refs/remotes/origin/".length)]),
+      ownWorktrees: ownWorktreesOf(entries, parseLog(deps.readLog(logPath))),
+    };
+    const failed = await cleanLeftoversOf({ path: worktree, branch }, ctx, deps, record);
+    const writers = await cleanWriterArtifacts(ctx, deps, true, record, writer);
+    return { failed: failed + writers.failed };
   } finally {
     lock.release();
   }
@@ -3260,6 +3295,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
   const launchers = deps.reviewerSlotRoot ? await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, apply, record, formatBytes) : { failed: 0 };
+  showRecords(mainRoot, log);
   return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;
 }
 
