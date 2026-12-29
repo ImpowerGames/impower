@@ -21,6 +21,7 @@ export {
   spanTags,
   writePartRange,
   type PartCode,
+  type StoryPartCodes,
 } from "./display/displaySpans";
 export { storyTextRun } from "./expression/lowerStoryText";
 export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";

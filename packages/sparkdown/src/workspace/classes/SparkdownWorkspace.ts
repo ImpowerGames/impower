@@ -1,5 +1,5 @@
 import { ImageVocabularyCache, imageFileForCompiler } from "../utils/prepareImageFile";
-import { isRasterImageFile, type ImageSize } from "../utils/imageSize";
+import { isRasterImageFile, usableSizeAnswer, type ImageSize, type ImageSizeAnswer, type UnsizedImage } from "../utils/imageSize";
 import { fontStyleSuffixOf } from "../../attributes/fontFileName";
 import { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";
 import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/WorkerMessageConnection";
@@ -35,6 +35,7 @@ import { playRefusalOf } from "../../compiler/workspace/programSummary";
 import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { CompileOrder, Overtaken, type CompileAnswer, type StartedCompile } from "./CompileOrder";
+import { hasUnreadLuauExtension } from "../../program/luauExtensions";
 import { CompilerRestartedError, unlessRestarted } from "../utils/compilerRestart";
 import { programLocator } from "../utils/programLocator";
 import { strippedMarkdown } from "../utils/strippedMarkdown";
@@ -556,6 +557,7 @@ export abstract class SparkdownWorkspace {
         file &&
         isRasterImageFile(file) &&
         (file.width === undefined || file.height === undefined) &&
+        !file.unsized &&
         !this._imageSizesRead.has(file)
       ) {
         this._imageSizesRead.add(file);
@@ -571,13 +573,10 @@ export abstract class SparkdownWorkspace {
     uri: string;
     type: string;
     ext: string;
-  }): Promise<ImageSize | undefined> {
+  }): Promise<ImageSize | UnsizedImage | undefined> {
     if (!isRasterImageFile(file)) return undefined;
     try {
-      const size = await this.getFileImageSize(file.uri);
-      return size && size.width > 0 && size.height > 0
-        ? { width: size.width, height: size.height }
-        : undefined;
+      return usableSizeAnswer(await this.getFileImageSize(file.uri));
     } catch {
       return undefined;
     }
@@ -638,7 +637,7 @@ export abstract class SparkdownWorkspace {
   }
 
   getFileType(uri: string): string {
-    if (this._scriptFilePattern?.test(uri)) {
+    if (!hasUnreadLuauExtension(uri) && this._scriptFilePattern?.test(uri)) {
       return "script";
     }
     if (this._imageFilePattern?.test(uri)) {
@@ -1794,7 +1793,7 @@ export abstract class SparkdownWorkspace {
     return undefined;
   }
 
-  async getFileImageSize(_uri: string): Promise<ImageSize | null | undefined> {
+  async getFileImageSize(_uri: string): Promise<ImageSizeAnswer | undefined> {
     return undefined;
   }
 }

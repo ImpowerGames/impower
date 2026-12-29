@@ -1,3 +1,4 @@
+import "./fixtures/own-temp.mjs";
 import "./fixtures/ready-pull.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -37,7 +38,7 @@ assert.throws(() => validateEditorRequest({ requestId: "too-long", command: "ui"
 assert.doesNotThrow(() => validateEditorRequest({ requestId: "asset-tabs", command: "ui", steps: ["assets", "image", "audio", "video", "text", "font", "other"].map(value => ({ action: "screen", value })) }), "a reviewer can open the Assets page and each of its type tabs");
 assert.throws(() => validateEditorRequest({ requestId: "old-tabs", command: "ui", steps: [{ action: "screen", value: "urls" }] }), /Unknown or invalid editor step/, "the removed Files and URLs tabs are not offered");
 
-const scratch = fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "impower-review-execution-"));
+const scratch = path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "rx"); fs.mkdirSync(scratch);
 console.log(`Scratch repository: ${scratch}`);
 const root = path.join(scratch, "repo"), evidence = path.join(scratch, "evidence");
 fs.mkdirSync(root); fs.mkdirSync(evidence);

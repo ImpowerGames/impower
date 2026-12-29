@@ -34,20 +34,6 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"run-the-luau-file-where-the-script-names-it-run-helpers-luau","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"helpers.sdm and helpers.luau in one folder > run the .luau file where the script names it: run helpers.luau"}}}
-{"file":"lib/helpers.luau","text":"harness_record('luau')\n"}
-{"file":"lib/helpers.sdm","text":"harness_record('sdm')\n"}
-{"file":"main.sd","text":"\nscene start\n  run helpers.luau\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == \"luau\" then\n  end\n  return \"luau\"\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"run-the-luau-file-where-the-script-names-it-run-lib-helpers-luau","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"helpers.sdm and helpers.luau in one folder > run the .luau file where the script names it: run \"lib/helpers.luau\""}}}
-{"file":"lib/helpers.luau","text":"harness_record('luau')\n"}
-{"file":"lib/helpers.sdm","text":"harness_record('sdm')\n"}
-{"file":"main.sd","text":"\nscene start\n  run \"lib/helpers.luau\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == \"luau\" then\n  end\n  return \"luau\"\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
 {"case":"run-the-sdm-file-run-helpers","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"helpers.sdm and helpers.luau in one folder > run the .sdm file: run helpers"}}}
 {"file":"lib/helpers.luau","text":"harness_record('luau')\n"}
 {"file":"lib/helpers.sdm","text":"harness_record('sdm')\n"}
@@ -100,39 +86,9 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"runs-through-run-helpers-12660768","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.luau > runs through run helpers"}}}
-{"file":"helpers.luau","text":"function double(n)\n  return n * 2\nend\n"}
-{"file":"main.sd","text":"\nscene start\n  run helpers\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
 {"case":"runs-through-run-helpers-7efe92b3","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.sdm > runs through run \"helpers\""}}}
 {"file":"helpers.sdm","text":"function double(n)\n  return n * 2\nend\n"}
 {"file":"main.sd","text":"\nscene start\n  run \"helpers\"\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"runs-through-run-helpers-ed7da146","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.luau > runs through run \"helpers\""}}}
-{"file":"helpers.luau","text":"function double(n)\n  return n * 2\nend\n"}
-{"file":"main.sd","text":"\nscene start\n  run \"helpers\"\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"runs-through-run-helpers-luau-2fab80d4","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.luau > runs through run './helpers.luau'"}}}
-{"file":"helpers.luau","text":"function double(n)\n  return n * 2\nend\n"}
-{"file":"main.sd","text":"\nscene start\n  run './helpers.luau'\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"runs-through-run-helpers-luau-d77f5c53","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.luau > runs through run helpers.luau"}}}
-{"file":"helpers.luau","text":"function double(n)\n  return n * 2\nend\n"}
-{"file":"main.sd","text":"\nscene start\n  run helpers.luau\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
-{"case":"runs-through-run-helpers-luau-e9bd7ebb","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"a function of helpers.luau > runs through run \"helpers.luau\""}}}
-{"file":"helpers.luau","text":"function double(n)\n  return n * 2\nend\n"}
-{"file":"main.sd","text":"\nscene start\n  run \"helpers.luau\"\n  & harness_record(double(21))\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
@@ -154,3 +110,8 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"the-error-of-a-require-call-names-the-extension-run-reads","marks":{"area":"run-sdm-module","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunSdmModule.test.ts","test":"the error of a `require` call names the extension `run` reads"}}}
+{"file":"main.sd","text":"scene start\n  & run()\n  : __LUAU_CONFORMANCE_OK__\n  done\nend\n\nfunction run()\n\nrequire(\"helpers\")\n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"error","last":null,"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"require: not yet implemented in sparkdown — use `run \"path\"` for .sdm loading","address":"main.sd:9:1"}],"conditions":[],"draws":0,"ambientReads":0}}

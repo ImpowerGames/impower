@@ -50,6 +50,8 @@ export const EXIF_BEFORE_IMAGE_DATA = new Set([
   "jpeg-raster-with-svg-text-unsettled",
   "jpeg-progressive-exif-after-frame",
   "jpeg-progressive-encoder-exif",
+  "jpeg-exif-density-upright",
+  "jpeg-exif-density-turned",
   "png-exif-before-idat",
   "png-exif-past-limit",
   "png-invalid-tag-type",
@@ -135,6 +137,26 @@ const rootAndSubDirectory = (rootOrientation: number, subDirectoryFirst: boolean
     bytes.set(pointer, 10);
   }
   bytes.set(tiff(6).slice(8), 40);
+  return bytes;
+};
+const densityTiff = (orientation: number, resolution: number, size: ImageSize) => {
+  const bytes = new Uint8Array(166);
+  const view = new DataView(bytes.buffer);
+  bytes.set([73, 73, 42, 0, 8, 0, 0, 0]);
+  const directory = (at: number, entries: [number, number, number][]) => {
+    view.setUint16(at, entries.length, true);
+    entries.forEach(([tag, type, value], index) => {
+      const entry = at + 2 + index * 12;
+      view.setUint16(entry, tag, true);
+      view.setUint16(entry + 2, type, true);
+      view.setUint32(entry + 4, 1, true);
+      if (type === 3) view.setUint16(entry + 8, value, true);
+      else view.setUint32(entry + 8, value, true);
+    });
+  };
+  directory(8, [[0x112, 3, orientation], [0x11a, 5, 120], [0x11b, 5, 128], [0x128, 3, 2], [0x8769, 4, 136]]);
+  [resolution, 1, resolution, 1].forEach((value, index) => view.setUint32(120 + index * 4, value, true));
+  directory(136, [[0xa002, 4, size.width], [0xa003, 4, size.height]]);
   return bytes;
 };
 const flipLastByte = (bytes: Uint8Array, fromEnd = 1) => {
@@ -312,6 +334,8 @@ export function imageSizeFixtures(): ImageSizeFixture[] {
     jpg("jpeg-progressive", progressive, UPRIGHT),
     jpg("jpeg-progressive-exif-after-frame", insert(progressive, afterProgressiveFrame, exif(tiff(6))), TURNED),
     jpg("jpeg-progressive-encoder-exif", decode64(PROGRESSIVE_TURNED_JPEG_BASE64), TURNED),
+    jpg("jpeg-exif-density-upright", insert(jpeg, 2, exif(densityTiff(1, 144, { width: 20, height: 15 }))), { width: 20, height: 15 }),
+    jpg("jpeg-exif-density-turned", insert(jpeg, 2, exif(densityTiff(6, 144, { width: 20, height: 15 }))), { width: 15, height: 20 }),
     pngFixture("png-basic", png, UPRIGHT),
     pngFixture("png-exif-before-idat", insert(png, 33, exifChunk), TURNED),
     pngFixture("png-exif-after-idat", insert(png, png.length - 12, exifChunk), UPRIGHT),

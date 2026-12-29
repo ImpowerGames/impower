@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,6 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const CODE = [".agents/repos.json", ".agents/repos.mjs", ".agents/scripts", ".agents/skills/clean-worktrees", ".agents/skills/drive-web-editor", ".agents/skills/drive-vscode-web", "scripts"];
 const GITHUB = "https://github.com/acme/widget.git";
 const wanted = process.argv[2] ?? "";
+const CHECK_MS = 900_000;
 const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "after-merge-")));
 console.log(`Scratch repository: ${scratch}`);
 const github = path.join(scratch, "github");
@@ -52,6 +54,9 @@ const until = async (what, ready, ms = 120_000) => {
 };
 const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch { return false; }
+};
+const killIfRunning = (pid) => {
+  try { process.kill(pid, "SIGKILL"); } catch (err) { if (alive(pid)) throw err; }
 };
 const children = [];
 const node = (code, args = [], options = {}) => {
@@ -143,7 +148,7 @@ function ticketIn(repo, issue, number) {
     publish();
   };
   t.said = [];
-  t.start = (limits = {}, over = {}) => start({ pr: number, artifacts: writer, cwd: tree, limits: { ...LIMITS, pollMs: 200, retryMs: 300, retryForMs: 0, ...limits }, env: { ...process.env, ...over } }, (line) => t.said.push(line));
+  t.start = (limits = {}, over = {}) => start({ pr: number, artifacts: writer, cwd: tree, limits: { ...LIMITS, maxAgeMs: CHECK_MS, pollMs: 200, retryMs: 300, retryForMs: 0, ...limits }, env: { ...process.env, ...over } }, (line) => t.said.push(line));
   t.ended = () => until(() => `the program for #${number} ends:\n${fs.existsSync(path.join(t.dir, "program.log")) ? fs.readFileSync(path.join(t.dir, "program.log"), "utf8") : "no log"}`, () => fs.existsSync(t.dir) && readRecord(t.dir)?.ended && holderOf(t.dir).state === "none" && readRecord(t.dir));
   t.finished = () => until(() => `the cleanup of #${number} finishes: ${JSON.stringify(t.standing())}\n${fs.existsSync(path.join(t.dir, "program.log")) ? fs.readFileSync(path.join(t.dir, "program.log"), "utf8") : "no log"}`, () => !fs.existsSync(t.dir));
   return t;
@@ -307,7 +312,7 @@ try {
     holds(record.ended.why, "pull request #107 is open");
     await until("the program exits", () => !alive(got.pid));
     assert.deepEqual(t.standing(), all);
-    writeRecord(t.dir, { ...record, limits: { ...record.limits, maxAgeMs: LIMITS.maxAgeMs } });
+    writeRecord(t.dir, { ...record, limits: { ...record.limits, maxAgeMs: CHECK_MS } });
     holds(await preflight(repo), "started  #107");
     t.settle("merged");
     await t.finished();
@@ -386,7 +391,7 @@ try {
     assert.ok(!fs.existsSync(recordsRoot(alone)), "the records folder stays");
   });
 
-  const SERVER = `require("node:net").createServer((s) => s.on("error", () => {})).listen(0, "127.0.0.1", function () { console.log(this.address().port); })`;
+  const SERVER = `require("node:net").createServer((s) => s.on("error", () => {})).listen(0, "127.0.0.1", function () { console.log(this.address().port); }); setTimeout(() => process.exit(), ${CHECK_MS})`;
   const serve = async () => {
     const child = node(SERVER, [], { detached: process.platform !== "win32" });
     const port = Number(await new Promise((resolve) => child.stdout.once("data", (d) => resolve(String(d)))));
@@ -549,6 +554,33 @@ try {
     await stop(holder);
   });
 
+  check("a removal git stops part-way is tried again with its reason, and the next try finishes it", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 41, 141);
+    const got = await t.start();
+    const record = readRecord(t.dir);
+    process.kill(got.pid, "SIGKILL");
+    t.settle("merged");
+    const probe = path.join(t.tree, ".git");
+    const file = path.join(t.tree, ".gitignore");
+    let stops = 0;
+    const exec = (cmd, args, ...rest) => {
+      const at = cmd === "git" ? args.indexOf("worktree") : -1;
+      if (at < 0 || args[at + 1] !== "remove") return liveDeps.exec(cmd, args, ...rest);
+      stops++;
+      fs.rmSync(git(t.tree, "rev-parse", "--absolute-git-dir"), { recursive: true });
+      fs.unlinkSync(file);
+      return { status: 255, out: "", err: `error: failed to delete '${t.tree}': Filename too long` };
+    };
+    const first = await attempt(record, { exec });
+    holds(first.reason, "git worktree remove stopped part-way (error: failed to delete");
+    assert.match(first.reason, /^failed\b.*nothing more was removed; once nothing holds it, .*--remove <path>. deletes it$/);
+    assert.deepEqual([stops, t.standing(), fs.existsSync(probe), fs.existsSync(file)], [1, all, true, false], first.lines.join("\n"));
+    assert.ok(!git(repo, "worktree", "list", "--porcelain").includes("41-work"), "git still lists the worktree");
+    const second = await attempt(record);
+    assert.deepEqual([second.reason, t.standing()], [null, none], second.lines.join("\n"));
+  });
+
   check("a full disk stops the log and the record, not the removal", async () => {
     const repo = repository();
     const t = ticketIn(repo, 18, 118);
@@ -604,10 +636,16 @@ try {
     if (!fs.existsSync(root)) continue;
     for (const name of fs.readdirSync(root)) {
       const { state, pid } = holderOf(path.join(root, name));
-      if (state === "live" && pid !== process.pid) process.kill(pid, "SIGKILL");
+      if (state === "live" && pid !== process.pid) killIfRunning(pid);
     }
   }
   for (const child of children) await stop(child);
+  await until("the check's after-merge programs end", () => {
+    const { ok, list } = liveDeps.processes();
+    const left = (list ?? []).filter((p) => p.pid !== process.pid && p.cmd.includes("after-merge.mjs") && p.cmd.includes(path.basename(path.dirname(scratch))) && p.cmd.includes("record.json"));
+    for (const p of left) killIfRunning(p.pid);
+    return ok && !left.length;
+  }, 60_000);
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 console.log(failures ? `${failures} FAILED` : "all passed");

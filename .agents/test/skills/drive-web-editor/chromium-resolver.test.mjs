@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { pinnedExecutable, resolveChromium } from "../../../skills/drive-web-editor/driver.mjs";

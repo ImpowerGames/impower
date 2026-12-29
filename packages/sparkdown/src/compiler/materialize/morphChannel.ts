@@ -13,6 +13,7 @@ import {
   type PassWorkCounter,
 } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
+import { publishedReport } from "../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import {
   isMorphNode,
@@ -32,7 +33,6 @@ import {
   type VariableLiterals,
 } from "../syntax/contextEntries";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
-import { DiagnosticSeverity } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 import type { ProjectReadView, WrittenMorphInput } from "../validators/contracts";
@@ -313,7 +313,7 @@ export class MorphChannelMaterializer {
       channelWork[prepared ? "evaluated" : "reused"] += effective.size;
       const {
         channel,
-        warnings,
+        sizeReports,
         imageSizeRequests,
         evaluatedLooks,
         reusedLooks,
@@ -329,15 +329,14 @@ export class MorphChannelMaterializer {
       if (imageSizeRequests.length > 0) {
         program.imageSizeRequests = imageSizeRequests;
       }
-      for (const warning of warnings) {
+      for (const { uri: file, report, severity, message } of sizeReports) {
         const range = {
           start: { line: 0, character: 0 },
           end: { line: 0, character: 0 },
         };
-        ((program.diagnostics ??= {})[warning.uri] ??= []).push({
+        ((program.diagnostics ??= {})[file] ??= []).push({
           range,
-          severity: DiagnosticSeverity.Warning,
-          message: { kind: "markdown", value: warning.message },
+          ...(report ? publishedReport(report, { uri: file, range }) : { severity, message }),
           source: LANGUAGE_NAME,
         });
       }

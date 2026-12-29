@@ -73,7 +73,7 @@ export const styleText = (
       }
       continue;
     }
-    if (run.kind === "directive") continue;
+    if (run.kind === "directive" || run.kind === "escape") continue;
     const fromSource = run.kind === "source";
     if (fromSource !== source) {
       source = fromSource;

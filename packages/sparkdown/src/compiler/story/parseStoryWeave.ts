@@ -416,7 +416,7 @@ export interface ChunkPassContext {
   readonly document: SparkdownDocument | undefined;
   readonly documents: Pick<SparkdownDocumentRegistry, "get" | "has" | "tree" | "add">;
   readonly allFiles: () => Iterable<File>;
-  readonly projectLuauFilesOf: (uri: string) => string[];
+  readonly projectLuauFilesOf: (uri: string, files?: readonly string[]) => string[];
   readonly fileHandler: IFileHandler;
   readonly state: SparkdownCompilerState;
   readonly program: SparkProgram;

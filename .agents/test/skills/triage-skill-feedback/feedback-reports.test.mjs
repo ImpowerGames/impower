@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from 'node:assert/strict';
 import { readReports, writeReports } from '../../../skills/triage-skill-feedback/feedback-reports.mjs';
 const row = { skill: 'review-pr, section 3', friction: 'Literal <!-- marker -->\n`code` | pipe', edit: 'Keep C:\\path', status: 'ticketed #518', problemId: 'F-123', sessions: ['codex:thread-1', 'claude:session-2'], historyIncomplete: false };
