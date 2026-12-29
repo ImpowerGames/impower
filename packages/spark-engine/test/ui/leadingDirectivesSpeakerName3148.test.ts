@@ -13,7 +13,7 @@ define image.picture {
 layout main {
   illustration { image }
   speakername #clear { text }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }`;
 
 const CUE = "[[show illustration picture]] ((stop music)) ADA [angry]";

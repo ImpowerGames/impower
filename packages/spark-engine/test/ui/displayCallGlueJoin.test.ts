@@ -6,10 +6,10 @@ const LAYOUT = `define character.HERO {
 }
 
 layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     speakerinfo {
       speakername #clear {
         text

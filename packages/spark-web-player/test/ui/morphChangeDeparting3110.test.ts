@@ -100,8 +100,30 @@ ${SOURCE}`;
 
 const BACK_SOURCE =SOURCE.replace("  Act.", "  Act.\n  [[show portrait box:rim.dialogue]]\n  Talk again.");
 
-async function changed(source = SOURCE, files = FILES, options: { refuseStart?: boolean } = {}) {
-  const h = createDOMHarness(source, 0, { files });
+const layer = (name: string, y: number) => ({
+  uri: `inmemory:///${name}.svg`,
+  type: "image",
+  name,
+  ext: "svg",
+  data: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120"><path d="M10,${y} L90,${y} L90,${y + 5} L10,${y + 5}Z" fill="#a33"/></svg>`,
+});
+
+const KIT_FILES = [layer("backing", 12), layer("low", 20), layer("high", 80)];
+
+const RASTER_KIT_FILES = KIT_FILES.map((entry) => ({ ...entry, uri: entry.uri.replace(".svg", ".png"), ext: "png" }));
+
+const KIT_SOURCE = `define layeredimage.box {
+  assets = {
+    ["base"] = image.backing,
+    ["rim.dialogue"] = image.low,
+    ["rim.action"] = image.high,
+  }
+}
+
+${BACK_SOURCE}`;
+
+async function changed(source = SOURCE, files = FILES, options: { refuseStart?: boolean | string; decoding?: boolean } = {}) {
+  const h = createDOMHarness(source, 0, { files: files.map((entry) => (entry.ext === "png" ? { ...entry, data: undefined } : entry)) });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({
@@ -127,10 +149,18 @@ async function changed(source = SOURCE, files = FILES, options: { refuseStart?: 
   const release: (() => void)[] = [];
   vi.spyOn(playback, "raster").mockImplementation((...args) => {
     const stack = new Error().stack ?? "";
-    if (options.refuseStart && !args[6] && stack.includes("acquireDeparture")) return Promise.resolve(undefined);
-    if (!args[6] || !holding || !stack.includes("drawPoses")) return raster(...args);
+    const refused = options.refuseStart === true || (!!options.refuseStart && !!args[0].text?.includes(options.refuseStart));
+    if (refused && !args[6] && stack.includes("acquireDeparture")) return Promise.resolve(undefined);
+    const waits = options.decoding ? stack.includes("decodePicture") : !!args[6] && stack.includes("drawPoses");
+    if (!waits || !holding) return raster(...args);
     held++;
     return new Promise((resolve) => release.push(() => resolve(raster(...args))));
+  });
+  const picture = playback.picture.bind(playback);
+  vi.spyOn(playback, "picture").mockImplementation((src) => {
+    if (!options.decoding || !holding || !src.includes(".png") || !new Error().stack?.includes("decodePicture")) return picture(src);
+    held++;
+    return new Promise((resolve) => release.push(() => resolve(picture(src))));
   });
   const shadow = () => span()?.querySelector(":scope > span.morph")?.shadowRoot ?? null;
   const shown = () => poses.shownTexts(shadow());
@@ -138,11 +168,16 @@ async function changed(source = SOURCE, files = FILES, options: { refuseStart?: 
     Array.from(poses.shownDoc(shadow()).querySelectorAll("path"))
       .filter((el) => !/display:\s*none/.test(el.closest("[style*='display']")?.getAttribute("style") ?? el.getAttribute("style") ?? ""))
       .map((el) => top(el.getAttribute("d") ?? ""))[0];
+  const edgesOf = (texts: string[]) => texts.map((text) => top(new DOMParser().parseFromString(text, "image/svg+xml").querySelector("path")!.getAttribute("d")!));
+  const edges = () => edgesOf(shown());
+  const edgesIn = (el: HTMLElement) => edgesOf(poses.shownTexts(el.querySelector(":scope > span.morph")?.shadowRoot));
   const posed = () => !!poses.shownText(shadow())?.includes("data-morph");
   return {
     h,
     playback,
     edge,
+    edges,
+    edgesIn,
     shown,
     posed,
     changedSpan: () => span() !== first && !!shadow(),
@@ -270,6 +305,116 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     await until(() => changedSpan() && held() > 0 && shown().length > 0, "the turning change's arriving layer");
     await flushMicrotasks(10);
     expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([70, 70, 70, 70]);
+  });
+
+  test("when one start file of a picture that loses a file cannot be drawn, the arriving layer shows only the arriving drawing (#3119)", async () => {
+    const source = KIT_SOURCE.replace('    ["rim.action"]', '    ["shade rim.dialogue"] = image.shade,\n    ["rim.action"]');
+    const p = await changed(source, [...KIT_FILES, layer("shade", 50)], { refuseStart: "M10,50", decoding: true });
+    p.playback.attachClock(p.h);
+    expect(p.edges()).toEqual([12, 20, 50]);
+    await p.h.display(p.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await vi.waitFor(() => expect({ waiting: p.changedSpan() && p.held() > 0, shown: p.edges() }).toEqual({ waiting: true, shown: [12, 80] }), { timeout: 20_000 });
+    expect([0, 1, 2].map(() => (p.playback.advance(FRAME), p.edges()))).toEqual(Array.from({ length: 3 }, () => [12, 80]));
+  });
+
+  const midChange = async () => {
+    const p = await changed(KIT_SOURCE, KIT_FILES, { decoding: true });
+    p.playback.attachClock(p.h);
+    p.hold(false);
+    await p.h.display(p.h.nextBeat()!, false);
+    await until(() => p.changedSpan() && !!p.layer()?.live && !!p.layer()?.drawn, "the first change's canvas");
+    return p;
+  };
+
+  const preparedTurn = async (options: { blend?: string; unpainted?: boolean } = {}) => {
+    const recorded = await midChange();
+    recorded.playback.advance(FRAME);
+    const mounted = vi.spyOn(recorded.playback, "mount");
+    await recorded.h.display(recorded.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    const turning = mounted.mock.calls.find(([, , , kind, , , pictures]) => kind === "background" && !!pictures?.length)!;
+    expect(turning).toBeDefined();
+    const [, content, background, kind, base, , pictures] = turning;
+    unlayOut?.();
+    vi.restoreAllMocks();
+
+    const p = await midChange();
+    expect(p.edges()).toEqual([12, 20]);
+    p.hold(true);
+    const image = p.h.overlay.ownerDocument.createElement("div");
+    image.className = "image";
+    const target = image.appendChild(p.h.overlay.ownerDocument.createElement("span"));
+    target.className = "instance";
+    if (options.blend) target.style.setProperty("background-blend-mode", options.blend);
+    p.h.overlay.appendChild(image);
+    if (options.unpainted) {
+      p.playback.advance(FRAME);
+      p.playback.advance(FRAME);
+      (p.layer() as unknown as { images: { canvas: { painted?: string } }[] }).images[0]!.canvas.painted = undefined;
+    }
+    const prepared = p.playback.mount(target, content, background, kind, base, undefined, pictures, true);
+    await vi.waitFor(() => expect(p.edgesIn(target)).toEqual([12, 20]), { timeout: 20_000 });
+    p.playback.advance(FRAME);
+    if (!options.unpainted) p.playback.advance(FRAME);
+    expect({ departing: p.edges(), prepared: p.edgesIn(target) }).toEqual({ departing: [12, 20, 80], prepared: [12, 20] });
+    return { p, target, prepared };
+  };
+
+  test("a turning change prepared ahead shows the frame on screen when it is let go, not the one from when it was prepared (#3119)", async () => {
+    const { p, target, prepared } = await preparedTurn();
+    prepared.release();
+    expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
+  });
+
+  test("a turning change prepared while the departing canvas is cleared shows only the frame on screen when it is let go, on every canvas its blend modes split it into (#3119)", async () => {
+    const { p, target, prepared } = await preparedTurn({ blend: "multiply, normal", unpainted: true });
+    expect(target.querySelector(":scope > span.morph")!.shadowRoot!.querySelectorAll("canvas")).toHaveLength(2);
+    prepared.release();
+    expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
+  });
+
+  const turnedBack = async (source = KIT_SOURCE, files = KIT_FILES) => {
+    const p = await changed(source, files, { decoding: true });
+    p.playback.attachClock(p.h);
+    p.hold(false);
+    await p.h.display(p.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(() => p.changedSpan() && !!p.layer()?.live && !!p.layer()?.drawn, "the first change's canvas");
+    p.playback.advance(FRAME);
+    p.playback.advance(FRAME);
+    expect(p.edges()).toEqual([12, 20, 80]);
+    p.hold(true);
+    p.rebase();
+    await p.h.display(p.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await vi.waitFor(() => expect({ waiting: p.changedSpan() && p.held() > 0, painted: p.shown().length > 0 }).toEqual({ waiting: true, painted: true }), { timeout: 20_000 });
+    await flushMicrotasks(10);
+    return p;
+  };
+
+  test.each([
+    { kind: "vector", files: KIT_FILES },
+    { kind: "raster", files: RASTER_KIT_FILES },
+  ])("a layered picture of $kind files that turns back keeps the frame on screen until its own canvas is painted (#3119)", async ({ files }) => {
+    const p = await turnedBack(KIT_SOURCE, files);
+    expect([p.edges(), ...[0, 1, 2].map(() => (p.playback.advance(FRAME), p.edges()))]).toEqual(Array.from({ length: 4 }, () => [12, 20, 80]));
+    p.hold(false);
+    p.release();
+    await until(() => !!p.layer()?.live && !!p.layer()?.drawn, "the turning change's canvas");
+    expect(p.edges()).toEqual([12, 20, 80]);
+    for (let i = 0; i < 6; i++) p.playback.advance(FRAME);
+    expect(p.edges()).toEqual([12, 20]);
+  });
+
+  test("a layered picture that turns back again while still waiting keeps the frame on screen (#3119)", async () => {
+    const p = await turnedBack(KIT_SOURCE.replace("  Talk again.", "  Talk again.\n  [[show portrait box:rim.action]]\n  Act again."));
+    p.rebase();
+    await p.h.display(p.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(() => p.changedSpan() && p.held() > 0 && p.shown().length > 0, "the second turning change's arriving layer");
+    await flushMicrotasks(10);
+    expect(p.edges()).toEqual([12, 20, 80]);
   });
 
   test("once the change's poses are drawn, it plays from the departing drawing to the arriving one", async () => {

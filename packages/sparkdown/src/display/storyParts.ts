@@ -28,7 +28,17 @@ export type { CompiledDirective, CompiledWith, ClauseValue, CompiledTag, StoryCu
 
 export type SourcePart = { readonly kind: "source"; readonly text: string };
 
-export type PrintedPart = StoryPart | SourcePart;
+export type EscapePart = { readonly kind: "escape" };
+
+export interface WrittenMark {
+  readonly text: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+export type MarkedTagPart = Extract<StoryPart, { kind: "tag" }> & { readonly mark?: WrittenMark };
+
+export type PrintedPart = StoryPart | MarkedTagPart | SourcePart | EscapePart;
 
 export type TextPart = Extract<PrintedPart, { text: string }>;
 
@@ -228,7 +238,7 @@ export function trimParts<P extends PrintedPart>(
   }: { start?: boolean; end?: boolean; throughDirectives?: boolean } = {},
 ): P[] {
   const out = [...parts];
-  const passes = (part: P) => part.kind === "tag" || (throughDirectives && part.kind === "directive");
+  const passes = (part: P) => part.kind === "tag" || part.kind === "escape" || (throughDirectives && part.kind === "directive");
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
       const part = out[i]!;
@@ -259,7 +269,7 @@ export function trimmedCounts(
   const count = (ordered: readonly PrintedPart[], edge: RegExp): number => {
     let trimmed = 0;
     for (const part of ordered) {
-      if (part.kind === "tag") continue;
+      if (part.kind === "tag" || part.kind === "escape") continue;
       if (!isTextPart(part) || part.kind === "raw") break;
       const space = edge.exec(part.text)![0].length;
       trimmed += space;
@@ -500,7 +510,7 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
   };
 }
 
-function writtenTag(tag: CompiledTag): string {
+export function writtenTag(tag: CompiledTag): string {
   if (tag.closes) return `</${tag.name}>`;
   return tag.argument !== undefined ? `<${tag.name}=${tag.argument}>` : `<${tag.name}>`;
 }
@@ -516,7 +526,7 @@ function shorthandTag(tag: CompiledTag, open: string[]): string {
   return marks || writtenTag(tag);
 }
 
-const writtenRaw = (text: string): string => {
+export const writtenRaw = (text: string): string => {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((ticks) => ticks.length));
   const fence = "`".repeat(longest + 1);
   return `${fence}${text}${fence}`;

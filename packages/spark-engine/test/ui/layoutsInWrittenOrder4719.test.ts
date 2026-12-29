@@ -16,7 +16,7 @@ const HEAD = `layout menu {
 }
 replace layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

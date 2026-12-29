@@ -11,7 +11,9 @@ define font.fancy {
 }
 
 define style.action {
-  font_family = "fancy"
+  (> content) {
+    font_family = "fancy"
+  }
 }
 
 replace layout textbox {
@@ -22,11 +24,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 scene start

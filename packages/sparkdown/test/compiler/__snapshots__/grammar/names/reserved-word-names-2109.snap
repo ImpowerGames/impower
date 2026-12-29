@@ -667,7 +667,8 @@ sparkdown [0..877]
                  │   │       │   │   │       │       ├─ LuauNamedTypeReference_begin [347..354]
                  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [347..353]
                  │   │       │   │   │       │       │   │   └─ LuauPrimitiveType [347..353]
-                 │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [347..353]: "number"
+                 │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [347..353]
+                 │   │       │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [347..353]: "number"
                  │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 353
                  │   │       │   │   │       │       │   │       └─ LuauPrimitiveType_c3 353
                  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 [353..354]
@@ -729,7 +730,8 @@ sparkdown [0..877]
                  │   │       │   │   │       │       ├─ LuauNamedTypeReference_begin [375..382]
                  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [375..381]
                  │   │       │   │   │       │       │   │   └─ LuauPrimitiveType [375..381]
-                 │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [375..381]: "number"
+                 │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [375..381]
+                 │   │       │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [375..381]: "number"
                  │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 381
                  │   │       │   │   │       │       │   │       └─ LuauPrimitiveType_c3 381
                  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 [381..382]
@@ -1232,7 +1234,8 @@ sparkdown [0..877]
                  │   │       │       │       │   │   ├─ LuauTypeCastOperator_begin [615..618]
                  │   │       │       │       │   │   │   ├─ LuauTypeCastOperator_begin_c1 615
                  │   │       │       │       │   │   │   │   └─ OptionalWhitespace 615
-                 │   │       │       │       │   │   │   ├─ LuauTypeCastOperator_begin_c2 [615..617]: "::"
+                 │   │       │       │       │   │   │   ├─ LuauTypeCastOperator_begin_c2 [615..617]
+                 │   │       │       │       │   │   │   │   └─ LuauTypeCastMark [615..617]: "::"
                  │   │       │       │       │   │   │   └─ LuauTypeCastOperator_begin_c3 [617..618]
                  │   │       │       │       │   │   │       └─ OptionalWhitespace [617..618]: " "
                  │   │       │       │       │   │   └─ LuauTypeCastOperator_end 618
@@ -1243,7 +1246,8 @@ sparkdown [0..877]
                  │   │       │       │       │       │       ├─ LuauNamedTypeReference_begin [618..624]
                  │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [618..624]
                  │   │       │       │       │       │       │   │   └─ LuauPrimitiveType [618..624]
-                 │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [618..624]: "number"
+                 │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [618..624]
+                 │   │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [618..624]: "number"
                  │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 624
                  │   │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 624
                  │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 624

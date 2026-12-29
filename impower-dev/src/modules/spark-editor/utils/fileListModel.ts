@@ -1,3 +1,5 @@
+import { hasLuauExtension, hasUnreadLuauExtension, LUAU_EXTENSION } from "@impower/sparkdown/src/program/luauExtensions";
+
 export type SortField = "name" | "modified" | "size" | "uses" | "story";
 export type SortDirection = "asc" | "desc";
 export type SortIcon = "sort" | "clock" | "size" | "uses" | "story";
@@ -172,6 +174,19 @@ export const checkedName = (leaf: string): string => {
   }
   return leaf;
 };
+
+export const extensionOf = (name: string): string => {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot) : "";
+};
+
+export const renameFieldParts = (name: string): [initial: string, suffix: string] => {
+  const suffix = hasUnreadLuauExtension(name) ? "" : extensionOf(name);
+  return [name.slice(0, name.length - suffix.length), suffix];
+};
+
+export const renamedExtension = (name: string, typed: string): string =>
+  hasUnreadLuauExtension(name) && hasLuauExtension(typed.trim().toLowerCase()) ? LUAU_EXTENSION : extensionOf(name);
 
 export const availableName = (
   value: string,

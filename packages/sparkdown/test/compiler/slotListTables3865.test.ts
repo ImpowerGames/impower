@@ -160,7 +160,7 @@ describe("the checks on elements and pictures reach a listed layout (I-3865)", (
 }
 
 layout letter {
-  action {
+  content #kind=action {
     text
   }
   slot { page }

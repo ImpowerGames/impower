@@ -10,13 +10,13 @@ const URI = "file:///proj/main.sd";
 const LAYOUTS = `layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
 
 layout card {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `;
 

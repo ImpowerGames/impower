@@ -198,7 +198,7 @@ replace layout dialogue {
     speakerparen #clear { text }
   }
   parenthetical #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -236,7 +236,7 @@ define typewriter.dialogue {
 replace layout dialogue {
   speakername #clear { text }
   parenthetical #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -350,7 +350,7 @@ end
 replace layout dialogue {
   speakername #clear { text }
   parenthetical #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 scene start

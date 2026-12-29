@@ -49,7 +49,7 @@ layout wrapped {
       stroke
     } .after_block
   "after the block"
-  title
+  content #kind=title
     = { text }
 }
 

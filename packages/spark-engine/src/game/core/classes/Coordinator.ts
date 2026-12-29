@@ -126,6 +126,8 @@ export class Coordinator<G extends Game> {
 
   protected _displayed = false;
 
+  protected _lineWritten = false;
+
   protected _routed = false;
 
   protected _chosen = false;
@@ -329,17 +331,20 @@ export class Coordinator<G extends Game> {
     }
     const key = params.key;
     const number = CHOICE_KEYS.indexOf(key);
+    const step = NEXT_KEYS.includes(key)
+      ? 1
+      : PREVIOUS_KEYS.includes(key)
+        ? -1
+        : 0;
+    if (!this._lineWritten) {
+      return number >= 0 || step !== 0;
+    }
     if (number >= 0) {
       if (number < count && !params.repeat) {
         this.choose(number);
       }
       return true;
     }
-    const step = NEXT_KEYS.includes(key)
-      ? 1
-      : PREVIOUS_KEYS.includes(key)
-        ? -1
-        : 0;
     if (step !== 0) {
       const from = this._focused ?? (step > 0 ? -1 : count);
       this.focusChoice((from + step + count) % count);
@@ -638,6 +643,7 @@ export class Coordinator<G extends Game> {
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
+        this._lineWritten = true;
         game.module.ui.takeImageRecordsBeforeWrite();
         if (!options?.textOnly) {
           const events = layoutEvents(instructions);

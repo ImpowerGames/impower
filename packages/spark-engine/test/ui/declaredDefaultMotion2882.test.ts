@@ -44,7 +44,7 @@ describe("the line's own show and hide play their declared timing, and `wait` co
       `${DEFAULTS}
 layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -87,7 +87,7 @@ define style.styled_exit {
 }
 layout main {
   backdrop styled_exit { image }
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 scene start
   Hi.
@@ -137,7 +137,7 @@ end
   it("`wait` on a layout's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
-layout main { textbox { dialogue #clear { text } } }
+layout main { textbox { content #kind=dialogue #clear { text } } }
 layout inventory { text "Bag" }
 scene start
   Hi.

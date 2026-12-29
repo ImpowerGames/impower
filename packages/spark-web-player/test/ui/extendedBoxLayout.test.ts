@@ -13,7 +13,7 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -25,7 +25,7 @@ function story(body: string) {
 }
 
 function lines(overlay: HTMLElement): string[][] {
-  const text = overlay.querySelector(".dialogue .text");
+  const text = overlay.querySelector(".content[data-kind=dialogue] .text");
   return [...(text?.querySelectorAll(".textline") ?? [])].map((line) =>
     [...line.querySelectorAll(".textword")].map((word) => word.textContent ?? ""),
   );
@@ -68,7 +68,7 @@ describe("a box carried on after a click", () => {
     await flushMicrotasks();
     const letters = [
       ...(harness.overlay
-        .querySelector(".dialogue .text")
+        .querySelector(".content[data-kind=dialogue] .text")
         ?.querySelectorAll(".textletter") ?? []),
     ] as any[];
     const starts = letters.map((letter) => letter.__sdReveal?.startTime);
@@ -83,10 +83,10 @@ describe("a box carried on after a click", () => {
 
   test("the box shows at once, without waiting for the beat", async () => {
     const extended = await shownAfterClick(`  HERO: First .. > .. second.`);
-    const box = extended.overlay.querySelector(".dialogue") as any;
+    const box = extended.overlay.querySelector(".content[data-kind=dialogue]") as any;
     expect(box?.__sdWait).toBeUndefined();
     const ordinary = await shownAtOnce(`  HERO: First second.`);
-    const plain = ordinary.overlay.querySelector(".dialogue") as any;
+    const plain = ordinary.overlay.querySelector(".content[data-kind=dialogue]") as any;
     expect(plain?.__sdWait).toBeDefined();
   });
 
@@ -107,9 +107,9 @@ describe("a box carried on after a click", () => {
     const reference = await shownAtOnce(whole);
     expect(lines(harness.overlay)).toEqual(lines(reference.overlay));
     expect(lines(harness.overlay)).toHaveLength(1);
-    const dialogue = harness.overlay.querySelector(".dialogue");
+    const dialogue = harness.overlay.querySelector(".content[data-kind=dialogue]");
     expect(dialogue?.getAttribute("text")).toBe(
-      reference.overlay.querySelector(".dialogue")?.getAttribute("text"),
+      reference.overlay.querySelector(".content[data-kind=dialogue]")?.getAttribute("text"),
     );
   });
 });

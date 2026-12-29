@@ -28,7 +28,7 @@ layout inventory {
     else
       text.empty "Your bag is empty."
     end
-    title { stroke; text }
+    content #kind=title { stroke; text }
     card("Inventory") { text "body" }
   }
 }
@@ -86,7 +86,7 @@ function posAt(text: string, offset: number) {
 const EDITS = [
   { name: "after a one-line block", after: "choice.0 { text }" },
   { name: "inside a block in a `for` branch", after: "        image #src={item.icon}" },
-  { name: "after a block with two entries", after: "title { stroke; text }" },
+  { name: "after a block with two entries", after: "content #kind=title { stroke; text }" },
   { name: "inside a component body", after: "    slot" },
   { name: "after the outermost block", after: "card(\"Inventory\") { text \"body\" }\n  }" },
 ];
@@ -130,7 +130,7 @@ const CLOSERS = [
   { name: "a one-line block", before: "choice.0 { text ", text: "}" },
   { name: "a block in a `for` branch", before: "use_item(item)\n      ", text: "}" },
   { name: "the `for`", before: "Your bag is empty.\"\n    ", text: "end" },
-  { name: "a block with two entries", before: "title { stroke; text ", text: "}" },
+  { name: "a block with two entries", before: "content #kind=title { stroke; text ", text: "}" },
   { name: "a component call's block", before: "{ text \"body\" ", text: "}" },
   { name: "the outermost block", before: "{ text \"body\" }\n  ", text: "}" },
   { name: "the layout's own block", before: "{ text \"body\" }\n  }\n", text: "}" },

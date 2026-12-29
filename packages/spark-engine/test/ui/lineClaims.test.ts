@@ -9,18 +9,18 @@ import { open } from "./harness/showings";
 const RADIO = `store on_air = true
 layout radio {
   if on_air then
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   else
-    dialogue #variant=send { text }
+    content #kind=dialogue #variant=send { text }
   end
   if on_air then
-    action #variant=loud { text }
+    content #kind=action #variant=loud { text }
   else
-    action #variant=loud { text }
+    content #kind=action #variant=loud { text }
   end
 }
 layout main {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `;
 
@@ -91,11 +91,11 @@ describe("LineClaims", () => {
     const { claims, mount, envs } = claimsOf(`store who = "mia"
 layout phone {
   stream.chat {
-    template.dialogue.line #variant=receive #speaker={who} { text }
+    template.line #kind=dialogue #variant=receive #speaker={who} { text }
   }
 }
 layout main {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `);
     const line = { variant: "receive", speaker: "mia" };

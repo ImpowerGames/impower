@@ -29,6 +29,9 @@ exports[`text targets > action (default target) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -156,6 +159,9 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -333,6 +339,9 @@ exports[`text targets > inline wavy / shaky animations 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -764,6 +773,9 @@ exports[`text targets > multi-line action with whitespace + text-align wrapping 
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -881,6 +893,9 @@ exports[`text targets > scene heading ($:) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -998,6 +1013,9 @@ exports[`text targets > title (^:) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -1048,6 +1066,9 @@ exports[`text targets > transition (%:) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {

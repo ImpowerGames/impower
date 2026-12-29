@@ -27,7 +27,7 @@ layout main {
       image
     }
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }
@@ -136,7 +136,7 @@ layout main {
       image
     }
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

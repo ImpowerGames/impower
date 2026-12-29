@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+libm.workspace = true
 spark-program.workspace = true
 
 [dev-dependencies]

@@ -19,7 +19,7 @@ define animation.forever {
 }
 
 layout main {
-  action #clear { text }
+  content.narrated #kind=action #clear { text }
 }
 
 layout menu {
@@ -42,7 +42,7 @@ layout phone {
 
 layout chat {
   stream ${swap} {
-    template.dialogue.entry { text }
+    template.entry #kind=dialogue { text }
   }
 }
 
@@ -121,13 +121,13 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>) => {
 const shown = (seen: readonly Seen[] | undefined) => Math.max(0, ...(seen ?? []).map((each) => each.shown));
 
 const press = async (page: Page, moving: string, ms: number) => {
-  const moments = await call<Moment[]>(page, "press", [moving, ".action"], ms);
+  const moments = await call<Moment[]>(page, "press", [moving, ".narrated"], ms);
   const frames = moments.map(({ at, seen }) => ({
     at,
     moving: shown(seen[moving]),
     count: seen[moving]!.length,
-    words: seen[".action"]!.filter(({ letters }) => letters > 0).map(({ text }) => text).join(""),
-    letters: Math.max(0, ...seen[".action"]!.map(({ letters }) => letters)),
+    words: seen[".narrated"]!.filter(({ letters }) => letters > 0).map(({ text }) => text).join(""),
+    letters: Math.max(0, ...seen[".narrated"]!.map(({ letters }) => letters)),
   }));
   const told = frames.map((frame, i) => `${i}: ${Math.round(frame.at)} ${frame.moving.toFixed(2)} x${frame.count} "${frame.words}" ${frame.letters}`).join("\n");
   const firstWords = frames.findIndex(({ words }) => words.includes("T"));
@@ -178,7 +178,7 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
   }, 60_000);
 
   test("before the words that go on in a box whose height moves, it holds them and leaves the words before on screen", async () => {
-    const styles = "define style.action {\n  width = 200px\n  transition = \"height 0.2s\"\n}";
+    const styles = "define style.narrated {\n  width = 200px\n  transition = \"height 0.2s\"\n}";
     await inPage(story(`Abso.. >\n.. [[open phone using fade over 0.6s wait]] lutely. ${LONG}`, { styles }), async (page) => {
       const before = await press(page, ".phone", 500);
       const standing = before.frames.at(-1)!.letters;

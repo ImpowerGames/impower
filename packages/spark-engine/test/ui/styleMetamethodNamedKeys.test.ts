@@ -10,7 +10,7 @@ ${keys}  color = "red"
 }
 
 layout main {
-  action.card {
+  content.card #kind=action {
     text
   }
 }

@@ -18,6 +18,7 @@ const { default: workspace } = await import("../../src/modules/spark-editor/work
 const { default: WorkspaceAssets } = await import("../../src/modules/spark-editor/workspace/WorkspaceAssets");
 const { setAssetFiles } = await import("../../src/modules/spark-editor/utils/assetTypes");
 const { NAME_MESSAGES } = await import("../../src/modules/spark-editor/utils/fileListModel");
+const { isScriptPath } = await import("../../src/modules/spark-editor/utils/scriptFiles");
 const { PROJECT_SETTINGS_SCHEMA } = await import("../../src/modules/spark-editor/workspace/settings/settingsSchema");
 
 const PROJECT = "p";
@@ -234,6 +235,16 @@ describe("the Assets page's file intents", () => {
     expect(items).toMatchObject([{ rel: "Assets/Audio/horn.url", address: "https://cdn.example.com/horn.mp3" }]);
     expect(new TextDecoder().decode(await items[0]!.getBuffer())).toBe("https://cdn.example.com/horn.mp3");
     expect(await assets.addLink("https://example.com/about", "about", "")).toBe("Assets/Other/about.url");
+  });
+
+  it("lets a .luau file take the extension of a module, and keeps its own under any other name", async () => {
+    const { assets } = fakeWorkspace({ "lib/helpers.luau": "x", "lib/tools.luau": "x", "lib/old.sdm": "x" });
+    await assets.load();
+    await expect(assets.rename("lib/helpers.luau", "old.sdm")).rejects.toThrow(NAME_MESSAGES.taken);
+    expect(await assets.rename("lib/helpers.luau", "helpers.sdm")).toBe("lib/helpers.sdm");
+    expect(Object.keys(workspace.assetListing.value!.files)).toEqual(["lib/tools.luau"]);
+    expect(isScriptPath("lib/helpers.sdm")).toBe(true);
+    expect(await assets.rename("lib/tools.luau", "kit")).toBe("lib/kit.luau");
   });
 
   it("renames a file in place, keeping its extension, and moves its references when scripts use it", async () => {

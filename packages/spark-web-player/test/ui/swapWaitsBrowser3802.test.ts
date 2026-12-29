@@ -99,8 +99,8 @@ const PLACES: Place[] = [
     template.actor { portrait #clear { image } }
   }
   below { text "Below" }
-  action #clear { text }
-  dialogue #clear { text }
+  content #kind=action #clear { text }
+  content #kind=dialogue #clear { text }
 }`,
         `${look("actor", 120, looks)}
 define style.portrait {
@@ -119,7 +119,7 @@ MIA: <speed=0>Three.`,
     source: (swap, looks) =>
       story(
         `layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {
@@ -159,7 +159,7 @@ ${look("settings", 60, looks)}`,
     end
   }
   below { text "Below" }
-  action #clear { text }
+  content #kind=action #clear { text }
 }`,
         `${look("plate", 120, looks)}
 ${look("badge", 60, looks)}`,
@@ -181,7 +181,7 @@ ${LINE}
     aside #clear { text }
   }
   below { text "Below" }
-  action #clear { text }
+  content #kind=action #clear { text }
 }`,
         `${look("thought", 120, looks)}
 ${look("aside", 60, looks)}`,
@@ -223,7 +223,7 @@ afterAll(async () => {
 const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
   page.evaluate(({ name, args }) => (window as any).leavingProbe[name](...args), { name, args }) as Promise<T>;
 
-const inPage = async (source: string, run: (page: Page) => Promise<void>, play = true) => {
+const inPage = async (source: string, first: string | undefined, run: (page: Page) => Promise<void>) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -231,10 +231,9 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>, play =
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "leavingProbe" in window);
-    await call(page, "boot", source, css, play);
-    if (play) {
-      await call(page, "watch", [], 100);
-      await call(page, "settled");
+    await call(page, "boot", source, css, first !== undefined);
+    if (first !== undefined) {
+      await call(page, "arrived", first);
     }
     await run(page);
     expect(errors).toEqual([]);
@@ -243,10 +242,10 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>, play =
   }
 };
 
-const WORDS = ".action";
+const WORDS = ".content[data-kind=action]";
 
 const press = (page: Page, { old, next }: Pick<Place, "old" | "next">, ms: number) =>
-  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".action, #game-ui .dialogue"], ms);
+  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".content[data-kind=action], #game-ui .content[data-kind=dialogue]"], ms);
 
 const shown = (seen: readonly Seen[] | undefined) => Math.max(0, ...(seen ?? []).map((each) => each.shown));
 
@@ -265,7 +264,7 @@ const tell = (frames: ReturnType<typeof drawn>) =>
 describe("in Chromium, what arrives in an element with `#swap=wait` waits for what leaves it (#3802)", () => {
   for (const place of PLACES) {
     test(`${place.name}: the old one keeps its room until it is gone, then the new one arrives and the space closes up`, async () => {
-      await inPage(place.source(WAIT), async (page) => {
+      await inPage(place.source(WAIT), place.old, async (page) => {
         const frames = drawn(await press(page, place, 1300), place);
         const told = tell(frames);
         expect(frames.filter(({ old, next }) => old > 0.03 && next > 0), told).toEqual([]);
@@ -285,7 +284,7 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
     }, 60_000);
 
     test(`${place.name}: without the prop the two overlap`, async () => {
-      await inPage(place.source(""), async (page) => {
+      await inPage(place.source(""), place.old, async (page) => {
         const frames = drawn(await press(page, place, 700), place);
         expect(frames.filter(({ old, next }) => old > 0.05 && next > 0.05).length, tell(frames)).toBeGreaterThan(5);
       });
@@ -295,7 +294,7 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
       ["the old one is leaving", 200],
       ["the new one comes in", 600],
     ])(`${place.name}: a click while %s finishes both`, async (_, ms) => {
-      await inPage(place.source(WAIT), async (page) => {
+      await inPage(place.source(WAIT), place.old, async (page) => {
         await press(page, place, ms);
         const frames = drawn(await press(page, place, 120), place);
         const told = tell(frames);
@@ -307,10 +306,32 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
     }, 60_000);
   }
 
-  const [, slot, branch] = PLACES as [Place, Place, Place, Place];
+  const [cast, slot, branch] = PLACES as [Place, Place, Place, Place];
+
+  test("the page is not settled while a motion is prepared and has not started", async () => {
+    await inPage(cast.source(WAIT), cast.old, async (page) => {
+      const seen = await page.evaluate(async (selector) => {
+        const { settled } = (window as any).leavingProbe;
+        const motion = document.querySelector(`#game-ui ${selector}`)!.animate({ opacity: [0, 1] }, 100);
+        motion.pause();
+        let over = false;
+        const settling = settled().then(() => {
+          over = true;
+        });
+        for (let i = 0; i < 30; i += 1) {
+          await new Promise(requestAnimationFrame);
+        }
+        const early = over;
+        motion.play();
+        await settling;
+        return { early, motion: motion.playState };
+      }, cast.old);
+      expect(seen).toEqual({ early: false, motion: "finished" });
+    });
+  }, 60_000);
 
   test("words outside the group type while the old one still leaves", async () => {
-    await inPage(branch.source(WAIT, { out: "1s" }), async (page) => {
+    await inPage(branch.source(WAIT, { out: "1s" }), branch.old, async (page) => {
       const moments = await call<Moment[]>(page, "press", [branch.old, WORDS], 900);
       const typing = moments.filter(({ seen }) => shown(seen[branch.old]) > 0.3 && seen[WORDS]!.some(({ text }) => text.includes("Two")));
       expect(typing.length).toBeGreaterThan(10);
@@ -322,7 +343,7 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
     ["no motion", "opacity = 1", ""],
   ])("what leaves with %s is gone at once, and the new one arrives in the same frame", async (_, hide, extra) => {
     const source = branch.source(WAIT, { hide, out: "0s" }).replace("scene start", `${extra}\nscene start`);
-    await inPage(source, async (page) => {
+    await inPage(source, branch.old, async (page) => {
       const frames = drawn(await press(page, branch, 700), branch);
       const told = tell(frames);
       const leaves = frames.findLastIndex(({ old }) => old > 0) + 1;
@@ -341,23 +362,23 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
       expect(seen[gone]).toEqual([]);
       expect(await page.locator("[data-swap-state]").count()).toBe(0);
     };
-    await inPage(source, async (page) => {
+    await inPage(source, slot.old, async (page) => {
       await press(page, slot, 400);
       await call(page, "loadSave", source, css, slot.next, await call(page, "save"));
       await only(page, slot.next, slot.old);
     });
-    await inPage(source, async (page) => {
+    await inPage(source, slot.old, async (page) => {
       await press(page, slot, 400);
       await call(page, "stepBack", slot.old, true);
       await only(page, slot.old, slot.next);
     });
     await inPage(
       source,
+      undefined,
       async (page) => {
         await call(page, "preview", source.split("\n").findIndex((text) => text.includes("Two is")), slot.next);
         await only(page, slot.next, slot.old);
       },
-      false,
     );
   }, 90_000);
 });

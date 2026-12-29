@@ -298,8 +298,8 @@ An ordinary element marked `#clear` beside a stream lasts one line, whether or n
 store narration_stays = false
 
 layout stage_ui {
-  action #clear={not narration_stays} { text }
-  dialogue #clear { text }
+  content #kind=action #clear={not narration_stays} { text }
+  content #kind=dialogue #clear { text }
 }
 ```
 
@@ -448,7 +448,7 @@ end
 
 A `local` belongs to a scene, a branch, a choice's body or a function. At the top level of any script, `main.sd` included, it is an error: _local declaration must be inside a scene, branch or function; use store or const at the top level_. Inside a function, a `const` or a `define` is the function's own and is allowed.
 
-**`run` calls a Luau file.** At a script's top level, `run` runs the file once each time the story starts, with the declarations and before the story's first line, after every `store` and `const` of the project has its value; the scripts' `run` lines run in the order the scripts are read, `main.sd` first and the others by path. The globals the file defines therefore exist in every scene, one a preview starts in included. An error the file raises there is an error on its `run` line, as an error a `store`'s value raises is on the `store`'s. Inside a scene or a branch, `run` runs the file where its line stands, as often as the line runs. It takes either form:
+**`run` calls a module file.** A module is a file of Luau code whose name ends in `.sdm`, such as `helpers.sdm`. At a script's top level, `run` runs the file once each time the story starts, with the declarations and before the story's first line, after every `store` and `const` of the project has its value; the scripts' `run` lines run in the order the scripts are read, `main.sd` first and the others by path. The globals the file defines therefore exist in every scene, one a preview starts in included. An error the file raises there is an error on its `run` line, as an error a `store`'s value raises is on the `store`'s. Inside a scene or a branch, `run` runs the file where its line stands, as often as the line runs. It takes either form:
 
 ```sparkdown
 // the one helpers.sdm anywhere in the project
@@ -457,7 +457,7 @@ run helpers
 run "./lib/helpers"
 ```
 
-An unquoted name is the file's name before its first dot, and it must name one `.sdm` file in the project: two candidates are an error listing both, and an unquoted name with a slash in it asks you to quote it as a path.
+An unquoted name is the file's name before its first dot, and it must name one `.sdm` file in the project: two candidates are an error listing both, and an unquoted name with a slash in it asks you to quote it as a path. A `.luau` file is not read: where `run` finds only `helpers.luau`, the error asks you to rename it to `helpers.sdm`.
 
 **Assets are per project.** An asset's name is its file name without the extension, shared by the whole project, so two assets with one name anywhere in the project warn on both files. A subfolder that holds its own `main.sd` is a separate project: its scripts and assets are not part of the parent's, and its asset names are its own. In the web editor, the layout migration currently moves a sub-project's assets out of its folder, so this separation holds in a folder layout such as VS Code's.
 

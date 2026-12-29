@@ -2,7 +2,7 @@ import { setStructField } from "../../program/StructDefinition";
 import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
-import { displayScriptPath, luauFileName, unshadowedLuauFiles } from "../syntax/parser";
+import { displayScriptPath, luauFileName } from "../syntax/parser";
 import {
   DECLARATION_LOCATION_KEYS,
   type ScriptDeclarations,
@@ -108,7 +108,7 @@ function findLuauNameCollisions(
   work: ReturnType<PassWorkCounter["pass"]>,
 ): AssetCollision[] {
   const byName = new Map<string, string[]>();
-  for (const uri of unshadowedLuauFiles(files)) {
+  for (const uri of files) {
     evaluatedIn(work, uri);
     const name = luauFileName(uri, asWritten);
     byName.set(name, [...(byName.get(name) ?? []), uri]);

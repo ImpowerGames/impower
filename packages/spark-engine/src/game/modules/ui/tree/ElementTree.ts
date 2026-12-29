@@ -2,12 +2,13 @@ import {
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   carriesComponentName,
+  isBuiltInLineKind,
   isContent,
   kindOf,
   matchesSelector,
   takesKindProp,
   toDataAttributeName,
-  writtenName,
+  lineName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import type { Event } from "../../../core/types/Event";
@@ -238,14 +239,14 @@ export class ElementTree {
 
   noteNames(el: Element, node: ElementNode): void {
     const takesKind = takesKindProp(node);
-    if (!takesKind && !carriesComponentName(node)) {
+    const kind = kindOf(node, isContent(node) ? this.kindAround(el) : undefined);
+    if (!takesKind && !carriesComponentName(node) && ![node.tag, ...node.classes].some(isBuiltInLineKind)) {
       return;
     }
-    const kind = kindOf(node, isContent(node) ? this.kindAround(el) : undefined);
     if (kind) {
       (isContent(node) ? this._contentKinds : this._templateKinds).set(el, kind);
     }
-    this._writtenNames.set(el, writtenName(node, kind));
+    this._writtenNames.set(el, lineName(node, kind));
     if (takesKind) {
       this._revision += 1;
     }

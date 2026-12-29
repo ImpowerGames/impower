@@ -57,10 +57,10 @@ describe("the generated grammar matches its YAML source", () => {
 
   test("LuauTargetTypeCastOperator matches the `::` operator in both copies", () => {
     expect(GENERATED.repository.LuauTargetTypeCastOperator.match).toBe(
-      "(?:[:][:])",
+      "[:][:]",
     );
     expect(VSCODE.repository.LuauTargetTypeCastOperator.match).toBe(
-      "(?:[:][:])",
+      "[:][:]",
     );
   });
 });

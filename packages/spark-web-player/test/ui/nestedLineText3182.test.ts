@@ -48,20 +48,20 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
   test.each([
     [
       "a stream entry rooted at a kind-named element",
-      "  stream {\n    template.dialogue.bubble { framed { dialogue { text } } }\n  }",
-      ".phone > .stream > .dialogue.bubble > .box > .dialogue > .text",
+      "  stream {\n    template.bubble #kind=dialogue { framed { content { text } } }\n  }",
+      ".phone > .stream > .bubble > .box > .content > .text",
       ["slot line one", "slot line two"],
     ],
     [
       "a plain layout",
-      "  dialogue { framed { dialogue { text } } }",
-      ".phone > .dialogue > .box > .dialogue > .text",
+      "  content #kind=dialogue { framed { content #kind=dialogue { text } } }",
+      ".phone > .content[data-kind=dialogue] > .box > .content[data-kind=dialogue] > .text",
       ["slot line two"],
     ],
     [
       "a plain wrapper in a plain layout",
-      "  dialogue { wrap { dialogue { text } } }",
-      ".phone > .dialogue > .wrap > .dialogue > .text",
+      "  content #kind=dialogue { wrap { content #kind=dialogue { text } } }",
+      ".phone > .content[data-kind=dialogue] > .wrap > .content[data-kind=dialogue] > .text",
       ["slot line two"],
     ],
   ])("shows the line in a kind-named element around the text: %s", async (_, body, leaf, expected) => {
@@ -72,14 +72,14 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
   test.each([
     [
       "a stream entry",
-      "  stream {\n    template.dialogue.bubble { framed { text } }\n  }",
-      ".phone > .stream > .dialogue.bubble > .box > .text",
+      "  stream {\n    template.bubble #kind=dialogue { framed { text } }\n  }",
+      ".phone > .stream > .bubble > .box > .text",
       2,
     ],
     [
       "a plain layout",
-      "  dialogue { framed { text } }",
-      ".phone > .dialogue > .box > .text",
+      "  content #kind=dialogue { framed { text } }",
+      ".phone > .content[data-kind=dialogue] > .box > .text",
       1,
     ],
   ])("leaves a text with no kind-named element directly around it empty: %s", async (_, body, leaf, count) => {

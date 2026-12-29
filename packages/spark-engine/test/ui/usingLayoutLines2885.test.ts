@@ -4,7 +4,7 @@ import { wire } from "./harness/wireMessages";
 
 const MAIN = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -115,6 +115,32 @@ end
     h.reset();
     await drive(h);
     expect(played(h).map((list) => list.map((a) => a.name))).toEqual([["hide", "shake"]]);
+  });
+
+  test("a looping `with` repeats on the layout that opens and plays one pass on the layout that closes (I-2904)", async () => {
+    const { h, ui } = await start(`${MAIN}layout inventory {
+  text "Bag"
+}
+
+scene start
+  [[open inventory with shake loop]]
+  Hello.
+  [[close inventory with shake loop]]
+  Bye.
+end
+`);
+    const iterations = () =>
+      sent(h, "ui/animate").flatMap((m: any) =>
+        (m.params?.effects ?? []).flatMap((e: any) => e.animations.map((a: any) => [a.$name, a.timing.iterations])),
+      );
+    h.reset();
+    await drive(h);
+    expect(iterations()).toEqual([["show", 1], ["shake", "infinite"]]);
+    await drive(h, true);
+    h.reset();
+    await drive(h);
+    expect(iterations()).toEqual([["hide", 1], ["shake", 1]]);
+    expect(ui._mountedLayouts.has("inventory")).toBe(false);
   });
 
   test("on a styled layout a `with` plays beside the styled arrival and departure", async () => {
@@ -280,7 +306,7 @@ end
     async (verb, line, half) => {
       const { h } = await start(`layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -391,7 +417,7 @@ end
 
   const SCREEN_MAIN = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -502,7 +528,7 @@ layout inventory {
 
   const TWO_LAYERS = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -717,7 +743,7 @@ layout settings {
   describe("an outer layout being taken away gets no part", () => {
     const STYLED_MENU = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -794,7 +820,7 @@ layout inventory {
 
   const SWAP = (pauseScreen: boolean) => `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

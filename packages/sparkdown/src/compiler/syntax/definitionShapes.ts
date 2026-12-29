@@ -6,15 +6,16 @@ const joined = <T>(a: T | undefined, b: T | undefined, join: (a: T, b: T) => T):
 
 export const takesAnyName = ({ unknown, kinds }: WrittenNames): boolean => unknown === true && !kinds;
 
+const namesUnder = ({ keys, open }: WrittenNames, key: string): WrittenNames | undefined => (keys && Object.hasOwn(keys, key) ? keys[key] : open);
+
+export const joinNames = (a: WrittenNames | undefined, b: WrittenNames | undefined): WrittenNames | undefined => joined(a, b, mergeNames);
+
 export function mergeNames(a: WrittenNames, b: WrittenNames): WrittenNames {
   if (takesAnyName(a) || takesAnyName(b)) return { unknown: true };
-  const keys = joined(a.keys, b.keys, (a, b) => {
-    const merged = new Map(Object.entries(a));
-    for (const [key, names] of Object.entries(b)) merged.set(key, joined(merged.get(key), names, mergeNames)!);
-    return Object.fromEntries(merged);
-  });
-  const items = joined(a.items, b.items, mergeNames);
-  const open = joined(a.open, b.open, mergeNames);
+  const named = new Set([...Object.keys(a.keys ?? {}), ...Object.keys(b.keys ?? {})]);
+  const keys = a.keys || b.keys ? Object.fromEntries([...named].map((key) => [key, joinNames(namesUnder(a, key), namesUnder(b, key))!])) : undefined;
+  const items = joinNames(a.items, b.items);
+  const open = joinNames(a.open, b.open);
   const kinds = joined(a.kinds, b.kinds, (a, b) => [...new Set([...a, ...b])]);
   return { ...(kinds ? { unknown: true, kinds } : {}), ...(keys ? { keys } : {}), ...(items ? { items } : {}), ...(open ? { open } : {}) };
 }

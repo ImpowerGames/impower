@@ -33,10 +33,10 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }

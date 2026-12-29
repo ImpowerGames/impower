@@ -18,7 +18,7 @@ async function renderStoryLine(line: string, prologue = "") {
   await h.ready;
   await h.rerender(src, at);
   await flushMicrotasks(10);
-  const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+  const text = h.overlay.querySelector(".dialogue > .content > .text") as HTMLElement | null;
   const letters = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
   const css = [...h.overlay.querySelectorAll("style")]
     .map((s) => s.textContent ?? "")

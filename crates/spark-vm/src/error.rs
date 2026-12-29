@@ -1,13 +1,18 @@
 //! The reasons the VM declines an operation, and the errors a script raises.
 //!
-//! An operation that can decline returns its own error enum, such as [`LinkError`], and changes nothing when it does. What goes wrong while the script runs is never returned as an error: it is a [`Diagnostic`] in the result of the operation that ran the script, and an error among them ends the story. A [`Fault`] is the one error the VM raises by itself, for a program whose instructions do not fit the story they run in.
+//! An operation that can decline returns its own error enum, such as [`LinkError`] or [`CallError`], and changes nothing when it does unless its documentation says otherwise. What goes wrong while the script runs is never returned as an error: it is a [`Diagnostic`] in the result of the operation that ran the script, and an error among them ends the story. Inside the VM, an instruction that does not finish returns a [`Fault`]. A [`Raised`] is each error the VM itself raises for a script, worded as Luau words it, and it becomes a fault that a protected call catches.
 
-use alloc::string::String;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use core::fmt;
 
 use spark_program::Address;
 
-use crate::heap::SetError;
+use crate::heap::{GrowError, SetError, WriteError};
+use crate::native::ScriptError;
+use crate::vm::ConditionTaken;
+
+pub(crate) use crate::native::NativeFault as Fault;
 
 /// Why [`Vm::new`](crate::Vm::new) makes no VM of a program.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,11 +26,6 @@ pub enum LinkError {
     Instruction {
         /// Where the first of them is.
         address: Address,
-    },
-    /// The program runs declarations when a story is made of it, which this VM does not do yet.
-    Declarations {
-        /// How many it runs.
-        count: usize,
     },
 }
 
@@ -43,10 +43,6 @@ impl fmt::Display for LinkError {
                 "The program holds, at offset {} of chunk {}, an instruction that this VM does not run yet.",
                 address.offset(),
                 address.chunk()
-            ),
-            Self::Declarations { count } => write!(
-                f,
-                "The program runs {count} declarations, and this VM does not run a declaration yet."
             ),
         }
     }
@@ -83,37 +79,290 @@ pub struct DeclarationDiagnostic {
     pub global: u32,
 }
 
-/// Why the VM stops a story whose program does not fit it.
-///
-/// A program its reader accepted names only strings it holds, and linking resolves every function it calls and refuses every instruction the VM does not run. What no reader checks is what an instruction finds on the stack when it runs. A fault that a table raised is worded as Luau words it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Fault {
-    /// An instruction takes more values off the stack than the stack holds.
-    StackUnderflow {
-        /// How many values the instruction takes.
-        needed: usize,
-        /// How many values the stack holds.
-        held: usize,
+/// Why [`Vm::call`](crate::Vm::call) returns no values.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CallError {
+    /// The program defines no function of that name.
+    UnknownFunction,
+    /// The story stands inside a line, where a limit stopped a run, and a call runs between lines.
+    Paused,
+    /// The function raised an error, which has stopped the story.
+    Raised {
+        /// What the call raised, the error last.
+        diagnostics: Vec<Diagnostic>,
+        /// Each decision condition the call evaluated before the error, in order.
+        conditions: Vec<ConditionTaken>,
+        /// How many times the call drew from the story's random generator.
+        draws: u32,
+        /// How many times the call read something the story does not hold.
+        ambient_reads: u32,
     },
-    /// An instruction is one that linking refuses, or names a string or a function that linking did not resolve.
-    Unlinked,
-    /// An instruction builds a table with a key that no table holds, or one too large to hold.
-    Table(SetError),
 }
 
-impl fmt::Display for Fault {
+impl fmt::Display for CallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::StackUnderflow { needed, held } => write!(
-                f,
-                "The instruction takes {needed} values off the stack, and the stack holds {held}."
-            ),
-            Self::Unlinked => f.write_str(
-                "The instruction is one that the VM did not link, or names a string or a library function that it did not.",
-            ),
-            Self::Table(error) => error.fmt(f),
+            Self::UnknownFunction => f.write_str("The program defines no function of that name."),
+            Self::Paused => {
+                f.write_str("The story stands inside a line, and a call runs between lines.")
+            }
+            Self::Raised { diagnostics, .. } => match diagnostics.last() {
+                Some(raised) => write!(f, "The function raised an error: {}", raised.message),
+                None => f.write_str("The function raised an error."),
+            },
         }
     }
 }
 
-impl core::error::Error for Fault {}
+impl core::error::Error for CallError {}
+
+/// Why [`Vm::global`](crate::Vm::global) reads no value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GlobalError {
+    /// The story holds no global of that name.
+    UnknownGlobal,
+}
+
+impl fmt::Display for GlobalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownGlobal => f.write_str("The story holds no global of that name."),
+        }
+    }
+}
+
+impl core::error::Error for GlobalError {}
+
+/// The key an index names, as an error says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum KeyShown {
+    /// A string short enough to quote, up to its first zero byte.
+    Name(String),
+    /// What `type` calls any other key.
+    Kind(&'static str),
+}
+
+/// An error the VM raises for a script. Its `Display` is the message Luau raises for the same operation, or the TypeScript VM's for an operator that Luau does not have.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Raised {
+    /// An arithmetic operator was given a value that is no number and that no metamethod takes.
+    Arithmetic {
+        /// The operator, as its metamethod names it without the underscores.
+        operator: &'static str,
+        /// What `type` calls the left operand.
+        left: &'static str,
+        /// What `type` calls the right operand, which is the left one again for an operator of one operand.
+        right: &'static str,
+    },
+    /// An ordering was asked of two values that are not both numbers or both strings and that no metamethod orders.
+    Compare {
+        /// What `type` calls the left operand.
+        left: &'static str,
+        /// `<` or `<=`.
+        operator: &'static str,
+        /// What `type` calls the right operand.
+        right: &'static str,
+    },
+    /// `..` was given a value that is neither a string nor a number and that no metamethod joins.
+    Concatenate {
+        /// What `type` calls the left operand.
+        left: &'static str,
+        /// What `type` calls the right operand.
+        right: &'static str,
+    },
+    /// `#` was given a value that has no length.
+    Length {
+        /// What `type` calls the value.
+        of: &'static str,
+    },
+    /// A value that holds no entries was indexed.
+    Index {
+        /// What `type` calls the value.
+        base: &'static str,
+        /// The key.
+        key: KeyShown,
+    },
+    /// A value that is no function, and has no `__call`, was called.
+    Call {
+        /// What `type` calls the value.
+        of: &'static str,
+    },
+    /// A method was called that its receiver does not have.
+    MissingMethod {
+        /// The method's name.
+        name: String,
+        /// What `type` calls the receiver.
+        of: &'static str,
+    },
+    /// A frozen table was written.
+    Readonly,
+    /// A table was given a key that no table holds, or grew past what a table can hold.
+    Table(SetError),
+    /// An index went through more `__index` tables than Luau follows.
+    IndexChain,
+    /// A write went through more `__newindex` tables than Luau follows.
+    NewIndexChain,
+    /// A `__len` metamethod returned a value that is no number.
+    LengthResult,
+    /// An operator that only a story has was given nil.
+    StoryOperator {
+        /// The operator's name in a program.
+        name: &'static str,
+    },
+    /// An operator that only a story has was given a value it has no meaning for.
+    StoryOperand {
+        /// The operator's name in a program.
+        name: &'static str,
+        /// What the TypeScript VM calls the operand's kind.
+        kind: &'static str,
+    },
+    /// More functions were being called at once, or more values held, than the VM has room for.
+    StackOverflow,
+    /// A call names a function the program does not define.
+    NoTarget,
+    /// A condition of a story was given a reference to a scene, a function or a label.
+    ConditionTarget {
+        /// The label the reference shows.
+        label: String,
+    },
+}
+
+impl fmt::Display for Raised {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Arithmetic {
+                operator,
+                left,
+                right,
+            } if left == right => write!(f, "attempt to perform arithmetic ({operator}) on {left}"),
+            Self::Arithmetic {
+                operator,
+                left,
+                right,
+            } => write!(
+                f,
+                "attempt to perform arithmetic ({operator}) on {left} and {right}"
+            ),
+            Self::Compare {
+                left,
+                operator,
+                right,
+            } => write!(f, "attempt to compare {left} {operator} {right}"),
+            Self::Concatenate { left, right } => {
+                write!(f, "attempt to concatenate {left} with {right}")
+            }
+            Self::Length { of } => write!(f, "attempt to get length of a {of} value"),
+            Self::Index {
+                base,
+                key: KeyShown::Name(name),
+            } => write!(f, "attempt to index {base} with '{name}'"),
+            Self::Index {
+                base,
+                key: KeyShown::Kind(kind),
+            } => write!(f, "attempt to index {base} with {kind}"),
+            Self::Call { of } => write!(f, "attempt to call a {of} value"),
+            Self::MissingMethod { name, of } => {
+                write!(f, "attempt to call missing method '{name}' of {of}")
+            }
+            Self::Readonly => WriteError::Frozen.fmt(f),
+            Self::Table(error) => error.fmt(f),
+            Self::IndexChain => f.write_str("'__index' chain too long; possible loop"),
+            Self::NewIndexChain => f.write_str("'__newindex' chain too long; possible loop"),
+            Self::LengthResult => f.write_str("'__len' must return a number"),
+            Self::StoryOperator { name } => {
+                write!(f, "Attempting to perform {name} on a nil value.")
+            }
+            Self::StoryOperand { name, kind } => {
+                write!(f, "Cannot perform operation {name} on {kind}")
+            }
+            Self::StackOverflow => f.write_str("stack overflow"),
+            Self::NoTarget => f.write_str("Divert target not found."),
+            Self::ConditionTarget { label } => write!(
+                f,
+                "Shouldn't use a divert target (to {label}) as a conditional value. Did you intend a function call 'likeThis()' or a read count check 'likeThis'? (no arrows)"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for Raised {}
+
+impl From<Raised> for Fault {
+    fn from(raised: Raised) -> Self {
+        Self::ScriptError(ScriptError::message(raised.to_string()))
+    }
+}
+
+impl From<SetError> for Fault {
+    fn from(error: SetError) -> Self {
+        Raised::Table(error).into()
+    }
+}
+
+impl From<GrowError> for Fault {
+    fn from(error: GrowError) -> Self {
+        Raised::Table(error.into()).into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::ToString;
+
+    use super::{KeyShown, Raised};
+    use crate::heap::SetError;
+
+    #[test]
+    fn an_arithmetic_error_names_one_type_when_both_operands_have_it() {
+        let mixed = Raised::Arithmetic {
+            operator: "add",
+            left: "nil",
+            right: "number",
+        };
+        let same = Raised::Arithmetic {
+            operator: "unm",
+            left: "table",
+            right: "table",
+        };
+
+        assert_eq!(
+            mixed.to_string(),
+            "attempt to perform arithmetic (add) on nil and number"
+        );
+        assert_eq!(
+            same.to_string(),
+            "attempt to perform arithmetic (unm) on table"
+        );
+    }
+
+    #[test]
+    fn an_index_error_quotes_a_name_and_names_the_kind_of_any_other_key() {
+        let named = Raised::Index {
+            base: "nil",
+            key: KeyShown::Name("x".to_string()),
+        };
+        let other = Raised::Index {
+            base: "number",
+            key: KeyShown::Kind("boolean"),
+        };
+
+        assert_eq!(named.to_string(), "attempt to index nil with 'x'");
+        assert_eq!(other.to_string(), "attempt to index number with boolean");
+    }
+
+    #[test]
+    fn a_table_s_refusal_and_a_frozen_table_read_as_luau_words_them() {
+        assert_eq!(
+            Raised::Readonly.to_string(),
+            "attempt to modify a readonly table"
+        );
+        assert_eq!(
+            Raised::Table(SetError::NanKey).to_string(),
+            "table index is NaN"
+        );
+        assert_eq!(
+            Raised::Call { of: "nil" }.to_string(),
+            "attempt to call a nil value"
+        );
+    }
+}

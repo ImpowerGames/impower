@@ -1,0 +1,2 @@
+a-list-nested-deeper-than-the-vm-reads-is-copied-down-to-the-de-48fa5054
+a-table-nested-deeper-than-the-vm-reads-is-copied-down-to-the-d-b1b6c3f0

@@ -1,21 +1,15 @@
-export const LUAU_EXTENSION = ".luau";
+export const LUAU_EXTENSION = ".sdm";
 
-export const LUAU_EXTENSIONS: readonly string[] = [".sdm", LUAU_EXTENSION];
-
-export const luauExtensionOf = (path: string): string =>
-  LUAU_EXTENSIONS.find((extension) => path.endsWith(extension)) ?? "";
+export const UNREAD_LUAU_EXTENSION = ".luau";
 
 export const hasLuauExtension = (path: string): boolean =>
-  luauExtensionOf(path) !== "";
+  path.endsWith(LUAU_EXTENSION);
 
 export const withoutLuauExtension = (path: string): string =>
-  path.slice(0, path.length - luauExtensionOf(path).length);
+  hasLuauExtension(path) ? path.slice(0, -LUAU_EXTENSION.length) : path;
 
-export function unshadowedLuauFiles(luauUris: readonly string[]): string[] {
-  const present = new Set(luauUris);
-  return luauUris.filter((uri) => {
-    const extension = luauExtensionOf(uri);
-    const preferred = LUAU_EXTENSIONS.slice(0, LUAU_EXTENSIONS.indexOf(extension));
-    return !preferred.some((other) => present.has(withoutLuauExtension(uri) + other));
-  });
-}
+export const hasUnreadLuauExtension = (path: string): boolean =>
+  path.endsWith(UNREAD_LUAU_EXTENSION);
+
+export const renamedLuauFile = (path: string): string =>
+  path.slice(0, -UNREAD_LUAU_EXTENSION.length) + LUAU_EXTENSION;

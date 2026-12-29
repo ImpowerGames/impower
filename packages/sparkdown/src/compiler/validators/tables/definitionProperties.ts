@@ -1,7 +1,7 @@
 import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
-import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
+import { joinNames, mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
 import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt, fixedShapeBeside, hasFixedFields } from "../../syntax/fixedFields";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
@@ -197,15 +197,12 @@ const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, 
 
 const namesWrittenInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
   const property = propertiesOf(layers).find(({ key }) => key === segment);
-  if (property) {
-    const written = writtenInside(layers, property);
-    if (written) return written;
-    const marks = layers.filter(({ shape }) => shape.open);
-    const mark = marks.findIndex(({ shape }) => shape.openWritten);
-    if (mark >= 0 && (property.openMarks ?? 0) > mark) return marks[mark]!.shape.openWritten;
-  }
+  const marks = layers.filter(({ shape }) => shape.open);
+  const mark = marks.findIndex(({ shape }) => shape.openWritten);
+  const marked = !property || (property.openMarks ?? 0) > mark ? marks[mark]?.shape.openWritten : undefined;
+  const written = (property && writtenInside(layers, property)) ?? marked;
   const named = names?.keys && Object.hasOwn(names.keys, segment) ? names.keys[segment] : undefined;
-  return named ?? (isIndex(segment) ? names?.items : undefined) ?? (property ? names?.open : undefined);
+  return joinNames(written, named ?? joinNames(isIndex(segment) ? names?.items : undefined, names?.open));
 };
 
 const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefined => {
@@ -587,7 +584,7 @@ export const propertyOwner = (read: ProjectReadView, type: string, name: string,
 
 const OWN: DefinitionShape = { declares: "own" };
 
-type PictureFileKey = "data" | "width" | "height" | "attribute_vocabulary";
+type PictureFileKey = "data" | "width" | "height" | "unsized" | "attribute_vocabulary";
 
 const FILE_KEYS: Required<Record<Exclude<keyof File, "text" | PictureFileKey>, DefinitionShape>> = {
   uri: OWN,
@@ -604,6 +601,7 @@ const PICTURE_FILE_KEYS: typeof FILE_KEYS & Record<PictureFileKey, DefinitionSha
   data: OWN,
   width: OWN,
   height: OWN,
+  unsized: OWN,
   attribute_vocabulary: OWN,
 };
 

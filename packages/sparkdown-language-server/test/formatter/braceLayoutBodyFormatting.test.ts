@@ -23,7 +23,7 @@ layout inventory {
       text.empty "Your bag is empty."
     end
     choice.0 { text }
-    title { stroke; text }
+    content #kind=title { stroke; text }
     row { text "a" #width=5; text "b" }
     card("Inventory") { text "body" }
   }
