@@ -91,6 +91,11 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     }
   });
 
+  test.each(["string", "string?", "string | nil"])("a cast to `%s` in its place is held to its type, also on a right word", async (type) => {
+    const value = `"calm" :: ${type}`;
+    for (const declared of ['timing: Mood | Opt = "calm"', "timing: Opt? = nil"]) expect((await inBothModes(giving(declared, `timing = ${value}`))).map((report) => report.split(": Expected")[0])).toEqual([value]);
+  });
+
   test("by a field of a store", async () => {
     expect(await inBothModes(giving("timing: Opt = {}", "timing = held.word", lines('store held = { word = "slow" }')))).toEqual(slow("Opt", "held.word"));
   });
@@ -123,13 +128,22 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     });
 
     test("a store whose written type is made of words", async () => {
-      const stores = lines('type Word = "slow" | "fast"', 'store inline: "slow" | "fast" = "slow"', 'store named: Word = "slow"', 'store left_out: Word? = "slow"');
+      const stores = lines('type Word = "slow" | "fast"', 'store inline: "slow" | "fast" = "slow"', 'store named: Word = "slow"', 'store left_out: Word? = "slow"', 'store with_nil: Word | nil = "slow"', 'store text_or_nil: string | nil = "slow"');
       for (const value of ["inline", "named"]) {
         expect(await inBothModes(stores + made(value))).toEqual([wrong(value, "Opt", '"fast" | "slow"')]);
         expect(await inBothModes(made(value), { [OTHER]: stores })).toEqual([wrong(value, "Opt", '"fast" | "slow"')]);
       }
       expect(await inBothModes(stores + made("(named)"))).toEqual([wrong("named", "Opt", '"fast" | "slow"')]);
-      expect(await inBothModes(stores + made("left_out"))).toEqual([wrong("left_out", "Opt", '("fast" | "slow")?')]);
+      for (const value of ["left_out", "with_nil"]) expect(await inBothModes(stores + made(value))).toEqual([wrong(value, "Opt", '("fast" | "slow")?')]);
+      expect(await inBothModes(stores + made("text_or_nil"))).toEqual([wrong("text_or_nil", "Opt", "string?")]);
+      for (const value of ["left_out", "with_nil", "text_or_nil"]) expect(await inBothModes(stores + made(value, "Opt?"))).toHaveLength(1);
+    });
+
+    test("the right side of an `or` counts where the left one may be nil", async () => {
+      const text = (value: string) => lines('store may_be: Mood? = "calm"', 'store always: Mood = "calm"') + kind('mood: Mood | Opt = "calm"') + inScene(`& print(new hero({ mood = ${value} }))`);
+      expect(await inBothModes(text('may_be or "slow"'))).toEqual([wrong('"slow"', `${WORDS} | Opt`, '"slow"')]);
+      expect(await inBothModes(text('may_be or "angry"'))).toEqual([]);
+      expect(await inBothModes(text('always or "slow"'))).toEqual([]);
     });
 
     test("a store whose written type is the property's words", async () => {

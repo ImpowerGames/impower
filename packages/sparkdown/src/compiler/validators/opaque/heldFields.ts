@@ -120,6 +120,7 @@ function partsOf(type: AstType, aliases: Aliases, through: ReadonlySet<string> =
   }
   if (type instanceof AstTypeSingletonString || type instanceof AstTypeSingletonBool || type instanceof AstTypeOptional) return [type];
   if (!(type instanceof AstTypeReference) || type.prefix !== undefined || through.has(type.name)) return undefined;
+  if (type.name === "nil") return [new AstTypeOptional(type.location)];
   const alias = aliases.get(type.name);
   if (alias) return partsOf(alias, aliases, new Set([...through, type.name]));
   return isPlain(type) ? [type] : undefined;
@@ -251,7 +252,7 @@ class ProgramHeldFields implements HeldFields {
     const { location } = value;
     if (value instanceof AstExprTypeAssertion) {
       const written = partsOf(value.annotation, this.aliasesIn(start.uri));
-      const isKept = written !== undefined && (!isLater || isPlain(value.annotation));
+      const isKept = written !== undefined && start.through.size > 0 && (!isLater || isPlain(value.annotation));
       return (isKept ? this.typesOf({ ...start, value: value.expr }, isLater) : undefined) ?? written;
     }
     if (value instanceof AstExprConstantString) return [new AstTypeSingletonString(location, value.value)];

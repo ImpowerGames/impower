@@ -159,7 +159,7 @@ export const typeNamed = (name: string): AstTypeReference => new AstTypeReferenc
 export const valueOfType = (location: Location, type: AstType): AstExpr =>
   new AstExprTypeAssertion(location, new AstExprTypeAssertion(location, new AstExprConstantNil(location), typeNamed("any")), type);
 
-const isTextType = (type: AstType): boolean => type instanceof AstTypeSingletonString || (type instanceof AstTypeReference && type.name === "string");
+const isTextType = (written: AstType): boolean => written instanceof AstTypeSingletonString || (written instanceof AstTypeReference && written.name === SCALAR_NAMES["s"]);
 
 function valueOfTypes(location: Location, types: readonly AstType[]): AstExpr {
   const [type, ...others] = types;
@@ -517,7 +517,7 @@ class DefinitionValues {
     const branches = branchesOf(expr);
     const isOr = expr instanceof AstExprBinary && expr.op === BinaryOp.Or;
     const isAnd = expr instanceof AstExprBinary && expr.op === BinaryOp.And;
-    const given = isAnd ? branches.slice(1) : isOr && this.textGiven(branches[0]!) ? branches.slice(0, 1) : branches;
+    const given = isAnd ? branches.slice(1) : isOr && this.startingTypes(branches[0]!)?.every(isTextType) ? branches.slice(0, 1) : branches;
     const texts = text ? [text] : given.flatMap((branch) => this.textsIn(branch));
     if (texts.length > 0) this.textsGiven.push({ whole: expr.location, texts: texts.map(({ location }) => location) });
     return texts;
