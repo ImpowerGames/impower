@@ -63,7 +63,7 @@ export class BeatMotions {
     wordless = false,
   ): Promise<number | null> | undefined {
     this.abandonBeat();
-    this._composer.releaseLine();
+    this._composer.holds.release();
     const hold = wordsAfter * 1000;
     this._lineClock = { time, words: time + hold };
     this._beatPictures = [];
@@ -174,7 +174,7 @@ export class BeatMotions {
   }
 
   settleBeat(beat = this._beat): void {
-    this._composer.releaseLine(beat);
+    this._composer.holds.release(beat);
     this.settleBehind();
     if (beat && this._beat === beat) {
       this.whileSettling(() => {

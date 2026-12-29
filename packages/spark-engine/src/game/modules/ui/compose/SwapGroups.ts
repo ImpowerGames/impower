@@ -25,6 +25,7 @@ import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
 import { wholeWrite } from "./LeftWrites";
+import type { WaitHolds } from "./WaitHolds";
 
 export interface SwapTurn {
   ended(work: () => void): void;
@@ -62,7 +63,7 @@ export interface SwapComposer {
   enterGroup(work: () => IMessage[], time: number, number?: number): void;
   settleGroup(work: () => IMessage[]): void;
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
-  holdsEntered(): IMessage[];
+  readonly holds: Pick<WaitHolds, "entered">;
   noteEntry(write: IMessage, elements: readonly Element[]): void;
   splitWrite(write: IMessage, elements: readonly string[], beat?: BeatWait): IMessage;
 }
@@ -442,7 +443,7 @@ export class SwapGroups {
         return [];
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
-      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holdsEntered()];
+      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
     }, this._port.shownNow(), group.number);
     unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
     this._entered += 1;

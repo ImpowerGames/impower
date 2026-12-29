@@ -40,6 +40,12 @@ layout phone {
   text "Phone"
 }
 
+layout chat {
+  stream ${swap} {
+    template.dialogue.entry { text }
+  }
+}
+
 ${styles}
 
 scene start
@@ -168,6 +174,28 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
       expect(frames[firstWords]!.moving, told).toBe(1);
       expect(frames[firstWords]!.at, told).toBeGreaterThan(1000 - 40);
       expect(frames[firstWords]!.at, told).toBeLessThan(1000 + 2 * SOON_MS);
+    });
+  }, 60_000);
+
+  test.each([
+    ["the end of the line", "", `[[clear chat wait]]\n${LONG}`, true],
+    ["the end of the line, with `#swap=wait`", "#swap=wait", `[[clear chat wait]]\n${LONG}`, true],
+    ["the words after it", "", `[[clear chat wait]] ${LONG}`, true],
+    ["nothing without `wait`", "", `[[clear chat]]\n${LONG}`, false],
+  ])("a `[[clear]]` of a stream whose entries fade away holds %s", async (_, swap, line, waits) => {
+    await inPage(story(`[[open chat]]\nMIA: <speed=0>Hi.\n${line}`, { swap, styles: FADES.replace("phone", "entry") }), async (page) => {
+      const before = await press(page, ".entry", 900);
+      expect(before.frames.at(-1)!.moving, before.told).toBe(1);
+      const { frames, told, firstWords } = await press(page, ".entry", 1200);
+      const gone = frames.findIndex(({ count }) => count === 0);
+      if (waits) {
+        expect(frames[firstWords]!.moving, told).toBeLessThan(0.05);
+        expect(frames[firstWords]!.at, told).toBeGreaterThan(600 - 40);
+        expect(frames[firstWords]!.at, told).toBeLessThan(600 + 2 * SOON_MS);
+      } else {
+        expect(frames[firstWords]!.moving, told).toBeGreaterThan(0.5);
+      }
+      expect(gone, told).toBeGreaterThan(0);
     });
   }, 60_000);
 

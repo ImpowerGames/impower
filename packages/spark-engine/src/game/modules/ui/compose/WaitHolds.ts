@@ -17,6 +17,7 @@ export interface WaitHoldsPort {
 interface LineHold {
   beat: BeatWait;
   words: boolean;
+  clears: ReadonlySet<string>;
   elements: Set<Element>;
   later: Set<Element>;
   state: "gathering" | "pending" | "asked";
@@ -39,17 +40,26 @@ export class WaitHolds {
     return this._hold?.beat === beat && this._hold.words;
   }
 
-  begin(beat: BeatWait, words: boolean): void {
+  begin(beat: BeatWait | undefined, words: boolean, clears: readonly string[] = []): void {
+    if (!beat) {
+      return;
+    }
     let tell: LineHold["tell"] = () => {};
     const told = new Promise<AnsweredStarts | undefined>((resolve) => {
       tell = resolve;
     });
-    this._hold = { beat, words, elements: new Set(), later: new Set(), state: "gathering", tell, told };
+    this._hold = { beat, words, clears: new Set(clears), elements: new Set(), later: new Set(), state: "gathering", tell, told };
   }
 
   add(beat: BeatWait | undefined, element: Element): void {
     if (beat && this._hold?.beat === beat) {
       this._hold.elements.add(element);
+    }
+  }
+
+  addCleared(beat: BeatWait | undefined, layout: string, elements: readonly Element[]): void {
+    if (this._hold?.clears.has(layout)) {
+      elements.forEach((element) => this.add(beat, element));
     }
   }
 

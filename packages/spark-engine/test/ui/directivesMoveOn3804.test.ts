@@ -301,7 +301,7 @@ describe("the motion of the lines before (#3804)", () => {
   });
 });
 
-describe("a `[[clear]]` on a line of its own, on a stream with `#swap=wait` (#3804)", () => {
+describe("a `[[clear]]` on a line of its own (#3804)", () => {
   const cleared = async (lines: string) => {
     const h = await playUntil(phone({ stream: "#swap=wait" }, `MIA [receive]: one >\n[[clear phone]]\n${lines}`), "one");
     const [one] = entryIds(h, "one");
@@ -336,6 +336,30 @@ describe("a `[[clear]]` on a line of its own, on a stream with `#swap=wait` (#38
     await settleAll(h);
     expect(typed(true)).toEqual(["two"]);
     expect(atRest(h)).toEqual([]);
+  });
+
+  test.each(["", "#swap=wait"])("with `wait` the next line starts once the old page is gone, and a click takes it away, on a stream with `%s`", async (stream) => {
+    for (const clicks of [false, true]) {
+      const h = await playUntil(phone({ stream }, "MIA [receive]: one >\n[[clear phone wait]]\nSAM: outside words >\nSAM: later"), "one");
+      const [one] = entryIds(h, "one");
+      await clickOn(h);
+      await tick(h, 200, 20);
+      expect(shown(h)).toBe("");
+      expect(destroyed(h.messages)).not.toContain(one);
+      if (clicks) {
+        await clickOn(h);
+      } else {
+        await answer(h, "hide", "incoming");
+        await settleAll(h);
+      }
+      h.game.context.system.now = () => 100;
+      await tick(h, 0, 20);
+      await tick(h, 0, 20);
+      expect(shown(h)).toBe("outside words");
+      expect(destroyed(h.messages)).toContain(one);
+      await settleAll(h);
+      expect(atRest(h)).toEqual([]);
+    }
   });
 
   test("one click finishes the page and the words of the line after it", async () => {

@@ -9,6 +9,7 @@ import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { SwapGroups } from "../compose/SwapGroups";
+import { showingName } from "../navigation/layoutPaths";
 import type { MountedLayouts } from "../navigation/MountedLayouts";
 import { collectNodes, type MountedStream, type ReactiveScope, type StreamEntryView } from "../reactive/reactiveRegions";
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
@@ -35,7 +36,7 @@ export interface StreamParts {
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "arrivesInGroup" | "contentsOf" | "finishLeaves" | "moving" | "styled">;
   readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime" | "stage">;
-  readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat">;
+  readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat" | "holds">;
   readonly swaps: Pick<SwapGroups, "pagesWait">;
   readonly clears: Pick<LiveClears, "end" | "targets">;
   readonly settings: Pick<LiveStreamSettings, "stackAtMount">;
@@ -525,7 +526,7 @@ export class StreamChannel {
     signatures: readonly string[],
     beat?: BeatWait,
   ): { kept: number; shown: number; waits: boolean; continues?: number } {
-    const { views: drawn, reconciler } = this._parts;
+    const { views: drawn, reconciler, composer } = this._parts;
     const leading = entries.findIndex((entry) => !entry.carried);
     const count = leading < 0 ? entries.length : leading;
     const viewOf = new Map(mount.rendered.map((signature, index) => [idOf(signature), index]));
@@ -538,8 +539,10 @@ export class StreamChannel {
     const inTurn = beat !== undefined && !(beat.wordless && entries.length === 0) && keeps.size < mount.entries.length && this._parts.swaps.pagesWait(mount.element);
     let waits = false;
     for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-      if (!keeps.has(i) && reconciler.removeGroup(mount.entries[i]!.group, inTurn).length > 0) {
+      const leaving = keeps.has(i) ? [] : reconciler.removeGroup(mount.entries[i]!.group, inTurn);
+      if (leaving.length > 0) {
         waits = inTurn;
+        composer.holds.addCleared(beat, showingName(mount.at.layout), leaving);
       }
     }
     mount.entries.splice(0, mount.entries.length, ...views);

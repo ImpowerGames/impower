@@ -73,7 +73,7 @@ export class BeatComposer {
 
   protected readonly _words: WordWaits;
 
-  protected readonly _holds: WaitHolds;
+  readonly holds: WaitHolds;
 
   protected readonly _left = new LeftWrites();
 
@@ -95,7 +95,7 @@ export class BeatComposer {
       inside: _port.inside,
       expect: (request) => _port.wire.expect(request),
     });
-    this._holds = new WaitHolds({
+    this.holds = new WaitHolds({
       waits: (element) => _port.swaps().waits(element),
       settledStoryLag: _port.settledStoryLag,
       now: () => _port.context()?.system.now() ?? 0,
@@ -127,38 +127,11 @@ export class BeatComposer {
     return this._mountOwners.size > 0;
   }
 
-  get holding(): boolean {
-    return this._holds.holding;
-  }
-
-  holdLine(words: boolean): void {
-    const beat = this.composingBeat();
-    if (beat) {
-      this._holds.begin(beat, words);
-    }
-  }
-
-  holdFor(element: Element): void {
-    this._holds.add(this.composingBeat(), element);
-  }
-
-  holdsLater(element: Element): void {
-    this._holds.startsLater(element);
-  }
-
   holdStarted(element: Element, beat: BeatWait): void {
-    const messages = this._holds.started(element);
+    const messages = this.holds.started(element);
     if (messages.length > 0) {
       this.sendBatch({ messages }, beat.number);
     }
-  }
-
-  holdsEntered(): IMessage[] {
-    return this._holds.entered();
-  }
-
-  releaseLine(beat?: BeatWait): void {
-    this._holds.release(beat);
   }
 
   noteOp(): void {
@@ -790,8 +763,8 @@ export class BeatComposer {
     const swaps = this._port.swaps();
     c.messages = swaps.keep(c.messages, holder);
     swaps.sent(c.number);
-    const holds = holder ? this._holds.sent(holder) : [];
-    const ask = holder && this._words.askWith(c, holder, this._holds.holdsWords(holder));
+    const holds = holder ? this.holds.sent(holder) : [];
+    const ask = holder && this._words.askWith(c, holder, this.holds.holdsWords(holder));
     const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
     this.sendBatch({ ...batch, messages: [...batch.messages, ...(ask ? [ask] : []), ...holds] }, c.number);

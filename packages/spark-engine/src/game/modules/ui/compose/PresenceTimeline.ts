@@ -709,7 +709,7 @@ export class PresenceTimeline {
     styled: boolean,
     effects: ElementEffect[],
   ): void {
-    this._composer.holdsLater(retiring.element);
+    this._composer.holds.startsLater(retiring.element);
     const leave = () => {
       const left = this._retiring.has(retiring)
         ? Promise.all([

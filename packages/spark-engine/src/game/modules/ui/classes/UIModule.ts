@@ -588,7 +588,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   get holding(): boolean {
-    return this.composer.holding;
+    return this.composer.holds.holding;
   }
 
   protected attached(element: Element): boolean {

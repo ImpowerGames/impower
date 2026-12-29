@@ -6,14 +6,15 @@ import type { UIContext } from "../media/PictureResolver";
 import type { ElementState } from "../types/ElementState";
 import type { BeatWait, CompositionKind } from "./Composition";
 import type { ContentKind } from "./Presence";
+import type { WaitHolds } from "./WaitHolds";
 
 export interface PresenceComposer {
   readonly kind: CompositionKind | undefined;
   readonly composing: boolean;
   readonly heldForBeat: boolean;
   composingBeat(): BeatWait | undefined;
-  holdsLater(element: Element): void;
   holdStarted(element: Element, beat: BeatWait): void;
+  readonly holds: Pick<WaitHolds, "startsLater">;
   schedule(): void;
   flush(): void;
   ask<R>(request: RequestMessage<string, unknown, R>): Promise<R>;
