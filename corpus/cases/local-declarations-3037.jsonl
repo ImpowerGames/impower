@@ -1,0 +1,49 @@
+{"case":"a-dotted-name-above-a-local-of-its-first-part-reads-the-global","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a dotted name above a local of its first part reads the global"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  first = box.x\n  local box = { x = 9 }\n  second = box.x\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":5}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":9}}
+{"case":"a-function-written-in-a-block-keeps-the-block-s-local","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a function written in a block keeps the block's local"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  local read = nil\n  if true then\n    local n = 20\n    read = function()\n      return n\n    end\n    n = 30\n  end\n  local n = 2\n  first = read()\n  second = n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:17:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:17:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:3","value":true}],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":30}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":2}}
+{"case":"a-local-of-a-block-hides-the-scene-s-until-the-block-ends","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a local of a block hides the scene's until the block ends"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  local n = 1\n  if true then\n    local n = 20\n    first = n\n  end\n  second = n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:12:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:12:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:3","value":true}],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":20}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":1}}
+{"case":"a-local-of-a-block-is-not-the-scene-s-local-written-below-it","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a local of a block is not the scene's local written below it"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  if true then\n    local n = 20\n    first = n\n  end\n  local n = 2\n  second = n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:12:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:12:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:6:3","value":true}],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":20}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":2}}
+{"case":"a-name-declared-again-means-the-newest-declaration-above-it","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a name declared again means the newest declaration above it"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  local n = 1\n  local n = 2\n  first = n\n  local n = 3\n  second = n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:11:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:11:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":2}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":3}}
+{"case":"a-read-above-a-local-of-the-name-reads-the-global","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a read above a local of the name reads the global"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  first = total\n  local total = 99\n  second = total\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":10}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":99}}
+{"step":{"op":"global","name":"total"},"expected":{"op":"global","ok":true,"value":10}}
+{"case":"a-write-above-a-local-of-the-name-writes-the-global","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a write above a local of the name writes the global"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  total = 20\n  local total = 99\n  first = total\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":99}}
+{"step":{"op":"global","name":"total"},"expected":{"op":"global","ok":true,"value":20}}
+{"case":"a-write-in-a-block-goes-to-the-block-s-local","marks":{"area":"local-declarations-3037","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/localDeclarations3037.test.ts","test":"a name in a scene means the declaration that is written above it (I-3037) > a write in a block goes to the block's local"}}}
+{"file":"main.sd","text":"store total = 10\nstore box = { x = 5 }\nstore first = 0\nstore second = 0\nscene start\n  if true then\n    local n = 20\n    n = n + 1\n    first = n\n  end\n  local n = 2\n  second = n\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:13:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:13:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:6:3","value":true}],"draws":0,"ambientReads":0}}
+{"step":{"op":"global","name":"first"},"expected":{"op":"global","ok":true,"value":21}}
+{"step":{"op":"global","name":"second"},"expected":{"op":"global","ok":true,"value":2}}

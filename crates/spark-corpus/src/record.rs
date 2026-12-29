@@ -5,8 +5,8 @@
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
-    Beat, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending, RunResult, Severity,
-    Standing, Status, Stop, StoryPart, SurfaceValue,
+    Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
+    GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::case::Case;
@@ -72,6 +72,63 @@ pub(crate) fn ran(run: &RunResult, case: &Case) -> Result<Value, Unplaced> {
     }))
 }
 
+/// The record of a `call` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<Value, Unplaced> {
+    let list = |diagnostics: &[Diagnostic]| {
+        let fields = diagnostics.iter();
+        let fields =
+            fields.map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+        fields.collect::<Result<Vec<_>, _>>()
+    };
+    let taken = |conditions: &[ConditionTaken]| {
+        let taken = conditions
+            .iter()
+            .map(|condition| condition_taken(condition, case));
+        taken.collect::<Result<Vec<_>, _>>()
+    };
+    let failed = |failure: Value| json!({ "op": "call", "ok": false, "failure": failure });
+    Ok(match called {
+        Ok(called) => json!({
+            "op": "call",
+            "ok": true,
+            "values": called.values.iter().map(value).collect::<Vec<_>>(),
+            "diagnostics": list(&called.diagnostics)?,
+            "conditions": taken(&called.conditions)?,
+            "draws": called.draws,
+            "ambientReads": called.ambient_reads,
+        }),
+        Err(CallError::UnknownFunction) => failed(json!({ "kind": "unknownFunction" })),
+        Err(CallError::Paused) => failed(json!({ "kind": "paused" })),
+        Err(CallError::Raised {
+            diagnostics,
+            conditions,
+            draws,
+            ambient_reads,
+        }) => failed(json!({
+            "kind": "raised",
+            "diagnostics": list(diagnostics)?,
+            "conditions": taken(conditions)?,
+            "draws": draws,
+            "ambientReads": ambient_reads,
+        })),
+    })
+}
+
+/// The record of a `global` step.
+#[must_use]
+pub(crate) fn global(read: &Result<SurfaceValue, GlobalError>) -> Value {
+    match read {
+        Ok(read) => json!({ "op": "global", "ok": true, "value": value(read) }),
+        Err(GlobalError::UnknownGlobal) => {
+            json!({ "op": "global", "ok": false, "failure": { "kind": "unknownGlobal" } })
+        }
+    }
+}
+
 fn position(address: Address, case: &Case) -> Result<Value, Unplaced> {
     case.position(address)
         .map(Value::from)
@@ -86,6 +143,7 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
     let status = match standing.status {
         Status::Stopped => "stopped",
         Status::Ready => "ready",
+        Status::Paused => "paused",
     };
     let mut fields = Map::new();
     fields.insert("status".to_owned(), json!(status));
@@ -121,6 +179,8 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
             "address": optional_position(*address, case)?,
             "tunnelReturn": tunnel_return,
         }),
+        Stop::StepLimit => json!({ "kind": "stepLimit" }),
+        Stop::DepthLimit => json!({ "kind": "depthLimit" }),
     })
 }
 

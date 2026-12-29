@@ -1,0 +1,701 @@
+//! The VM over code that no compiler wrote: programs of the corpus with a bit changed, and programs packed from arbitrary instructions. Each is refused when a VM is made of it, or runs until it ends, raises an error, reaches the limit its run was given or spends what its host allows it, and none makes the VM panic.
+//!
+//! A declaration and a call from outside take no limit, so the host of these tests counts the progress calls it hears and gives up after a fixed number, which unwinds out of the VM with a payload of its own. Any other unwinding is a panic of the VM's, and fails the test.
+
+#![cfg(test)]
+
+extern crate alloc;
+
+use alloc::sync::Arc;
+use core::cell::Cell;
+use core::panic::AssertUnwindSafe;
+use std::panic::{catch_unwind, resume_unwind};
+use std::thread;
+
+use proptest::collection::vec;
+use proptest::prelude::{ProptestConfig, Strategy, any, proptest};
+
+use spark_corpus::{
+    Area, Body, BodyKind, Code, Function, Packed, Statement, Write, areas, program,
+};
+use spark_program::{
+    Address, CallResult, CalleePlace, Decision, IntrinsicOp, Keep, LeaveTo, NativeForm, Program,
+    ReceiverPlace, Truth,
+};
+use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
+use spark_vm::value::{SurfaceValue, Value};
+use spark_vm::{CallError, Diagnostic, Host, LogLevel, RunOptions, Status, Stop, Vm};
+
+/// How many progress calls a host hears before it gives up, each one 1,024 instructions.
+const PATIENCE: u32 = 96;
+
+/// How many instructions a run of these tests may execute, and how many one instruction may execute in callbacks.
+const STEPS: u64 = 300;
+
+/// How many runs a story is given before the test leaves it.
+const RUNS: usize = 12;
+
+/// How many bits of each program of the corpus are changed, one at a time.
+const SAMPLES: usize = 6;
+
+/// What the host unwinds with when it has heard as many progress calls as it waits for.
+struct GaveUp;
+
+/// A host that gives up on a VM that goes on running.
+struct Impatient {
+    left: u32,
+}
+
+impl Impatient {
+    const fn new() -> Self {
+        Self { left: PATIENCE }
+    }
+}
+
+impl Host for Impatient {
+    fn log(&mut self, _level: LogLevel, _text: &str) {}
+
+    fn unix_time(&mut self) -> f64 {
+        0.0
+    }
+
+    fn clock(&mut self) -> f64 {
+        0.0
+    }
+
+    fn local_offset(&mut self, _unix_time: f64) -> i32 {
+        0
+    }
+
+    fn progress(&mut self, _at: Option<Address>) {
+        match self.left.checked_sub(1) {
+            Some(left) => self.left = left,
+            None => resume_unwind(Box::new(GaveUp)),
+        }
+    }
+}
+
+/// Runs `play`, and says whether it finished: `false` when the host gave up on it. A panic of any other kind goes on.
+fn finishes(play: impl FnOnce()) -> bool {
+    match catch_unwind(AssertUnwindSafe(play)) {
+        Ok(()) => true,
+        Err(payload) if payload.is::<GaveUp>() => false,
+        Err(payload) => resume_unwind(payload),
+    }
+}
+
+fn protect(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let Some(arguments) = context.arguments().checked_sub(1) else {
+        return Err(context.error("missing argument #1"));
+    };
+    let returned = match context.call_protected(arguments)? {
+        Protected::Returned(returned) => returned,
+        Protected::Raised => 1,
+    };
+    context.insert(0, Value::Bool(true));
+    Ok(returned + 1)
+}
+
+fn raise(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let raised = context.value(0);
+    Err(match context.bytes(raised) {
+        Some(bytes) => context.error(String::from_utf8_lossy(bytes)),
+        None => NativeFault::ScriptError(ScriptError::value(raised)),
+    })
+}
+
+fn give_metatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let Some(table) = context.table(0) else {
+        return Err(context.error("table expected"));
+    };
+    context.set_metatable(table, context.table(1))?;
+    context.truncate(1);
+    Ok(1)
+}
+
+fn metatable_of(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let metatable = context.metatable(context.value(0));
+    context.push(metatable.map_or(Value::Nil, Value::Table));
+    Ok(1)
+}
+
+fn proxy(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let metatable = context.new_table(0, 0)?;
+    context.push(Value::Table(metatable));
+    let proxy = context.new_userdata(Some(metatable));
+    context.push(proxy);
+    Ok(1)
+}
+
+fn thrice(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let mut returned = 0;
+    for _ in 0..3 {
+        context.push(context.value(0));
+        context.push(context.value(1));
+        returned = context.call(1)?;
+    }
+    Ok(returned)
+}
+
+fn every(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    Ok(context.arguments())
+}
+
+fn write_raw(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    if let Some(table) = context.table(0) {
+        context.raw_set(table, context.value(1), context.value(2))?;
+        let read = context.raw_get(table, context.value(1));
+        context.push(read);
+    }
+    Ok(1)
+}
+
+fn freeze(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    if let Some(table) = context.table(0) {
+        context.freeze(table);
+    }
+    Ok(context.arguments().min(1))
+}
+
+fn iterate(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let step = context.function("every").unwrap_or(Value::Nil);
+    let state = [context.value(0), context.value(1)];
+    let iterator = context.new_iterator(step, &state);
+    context.push(iterator.unwrap_or(Value::Nil));
+    Ok(1)
+}
+
+fn overreach(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.set(40, Value::Nil);
+    context.truncate(40);
+    let _ = context.pop();
+    context.call(context.slots())
+}
+
+fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    if let Some(table) = context.table(0) {
+        context.show(table);
+    }
+    context.end_line();
+    Ok(0)
+}
+
+/// The library functions a packed program of these tests calls by name.
+const LIBRARY: [&str; 14] = [
+    "pcall",
+    "error",
+    "setmetatable",
+    "getmetatable",
+    "newproxy",
+    "thrice",
+    "every",
+    "rawset",
+    "freeze",
+    "iterate",
+    "overreach",
+    "display",
+    "math.floor",
+    "string.len",
+];
+
+fn library() -> Arc<Library> {
+    let functions = [
+        Builtin::new(protect),
+        Builtin::new(raise),
+        Builtin::new(give_metatable),
+        Builtin::new(metatable_of),
+        Builtin::new(proxy),
+        Builtin::new(thrice),
+        Builtin::new(every),
+        Builtin::new(write_raw),
+        Builtin::new(freeze),
+        Builtin::new(iterate),
+        Builtin::new(overreach),
+        Builtin::new(show).uncounted(),
+        Builtin::new(every).taking(1),
+        Builtin::new(every).taking(1),
+    ];
+    let mut library = Library::new();
+    for (name, function) in LIBRARY.iter().zip(functions) {
+        library.define(name, function);
+    }
+    Arc::new(library)
+}
+
+/// The limits every run of these tests is given.
+fn limits() -> RunOptions {
+    let mut options = RunOptions::default();
+    options.steps = Some(STEPS);
+    options.callback_steps = Some(STEPS);
+    options
+}
+
+fn assert_placed(diagnostics: &[Diagnostic]) {
+    for raised in diagnostics {
+        assert!(raised.address.is_some(), "{raised:?} names no instruction");
+    }
+}
+
+/// Runs `vm` until its story ends or it has had its runs, within the limits, and checks what each run says of itself.
+fn run_out(vm: &mut Vm<Impatient>) {
+    for _ in 0..RUNS {
+        let ran = vm.run(&limits());
+        assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
+        assert_placed(&ran.diagnostics);
+        assert_eq!(ran.standing, vm.standing());
+        if matches!(ran.stop, Stop::Ended { .. }) {
+            assert_eq!(ran.standing.status, Status::Stopped);
+            assert_eq!(ran.standing.call_depth, 1);
+            break;
+        }
+    }
+}
+
+/// Numbers that look arbitrary and are the same in every run.
+struct Numbers(u64);
+
+impl Numbers {
+    /// A number below `bound`.
+    fn below(&mut self, bound: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.0 >> 33).unwrap() % bound
+    }
+}
+
+#[test]
+fn no_program_of_the_corpus_with_a_bit_changed_makes_the_vm_panic() {
+    let areas = areas().unwrap();
+    let threads = thread::available_parallelism().map_or(1, usize::from);
+    let share = areas.len().div_ceil(threads);
+    let played = thread::scope(|scope| {
+        let workers: Vec<_> = (1..)
+            .zip(areas.chunks(share))
+            .map(|(first, areas)| {
+                scope.spawn(move || {
+                    let library = library();
+                    let mut numbers = Numbers(first);
+                    let mut played = 0_usize;
+                    for area in areas {
+                        for name in Area::read(area).unwrap().case_names() {
+                            let bytes = program(area, name).unwrap();
+                            for _ in 0..SAMPLES {
+                                let mut changed = bytes.clone();
+                                changed[numbers.below(bytes.len())] ^= 1 << numbers.below(8);
+                                let Ok(program) = Program::from_bytes(&changed) else {
+                                    continue;
+                                };
+                                let (program, library) = (Arc::new(program), Arc::clone(&library));
+                                finishes(|| {
+                                    let made = Vm::new(program, library, Impatient::new());
+                                    if let Ok((mut vm, declared)) = made {
+                                        for raised in &declared.diagnostics {
+                                            assert!(raised.diagnostic.address.is_some());
+                                        }
+                                        run_out(&mut vm);
+                                        played += 1;
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    played
+                })
+            })
+            .collect();
+        let played = workers.into_iter().map(|worker| worker.join().unwrap());
+        played.sum::<usize>()
+    });
+
+    assert!(played > 600, "only {played} changed programs were played");
+}
+
+const NAMES: [&str; 12] = [
+    "a",
+    "b",
+    "c",
+    "t",
+    "f0",
+    "f1",
+    "f2",
+    "_G",
+    "math",
+    "math.floor",
+    "t.x",
+    "__varargs$",
+];
+
+const STRINGS: [&str; 16] = [
+    "__index",
+    "__newindex",
+    "__call",
+    "__add",
+    "__eq",
+    "__lt",
+    "__le",
+    "__concat",
+    "__len",
+    "__unm",
+    "__namecall",
+    "x",
+    "",
+    "10",
+    "0x10",
+    "floor",
+];
+
+const SYMBOLS: [&str; 6] = ["f0", "f1", "f2", "start", "\0g0", "\0g1"];
+
+const FUNCTIONS: [&str; 3] = ["f0", "f1", "f2"];
+
+const NATIVES: [&str; 4] = ["math.floor", "string.len", "every", "thrice"];
+
+const NUMBERS: [f64; 10] = [
+    0.0,
+    -0.0,
+    1.0,
+    -1.0,
+    0.5,
+    2.0,
+    9_007_199_254_740_992.0,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    f64::NAN,
+];
+
+const WRITES: [Write; 5] = [
+    Write::Assign,
+    Write::Local,
+    Write::Global,
+    Write::Varargs,
+    Write::Every,
+];
+
+const OPERATORS: [IntrinsicOp; 26] = [
+    IntrinsicOp::Add,
+    IntrinsicOp::Subtract,
+    IntrinsicOp::Multiply,
+    IntrinsicOp::Divide,
+    IntrinsicOp::FloorDivide,
+    IntrinsicOp::Modulo,
+    IntrinsicOp::Power,
+    IntrinsicOp::Negate,
+    IntrinsicOp::Equal,
+    IntrinsicOp::NotEqual,
+    IntrinsicOp::Less,
+    IntrinsicOp::LessOrEqual,
+    IntrinsicOp::Greater,
+    IntrinsicOp::GreaterOrEqual,
+    IntrinsicOp::Concat,
+    IntrinsicOp::Length,
+    IntrinsicOp::Not,
+    IntrinsicOp::And,
+    IntrinsicOp::Or,
+    IntrinsicOp::Truthy,
+    IntrinsicOp::Min,
+    IntrinsicOp::Max,
+    IntrinsicOp::Floor,
+    IntrinsicOp::Ceiling,
+    IntrinsicOp::Int,
+    IntrinsicOp::Float,
+];
+
+/// What one instruction is drawn from: which instruction, and two numbers its operands are taken from.
+type Draw = (u8, u32, u32);
+
+fn pick<T: Copy>(from: &[T], number: u32) -> T {
+    from[number as usize % from.len()]
+}
+
+/// The instruction that `draw` makes at the place `at` of a statement of `length` instructions and `blocks` blocks.
+fn instruction(draw: Draw, at: u32, length: u32, blocks: u32) -> Code {
+    let to = (draw.1 ^ at) % (length + 1);
+    match draw.0 % 44 {
+        kind @ 0..30 => value_instruction(kind, draw.1, draw.2, to),
+        kind => flow_instruction(kind, draw.1, draw.2, to, blocks),
+    }
+}
+
+/// An instruction that pushes a value, reads or writes a variable or a table, or computes.
+fn value_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
+    let count = (b % 4) as u16;
+    match kind {
+        0 => Code::Nil,
+        1 => Code::Void,
+        2 => Code::True,
+        3 => Code::False,
+        4 => Code::Int(pick(&[0, 1, -1, 2, 3, i32::MAX, i32::MIN], a)),
+        5 => Code::Num(pick(&NUMBERS, a)),
+        6 => Code::str(pick(&STRINGS, a)),
+        7 => Code::StoryText(pick(&STRINGS, a).into()),
+        8 => Code::sym(pick(&SYMBOLS, a)),
+        9 => Code::var_ptr(pick(&NAMES, a)),
+        10 => Code::GlobalPtr(pick(&NAMES, a).into()),
+        11 => Code::MakeTable { pairs: a % 4 },
+        12 => Code::MakeTableSpread { pairs: a % 4 },
+        13 => Code::MakeClosure {
+            captures: a % 3,
+            arity: count,
+        },
+        14 => Code::Dup,
+        15 => Code::Pop,
+        16 => Code::Pack(a % 4),
+        17 => Code::Unpack(if a.is_multiple_of(64) {
+            u32::MAX
+        } else {
+            a % 4
+        }),
+        18 => Code::DeclareValue(a % 3),
+        19 => Code::GuardValue { to, values: count },
+        20 => Code::Index,
+        21 => Code::StoreIndex,
+        22 | 23 => Code::get(pick(&NAMES, a)),
+        24 | 25 => Code::SetVar {
+            name: pick(&NAMES, a).into(),
+            write: pick(&WRITES, b),
+        },
+        26 => Code::BeginScope,
+        27 => Code::EndScope,
+        _ => Code::Intrinsic(pick(&OPERATORS, a)),
+    }
+}
+
+/// An instruction that calls, jumps, returns, enters or leaves a block or stops, or one of two arbitrary words.
+fn flow_instruction(kind: u8, a: u32, b: u32, to: u32, blocks: u32) -> Code {
+    let count = (b % 4) as u16;
+    let either = a.is_multiple_of(2);
+    let decision = pick(&[Decision::None, Decision::Site], b);
+    let forms = [
+        NativeForm::Fixed,
+        NativeForm::Call,
+        NativeForm::ReceiverLast,
+    ];
+    match kind {
+        30 => Code::Native {
+            name: pick(&NATIVES, a).into(),
+            arguments: count,
+            form: pick(&forms, b >> 2),
+        },
+        31 | 32 => Code::CallStd {
+            name: pick(&LIBRARY, a).into(),
+            arity: count,
+            result: pick(&[CallResult::Push, CallResult::Discard], b >> 2),
+        },
+        33 => Code::Jump { to },
+        34 => Code::JumpIfFalse {
+            to,
+            truth: if either { Truth::Luau } else { Truth::Story },
+            decision,
+        },
+        35 => Code::JumpIfKeep {
+            to,
+            keep: if either { Keep::And } else { Keep::Or },
+            decision,
+        },
+        36 => Code::call(pick(&FUNCTIONS, a), count),
+        37 => Code::CallVar {
+            name: pick(&NAMES, a).into(),
+            arguments: count,
+        },
+        38 => Code::CallValue {
+            arguments: count,
+            callee: pick(
+                &[CalleePlace::BelowArguments, CalleePlace::AboveArguments],
+                a,
+            ),
+        },
+        39 => Code::CallMethod {
+            name: pick(&STRINGS, a).into(),
+            arguments: count,
+            receiver: pick(&[ReceiverPlace::First, ReceiverPlace::Last], a),
+        },
+        40 => Code::Return,
+        41 if blocks > 0 => Code::EnterBlock(a % blocks),
+        42 => Code::Leave(pick(&[LeaveTo::Break, LeaveTo::Continue], a)),
+        _ if a.is_multiple_of(16) => Code::Raw {
+            opcode: (b % 64) as u8,
+            flags: (b >> 8) as u8 % 4,
+            aux: (b >> 16) as u16 % 4,
+            arg: (a >> 8) as i32 % 8,
+        },
+        _ => Code::Done,
+    }
+}
+
+fn code(draws: &[Draw], blocks: u32) -> Vec<Code> {
+    let length = u32::try_from(draws.len()).unwrap();
+    let placed = draws.iter().zip(0..);
+    placed
+        .map(|(draw, at)| instruction(*draw, at, length, blocks))
+        .collect()
+}
+
+/// A statement as it is drawn: its code, and for each of its blocks what the block is, where the statement goes on after it, where a `break` in it goes, and the code of the statements of its body.
+#[derive(Clone, Debug)]
+struct Drawn {
+    code: Vec<Draw>,
+    blocks: Vec<(u8, u32, u32, Vec<Vec<Draw>>)>,
+}
+
+impl Drawn {
+    fn statement(&self) -> Statement {
+        let blocks = u32::try_from(self.blocks.len()).unwrap();
+        let length = u32::try_from(self.code.len()).unwrap();
+        let mut statement = Statement::new(&code(&self.code, blocks));
+        for (kind, resume, breaks, body) in &self.blocks {
+            let kind = pick(
+                &[
+                    BodyKind::Plain,
+                    BodyKind::Loop,
+                    BodyKind::PassLoop,
+                    BodyKind::Function,
+                ],
+                u32::from(*kind),
+            );
+            let statements: Vec<Statement> = body
+                .iter()
+                .map(|draws| Statement::new(&code(draws, 0)))
+                .collect();
+            let mut block = Body::new(kind, &[], resume % (length + 1)).of(&statements);
+            if matches!(kind, BodyKind::Loop | BodyKind::PassLoop) {
+                block = block.breaking_to(breaks % (length + 1));
+            }
+            statement = statement.block(block);
+        }
+        statement
+    }
+}
+
+fn any_draws(most: usize) -> impl Strategy<Value = Vec<Draw>> {
+    vec((any::<u8>(), any::<u32>(), any::<u32>()), 1..most)
+}
+
+fn any_statement() -> impl Strategy<Value = Drawn> {
+    let block = (
+        any::<u8>(),
+        any::<u32>(),
+        any::<u32>(),
+        vec(any_draws(8), 1..3),
+    );
+    (any_draws(14), vec(block, 0..3)).prop_map(|(code, blocks)| Drawn { code, blocks })
+}
+
+/// A program as it is drawn: the statements of its scene, of its three functions, each with how many parameters it takes and whether it takes a `...`, and of its declarations.
+type DrawnProgram = (Vec<Drawn>, Vec<(u8, bool, Vec<Drawn>)>, Vec<Drawn>);
+
+fn any_program() -> impl Strategy<Value = DrawnProgram> {
+    let function = (any::<u8>(), any::<bool>(), vec(any_statement(), 1..3));
+    (
+        vec(any_statement(), 1..4),
+        vec(function, 3),
+        vec(any_statement(), 0..3),
+    )
+}
+
+fn packed((scene, functions, declarations): &DrawnProgram) -> Packed {
+    let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
+    let mut packed = Packed::new();
+    packed.scene(&statements(scene));
+    for ((parameters, variadic, body), (name, own)) in functions
+        .iter()
+        .zip(FUNCTIONS.iter().zip(["\0g0", "\0g1", "\0g2"]))
+    {
+        let mut body = statements(body);
+        if let Some(first) = body.first_mut() {
+            *first = first.clone().export(own, 0);
+        }
+        let taken = ["a", "b", "c"];
+        let taken = taken.get(..usize::from(parameters % 4)).unwrap_or(&taken);
+        let function = Function::named(name).parameters(taken).statements(&body);
+        packed.function(if *variadic {
+            function.variadic()
+        } else {
+            function
+        });
+    }
+    for declaration in statements(declarations) {
+        packed.declare(declaration);
+    }
+    packed
+}
+
+fn arguments() -> Vec<SurfaceValue> {
+    let text = |text: &str| SurfaceValue::String(text.as_bytes().into());
+    let list = SurfaceValue::List(vec![SurfaceValue::Number(1.0), text("two")]);
+    let map = SurfaceValue::Map(vec![(b"x"[..].into(), list.clone())]);
+    vec![
+        SurfaceValue::Nil,
+        SurfaceValue::Number(0.5),
+        text("10"),
+        map,
+    ]
+}
+
+/// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is whether a VM was made.
+fn play(packed: &Packed, library: &Arc<Library>) -> bool {
+    let Ok(program) = Program::from_bytes(&packed.pack()) else {
+        return false;
+    };
+    let made = Vm::new(Arc::new(program), Arc::clone(library), Impatient::new());
+    let Ok((mut vm, declared)) = made else {
+        return false;
+    };
+    for raised in &declared.diagnostics {
+        assert!(raised.diagnostic.address.is_some(), "{raised:?}");
+    }
+    let given = arguments();
+    for name in FUNCTIONS {
+        let stood = vm.standing();
+        match vm.call(name, &given) {
+            Ok(called) => {
+                assert_placed(&called.diagnostics);
+                assert_eq!(vm.standing().call_depth, stood.call_depth);
+            }
+            Err(CallError::Raised { diagnostics, .. }) => {
+                assert_placed(&diagnostics);
+                assert_eq!(vm.standing().status, Status::Stopped);
+                vm.start();
+            }
+            Err(CallError::UnknownFunction | CallError::Paused) => {}
+        }
+        for global in NAMES {
+            let _ = vm.global(global);
+        }
+    }
+    run_out(&mut vm);
+    let (mut sibling, _) = vm.sibling(Impatient::new());
+    run_out(&mut sibling);
+    true
+}
+
+#[test]
+fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
+    let library = library();
+    let (made, finished) = (Cell::new(0_u32), Cell::new(0_u32));
+    let config = ProptestConfig {
+        cases: 1_500,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    };
+
+    proptest!(config, |(drawn in any_program())| {
+        let packed = packed(&drawn);
+        let done = finishes(|| {
+            if play(&packed, &library) {
+                made.set(made.get() + 1);
+            }
+        });
+        if done {
+            finished.set(finished.get() + 1);
+        }
+    });
+
+    let (made, finished) = (made.get(), finished.get());
+    assert!(made > 500, "a VM was made of only {made} programs");
+    assert!(
+        finished > 500,
+        "only {finished} programs were played to the end"
+    );
+}
