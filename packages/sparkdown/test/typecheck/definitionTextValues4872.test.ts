@@ -75,6 +75,22 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     expect(await inBothModes(text, { [OTHER]: lines(declares) })).toEqual(slow("Opt", value));
   });
 
+  test.each([
+    ["a text with a cast", [], '"slow" :: string'],
+    ["a store that starts with one", ['store word = "slow" :: string'], "word"],
+    ["a store that starts with joined text", ['store word = "slo" .. "w"'], "word"],
+    ["a store that starts with joined names", ['const first = "slo"', 'const joined = first .. "w"', 'store word = "a" .. joined'], "word"],
+  ])("by %s, in a property and in a list", async (_, declares, value) => {
+    for (const [declared, given] of [
+      ["timing: Opt = {}", `timing = ${value}`],
+      ["steps: { Opt } = {}", `steps = { ${value} }`],
+    ] as const) {
+      const text = giving(declared, given);
+      expect(await inBothModes(lines(...declares) + text)).toEqual(slow("Opt", value));
+      expect(await inBothModes(text, { [OTHER]: lines(...declares) })).toEqual(slow("Opt", value));
+    }
+  });
+
   test("by a field of a store", async () => {
     expect(await inBothModes(giving("timing: Opt = {}", "timing = held.word", lines('store held = { word = "slow" }')))).toEqual(slow("Opt", "held.word"));
   });
@@ -104,6 +120,29 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
     test.each(['maybe or "slow"', 'n > 0 and "slow" or full', "word or full"])("%s has one message where a field is needed", async (value) => {
       const found = await inBothModes(made(value, "{ duration: number }"));
       expect(found.map((report) => report.split(": ")[0])).toEqual([value]);
+    });
+
+    test("a store whose written type is made of words", async () => {
+      const stores = lines('type Word = "slow" | "fast"', 'store inline: "slow" | "fast" = "slow"', 'store named: Word = "slow"', 'store left_out: Word? = "slow"');
+      for (const value of ["inline", "named"]) {
+        expect(await inBothModes(stores + made(value))).toEqual([wrong(value, "Opt", '"fast" | "slow"')]);
+        expect(await inBothModes(made(value), { [OTHER]: stores })).toEqual([wrong(value, "Opt", '"fast" | "slow"')]);
+      }
+      expect(await inBothModes(stores + made("(named)"))).toEqual([wrong("named", "Opt", '"fast" | "slow"')]);
+      expect(await inBothModes(stores + made("left_out"))).toEqual([wrong("left_out", "Opt", '("fast" | "slow")?')]);
+    });
+
+    test("a store whose written type is the property's words", async () => {
+      const store = lines('store own: Mood = "calm"');
+      const text = kind('mood: Mood | Opt = "calm"') + inScene("& print(new hero({ mood = own }))");
+      expect(await inBothModes(store + text)).toEqual([]);
+      expect(await inBothModes(text, { [OTHER]: TYPES + store })).toEqual([]);
+    });
+
+    test("a field of a store in brackets", async () => {
+      const held = lines('store held = { tone = "calm", word = "slow" }');
+      expect(await inBothModes(held + kind('mood: Mood = "calm"') + inScene("& print(new hero({ mood = (held).tone }))"))).toEqual([]);
+      expect(await inBothModes(held + kind("timing: Opt = {}") + inScene("& print(new hero({ timing = (held).word }))"))).toEqual(slow("Opt", "(held).word"));
     });
 
     test("stores that start with each other are no text", async () => {
@@ -195,6 +234,7 @@ describe("a store or a constant that starts with a word (I-4871)", { timeout: LI
     ["a constant that starts with a constant", ['const first = "WORD"', "const tone = first"], "tone"],
     ["a field of a store", ['store held = { tone = "WORD" }'], "held.tone"],
     ["a name in brackets", ['store tone = ("WORD")'], "(tone)"],
+    ["a store that starts with a cast", ['store tone = "WORD" :: string'], "tone"],
     ["one of several names", ['store n, tone = 1, "WORD"'], "tone"],
   ])("%s", async (_, declares, value) => {
     const text = (word: string) => giving('mood: Mood = "calm"', `mood = ${value}`, lines(...declares).replace("WORD", word));

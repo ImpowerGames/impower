@@ -27,7 +27,6 @@ import {
   AstExprGroup,
   AstExprIndexExpr,
   AstExprIndexName,
-  AstExprInterpString,
   AstExprTable,
   AstExprTypeAssertion,
   AstLocal,
@@ -35,7 +34,10 @@ import {
   AstStatBlock,
   AstStatFunction,
   AstStatLocal,
+  AstTypeOptional,
   AstTypeReference,
+  AstTypeSingletonBool,
+  AstTypeSingletonString,
   AstTypeTable,
   AstTypeTypeof,
   AstTypeUnion,
@@ -152,13 +154,19 @@ function kindTypeAt(type: string, { declaredIn, path, inner }: ExpectedType): As
   return new AstTypeTypeof(HIDDEN, [...path, ...inner].reduce(within, definition));
 }
 
-const placedAt = (literal: AstExpr, location: Location): AstExpr =>
-  literal instanceof AstExprConstantBool ? new AstExprConstantBool(location, literal.value) : new AstExprConstantString(location, (literal as AstExprConstantString).value, QuoteStyle.QuotedSimple);
-
 export const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
 export const valueOfType = (location: Location, type: AstType): AstExpr =>
   new AstExprTypeAssertion(location, new AstExprTypeAssertion(location, new AstExprConstantNil(location), typeNamed("any")), type);
+
+const isTextType = (type: AstType): boolean => type instanceof AstTypeSingletonString || (type instanceof AstTypeReference && type.name === "string");
+
+function valueOfTypes(location: Location, types: readonly AstType[]): AstExpr {
+  const [type, ...others] = types;
+  if (others.length > 0) return valueOfType(location, new AstTypeUnion(HIDDEN, [...types]));
+  if (type instanceof AstTypeSingletonString) return new AstExprConstantString(location, type.value, QuoteStyle.QuotedSimple);
+  return type instanceof AstTypeSingletonBool ? new AstExprConstantBool(location, type.value) : valueOfType(location, type!);
+}
 
 function tableShape(fields: readonly ConfigField[], location: Location): AstExprTable {
   const shapeOf = (value: ConfigValue): AstExpr => {
@@ -204,6 +212,7 @@ interface WrittenPlace {
 const endsOf = (expr: AstExpr): AstExpr[] => [expr, ...branchesOf(expr).flatMap(endsOf)];
 
 function globalAt(expr: AstExpr): string | undefined {
+  if (expr instanceof AstExprGroup) return globalAt(expr.expr);
   if (expr instanceof AstExprIndexName) return globalAt(expr.expr);
   return expr instanceof AstExprGlobal ? expr.name : undefined;
 }
@@ -457,10 +466,10 @@ class DefinitionValues {
     if (value.reported || this.readsLocals(value.expr)) return;
     const { location } = value.expr;
     const written = this.textAt(location);
-    const literal = this.startingLiteral(value.expr);
-    if (literal) this.keepFromMark(value);
-    const elsewhere = literal ? undefined : this.typeOfValue(value.expr, path, written);
-    const given = literal ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
+    const known = this.knownValue(value.expr);
+    if (known) this.keepFromMark(value);
+    const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
+    const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
     if (given) this.add(given, new AstTypeTypeof(HIDDEN, place));
   }
 
@@ -487,9 +496,9 @@ class DefinitionValues {
   private valueFits(expr: AstExpr, expected: ExpectedType, path: readonly string[], clears: boolean): void {
     const written = this.textAt(expr.location);
     const place = this.typeGiven(expr, expected, path);
-    const given = this.withStartingLiterals(expr);
+    const given = this.withKnownValues(expr);
     const isLiteral = literalType(given) !== undefined;
-    const elsewhere = isLiteral ? undefined : this.typeOfValue(expr, path, written);
+    const elsewhere = given === expr ? this.typeOfValue(expr, path, written) : undefined;
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : !isLiteral && (this.assigned(path, written)?.storyText ?? true);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
@@ -498,45 +507,43 @@ class DefinitionValues {
     const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
     if (annotation === undefined || takesNoTable(expected)) return;
-    const isFirstText = elsewhere === "string" && this.around.statement !== undefined;
-    for (const text of isFirstText ? [value] : this.textsIn(given)) this.add(text, kindTypeAt(this.target.type, expected));
+    for (const text of this.textsIn(expr)) this.add(text, kindTypeAt(this.target.type, expected));
   }
 
   private textsIn(expr: AstExpr): AstExpr[] {
-    if (this.isText(expr)) return [literalType(expr) === "s" ? expr : valueOfType(expr.location, typeNamed("string"))];
-    if (expr instanceof AstExprTable) return [];
+    if (expr instanceof AstExprGroup) return this.textsIn(expr.expr);
+    const text = this.textGiven(expr);
+    if (!text && expr instanceof AstExprTable) return [];
     const branches = branchesOf(expr);
-    if (!(expr instanceof AstExprBinary)) return branches.flatMap((branch) => this.textsIn(branch));
-    const given = expr.op === BinaryOp.And ? branches.slice(1) : branches.slice(0, branches[0] && this.isText(branches[0]) ? 1 : 2);
-    const texts = given.flatMap((branch) => this.textsIn(branch));
+    const isOr = expr instanceof AstExprBinary && expr.op === BinaryOp.Or;
+    const isAnd = expr instanceof AstExprBinary && expr.op === BinaryOp.And;
+    const given = isAnd ? branches.slice(1) : isOr && this.textGiven(branches[0]!) ? branches.slice(0, 1) : branches;
+    const texts = text ? [text] : given.flatMap((branch) => this.textsIn(branch));
     if (texts.length > 0) this.textsGiven.push({ whole: expr.location, texts: texts.map(({ location }) => location) });
     return texts;
   }
 
-  private isText(expr: AstExpr, through: ReadonlySet<AstExpr> = new Set()): boolean {
-    const start = this.startingValue(expr, through.size > 0);
-    if (literalType(start) === "s" || start instanceof AstExprInterpString) return true;
-    if (through.has(start)) return false;
-    const inside = start === expr ? through : new Set([...through, start]);
-    if (start instanceof AstExprGroup) return this.isText(start.expr, inside);
-    if (!(start instanceof AstExprBinary) || start.op !== BinaryOp.Concat) return false;
-    return [start.left, start.right].every((part) => literalType(this.startingValue(part, inside.size > 0)) === "n" || this.isText(part, inside));
+  private textGiven(expr: AstExpr): AstExpr | undefined {
+    const types = this.startingTypes(expr)?.filter((type) => !(type instanceof AstTypeOptional));
+    return types && types.length > 0 && types.every(isTextType) ? valueOfTypes(expr.location, types) : undefined;
   }
 
-  private withStartingLiterals(expr: AstExpr): AstExpr {
-    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withStartingLiterals(branch)) : (this.startingLiteral(expr) ?? expr);
+  private withKnownValues(expr: AstExpr): AstExpr {
+    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch)) : (this.knownValue(expr) ?? expr);
   }
 
-  private startingLiteral(expr: AstExpr): AstExpr | undefined {
-    const start = this.startingValue(expr);
-    const isLiteral = start !== expr && (start instanceof AstExprConstantString || start instanceof AstExprConstantBool);
-    return isLiteral && !(this.reading.readsNumbers && holdsNumber(start)) ? placedAt(start, expr.location) : undefined;
+  private knownValue(expr: AstExpr): AstExpr | undefined {
+    if (globalAt(expr) === undefined) return undefined;
+    const types = this.startingTypes(expr);
+    if (!types?.every((type) => isTextType(type) || type instanceof AstTypeSingletonBool)) return undefined;
+    const value = valueOfTypes(expr.location, types);
+    return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
   }
 
-  private startingValue(expr: AstExpr, startsStore = false): AstExpr {
+  private startingTypes(expr: AstExpr): readonly AstType[] | undefined {
+    const { held, isType } = this.document.definitions;
     const global = globalAt(expr);
-    if (!startsStore && (global === undefined || this.document.definitions.isType(global))) return expr;
-    return this.document.definitions.held.startingValue(this.around.statement, expr) ?? expr;
+    return global !== undefined && isType(global) ? undefined : held.startingTypes(this.around.statement, this.document.uri, expr);
   }
 
   private typeTaking(place: AstType, expected: ExpectedType, mayBeText: boolean, mayBeNil: boolean): AstType {
