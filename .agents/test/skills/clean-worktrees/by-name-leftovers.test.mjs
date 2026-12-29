@@ -127,7 +127,7 @@ await check("a merged worktree goes by name with its branch, driver directory an
   assert.deepEqual(standing(f, "fix/1-done", 11), none, r.out);
   assert.deepEqual(standing(f, "fix/2-done", 12), all, `another ticket's files were touched:\n${r.out}`);
   assert.ok(!/2-done|pr-12/.test(r.out) && !r.out.includes(path.basename(f.driver("fix/2-done"))), `another ticket was judged:\n${r.out}`);
-  rowOf(r.out, "removed", path.join("fix", "1-done"));
+  rowOf(r.out, "removed", path.join("repo.worktrees", "fix", "1-done"));
   rowOf(r.out, "removed", "  fix/1-done  every commit on it is on origin/main");
   rowOf(r.out, "removed", path.basename(f.driver("fix/1-done")));
   rowOf(r.out, "removed", "pr-11  PR #11 is closed");

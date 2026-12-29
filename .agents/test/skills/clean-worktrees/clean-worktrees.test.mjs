@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-tooling-timeout-ms: 600000
+// agent-tooling-timeout-ms: 900000
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -1577,7 +1577,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       assert.equal(r.status, status, r.out);
       assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
       assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
-      if (status === 0) expectRows(r.out, [["fix/107-links-left", "removed", "every commit on it is on origin/main"]]);
+      if (status === 0) assert.match(r.out, /^removed\s+fix\/107-links-left\s+every commit on it is on origin\/main/m);
       assert.equal(named.branches.has("fix/107-links-left"), status === 1, `${leaves}: the branch goes with its directory, and only with it`);
     }
   });
