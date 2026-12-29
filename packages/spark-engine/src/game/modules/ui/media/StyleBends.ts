@@ -4,7 +4,6 @@ import type { StyleBendsParams } from "../classes/messages/StyleBendsMessage";
 import type { StyleBendReport, StyleStanding } from "../classes/messages/StyleImageMessage";
 import type { StyleImageRecord } from "../state/UIStateStore";
 import type { ImageState } from "../types/ImageState";
-import type { MotionPhase } from "../types/OwnedMotion";
 import { StyleChoices, type StyleChoiceImages } from "./StyleChoices";
 import type { LineBeat, PresenceBlock, StyleBend, StyleBendPort } from "./StyleImagePort";
 
@@ -98,11 +97,10 @@ export class StyleBends<B extends LineBeat> {
     }
   }
 
-  own(beat: B, elements: readonly Element[], phase: MotionPhase, together = false): void {
+  own(beat: B, elements: readonly Element[], together = false): void {
     const bend = this.open({ beat, elements: new Set(elements) });
     this._port.own(beat, {
-      phase,
-      ...(together ? { together } : {}),
+      ...(together ? { phase: "arrive", together } : { phase: "leave" }),
       start: () => this.play(bend),
       finish: () => void this.end(bend),
       settle: () => {

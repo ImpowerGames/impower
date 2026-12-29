@@ -162,11 +162,11 @@ describe("accepting a language-server completion", () => {
     const { view } = mount(doc, cursor, {
       isIncomplete: false,
       itemDefaults: { editRange: range(0, 6, 13) },
-      items: [{ label: "look.far-left" }],
+      items: [{ label: "look.far_left" }],
     });
     await open(view);
     const { accepted, preview } = accept(view);
-    expect(accepted).toBe("[[mia:look.far-left]]\n");
+    expect(accepted).toBe("[[mia:look.far_left]]\n");
     expect(preview).toBe(accepted);
   });
 
@@ -175,27 +175,27 @@ describe("accepting a language-server completion", () => {
     const cursor = "[[mia:far".length;
     const { view, server } = mount(doc, cursor, [
       {
-        label: "far-left",
-        textEdit: { newText: "far-left", range: range(0, 6, 9) },
+        label: "far_left",
+        textEdit: { newText: "far_left", range: range(0, 6, 9) },
       },
       { label: "near", textEdit: { newText: "near", range: range(0, 6, 9) } },
     ]);
     await open(view);
     server.answer = [
       {
-        label: "far-left",
-        textEdit: { newText: "far-left", range: range(0, 6, 10) },
+        label: "far_left",
+        textEdit: { newText: "far_left", range: range(0, 6, 10) },
       },
     ];
-    type(view, "-");
+    type(view, "_");
     await settle(view);
     type(view, "l");
     await settle(view);
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual([
-      "far-left",
+      "far_left",
     ]);
     const { accepted, preview } = accept(view);
-    expect(accepted).toBe("[[mia:far-left]]\n");
+    expect(accepted).toBe("[[mia:far_left]]\n");
     expect(preview).toBe(accepted);
   });
 
@@ -226,20 +226,20 @@ describe("accepting a language-server completion", () => {
   });
 
   it("filters on the text before the cursor, not the suffix it will replace", async () => {
-    const doc = "[[mia:far-right]]\n";
-    const cursor = "[[mia:far-".length;
+    const doc = "[[mia:far_right]]\n";
+    const cursor = "[[mia:far_".length;
     const { view } = mount(doc, cursor, [
       {
-        label: "far-left",
-        textEdit: { newText: "far-left", range: range(0, 6, 15) },
+        label: "far_left",
+        textEdit: { newText: "far_left", range: range(0, 6, 15) },
       },
     ]);
     await open(view);
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual([
-      "far-left",
+      "far_left",
     ]);
     const { accepted, preview } = accept(view);
-    expect(accepted).toBe("[[mia:far-left]]\n");
+    expect(accepted).toBe("[[mia:far_left]]\n");
     expect(preview).toBe(accepted);
   });
 
@@ -375,23 +375,23 @@ describe("accepting a language-server completion", () => {
   });
 
   it("applies each item's own range when items name different ranges", async () => {
-    const doc = "[[mia:far-]]\n";
-    const cursor = "[[mia:far-".length;
+    const doc = "[[mia:far_]]\n";
+    const cursor = "[[mia:far_".length;
     const answer = (first: string): lsp.CompletionItem[] => {
       const wide: lsp.CompletionItem = {
-        label: "far-left",
-        textEdit: { newText: "far-left", range: range(0, 6, 10) },
+        label: "far_left",
+        textEdit: { newText: "far_left", range: range(0, 6, 10) },
       };
       const narrow: lsp.CompletionItem = {
-        label: "far-right",
-        filterText: "far-right",
+        label: "far_right",
+        filterText: "far_right",
         textEdit: { newText: "right", range: range(0, 10, 10) },
       };
       return first === "wide" ? [wide, narrow] : [narrow, wide];
     };
     for (const [first, expected] of [
-      ["wide", "[[mia:far-left]]\n"],
-      ["narrow", "[[mia:far-right]]\n"],
+      ["wide", "[[mia:far_left]]\n"],
+      ["narrow", "[[mia:far_right]]\n"],
     ] as const) {
       const { view } = mount(doc, cursor, answer(first));
       await open(view);
