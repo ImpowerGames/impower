@@ -25,8 +25,6 @@ import {
 import { declaredAt, heldKinds, isDescribed, type KeyedField, type Level, levelsInside, listedIn, namesKey, ownLevel, suggestedIn, takesAnyKey } from "../tables/heldDefinitions";
 import { fallsOnWhole, hasOwnValue, inheritedFrom } from "../tables/ownValues";
 
-const NIL_CHANGES_NOTHING_CODE = "nil-changes-nothing";
-
 interface CheckedDefinition {
   read: ProjectReadView;
   type: string;
@@ -150,19 +148,16 @@ function checkNil(
   if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM) || levels.some(({ isHeld, known, fixed }) => isHeld && (known.described || fixed))) return;
   if (overrides && (hasOwnValue(read, type, name, path) || fallsOnWhole(read, type, name, path))) return;
   const property = declaredAt(levels[0]!, key);
-  const written = path.map(luauKeyText).join(".");
-  const definition = ownerText({ type, name });
   const source = inheritedFrom(read, type, name, path, property && (property.owner.name ?? KIND_DEFAULTS));
-  const why = overrides ? `${definition} has no \`${written}\` of its own` : "it only removes a value in an `override`";
-  const keeps = source && `, and ${definition} keeps the \`${written}\` it inherits from ${source.name === undefined ? `the kind \`${type}\`` : ownerText(source)}`;
-  outcomes.push({
-    kind: "diagnostic",
-    from: value.span.from - base,
-    to: value.span.to - base,
-    code: NIL_CHANGES_NOTHING_CODE,
-    severity: DiagnosticSeverity.Warning,
-    message: `\`nil\` changes nothing here: ${why}. Leave this line out${keeps ?? ""}.`,
-  });
+  outcomes.push(validationDiagnostic(nilReport(overrides, ownerText({ type, name }), path.map(luauKeyText).join("."), source), value.span.from - base, value.span.to - base));
+}
+
+function nilReport(overrides: boolean, owner: string, property: string, source: PropertyOwner | undefined): Reported {
+  if (!source) return overrides ? report(diagnostics["nil-changes-nothing"], { owner, property }) : report(diagnostics["nil-outside-override"]);
+  if (source.name === undefined) {
+    return report(diagnostics[overrides ? "nil-changes-nothing-inherited-from-kind" : "nil-outside-override-inherited-from-kind"], { owner, property, kind: source.type });
+  }
+  return report(diagnostics[overrides ? "nil-changes-nothing-inherited" : "nil-outside-override-inherited"], { owner, property, source: ownerText(source) });
 }
 
 function checkValue(

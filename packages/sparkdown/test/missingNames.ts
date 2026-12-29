@@ -27,5 +27,11 @@ export const unknownProperty = (property: string, owner: string, declaration: st
 export const unknownPropertyInTable = (property: string, owner: string, block: string, ...matches: (string | undefined)[]): string =>
   withMatches("unknown-property-in-table", { property, owner, block }, written(matches));
 
+export const nilReport = (code: "nil-changes-nothing" | "nil-outside-override", owner: string, property: string, from: { kind?: string; source?: string } = {}): string => {
+  if (from.kind) return coded(`${code}-inherited-from-kind`, { owner, property, kind: from.kind });
+  if (from.source) return coded(`${code}-inherited`, { owner, property, source: from.source });
+  return code === "nil-outside-override" ? coded(code) : coded(code, { owner, property });
+};
+
 export const isUnresolved = (text: string, type?: string): boolean =>
   /(?:^|[\s:|])(?:unresolved|refused)-(?:name|path|type|variable)\b/.test(text) && (type === undefined || text.includes(`"type":"${type}"`));

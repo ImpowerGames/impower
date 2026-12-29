@@ -15,6 +15,7 @@ import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
 import { coded, reportText } from "../reportText";
+import { nilReport } from "../missingNames";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -131,7 +132,7 @@ describe("an annotated property checks its default (I-411)", () => {
     test("changes nothing in a definition of the kind, which keeps the kind's value", async () => {
       const source = `${AL}define hero.ann {\n  ${property}nil\n}\n`;
       const program = await compile(source);
-      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} \`nil\` changes nothing here: it only removes a value in an \`override\`. Leave this line out, and hero \`ann\` keeps the \`nickname\` it inherits from the kind \`hero\`.`]);
+      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} ${nilReport("nil-outside-override", "hero `ann`", "nickname", { kind: "hero" })}`]);
       expect(program.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann", nickname: "Al" });
     });
   });
