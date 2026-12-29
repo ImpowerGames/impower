@@ -6094,10 +6094,7 @@ export default class UIManager extends Manager {
           targetPlayers.push(together);
         }
         const targetAnimations: globalThis.Animation[] = [];
-        const replaced = new ReplacedPictures(
-          instruction.targetAnimations?.some(({ releases }) => releases) ?? false,
-          (el) => this.removePicture(el),
-        );
+        const replaced = new ReplacedPictures(instruction, (el) => this.removePicture(el));
         for (const animation of instruction.targetAnimations ?? []) {
           const els = animation.arm == null ? [targetEl] : this.findTargetElements(animation.arm);
           const player = animation.arm == null ? after : together;
@@ -6111,7 +6108,7 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written, replaced: instruction.content ? replaced : undefined });
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written, replaced: replaced.forContent });
           if (player === after) {
             targetAnimations.push(...created);
           }
@@ -6177,10 +6174,7 @@ export default class UIManager extends Manager {
             : undefined;
         const previousHideAnimations = content.previousHideAnimations ?? [];
         const retire = (prevSpanEls: HTMLElement[]) => {
-          for (const prevSpanEl of prevSpanEls) {
-            if (!replaced.leaves(prevSpanEl)) {
-              continue;
-            }
+          for (const prevSpanEl of replaced.leaving(prevSpanEls)) {
             if (previousHideAnimations.length === 0) {
               haltPicture(prevSpanEl);
               continue;

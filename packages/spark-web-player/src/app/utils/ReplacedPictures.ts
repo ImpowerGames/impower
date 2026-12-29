@@ -1,3 +1,5 @@
+import type { WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
+
 const underExit = (picture: HTMLElement): ((opacity: number) => void) => {
   const effect = new KeyframeEffect(picture, [], { duration: 0, fill: "both" });
   const animation = new Animation(effect);
@@ -14,10 +16,14 @@ export class ReplacedPictures {
   protected _waiting = new Map<HTMLElement, (opacity: number) => void>();
 
   constructor(
-    waitsForShow: boolean,
+    protected instruction: Pick<WriteImageInstruction, "content" | "targetAnimations">,
     protected remove: (picture: HTMLElement) => void,
   ) {
-    this._seen = waitsForShow ? undefined : 1;
+    this._seen = instruction.targetAnimations?.some(({ releases }) => releases) ? undefined : 1;
+  }
+
+  get forContent(): this | undefined {
+    return this.instruction.content ? this : undefined;
   }
 
   leaveFrom(opacity: number): void {
@@ -32,7 +38,15 @@ export class ReplacedPictures {
     this._waiting.clear();
   }
 
-  leaves(picture: HTMLElement): boolean {
+  *leaving(pictures: readonly HTMLElement[]): Generator<HTMLElement> {
+    for (const picture of pictures) {
+      if (this.leaves(picture)) {
+        yield picture;
+      }
+    }
+  }
+
+  protected leaves(picture: HTMLElement): boolean {
     if (this._seen === 0) {
       this.remove(picture);
       return false;
