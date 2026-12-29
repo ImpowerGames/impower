@@ -31,6 +31,44 @@ const KINDS = [
   ["transitional", `%: ${WORDS}`],
 ] as const;
 
+const AUTHOR_STYLES = {
+  "no author style": () => "",
+  "percentage side padding": (kind: string) => `define style.${kind} {
+  padding_left = "15%"
+  padding_right = "5%"
+}
+`,
+  "a tall parent that centres its text": (kind: string) => `define style.${kind} {
+  height = "500px"
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "center"
+}
+`,
+};
+
+const ROW_STYLE = `define style.dialogue {
+  height = "300px"
+  display = "flex"
+  flex_direction = "row"
+  align_items = "flex-end"
+  gap = "20px"
+}
+`;
+
+const TWO_PAIRS = `layout main {
+  column.pair {
+    stroke "First words"
+    text "First words"
+    stroke "Second words"
+    text "Second words"
+  }
+}
+scene start
+  Hello.
+end
+`;
+
 let outDir: string;
 let browser: Browser;
 let css: string;
@@ -59,46 +97,83 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 });
 
-async function layers(kind: string, line: string, size: { width: number; height: number }) {
+const story = (style: string, line: string) => `${style}scene start\n  ${line}\nend\n`;
+
+async function drawn(source: string, parent: string, size: { width: number; height: number }) {
   const context = await browser.newContext({ viewport: size });
   try {
     const page = await context.newPage();
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "styleRanks" in window);
-    await page.evaluate(([story, sheet, width, height]) => window.styleRanks.boot(story, sheet, width, height), [
-      `scene start\n  ${line}\nend\n`,
+    await page.evaluate(([written, sheet, width, height]) => window.styleRanks.boot(written, sheet, width, height), [
+      source,
       css,
       size.width,
       size.height,
     ] as const);
-    await page.evaluate((selector) => window.styleRanks.until(selector), `.${kind} > .text .textletter`);
-    return await page.evaluate((parent) => {
-      const letters = (layer: string): Letter[] =>
-        Array.from(document.querySelectorAll<HTMLElement>(`#game-ui .${parent} > .${layer} .textletter`))
-          .filter((el) => el.textContent!.trim())
-          .map((el) => {
-            const box = el.getBoundingClientRect();
-            return { letter: el.textContent!, x: Math.round(box.x), y: Math.round(box.y) };
-          });
-      return { stroke: letters("stroke"), text: letters("text") };
-    }, kind);
+    await page.evaluate((selector) => window.styleRanks.until(selector), `${parent} > .text`);
+    return await page.evaluate((selector) => {
+      const letters = (layer: Element): Letter[] => {
+        const found: Letter[] = [];
+        const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          for (let i = 0; i < node.data.length; i += 1) {
+            if (node.data[i]!.trim()) {
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const box = range.getBoundingClientRect();
+              found.push({ letter: node.data[i]!, x: Math.round(box.x), y: Math.round(box.y) });
+            }
+          }
+        }
+        return found;
+      };
+      const all = (layer: string) => Array.from(document.querySelectorAll(`#game-ui ${selector} > .${layer}`), letters);
+      return { strokes: all("stroke"), texts: all("text") };
+    }, parent);
   } finally {
     await context.close();
   }
+}
+
+async function expectOutlined(style: string, kind: string, line: string, size: { width: number; height: number }) {
+  const { strokes, texts } = await drawn(story(style, line), `.${kind}`, size);
+  expect(texts).toHaveLength(1);
+  expect(texts[0]!.map(({ letter }) => letter).join("")).toBe(WORDS.replaceAll(" ", ""));
+  expect(new Set(texts[0]!.map(({ y }) => y)).size).toBeGreaterThan(1);
+  expect(strokes).toEqual(texts);
 }
 
 describe.each([
   ["desktop", DESKTOP],
   ["phone", PHONE],
 ] as const)("the outline of a line that wraps (%s)", (_, size) => {
-  test.each(KINDS)(
-    "lies on the letters of the %s text",
-    async (kind, line) => {
-      const { stroke, text } = await layers(kind, line, size);
-      expect(text.map(({ letter }) => letter).join("")).toBe(WORDS.replaceAll(" ", ""));
-      expect(new Set(text.map(({ y }) => y)).size).toBeGreaterThan(1);
-      expect(stroke).toEqual(text);
-    },
-    60_000,
-  );
+  describe.each(Object.entries(AUTHOR_STYLES))("with %s", (_name, style) => {
+    test.each(KINDS)(
+      "lies on the letters of the %s text",
+      (kind, line) => expectOutlined(style(kind), kind, line, size),
+      60_000,
+    );
+  });
 });
+
+test("an outline lies on its text in a parent that lays its children out in a row", () =>
+  expectOutlined(ROW_STYLE, "dialogue", `MIA: ${WORDS}`, DESKTOP), 60_000);
+
+test("two outlined texts in one parent each keep their own outline", async () => {
+  const { strokes, texts } = await drawn(TWO_PAIRS, ".pair", DESKTOP);
+  expect(texts.map((letters) => letters.length)).toEqual([10, 11]);
+  expect(strokes).toEqual(texts);
+}, 60_000);
+
+test("an offset an author gives the outline is kept", async () => {
+  const style = `define style.stroke {
+  top = "4px"
+  left = "6px"
+}
+`;
+  const { strokes, texts } = await drawn(story(style, "MIA: Short one."), ".dialogue", { width: 1920, height: 1080 });
+  expect(strokes).toEqual(texts.map((letters) => letters.map(({ letter, x, y }) => ({ letter, x: x + 6, y: y + 4 }))));
+}, 60_000);

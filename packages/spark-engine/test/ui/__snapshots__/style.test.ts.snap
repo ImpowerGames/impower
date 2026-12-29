@@ -3390,6 +3390,16 @@ exports[`style > style + variables construction stream 1`] = `
             ">> *": {
               "display": "inline",
             },
+            "@supports(anchor-name: --outlined-text)": {
+              "&:not(:has(~ .stroke))": {
+                "bottom": "anchor(bottom)",
+                "left": "anchor(left)",
+                "padding": "0",
+                "position_anchor": "--outlined-text",
+                "right": "anchor(right)",
+                "top": "anchor(top)",
+              },
+            },
             "color": "black",
             "display": "block",
             "inset": "0",
@@ -3512,6 +3522,7 @@ exports[`style > style + variables construction stream 1`] = `
             ">> *": {
               "display": "inline",
             },
+            "anchor_name": "--outlined-text",
             "display": "block",
             "text_wrap": "wrap",
             "user_select": "none",
