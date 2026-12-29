@@ -51,11 +51,11 @@ describe("the image write for morphs on one portrait", () => {
   });
 
   test("two morphs that overlap write no play, and the warning names them and what they share", async () => {
-    const overlapping = replaceOrThrow(talkScript(), '        "teeth"\n', '        "teeth"\n        "pupil-left"\n');
+    const overlapping = replaceOrThrow(talkScript(), '        "teeth"\n', '        "teeth"\n        "pupil_left"\n');
     const { content, warnings } = await written(scene(`${blinkScript()}\n${overlapping}`));
     expect(content.morph).toBeUndefined();
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("`bunny` stays still");
-    expect(warnings[0]).toContain("`blink`, `talk` share clip label `pupil-left`");
+    expect(warnings[0]).toContain("`blink`, `talk` share clip label `pupil_left`");
   });
 });

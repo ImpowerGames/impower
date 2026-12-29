@@ -18,25 +18,25 @@ const URI = "file:///main.sd";
 
 const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="face.happy default" id="happy">
-  <g data-name="eyelash-left eyes.open default" id="la"/>
-  <g data-name="eyelash-left eyes.closed" id="lc"/>
-  <g data-name="eyelash-right eyes.open default" id="ra"/>
-  <g data-name="eyelash-right eyes.closed" id="rc"/>
-  <g data-name="eyeball-white-left eyes.open" id="wl"/>
-  <g data-name="eyeball-shadow-left eyes.open" id="sl"/>
-  <g data-name="pupil-left eyes.open" id="pl"/>
-  <g data-name="eyeball-white-right eyes.open" id="wr"/>
-  <g data-name="eyeball-shadow-right eyes.open" id="sr"/>
-  <g data-name="pupil-right eyes.open" id="pr"/>
+  <g data-name="eyelash_left eyes.open default" id="la"/>
+  <g data-name="eyelash_left eyes.closed" id="lc"/>
+  <g data-name="eyelash_right eyes.open default" id="ra"/>
+  <g data-name="eyelash_right eyes.closed" id="rc"/>
+  <g data-name="eyeball_white_left eyes.open" id="wl"/>
+  <g data-name="eyeball_shadow_left eyes.open" id="sl"/>
+  <g data-name="pupil_left eyes.open" id="pl"/>
+  <g data-name="eyeball_white_right eyes.open" id="wr"/>
+  <g data-name="eyeball_shadow_right eyes.open" id="sr"/>
+  <g data-name="pupil_right eyes.open" id="pr"/>
   <g data-name="shine eyes.open" id="sh"/>
   <g data-name="creases" id="cr"/>
   <g data-name="glasses mask.on" id="gl"/>
   <g data-name="eyebrows" id="eb">
-    <g data-name="brow-left brows.up default" id="bu"/>
-    <g data-name="brow-left brows.down" id="bd"/>
+    <g data-name="brow_left brows.up default" id="bu"/>
+    <g data-name="brow_left brows.down" id="bd"/>
   </g>
   <g data-name="nose" id="no"/>
-  <g data-name="masked-nose mask.on" id="mn"/>
+  <g data-name="masked_nose mask.on" id="mn"/>
   <g data-name="lips mouth.closed default" id="mc"/>
   <g data-name="lips mouth.open" id="mo"/>
   <g data-name="lips mouth.teeth" id="mt"/>
@@ -45,14 +45,14 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 </svg>`;
 
 const SPLIT_LASHES = `<svg xmlns="http://www.w3.org/2000/svg">
-<g data-name="eyelash-left eyes.open default" id="la"/>
-<g data-name="eyelash-left eyes.closed" id="lc"/>
-<g data-name="eyelash-top-right eyes.open default" id="rt"/>
-<g data-name="eyelash-top-right eyes.closed" id="rtc"/>
-<g data-name="eyelash-bottom-right eyes.open default" id="rb"/>
-<g data-name="eyelash-bottom-right eyes.closed" id="rbc"/>
-<g data-name="brow-left brows.up default" id="bu"/>
-<g data-name="brow-left brows.down" id="bd"/>
+<g data-name="eyelash_left eyes.open default" id="la"/>
+<g data-name="eyelash_left eyes.closed" id="lc"/>
+<g data-name="eyelash_top_right eyes.open default" id="rt"/>
+<g data-name="eyelash_top_right eyes.closed" id="rtc"/>
+<g data-name="eyelash_bottom_right eyes.open default" id="rb"/>
+<g data-name="eyelash_bottom_right eyes.closed" id="rbc"/>
+<g data-name="brow_left brows.up default" id="bu"/>
+<g data-name="brow_left brows.down" id="bd"/>
 </svg>`;
 
 const chapter = () => readFileSync(CHAPTER, "utf8");
@@ -182,8 +182,8 @@ describe("the portrait morphs guide chapter", () => {
 
   test("a skipped label edit is reported where the morph names the label", () => {
     const clip = examples().find((text) => text.includes("clips {"))!;
-    const found = diagnosticsOf(clip, [PORTRAIT, SPLIT_LASHES].map((svg) => svg.replaceAll("eyelash-left ", "lash-left ")));
-    expect(found.map((d) => d.message)).toContain("No image the morph applies to has a layer labelled `eyelash-left`.");
+    const found = diagnosticsOf(clip, [PORTRAIT, SPLIT_LASHES].map((svg) => svg.replaceAll("eyelash_left ", "lash_left ")));
+    expect(found.map((d) => d.message)).toContain("No image the morph applies to has a layer labelled `eyelash_left`.");
   });
 
   test("the first blink's `unless` keeps a closed look silent; without it the closed choice warns, and a folder lacking a state warns on the morph", () => {
@@ -219,16 +219,16 @@ describe("the portrait morphs guide chapter", () => {
       subpaths: parsePathData(`M 0 ${y} L 10 ${y} L 10 ${y + 1} Z`),
     });
     const reordered = pairShapes(
-      [at("open-top", "eyelash-left", 0), at("open-bottom", "eyelash-left", 20)],
-      [at("closed-bottom", "eyelash-left", 21), at("closed-top", "eyelash-left", 1)],
+      [at("open-top", "eyelash_left", 0), at("open-bottom", "eyelash_left", 20)],
+      [at("closed-bottom", "eyelash_left", 21), at("closed-top", "eyelash_left", 1)],
     );
     expect(reordered.pairs.map((p) => [p.from.id, p.to.id]).sort()).toEqual([
       ["open-bottom", "closed-bottom"],
       ["open-top", "closed-top"],
     ]);
     const shared = pairShapes(
-      [at("top", "eyelash-right", 0), at("bottom", "eyelash-right", 20)],
-      [at("closed", "eyelash-right", 10)],
+      [at("top", "eyelash_right", 0), at("bottom", "eyelash_right", 20)],
+      [at("closed", "eyelash_right", 10)],
     );
     expect(shared.pairs.map((p) => p.from.id).sort()).toEqual(["bottom", "top"]);
     const uneven = pairShapes(
@@ -237,7 +237,7 @@ describe("the portrait morphs guide chapter", () => {
     );
     expect(uneven.pairs).toEqual([]);
     expect(uneven.unpaired.every((u) => u.reason === "count-mismatch")).toBe(true);
-    const renamed = pairShapes([at("lash", "lash-left", 0)], [at("lid", "lid-left", 0)]);
+    const renamed = pairShapes([at("lash", "lash_left", 0)], [at("lid", "lid_left", 0)]);
     expect(renamed.pairs).toEqual([]);
 
     const text = chapter();
@@ -360,7 +360,7 @@ const shadowBlink = (partner: string[]) =>
     blend: "morph",
     method: "bend",
     fallback: "fade",
-    layers: { "eyeball-shadow-left": { partner } },
+    layers: { "eyeball_shadow_left": { partner } },
     keyframes: [
       { offset: 0, eyes: { state: "open" } },
       { offset: 0.5, eyes: { state: "closed" } },
@@ -434,28 +434,28 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
   test("a `partner` list is read in priority order, the first listed label the pose draws deciding", () => {
     const partnerTracks = (artifact: MorphArtifact) =>
       artifact.segments[0]!.transitions.filter((t) => t.kind === "morph" && "partner" in t && t.partner);
-    const ownFirst = bakeGuide(partnerPortrait({ closedShadow: true }), shadowBlink(["eyeball-shadow-left", "eyelash-left"]));
+    const ownFirst = bakeGuide(partnerPortrait({ closedShadow: true }), shadowBlink(["eyeball_shadow_left", "eyelash_left"]));
     expect(ownFirst.diagnostics).toEqual([]);
     expect(partnerTracks(ownFirst)).toEqual([]);
-    const lashFirst = bakeGuide(partnerPortrait({ closedShadow: true }), shadowBlink(["eyelash-left", "eyeball-shadow-left"]));
+    const lashFirst = bakeGuide(partnerPortrait({ closedShadow: true }), shadowBlink(["eyelash_left", "eyeball_shadow_left"]));
     expect(lashFirst.diagnostics).toEqual([]);
     expect(partnerTracks(lashFirst).length).toBeGreaterThan(0);
-    const skipsUndrawn = bakeGuide(partnerPortrait(), shadowBlink(["eyelash-top-left", "eyelash-left"]));
+    const skipsUndrawn = bakeGuide(partnerPortrait(), shadowBlink(["eyelash_top_left", "eyelash_left"]));
     expect(skipsUndrawn.diagnostics).toEqual([]);
     expect(partnerTracks(skipsUndrawn).length).toBeGreaterThan(0);
     const text = chapter();
     expect(text).toContain("`partner` may also list several labels in priority order. In each pose the first listed label that pose draws decides");
-    expect(examples().some((example) => example.includes("(eyeball-shadow-right) {") && example.includes('"eyelash-right"\n        "eyelash-top-right"'))).toBe(true);
+    expect(examples().some((example) => example.includes("eyeball_shadow_right {") && example.includes('"eyelash_right"\n        "eyelash_top_right"'))).toBe(true);
   });
 
   test("the troubleshooting list covers the warnings the bake reports", () => {
-    const missing = bakeGuide(partnerPortrait(), shadowBlink(["eyelash-top-left"]));
+    const missing = bakeGuide(partnerPortrait(), shadowBlink(["eyelash_top_left"]));
     expect(codesOf(missing)).toEqual([["partner-missing", "warning"]]);
-    const depth = bakeGuide(portrait(), blink({ layers: { "eyelash-left": { depth: "mouth.open" } } }));
+    const depth = bakeGuide(portrait(), blink({ layers: { "eyelash_left": { depth: "mouth.open" } } }));
     expect(codesOf(depth)).toContainEqual(["depth-ignored", "warning"]);
     const paints = bakeGuide(
       maskedPortrait(),
-      maskedBlink([{ targets: ["eyelash-right"], state: "eyes.closed", when: "mask.on", fill: "#ccc" }]),
+      maskedBlink([{ targets: ["eyelash_right"], state: "eyes.closed", when: "mask.on", fill: "#ccc" }]),
       { ...MASKED_VARIANTS.masked },
     );
     expect(codesOf(paints)).toEqual([["paint-target-missing", "warning"]]);
