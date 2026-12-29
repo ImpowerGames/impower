@@ -7,7 +7,7 @@
 .claude/skills
 # Driver runtime artifacts: chosen ports + the Chromium profile it drives with.
 .agents/skills/*/.state.json
-.agents/skills/*/.state.json.tmp
+.agents/skills/*/.state.json.*
 .agents/skills/*/.chrome-profile/
 # The repros and the screenshots the drive-* skills tell a session to write
 # into the checkout root, whatever they are named, so `git add -A` cannot
