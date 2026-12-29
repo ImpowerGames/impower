@@ -361,7 +361,7 @@ const startsRead = new WeakMap<FieldDocument["tree"], readonly Keyed<StartingVal
 function startsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed<StartingValue>[] {
   let found = startsRead.get(tree);
   if (found) return found;
-  found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat) => {
+  found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat): Keyed<StartingValue>[] => {
     if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]), isConst: false }));
     if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]), isConst: true }));
     return [];
