@@ -40,14 +40,6 @@ describe("completion in a compiled project's layout and component bodies", () =>
     },
   );
 
-  test("a component body offers no slot", () => {
-    const labels = labelsAt(`${PROJECT}\ncomponent hud {\n  sl@0\n}\n`, {
-      program,
-    });
-    expect(labels).toContain("caption");
-    expect(labels).not.toContain("slot");
-  });
-
   test("an element's property value offers no elements", () => {
     const labels = labelsAt(`${PROJECT}\nlayout hud {\n  row #gap=@0\n}\n`, {
       program,

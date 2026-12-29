@@ -21,7 +21,7 @@ import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauA
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { documentText, offsetAt } from "./luauAst";
-import { NilAdmission } from "./nilAdmission";
+import { NilAdmission, recordedDeclarations } from "./nilAdmission";
 import { makeSource } from "../weave/debugMetadata";
 import { ErrorType } from "../../types/Error";
 
@@ -80,7 +80,7 @@ export function lowerArguments(
       (param) => [offsetAt(param.location.begin, ctx), param.annotation],
     ),
   );
-  const nil = new NilAdmission(ctx, paramsNode.from);
+  const nil = new NilAdmission(recordedDeclarations(ctx, paramsNode.from));
   for (const node of getDescendents("LuauFunctionParameter", paramsNode)) {
     const name = ctx.read(node.from, node.to);
     const arg = new Argument(new Identifier(name), false, false);

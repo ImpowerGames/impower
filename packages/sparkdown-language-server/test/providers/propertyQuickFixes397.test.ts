@@ -169,6 +169,32 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
     expect(offered("  [\"powr\"] = 2")[0]).toEqual(quickfix("Use power instead", true, spell("  power = 2")));
   });
 
+  test("replace a keyframe position in its parentheses, in a block over a held effect (I-4799)", () => {
+    const held = (position: string) =>
+      lines(
+        "define texteffect.nod {",
+        "  timing { duration = 1 }",
+        "}",
+        "define hero {",
+        "  effect = texteffect.nod",
+        "}",
+        "define hero.ann {",
+        "  effect {",
+        "    keyframes {",
+        "      (from) { opacity = 0 }",
+        `      ${position} { opacity = 1 }`,
+        "    }",
+        "  }",
+        "}",
+        "",
+      );
+    expect(fixes(held("(too)"), only(held("(too)")))).toEqual([
+      quickfix("Use (to) instead", true, held("(to)")),
+      quickfix("Write `declare (too)`", false, held("declare (too)")),
+    ]);
+    expect(reported(held("(to)"))).toEqual([]);
+  });
+
   test("offer only `declare`, not preferred, for a property that belongs in another block", () => {
     expect(offered("  element = \"ice\"")).toEqual([
       quickfix("Write `declare element`", false, spell("  declare element = \"ice\"")),
