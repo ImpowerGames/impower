@@ -28,6 +28,13 @@ export const LINE_VARIANT_ATTRIBUTE = "data-line-variant";
 
 export const LINE_SPEAKER_ATTRIBUTE = "data-line-speaker";
 
+export const NO_LINE_LABEL = "none";
+
+const lineRoot =
+  (attribute: string) =>
+  (name: string): string =>
+    name === NO_LINE_LABEL ? `[${COLOR_SCHEME_ATTRIBUTE}]:not([${attribute}])` : `[${attribute}="${name}"]`;
+
 const LINE_LABEL = classesReadAsOniguruma(/^[\p{L}\p{N}_]+$/u);
 
 const DEFINE_NAME = classesReadAsOniguruma(/^[_\p{L}][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*$/u);
@@ -36,8 +43,8 @@ const SHOWING_NAME = classesReadAsOniguruma(/^[_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\
 
 export const GAME_WIDE_STATES: ReadonlyMap<string, { name: (text: string) => RegExp; root: (name: string) => string }> = new Map([
   [SHOWING_STATE, { name: SHOWING_NAME, root: (name: string) => `[${SHOWING_ATTRIBUTE}~="${name}"]` }],
-  [VARIANT_STATE, { name: LINE_LABEL, root: (name: string) => `[${LINE_VARIANT_ATTRIBUTE}="${name}"]` }],
-  [SPEAKER_STATE, { name: DEFINE_NAME, root: (name: string) => `[${LINE_SPEAKER_ATTRIBUTE}="${name}"]` }],
+  [VARIANT_STATE, { name: LINE_LABEL, root: lineRoot(LINE_VARIANT_ATTRIBUTE) }],
+  [SPEAKER_STATE, { name: DEFINE_NAME, root: lineRoot(LINE_SPEAKER_ATTRIBUTE) }],
 ]);
 
 export interface GameWideState {

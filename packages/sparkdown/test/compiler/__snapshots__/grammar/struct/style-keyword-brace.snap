@@ -105,8 +105,10 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [63..64]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [64..67]
  │   │       │   │   │       │       │       │   └─ UnitValue [64..67]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [64..65]: "8"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [65..67]: "px"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [64..65]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [64..65]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [65..67]
+ │   │       │   │   │       │       │       │           └─ UnitName [65..67]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [67..68]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [67..68]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [67..68]: "\""
@@ -210,8 +212,10 @@ sparkdown [0..259]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [134..135]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [135..139]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [135..139]
- │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [135..137]: "24"
- │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [137..139]: "px"
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [135..137]
+ │   │       │   │   │       │       │   │   │       │       │       │       │   └─ UnitAmount [135..137]: "24"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [137..139]
+ │   │       │   │   │       │       │   │   │       │       │       │           └─ UnitName [137..139]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [139..140]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [139..140]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [139..140]: "\""
@@ -398,8 +402,10 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [228..229]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [229..232]
  │   │       │   │   │       │       │       │   └─ UnitValue [229..232]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [229..230]: "8"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [230..232]: "px"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [229..230]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [229..230]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [230..232]
+ │   │       │   │   │       │       │       │           └─ UnitName [230..232]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [232..233]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [232..233]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [232..233]: "\""

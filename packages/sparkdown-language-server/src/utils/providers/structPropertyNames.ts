@@ -5,6 +5,11 @@ import { getTypeDescription, isStructContainer, structPropertyCompletion } from 
 
 export const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
 
+const KEYFRAME_KINDS: ReadonlySet<string> = new Set(["animation", "texteffect"]);
+
+export const holdsKeyframes = (type: string, path: readonly string[]): boolean =>
+  KEYFRAME_KINDS.has(type) && path.length === 1 && path[0] === "keyframes";
+
 export const traverse = <T>(
   obj: T,
   process: (fieldPath: string, fieldValue: any) => void,

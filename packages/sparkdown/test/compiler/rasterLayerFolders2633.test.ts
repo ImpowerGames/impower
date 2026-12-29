@@ -169,10 +169,10 @@ describe("layer folders inside a portrait folder (#2633)", () => {
   });
 
   it("puts a warning about a layer folder's own name on a file inside that folder", () => {
-    const program = compile(["mia/90 body.png", "mia/60 face_happy/40 pupils.png"]);
+    const program = compile(["mia/90 body.png", "mia/60 face~happy/40 pupils.png"]);
     const vocabulary = program.context!["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
-    expect(vocabulary.diagnostics.filter((d) => d.path === "60 face_happy")).not.toEqual([]);
-    expect(messagesOn(program, "mia/60 face_happy/40 pupils.png")).not.toEqual([]);
+    expect(vocabulary.diagnostics.filter((d) => d.path === "60 face~happy")).not.toEqual([]);
+    expect(messagesOn(program, "mia/60 face~happy/40 pupils.png")).not.toEqual([]);
     expect(messagesOn(program, "mia/90 body.png")).toEqual([]);
   });
 

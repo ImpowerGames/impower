@@ -1,8 +1,8 @@
 export { collectLayerNames } from "./collectLayerNames";
 export { finishedProgramView } from "./programView";
 export { getExpectedSelectorTypes } from "./getExpectedSelectorTypes";
+export { hasFixedFields } from "../syntax/fixedFields";
 export {
-  hasFixedFields,
   isRecursiveType,
   definedValue,
   knownDefinitionProperties,
@@ -14,6 +14,7 @@ export {
   type PropertyOwner,
   type PropertySuggestion,
 } from "./tables/definitionProperties";
+export { levelsAt, takesAnyKey, type Level } from "./tables/heldDefinitions";
 export { definitionKinds, isDefinitionKind } from "./statement/amendTargets";
 export { type DefinedTarget } from "./opaque/definitionReadings";
 export { picturedCharacters } from "./picturedCharacters";

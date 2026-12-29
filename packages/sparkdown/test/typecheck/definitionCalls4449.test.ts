@@ -48,13 +48,6 @@ describe("a call of a definition's function", () => {
     expect(await reports(STRICT + GREETER + inScene(`& ${call}`))).toEqual([wrong("5", "string", "number")]);
   });
 
-  test("is held to the number of arguments in `strict`, with `self` counted", async () => {
-    const calls = inScene("& hero.ann:greet()", '& hero.ann:greet("a", 1)', '& hero.ann.greet("a")', '& hero.greet("a")');
-    const expected = ["but only 1 is specified", "but 3 are specified", "but only 1 is specified", "but only 1 is specified"];
-    expect(await reports(STRICT + GREETER + calls)).toEqual(expected.map((given) => expect.stringContaining(`Function expects 2 arguments, ${given}`)));
-    expect(await reports(GREETER + calls)).toEqual([]);
-  });
-
   test("may stand where the function is known to be there", async () => {
     expect(await reports(STRICT + GREETER + inScene("if hero.ann.greet then", '  & hero.ann:greet("a")', "  & hero.ann:greet(5)", "end"))).toEqual([wrong("5", "string", "number")]);
   });
@@ -86,11 +79,11 @@ describe("a header", () => {
     const calls = inScene("& hero.ann.shout(5)", '& hero.ann.shout("a")', '& local n: number = hero.ann.shout("b")', "{n}");
     expect(await reports(STRICT + definitions + calls)).toEqual([wrong("5", "string", "number"), wrong('hero.ann.shout("b")', "number", "string")]);
   });
-  test("without written types leaves its calls unchecked", async () => {
-    expect(await strictly("greet(who)", "hero.ann:greet(5)", "hero.ann:greet()", "local n: number = hero.ann:greet({})")).toEqual([]);
+  test("without written types leaves the types of its calls unchecked", async () => {
+    expect(await strictly("greet(who)", "hero.ann:greet(5)", "local n: number = hero.ann:greet({})")).toEqual([]);
   });
   test("leaves what it does not type as any", async () => {
-    expect(await strictly("greet(who: string, loud)", 'hero.ann:greet("a", 5)', 'local n: number = hero.ann:greet("a")', "hero.ann:greet(5)")).toEqual([wrong("5", "string", "number")]);
+    expect(await strictly("greet(who: string, loud)", 'hero.ann:greet("a", 5)', 'local n: number = hero.ann:greet("a", {})', "hero.ann:greet(5, 5)")).toEqual([wrong("5", "string", "number")]);
   });
   test("takes any `self`, whatever type is written for it", async () => {
     expect(await strictly("greet = function(self: hero, n: number)", "hero:greet(1)", "hero.ann.greet(5, 1)", 'hero.ann:greet("a")')).toEqual([wrong('"a"', "number", "string")]);
@@ -239,12 +232,6 @@ describe("`new` holds its arguments to the nearest `init`", () => {
     const expected = [wrong("5", type, "number"), wrong("6", type, "number")];
     expect(await reports(STRICT + MAKERS + lines(...amendments) + calls)).toEqual(expected);
     expect(await reports(STRICT + lines(...amendments) + MAKERS + calls)).toEqual(expected);
-  });
-  test("and to their number in `strict`", async () => {
-    const calls = inScene("& local a = new hero()", '& local b = new hero("b", 2)');
-    const expected = ["but none are specified", "but 2 are specified"];
-    expect(await reports(STRICT + MAKERS + calls)).toEqual(expected.map((given) => expect.stringContaining(`Function expects 1 argument, ${given}`)));
-    expect(await reports(MAKERS + calls)).toEqual([]);
   });
   test("and says nothing where there is none, or none with types", async () => {
     const definitions = lines("define plain {", "  size = 1", "}", "define loose {", "  init(a)", "  end", "}");

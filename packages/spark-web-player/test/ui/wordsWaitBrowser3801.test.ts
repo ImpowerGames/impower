@@ -60,6 +60,21 @@ describe("in Chromium, when a line's words start (I-3801)", () => {
   }, 120_000);
 
   test.each([
+    ['letter_pause = 0 start_after = "resize"', 0, 80],
+    ['letter_pause = 0 start_after = "resize"', 70, 130],
+    ['letter_pause = 0 start_after = "motion"', 0, 80],
+    ['letter_pause = 0 start_after = "motion"', 70, 130],
+  ])("text with { %s } starts at the right frame where the page is busy for %i ms as it shows the line and %i ms after", async (typewriter, before, after) => {
+    const played = await play({ typewriter, line: FADES + LONG }, { fault: { gap: { before, after } }, ms: 1500 });
+    const told = tell(played);
+    const from = (typewriter.includes("motion") ? fadedAt : resizedAt)(played);
+    expect(Math.max(...played.seen.slice(1).map(({ at }, i) => at - played.seen[i]!.at)), told).toBeGreaterThan(after - 17);
+    expect(from, told).toBeGreaterThan(changed(played));
+    expect(typedAt(played) - from, told).toBeGreaterThanOrEqual(0);
+    expect(typedAt(played) - from, told).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  test.each([
     ["a box that resizes", LONG, 60],
     ["a box that keeps its size", SHORT, 60],
     ["a box that keeps its size", SHORT, 250],

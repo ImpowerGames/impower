@@ -40,6 +40,11 @@ export class VariableReference extends Expression {
     return this.pathIdentifiers.map((id) => id.name!).filter(filterUndef);
   }
 
+  get globalPath(): string[] {
+    const { path } = this;
+    return path[0] === GLOBALS_TABLE_NAME ? path.slice(1) : path;
+  }
+
   get readsVarargs(): boolean {
     return this.name === VARARGS_LOCAL_NAME;
   }

@@ -14,7 +14,7 @@ export const NOT_SYNTAX: RegExp[] = [
   /^Return statements can only be used (?:in |inside a function body)/,
   /shouldn't be preceded by '->' here\.$/,
   /cannot be used for the name of a function because it's a built in function$/,
-  /^A variable must be initialized to /,
+  /^starting-value-/,
   /^unclosed-(?:scene|branch)\b/,
   /^(?:top-level-statement|local-outside-flow|store-inside-flow|store-inside-function|definition-inside-flow|declaration-inside-flow)\b/,
   /^(?:no-start-scene|start-scene-parameters)\b/,

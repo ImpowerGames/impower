@@ -1,29 +1,39 @@
-import type { ConfigValue } from "../../lower/define/configDefineReading";
+import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { type FixedFields, isFixedKeyframe } from "../../syntax/fixedFields";
+import { holdsKeyframes } from "../../syntax/keyframePositions";
+import { isConstantLiteral } from "../../typecheck/bridge/luauLexUtils";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
+import { type AstExpr, AstExprConstantNil, AstExprGroup, AstExprUnary, UnaryOp } from "../../typecheck/luau/Ast";
 import type { ProjectReadView } from "../contracts";
 import { DEFINED_ENTRY } from "../inputTables";
 import {
   chainNames,
+  fixedFieldsIn,
   isNamedByType,
   isRecursiveType,
   ITEM,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
+  type KnownProperty,
   knownProperty,
   ownValue,
   type PropertySuggestion,
+  suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
 } from "./definitionProperties";
+
+export type KeyedField = Exclude<ConfigField, { kind: "item" }>;
 
 export interface Level {
   type: string;
   name: string;
   path: readonly string[];
   known: KnownDefinitionProperties;
+  fixed: FixedFields | undefined;
   isHeld: boolean;
   amends: boolean;
   isOpen: boolean;
@@ -34,6 +44,7 @@ export const ownLevel = (read: ProjectReadView, type: string, name: string, amen
   name,
   path: [],
   known: knownDefinitionProperties(read, type, name, [], amends),
+  fixed: fixedFieldsIn(type, []),
   isHeld: false,
   amends,
   isOpen: false,
@@ -42,18 +53,19 @@ export const ownLevel = (read: ProjectReadView, type: string, name: string, amen
 const heldLevel = (read: ProjectReadView, type: string, name: string): Level => {
   const known = knownDefinitionProperties(read, type, name, [], true);
   const isOpen = !known.described || OWN_KEYWORD_KINDS.has(type) || isRecursiveType(read, type);
-  return { type, name, path: [], known, isHeld: true, amends: true, isOpen };
+  return { type, name, path: [], known, fixed: fixedFieldsIn(type, []), isHeld: true, amends: true, isOpen };
 };
 
 const inside = (read: ProjectReadView, level: Level, segment: string): Level => {
   const { type, name, amends } = level;
-  const path = [...level.path, segment];
-  return { ...level, path, known: knownDefinitionProperties(read, type, name, path, amends) };
+  const path = [...level.path, isFixedKeyframe(type, level.path, segment) ? ITEM : segment];
+  return { ...level, path, known: knownDefinitionProperties(read, type, name, path, amends), fixed: fixedFieldsIn(type, path) };
 };
 
 const entriesOf = (read: ProjectReadView, { type, name, amends }: Level): unknown[] => {
   const defined = amends ? undefined : read.get(DEFINED_ENTRY, [type, name]);
-  if (!defined) return [read.entry(type, name)];
+  const merged = defined === undefined ? read.entry(type, name) : undefined;
+  if (merged !== undefined) return [merged];
   const inherited = chainNames(read, type, name).filter((link) => link !== name);
   return [defined, ...inherited.reverse().map((link) => read.entry(type, link))];
 };
@@ -88,20 +100,38 @@ export const levelsInside = (read: ProjectReadView, levels: readonly Level[], se
   return distinct([...stepped, ...stepped.flatMap((level) => heldAt(read, level))]);
 };
 
+export const levelsAt = (read: ProjectReadView, type: string, name: string, path: readonly string[], amends: boolean): Level[] =>
+  path.reduce<Level[]>((levels, segment) => levelsInside(read, levels, segment), [ownLevel(read, type, name, amends)]);
+
 export const listedIn = (levels: readonly Level[], value: ConfigValue): ConfigValue =>
-  levels.reduce((listed, { type, path }) => listedKeyframes(type, path, listed), value);
+  levels.reduce((listed, { type, path, isHeld }) => listedKeyframes(type, path, listed, isHeld), value);
 
-export const isDescribed = ({ isOpen, known: { described, written } }: Level): boolean =>
-  isOpen || described || (written !== undefined && (!written.kinds || written.listed || written.keys.length > 0));
+const isFixedPlace = ({ names, entry }: FixedFields): boolean => names.length > 0 || entry !== undefined;
 
-export const takesAnyKey = ({ isOpen, known }: Level): boolean => isOpen || known.open || (takesNewKeys(known) && !known.written?.kinds);
+export const isDescribed = ({ isOpen, fixed, known: { described, written } }: Level): boolean =>
+  isOpen || (fixed !== undefined && isFixedPlace(fixed)) || described || (written !== undefined && (!written.kinds || written.listed || written.keys.length > 0));
 
-export const namesKey = ({ known, type }: Level, key: string): boolean => knownProperty(known, type, key) !== undefined || isNamedByType(known, key);
+export const takesAnyKey = ({ isOpen, known, fixed }: Level): boolean =>
+  isOpen || (!fixed && (known.open || (takesNewKeys(known) && !known.written?.kinds)));
 
-const suggestedAt = (read: ProjectReadView, { type, name, path, known, amends }: Level, around: readonly string[], key: string): PropertySuggestion | undefined => {
-  const suggestion = suggestedProperty(read, type, name, path, key, amends, known.written?.keys);
+const isScalarLiteral = (expr: AstExpr): boolean =>
+  expr instanceof AstExprGroup || (expr instanceof AstExprUnary && expr.op === UnaryOp.Minus)
+    ? isScalarLiteral(expr.expr)
+    : isConstantLiteral(expr) && !(expr instanceof AstExprConstantNil);
+
+const holdsScalar = (field: KeyedField): boolean => field.kind === "field" && field.value.kind === "scalar" && isScalarLiteral(field.value.expr);
+
+export const namesKey = ({ known, fixed, type }: Level, field: KeyedField): boolean =>
+  fixed ? fixed.takes(field.key, holdsScalar(field)) : knownProperty(known, type, field.key) !== undefined || isNamedByType(known, field.key);
+
+export const declaredAt = ({ known, fixed, type }: Level, key: string): KnownProperty | undefined =>
+  knownProperty(known, type, key) ?? (fixed?.names.includes(key) ? { key, owner: { type }, ownedHere: false } : undefined);
+
+const suggestedAt = (read: ProjectReadView, { type, name, path, known, fixed, amends }: Level, around: readonly string[], key: string): PropertySuggestion | undefined => {
+  const suggestion = fixed ? suggestedFixedField(type, path, key) : suggestedProperty(read, type, name, path, key, amends, known.written?.keys);
   if (!suggestion?.path) return suggestion;
   const isInside = path.every((segment, at) => suggestion.path![at] === segment);
+  if (isInside && holdsKeyframes(type, path)) return undefined;
   return { ...suggestion, path: [...around, ...suggestion.path], blocks: [...(isInside ? [] : around), ...(suggestion.blocks ?? [])] };
 };
 
@@ -123,5 +153,5 @@ export const heldKinds = (levels: readonly Level[]): string[] | undefined => {
 
 export const undeclaredIn = (levels: readonly Level[], key: string): UndeclaredProperty[] => {
   const kinds = heldKinds(levels);
-  return heldFirst(levels).map(({ type, name, path }) => ({ type, path: [name, ...path], key, ...(kinds ? { kinds } : {}) }));
+  return heldFirst(levels).map(({ type, name, path, fixed }) => ({ type, path: [name, ...path], key, ...(kinds ? { kinds } : {}), ...(fixed ? { hasFixedFields: true } : {}) }));
 };

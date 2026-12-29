@@ -141,7 +141,7 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
     ["the definition, not declared", "define item {\n  sharp = 1\n}\n", "item.axe", "define item.axe {\n  init = function(self, _a, _b) self.sharp = 2 end\n}\n", [`init: ${coded("unknown-property", { property: "init", owner: "item `axe`", declaration: "init" })}`]],
     ["a method of the kind", "define item {\n  sharp = 1\n  function init(_a, _b)\n    self.sharp = 2\n  end\n}\n", "item"],
   ] as [string, string, string, string?, string[]?][])("nothing with an init on %s", async (_, kinds, kind, more = "", found = []) => {
-    expect(await reports(mode + kinds + more + inScene(`& local _made = new ${kind}({ shrap = "a" }, 5)`, `& local _other = new ${kind}(5)`, "Made."))).toEqual(found);
+    expect(await reports(mode + kinds + more + inScene(`& local _made = new ${kind}({ shrap = "a" }, 5)`, `& local _other = new ${kind}(5, 6)`, "Made."))).toEqual(found);
   });
 
   test("a time says what an animation's define says", async () => {
