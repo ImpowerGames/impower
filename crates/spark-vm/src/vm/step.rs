@@ -551,26 +551,32 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries.
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it, and a call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot.
     fn make_table(&mut self, pairs: u32, last: LastValue) -> Result<(), Fault> {
         let count = (pairs as usize).saturating_mul(2);
         let base = self.floor(count)?;
         let written = self.stack.get(base..).unwrap_or_default();
         let (written, _) = written.as_chunks::<2>();
-        let spread = |index: usize, value: Value| match (last, value) {
+        let given = |index: usize, value: Value| match (last, value) {
             (LastValue::Spread, Value::Tuple(tuple))
                 if index.saturating_add(1) == written.len() =>
             {
-                self.heap.tuple(tuple)
+                self.heap.tuple(tuple).map_or(Given::One, Given::Each)
             }
-            _ => None,
+            (LastValue::Spread, Value::Void) if index.saturating_add(1) == written.len() => {
+                Given::Nothing
+            }
+            _ => Given::One,
         };
         let (mut listed, mut named) = (0_usize, 0_usize);
         for (index, [key, value]) in written.iter().enumerate() {
             let next = self.heap.single(*key) == Value::Number((listed.saturating_add(1)) as f64);
-            let values = spread(index, *value).map_or(1, <[Value]>::len);
+            let slots = match given(index, *value) {
+                Given::Each(values) => values.len(),
+                Given::One | Given::Nothing => 1,
+            };
             if next {
-                listed = listed.saturating_add(values);
+                listed = listed.saturating_add(slots);
             } else {
                 named = named.saturating_add(1);
             }
@@ -578,13 +584,14 @@ impl Story {
         let mut table = Table::with_capacity(listed, named)?;
         for (index, [key, value]) in written.iter().enumerate() {
             let key = self.heap.single(*key);
-            match (spread(index, *value), key) {
-                (Some(values), Value::Number(first)) => {
+            match (given(index, *value), key) {
+                (Given::Each(values), Value::Number(first)) => {
                     for (value, offset) in values.iter().zip(0_u32..) {
                         let key = Value::Number(first + f64::from(offset));
                         table.set(key, self.heap.single(*value))?;
                     }
                 }
+                (Given::Nothing, Value::Number(_)) => {}
                 _ => table.set(key, self.heap.single(*value))?,
             }
         }
@@ -791,6 +798,16 @@ impl Story {
     }
 }
 
+/// What a pair of a table constructor gives the table.
+enum Given<'heap> {
+    /// One value: the pair's own, the first of those it holds where it holds several, and nil where it has none.
+    One,
+    /// Each of these values, to the pair's key and the whole-number keys after it: what the last pair holds where the constructor's code spreads it.
+    Each(&'heap [Value]),
+    /// No value and no entry: the last pair where the constructor's code spreads it and it is a call that returned nothing.
+    Nothing,
+}
+
 /// Whether Luau counts `value` as true: everything but nil and false.
 pub(super) const fn is_true(value: Value) -> bool {
     !matches!(value, Value::Nil | Value::Void | Value::Bool(false))
@@ -825,6 +842,18 @@ mod tests {
     /// A function that returns the numbers 10 and 20.
     fn two() -> Function {
         Function::named("two").body(&[Code::Int(10), Code::Int(20), Code::Pack(2), Code::Return])
+    }
+
+    /// A function that returns nothing.
+    fn none() -> Function {
+        Function::named("none").body(&[Code::Void, Code::Return])
+    }
+
+    /// A function that returns the arguments it is given.
+    fn pass() -> Function {
+        Function::named("pass")
+            .variadic()
+            .body(&[Code::get("__varargs$"), Code::Return])
     }
 
     /// The address of the instruction `index` of the first chunk of `vm`'s program whose code is `length` instructions long.
@@ -944,7 +973,7 @@ mod tests {
         let mut code = Vec::from(code);
         code.extend([Code::set("made"), Code::Done]);
         let mut packed = Packed::of_scene(&code);
-        packed.function(two());
+        packed.function(two()).function(none()).function(pass());
         let mut vm = vm(&packed);
         let ran = vm.run(&RunOptions::default());
         assert_eq!(ran.diagnostics, [], "{code:?}");
@@ -1026,6 +1055,108 @@ mod tests {
     }
 
     #[test]
+    fn a_table_constructor_writes_no_entry_for_a_last_call_that_returned_nothing() {
+        let keyed = |last: &[Code]| {
+            let earlier = [
+                Code::Int(3),
+                Code::str("keep"),
+                Code::Int(1),
+                Code::str("a"),
+                Code::Int(2),
+                Code::str("b"),
+                Code::Int(3),
+            ];
+            let spread = Code::MakeTableSpread { pairs: 4 };
+            [&earlier[..], last, &[spread]].concat()
+        };
+        let texts = |texts: &[&str]| SurfaceValue::List(texts.iter().copied().map(text).collect());
+        let none = Code::call("none", 0);
+        let of_the_library = [Code::Int(2), Code::str("x"), Code::call_std("select", 2)];
+        let a_nil = [Code::Nil, Code::call("pass", 1)];
+        let alone = [
+            Code::Int(1),
+            none.clone(),
+            Code::MakeTableSpread { pairs: 1 },
+        ];
+        let named = [
+            Code::str("x"),
+            Code::Int(1),
+            Code::Int(1),
+            none.clone(),
+            Code::MakeTableSpread { pairs: 2 },
+        ];
+        let same = [
+            Code::Int(1),
+            Code::str("keep"),
+            Code::Int(1),
+            none.clone(),
+            Code::MakeTableSpread { pairs: 2 },
+        ];
+
+        let kept = (3, 1, texts(&["a", "b", "keep"]));
+        assert_eq!(made(&keyed(core::slice::from_ref(&none))), kept);
+        assert_eq!(made(&keyed(&of_the_library)), kept);
+        assert_eq!(made(&keyed(&a_nil)), (3, 1, texts(&["a", "b"])));
+        assert_eq!(made(&keyed(&[Code::call("pass", 0)])).2, kept.2);
+        let (array, hash, _) = made(&alone);
+        assert_eq!((array, hash), (1, 0));
+        let (array, hash, _) = made(&named);
+        assert_eq!((array, hash), (1, 1));
+        assert_eq!(made(&same), (1, 1, texts(&["keep"])));
+    }
+
+    #[test]
+    fn a_last_call_that_returned_nothing_keeps_its_slot_in_a_table_constructor() {
+        let holed = |last: &[Code]| {
+            let earlier = [
+                Code::Int(1),
+                Code::str("a"),
+                Code::Int(2),
+                Code::Nil,
+                Code::Int(3),
+                Code::Nil,
+                Code::Int(4),
+                Code::str("d"),
+                Code::Int(5),
+            ];
+            let length = [
+                Code::MakeTableSpread { pairs: 5 },
+                Code::Intrinsic(IntrinsicOp::Length),
+                Code::Return,
+            ];
+            [&earlier[..], last, &length].concat()
+        };
+        let given = Function::named("given")
+            .variadic()
+            .body(&holed(&[Code::get("__varargs$")]));
+        let length = |code: &[Code]| evaluate_beside(&[none(), pass(), given.clone()], code);
+        let of = |last: &[Code]| length(&holed(last));
+        let passed = |arguments: &[Code]| {
+            let count = u16::try_from(arguments.len()).unwrap();
+            of(&[arguments, &[Code::call("pass", count)]].concat())
+        };
+        let given_to = |arguments: &[Code]| {
+            let count = u16::try_from(arguments.len()).unwrap();
+            length(&[arguments, &[Code::call("given", count), Code::Return]].concat())
+        };
+        let e = || Code::str("e");
+
+        assert_eq!(of(&[Code::call("none", 0)]), gives(&[number(1.0)]));
+        assert_eq!(
+            of(&[Code::Int(2), e(), Code::call_std("select", 2)]),
+            gives(&[number(1.0)])
+        );
+        assert_eq!(passed(&[e()]), gives(&[number(5.0)]));
+        assert_eq!(passed(&[e(), Code::str("f")]), gives(&[number(6.0)]));
+        assert_eq!(passed(&[Code::Nil]), gives(&[number(1.0)]));
+        assert_eq!(passed(&[Code::Nil, Code::Nil]), gives(&[number(4.0)]));
+        assert_eq!(passed(&[e(), Code::Nil]), gives(&[number(5.0)]));
+        assert_eq!(given_to(&[]), gives(&[number(4.0)]));
+        assert_eq!(given_to(&[Code::Nil]), gives(&[number(1.0)]));
+        assert_eq!(given_to(&[e()]), gives(&[number(5.0)]));
+    }
+
+    #[test]
     fn a_table_constructor_keeps_the_last_value_of_a_key_and_no_entry_for_nil() {
         let read = |pairs: &[Code], key: Code| {
             let mut code = Vec::from(pairs);
@@ -1053,7 +1184,10 @@ mod tests {
             evaluate(&code)
         };
 
+        let cleared = [Code::Int(3), Code::str("keep"), Code::Int(3), Code::Void];
+
         assert_eq!(read(&twice, Code::str("a")), gives(&[number(2.0)]));
+        assert_eq!(read(&cleared, Code::Int(3)), gives(&[SurfaceValue::Nil]));
         assert_eq!(read(&hole, Code::Int(2)), gives(&[SurfaceValue::Nil]));
         assert_eq!(read(&hole, Code::Int(3)), gives(&[number(30.0)]));
         assert_eq!(length(&hole), gives(&[number(3.0)]));

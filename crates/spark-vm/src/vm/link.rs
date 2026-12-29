@@ -264,7 +264,6 @@ impl<'program> Linker<'program> {
                 name,
                 scope: PointerScope::Nearest | PointerScope::Global,
             } => self.refer(name),
-            Instruction::CallVar { name, .. } => self.called(name),
             Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
                 self.function(name)?;
             }
@@ -299,6 +298,7 @@ impl<'program> Linker<'program> {
             | Instruction::JumpIfFalse { .. }
             | Instruction::JumpIfKeep { .. }
             | Instruction::Call { .. }
+            | Instruction::CallVar { .. }
             | Instruction::CallValue { .. }
             | Instruction::CallMethod { .. }
             | Instruction::Return
@@ -383,14 +383,6 @@ impl<'program> Linker<'program> {
     fn refer(&mut self, name: StringIndex) {
         let written = place::parse(self.bytes(name)).path();
         self.variable(name, &written);
-    }
-
-    /// Resolves the variable that a `CallVar` names by the string `name`, unless the name is dotted: the call takes its callee from the read before it, and a dotted name is no variable's own.
-    fn called(&mut self, name: StringIndex) {
-        let written = place::parse(self.bytes(name));
-        if written.members.is_empty() {
-            self.variable(name, written.first);
-        }
     }
 
     /// Gives the variable that the string `name` names the slot of its global, which is named `global`: the string without the mark of a declaration, since a global never carries one.
@@ -662,10 +654,6 @@ mod tests {
         let mut library = library();
         library.define("math.floor", Builtin::new(type_of));
         library.define("math.abs", Builtin::new(type_of));
-        let called = Code::CallVar {
-            name: "e.f".into(),
-            arguments: 0,
-        };
         let packed = Packed::of_scene(&[
             Code::get("math.abs"),
             Code::Nil,
@@ -674,7 +662,6 @@ mod tests {
             Code::set("a~1.b"),
             Code::var_ptr("c.d"),
             Code::get("e.f"),
-            called,
             Code::Done,
         ]);
 
@@ -695,6 +682,23 @@ mod tests {
         assert_eq!(slot("e.f"), None);
         assert_eq!(slot("math.abs"), None);
         assert!(name("math.abs").imported, "no write names `math`");
+    }
+
+    #[test]
+    fn a_call_through_a_variable_links_nothing_of_the_name_it_carries() {
+        let called = |name: &str| Code::CallVar {
+            name: name.into(),
+            arguments: 0,
+        };
+        let packed = Packed::of_scene(&[called("lone"), called("pcall"), Code::Done]);
+
+        let (program, linked) = linked(&packed, &library());
+        let linked = linked.unwrap();
+
+        assert!(linked.globals().is_empty());
+        assert_eq!(named(&program, &linked, "lone").global, None);
+        assert_eq!(named(&program, &linked, "pcall").global, None);
+        assert_eq!(named(&program, &linked, "pcall").function, None);
     }
 
     #[test]
