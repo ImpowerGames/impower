@@ -458,10 +458,12 @@ const writeFields = (lines: string[], values: readonly unknown[]): void => {
   lines.push("E");
 };
 
-const changesToHeld = (read: ProjectReadView, type: string, name: string, path: readonly string[], written: string): unknown[] =>
-  isInferredKind(written) || (written.startsWith("a") && knownDefinitionProperties(read, type, name, path, true).written?.unknown)
-    ? chainNames(read, type, name).map((link) => path.reduce(ownValue, read.entry(type, link)))
-    : [];
+const changesToHeld = (read: ProjectReadView, type: string, name: string, path: readonly string[], written: string): unknown[] => {
+  if (!isInferredKind(written) && !written.startsWith("a")) return [];
+  const changes = chainNames(read, type, name).map((link) => path.reduce(ownValue, read.entry(type, link)));
+  if (!changes.some((value) => fieldNames(value).length > 0)) return [];
+  return isInferredKind(written) || knownDefinitionProperties(read, type, name, path, true).written?.unknown ? changes : [];
+};
 
 const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
   if (!nested && !path.includes(ITEM)) return false;
@@ -488,11 +490,10 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (holdsValue() ? ANY_TYPE : "");
     if (written) lines.push(`T${written}`);
     const changes = nested ? [] : changesToHeld(types.read, type, name, at, written);
-    const isChanged = changes.some((value) => fieldNames(value).length > 0);
     if (mayLack(types, type, property, path, nested)) lines.push("Q");
-    lines.push(`${nested || isChanged ? "N" : "P"}${key}`);
+    lines.push(`${nested || changes.length > 0 ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at);
-    if (isChanged) writeFields(lines, changes);
+    if (changes.length > 0) writeFields(lines, changes);
   }
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {

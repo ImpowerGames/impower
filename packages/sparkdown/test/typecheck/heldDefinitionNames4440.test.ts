@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { askType, sparkdownCompletions } from "./luauCompletions";
 import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
@@ -64,6 +65,15 @@ describe("a name read or written through a property that holds a definition (I-4
 
     test("is not reported where one definition of the kind has it", async () => {
       await inBothModes(story + inScene("Got {item.sword.leader.bow}."), []);
+    });
+
+    test("has the kind's properties in the list after it, and the kind as the type of what holds it", async () => {
+      for (const mode of MODES) {
+        const { context, entries } = await sparkdownCompletions(mode + story + inScene("Got {item.sword.leader.¦}."));
+        expect([context, Object.keys(entries)], mode).toEqual(["property", ["health"]]);
+        expect(await askType(mode + story + inScene("Got {item.sword.¦leader.health}.")), mode).toMatchObject({ status: "ok", type: "hero" });
+        expect(await askType(mode + story + inScene("Got {item.sword.leader.¦health}.")), mode).toMatchObject({ status: "ok", type: "number" });
+      }
     });
 
     test("has the type of the kind's property", async () => {
