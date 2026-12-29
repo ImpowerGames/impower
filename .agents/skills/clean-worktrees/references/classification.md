@@ -31,6 +31,10 @@ After the worktrees, every local branch no worktree holds gets a row of its own,
 
 The refusals are not to be overridden by hand for a tree with changes in it. Commit or discard the changes so the next run judges the tree, and stop the servers so the next run sees them down. The session's own worktree goes only if its pull request has merged by the time the script runs; otherwise it stays for the next run, which is the reason this is not a step of `resolve-issue`.
 
+### What a removal by name refuses
+
+`--remove` takes any worktree of this repository that git lists, in any folder. It refuses the main checkout and anything inside it, the review-job and filer-job folders, a directory outside the worktrees root that git does not list and the log does not record as what an unfinished removal of a worktree left, a link, one holding another worktree (name the inner one first), the repository of a worktree elsewhere or a submodule, a directory inside a worktree that is neither a worktree itself nor what an unfinished removal of one left (name the worktree), one that is not the worktree git lists there (its `.git` is gone or names another repository or worktree, or git lists a second worktree in it), the default branch, a locked worktree, uncommitted changes, a tree `git status` cannot answer for (a worktree git can no longer read, or an unlisted directory with a `.git` anywhere in it), a process or driver using it (only the shell whose own command line runs this script does not count), a directory the rename probe finds held, a link inside it that leads outside (named), a directory it cannot read, and a `.removing` probe.
+
 ### What goes with a worktree removed by name
 
 Once `--remove` has removed a registered worktree, the same call fetches `origin/main`, lists the processes again and judges what that worktree leaves behind, each by the rule the full run applies to it:
