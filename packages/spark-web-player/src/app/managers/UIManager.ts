@@ -1818,7 +1818,7 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsWords()) {
+      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsPending()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
         if (this._unfired.pending || this.drawingPending()) {
@@ -1830,7 +1830,7 @@ export default class UIManager extends Manager {
           continue;
         }
         if (next.waitsForSwap) {
-          const follower = this._waitingBatches[0];
+          const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
           if (!follower && this.awaitSwap(next)) {
             this._waitingBatches.unshift(next);
             break;
@@ -1847,10 +1847,26 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected followsWords(): boolean {
-    const [next] = this._waitingBatches;
+  protected followsPending(): boolean {
     const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch?.params;
-    return !!pending && !next!.direct && next!.beat === pending.beat && this._wordStarts.foresaw(pending);
+    if (!pending) {
+      return false;
+    }
+    const next = this._waitingBatches.find(({ follows }) => follows === undefined || follows !== pending.beat);
+    return !next || (!next.direct && next.beat === pending.beat && this._wordStarts.foresaw(pending));
+  }
+
+  protected holdsFollower(follows: number | undefined): boolean {
+    if (follows === undefined || this._applying > 0 || this._runningDirect) {
+      return false;
+    }
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    return (pending?.owner === this && pending.params.beat === follows) || this._waitingBatches.some(({ beat }) => beat === follows);
+  }
+
+  protected queueFollower(msg: NotificationMessage, follows: number): void {
+    const last = this._waitingBatches.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
+    this._waitingBatches.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
   }
 
   protected awaitSwap(batch: Waiting): boolean {
@@ -4981,8 +4997,17 @@ export default class UIManager extends Manager {
       this.endLeave();
       return;
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
-      this._waitingBatches.push({ messages: [], direct: { msg } });
+    const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
+      if (follows === undefined) {
+        this._waitingBatches.push({ messages: [], direct: { msg } });
+      } else {
+        this.queueFollower(msg, follows);
+      }
+      return;
+    }
+    if (follows !== undefined && !this._runningDirect) {
+      this.runDirect({ msg });
       return;
     }
     if (msg.method.startsWith("ui/")) {

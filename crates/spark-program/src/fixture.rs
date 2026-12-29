@@ -199,7 +199,7 @@ impl File {
         let mut choice = words(&[0, 0, 1]);
         choice.extend(text(b"1f"));
         choice.extend(words(&[4, 0, 0]));
-        let mut run_file = text(b"main.luau");
+        let mut run_file = text(b"main.sdm");
         run_file.extend(text(b"main"));
         let mut definitions = words(&[1]);
         definitions.extend(text(b"character"));
