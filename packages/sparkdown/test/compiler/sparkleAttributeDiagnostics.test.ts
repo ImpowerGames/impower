@@ -80,7 +80,7 @@ describe("Sparkle @event name validation", () => {
 
 describe("Sparkle #prop name validation", () => {
   const propWarns = (src: string) =>
-    has(diagnose(src), "Unrecognized prop");
+    has(diagnose(src), "unknown-prop");
 
   test("a misspelled prop warns", () => {
     expect(propWarns(`layout main {\n  row #colr=red {\n    text "x"\n  }\n}\n`)).toBe(true);
@@ -229,7 +229,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined reference in an interpolation points at the exact token", () => {
     const src = `store count = 0\nlayout main {\n  text "Count: {cont}"\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`cont`"));
+    const d = ds.find((x) => x.message.includes('"cont"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(2);
     const line = src.split("\n")[d!.line]!;
@@ -239,7 +239,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined reference inside a closure handler points at the exact token", () => {
     const src = `store count = 0\nlayout main {\n  button "x" @click={ count = cont - 1 }\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`cont`"));
+    const d = ds.find((x) => x.message.includes('"cont"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(2);
     const line = src.split("\n")[d!.line]!;

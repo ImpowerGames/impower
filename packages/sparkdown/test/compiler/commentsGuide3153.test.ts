@@ -164,6 +164,6 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     const { diagnostics } = compile(inScene(...body));
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toContain(line);
-    expect(diagnostics[0]).toContain("Write it as `// note`.");
+    expect(diagnostics[0]).toMatch(/\] comment-after-keyword.*"comment":"`\/\/ note`"/);
   });
 });

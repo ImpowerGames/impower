@@ -226,14 +226,14 @@ describe("scenes and functions named after real builtin globals", () => {
     const program = compileUnseeded(storyOpeningWith("game"));
     expect(collisionsOf(program)).toEqual([
       {
-        message: SCENE_MESSAGE("game"),
-        start: { line: 3, character: 6 },
-        end: { line: 3, character: 10 },
-      },
-      {
         message: DIVERT_MESSAGE("game"),
         start: { line: 1, character: 5 },
         end: { line: 1, character: 9 },
+      },
+      {
+        message: SCENE_MESSAGE("game"),
+        start: { line: 3, character: 6 },
+        end: { line: 3, character: 10 },
       },
     ]);
   });
@@ -298,8 +298,8 @@ scene game
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -553,8 +553,8 @@ scene there
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -584,8 +584,8 @@ scene there
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -846,7 +846,7 @@ end
       collisionsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(
         (c) => c.message,
       ),
-    ).toEqual([SCENE_MESSAGE("game"), DIVERT_MESSAGE("game")]);
+    ).toEqual([DIVERT_MESSAGE("game"), SCENE_MESSAGE("game")]);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [
