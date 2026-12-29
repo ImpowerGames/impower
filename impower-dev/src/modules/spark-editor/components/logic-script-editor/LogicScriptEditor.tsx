@@ -174,6 +174,7 @@ export default function LogicScriptEditor({
           highlightLines: current.highlightLines,
           startingValueLines: current.startingValueLines,
           routePins: current.routePins,
+          playedChoices: current.playedChoices,
           languageServerInitializeParams,
           languageServerInitializeResult,
           preserveEditor: Boolean(current.originalFilename),

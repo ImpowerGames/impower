@@ -1,3 +1,4 @@
+import { authoredPath } from "../program/localPlaces";
 import { debugFileName } from "../compiler/syntax/serialization";
 import { ControlCommand } from "./ControlCommand";
 import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
@@ -31,6 +32,7 @@ import { asOrThrows } from "../compiler/types/TypeAssertion";
 import {
   AbstractValue,
   BoolValue,
+  CLEARED,
   FloatValue,
   IntValue,
   NullValue,
@@ -3302,8 +3304,9 @@ export class ProgramStory {
     }
   }
 
-  protected symbolOfVariable(name: string): number {
-    const value = this._state.variablesState.GetVariableWithName(name);
+  protected symbolOfVariable(written: string): number {
+    const name = authoredPath(written);
+    const value = this._state.variablesState.GetPlacedVariable(written);
     if (value == null) {
       this.Error(
         "Tried to divert using a target from a variable that could not be found (" +
@@ -3685,6 +3688,8 @@ const constValue = (aux: number): InkObject => {
       return new BoolValue(true);
     case ConstValue.False:
       return new BoolValue(false);
+    case ConstValue.Cleared:
+      return CLEARED;
     default:
       return new NullValue();
   }

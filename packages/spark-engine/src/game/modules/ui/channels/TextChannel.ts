@@ -14,7 +14,7 @@ import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
 import { sameValue } from "../utils/changedRecords";
-import { clockOf, openingHold, placeText, typesOverTime, wordsWait, type LineClock } from "../utils/lineClock";
+import { clockOf, openingHold, placeText, typesOverTime, wordsWait, writesOnReached, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
 import { holdsWords } from "../utils/streamTemplate";
@@ -596,7 +596,7 @@ export class TextChannel {
       });
     }
     return this._port.emitSettled(
-      this._composer.onBeat(write, waiting && (waits !== undefined || words.some((event) => event.reached))),
+      this._composer.onBeat(write, waiting && (waits !== undefined || writesOnReached(words))),
     );
   }
 

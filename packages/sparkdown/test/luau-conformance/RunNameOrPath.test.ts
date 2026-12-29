@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { guideExamples } from "../compiler/guideExamples";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -18,7 +19,7 @@ function compileProject(files: Record<string, string>, uriPathsAsWritten?: boole
         ext: file.slice(file.lastIndexOf(".") + 1),
         text,
         version: 1,
-        languageId: file.endsWith(".luau") ? "luau" : "sparkdown",
+        languageId: file.endsWith(".sdm") ? "luau" : "sparkdown",
       };
     }) as never,
   });
@@ -68,12 +69,12 @@ const operandRange = (operand: string) => ({
 });
 
 describe("run by name", () => {
-  test.for(["helpers", "helpers.luau"])(
-    "runs the one helpers.luau in the project wherever it lives: run %s",
+  test.for(["helpers", "helpers.sdm"])(
+    "runs the one helpers.sdm in the project wherever it lives: run %s",
     (operand, context) => {
       const files = {
         "main.sd": mainRunning(operand),
-        "scripts/lib/helpers.luau": "harness_record(42)\n",
+        "scripts/lib/helpers.sdm": "harness_record(42)\n",
       };
       const { errors } = compileProject(files);
       expect(errors).toEqual([]);
@@ -84,7 +85,7 @@ describe("run by name", () => {
   test("finds a file by its name before the first dot", (context) => {
     const files = {
       "main.sd": mainRunning("helpers"),
-      "lib/helpers.v2.luau": "harness_record(2)\n",
+      "lib/helpers.v2.sdm": "harness_record(2)\n",
     };
     const { errors } = compileProject(files);
     expect(errors).toEqual([]);
@@ -94,22 +95,22 @@ describe("run by name", () => {
   test("reports every candidate of a shared name, and warns on each file", (context) => {
     const files = {
       "main.sd": mainRunning("helpers"),
-      "scripts/helpers.luau": "harness_record(1)\n",
-      "lib/helpers.luau": "harness_record(2)\n",
+      "scripts/helpers.sdm": "harness_record(1)\n",
+      "lib/helpers.sdm": "harness_record(2)\n",
     };
     const { result, diagnostics, errors } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
         message:
-          "More than one Luau file in the project is named 'helpers': 'lib/helpers.luau' and 'scripts/helpers.luau'. Quote the path of the one to run.",
+          "More than one Luau file in the project is named 'helpers': 'lib/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.",
         severity: 1,
         range: operandRange("helpers"),
       },
     ]);
     expect(errors).toHaveLength(1);
     for (const [file, other] of [
-      ["lib/helpers.luau", "scripts/helpers.luau"],
-      ["scripts/helpers.luau", "lib/helpers.luau"],
+      ["lib/helpers.sdm", "scripts/helpers.sdm"],
+      ["scripts/helpers.sdm", "lib/helpers.sdm"],
     ]) {
       const warnings = (result.program.diagnostics?.[`inmemory:///${file}`] ?? []).filter(
         (d) => d.severity === 2,
@@ -125,11 +126,11 @@ describe("run by name", () => {
   test("leaves out files outside the project", () => {
     const { result, errors } = compileProject({
       "main.sd": mainRunning("helpers"),
-      "lib/helpers.luau": "harness_record(1)\n",
+      "lib/helpers.sdm": "harness_record(1)\n",
       "other/main.sd": "scene start\n  done\nend\n",
-      "other/helpers.luau": "harness_record(2)\n",
-      ".hidden/helpers.luau": "harness_record(3)\n",
-      "node_modules/helpers.luau": "harness_record(4)\n",
+      "other/helpers.sdm": "harness_record(2)\n",
+      ".hidden/helpers.sdm": "harness_record(3)\n",
+      "node_modules/helpers.sdm": "harness_record(4)\n",
     });
     expect(errors).toEqual([]);
     expect(recorded(result.program.chunks)).toEqual([1]);
@@ -138,7 +139,7 @@ describe("run by name", () => {
   test("reports a name no file has", () => {
     const { diagnostics } = compileProject({
       "main.sd": mainRunning("missing"),
-      "lib/helpers.luau": "harness_record(1)\n",
+      "lib/helpers.sdm": "harness_record(1)\n",
     });
     expect(diagnostics(MAIN)).toEqual([
       {
@@ -151,11 +152,11 @@ describe("run by name", () => {
 
   test.for([
     ["Helpers", "'helpers'"],
-    ["helpers.LUAU", "'helpers'"],
+    ["helpers.SDM", "'helpers'"],
   ])("says the spelling of a name that differs only by case: run %s", ([operand, meant], context) => {
     const files = {
       "main.sd": mainRunning(operand!),
-      "lib/helpers.luau": "harness_record(1)\n",
+      "lib/helpers.sdm": "harness_record(1)\n",
     };
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
@@ -171,8 +172,8 @@ describe("run by name", () => {
   test("lists every name that differs only by case", () => {
     const { diagnostics } = compileProject({
       "main.sd": mainRunning("Helpers"),
-      "a/helpers.luau": "harness_record(1)\n",
-      "b/HELPERS.luau": "harness_record(2)\n",
+      "a/helpers.sdm": "harness_record(1)\n",
+      "b/HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
       "Could not find a Luau file named 'Helpers' in the project. Did you mean 'helpers' or 'HELPERS'?",
@@ -184,11 +185,11 @@ describe("run by name", () => {
     const { result, errors } = compileProject({
       "main.sd": "scene start\n  -> chapter\nend\n",
       "chapters/chapter.sd": "scene chapter\n  run util\n  done\nend\n",
-      "lib/O'Brien/util.luau": "harness_record(1)\n",
-      "scripts/util.luau": "harness_record(2)\n",
+      "lib/O'Brien/util.sdm": "harness_record(1)\n",
+      "scripts/util.sdm": "harness_record(2)\n",
     });
     expect(errors).toEqual([
-      "More than one Luau file in the project is named 'util': 'lib/O'Brien/util.luau' and 'scripts/util.luau'. Quote the path of the one to run.",
+      "More than one Luau file in the project is named 'util': 'lib/O'Brien/util.sdm' and 'scripts/util.sdm'. Quote the path of the one to run.",
     ]);
     const [diagnostic] = (result.program.diagnostics?.[CHAPTER] ?? []).filter(
       (d) => d.severity === 1,
@@ -207,31 +208,31 @@ describe("run by name", () => {
       const fixed = compileProject({
         "main.sd": "scene start\n  -> chapter\nend\n",
         "chapters/chapter.sd": `scene chapter\n  run ${fix.newText}\n  done\nend\n`,
-        "lib/O'Brien/util.luau": "harness_record(1)\n",
-        "scripts/util.luau": "harness_record(2)\n",
+        "lib/O'Brien/util.sdm": "harness_record(1)\n",
+        "scripts/util.sdm": "harness_record(2)\n",
       });
       expect(fixed.errors).toEqual([]);
     }
   });
 
   test.each([
-    ["the web editor", "lib space/helpers.luau", true, "lib space"],
-    ["VS Code", "lib%20space/helpers.luau", false, "lib space"],
-    ["the web editor", "lib#one/helpers.luau", true, "lib#one"],
-    ["VS Code", "lib%23one/helpers.luau", false, "lib#one"],
-    ["the web editor", "lib%20space/helpers.luau", true, "lib%20space"],
-    ["VS Code", "lib%2520space/helpers.luau", false, "lib%20space"],
+    ["the web editor", "lib space/helpers.sdm", true, "lib space"],
+    ["VS Code", "lib%20space/helpers.sdm", false, "lib space"],
+    ["the web editor", "lib#one/helpers.sdm", true, "lib#one"],
+    ["VS Code", "lib%23one/helpers.sdm", false, "lib#one"],
+    ["the web editor", "lib%20space/helpers.sdm", true, "lib%20space"],
+    ["VS Code", "lib%2520space/helpers.sdm", false, "lib%20space"],
   ])("offers and runs a candidate whose folder is unusual in %s: %s", (_, path, asWritten, folder) => {
     const files = {
       [path]: "harness_record(1)\n",
-      "scripts/helpers.luau": "harness_record(2)\n",
+      "scripts/helpers.sdm": "harness_record(2)\n",
     };
     const ambiguous = compileProject(
       { "main.sd": mainRunning("helpers"), ...files },
       asWritten,
     );
     expect(ambiguous.errors).toEqual([
-      `More than one Luau file in the project is named 'helpers': '${folder}/helpers.luau' and 'scripts/helpers.luau'. Quote the path of the one to run.`,
+      `More than one Luau file in the project is named 'helpers': '${folder}/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.`,
     ]);
     const [error] = (ambiguous.result.program.diagnostics?.[MAIN] ?? []).filter(
       (d) => d.severity === 1,
@@ -253,7 +254,7 @@ describe("run by name", () => {
     (operand, context) => {
       const files = {
         "main.sd": mainRunning(operand),
-        "lib/helpers.luau": "harness_record(1)\n",
+        "lib/helpers.sdm": "harness_record(1)\n",
       };
       const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
@@ -270,7 +271,7 @@ describe("run by name", () => {
   test("reports an unquoted path and asks for its quotes", (context) => {
     const files = {
       "main.sd": mainRunning("scripts/start"),
-      "scripts/start.luau": "harness_record(1)\n",
+      "scripts/start.sdm": "harness_record(1)\n",
     };
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
@@ -285,13 +286,13 @@ describe("run by name", () => {
 });
 
 describe("run by quoted path", () => {
-  test.for(['"./lib/helpers"', '"lib/helpers"', "'lib/helpers.luau'"])(
+  test.for(['"./lib/helpers"', '"lib/helpers"', "'lib/helpers.sdm'"])(
     "resolves relative to the script: run %s",
     (operand, context) => {
       const files = {
         "main.sd": mainRunning(operand),
-        "lib/helpers.luau": "harness_record(1)\n",
-        "scripts/helpers.luau": "harness_record(2)\n",
+        "lib/helpers.sdm": "harness_record(1)\n",
+        "scripts/helpers.sdm": "harness_record(2)\n",
       };
       const { errors } = compileProject(files);
       expect(errors).toEqual([]);
@@ -300,16 +301,16 @@ describe("run by quoted path", () => {
   );
 
   test.for([
-    ['"Helpers"', "Helpers.luau", "helpers.luau"],
-    ['"helpers.LUAU"', "helpers.LUAU", "helpers.luau"],
-    ['"./Lib/helpers"', "./Lib/helpers.luau", "./lib/helpers.luau"],
+    ['"Helpers"', "Helpers.luau", "helpers.sdm"],
+    ['"helpers.SDM"', "helpers.SDM", "helpers.sdm"],
+    ['"./Lib/helpers"', "./Lib/helpers.luau", "./lib/helpers.sdm"],
   ])(
     "says the spelling of a path that differs only by case: run %s",
     ([operand, written, meant], context) => {
       const files: Record<string, string> = {
         "main.sd": mainRunning(operand!),
-        "helpers.luau": "harness_record(1)\n",
-        "lib/helpers.luau": "harness_record(2)\n",
+        "helpers.sdm": "harness_record(1)\n",
+        "lib/helpers.sdm": "harness_record(2)\n",
       };
       const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
@@ -326,14 +327,14 @@ describe("run by quoted path", () => {
   test("says the spelling of a path into another project", (context) => {
     const files = {
       "other/main.sd": "scene start\n  done\nend\n",
-      "other/helpers.luau": "harness_record(1)\n",
+      "other/helpers.sdm": "harness_record(1)\n",
     };
     const { result, diagnostics } = compileProject({
       "main.sd": mainRunning('"other/Helpers"'),
       ...files,
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'other/Helpers.luau' for 'run' statement. Did you mean 'other/helpers.luau'?",
+      "Could not find 'other/Helpers.luau' for 'run' statement. Did you mean 'other/helpers.sdm'?",
     ]);
     const [error] = (result.program.diagnostics?.[MAIN] ?? []).filter((d) => d.severity === 1);
     expect(error!.data).toEqual({
@@ -348,21 +349,30 @@ describe("run by quoted path", () => {
   test("lists every path that differs only by case", () => {
     const { diagnostics } = compileProject({
       "main.sd": mainRunning('"Helpers"'),
-      "helpers.luau": "harness_record(1)\n",
-      "HELPERS.luau": "harness_record(2)\n",
+      "helpers.sdm": "harness_record(1)\n",
+      "HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'Helpers.luau' for 'run' statement. Did you mean 'HELPERS.luau' or 'helpers.luau'?",
+      "Could not find 'Helpers.luau' for 'run' statement. Did you mean 'HELPERS.sdm' or 'helpers.sdm'?",
     ]);
   });
 
   test("reports a path no file has, with no suggestion", () => {
     const { diagnostics } = compileProject({
       "main.sd": mainRunning('"missing"'),
-      "helpers.luau": "harness_record(1)\n",
+      "helpers.sdm": "harness_record(1)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
       "Could not find 'missing.luau' for 'run' statement.",
     ]);
   });
+});
+
+test("the guide's example of both forms reports nothing", () => {
+  const [example] = guideExamples("Structure.md").filter(({ code }) => /^run /m.test(code));
+  const { errors } = compileProject({
+    "main.sd": `${example!.code}\nscene start\n  done\nend\n`,
+    "lib/helpers.sdm": "helped = 1\n",
+  });
+  expect(errors).toEqual([]);
 });

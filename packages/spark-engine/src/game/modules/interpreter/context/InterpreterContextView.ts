@@ -250,28 +250,15 @@ export class InterpreterContextView {
     return getSynthEnvelopeDuration(synth?.envelope);
   }
 
-  layoutHold(chunk: Chunk): number {
-    const line = chunk.clauses as
-      | { after?: number; over?: number; ease?: string; using?: string }
-      | undefined;
-    const entries = chunk.with ?? [];
+  layoutEnd({ control, name, to, using, after, afterIsBeatOffset, over, ease, with: entries = [] }: LayoutInstruction): number {
     const clauses = [
-      {
-        ...(line?.using ? { using: line.using } : {}),
-        after: line?.after,
-        over: line?.over,
-        ease: line?.ease,
-      },
+      { using, after, afterIsBeatOffset, over, ease },
       ...entries.map((entry) => ({ with: entry.name, ...withTiming(entry) })),
     ];
     const sparkle = this.sparkle;
     const styles = (this.context as unknown as AnimationContext | undefined)
       ?.style;
-    const opened = {
-      control: (chunk.control ?? "") as LayoutVerb,
-      name: chunk.target ?? "",
-      ...(chunk.to ? { to: chunk.to } : {}),
-    };
+    const opened = { control, name, to };
     return layoutLineEnd(
       this.context as unknown as AnimationContext,
       { ...opened, turns: this.layoutsTurned(opened).length > 0, inTurn: this.turnsInTurn(opened) },

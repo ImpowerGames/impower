@@ -11,7 +11,7 @@ import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { closingBrace, oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
 import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatementNodeName } from "@impower/sparkdown/src/compiler/lower";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { createSparkdownParser, sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { FormatType } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
@@ -20,7 +20,7 @@ import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { Text } from "@codemirror/state";
+import { ChangeSet, Text } from "@codemirror/state";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import {
   type FormattingOptions,
@@ -28,6 +28,7 @@ import {
   type TextEdit,
 } from "vscode-languageserver";
 import { type Range, TextDocument } from "vscode-languageserver-textdocument";
+import { hasLinesToMove, withBlockLines } from "./blockLineBreaks";
 
 const WHITESPACE_REGEX = /\s*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;
@@ -2158,6 +2159,70 @@ export const resolveFormattingConflicts = (
   return result;
 };
 
+const mappedRange = (
+  document: SparkdownDocument,
+  laidOut: SparkdownDocument,
+  changes: ChangeSet,
+  range: Range | Position,
+): Range | Position => {
+  const mapped = (position: Position, side: -1 | 1) => laidOut.positionAt(changes.mapPos(document.offsetAt(position), side));
+  return "start" in range ? { start: mapped(range.start, -1), end: mapped(range.end, 1) } : mapped(range, -1);
+};
+
+const changesOf = (document: SparkdownDocument, edits: readonly TextEdit[]): ChangeSet =>
+  ChangeSet.of(
+    edits.map(({ range, newText }) => ({ from: document.offsetAt(range.start), to: document.offsetAt(range.end), insert: newText })),
+    document.length,
+  );
+
+const withText = (document: SparkdownDocument, text: string): SparkdownDocument =>
+  new SparkdownDocument(document.uri, document.languageId, document.version, text);
+
+const isWanted =
+  (document: SparkdownDocument, range: Range | Position | undefined) =>
+  ({ from, to }: Span): boolean =>
+    !range || isInRange(document, document.range(from, to), range);
+
+const editsWithBlockLines = (
+  document: SparkdownDocument,
+  spaced: readonly TextEdit[],
+  options: FormattingOptions,
+  formattingRange?: Range | Position,
+): TextEdit[] | undefined => {
+  const spacing = changesOf(document, spaced);
+  const spacedDocument = withText(document, TextDocument.applyEdits(document, [...spaced]));
+  const spacedRange = formattingRange && mappedRange(document, spacedDocument, spacing, formattingRange);
+  const tree = sharedSparkdownParser(document.uri).parse(spacedDocument.getText());
+  const laidOut = withBlockLines(spacedDocument, tree, isWanted(spacedDocument, spacedRange));
+  if (!laidOut) return undefined;
+  const final = withText(document, laidOut.text);
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(laidOut.tree, Text.of(laidOut.text.split("\n")), new Set(["formatting"]), document.uri);
+  const range = spacedRange && mappedRange(spacedDocument, final, laidOut.changes, spacedRange);
+  const edits = formattingEdits(final, laidOut.tree, annotator.get(), options, range);
+  const composed: TextEdit[] = [];
+  spacing
+    .compose(laidOut.changes)
+    .compose(changesOf(final, edits))
+    .iterChanges((from, to, _from, _to, inserted) => {
+      composed.push({ range: document.range(from, to), newText: inserted.toString() });
+    });
+  return composed;
+};
+
+const formattingEdits = (
+  document: SparkdownDocument,
+  tree: Tree | undefined,
+  annotations: SparkdownAnnotations,
+  options: FormattingOptions,
+  formattingRange?: Range | Position,
+  formattingOnType?: Position,
+  incrementalDirtyRange?: { from: number; to: number },
+): TextEdit[] => {
+  const { edits } = getFormatting(document, tree, annotations, options, formattingRange, formattingOnType, incrementalDirtyRange);
+  return resolveFormattingConflicts(edits, document, formattingOnType);
+};
+
 export const getDocumentFormattingEdits = (
   document: SparkdownDocument | undefined,
   tree: Tree | undefined,
@@ -2171,16 +2236,7 @@ export const getDocumentFormattingEdits = (
     return undefined;
   }
 
-  const { edits } = getFormatting(
-    document,
-    tree,
-    annotations,
-    options,
-    formattingRange,
-    formattingOnType,
-    incrementalDirtyRange,
-  );
-
-  const result = resolveFormattingConflicts(edits, document, formattingOnType);
-  return result ?? [];
+  const edits = formattingEdits(document, tree, annotations, options, formattingRange, formattingOnType, incrementalDirtyRange);
+  if (!tree || formattingOnType || !hasLinesToMove(document, tree, incrementalDirtyRange, isWanted(document, formattingRange))) return edits;
+  return editsWithBlockLines(document, edits, options, formattingRange) ?? edits;
 };

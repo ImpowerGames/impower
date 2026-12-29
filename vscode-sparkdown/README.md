@@ -27,11 +27,11 @@ This is an extension for Visual Studio Code which allows you to create `spark` g
 > - View the Live Preview, export your Screenplay, and more, using the `COMMANDS` panel.
 > - Quickly lookup sparkdown syntax in the `CHEAT SHEET` panel.
 
-## Luau files
+## Module files
 
-The extension opens `.luau` files as the `Sparkdown Luau` language. A `.luau` file is Luau from its first line, and it is highlighted and checked as the Luau a Sparkdown script reaches with `run`. Every `.luau` file you open is sent to the Sparkdown language server, including one outside a Sparkdown project.
+The extension opens `.sdm` files as the `Sparkdown Luau` language. A `.sdm` file is Luau from its first line, and it is highlighted and checked as the Luau a Sparkdown script reaches with `run`. Every `.sdm` file you open is sent to the Sparkdown language server, including one outside a Sparkdown project.
 
-If you use another Luau extension, such as luau-lsp, and want it to own `.luau` files instead, add a `files.associations` entry to your settings:
+The extension opens `.luau` files the same way. If you use another Luau extension, such as luau-lsp, and want it to own `.luau` files instead, add a `files.associations` entry to your settings:
 
 ```json
 "files.associations": {

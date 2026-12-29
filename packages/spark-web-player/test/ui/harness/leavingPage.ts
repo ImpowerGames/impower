@@ -11,6 +11,7 @@ export interface Seen {
   height: number;
   opacity: number;
   shown: number;
+  letters: number;
   color: string;
   position: string;
   presence: string | null;
@@ -35,6 +36,15 @@ const shownOf = (el: HTMLElement): number => {
   return shown;
 };
 
+const lettersOf = (el: HTMLElement): number => {
+  let letters = 0;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    letters += shownOf(node.parentElement!) > 0 ? (node.textContent?.trim().length ?? 0) : 0;
+  }
+  return letters;
+};
+
 function see(el: HTMLElement): Seen {
   const scale = uiScale();
   const style = getComputedStyle(el);
@@ -48,6 +58,7 @@ function see(el: HTMLElement): Seen {
     height: box.height / scale,
     opacity: Number(style.opacity),
     shown: shownOf(el),
+    letters: lettersOf(el),
     color: style.color,
     position: style.position,
     presence: el.getAttribute("data-presence"),

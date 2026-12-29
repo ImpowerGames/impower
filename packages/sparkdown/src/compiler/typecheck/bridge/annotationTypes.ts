@@ -1,13 +1,15 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import { type SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { definitionAnnotations, untypedDefinitionKind } from "../../syntax/definitionAnnotations";
-import { AstLocal, AstStatBlock, AstStatLocal, type AstStat, type AstType } from "../luau/Ast";
+import { AstLocal, AstStatBlock, AstStatLocal, AstTypeReference, AstTypeUnion, type AstStat, type AstType } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
-import { HIDDEN_LINES } from "./LuauDocumentChecker";
+import { HIDDEN_LINES, type LuauUnit } from "./LuauDocumentChecker";
+import { INFERRED_KINDS_URI, inferredKindsIn, kindsNamedIn } from "./inferredKinds";
 import { LineIndex } from "./luauReadTypes";
 import { readLuauType } from "./readLuauAst";
 import type { LuauDocumentCache } from "./luauDocumentCache";
+import type { AnalysisDocumentInput } from "./SparkdownAnalysis";
 import { type FunctionSignature, readSignature, shapeText } from "./functionSignatures";
 import { functionsIn, holdsCheckedTypes } from "./readDefinitionTokens";
 
@@ -18,6 +20,22 @@ class HiddenLineIndex extends LineIndex {
     const { line, column } = super.position(offset);
     return new Position(HIDDEN_LINES + line, column);
   }
+}
+
+const annotated = (written: string, type: AstType, at: Location): AstStatLocal =>
+  new AstStatLocal(at, [new AstLocal(`${ANNOTATION_MARK}${written}`, at, undefined, 0, 0, type)], [], undefined);
+
+export function inferredKindsDocument(shapes: ReadonlyMap<string, string>): AnalysisDocumentInput | undefined {
+  const inferred = [...new Set([...shapes.values()].flatMap(inferredKindsIn))].sort();
+  if (inferred.length === 0) return undefined;
+  const locals = inferred.map((written, line) => {
+    const at = new Location(new Position(line, 0), new Position(line, 0));
+    const kinds = kindsNamedIn(written).map((kind) => new AstTypeReference(at, undefined, kind, undefined, at));
+    return annotated(written, kinds.length === 1 ? kinds[0]! : new AstTypeUnion(at, kinds), at);
+  });
+  const root = new AstStatBlock(new Location(new Position(0, 0), new Position(locals.length - 1, 0)), locals);
+  const declares: LuauUnit = { kind: "prelude", root, errors: [], hotcomments: [], lines: [...locals.keys()], key: JSON.stringify(inferred), tokenRanges: [], markRanges: [] };
+  return { uri: INFERRED_KINDS_URI, version: 0, text: "", tree: Tree.empty, mode: "strict", declares };
 }
 
 export function annotationText(annotation: SyntaxNodeLike, text: string): string {
@@ -55,8 +73,7 @@ export function declareAnnotations(prelude: AstStatBlock, tree: Tree, text: stri
   let hidden: LineIndex | undefined;
   const index = () => (hidden ??= new HiddenLineIndex(text));
   const declare = (written: string, type: AstType) => {
-    const at = new Location(type.location.begin, type.location.begin);
-    declared.set(written, new AstStatLocal(at, [new AstLocal(`${ANNOTATION_MARK}${written}`, at, undefined, 0, 0, type)], [], undefined));
+    declared.set(written, annotated(written, type, new Location(type.location.begin, type.location.begin)));
   };
   for (const define of typedDefines(tree, text)) {
     for (const annotation of definitionAnnotations(define, (from, to) => text.slice(from, to))) {

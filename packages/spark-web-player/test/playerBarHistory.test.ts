@@ -17,6 +17,7 @@ const history = (canRollBack: boolean, canRollForward: boolean): GameHistory => 
   canStepOut: false,
   rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
   rollForwardRefusal: canRollForward ? null : HISTORY_REASONS.rollForward,
+  skipForwardRefusal: canRollForward ? null : HISTORY_REASONS.skipChoice,
   stepRefusal: null,
   stepOutRefusal: HISTORY_REASONS.stepOut,
   heldChoices: [],

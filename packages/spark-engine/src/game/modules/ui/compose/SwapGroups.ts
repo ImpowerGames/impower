@@ -25,6 +25,7 @@ import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
 import { wholeWrite } from "./LeftWrites";
+import type { WaitHolds } from "./WaitHolds";
 
 export interface SwapTurn {
   ended(work: () => void): void;
@@ -62,6 +63,7 @@ export interface SwapComposer {
   enterGroup(work: () => IMessage[], time: number, number?: number): void;
   settleGroup(work: () => IMessage[]): void;
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
+  readonly holds: Pick<WaitHolds, "entered">;
   noteEntry(write: IMessage, elements: readonly Element[]): void;
   splitWrite(write: IMessage, elements: readonly string[], beat?: BeatWait): IMessage;
 }
@@ -107,7 +109,7 @@ const namesAround = (element: Element | null): string[] =>
   element ? [...namesOf(element), ...namesAround(element.parent)] : [];
 
 export class SwapGroups {
-  protected readonly _props = new WeakMap<Element, { prop: PropValue; env: ReactiveEnv; pages: boolean }>();
+  protected readonly _props = new WeakMap<Element, { prop: PropValue; env: ReactiveEnv }>();
 
   protected readonly _timed = new WeakSet<Element>();
 
@@ -151,7 +153,7 @@ export class SwapGroups {
     const prop = swapPropOf(node);
     if (prop) {
       this._known = true;
-      this._props.set(element, { prop, env, pages: node.tag === "stream" });
+      this._props.set(element, { prop, env });
     }
     if (Object.keys(node.props ?? {}).some((name) => TIMES_MOTION.test(name))) {
       this._timed.add(element);
@@ -164,7 +166,7 @@ export class SwapGroups {
 
   leave(element: Element, empties = false): SwapTurn | undefined {
     const holder = element.parent;
-    if (!holder || this._props.get(holder)?.pages || this.valueOf(holder) !== "wait") {
+    if (!holder || this.valueOf(holder) !== "wait") {
       return undefined;
     }
     const group: SwapGroup = this._groups.get(holder) ?? { holder, turns: new Set(), waiting: new Set(), kept: [], words: [] };
@@ -441,7 +443,7 @@ export class SwapGroups {
         return [];
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
-      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true))];
+      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
     }, this._port.shownNow(), group.number);
     unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
     this._entered += 1;

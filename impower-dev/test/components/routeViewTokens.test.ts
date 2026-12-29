@@ -67,6 +67,31 @@ describe("the hosted route list's tokens", () => {
     expect([...read].filter((token) => !set.has(token) && !TOOLBAR_ONLY.has(token))).toEqual([]);
   });
 
+  it("draw Pinned and Played in the accent colour the theme sets, and Auto muted", () => {
+    const coloursIn = (table: string) =>
+      Object.fromEntries(
+        [...(ROUTE_VIEWS.match(new RegExp(`${table}[^=]*= \\{([^}]*)\\}`))?.[1] ?? "").matchAll(
+          /(\w+): "([^"]+)"/g,
+        )].map(([, kind, colour]) => [kind, colour]),
+      );
+    expect(coloursIn("ROUTE_KIND_COLOURS")).toEqual({
+      pinned: "text-accent",
+      played: "text-accent",
+      auto: "text-muted",
+      forced: "text-warning",
+      clipped: "text-warning",
+    });
+    expect(coloursIn("ROUTE_BUTTON_ICON_COLOURS")).toEqual({
+      forced: "text-warning",
+      clipped: "text-warning",
+      pinned: "text-accent",
+      played: "text-accent",
+    });
+    expect(read("../packages/impower-ui/src/mappings.css")).toMatch(
+      /--color-accent: var\(--accent\);/,
+    );
+  });
+
   it("size a value row 24px and its clear slot 22px under a fine pointer, and both 44px under a coarse one", () => {
     expect(declared(HOST_TOKENS, ":root swp-route-view .route-list", "--control-size")).toBe("22px");
     expect(declared(HOST_TOKENS, ":root swp-route-view .sv-tab", "--list-row-compact-height")).toBe("24px");

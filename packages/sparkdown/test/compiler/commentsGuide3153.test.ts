@@ -8,7 +8,7 @@ import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
 const CHAPTER = "Comments.md";
 const MAIN = "file:///project/main.sd";
-const UTIL = "file:///project/util.luau";
+const UTIL = "file:///project/util.sdm";
 
 function compile(text: string, uri = MAIN) {
   const luau = uri === UTIL;
@@ -19,7 +19,7 @@ function compile(text: string, uri = MAIN) {
         uri,
         type: "script",
         name: luau ? "util" : "main",
-        ext: luau ? "luau" : "sd",
+        ext: luau ? "sdm" : "sd",
         version: 1,
         languageId: "sparkdown",
         text,
@@ -114,7 +114,7 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     },
   );
 
-  test("the `.luau` example reports nothing", () => {
+  test("the `.sdm` example reports nothing", () => {
     const [, code] = /```luau\n([\s\S]*?)```/.exec(chapter)!;
     expect(code).toContain("--[[ note");
     expect(compile(code!, UTIL).diagnostics).toEqual([]);

@@ -18,4 +18,5 @@ export interface InstructionOptions {
   prefix?: string;
   suffix?: string;
   prefixShown?: boolean;
+  queued?: boolean;
 }

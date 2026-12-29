@@ -211,15 +211,17 @@ try {
     assert.deepEqual(lookedUp.sort(), ["fix/3-other-name", "fix/4-tracked-dump", ...uncommitted].sort());
   });
 
-  await check("--remove takes a worktree with a crash dump and one with a stale lock, says so, and leaves no record", async () => {
+  await check("--remove takes a worktree with a crash dump and one with a stale lock, says so, and leaves neither a record nor a branch that is on main", async () => {
     const dump = await apply("--remove", wt("fix/2-dump-named"));
     assert.equal(dump.status, 0, dump.out);
     assert.match(rowOf(dump.out, "fix/2-dump-named"), /^removed\s.*takes 1 crash dump with it \(grep\.exe\.stackdump\)/);
-    removedWholly("fix/2-dump-named", records.get("fix/2-dump-named"), true);
+    assert.match(dump.out, /^removed\s+fix\/2-dump-named\s+every commit on it is on origin\/main/m);
+    removedWholly("fix/2-dump-named", records.get("fix/2-dump-named"), false);
     const stale = await apply("--remove", wt("fix/6-stale-named"));
     assert.equal(stale.status, 0, stale.out);
     assert.match(rowOf(stale.out, "fix/6-stale-named"), /^removed\s.*releases the lock a killed `git worktree add` left 25\.\d h ago/);
-    removedWholly("fix/6-stale-named", records.get("fix/6-stale-named"), true);
+    assert.match(stale.out, /^removed\s+fix\/6-stale-named\s+every commit on it is on origin\/main/m);
+    removedWholly("fix/6-stale-named", records.get("fix/6-stale-named"), false);
   });
 
   await check("--remove refuses the other locks and changes", async () => {
