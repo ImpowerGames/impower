@@ -125,10 +125,10 @@ async function pressInParts(selectors: string[], old: string, next: string, part
 async function settled(): Promise<void> {
   await rest(1);
   for (let i = 0; i < 600; i += 1) {
-    const running = document
+    const unfinished = document
       .getAnimations()
-      .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
-    if (!running) {
+      .some((animation) => animation.playState !== "finished" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+    if (!unfinished) {
       break;
     }
     await step(16);
@@ -136,6 +136,16 @@ async function settled(): Promise<void> {
   for (let i = 0; i < 5; i += 1) {
     await step(16);
   }
+}
+
+async function arrived(selector: string): Promise<void> {
+  for (let i = 0; !elements(selector).some((el) => shownOf(el) === 1); i += 1) {
+    if (i === 600) {
+      throw new Error(`${selector} was never fully shown`);
+    }
+    await step(16);
+  }
+  await settled();
 }
 
 function paint(selector: string, color: string): void {
@@ -196,6 +206,7 @@ const under = (x: number, y: number): string => String((document.elementFromPoin
   boot,
   holdLines,
   settled,
+  arrived,
   watch,
   press,
   pressInParts,
