@@ -1,4 +1,4 @@
-import type { ChangeRoutePinsParams } from "../protocols/preview/ChangeRoutePinsMessage";
+import type { RoutePinsChange } from "../protocols/preview/ChangeRoutePinsMessage";
 import type { RoutePin } from "../protocols/preview/SetRoutePinsMessage";
 
 export type RoutePinsByScript = Record<string, { line: number; offer: number }[]>;
@@ -11,7 +11,7 @@ const samePin = (
 
 export const changedRoutePins = (
   byScript: RoutePinsByScript,
-  change: ChangeRoutePinsParams,
+  change: RoutePinsChange,
 ): RoutePinsByScript => {
   const changed: RoutePinsByScript = {};
   if (!change.removeAll) {

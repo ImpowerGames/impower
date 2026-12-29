@@ -310,7 +310,9 @@ export class BeatMotions {
     if (beat && this._beat === beat) {
       this.endBeat(beat);
       this.leaveHeld(beat);
-      for (const motion of beat.motions) {
+      const dropped = beat.swapping ? [] : beat.motions.filter(dropsPage);
+      this.whileSettling(() => this._composer.whileRemoving(() => dropped.forEach((motion) => motion.settle())));
+      for (const motion of beat.motions.filter((m) => !dropped.includes(m))) {
         if (motion.started) {
           this.leaveBehind(motion, motion.started);
         } else {
