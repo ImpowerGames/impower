@@ -34,6 +34,7 @@ export interface TextInstruction extends IInstruction {
   text: string;
   wordsAfter?: number;
   reached?: true;
+  afterWait?: true;
   start_after?: string;
   replace?: true;
   classes?: string[];
@@ -101,6 +102,7 @@ export interface LayoutInstruction extends IInstruction {
   with?: WithInstruction[];
   using?: string;
   auto?: true;
+  holdsWords?: true;
   written?: LayoutInstruction;
 }
 

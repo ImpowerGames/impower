@@ -17,7 +17,7 @@ import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import type { Typewriter } from "../types/Typewriter";
-import { holdOpenings, orderLineStart } from "../utils/lineStart";
+import { holdOpenings, holdTextsAfter, orderLineStart } from "../utils/lineStart";
 import { stressPhrases } from "../utils/stressPhrases";
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
@@ -40,6 +40,9 @@ interface TimelineState {
   readonly opening: LineOpening;
   readonly typed: WeakSet<TextInstruction>;
   readonly shown: WeakSet<TextInstruction>;
+  readonly waits: LayoutInstruction[];
+  readonly afterWait: Set<string>;
+  worded: boolean;
   hold: number;
   time: number;
 }
@@ -75,6 +78,7 @@ export class BeatTimelineCompiler {
       if (phrase.writeOpens) reached = state.opening.over;
       for (const chunk of phrase.chunks ?? []) {
         if (chunk.shown) this.settleShownChunk(chunk);
+        this.passWaits(state, chunk, isWrite);
         if (chunk.text != null) {
           if (isWrite) {
             this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite, reached);
@@ -105,13 +109,30 @@ export class BeatTimelineCompiler {
     return state.result;
   }
 
+  protected startsAfterWait(chunk: Chunk): boolean {
+    return this.isWritten(chunk) || (chunk.text == null && chunk.duration > 0) || chunk.tag === "image" || chunk.tag === "audio";
+  }
+
+  protected isWritten(chunk: Chunk): boolean {
+    return !chunk.shown && !chunk.inPair && Boolean(chunk.text?.trim());
+  }
+
+  protected passWaits(state: TimelineState, chunk: Chunk, isWrite: boolean): void {
+    const word = !isWrite && this.isWritten(chunk);
+    if (state.waits.length > 0 && (word || (!state.worded && this.startsAfterWait(chunk)))) {
+      state.waits.forEach((event) => (event.holdsWords = true));
+      Object.keys(state.result.text ?? {}).forEach((target) => state.afterWait.add(target));
+    }
+    state.worded ||= word;
+  }
+
   protected waitsPastOpening(chunk: Chunk): boolean {
     return Boolean(chunk.clauses?.wait) && (chunk.tag !== "image" || chunk.control === "animate");
   }
 
   protected isLineWord(chunk: Chunk, options?: InstructionOptions): boolean {
     const standingName = options?.cueShown || (options?.inCue && !chunk.duration);
-    return !chunk.shown && !chunk.inPrefix && !standingName && Boolean(chunk.text?.trim());
+    return !standingName && this.isWritten(chunk);
   }
 
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
@@ -210,6 +231,7 @@ export class BeatTimelineCompiler {
     state.result.text ??= {};
     ownList(state.result.text, target);
     state.result.text[target]!.push(event);
+    if (state.waits.some((wait) => wait.holdsWords)) state.afterWait.add(target);
 
     const spoken = !unvoiced && chunk.voiced && chunk.speed > 0 ? letterPause / chunk.speed : 0;
     if (state.speaker && spoken > 0) {
@@ -271,6 +293,7 @@ export class BeatTimelineCompiler {
     }
     state.result.end = state.time;
     this.holdLoneLetters(state);
+    holdTextsAfter(state.result, state.afterWait, state.shown);
     if (state.hold > 0) {
       state.result.wordsAfter = state.hold;
       holdOpenings(state.result);
@@ -307,6 +330,9 @@ export class BeatTimelineCompiler {
       opening: options?.opening ?? { over: false },
       typed: new WeakSet(),
       shown: new WeakSet(),
+      waits: [],
+      afterWait: new Set(),
+      worded: false,
       hold: 0,
       time: options?.delay || 0,
     };
@@ -461,7 +487,10 @@ export class BeatTimelineCompiler {
     if (chunk.clauses) {
       if (chunk.clauses.over != null) event.over = chunk.clauses.over;
       if (chunk.clauses.ease != null) event.ease = chunk.clauses.ease;
-      if (chunk.clauses.wait) event.wait = true;
+      if (chunk.clauses.wait) {
+        event.wait = true;
+        state.waits.push(event);
+      }
     }
     state.result.layout ??= [];
     state.result.layout.push(event);

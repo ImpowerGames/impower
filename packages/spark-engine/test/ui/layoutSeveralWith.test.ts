@@ -124,7 +124,7 @@ end
 }
 
 scene start
-  [[open inventory with spin over 2s with shake over 0.5s after 0.4s wait]]
+  [[open inventory with spin over 2s once with shake over 0.5s after 0.4s wait]]
 end
 `,
       0,

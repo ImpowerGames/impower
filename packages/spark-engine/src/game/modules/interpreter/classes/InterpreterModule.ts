@@ -72,7 +72,7 @@ export class InterpreterModule extends Module<
     parser: this._parser,
     timeline: this._timeline,
     getState: () => this._state,
-    parseLine: (content, target, options) => this.parse(content, target, options),
+    parseLine: (content, target, options) => this.parse(content, target, { ...options, queued: true }),
     resolveCue: (written) => this.resolveCue(written),
   });
 
@@ -186,7 +186,7 @@ export class InterpreterModule extends Module<
     this.forwardNoticedAssets(parsed);
     const result = this.chunksToInstructions(parsed.phrases, [], target, options);
     if (parsed.shownEvents !== undefined) result.extended = { [target]: parsed.shownEvents };
-    return result;
+    return options?.queued ? result : this._queueStore.holdUnplayed(result);
   }
 
   protected forwardNoticedAssets(parsed: StoryLineParseResult): void {
