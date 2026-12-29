@@ -66,8 +66,7 @@ function errorsFrom(compiler: SparkdownCompiler): string[] {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === DiagnosticSeverity.Error)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
-      return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
+      return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${reportText(d)}`;
     })
     .sort();
 }

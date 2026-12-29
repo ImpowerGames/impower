@@ -14,7 +14,7 @@ const scene = (...lines: string[]) =>
 
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
-  const warnings = ctx.warningMessages.filter((m: string) => !m.includes("`Bob`"));
+  const warnings = ctx.warningMessages.filter((m: string) => !m.includes('"Bob"'));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
 

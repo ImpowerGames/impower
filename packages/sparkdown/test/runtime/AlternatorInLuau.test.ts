@@ -108,7 +108,7 @@ describe("a sequential alternator used as a value in a function (I-1284)", () =>
 
   test.for([
     ["on the until line", ["  return cycle | local n = 0 repeat n = n + 1 until n == 2 n end"]],
-    ["one line down", ["  return cycle | local n = 0 repeat n = n + 1 until n == 2", "    n end"]],
+    ["on the next line", ["  return cycle | local n = 0 repeat n = n + 1 until n == 2", "    n end"]],
   ] as const)("an arm's last value after a repeat loop, %s, is the arm's value", ([_name, body], context) => {
     expect(run(context, lines("function f()", ...body, "end", ...inScene("Value {f()}.")))).toEqual({ output: "Value 2.\n", errors: [] });
   });
@@ -269,7 +269,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
 
   test.for([
     ["on the arm's line", ["  return cycle |", "    @native function() return 3 end end"]],
-    ["alone on its line", ["  return cycle |", "    @native", "    function() return 3 end end"]],
+    ["on a line of its own", ["  return cycle |", "    @native", "    function() return 3 end end"]],
   ] as const)("an attributed function with no name, %s, is the arm's value", ([_name, body], context) => {
     expect(run(context, lines("function f()", ...body, "end", ...inScene("local g = f()", "Value {type(g)} {g()}.")))).toEqual({ output: "Value function 3.\n", errors: [] });
   });

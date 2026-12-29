@@ -165,6 +165,7 @@ test("a string that only names a test's case is not a quote", async () => {
     `test.each([{ name: "${LABEL}", n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
     `test.each([{ name: "${LABEL}", n: 1 }])("$name", (row) => { expect(row.n).toBe(1); });`,
     `test.each(["${LABEL}"])("%s", () => { expect(1).toBe(1); });`,
+    `test.for([["${LABEL}", 1]] as const)("%s", ([_label, n], context) => { expect(n).toBe(1); });`,
     `const CASES = [["${LABEL}", 1]];\ndescribe.each(CASES)("%s", (_, n) => { test("runs", () => expect(n).toBe(1)); });`,
     `const CASES = { "${LABEL}": { n: 1 } };\ntest.each(Object.entries(CASES))("%s", (_, { n }) => { expect(n).toBe(1); });`,
     `const CASES = { "${LABEL}": 1 };\nfor (const name of Object.keys(CASES)) test(name, () => {});`,
@@ -192,6 +193,7 @@ test("a case's string that the test reads is a quote", async () => {
   for (const source of [
     `test.each([["b2", "${LABEL}"]])("%s", (_label, text) => { expect(message).toContain(text); });`,
     `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect(messages[n]).toContain(label); });`,
+    `test.for([["${LABEL}", 1]])("%s", ([label, n]) => { expect(messages[n]).toContain(label); });`,
     `test.each([["${LABEL}", 1]])("%s", (...row) => { expect(message).toContain(row[0]); });`,
     `test.each([["${LABEL}", 1]])("%s", check);`,
     `test.each([{ text: "${LABEL}" }])("$text", ({ text }) => { expect(message).toContain(text); });`,

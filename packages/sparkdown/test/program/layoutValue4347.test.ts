@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { OWN_KEYWORD_KINDS } from "../../src/compiler/syntax/defineSyntax";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
-import { unresolvedPath } from "../missingNames";
+import { refusedPath, unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -65,8 +65,8 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
 
   test("keeps one error for a longer path written directly", () => {
     const messages = (line: string) => messagesOf([shop, line]);
-    expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, missing(`${kind}.shop.title`)]]);
-    expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, missing(`${kind}.shpo.title`)]]);
+    expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, refusedPath(`${kind}.shop.title`)]]);
+    expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, refusedPath(`${kind}.shpo.title`)]]);
   });
 
   test("is the one message of a property that holds a number", () => {

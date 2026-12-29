@@ -124,7 +124,7 @@ describe("Luau code: a declaration list continues after a trailing comma", () =>
 
   test.for([
     ["on the same line", "function f(...)\n  local a, b = 0, ...\n  return b\nend\n"],
-    ["one line down", "function f(...)\n  local a, b = 0,\n    ...\n  return b\nend\n"],
+    ["on the next line", "function f(...)\n  local a, b = 0,\n    ...\n  return b\nend\n"],
   ] as const)("a vararg value %s", ([_name, fn], context) => {
     const { errors, text } = run(context,
       `${fn}scene start\n  Value {f(7, 8)}.\nend\n`,
