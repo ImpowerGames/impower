@@ -703,17 +703,19 @@ end
     still.files.bitmaps.set(0, destBitmapB);
     layer.images[0].poses = undefined;
     layer.awaitingAt = () => true;
-    const departEntry: any = {
+    const departPart: any = {
       file: { src: "departA.svg", bitmap: departBitmapA },
       width: 0,
       height: 0,
       generation: 0,
     };
+    const departEntry: any = { parts: [departPart] };
     still.departs = new Map([[0, departEntry]]);
     layer.acquireDeparture(
       still,
       0,
       departEntry,
+      departPart,
       layer.departureSourceFor(departBitmapA, {
         width: 880,
         height: 246,
@@ -724,15 +726,15 @@ end
       }),
     );
     await flushMicrotasks(10);
-    expect(departEntry.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
-    const departImg = departEntry.image;
+    expect(departPart.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
+    const departImg = departPart.image;
     expect(departImg).toBeTruthy();
 
     const departSource = layer.shownSource(still, 0);
     expect(departSource.sliceKey).toBe("14 0 6.5 0@88000x44000");
     expect(departSource.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
 
-    departEntry.busy = true;
+    departPart.busy = true;
     spanEl.style.setProperty("width", "900px");
     spanEl.style.setProperty("height", "440px");
     layer.layout();
