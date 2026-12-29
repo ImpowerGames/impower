@@ -16,8 +16,9 @@ export interface KeywordLine {
   from: number;
   to: number;
   rest: { from: number; to: number; text: string };
-  is: "text" | "prose" | "comment" | "block" | "elseif";
+  is: "text" | "prose" | "comment" | "block" | "elseif" | "flow";
   opensBlock: boolean;
+  markWidth?: number;
 }
 
 interface Header {
@@ -47,6 +48,10 @@ const HEADED_LINE_NAMES: SparkdownNodeName[] = [
 ];
 
 const BLOCK_OPENERS = nodeNameSet(BLOCK_OPENER_NAMES);
+
+const ARM_MARKS = nodeNameSet(["LuauAlternatorSeparator"]);
+
+const STORY_SETS = nodeNameSet(["LuauSparkdownConditionalAlternatorBlock", "LuauSparkdownSequentialAlternatorBlock"]);
 
 const TEXT_LINES = nodeNameSet(["ImplicitAction"]);
 
@@ -109,6 +114,7 @@ const ALTERNATOR = /AlternatorBlock$/;
 const TARGET = /->\s*[\p{L}_][\p{L}\p{N}_.]*/gu;
 const PIECES =
   /(?<comment>--\[(?<dashes>=*)\[[^]*?\]\k<dashes>\]|\/\*[^]*?\*\/)|(?<unclosed>--\[=*\[|\/\*)|--[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|\[(?<equals>=*)\[[^]*?\]\k<equals>\]|(?<bracket>[()[\]{}`])/g;
+const FLOW_WORDS: ReadonlySet<string> = new Set(["scene", "branch"]);
 const ELSE_IF = /^if(?![\p{L}\p{N}_]).*(?<![\p{L}\p{N}_])then(?![\p{L}\p{N}_])/u;
 const CODE_AFTER = new RegExp(
   [
@@ -157,16 +163,36 @@ function enclosing(node: SyntaxNodeLike, isWanted: (name: string) => boolean): S
   return at;
 }
 
-function beginsLine(at: number, node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): boolean {
+function armMarkOf(inner: SyntaxNodeLike): SyntaxNodeLike | null {
+  const mark = enclosing(inner, (name) => ARM_MARKS.has(name));
+  const set = mark && enclosing(mark, (name) => ALTERNATOR.test(name));
+  return set && STORY_SETS.has(set.name) ? mark : null;
+}
+
+interface LineStart {
+  markWidth?: number;
+}
+
+function lineBegunAt(at: number, node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): LineStart | null {
+  const line: LineStart = {};
   for (let start = at; ; ) {
     const lineStart = lineStartOf(start, read);
     const before = read(lineStart, start).trimEnd();
-    if (before === "") return true;
-    const comment = enclosing(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1), (name) => BLOCK_COMMENT.test(name));
-    if (!comment) return false;
-    start = comment.from + read(comment.from, comment.to).indexOf("/*");
+    if (before === "") return line;
+    const inner = treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1);
+    const comment = enclosing(inner, (name) => BLOCK_COMMENT.test(name));
+    const mark = comment ? null : armMarkOf(inner);
+    if (!comment && !mark) return null;
+    if (mark && line.markWidth === undefined && lineStart === lineStartOf(at, read)) line.markWidth = before.length;
+    start = mark ? mark.from + read(mark.from, mark.to).indexOf("|") : comment!.from + read(comment!.from, comment!.to).indexOf("/*");
     noteRead(start, at);
   }
+}
+
+function followsLineStart(at: number, node: SyntaxNodeLike, read: ReadText): boolean {
+  const lineStart = lineStartOf(at, read);
+  const before = read(lineStart, at).trimEnd();
+  return before === "" || armMarkOf(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1)) !== null;
 }
 
 const SHOWN_AS_WRITTEN = /^(?:Luau\w*String|TextChunk|SparkdownBlockComment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
@@ -475,15 +501,17 @@ function closesStoryBlock(from: number, to: number, node: SyntaxNodeLike): boole
   return closes;
 }
 
-function readText(node: SyntaxNodeLike, read: ReadText): KeywordLine | null {
+function readText(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): KeywordLine | null {
   const word = FIRST_KEYWORD.exec(read(node.from, node.to));
-  if (!word || (node.from > 0 && !/[\r\n]/.test(read(node.from - 1, node.from)))) return null;
+  const line = word && followsLineStart(node.from, node, read) ? lineBegunAt(node.from, node, read, noteRead) : null;
+  if (!word || !line) return null;
   const keyword = word[1]!;
   const from = node.from + word[0].length - keyword.length;
   const written = withoutComment(from, node, read, true);
   const to = from + written.length;
   const text = written.slice(keyword.length).trimStart();
-  return { keyword, from, to, rest: { from: to - text.length, to, text }, is: "prose", opensBlock: false };
+  const is = FLOW_WORDS.has(keyword) && line.markWidth !== undefined ? "flow" : "prose";
+  return { keyword, from, to, rest: { from: to - text.length, to, text }, is, opensBlock: false, ...line };
 }
 
 function isReadWithCondition(until: SyntaxNodeLike): boolean {
@@ -502,12 +530,18 @@ function closerWord(node: SyntaxNodeLike): SyntaxNodeLike | null | undefined {
   return (end && getDescendent("LuauUntilKeyword", end)) ?? null;
 }
 
-function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): SyntaxNodeLike | null {
+interface FirstKeyword {
+  keyword: SyntaxNodeLike;
+  line: LineStart;
+}
+
+function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): FirstKeyword | null {
   const closer = closerWord(node);
   const isCloser = closer !== undefined;
   const keyword = isCloser ? closer : findFrom(findChildByName(node, `${node.name}_begin`) ?? node, (inner) => HEADER_KEYWORDS.has(inner.name));
-  if (!keyword || !beginsLine(keyword.from, node, read, noteRead)) return null;
-  return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : keyword;
+  const line = keyword && lineBegunAt(keyword.from, node, read, noteRead);
+  if (!line) return null;
+  return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : { keyword, line };
 }
 
 function textAfter(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): { text: string; to: number } {
@@ -518,9 +552,10 @@ function textAfter(from: number, node: SyntaxNodeLike, read: ReadText, isSentenc
 }
 
 export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead = () => {}): KeywordLine | null {
-  if (TEXT_LINES.has(node.name)) return readText(node, read);
-  const keyword = keywordOf(node, read, noteRead);
-  if (!keyword) return null;
+  if (TEXT_LINES.has(node.name)) return readText(node, read, noteRead);
+  const first = keywordOf(node, read, noteRead);
+  if (!first) return null;
+  const { keyword } = first;
   const name = read(keyword.from, keyword.to);
   const header = headerOf(node, keyword, name, read);
   if (!header) return null;
@@ -537,6 +572,7 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
     from: keyword.from,
     to,
     rest: { from: to - text.length, to, text },
+    ...first.line,
   };
   if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opensBlock: !isIndented(node, read) || !closesOwnBlock(node, read) };
   if (FOREIGN_COMMENT.test(text)) return closesFunction(keyword) && text.startsWith("--") ? null : { ...line, is: "comment", opensBlock: false };

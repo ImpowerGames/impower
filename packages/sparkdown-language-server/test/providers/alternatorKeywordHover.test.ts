@@ -110,7 +110,7 @@ describe("alternator keyword hover", () => {
     const outer = await hoverAt(text, 0);
     expect(outer?.value).not.toContain("starts an option of");
 
-    const multiLine = "cycle\n| shuffle | a | b end\n| two\nend";
+    const multiLine = "cycle\n| shuffle\n    | a\n    | b\n  end\n| two\nend";
     const nested = await hoverAt(multiLine, at(multiLine, "shuffle"));
     expect(nested?.value).toContain("starts an option of the `cycle` around it");
   });
@@ -166,7 +166,7 @@ describe("alternator keyword hover", () => {
   it("reads past a comment before an option's content in a multi-line set, as the parser does", async () => {
     const nestedAfterComment = [
       "scene start\n  cycle\n  | // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
-      "scene start\n  cycle\n  | /* c */ queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  | /* c */ queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
       "scene start\n  cycle\n  |\n    // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
     ];
     for (const text of nestedAfterComment) {

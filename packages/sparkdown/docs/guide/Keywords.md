@@ -46,9 +46,28 @@ Only a `//` comment may follow a keyword, and a `--` comment the value of an `un
 
 Three places keep their text or their short form:
 
-- An arm of an alternator holds its text after its `|` or its `=>`, as in `| I wait.` and `| rain => It rains.`
+- An arm of an alternator holds its text after its `|` or its `=>`, as in `| I wait.` and `| rain => It rains.` A keyword there follows the same rule as at the start of a line.
 - Inside braces a block fits in a line of text: `{if won then "Hooray!" else "Oh no."}` and `{cycle | "red" | "blue" end}`.
 - A function's body is Luau code, where `if x > 3 then return x end` is one line.
+
+A keyword right after an arm's mark does what it does on a line of its own. A block that opens there has its lines below, and its closing word on a line of its own:
+
+```sparkdown
+store rich = true
+
+scene start
+  queue
+    | if rich then
+        The guard bows.
+      end
+    | [[show guard]]
+    | done
+  end
+  The gate is open.
+end
+```
+
+So `| do not go.` and `| if rich then gold = 0 end` are errors as well. A `scene` or a `branch` can't start on an arm's line at all.
 
 ## 29.2 Text that starts with a keyword
 
@@ -66,6 +85,8 @@ end
 This shows "do not go.", "if you dare, come in.", "This is the end." and "Done." The last two need no `\`: a keyword counts only at the start of a line, and only in lower case.
 
 The first word of a line is everything up to the first character that is not a letter, a digit or `_`, so `chain-smoking is bad.` starts with the keyword `chain` and needs the `\`, and `ending on a high note.` does not.
+
+The same goes for an arm: `| \do not go.` shows "do not go."
 
 A line under a cue is what the character says, whatever word it starts with:
 

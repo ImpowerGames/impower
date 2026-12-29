@@ -2,10 +2,7 @@
   "lookaround-needs-rival-comment": {
     "repository.ArmTag": 1,
     "repository.ArmUnknown": 1,
-    "repository.AudioLine": 1,
     "repository.BuiltinComponentName": 1,
-    "repository.ImageAndAudioLine": 1,
-    "repository.ImageLine": 1,
     "repository.LuauAccessPath": 2,
     "repository.LuauArithmeticOperation": 1,
     "repository.LuauArithmeticOperator": 1,

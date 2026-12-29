@@ -140,6 +140,19 @@ variables:
     - \[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])
     - '[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)])'
 
+  FLOW_STATEMENT_WORD:
+    words: [label, done, fin]
+
+  # lookaround: LuauAlternatorSeparator has read an arm's mark, so a statement after it is not at a line's start, and TextChunk would read the word there. LuauSparkdownOptionBody tries the statement at any place of the arm's line, so only the text behind tells the arm's start. The word is asked for first, which keeps the lookbehind from every other character (GRAMMAR.md §16.5).
+  FLOW_STATEMENT_START:
+    - ^{{#OptionalWhitespace}}
+    - (?={{FLOW_STATEMENT_WORD}}){{AFTER_ALTERNATOR_ARM_SEPARATOR}}
+
+  # lookaround: as FLOW_STATEMENT_START, for a thread. InlineLogic tries Thread inside a line's text too, where TextChunk owns a `<-` after a bar, so the arm's mark has to begin the line.
+  THREAD_START:
+    - ^{{#OptionalWhitespace}}
+    - (?=[<][-])(?<=^{{WS}}*[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
+
 repository:
   FlowStatements:
     patterns: [DoneStatement, FinStatement, Divert, Thread, LabelAnchor]
@@ -196,7 +209,7 @@ repository:
     match: .+
 
   LabelAnchor:
-    match: ^{{#OptionalWhitespace}}{{#LuauLabelKeyword}}{{#OptionalWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?
+    match: '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#OptionalWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
 
   Label:
     match: '{{#LabelBeginMark}}{{#ExtraWhitespace}}?{{#LabelDeclarationName}}{{#ExtraWhitespace}}?{{#LabelEndMark}}{{#OptionalWhitespace}}'
@@ -352,7 +365,7 @@ repository:
     stopBefore: $
 
   Thread:
-    begin: ^{{#OptionalWhitespace}}{{#ThreadMark}}
+    begin: '{{THREAD_START}}{{#ThreadMark}}'
     patterns: [
       Annotation, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
       DivertBracketEnd, ExtraWhitespace, DivertUnknown
@@ -375,10 +388,10 @@ repository:
     match: '[<][-]'
 
   DoneStatement:
-    match: ^{{#OptionalWhitespace}}{{#DoneKeyword}}(?<#OptionalWhitespace>{{EOK}})
+    match: '{{FLOW_STATEMENT_START}}{{#DoneKeyword}}(?<#OptionalWhitespace>{{EOK}})'
 
   FinStatement:
-    match: ^{{#OptionalWhitespace}}{{#FinKeyword}}(?<#OptionalWhitespace>{{EOK}})
+    match: '{{FLOW_STATEMENT_START}}{{#FinKeyword}}(?<#OptionalWhitespace>{{EOK}})'
 
   DoneKeyword:
     tag: controlKeyword

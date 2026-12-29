@@ -22,7 +22,7 @@ const LINES: [where: string, wrap: (text: string) => string][] = [
   ["a choice", (text) => `scene start\n  choose\n    * ${text}\n  end\nend\n`],
   ["a choice's brackets", (text) => `scene start\n  choose\n    * Go [${text}]\n  end\nend\n`],
   ["a story-text literal", (text) => "local line = @`" + text + "`\n"],
-  ["a one-line alternator's option", (text) => `scene start\n  queue\n    | cycle | ${text} | Bye end\n  end\nend\n`],
+  ["an alternator's option", (text) => `scene start\n  queue\n    | ${text}\n    | Bye\n  end\nend\n`],
   ["a glued alternator's option", (text) => `scene start\n  Hello <> cycle | ${text} | bye <> there.\nend\n`],
 ];
 
@@ -167,7 +167,7 @@ describe("story tag completion (I-2351)", () => {
       "scene start\n  Say `<@0b>` now\nend\n",
       "local line = `Say <@0`\n",
       "local line = @`Say {a <@0 b}`\n",
-      "scene start\n  queue\n    | cycle | Hi {a <@0 b} | Bye end\n  end\nend\n",
+      "scene start\n  queue\n    | Hi {a <@0 b}\n    | Bye\n  end\nend\n",
       "scene start\n  choose\n    * Say `<@0b>` now\n  end\nend\n",
     ];
     for (const source of sources) {

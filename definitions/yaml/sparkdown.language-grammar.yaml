@@ -523,8 +523,14 @@ repository:
     match: (hsl)(a)?([(])([^()"'`\\\[\]{}\r\n]*)([)])
     color: true
 
+  # lookaround: LuauAlternatorSeparator has read an arm's mark, so an image after
+  # it is not at a line's start, and ImplicitAction would play it as an empty line
+  # of text. It is tried from LuauSparkdownOptionBody at any place of the arm's
+  # line, so only the text behind tells the arm's start. The opener is asked for
+  # first, which keeps the lookbehind from every other character (GRAMMAR.md
+  # §16.5). At a line's start OptionalWhitespace takes all the whitespace.
   ImageLine:
-    match: ^({{WS}}*)(?=\S)((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|{{WS}}+)+)({{EOL}})
+    match: (?:^({{WS}}*)(?=\S)|(?=\[\[){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|{{WS}}+)+)({{EOL}})
     captures:
       1:
         patterns:
@@ -537,8 +543,9 @@ repository:
         patterns:
           - { include: "#EndOfLine" }
 
+  # lookaround: as ImageLine's, for a sound.
   AudioLine:
-    match: ^({{WS}}*)(?=\S)((?:[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
+    match: (?:^({{WS}}*)(?=\S)|(?=[(][(]){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
     captures:
       1:
         patterns:
@@ -551,8 +558,9 @@ repository:
         patterns:
           - { include: "#EndOfLine" }
 
+  # lookaround: as ImageLine's, for images and sounds together.
   ImageAndAudioLine:
-    match: ^({{WS}}*)(?=\S)((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
+    match: (?:^({{WS}}*)(?=\S)|(?=\[\[|[(][(]){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
     captures:
       1:
         patterns:

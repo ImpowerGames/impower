@@ -105,12 +105,16 @@ describe("text after a block's `end` is Luau on a line that begins with a declar
   });
 });
 
+const OPENS_BLOCK = /^(?:if|for|while|do|repeat) /;
+const marked = (line: string) => (OPENS_BLOCK.test(line) ? `& ${line}` : line);
+const markWidth = (line: string) => marked(line).length - line.length;
+
 describe("an option's line reports Luau's errors and shows nothing of what Luau rejects", () => {
   test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; 5; y = 2", "do x = 1; hello end", "x = 1; y = 2 ]", "x = (a ]; y = 1", "do x = 1; y = 2 ] end", "x = 1;; y = 2", "do x = 1 end;; y = 2"])("%s", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
-    const source = `scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`;
-    expect(syntaxErrors(source)).toEqual(shifted(official, 2, 4));
+    const source = `scene start\n  cycle\n  | ${marked(line)}\n  | Shown.\n  end\nend\n`;
+    expect(syntaxErrors(source)).toEqual(shifted(official, 2, 4 + markWidth(line)));
     expect(shownText(source)).toEqual(["Shown."]);
   });
 
@@ -138,7 +142,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
-    expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
+    expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${marked(line)}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4 + markWidth(line))));
   });
 
   const HEADERS: [string, (value: string) => string][] = [
@@ -155,8 +159,8 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     for (const line of [block, `x = 1; ${block}`]) {
       const official = officialErrorList(`${line}\n`);
       expect(official.length).toBeGreaterThan(0);
-      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
-      expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => ${line}\n  | 1 => Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 9)));
+      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${marked(line)}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4 + markWidth(line))));
+      expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => ${marked(line)}\n  | 1 => Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 9 + markWidth(line))));
     }
   });
 
@@ -178,7 +182,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
       const line = position(fault);
       const official = officialErrorList(`${line}\n`);
       expect(official.length, line).toBeGreaterThan(0);
-      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`)), line).toEqual(starts(shifted(official, 2, 4)));
+      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${marked(line)}\n  | Shown.\n  end\nend\n`)), line).toEqual(starts(shifted(official, 2, 4 + markWidth(line))));
     }
   });
 
@@ -225,7 +229,6 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
 
 describe("a `;` after an alternator's `end` begins the next statement", () => {
   test.each([
-    ["on an option's line", "scene start\n  cycle\n  | cycle | a | b end ; x = 3\n  | c\n  end\nend\n"],
     ["on the last option's line", "scene start\n  if y then\n    x = 5\n    cycle\n    | a\n    | x = 1 end ; x = 3\n  end\nend\n"],
   ])("%s", (_name, source) => {
     expect(syntaxErrors(source)).toEqual([]);
@@ -271,9 +274,9 @@ describe("a divert that ends a line of statements", () => {
     expect(syntaxErrors(`function f() return 1 end\n${SCENE}${line} -> other\nend\nscene other\n  Shown.\nend\n`)).toEqual([]);
   });
 
-  test.each(["if x == 0 then", "for i = 1, 2 do"])("%s y = 1 -> other end reports the `end`, as a bare divert does", (head) => {
+  test.each(["if x == 0 then", "for i = 1, 2 do"])("a divert and an `end` after `y = 1`, below `%s`, reports the `end`, as a bare divert does", (head) => {
     const messages = (body: string) =>
-      syntaxErrors(`${SCENE}queue\n  | ${head} ${body}-> other end\n  end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
+      syntaxErrors(`${SCENE}${head}\n    ${body}-> other end\n  end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
     expect(messages("y = 1 ")).toEqual(messages(""));
     expect(messages("").join()).toContain("Unexpected `end` after this divert's target");
   });

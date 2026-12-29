@@ -1,7 +1,7 @@
 import { Tree } from "@lezer/common";
 import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
-import { keywordLinesIn } from "../../diagnostics/keywordLineDiagnostics";
+import { isOnKeywordLine, keywordLinesIn, type KeywordLines } from "../../diagnostics/keywordLineDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import { publishedReport, wordedCode } from "../../diagnostics/wordedDiagnostics";
@@ -85,7 +85,7 @@ export interface TypeCheckRequest {
   kindValues: ReadonlyMap<string, readonly KindValue[]>;
   given: ReadonlyMap<string, readonly SparkDiagnostic[]>;
   assignedGlobals: ReadonlySet<string> | "any";
-  keywordLines: ReadonlyMap<string, ReadonlySet<number>>;
+  keywordLines: ReadonlyMap<string, KeywordLines>;
 }
 
 type TypeCheckReporter = (
@@ -298,7 +298,7 @@ export function placeTypeDiagnostics(
   for (const { uri, diagnostics } of documents) {
     const own = [...typeDiagnosticsOf(request, uri, diagnostics), ...(request.given.get(uri) ?? [])];
     const keywordLines = request.keywordLines.get(uri);
-    const reported = keywordLines?.size ? own.filter(({ range }) => !keywordLines.has(range.start.line)) : own;
+    const reported = keywordLines?.size ? own.filter((diagnostic) => !isOnKeywordLine(diagnostic, keywordLines)) : own;
     if (reported.length > 0) placed[uri] = reported;
   }
   return placed;
