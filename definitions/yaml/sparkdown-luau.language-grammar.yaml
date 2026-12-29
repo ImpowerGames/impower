@@ -437,7 +437,9 @@ variables:
   # lookaround: LuauAssignmentLineBreak begins here, before the line end or
   # a comment, and LuauAssignmentOperation ends at them anywhere else. The
   # second lookbehind keeps a comment that ends in `=` from being taken for
-  # the operator, as in `AFTER_LUAU_THEN`.
+  # the operator, as in `AFTER_LUAU_THEN`. It reads back to the line's
+  # start, so both rules ask for the line end or the comment before it
+  # (GRAMMAR.md §16.5).
   LUAU_AFTER_ASSIGNMENT_OPERATOR: (?:(?<=[^=~<>]={{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for LUAU_AFTER_ASSIGNMENT_OPERATOR.
   LUAU_PAST_ASSIGNMENT_OPERATOR: (?!{{LUAU_AFTER_ASSIGNMENT_OPERATOR}})
@@ -8437,7 +8439,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?={{WS}}|[,;)\]}|])|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_LINE_COMMENT_START}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
+    end: (?={{BEAT}})|(?={{WS}}|[,;)\]}|])|(?=$|{{LUAU_LINE_COMMENT_START}}){{LUAU_PAST_ASSIGNMENT_OPERATOR}}|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
 
   # lookaround: `LuauAssignmentOperator`, the operation's first part, reads
   # the operator the begin looks for, as in `LuauAssignmentOperation`.
@@ -8805,7 +8807,7 @@ repository:
   # (`LUAU_AFTER_ASSIGNMENT_OPERATOR`), where its end does not end it, and
   # the operation's `LuauComment` reads a comment anywhere else.
   LuauAssignmentLineBreak:
-    begin: "{{LUAU_AFTER_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_COMMENT_START}})"
+    begin: "(?=$|{{LUAU_COMMENT_START}}){{LUAU_AFTER_ASSIGNMENT_OPERATOR}}"
     patterns:
       - { include: "#LuauCommaLineBreakGap" }
       - { include: "#LuauTernaryExpression" }
