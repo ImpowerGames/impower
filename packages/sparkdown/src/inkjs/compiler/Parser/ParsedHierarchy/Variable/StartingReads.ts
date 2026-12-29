@@ -53,15 +53,23 @@ function calleeOf(call: FunctionCall): VariableReference | null {
   return callee;
 }
 
-export function startingReadsOf(object: ParsedObject): StartingRead[] {
+const readsByObject = new WeakMap<ParsedObject, readonly StartingRead[]>();
+
+function readsWithin(object: ParsedObject): readonly StartingRead[] {
   if (object instanceof ClosureExpression || object instanceof DivertTarget || object instanceof ValueCheck) return [];
   const read = pathReadBy(object);
   if (read) return [read];
   if (object instanceof FunctionCall) {
     const callee = calleeOf(object);
-    return [...(callee ? startingReadsOf(callee) : []), ...object.args.flatMap(startingReadsOf)];
+    return [...(callee ? readsWithin(callee) : []), ...object.args.flatMap(readsWithin)];
   }
-  return object.content.flatMap(startingReadsOf);
+  return object.content.flatMap(readsWithin);
+}
+
+export function startingReadsOf(object: ParsedObject): readonly StartingRead[] {
+  const reads = readsByObject.get(object) ?? readsWithin(object);
+  readsByObject.set(object, reads);
+  return reads;
 }
 
 export class FieldReads {

@@ -31,7 +31,7 @@ import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
-import { rootOverrideKey } from "./Variable/OverrideKeys";
+import { overriddenBuiltinKey, rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { FieldReads, type FieldPath } from "./Variable/StartingReads";
 import {
@@ -48,6 +48,7 @@ import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
 import { definitionIn, defines, writesField } from "./Variable/definedFields";
+import { initialReads } from "./Variable/InitialReads";
 import {
   type BuiltinDefinitions,
   definitionHoldsField,
@@ -814,7 +815,7 @@ export class Story extends FlowBase {
   public CheckStartingValues(): void {
     let places: Map<VariableAssignment, number> | null = null;
     const placeOf = (declaration: VariableAssignment): number => {
-      places ??= new Map([...this.DeclaredGlobals()].map(([, declared], place) => [declared, place]));
+      places ??= new Map([...this.DeclaredGlobals()].map(([, declared], place) => [declared, place] as const).reverse());
       return places.get(declaration) ?? Infinity;
     };
     for (const declaration of this.variableDeclarations.values()) {
@@ -865,6 +866,18 @@ export class Story extends FlowBase {
       const body = writtenBodyOf(amendment);
       return body !== null && writesField(body, field);
     });
+  }
+
+  public GivesFirstValue(declaration: VariableAssignment): boolean {
+    return !declaration.amends && !(declaration.isDefineDeclaration && this.RestatesBuiltin(declaration));
+  }
+
+  private RestatesBuiltin(declaration: VariableAssignment): boolean {
+    const { variableName } = declaration;
+    if (this.builtinGlobalNames.has(variableName)) return true;
+    if ([rootOverrideKey, overriddenBuiltinKey].some((keyOf) => this.variableDeclarations.has(keyOf(variableName)))) return true;
+    const { defines: target } = initialReads(declaration);
+    return !!target?.member && isBuiltinDefinition(this.definitionFacts, target.kind, target.member);
   }
 
   private LineageOf(kind: string, member: string | null): Set<string> {

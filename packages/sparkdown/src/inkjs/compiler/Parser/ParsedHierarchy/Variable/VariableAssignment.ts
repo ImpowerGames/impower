@@ -438,7 +438,8 @@ export class VariableAssignment extends ParsedObject {
       return;
     }
     const isLate = (declaration: VariableAssignment) =>
-      this.statementGlobals.includes(declaration) || !isSetBefore(declaration, this);
+      (this.statementGlobals.includes(declaration) || !isSetBefore(declaration, this)) &&
+      (isAlone || context.GivesFirstValue(declaration));
     const late = declarations.find(isLate);
     if (late) {
       const refusal = diagnostics[late.isDefineDeclaration ? "starting-value-built-later" : "starting-value-set-later"];

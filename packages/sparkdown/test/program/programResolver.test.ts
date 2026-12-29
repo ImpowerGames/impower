@@ -385,6 +385,39 @@ describe("a constant", () => {
   });
 });
 
+describe("a store that starts with more than a name", () => {
+  it.each([
+    ["reads stores above it", "store a = 1\n", ""],
+    ["reads stores below it", "", "store a = 1\n"],
+  ])("and %s is not walked again by an edit elsewhere", (_, above, below) => {
+    const s = session({
+      [MAIN_URI]: [
+        `${above}define note {`,
+        "  page = { x = a, y = 3 }",
+        "  items = { a, 2 }",
+        "}",
+        "store b = { v = a, w = note.page.x }",
+        "store c = note.items[1] or 0",
+        "store d = 1, a or 0",
+        "store e = tostring(a)",
+        "store f = { v = pan }",
+        "define pan {",
+        "  depth = f",
+        "}",
+        `${below}scene start`,
+        "  First line.",
+        "  Second line.",
+        "end",
+        "",
+      ].join("\n"),
+    });
+    const reads = carriedSubtreeReads(s, () => s.edit("  Second line.", "  Second line, again."));
+    expect(reads).toEqual([]);
+    expect(diagnostics(s.program)).toEqual(diagnostics(cold({ [MAIN_URI]: s.text })));
+    expect(diagnostics(s.program).filter((d) => d.includes("has no value yet here"))).toHaveLength(below ? 5 : 0);
+  });
+});
+
 describe("a scene named `kind`", () => {
   it("is no branch of itself", () => {
     const text = "scene kind\n  Hello.\nend\n";
