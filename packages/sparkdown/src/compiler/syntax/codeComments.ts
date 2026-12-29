@@ -29,12 +29,13 @@ export function blockCommentOpener(text: string, at = 0): BlockCommentOpener | u
 }
 
 export function commentAt(text: string, at = 0, limit = text.length): CodeComment | undefined {
-  if (!startsComment(text, at)) return undefined;
+  if (!startsComment(text, at) || at + COMMENT_SIGN.length > limit) return undefined;
   const opener = blockCommentOpener(text, at);
-  if (opener) {
+  if (opener && opener.to <= limit) {
     const close = text.indexOf(opener.closer, opener.to);
-    const isClosed = close >= 0 && close < limit;
-    return { from: at, to: isClosed ? close + opener.closer.length : limit, isBlock: true, isClosed };
+    const end = close + opener.closer.length;
+    const isClosed = close >= 0 && end <= limit;
+    return { from: at, to: isClosed ? end : limit, isBlock: true, isClosed };
   }
   const lineEnd = text.indexOf("\n", at);
   return { from: at, to: lineEnd < 0 || lineEnd > limit ? limit : lineEnd, isBlock: false, isClosed: true };

@@ -57,6 +57,13 @@ describe("where a comment ends", () => {
     expect(commentText("-- a long note", 0, 4)).toBe("-- a");
   });
 
+  it("reads nothing past the limit", () => {
+    expect(commentAt("--[[a]]", 0, 6)).toEqual({ from: 0, to: 6, isBlock: true, isClosed: false });
+    expect(commentAt("--[[a]]", 0, 7)).toEqual({ from: 0, to: 7, isBlock: true, isClosed: true });
+    expect(commentAt("--[[a]]", 0, 3)).toEqual({ from: 0, to: 3, isBlock: false, isClosed: true });
+    expect(commentAt("-- a", 0, 1)).toBeUndefined();
+  });
+
   it("reads a block comment from each opener, closed or not", () => {
     const text = "a --[[b]] c --[=[ d --[[e\nf]] g";
     expect([...blockCommentsFromEachOpener(text)].map(({ from, isClosed }) => [from, isClosed])).toEqual([[2, true], [12, false], [20, true]]);
