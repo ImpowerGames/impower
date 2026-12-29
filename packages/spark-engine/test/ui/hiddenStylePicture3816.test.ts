@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { createHarness, flattenMessages, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { sentIn } from "./harness/stylePicturePage";
+import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="rim default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
@@ -43,8 +45,12 @@ end
 `;
 
 async function play(h: UIHarness): Promise<void> {
-  new Coordinator(h.game, h.nextBeat()!);
-  await flushMicrotasks(40);
+  const coordinator = new Coordinator(h.game, h.nextBeat()!);
+  for (let i = 0; i < 10; i += 1) {
+    await flushMicrotasks(20);
+    coordinator.onUpdate({ deltaMS: 100 } as Clock);
+  }
+  await flushMicrotasks(30);
 }
 
 async function start(source = story()) {
@@ -75,14 +81,14 @@ async function readBack(h: UIHarness, element: string, image: string): Promise<v
 }
 
 const displays = (h: UIHarness, element: string): unknown[] =>
-  flattenMessages(h.messages).flatMap((m: any) =>
+  sentIn(h.messages).flatMap((m: any) =>
     m?.method === "ui/update" && m.params.element === element && m.params.style
       ? ["display", "displayed"].filter((key) => key in m.params.style).map((key) => m.params.style[key])
       : [],
   );
 
 const pictures = (h: UIHarness, element: string): unknown[] =>
-  flattenMessages(h.messages).flatMap((m: any) =>
+  sentIn(h.messages).flatMap((m: any) =>
     m?.method === "ui/write-image" && (m.params.elements?.includes(element) ?? m.params.target === "box")
       ? m.params.instructions.map((each: any) => each.content?.imageNames)
       : [],
