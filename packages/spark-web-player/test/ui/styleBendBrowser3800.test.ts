@@ -494,13 +494,13 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
 
 layout main {
   content #kind=dialogue #clear { text }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     box { image }
     text
   }
 }
 
-define style.action {
+define style.told {
   position = "absolute"
   left = 0
   top = 0
@@ -520,7 +520,7 @@ ${MORPH(0.4)}
 `;
     await played(`${source}${LINES}`, async (probe) => {
       for (const line of ["first", "second"]) {
-        const frames: BendSample[][] = await probe("advance", ".box", ".action", 900);
+        const frames: BendSample[][] = await probe("advance", ".box", ".told", 900);
         const seen = `${line} ${told(frames)}`;
         const cleared = frames.findIndex(([s]) => s!.letters === 0);
         const typed = frames.findIndex(([s], i) => i > cleared && s!.letters > 0);
@@ -529,7 +529,7 @@ ${MORPH(0.4)}
         expect(cleared, seen).toBeGreaterThan(0);
         expect(frames[bent]![0]!.at - frames[began]![0]!.at, seen).toBeGreaterThan(300);
         expect(typed - bent, seen).toBeGreaterThanOrEqual(-2);
-        await probe("advance", ".box", ".action", 900);
+        await probe("advance", ".box", ".told", 900);
       }
     });
   }, 60_000);

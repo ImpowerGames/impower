@@ -88,9 +88,11 @@ define style.frame {
 }
 
 define style.action {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

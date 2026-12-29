@@ -46,7 +46,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
       (i) => i.label === "template",
     );
     expect(item).toBeDefined();
-    expect(item!.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
+    expect(item!.insertText).toBe("template.${1:entry} #kind=${2:dialogue} {\n\t$0\n}");
     expect((item!.documentation as { value: string }).value).toBe(TEMPLATE_ELEMENT_DESCRIPTION);
   });
 
@@ -59,14 +59,14 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
 
   it("offers template inside a stream written on one line with its layout", () => {
     const item = complete("layout inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
-    expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
+    expect(item?.insertText).toBe("template.${1:entry} #kind=${2:dialogue} {\n\t$0\n}");
   });
 
   it("offers template inside a stream after a comment that holds a closing brace", () => {
     const item = complete("layout log {\n  stream {\n    -- a closing } in a note\n    tem@0\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
-    expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
+    expect(item?.insertText).toBe("template.${1:entry} #kind=${2:dialogue} {\n\t$0\n}");
   });
 
   it("describes #variant by where it is written, as the warnings do", async () => {
@@ -116,7 +116,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
 
   it("describes template on hover", async () => {
     const source = "layout phone {\n  stream {\n    template #kind=dialogue { text }\n  }\n}\n";
-    expect(await hoverAt(source, "template.")).toEqual({ value: TEMPLATE_ELEMENT_DESCRIPTION, marked: "template" });
+    expect(await hoverAt(source, "template #")).toEqual({ value: TEMPLATE_ELEMENT_DESCRIPTION, marked: "template" });
   });
 
   it("reports the template warnings to the editor", () => {
@@ -132,7 +132,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
 `);
     expect(found).toEqual(
       expect.arrayContaining([
-        coded("element-without-template", { owner: "stream", head: "dialogue.bubble" }),
+        coded("component-without-template", { owner: "stream", head: "content.bubble" }),
         coded("template-kind"),
         coded("limit-inside-template", { prop: "variant" }),
         "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.",

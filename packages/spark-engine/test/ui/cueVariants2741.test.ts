@@ -32,7 +32,7 @@ layout main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
-    content #kind=dialogue #speaker=bunny #clear { text }
+    content.said #kind=dialogue #speaker=bunny #clear { text }
     content #kind=action #clear { text }
   }
 }
@@ -42,7 +42,7 @@ const STYLES = `define style.speakername {
   (@speaker(bunny)) { text_color = "sky60" }
 }
 
-define style.dialogue {
+define style.said {
   (@variant(shout)) { text_size = "lg" }
 }
 `;
@@ -233,7 +233,7 @@ describe("#variant and #speaker on a text element limit the lines it takes (#274
     }
     const left = elementId(h, "speakername", "data-variant", "left");
     const right = elementId(h, "speakername", "data-variant", "right");
-    const bunny = elementId(h, "dialogue", "data-speaker", "bunny");
+    const bunny = elementId(h, "content said", "data-speaker", "bunny");
     expect(writtenTo(h, "speakername", left)).toEqual(["RAFFLES", "RAFFLES"]);
     expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY"]);
     expect(writtenTo(h, "dialogue", bunny)).toEqual(["Seriously???", "I'm busy!"]);
@@ -268,7 +268,7 @@ define config.ui {
 }
 
 layout main {
-  content #kind=dialogue #${prop}={selected} #clear { text }
+  content.said #kind=dialogue #${prop}={selected} #clear { text }
 }
 
 scene start
@@ -286,7 +286,7 @@ end
     const first = h.nextBeat();
     const second = h.nextBeat();
     await displayLive(h, first);
-    const element = elementId(h, "dialogue", `data-${prop}`, "raffles");
+    const element = elementId(h, "content said", `data-${prop}`, "raffles");
     setGlobal(h.game.vm, "selected", "bunny");
     ui.refreshLayouts();
     await flushMicrotasks(10);

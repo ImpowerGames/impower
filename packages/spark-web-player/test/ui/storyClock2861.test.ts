@@ -80,10 +80,10 @@ async function pause(h: DOMHarness, from: number, to: number) {
 }
 
 const text = (h: DOMHarness) =>
-  h.overlay.querySelector<HTMLElement>(".main .dialogue .text")?.textContent ?? "";
+  h.overlay.querySelector<HTMLElement>(".main .content[data-kind=dialogue] .text")?.textContent ?? "";
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .textletter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(".main .content[data-kind=dialogue] .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -329,8 +329,8 @@ describe("a remounted line replays on the story clock, whatever path writes it (
       await at(300 + unpauseTransit);
       h.game.unpause();
       await at(400);
-      const never = () => shown(h, ".main .action");
-      const replayed = () => shown(h, ".main .dialogue");
+      const never = () => shown(h, ".main .content[data-kind=action]");
+      const replayed = () => shown(h, ".main .content[data-kind=dialogue]");
       expect(never()).toBeGreaterThan(0);
       expect(never()).toBeLessThan(line.length);
       await toggle(h);
@@ -356,8 +356,8 @@ describe("a remounted line replays on the story clock, whatever path writes it (
       await flushMicrotasks(40);
       await at(100);
       hold(h);
-      const never = () => shown(h, ".main .action");
-      const replayed = () => shown(h, ".main .dialogue");
+      const never = () => shown(h, ".main .content[data-kind=action]");
+      const replayed = () => shown(h, ".main .content[data-kind=dialogue]");
       expect(never()).toBeGreaterThan(0);
       expect(replayed()).toBe(never());
       const receive = h.router.receive.bind(h.router);
@@ -411,7 +411,7 @@ describe("a line first presented during a pause keeps its time on every path (#2
     {
       kind: "a box",
       name: "main",
-      selector: ".main .dialogue",
+      selector: ".main .content[data-kind=dialogue]",
       layout: `layout main {\n  content #kind=dialogue {\n    ${branch}\n  }\n}`,
     },
     {

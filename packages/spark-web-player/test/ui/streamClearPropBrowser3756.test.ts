@@ -20,7 +20,7 @@ const PHONE = (stack: string) => `define character.MIA {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s #carry=1 #clear #stack=${stack} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

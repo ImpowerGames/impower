@@ -243,10 +243,10 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>, play =
   }
 };
 
-const WORDS = ".action";
+const WORDS = ".content[data-kind=action]";
 
 const press = (page: Page, { old, next }: Pick<Place, "old" | "next">, ms: number) =>
-  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".action, #game-ui .dialogue"], ms);
+  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".content[data-kind=action], #game-ui .content[data-kind=dialogue]"], ms);
 
 const shown = (seen: readonly Seen[] | undefined) => Math.max(0, ...(seen ?? []).map((each) => each.shown));
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
+import { idsWithClass } from "./harness/idsWithClass";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
@@ -93,7 +94,7 @@ const swapped = (h: Harness, attribute: string): string[] =>
         : [],
     );
 
-const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
+const draftIds = (h: Harness): string[] => idsWithClass(h, "draft");
 
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");

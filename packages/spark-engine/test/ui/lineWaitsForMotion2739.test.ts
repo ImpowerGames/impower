@@ -17,14 +17,14 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "280ms" }
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+define style.told {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -34,10 +34,10 @@ layout main {
   portrait #clear {
     image
   }
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -318,7 +318,7 @@ define style.portrait {
   (@show) { transition_duration = "500ms" }
 }
 
-define style.action {
+define style.told {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "500ms" }
@@ -329,7 +329,7 @@ layout main {
   portrait #clear {
     image
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -629,7 +629,7 @@ describe("a stream entry arriving with its line (#2739)", () => {
 layout phone {
   thread {
     stream {
-      template.bubble #kind=dialogue { text }
+      template.bubble.said #kind=dialogue { text }
     }
   }
 }

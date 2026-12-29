@@ -70,7 +70,7 @@ end
       expect(css).toContain("translate: 5px 0px; rotate: 20deg; color: rgba(0,0,255,1);");
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["x"]);
 
@@ -109,7 +109,7 @@ end
       expect(css).toContain("animation-delay: calc(0s - var(--letter-index, 0) * 0.06s);");
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["t", "e", "x", "t"]);
       expect(letters.map((el) => el.style.getPropertyValue("--letter-index"))).toEqual([

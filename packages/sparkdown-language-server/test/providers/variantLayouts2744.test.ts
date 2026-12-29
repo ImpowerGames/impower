@@ -219,7 +219,7 @@ describe("hover on #variant= in a layout (I-2744)", { timeout: 60000 }, () => {
     expect(hover?.value).toContain("limits this template to lines labelled `receive`");
     expect(hover?.value).toContain("makes its entry from this template ahead of a template with no `#variant`");
     expect(hover?.value).toContain(
-      "`phone` opens by itself for a `receive` line written to `dialogue`, `bubble` or `incoming`",
+      "`phone` opens by itself for a `receive` line written to `bubble`, `incoming` or `dialogue`",
     );
   });
 

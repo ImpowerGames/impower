@@ -13,6 +13,9 @@ const LEFT_ON_PURPOSE = [
   "scripts/migrate-clear-prop/fixtures/",
   "scripts/move-redefinitions/fixtures/",
   "scripts/migrate-content-kinds",
+  "packages/sparkdown-language-server/test/migration/migrateClearProp.test.ts",
+  "packages/sparkdown/test/compiler/morphDiscardedEntries3894.test.ts",
+  "packages/sparkdown/test/compiler/componentUses3603.test.ts",
 ];
 
 const usage = "usage: node scripts/migrate-content-kinds.mjs [--check] [--diff] [<repository directory or file> ...]";

@@ -222,11 +222,11 @@ describe("`#clear={…}` on an element follows a story variable (I-3762)", () =>
 });
 
 describe("elements of one name each follow their own value (I-3762)", () => {
-  const layouts = (tag: string, body: string) => `layout stage_ui {
-  ${tag}.left #clear={flag} ${body}
-  ${tag}.right #clear={other} ${body}
-  ${tag}.fixed ${body}
-  ${tag}.brief #clear ${body}
+  const layouts = (tag: string, body: string, kind = "") => `layout stage_ui {
+  ${tag}.left${kind} #clear={flag} ${body}
+  ${tag}.right${kind} #clear={other} ${body}
+  ${tag}.fixed${kind} ${body}
+  ${tag}.brief${kind} #clear ${body}
   content #kind=dialogue #clear { text }
 }
 `;
@@ -243,7 +243,7 @@ describe("elements of one name each follow their own value (I-3762)", () => {
     ["Three.", "Four.", ["", "Rain.", "Rain.", ""], ["", "", "Rain.", ""]],
     ["Four.", "Five.", ["", "", "Rain.", ""], ["", "", "Rain.", ""]],
   ])("text at `%s`", async (line, last, at, on) => {
-    const source = story(layouts("action", "{ text }"), `Rain.\n${LINES}`);
+    const source = story(layouts("content", "{ text }", " #kind=action"), `Rain.\n${LINES}`);
     const { play, after } = await everyWay(source, line, last, drawn("action"));
     expect([play, after]).toEqual([{ action: at }, { action: on }]);
   });

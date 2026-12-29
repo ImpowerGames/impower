@@ -348,7 +348,7 @@ async function previewed(source: string, text: string) {
 describe("an empty element beside a gathered stream (I-3168)", () => {
   test("holds the reply's content, unseen, from the run's first line, and shows it when the reply starts", async () => {
     const h = await play(EXAMPLE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
     expect(lastSent(h, draft, "attributes", "data-held-room")).toBe("");
@@ -370,7 +370,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("an element holding an earlier line's content gets no room for a later line until `#clear` empties it", async () => {
     const h = await play(TWO_REPLIES);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("first reply");
     expect(look(h, draft)).toBe("shown");
     expect(written(h, draft).map((w) => w.text)).not.toContain("second reply");
@@ -389,7 +389,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("an element `#clear` empties is cleared in the player before the next reply's room is held in it", async () => {
     const h = await play(TWO_REPLIES);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("first reply");
     const from = wire(h).length;
     await tickUntil(h, "slight problem");
@@ -400,7 +400,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a reactive replacement of the element's text leaf is given the held words again", async () => {
     const h = await play(REACTIVE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     const from = wire(h).length;
     callInStory(h.game, "toggle");
@@ -418,7 +418,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a layout named `__proto__` holds room as any other layout does", async () => {
     const h = await play(PROTO);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
     expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
@@ -426,20 +426,20 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("replacing the held element over and over leaves no record of the replaced ones", async () => {
     const h = await play(SWAPPED);
-    expect(look(h, idOf(h, "dialogue draft"))).toBe("held");
+    expect(look(h, idOf(h, "content draft"))).toBe("held");
     for (let i = 0; i < 4; i += 1) {
       callInStory(h.game, "toggle");
       h.game.module.ui.refreshLayouts();
       await flushMicrotasks(30);
     }
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     expect([...(h.game.module.ui as any).heldRooms._rooms.keys()].map((el: any) => el.id)).toEqual([draft]);
   });
 
   test("a reactive remount elsewhere in the layout leaves the held element's words alone", async () => {
     const h = await play(BESIDE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     const from = wire(h).length;
     for (let i = 0; i < 2; i += 1) {
@@ -458,7 +458,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("an empty element in the stream layout's outer layout holds room as one in the layout does", async () => {
     const h = await play(NESTED);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");
     expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
@@ -468,7 +468,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("holding room leaves an element's own inline visibility as the author wrote it", async () => {
     const h = await play(INLINE_HIDDEN);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     await tickUntil(h, REPLY);
     expect(look(h, draft)).toBe("shown");
@@ -485,7 +485,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("removing the held element in a reactive refresh releases its hold", async () => {
     const h = await play(REMOVED);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     callInStory(h.game, "hide_draft");
     h.game.module.ui.refreshLayouts();
@@ -496,7 +496,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a reactive change of the held element's variant releases the room it no longer needs", async () => {
     const h = await play(REVARIED);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     callInStory(h.game, "turn");
     h.game.module.ui.refreshLayouts();
@@ -508,7 +508,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a content-only redisplay writes the held words again before the player sweeps", async () => {
     const h = await play(EXAMPLE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
@@ -534,7 +534,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(saved).not.toBeNull();
 
     const h = await play(EXAMPLE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     expect(h.game.loadToResume(saved!.data)).toBe(true);
     await h.reconnect();
@@ -542,7 +542,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     await flushMicrotasks(10);
     await settle(h);
     expect(said(h)).toBe(REPLY);
-    const restored = idOf(h, "dialogue draft");
+    const restored = idOf(h, "content draft");
     expect(restored).toBe(draft);
     const created = wire(h).findLastIndex(
       (m) => m?.method === "ui/create" && m.params?.element === restored,
@@ -554,7 +554,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a line that ends with `>>` in a stream that waits for a click gathers the reply, which holds its room", async () => {
     const h = await play(CLICKED.replace("doors locked", "doors locked >>"));
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("absent");
     await typed(h);
@@ -566,7 +566,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a stream that waits for a click at each line, in a layout the script opened, writes the element when its line starts", async () => {
     const h = await play(CLICKED);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("absent");
     await typed(h);
@@ -584,7 +584,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("a click during the run shows every line and leaves no held room", async () => {
     const h = await play(EXAMPLE);
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     await tick(h, 10);
     expect(look(h, draft)).toBe("held");
     await press(h);
@@ -596,7 +596,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 
   test("the preview on a line inside the run holds the room the game holds there", async () => {
     const h = await previewed(EXAMPLE, "doors locked");
-    const draft = idOf(h, "dialogue draft");
+    const draft = idOf(h, "content draft");
     expect(look(h, draft)).toBe("held");
     expect(written(h, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });
@@ -615,7 +615,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     loaded.game.start();
     await flushMicrotasks(10);
     await settle(loaded);
-    const draft = idOf(loaded, "dialogue draft");
+    const draft = idOf(loaded, "content draft");
     expect(look(loaded, draft)).toBe("held");
     expect(written(loaded, draft).at(-1)).toEqual({ text: REPLY, instant: false, held: true });
   });

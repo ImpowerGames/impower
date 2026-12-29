@@ -34,7 +34,7 @@ layout main {
   portrait { image }
   box {
     speakername #clear { text }
-    content #kind=dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
   }
 }
 
@@ -426,7 +426,7 @@ define style.thread {
 
 layout phone {
   stream.thread #advance=auto #pause=0.5s {
-    template.bubble #kind=dialogue { text }
+    template.bubble.said #kind=dialogue { text }
   }
 }
 
@@ -676,7 +676,7 @@ define style.bubble {
 layout phone {
   panel { note { text } }
   stream {
-    template.bubble #kind=dialogue { text }
+    template.bubble.said #kind=dialogue { text }
   }
 }
 
@@ -718,7 +718,7 @@ end
       .replace("[[open phone]]", "[[open phone]]\n  [[open log]]")
       .replace("layout phone {", `layout log {
   stream.history {
-    template.card #kind=dialogue { text }
+    template.card.said #kind=dialogue { text }
   }
 }
 
@@ -774,7 +774,7 @@ layout phone {`);
 describe("a chat line that comes on screen after the words' start has moved (I-3801)", () => {
   const LOG = `layout log {
   stream.history {
-    template.said #kind=dialogue { text }
+    template.said.said #kind=dialogue { text }
   }
 }
 
@@ -807,7 +807,7 @@ describe("a line that is left before its words have started (I-3801)", () => {
   const KEPT = `layout kept {
   note { text }
   stream.history {
-    template.said #kind=dialogue { text }
+    template.said.said #kind=dialogue { text }
   }
 }
 
@@ -864,7 +864,7 @@ layout page {
 layout main {
   portrait { image }
   box {
-    content #kind=dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
   }
   note { text }
   choice.0 #clear { text }
@@ -872,7 +872,7 @@ layout main {
 
 layout log {
   stream.history {
-    template.said #kind=dialogue { text }
+    template.said.said #kind=dialogue { text }
   }
 }
 
@@ -940,8 +940,8 @@ describe("a choice made while the words of its line wait, whose next line clears
       box: "layout 2s",
       lines: "SAM: One.\nchoose\n  SAM: Never shown.\n  + Yes\n    They walk away.\nend\nSAM: After.",
     })
-      .replace("content #kind=dialogue #clear { text }\n  }", "content #kind=dialogue #clear { text }\n    content #kind=action #clear { text }\n  }\n  choice.0 #clear { text }")
-      .replace("override typewriter", `define style.dialogue {
+      .replace("content.said #kind=dialogue #clear { text }\n  }", "content.said #kind=dialogue #clear { text }\n    content #kind=action #clear { text }\n  }\n  choice.0 #clear { text }")
+      .replace("override typewriter", `define style.said {
   opacity = 1
   transition = "opacity 0.5s"
   (@hide) { opacity = 0 }
@@ -985,11 +985,11 @@ override typewriter.dialogue {
 
 layout main {
   box {
-    content #kind=dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
     content #kind=action #clear { text }
   }
   recap {
-    content #kind=dialogue { text }
+    content.said #kind=dialogue { text }
   }
   choice.0 #clear { text }
 }
@@ -1099,7 +1099,7 @@ layout tablet {
 }
 
 layout talk {
-  content #kind=dialogue #clear { text }
+  content.said #kind=dialogue #clear { text }
 }
 
 layout plain {

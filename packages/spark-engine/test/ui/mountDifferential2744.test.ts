@@ -62,13 +62,13 @@ const TREES: Tree[] = [
     name: "an exact-named element limited to another variant beside a class match",
     source: `layout phone {
   content #kind=dialogue #variant=send { text }
-  bubble.dialogue #variant=receive { text }
+  content.bubble #kind=dialogue #variant=receive { text }
 }`,
   },
   {
     name: "an element matched by its class",
     source: `layout phone {
-  bubble.dialogue #variant=receive { text }
+  content.bubble #kind=dialogue #variant=receive { text }
 }`,
   },
   {
@@ -909,7 +909,7 @@ end
   });
 });
 
-describe("a class match beside an element named exactly after the kind in another open layout (I-2744)", () => {
+describe("a content limited to a variant beside one with no limit in another open layout (I-2744)", () => {
   test("the line shows in at least one open layout", async () => {
     const h = createHarness(
       `${DEFS}
@@ -918,7 +918,7 @@ layout radio {
 }
 
 layout phone {
-  bubble.dialogue #variant=receive { text }
+  content.bubble #kind=dialogue #variant=receive { text }
 }
 
 scene start

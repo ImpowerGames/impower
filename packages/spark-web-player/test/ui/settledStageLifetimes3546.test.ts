@@ -184,7 +184,7 @@ async function setup() {
 
 type T = Awaited<ReturnType<typeof setup>>;
 
-const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue speaking" }, breakpoints: {} } });
+const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content speaking" }, breakpoints: {} } });
 
 const exchange = { method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } };
 

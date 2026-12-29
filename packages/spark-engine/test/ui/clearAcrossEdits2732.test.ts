@@ -15,6 +15,7 @@ store shown = true
 const KINDS = {
   text: {
     tag: "title",
+    element: "content #kind=title",
     body: "{ text }",
     method: "ui/write-text",
     saved: "textCleared",
@@ -28,6 +29,7 @@ end
   },
   picture: {
     tag: "portrait",
+    element: "portrait",
     body: "{ image }",
     method: "ui/write-image",
     saved: "pictureCleared",
@@ -57,29 +59,29 @@ ${children}
 }
 `;
 
-const BEFORE = (k: Kind) => layout("textbox", `    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`);
+const BEFORE = (k: Kind) => layout("textbox", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`);
 
 const EDITS: [string, (k: Kind) => string, ("marked" | "kept")[]][] = [
   ["nothing edited", BEFORE, ["marked", "kept"]],
   [
     "an element inserted before the marked one",
-    (k) => layout("textbox", `    ${k.tag} ${k.body}\n    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`),
+    (k) => layout("textbox", `    ${k.element} ${k.body}\n    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
     ["kept", "marked", "kept"],
   ],
-  ["the marked element removed", (k) => layout("textbox", `    ${k.tag} ${k.body}`), ["kept"]],
+  ["the marked element removed", (k) => layout("textbox", `    ${k.element} ${k.body}`), ["kept"]],
   [
     "the two reordered",
-    (k) => layout("textbox", `    ${k.tag} ${k.body}\n    ${k.tag} #clear ${k.body}`),
+    (k) => layout("textbox", `    ${k.element} ${k.body}\n    ${k.element} #clear ${k.body}`),
     ["kept", "marked"],
   ],
   [
     "the marked element wrapped in an if",
-    (k) => layout("textbox", `    if shown then\n      ${k.tag} #clear ${k.body}\n    end\n    ${k.tag} ${k.body}`),
+    (k) => layout("textbox", `    if shown then\n      ${k.element} #clear ${k.body}\n    end\n    ${k.element} ${k.body}`),
     ["marked", "kept"],
   ],
   [
     "the layout renamed",
-    (k) => layout("box", `    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`),
+    (k) => layout("box", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
     ["marked", "kept"],
   ],
 ];
@@ -176,7 +178,7 @@ describe("state written before a layout edit (I-2732)", () => {
 });
 
 describe("an edit between a written mark and a live one (I-3762)", () => {
-  const LIVE = (k: Kind) => layout("textbox", `    ${k.tag} #clear={shown} ${k.body}\n    ${k.tag} ${k.body}`);
+  const LIVE = (k: Kind) => layout("textbox", `    ${k.element} #clear={shown} ${k.body}\n    ${k.element} ${k.body}`);
 
   describe.each(Object.entries(KINDS))("%s", (_, k) => {
     test.each([

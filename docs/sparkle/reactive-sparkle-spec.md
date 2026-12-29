@@ -145,7 +145,7 @@ The atom of a `layout`/`component` body is an **element**:
   Leaf elements omit the `:`.~~ **SUPERSEDED
   ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** **`{ children }`** — a
   block after the element holds its children, separated by a newline or `;`
-  (`title { stroke; text }`). An optional `=` may precede the `{`. Leaf elements have no
+  (`content { stroke; text }`). An optional `=` may precede the `{`. Leaf elements have no
   block. An element's parts may continue on later lines that start with `.`, `#`, `@` or a
   quote, its `{` may stand on a line of its own, and an inline closure may span lines.
 
@@ -194,7 +194,7 @@ replace layout main {
 `mask` element carrying class `shadow_1`. `image "black"` is an `image` whose source is
 `black`.
 
-Literal text inside a target that beats write to (`dialogue { text "Says:" }`) is a
+Literal text inside a target that beats write to (`content { text "Says:" }`) is a
 placeholder: it shows until the first write reaches the target and is replaced by it, so a
 fixed prefix belongs in a sibling element outside the written target.
 

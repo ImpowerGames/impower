@@ -45,8 +45,8 @@ describe("a brace-form layout renders with its declared tree", () => {
     const choice = panel!.querySelector(':scope > [class~="choice"][class~="0"]');
     expect(choice?.outerHTML).toBeDefined();
     expect(choice!.querySelector(":scope > .text")).not.toBeNull();
-    expect(panel!.querySelector(":scope > .title > .stroke")).not.toBeNull();
-    expect(panel!.querySelector(":scope > .title > .text")).not.toBeNull();
+    expect(panel!.querySelector(":scope > .content[data-kind=title] > .stroke")).not.toBeNull();
+    expect(panel!.querySelector(":scope > .content[data-kind=title] > .text")).not.toBeNull();
     expect(hud!.querySelector(".stage > .mask.shadow_1")).not.toBeNull();
   });
 });

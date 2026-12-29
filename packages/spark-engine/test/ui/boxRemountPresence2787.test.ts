@@ -17,7 +17,7 @@ const SOURCE = `define config.ui {
 
 store expanded = true
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "280ms" }
@@ -26,11 +26,11 @@ define style.dialogue {
 
 layout main {
   if expanded then
-    content.first #kind=dialogue {
+    content.first.said #kind=dialogue {
       text
     }
   else
-    content.second #kind=dialogue {
+    content.second.said #kind=dialogue {
       text
     }
   end
@@ -167,18 +167,18 @@ function toggle()
   expanded = not expanded
 end
 
-define style.dialogue {
+define style.said {
   opacity = 1
   transition = "layout 280ms"
 }
 
 layout main {
   if expanded then
-    content.first #kind=dialogue {
+    content.first.said #kind=dialogue {
       text
     }
   else
-    content.second #kind=dialogue {
+    content.second.said #kind=dialogue {
       text
     }
   end

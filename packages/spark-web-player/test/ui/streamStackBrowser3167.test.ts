@@ -202,7 +202,7 @@ describe("in Chromium, entries whose style sets their own `order` (I-3167)", () 
 
 describe("in Chromium, entries whose template sets an inline `order` (I-3167)", () => {
   test("keep that order after leaving the kept room, so each line still lands under the others", async () => {
-    const page = await open(PHONE.replace("content.bubble #kind=dialogue { text }", "content.bubble #kind=dialogue #order=2 { text }"));
+    const page = await open(PHONE.replace("template.bubble #kind=dialogue { text }", "template.bubble #kind=dialogue #order=2 { text }"));
     try {
       await call(page, "finish");
       for (const line of LINES.slice(1)) {
@@ -356,7 +356,7 @@ describe("in Chromium, a reserved entry whose template's content is replaced (I-
 
   test("keeps its place in line order when only the oldest entry's content is replaced", async () => {
     const story = SWAPPED("bottom")
-      .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+      .replaceAll(/box\.(first|second) \{ slot \}/g, "content.$1 #kind=dialogue { text }")
       .replace(SWAP_TEMPLATE, ALTERNATE)
       .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem");
     const page = await open(story);
@@ -502,7 +502,7 @@ describe("in Chromium, later content replacements in a stream (I-3167)", () => {
 
 const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
   SWAPPED(stack)
-    .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+    .replaceAll(/box\.(first|second) \{ slot \}/g, "content.$1 #kind=dialogue { text }")
     .replace(SWAP_TEMPLATE, ALTERNATE)
     .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")
     .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
@@ -572,7 +572,7 @@ describe("in Chromium, replaced content and the entries around it (I-3167)", () 
 
   test("an entry still arriving keeps its arrival when an older entry's content is replaced", async () => {
     const story = `${SWAPPED("bottom")
-      .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+      .replaceAll(/box\.(first|second) \{ slot \}/g, "content.$1 #kind=dialogue { text }")
       .replace(SWAP_TEMPLATE, ALTERNATE)
       .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")}
 define style.steady {
@@ -606,7 +606,7 @@ define style.steady {
 });
 
 const ARRIVING_SWAP = (stack: "top" | "bottom") => `${SWAPPED(stack)
-  .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
+  .replaceAll(/box\.(first|second) \{ slot \}/g, "content.$1 #kind=dialogue { text }")
   .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe")}
 define style.bubble {
   transition_property = "opacity, translate, layout"

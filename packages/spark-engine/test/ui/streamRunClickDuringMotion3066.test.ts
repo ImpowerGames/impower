@@ -51,7 +51,7 @@ const said = (h: Harness): string =>
     .flatMap((events: any) => events.map((e: any) => e.text))
     .join("");
 
-const BUBBLE = /dialogue_bubble-(\d+)$/;
+const BUBBLE = /template_bubble-(\d+)$/;
 
 const bubbleWrites = (h: Harness) =>
   wire(h.messages).filter(

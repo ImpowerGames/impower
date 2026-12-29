@@ -31,7 +31,7 @@ layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
-    content #kind=dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
   }
 }
 `;
@@ -77,7 +77,7 @@ define style.speakername {
   height = "20px"
 }
 
-define style.dialogue {
+define style.said {
   position = "static"
   font_size = "16px"
 }

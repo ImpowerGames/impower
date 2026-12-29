@@ -16,15 +16,15 @@ layout main {
       image
     }
   }
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
 
-define style.dialogue {
+define style.said {
   (@hide) { opacity = 0 }
 }
 
@@ -89,7 +89,7 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(30);
 }
 
-const HIDES_AFTER_WORDS = `define style.action {
+const HIDES_AFTER_WORDS = `define style.told {
   transition = "layout 0.2s"
 }
 
@@ -419,7 +419,7 @@ define character.RAFFLES {
 layout phone {
   thread {
     stream {
-      template.bubble #kind=dialogue {
+      template.bubble.said #kind=dialogue {
         face {
           image
         }

@@ -302,12 +302,12 @@ ${SCENE}`);
   });
 
   test.each([
-    ["text", "title", "text", "^: Chapter One", "ui/write-text"],
-    ["picture", "portrait", "image", "[[show portrait SKY]]\n  A sky.", "ui/write-image"],
-  ])("a component's unmarked %s beside a #clear element of its name keeps its content through the next line and a reconnect", async (_, tag, leaf, line, method) => {
+    ["text", "title", "content #kind=title", "text", "^: Chapter One", "ui/write-text"],
+    ["picture", "portrait", "portrait", "image", "[[show portrait SKY]]\n  A sky.", "ui/write-image"],
+  ])("a component's unmarked %s beside a #clear element of its name keeps its content through the next line and a reconnect", async (_, tag, element, leaf, line, method) => {
     const { h, ui } = await play(`
 component banner {
-  frame { ${tag} { ${leaf} } }
+  frame { ${element} { ${leaf} } }
 }
 
 define config.ui {
@@ -316,7 +316,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    ${tag} #clear { ${leaf} }
+    ${element} #clear { ${leaf} }
     content #kind=action #clear { text }
     banner()
     banner()

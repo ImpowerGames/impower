@@ -21,16 +21,16 @@ const lines = (style: string) => `${NO_BOX}
 ${style}
 
 layout main {
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
 `;
 
-const FADING = `define style.dialogue {
+const FADING = `define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "280ms" }
@@ -133,7 +133,7 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("is asked to play its arrival when a style of its layout holds an @initial", async () => {
-    const h = harness(lines(`define style.action {
+    const h = harness(lines(`define style.told {
   (@initial) { opacity = 0 }
 }`));
     await h.ready;
@@ -157,7 +157,7 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("plays no arrival when no style has an @initial or @show", async () => {
-    const h = harness(lines(`define style.dialogue {
+    const h = harness(lines(`define style.said {
   (@hide) { opacity = 0 }
 }`));
     await h.ready;
@@ -206,7 +206,7 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is asked to play its departure when a style of its layout holds an @hide", async () => {
-    const h = harness(lines(`define style.action {
+    const h = harness(lines(`define style.told {
   (@hide) { opacity = 0 }
 }`));
     await h.ready;
@@ -222,7 +222,7 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is removed at once when no style has an @hide", async () => {
-    const h = harness(lines(`define style.dialogue {
+    const h = harness(lines(`define style.said {
   (@initial) { opacity = 0 }
 }`));
     await h.ready;
@@ -236,7 +236,7 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("keeps its place when the next line writes to it, even when its style has no @hide", async () => {
-    const h = harness(lines(`define style.dialogue {
+    const h = harness(lines(`define style.said {
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "280ms" }
 }`));
@@ -406,7 +406,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
     image
   }
@@ -439,7 +439,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
     image
   }
@@ -474,7 +474,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
     image
   }
@@ -865,8 +865,8 @@ define style.options_page {
 ${FADING}
 
 layout stage {
-  content #kind=dialogue #clear { text }
-  content #kind=action #clear { text }
+  content.said #kind=dialogue #clear { text }
+  content.told #kind=action #clear { text }
   slot { scene_layout }
 }
 

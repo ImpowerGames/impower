@@ -168,7 +168,7 @@ const resolveRaster = (asked: Asked) => {
   return made;
 };
 
-const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue speaking" }, breakpoints: {} } });
+const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content speaking" }, breakpoints: {} } });
 
 const portrait = { id: "portrait-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") };
 
@@ -180,13 +180,13 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     await flushMicrotasks(20);
     expect(t.events).toEqual([]);
     expect(t.pending()).toBe(true);
-    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("speaking")).toBe(false);
+    expect(t.h.overlay.querySelector(".content[data-kind=dialogue]")?.classList.contains("speaking")).toBe(false);
     expect(t.spanOf("sigil")).toBeUndefined();
 
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
     expect(t.events).toEqual(["applied 10"]);
-    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("speaking")).toBe(true);
+    expect(t.h.overlay.querySelector(".content[data-kind=dialogue]")?.classList.contains("speaking")).toBe(true);
     expect(t.spanOf("sigil")).toBeUndefined();
 
     t.send(12, [portrait]);
@@ -244,9 +244,9 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     const t = await setup();
     const words = (text: string, held = false) => ({
       method: "ui/write-text",
-      params: { target: "dialogue", instant: !held, instructions: [...text].map((letter) => ({ text: letter })), ...(held ? { held: true } : {}) },
+      params: { target: "content", instant: !held, instructions: [...text].map((letter) => ({ text: letter })), ...(held ? { held: true } : {}) },
     });
-    const shown = () => (t.h.overlay.querySelector(".dialogue > .text")?.textContent ?? "").trim();
+    const shown = () => (t.h.overlay.querySelector(".content[data-kind=dialogue] > .text")?.textContent ?? "").trim();
     t.send(40, [words("What?")]);
     await until(() => t.events.length === 1, "the first line");
     expect(shown()).toBe("What?");
@@ -319,7 +319,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     await until(() => t.rasters.length === 1, "mia's raster");
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
-    t.send(131, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue joined" }, breakpoints: {} } }], [other], 7);
+    t.send(131, [{ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content joined" }, breakpoints: {} } }], [other], 7);
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 2, "the joined beat");
@@ -363,7 +363,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     await until(() => t.rasters.length === 1, "mia's raster");
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the first line's box change");
-    t.send(210, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue next" }, breakpoints: {} } }], [other], 2);
+    t.send(210, [{ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content next" }, breakpoints: {} } }], [other], 2);
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 2, "the next line's box change");
@@ -416,7 +416,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     t.send(222, [portrait], undefined, 1);
     await until(() => t.events.length === 2, "mia's beat");
     expect(t.pins()).toBe(1);
-    t.send(230, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }], undefined, 2);
+    t.send(230, [{ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content plain" }, breakpoints: {} } }], undefined, 2);
     await until(() => t.events.length === 3, "the following line");
     expect(t.pins()).toBe(0);
     expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
@@ -429,7 +429,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
     expect(t.pins()).toBe(1);
-    t.send(244, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue restored" }, breakpoints: {} } }], undefined, 9);
+    t.send(244, [{ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content restored" }, breakpoints: {} } }], undefined, 9);
     await until(() => t.events.length === 2, "the first beat after the step back");
     expect(t.pins()).toBe(0);
     t.send(246, [portrait], undefined, 9);
@@ -449,7 +449,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     await until(() => t.events.length === 2, "the settle beat");
     expect(t.rasters).toHaveLength(1);
     expect(t.pins()).toBe(1);
-    t.send(114, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue after" }, breakpoints: {} } }], undefined, 4);
+    t.send(114, [{ method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content after" }, breakpoints: {} } }], undefined, 4);
     await until(() => t.events.length === 3, "the following line");
     expect(t.pins()).toBe(0);
   });
@@ -608,10 +608,10 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
-      params: { messages: [{ jsonrpc: "2.0", id: "plain-update", method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }] },
+      params: { messages: [{ jsonrpc: "2.0", id: "plain-update", method: "ui/update", params: { element: t.idOf(".content[data-kind=dialogue]"), attributes: { class: "content plain" }, breakpoints: {} } }] },
     } as never);
     await flushMicrotasks(10);
-    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("plain")).toBe(true);
+    expect(t.h.overlay.querySelector(".content[data-kind=dialogue]")?.classList.contains("plain")).toBe(true);
     expect(t.pins()).toBe(1);
     expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     t.send(334, [boxChange(t)], [other], 9);

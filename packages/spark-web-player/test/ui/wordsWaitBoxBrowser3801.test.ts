@@ -32,7 +32,7 @@ layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
-    content #kind=dialogue #clear { text }
+    content.said #kind=dialogue #clear { text }
   }
 }
 
@@ -89,7 +89,7 @@ layout tablet {
 }
 
 layout talk {
-  box { content #kind=dialogue #clear { text } }
+  box { content.said #kind=dialogue #clear { text } }
 }
 
 define style.handset {
@@ -111,7 +111,7 @@ define style.box {
   display = "block"
 }
 
-define style.dialogue {
+define style.said {
   position = "static"
 }
 
@@ -151,7 +151,7 @@ override typewriter.dialogue {
 
 layout phone {
   stream.thread {
-    template.bubble #kind=dialogue { text }
+    template.bubble.said #kind=dialogue { text }
   }
 }
 
@@ -209,7 +209,7 @@ define image.mia {
 layout phone {
   backdrop { image }
   stream.thread {
-    template.bubble #kind=dialogue { text }
+    template.bubble.said #kind=dialogue { text }
   }
 }
 
@@ -350,7 +350,7 @@ define config.ui {
 }
 
 layout desk {
-  box { content #kind=dialogue #clear { text } }
+  box { content.said #kind=dialogue #clear { text } }
   backdrop { image }
 }
 
@@ -363,7 +363,7 @@ define style.box {
   transition = "layout 0.2s linear"
 }
 
-define style.dialogue {
+define style.said {
   position = "static"
   width = "280px"
   height = "40px"
@@ -382,7 +382,7 @@ scene start
   SAM: ${SHORT} [[show backdrop mia]]
 end
 `;
-    const { seen, told: messages } = await follow(source, 250, pause, undefined, ".dialogue, .backdrop .instance");
+    const { seen, told: messages } = await follow(source, 250, pause, undefined, ".dialogue > .content, .backdrop .instance");
     const told = seen.map(({ at, places }, i) => `${i}: ${Math.round(at)} ${places.map(({ words, shown }) => `${words}*${shown.toFixed(1)}`).join(" ")}`).join(" | ");
     expect(messages.filter(({ method }) => method === "answer").map(({ params }) => params.own), told).toEqual([undefined]);
     const words = seen.map(({ places }) => Math.max(...places.filter(({ shown }) => shown > 0).map(({ words }) => words)));
@@ -454,11 +454,13 @@ define style.shape {
 }
 
 define style.dialogue {
-  position = "static"
-  width = "280px"
-  height = "40px"
-  opacity = 1
-  ${words}
+  (> content) {
+    position = "static"
+    width = "280px"
+    height = "40px"
+    opacity = 1
+    ${words}
+  }
 }
 
 scene start
@@ -491,10 +493,10 @@ end
       ["opens its own box, which fades in,", { main: OPENED, box: FADES_IN }, ".box"],
       ["opens its own box, which moves on later lines,", { main: OPENED, box: MOVES_LATER }, ".box"],
       ["opens its own box, whose picture is another on later lines,", { main: OPENED, box: MOVES_LATER, shape: SWAPS_LATER }, ".box"],
-      ["turns the text box's slot", {}, ".dialogue"],
-      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, shape: SWAPS_LATER }, ".dialogue"],
-      ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue"],
-      ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue"],
+      ["turns the text box's slot", {}, ".dialogue > .content"],
+      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, shape: SWAPS_LATER }, ".dialogue > .content"],
+      ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue > .content"],
+      ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue > .content"],
     ])("a line that %s types from its first frame", async (_, look, places) => {
       const { told, typed, appears, moves, heard, busy, at } = read(await follow(BOX(look), latency, undefined, undefined, places), latency);
       expect(moves, told).toEqual([]);
@@ -507,7 +509,7 @@ end
   });
 
   test("a line that types from its first frame, due while a frame runs on until 80 ms after its sound, types once the page is free", async () => {
-    const followed = await follow(BOX({}), 250, undefined, { behind: 80 }, ".dialogue");
+    const followed = await follow(BOX({}), 250, undefined, { behind: 80 }, ".dialogue > .content");
     const { told, typed, appears, heard, busy, at } = read(followed, 250);
     expect(followed.framesBehind, told).toBe(1);
     expect(busy, told).toBeGreaterThan(TOGETHER_MS);
@@ -525,7 +527,7 @@ end
   ])("%s", (_, latency, pause) => {
     test.each([
       ["opens its own box, which grows as it arrives,", { main: OPENED, box: GROWS_IN }, ".box"],
-      ["turns the text box's slot to a layout that grows as it arrives", { words: GROWS_IN }, ".dialogue"],
+      ["turns the text box's slot to a layout that grows as it arrives", { words: GROWS_IN }, ".dialogue > .content"],
     ])("a line that %s types once that has its size", async (_, look, places) => {
       const { told, typed, moves, heard, at } = read(await follow(BOX(look), latency, pause, undefined, places), latency);
       expect(moves.length, told).toBeGreaterThan(20);
@@ -539,7 +541,7 @@ end
   test.each([0, 250])("a line that turns the text box's slot and bends the box's picture types once that has its shape (%i ms of sound delay)", async (latency) => {
     const shape = `image = "ui_box:shape.speech"
   (@showing(dialogue)) { image = "ui_box:shape.action" }`;
-    const { told, typed, appears, heard, at } = read(await follow(BOX({ shape }), latency, undefined, undefined, ".dialogue", { ui_box: UI_BOX }), latency);
+    const { told, typed, appears, heard, at } = read(await follow(BOX({ shape }), latency, undefined, undefined, ".dialogue > .content", { ui_box: UI_BOX }), latency);
     expect(appears, told).toBeGreaterThan(0);
     expect(at(typed) - at(appears), told).toBeGreaterThan(280);
     expect(at(typed - 1) - at(appears), told).toBeLessThan(360);
@@ -559,7 +561,7 @@ end
     [1200, 0],
     [1200, 250],
   ])("a line that turns the text box's slot to a layout that grows, and bends the box's picture, bends it in step and types after both where the page was busy for %i ms just before (%i ms of sound delay)", async (stall, latency) => {
-    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { stall }, ".dialogue", { ui_box: UI_BOX });
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { stall }, ".dialogue > .content", { ui_box: UI_BOX });
     const { told, typed, appears, moves, heard, at } = read(followed, latency);
     const whole = followed.seen.at(-1)!.places[0]!.width;
     const resizing = moves.slice(1, -1).map((i) => followed.seen[i]!);
@@ -576,7 +578,7 @@ end
   }, 120_000);
 
   test.each([0, 250])("letters that waited for their box come with their sounds where a frame before them runs on until 80 ms after the sound (%i ms of sound delay)", async (latency) => {
-    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { behind: 80 }, ".dialogue", { ui_box: UI_BOX });
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { behind: 80 }, ".dialogue > .content", { ui_box: UI_BOX });
     const { told, typed, heard, at } = read(followed, latency);
     expect(followed.framesBehind, told).toBe(1);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
@@ -589,7 +591,7 @@ end
     [400, 250],
     [1200, 250],
   ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay)", async (overdue, latency) => {
-    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue }, ".dialogue", { ui_box: UI_BOX });
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue }, ".dialogue > .content", { ui_box: UI_BOX });
     const { told, typed, appears, heard, at } = read(followed, latency);
     expect(appears, told).toBeGreaterThan(0);
     expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200);

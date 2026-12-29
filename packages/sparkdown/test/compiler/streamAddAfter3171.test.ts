@@ -72,8 +72,8 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
 `),
     ).toEqual([
       `2:8: ${coded("prop-outside-stream-template", { prop: "add" })}`,
-      `4:22: ${VALUE}`,
-      `5:20: ${VALUE}`,
+      `4:28: ${VALUE}`,
+      `5:26: ${VALUE}`,
       `8:18: ${VALUE}`,
       `11:19: ${coded("stream-prop-on-cast-template", { prop: "add" })}`,
     ]);

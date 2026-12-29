@@ -60,17 +60,21 @@ define style.speakername {
 }
 
 define style.dialogue {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -120,10 +124,12 @@ define style.speakername {
 }
 
 define style.dialogue {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.names {
@@ -252,7 +258,7 @@ describe("in Chromium, one layout replacing another in an outer layout's shared 
     const { page, first } = await open();
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["dialogue"]);
       const tall = first.frame;
       const shrinking = await call<Sample[]>(page, "across", "The door opens.");
       const short = (await call<Sample>(page, "finish")).frame;
@@ -275,7 +281,7 @@ describe("in Chromium, one layout replacing another in an outer layout's shared 
     const { page, first } = await open(SHARED, 60);
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["dialogue"]);
       const short = first.frame;
       const growing = await call<Sample[]>(page, "across", "Seriously?");
       const tall = (await call<Sample>(page, "finish")).frame;
@@ -310,7 +316,7 @@ describe("in Chromium, one layout replacing another in an outer layout's shared 
       const tall = first.frame;
       const { during, after } = await call<{ during: Sample; after: Sample }>(page, "clickDuring", "The door opens.");
       expect(during.layouts.length).toBe(2);
-      expect(after.layouts.map((layout) => layout.name)).toEqual(["layoutaction"]);
+      expect(after.layouts.map((layout) => layout.name)).toEqual(["action"]);
       const [action] = after.layouts;
       expect(action!.inFlow).toBe(true);
       expect(action!.typed).toBe(action!.letters);

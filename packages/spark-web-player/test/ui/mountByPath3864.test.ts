@@ -105,10 +105,10 @@ describe("the page of a tree of layouts (I-3864)", () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     await apply(h, open("phone"));
-    const outer = [at(h, ".phone"), at(h, ".phone .handset .chat"), at(h, ".phone .chat .heading")];
+    const outer = [at(h, ".phone"), at(h, ".phone .handset .chat"), at(h, ".phone .chat .content[data-kind=heading]")];
     at(h, ".phone .handset .chat .body .room");
     await apply(h, open("phone", "chat", "people"));
-    expect([at(h, ".phone"), at(h, ".phone .handset .chat"), at(h, ".phone .chat .heading")]).toEqual(outer);
+    expect([at(h, ".phone"), at(h, ".phone .handset .chat"), at(h, ".phone .chat .content[data-kind=heading]")]).toEqual(outer);
     at(h, ".phone .handset .chat .body .people");
     expect(h.overlay.querySelectorAll(".room").length).toBe(0);
     await apply(h, open("phone", "map"));
@@ -123,7 +123,7 @@ describe("the page of a tree of layouts (I-3864)", () => {
     await h.edit(STORY, line);
     const roots = [...h.overlay.querySelectorAll<HTMLElement>(".card")];
     expect(roots).toHaveLength(2);
-    const around = [".phone", ".chat", ".room", ".desk", ".drawer", ".tablet", ".sheet", ".note", ".heading"];
+    const around = [".phone", ".chat", ".room", ".desk", ".drawer", ".tablet", ".sheet", ".note", ".content[data-kind=heading]"];
     const nodes = around.map((selector) => at(h, selector));
     const inside = nodes.map((node) => [...node.children]);
     const changed: Node[] = [];

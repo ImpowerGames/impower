@@ -159,9 +159,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -256,9 +258,11 @@ layout led {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -354,9 +358,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.display {
@@ -468,9 +474,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {

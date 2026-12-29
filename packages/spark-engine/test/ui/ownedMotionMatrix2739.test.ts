@@ -23,7 +23,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "500ms" }
@@ -37,7 +37,7 @@ define style.caption {
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+define style.told {
   transition = "layout 0.5s"
 }
 
@@ -52,13 +52,13 @@ layout main {
   portrait #clear {
     image
   }
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
   caption #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -80,11 +80,11 @@ scene start
 end
 `;
 
-const STILL_BOX = SOURCE.replace(/define style\.action \{[^}]*\}/, "");
+const STILL_BOX = SOURCE.replace(/define style\.told \{[^}]*\}/, "");
 
 const INLINE = STILL_BOX.replace(
-  "  content #kind=action #clear {",
-  "  content #kind=action #clear #transition_property=layout #transition_duration=0.5s {",
+  "  content.told #kind=action #clear {",
+  "  content.told #kind=action #clear #transition_property=layout #transition_duration=0.5s {",
 );
 
 const LEAD = 20;
@@ -778,7 +778,7 @@ const MENU = `define config.ui {
 }
 
 layout main {
-  content #kind=action #clear { text }
+  content.told #kind=action #clear { text }
 }
 
 layout menu {

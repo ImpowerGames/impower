@@ -1,7 +1,7 @@
 import { holdsLine, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test } from "vitest";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
-import { drawnElements } from "./harness/drawnElements";
+import { drawnElements, drawnInLayouts } from "./harness/drawnElements";
 import { storyWays, type Harness } from "./harness/storyWays";
 import { wire } from "./harness/wireMessages";
 
@@ -43,8 +43,6 @@ const layoutsOpen = (h: Harness): string[] =>
 const created = (h: Harness): { name: string; attributes?: Record<string, unknown> }[] =>
   (wire(h.messages) as any[]).filter((m) => m?.method === "ui/create").map(({ params }) => params);
 
-const createdNames = (h: Harness): string[] => created(h).map(({ name }) => String(name ?? ""));
-
 const PLAIN = `component spoken {
   content #kind=dialogue { text }
 }
@@ -64,7 +62,7 @@ layout phone {
     for (const h of [await played(source, "hello"), await previewed(source, "hello")]) {
       expect(layoutsOpen(h)).toEqual(["phone"]);
       expect(drawnElements(h)("dialogue")).toEqual(["hello"]);
-      expect(variantLayoutKinds(h.game.program.sparkle, "phone", "receive")).toEqual(["dialogue", "incoming"]);
+      expect(variantLayoutKinds(h.game.program.sparkle, "phone", "receive")).toEqual(["dialogue"]);
     }
     expect(layoutsOpen(await played(source, "plainly"))).not.toContain("phone");
   });
@@ -91,11 +89,11 @@ layout phone {
   });
 
   test.each([
-    ["`spoken` takes a line beside a plain element of its kind", "spoken", ["hello", "hello"]],
+    ["`spoken` takes a line beside a plain content of its kind", "spoken", ["hello", "hello"]],
     ["a component around it takes the line too", "message", ["hello", "hello"]],
-    ["a class on the use gives the line to the plain element alone", "spoken.big", ["hello"]],
-    ["a class in the body does too", "marked", ["hello"]],
-  ])("the component's name is not a class the author wrote: %s", async (_, use, drawn) => {
+    ["a class on the use changes nothing", "spoken.big", ["hello", "hello"]],
+    ["nor does a class in the body", "marked", ["hello", "hello"]],
+  ])("a line reaches the content a component holds, whatever classes are written: %s", async (_, use, drawn) => {
     const source = story(
       `${PLAIN}
 component message {
@@ -132,7 +130,7 @@ layout phone {
 
 layout gallery {
   ${use}
-  box.plain.${kind} { text }
+  content.plain #kind=${kind} { text }
   content #kind=action { text }
 }
 `,
@@ -141,11 +139,8 @@ layout gallery {
        First line.
        Second line.`,
     );
-    const { play } = await everyWay(source, "First line.", "Second line.", (h) => ({
-      bubble: drawnElements(h)("bubble"),
-      plain: drawnElements(h)("plain"),
-    }));
-    expect(play).toEqual({ bubble: use.includes("(") ? [] : [""], plain: ["Chapter"] });
+    const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnInLayouts(h)["gallery"]);
+    expect(play).toEqual(["Chapter", "First line."]);
   });
 
   test.each(NAMED_AFTER_KINDS)("a line no layout takes still goes to its kind's own layout: %s", async (_, component, use, line, kind) => {
@@ -162,8 +157,8 @@ layout gallery {
        ${line}
        First line.`,
     );
-    const h = await previewed(source, kind === "dialogue" ? "Chapter" : "First line.");
-    expect(layoutsOpen(h)).toEqual(kind === "dialogue" ? ["gallery", "textbox", "dialogue"] : ["gallery"]);
+    const h = await previewed(source, "Chapter");
+    expect(layoutsOpen(h)).toEqual(["gallery", "textbox", kind]);
     const written = (wire(h.messages) as any[])
       .filter((m) => m?.method === "ui/write-text" && m.params.instructions?.map((event: any) => event.text ?? "").join("") === "Chapter")
       .map(({ params }) => params.target);
@@ -360,7 +355,7 @@ layout gallery {
 }
 
 layout gallery {
-  box.plain.title { text }
+  content.plain #kind=title { text }
   content #kind=action { text }
 }
 
@@ -378,8 +373,8 @@ layout other {
        First line.
        Second line.`,
     );
-    const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("plain"));
-    expect(play).toEqual([""]);
+    const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnInLayouts(h)["gallery"]);
+    expect(play).toEqual(["First line."]);
     const savedTitle = async (line: string) => ((await played(source, line)).game.module.ui as any)._state.text?.title;
     expect(await savedTitle("She sits.")).toBeDefined();
     expect(await savedTitle("She stands.")).toBeUndefined();
@@ -502,7 +497,7 @@ layout log {
        MIA: two`,
     );
     const h = await played(source, "two");
-    const lines = created(h).filter(({ name }) => name === "dialogue spoken mine");
+    const lines = created(h).filter(({ name }) => name === "content spoken mine");
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.map(({ attributes }) => attributes?.["title"])).toEqual(lines.map(() => "said"));
     expect(h.game.module.ui.streams.entries("log")).toHaveLength(2);
@@ -518,7 +513,7 @@ layout log {
   stream {
     template.entry {
       dialogue
-      box.plain.dialogue { text }
+      content.plain #kind=dialogue { text }
     }
   }
 }
@@ -532,10 +527,10 @@ layout log {
       .filter(({ method, params }) => method === "ui/write-text" && params.instructions?.map((event: any) => event.text ?? "").join("") === "one")
       .flatMap(({ params }) => params.elements);
     const names = new Map(created(h).map((params: any) => [params.element, params.name]));
-    expect(written.map((id) => names.get(id))).toEqual(["box plain dialogue"]);
+    expect(written.map((id) => names.get(id))).toEqual(["content plain"]);
   });
 
-  test("a class on a use inside a template says which lines the template takes", async () => {
+  test("a class named after a kind on a use gives its template no line", async () => {
     const source = story(
       `component framed {
   box { text }
@@ -553,9 +548,8 @@ layout log {
        She sits.`,
     );
     const h = await played(source, "She sits.");
-    expect(h.game.module.ui.streams.entries("log")).toHaveLength(2);
-    expect(createdNames(h)).toContain("box framed dialogue");
-    expect(createdNames(h)).toContain("box framed action");
+    expect(h.game.module.ui.streams.entries("log")).toEqual([]);
+    expect(layoutsOpen(h)).toEqual(["log", "textbox", "action"]);
   });
 
   test("a use whose outer element is a stream sets that stream's props", async () => {

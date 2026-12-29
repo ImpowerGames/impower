@@ -184,7 +184,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
         "[[open phone]]\nMARA: One.\nTOM: Two.\nMARA: Three.",
       );
     const lines = ["One.", "Two.", "Three."];
-    const named = await played(cast("", "dialogue"), lines);
+    const named = await played(cast("", "content #kind=dialogue"), lines);
     expect(named["Three."]!.words["phone"]).toEqual(["Three.", "Two."]);
     for (const source of [cast(" #kind=dialogue", "content"), cast("", "content #kind=dialogue")]) {
       expect(await played(source, lines)).toEqual(named);
@@ -196,7 +196,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
 
   test("a content in a cast takes no other kind's words by its class, and a `#clear` that is computed empties it", async () => {
     const cast = (template: string) => story(`store wipe = true\n\nlayout phone {\n  cast {\n    ${template}\n  }\n}\n`, "[[open phone]]\nMARA: One.\nTOM: Two.");
-    const classed = await played(cast("template { content #kind=dialogue { text } content.dialogue #kind=action { text } }"), ["One."]);
+    const classed = await played(cast("template { content #kind=dialogue { text } content.portrait #kind=action { text } }"), ["One."]);
     expect(classed["One."]!.words["phone"]).toEqual(["One."]);
     for (const template of [
       "template { content #kind=dialogue #clear={wipe} { text } }",
@@ -417,8 +417,8 @@ ${troupe("template { slot }")}layout phone {
     expect(marked).toEqual(expect.arrayContaining(["content portrait", "template actor"]));
   });
 
-  test("a class on a content in a cast does not mark it as showing another kind", async () => {
-    const source = story("layout phone {\n  cast {\n    template { speakername { text } content.dialogue #kind=action { text } }\n  }\n}\n", "[[open phone]]\nMARA: One.");
+  test("a class on a content in a cast does not mark it as a target of that name", async () => {
+    const source = story("layout phone {\n  cast {\n    template { speakername { text } content.portrait #kind=action { text } }\n  }\n}\n", "[[open phone]]\nMARA: One.");
     const h = await playTo(await started(source), "One.");
     const { elementTree } = h.game.module.ui;
     const phone = elementTree.searchForAll(elementTree.root!, "phone")[0]!;
@@ -426,7 +426,7 @@ ${troupe("template { slot }")}layout phone {
     const marks = wire(h.messages).filter(
       ({ method, params }) => method === "ui/update" && params.element === id && params.attributes?.["data-display-target"],
     );
-    expect(marks.map(({ params }) => params.attributes["data-display-target"])).toEqual(["action"]);
+    expect(marks.map(({ params }) => params.attributes["data-display-target"])).toEqual([]);
   });
 
   test("the function that writes to a kind reaches the content", async () => {
@@ -604,14 +604,13 @@ MARA: Nine.`;
 });
 
 describe("a bracketed word takes a line to the author's layout limited to it (I-3604)", () => {
-  const limited = (name: string, words: string[], element = "content #kind=dialogue") =>
-    `layout ${name} {\n${words.map((word) => `  ${element} #variant=${word} { text }\n`).join("")}}\n`;
+  const limited = (name: string, words: string[]) =>
+    `layout ${name} {\n${words.map((word) => `  content #kind=dialogue #variant=${word} { text }\n`).join("")}}\n`;
 
   const WORDS: [string, string, string, string][] = [
     ["duel", "left", limited("duel", ["left", "right"]), "[left]"],
     ["phone", "receive", limited("phone", ["receive", "send"]), "[receive]"],
     ["cry", "shout", limited("cry", ["shout"]), "[shout]"],
-    ["duel", "left, on an element named after its kind", limited("duel", ["left", "right"], "dialogue"), "[left]"],
   ];
 
   test.each(WORDS)("`%s` opens alone for %s, with the text box closed and held open", async (layout, _word, defs, word) => {

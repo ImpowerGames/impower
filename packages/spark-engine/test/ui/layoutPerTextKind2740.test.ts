@@ -112,7 +112,7 @@ end
     expect(mounted(h)).toEqual(["talk"]);
     expect(findAll(h, "textbox")).toEqual([]);
     expect(shownText(h, "dialogue")).toBe("Hello.");
-    const dialogue = findAll(h, "dialogue");
+    const dialogue = findAll(h, "content");
     expect(dialogue).toHaveLength(1);
     expect(dialogue[0]!.parent?.name).toBe("panel");
   });

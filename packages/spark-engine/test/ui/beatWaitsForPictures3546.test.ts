@@ -16,13 +16,13 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+define style.told {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -32,10 +32,10 @@ layout main {
   portrait {
     image
   }
-  content #kind=dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -481,16 +481,20 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  (@speaker(hero)) { opacity = 1 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    (@speaker(hero)) { opacity = 1 }
+  }
 }
 
 scene start
@@ -628,8 +632,10 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start
@@ -751,15 +757,19 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

@@ -115,7 +115,7 @@ const entriesOf = () =>
   Array.from(document.querySelector<HTMLElement>("#game-ui .stream")?.children ?? []) as HTMLElement[];
 
 const textOf = (entry: Element) =>
-  (entry.querySelector(":scope > .text") ?? entry.querySelector(".dialogue > .text") ?? entry.querySelector(".text"))
+  (entry.querySelector(":scope > .text") ?? entry.querySelector(".content > .text") ?? entry.querySelector(".text"))
     ?.textContent ?? "";
 
 function framesOf(animations: Animation[], redraw = () => {}): Sample[] {

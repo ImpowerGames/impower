@@ -12,7 +12,7 @@ const PANEL_ARRIVES = `define style.note {
 }
 `;
 
-const ARRIVES = `define style.action {
+const ARRIVES = `define style.told {
   opacity = 1
   (@initial) { opacity = 0 }
 }
@@ -36,7 +36,7 @@ define image.mia_sad {
 define character.MIA {
   name = "MIA"
 }
-define style.dialogue {
+define style.said {
   opacity = 1
   transition_property = "layout"
   transition_duration = "0.2s"
@@ -53,10 +53,10 @@ ${arrives ? ARRIVES : ""}layout main {
   speakername #clear {
     text
   }
-${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\n  caption {\n    text\n  }\n" : ""}  content #kind=dialogue #clear {
+${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\n  caption {\n    text\n  }\n" : ""}  content.said #kind=dialogue #clear {
     text
   }
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -102,7 +102,7 @@ end
 
 layout phone {
   stream.thread {
-    template.bubble #kind=dialogue {
+    template.bubble.said #kind=dialogue {
       if expanded then
         speakername.first { text }
         text.first

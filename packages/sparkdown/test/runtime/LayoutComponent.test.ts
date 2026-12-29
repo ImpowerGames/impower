@@ -265,7 +265,7 @@ end
     const c = r.component["card"];
     expect(c["$type"]).toBe("component");
     expect(c["$name"]).toBe("card");
-    expect(c["body"]).toEqual({ title: { text: {} } });
+    expect(c["body"]).toEqual({ content: { text: {} } });
   });
 
   test("component inheritance records $extends", () => {
@@ -300,6 +300,6 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["s"]["textbox"]).toEqual({ title: { text: {} } });
+    expect(r.layout["s"]["textbox"]).toEqual({ content: { text: {} } });
   });
 });

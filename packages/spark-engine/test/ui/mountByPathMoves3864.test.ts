@@ -12,7 +12,7 @@ const INTERFACE = `define config.ui {
   layouts_initial = { }
 }
 
-define style.heading {
+define style.headed {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
@@ -30,7 +30,7 @@ layout desk {
 }
 
 layout chat {
-  content #kind=heading { text "Chat" }
+  content.headed #kind=heading { text "Chat" }
   body { slot { room } }
 }
 

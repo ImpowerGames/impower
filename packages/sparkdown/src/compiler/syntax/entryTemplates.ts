@@ -1,7 +1,7 @@
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
-import { isBuiltInLineKind } from "./contentKinds";
+import { CONTENT_TAG, isBuiltInLineKind } from "./contentKinds";
 import diagnostics from "./entryTemplates.diagnostics.ts";
 import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf, type DroppedEntry } from "./layoutStreams";
 import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
@@ -138,7 +138,7 @@ const checkedPropProblems = (node: ElementNode): PropProblem[] => {
 };
 
 const droppedEntryReport = (owner: string, { tag, head }: DroppedEntry, components: object): Reported => {
-  if (Object.hasOwn(components, tag)) {
+  if (tag === CONTENT_TAG || Object.hasOwn(components, tag)) {
     return report(diagnostics["component-without-template"], { owner, head });
   }
   return isBuiltInLineKind(tag)

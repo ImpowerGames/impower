@@ -323,7 +323,7 @@ describe("what a cast forgets by itself", () => {
   });
 
   test("where only one of two elements is marked, the marked one is emptied", () => {
-    const t = recorderOf(sparkleOf(cast("portrait #clear { image }\n      framed { portrait").replace("portrait { image }\n      content #kind=dialogue", "portrait { image } }\n      dialogue")));
+    const t = recorderOf(sparkleOf(cast("portrait #clear { image }\n      framed { portrait").replace("portrait { image }\n      content #kind=dialogue", "portrait { image } }\n      content #kind=dialogue")));
     t.beat({ image: { portrait: [show("mia@happy")] } });
     expect(t.beat({ text: { action: says("Rain.") } })).toEqual([{ key: "main/0", id: 0, kind: "image", target: "portrait", image: null, only: "marked" }]);
     expect(t.recorder.entries("main")[0]!.emptied).toEqual(["image|portrait"]);

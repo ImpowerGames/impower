@@ -67,7 +67,7 @@ describe("`#from` in the editor (I-3197)", () => {
   test("the names and classes written in the layout are offered after `#from=`", () => {
     const source = phone("template.bubble.outgoing #kind=dialogue #from=| { text }");
     const found = completeAt(source, compiled(source)).map((i) => i.label);
-    expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
+    expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "bubble", "incoming", "compose", "content", "draft"]));
     expect(found).not.toContain("outgoing");
     expect(found).not.toContain("template");
   }, 60_000);
@@ -81,14 +81,14 @@ describe("`#from` in the editor (I-3197)", () => {
 
   test("the names are offered from the program compiled before `#from=` was typed", () => {
     const before = phone("template.bubble.outgoing #kind=dialogue { text }");
-    const source = phone("template.bubble.outgoing #kind=dialogue #from=d| { text }");
+    const source = phone("template.bubble.outgoing #kind=dialogue #from=| { text }");
     const found = completeAt(source, compiled(before)).map((i) => i.label);
-    expect(found).toEqual(expect.arrayContaining(["dialogue", "draft"]));
+    expect(found).toEqual(expect.arrayContaining(["content", "draft"]));
   }, 60_000);
 
   test("with no compiled program the names written in the layout's text are offered", () => {
     const found = labels(phone("template.bubble.outgoing #kind=dialogue #from=| { text }"));
-    expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
+    expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "bubble", "incoming", "compose", "content", "draft"]));
     expect(found).not.toContain("outgoing");
     expect(found).not.toContain("template");
   });
@@ -102,7 +102,7 @@ describe("`#from` in the editor (I-3197)", () => {
   ])("an element written like the template's own head is still offered %s", (_, withProgram) => {
     const source = backlog("|");
     const found = completeAt(source, withProgram ? compiled(source) : undefined).map((i) => i.label);
-    expect(found).toEqual(expect.arrayContaining(["backlog", "stream", "history", "box", "dialogue"]));
+    expect(found).toEqual(expect.arrayContaining(["backlog", "stream", "history", "box", "content"]));
     expect(found).not.toContain("template");
   }, 60_000);
 

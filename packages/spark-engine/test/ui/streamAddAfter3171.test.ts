@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
+import { idsWithClass } from "./harness/idsWithClass";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
@@ -103,7 +104,7 @@ const lastSent = (h: Harness, id: string, field: "style" | "attributes", key: st
   return value;
 };
 
-const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
+const draftIds = (h: Harness): string[] => idsWithClass(h, "draft");
 
 const draftText = (h: Harness): string | undefined => {
   const ids = new Set(draftIds(h));
@@ -1555,7 +1556,7 @@ scene start
 end
 `;
     const h = await startHeld(source, "Got it.");
-    const received: string[] = ui(h).findIds("last_received");
+    const received: string[] = idsWithClass(h, "last_received");
     expect(received).toHaveLength(1);
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
@@ -1663,7 +1664,7 @@ ${PHONE_HIDE}
 scene start
   [[open phone]]
   MIA [receive]: one
-  [[show draft avatar]]
+  [[show dialogue avatar]]
   SAM [send]: Got it. >
   [[close phone]] [[open speech]] MIA: Hello.
 end

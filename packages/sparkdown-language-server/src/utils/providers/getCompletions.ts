@@ -17,7 +17,7 @@ import {
   entryInsideValue,
   insideElementValue,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, getProperty, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
@@ -1281,29 +1281,29 @@ const addElementReferenceCompletions = (
   insertTextPrefix = "",
   insertTextSuffix = "",
 ) => {
+  const add = (label: string | undefined) => {
+    if (label && label !== CONTENT_TAG && !completions.has(label)) {
+      completions.set(label, {
+        label,
+        insertText: insertTextPrefix + label + insertTextSuffix,
+        labelDetails: { description: "layer" },
+        kind: CompletionItemKind.Constructor,
+      });
+    }
+  };
   for (const contentType of contentTypes) {
     for (const v of Object.values(program?.context?.["layout"] ?? {})) {
       traverse(v, (fieldPath) => {
         if (fieldPath.endsWith(`.${contentType}`)) {
-          const layer = fieldPath.split(".").at(-2);
-          if (layer) {
-            const classNames = layer.split(" ");
-            const firstClassName = classNames[0];
-            if (firstClassName) {
-              const completion: CompletionItem = {
-                label: firstClassName,
-                insertText:
-                  insertTextPrefix + firstClassName + insertTextSuffix,
-                labelDetails: { description: "layer" },
-                kind: CompletionItemKind.Constructor,
-              };
-              if (completion.label && !completions.has(completion.label)) {
-                completions.set(completion.label, completion);
-              }
-            }
-          }
+          add(fieldPath.split(".").at(-2)?.split(" ")[0]);
         }
       });
+    }
+  }
+  if (contentTypes.includes("text")) {
+    const sparkle = program?.sparkle;
+    for (const layout of Object.keys(sparkle?.layouts ?? {})) {
+      layoutKinds(sparkle, layout).forEach(add);
     }
   }
 };

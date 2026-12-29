@@ -64,7 +64,7 @@ describe("the player plays an author's motion as written under the reader's redu
     const move = new FakeTransition(actor, "left", 180);
     const fade = new FakeTransition(actor, "filter", 180);
     (doc as any).getAnimations = () =>
-      doc.querySelector(".action")?.textContent?.includes("Narration.") ? [move, fade] : [];
+      doc.querySelector(".content[data-kind=action]")?.textContent?.includes("Narration.") ? [move, fade] : [];
     await play(h, { text: { action: [{ text: "Narration." }] } });
     expect({ move: move.playState, fade: fade.playState }).toEqual({ move: "running", fade: "running" });
   });

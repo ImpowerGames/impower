@@ -165,7 +165,7 @@ async function setup() {
     apply(...args);
   };
   let id = 0;
-  const dialogue = (h.overlay.querySelector(".dialogue") as HTMLElement & { __sdId?: string }).__sdId;
+  const dialogue = (h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement & { __sdId?: string }).__sdId;
   const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",

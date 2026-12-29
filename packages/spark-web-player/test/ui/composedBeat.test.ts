@@ -37,7 +37,7 @@ async function showing(src = SOURCE, line = LINE) {
   await h.rerender(src, line);
   await flushMicrotasks(10);
   const dialogue = () =>
-    h.overlay.querySelector(".dialogue > .text")?.textContent ?? "";
+    h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent ?? "";
   return { h, dialogue };
 }
 
@@ -140,7 +140,7 @@ describe("a composed beat on the page (#1820)", () => {
         batch({
           text: [
             write(
-              "dialogue",
+              "content",
               [
                 { text: "D", after: 0.1 },
                 { text: "o", after: 0.2 },
@@ -174,7 +174,7 @@ describe("a composed beat on the page (#1820)", () => {
         batch({
           text: [
             write("speakername", shownName, { instant: false, time: 1_100 }),
-            write("dialogue", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
+            write("content", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
           ],
           time: 1_100,
         }),
@@ -195,17 +195,17 @@ describe("a composed beat on the page (#1820)", () => {
     try {
       h.ui.onReceiveNotification(
         batch({
-          text: [write("dialogue", [{ text: "Waiting" }], { instant: false, time: 1_100 })],
+          text: [write("content", [{ text: "Waiting" }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
       );
       await time.at(1_010);
       expect(dialogue()).toBe("Do you understand?");
 
-      h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "Next" }])] }));
+      h.ui.onReceiveNotification(batch({ text: [write("content", [{ text: "Next" }])] }));
       expect(dialogue()).toBe("Next");
       await time.at(1_300);
-      h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "Later" }])] }));
+      h.ui.onReceiveNotification(batch({ text: [write("content", [{ text: "Later" }])] }));
       expect(dialogue()).toBe("Later");
     } finally {
       time.restore();
@@ -221,7 +221,7 @@ describe("a composed beat on the page (#1820)", () => {
         ? Promise.reject(new Error("failed to apply"))
         : apply(msg);
 
-    h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "X" }])] }));
+    h.ui.onReceiveNotification(batch({ text: [write("content", [{ text: "X" }])] }));
     await flushMicrotasks(10);
 
     expect(errors).toHaveBeenCalledWith(
@@ -283,18 +283,18 @@ const LAYOUT_LINE = LINE + 9;
 
 describe("a composed beat's dedupe against the live DOM (#1820)", () => {
   test("a target whose leaf the display changes is rewritten, not left as it was", async () => {
-    const { h } = await showing(LAYOUT("dialogue", "text"), LAYOUT_LINE);
-    const text = () => h.overlay.querySelector(".dialogue > .text")?.textContent;
+    const { h } = await showing(LAYOUT("content #kind=dialogue", "text"), LAYOUT_LINE);
+    const text = () => h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent;
     expect(text()).toBe("Do you understand?");
 
-    await h.rerender(LAYOUT("dialogue", 'text "placeholder"'), LAYOUT_LINE);
+    await h.rerender(LAYOUT("content #kind=dialogue", 'text "placeholder"'), LAYOUT_LINE);
 
     expect(text()).toBe("Do you understand?");
   });
 
   test("a style-only change of a reused target leaves its identical text as it is", async () => {
-    const { h } = await showing(LAYOUT("dialogue", "text"), LAYOUT_LINE);
-    const leaf = h.overlay.querySelector(".dialogue > .text")!;
+    const { h } = await showing(LAYOUT("content #kind=dialogue", "text"), LAYOUT_LINE);
+    const leaf = h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text")!;
     expect(leaf.textContent).toBe("Do you understand?");
     const win = h.overlay.ownerDocument.defaultView as any;
     const rebuilt: MutationRecord[] = [];
@@ -307,7 +307,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     rebuilt.push(...observer.takeRecords());
     observer.disconnect();
 
-    expect(h.overlay.querySelector(".dialogue > .text")).toBe(leaf);
+    expect(h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toBe(leaf);
     expect(leaf.textContent).toBe("Do you understand?");
     expect(rebuilt).toEqual([]);
   });
@@ -397,8 +397,8 @@ async function nestedShowing() {
   const inner = h.overlay.querySelector(".inner") as any;
   const instructions = JSON.parse(outer.__sdTxt);
   const writes = (cleared: boolean) => [
-    ...(cleared ? [WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true })] : []),
-    WriteTextMessage.type.request({ target: "dialogue", instructions, instant: true }),
+    ...(cleared ? [WriteTextMessage.type.request({ target: "content", instructions: [], instant: true })] : []),
+    WriteTextMessage.type.request({ target: "content", instructions, instant: true }),
   ];
   return { h, outer, inner, writes };
 }
@@ -421,7 +421,7 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
     try {
       h.ui.onReceiveNotification(
         batch({
-          text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
+          text: [write("content", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
       );
@@ -446,7 +446,7 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
         batch({
           text: [
             write(
-              "dialogue",
+              "content",
               [
                 { text: " ", after: 0 },
                 { text: "H", after: 0.025 },
@@ -516,8 +516,8 @@ describe("a composed beat's writes keep their place in its structure (#1820)", (
     await flushMicrotasks(10);
     await untilShown(h.overlay);
 
-    expect(h.overlay.querySelector(".panel .dialogue > .text")?.textContent).toBe("HUD label");
-    expect(h.overlay.querySelector(".textbox .dialogue > .text")?.textContent).toBe("Hello.");
+    expect(h.overlay.querySelector(".panel :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("HUD label");
+    expect(h.overlay.querySelector(".textbox :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("Hello.");
   });
 });
 
@@ -583,19 +583,19 @@ end
     setGlobal(h.game.vm, "alternate", true);
     await playNext(h);
 
-    expect(texts(h, ".dialogue > .text")).toEqual(["Second.", "NEW"]);
+    expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["Second.", "NEW"]);
   });
 
   test("a clear under one selector removes a write under another that reached the same element", async () => {
     const h = await playing(SOURCE);
     await composeBeat(h, (ui) => {
       void ui.text.change("line replace", ["dialogue"]);
-      void ui.text.change("line write", "content #kind=dialogue#0", [{ text: "A" }], true);
+      void ui.text.change("line write", "dialogue#0", [{ text: "A" }], true);
       void ui.text.change("line replace", ["dialogue"]);
       void ui.text.change("line write", "dialogue", [{ text: "B" }], true);
     });
 
-    expect(texts(h, ".dialogue > .text")).toEqual(["B"]);
+    expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["B"]);
   });
 
   test("a write to an indexed target reaches the element it named, though the beat moves it after", async () => {
@@ -618,11 +618,11 @@ end
 `);
     await composeBeat(h, (ui) => {
       const [first] = ui.findElements("dialogue");
-      void ui.text.change("line write", "content #kind=dialogue#0", [{ text: "A" }], true);
+      void ui.text.change("line write", "dialogue#0", [{ text: "A" }], true);
       ui.elements.moveElement(first, null);
     });
 
-    expect(texts(h, ".dialogue > .text")).toEqual(["", "A"]);
+    expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["", "A"]);
   });
 
   test("a clear is kept when the target holds more than the write that follows it", async () => {
@@ -631,7 +631,7 @@ end
     await composeBeat(h, (ui) => {
       void ui.text.change("line write", "dialogue", [{ text: "B" }], true);
     });
-    const before = texts(h, ".dialogue > .text")[0];
+    const before = texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")[0];
     expect(before?.endsWith("B")).toBe(true);
     expect(before).not.toBe("B");
 
@@ -640,7 +640,7 @@ end
       void ui.text.change("line write", "dialogue", [{ text: "B" }], true);
     });
 
-    expect(texts(h, ".dialogue > .text")).toEqual(["B"]);
+    expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["B"]);
   });
 });
 
@@ -718,7 +718,7 @@ describe("layout transitions in a composed beat: the maintainer's decision (#182
     try {
       await playNext(h);
 
-      expect(texts(h, ".dialogue > .text")).toEqual(["Second."]);
+      expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["Second."]);
       expect(panels()).toHaveLength(2);
       expect(panels()).toContain(old);
       const fresh = panels().find((el) => el !== old) as any;
@@ -743,7 +743,7 @@ describe("layout transitions in a composed beat: the maintainer's decision (#182
 
       await playNext(h);
 
-      expect(texts(h, ".dialogue > .text")).toEqual(["Third."]);
+      expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["Third."]);
       expect(panels()).toHaveLength(2);
       animations.end();
       await flushMicrotasks(30);
@@ -761,12 +761,12 @@ const apply = (h: { ui: any }, ...ops: any[]) => {
 };
 
 const rewrite = (h: { overlay: HTMLElement }) => {
-  const target = h.overlay.querySelector(".dialogue") as any;
-  return batch({ text: [write("dialogue", JSON.parse(target.__sdTxt))] });
+  const target = h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content)") as any;
+  return batch({ text: [write("content", JSON.parse(target.__sdTxt))] });
 };
 
 const letters = (h: { overlay: HTMLElement }) =>
-  Array.from(h.overlay.querySelectorAll(".dialogue > .text .textletter"));
+  Array.from(h.overlay.querySelectorAll(":is(.content[data-kind=dialogue], .dialogue > .content) > .text .textletter"));
 
 type Ids = { dialogue: string; leaf: string; tag: string };
 
@@ -817,9 +817,9 @@ describe("a composed beat's dedupe after a structural change, round 3 of PR #186
     async (_, { setup, mutate }) => {
       const { h, dialogue } = await showing();
       const line = dialogue();
-      const leafEl = h.overlay.querySelector(".dialogue > .text") as any;
+      const leafEl = h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text") as any;
       const ids: Ids = {
-        dialogue: (h.overlay.querySelector(".dialogue") as any).__sdId,
+        dialogue: (h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content)") as any).__sdId,
         leaf: leafEl.__sdId,
         tag: leafEl.tagName.toLowerCase(),
       };
@@ -835,7 +835,7 @@ describe("a composed beat's dedupe after a structural change, round 3 of PR #186
       h.ui.onReceiveNotification(rewrite(h));
       await flushMicrotasks(10);
 
-      expect(texts(h, ".dialogue > .text")).toEqual([line]);
+      expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual([line]);
       expect(letters(h).some((l) => before.includes(l))).toBe(false);
 
       const rebuilt = letters(h);
@@ -898,7 +898,7 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
     try {
       h.ui.onReceiveNotification(
         batch({
-          text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
+          text: [write("content", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
       );
@@ -921,7 +921,7 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
 
   const animation = (h: { overlay: HTMLElement }) =>
     AnimateElementsMessage.type.request({
-      effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],
+      effects: [{ element: (h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content)") as any).__sdId, animations: [] }],
     });
 
   test("an animation a batch carries is answered with the effects it played", async () => {
@@ -961,8 +961,8 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
 
 describe("one decision per beat, round 4 of PR #1865", () => {
   const ids = (h: { overlay: HTMLElement }) => ({
-    leaf: (h.overlay.querySelector(".dialogue > .text") as any).__sdId as string,
-    shown: JSON.parse((h.overlay.querySelector(".dialogue") as any).__sdTxt),
+    leaf: (h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content) > .text") as any).__sdId as string,
+    shown: JSON.parse((h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content)") as any).__sdTxt),
     name: JSON.parse((h.overlay.querySelector(".speakername") as any).__sdTxt),
   });
 
@@ -975,7 +975,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
     const nameLeaf = h.overlay.querySelector(".speakername > .text")!;
     const nameLetters = Array.from(nameLeaf.childNodes);
     const line = dialogue();
-    h.ui.onReceiveNotification(batch({ text: [write("dialogue", played(shown))] }));
+    h.ui.onReceiveNotification(batch({ text: [write("content", played(shown))] }));
     await flushMicrotasks(10);
     const time = controlTime(h);
     try {
@@ -984,7 +984,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
           text: [
             write("speakername", name, { instant: false, time: 1_100 }),
             [UpdateElementMessage.type.request({ element: leaf, style: { color: "red" } } as any)],
-            write("dialogue", played(shown), { instant: false, time: 1_100 }),
+            write("content", played(shown), { instant: false, time: 1_100 }),
           ],
           time: 1_100,
         }),
@@ -1007,7 +1007,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
     const { h, dialogue } = await showing();
     const { leaf, shown } = ids(h);
     const line = dialogue();
-    h.ui.onReceiveNotification(batch({ text: [write("dialogue", played(shown))] }));
+    h.ui.onReceiveNotification(batch({ text: [write("content", played(shown))] }));
     await flushMicrotasks(10);
     const time = controlTime(h);
     try {
@@ -1017,7 +1017,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
             [UpdateElementMessage.type.request({ element: leaf, content: { text: "" } } as any)],
             [
               WriteTextMessage.type.request({
-                target: "dialogue",
+                target: "content",
                 instructions: played(shown) as any,
                 instant: false,
                 time: 1_100,
@@ -1101,7 +1101,7 @@ describe("round 5 of PR #1865", () => {
     try {
       h.ui.onReceiveNotification(
         batch({
-          text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
+          text: [write("content", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
       );
@@ -1120,14 +1120,14 @@ describe("round 5 of PR #1865", () => {
   test("an animation a batch waiting for its commit carries is answered with the disconnect error when STOP calls the batch off (#1219)", async () => {
     const { h } = await showing();
     const exit = AnimateElementsMessage.type.request({
-      effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],
+      effects: [{ element: (h.overlay.querySelector(":is(.content[data-kind=dialogue], .dialogue > .content)") as any).__sdId, animations: [] }],
     });
     const answered = h.game.connection.expect(exit);
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
         batch({
-          text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
+          text: [write("content", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           image: [exit],
           time: 1_100,
         }),
@@ -1185,7 +1185,7 @@ describe("a layout's own text in a written target is a placeholder a write repla
                   time: 1_100,
                 }),
               ],
-              write("dialogue", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
+              write("content", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
             ],
             time: 1_100,
           }),

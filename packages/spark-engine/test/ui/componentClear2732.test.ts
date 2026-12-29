@@ -8,13 +8,13 @@ const PREFIX = `define image.SKY {
 `;
 
 const KINDS = [
-  ["text", "title", "text", "^: Chapter One", "ui/write-text"],
-  ["picture", "badge", "image", "[[show badge SKY]]\n  A sky.", "ui/write-image"],
+  ["text", "title", "content #kind=title", "text", "^: Chapter One", "ui/write-text"],
+  ["picture", "badge", "badge", "image", "[[show badge SKY]]\n  A sky.", "ui/write-image"],
 ] as const;
 
-const source = (tag: string, leaf: string, line: string, mark: string, uses: number) => `${PREFIX}
+const source = (element: string, leaf: string, line: string, mark: string, uses: number) => `${PREFIX}
 component banner {
-  frame { ${tag}${mark} { ${leaf} } }
+  frame { ${element}${mark} { ${leaf} } }
 }
 
 define config.ui {
@@ -56,9 +56,9 @@ const writes = (messages: any[], method: string, target: string) =>
 const isClear = (m: any) => (m.params?.instructions ?? []).length === 0;
 
 describe("#clear on an element inside a component (I-2732)", () => {
-  describe.each(KINDS)("%s", (_, tag, leaf, line, method) => {
+  describe.each(KINDS)("%s", (_, tag, element, leaf, line, method) => {
     test.each([1, 2])("used %s time(s): every copy empties at the next line, and a reconnect puts back none", async (uses) => {
-      const { h, ui, beats } = await play(source(tag, leaf, line, " #clear", uses));
+      const { h, ui, beats } = await play(source(element, leaf, line, " #clear", uses));
       const ids: string[] = ui.findIds(tag);
       expect(ids).toHaveLength(uses);
       const paths = (ui.textElements(tag) as any[]).map((el) => ui.elementPath(el));
@@ -81,7 +81,7 @@ describe("#clear on an element inside a component (I-2732)", () => {
     });
 
     test.each([1, 2])("used %s time(s) without #clear: every copy keeps its content, as the old rule left it", async (uses) => {
-      const { h, ui, beats } = await play(source(tag, leaf, line, "", uses));
+      const { h, ui, beats } = await play(source(element, leaf, line, "", uses));
       const ids: string[] = ui.findIds(tag);
       expect(ids).toHaveLength(uses);
       const emptied = writes(h.messages.slice(beats[1]), method, tag)
@@ -93,7 +93,7 @@ describe("#clear on an element inside a component (I-2732)", () => {
 
   test("the marks recorded before connecting, as the checkpoint builder records them, are the paths the mounted copies get", async () => {
     let recorded: string[] = [];
-    const h = createHarness(source("title", "text", "^: Chapter One", " #clear", 2), 0, {
+    const h = createHarness(source("content #kind=title", "text", "^: Chapter One", " #clear", 2), 0, {
       beforeConnect: (game) => {
         recorded = [...((game.module.ui as any).catalog._clearPaths.get("title") ?? [])].filter((path: string) =>
           path.startsWith("layout:textbox@"),
@@ -144,12 +144,12 @@ end
 
   test("editing a component's body changes the key root of the layout that calls it", () => {
     const rootOf = (mark: string) => {
-      const h = createHarness(source("title", "text", "^: Chapter One", mark, 1), 0, { connect: false });
+      const h = createHarness(source("content #kind=title", "text", "^: Chapter One", mark, 1), 0, { connect: false });
       return (h.game.module.ui as any).catalog._roots.get("layout:textbox");
     };
     expect(rootOf("")).toMatch(/^layout:textbox@[0-9a-f]{16}$/);
     expect(rootOf(" #clear")).not.toBe(rootOf(""));
-    const { errors } = compileUI(source("title", "text", "^: Chapter One", " #clear", 1));
+    const { errors } = compileUI(source("content #kind=title", "text", "^: Chapter One", " #clear", 1));
     expect(errors).toEqual([]);
   });
 });

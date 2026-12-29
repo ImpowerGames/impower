@@ -171,9 +171,9 @@ layout phone {
     shownIn: "dialogue",
   },
   {
-    name: "an element matched by its class, not its tag",
+    name: "a content with a class of its own",
     source: `layout phone {
-  bubble.dialogue #variant=receive { text }
+  content.bubble #kind=dialogue #variant=receive { text }
 }`,
     shownIn: "phone",
   },

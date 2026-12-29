@@ -93,7 +93,7 @@ const lastSent = (messages: any[], id: string, kind: "style" | "attributes", key
 async function giveEntriesALook(h: Harness) {
   const ui: any = h.game.module.ui;
   await ui.style.update("bubble", { "--glow": "1", outline: "1px solid red" });
-  await ui.attributes.update("bubble", { class: "template dialogue bubble lit" });
+  await ui.attributes.update("bubble", { class: "template bubble lit" });
   await flushMicrotasks(10);
 }
 
@@ -104,7 +104,7 @@ function expectNoLook(h: Harness, since: number) {
       expect(lastSent(h.messages, id, "style", key) ?? null, `${id} ${key}`).toBeNull();
     }
     const cls = lastSent(h.messages, id, "attributes", "class");
-    expect(cls === undefined || cls === "template dialogue bubble", `${id} class ${cls}`).toBe(true);
+    expect(cls === undefined || cls === "template bubble", `${id} class ${cls}`).toBe(true);
   }
 }
 

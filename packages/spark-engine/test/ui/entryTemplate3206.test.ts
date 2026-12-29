@@ -533,7 +533,7 @@ end
       children: Node[];
     }
     const visit = (node: Node): string[] => {
-      const [tag, , name] = node.name.split(" ");
+      const [tag, name] = node.name.split(" ");
       return tag === "template" ? [name ?? ""] : node.children.flatMap(visit);
     };
     return visit((h.game.module.ui as unknown as { _root: Node })._root);

@@ -236,7 +236,7 @@ end
         .map((m: any) => (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""))
         .at(-1);
     };
-    expect({ raffles: shows("dialogue raffles_box"), bunny: shows("dialogue bunny_box") }).toEqual({
+    expect({ raffles: shows("content raffles_box"), bunny: shows("content bunny_box") }).toEqual({
       raffles: "Left one.",
       bunny: "Right one.",
     });

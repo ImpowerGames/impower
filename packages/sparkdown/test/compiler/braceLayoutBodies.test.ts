@@ -356,7 +356,7 @@ describe("dotted classes", () => {
 });
 
 describe("one-line blocks", () => {
-  test("`title { stroke; text }` has two children", () => {
+  test("`content { stroke; text }` has two children", () => {
     const { tree, struct } = lowered(
       `layout hud {\n  content #kind=title { stroke; text }\n}\n`,
       "layout",
@@ -366,7 +366,7 @@ describe("one-line blocks", () => {
       "stroke",
       "text",
     ]);
-    expect(struct.title).toEqual({ stroke: {}, text: {} });
+    expect(struct.content).toEqual({ stroke: {}, text: {} });
   });
 
   test("`#value = {x}` is still a binding", () => {

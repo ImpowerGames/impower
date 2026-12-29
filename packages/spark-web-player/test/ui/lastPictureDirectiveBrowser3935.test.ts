@@ -16,7 +16,7 @@ const FADES = `define style.portrait {
   (@hide) { opacity = 0 }
 }`;
 
-const LATE_WORDS = `define style.action {
+const LATE_WORDS = `define style.told {
   opacity = 1
   height = "20px"
   transition = "height 0.3s linear"
@@ -68,7 +68,7 @@ define animation.blink {
 layout main {
   ${portrait}
   content #kind=dialogue #clear { text }
-  content #kind=action #clear { text }
+  content.told #kind=action #clear { text }
   speakername #clear { text }
 }
 

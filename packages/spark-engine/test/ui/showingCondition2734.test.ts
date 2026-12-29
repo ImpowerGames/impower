@@ -302,7 +302,7 @@ end
 }
 
 layout main {
-  content #kind=action #clear {
+  content.told #kind=action #clear {
     text
     badge {
       text "!"
@@ -313,7 +313,7 @@ layout main {
   }
 }
 
-define style.action {
+define style.told {
   (@hide) { opacity = 0 }
 }
 

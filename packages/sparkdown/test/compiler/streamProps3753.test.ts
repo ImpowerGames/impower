@@ -234,7 +234,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
 
   test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are (I-3167)", () => {
     const withProp = (name: string) =>
-      layout("").replace("content.bubble #kind=dialogue {", `content.bubble #kind=dialogue #${name}=cards {`);
+      layout("").replace("template.bubble #kind=dialogue {", `template.bubble #kind=dialogue #${name}=cards {`);
     const unrecognized = (name: string) =>
       reports(withProp(name)).filter((line) => line.includes(`| unknown-prop {"prop":"${name}"`));
     for (const name of ["data_stream_stack", "data_stream_reserved"]) {

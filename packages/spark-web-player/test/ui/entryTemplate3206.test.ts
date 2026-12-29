@@ -44,7 +44,7 @@ const textsAt = (h: DOMHarness, selector: string) =>
 describe("a stream entry made from a template element shows its line in the player (#3206)", () => {
   test("a template that wraps the kind element in a component shows each line in that element", async () => {
     const h = await playAll("  stream {\n    template.bubble { framed { content #kind=dialogue { text } } }\n  }");
-    expect(textsAt(h, ".phone > .stream > .template.bubble > .box > .dialogue > .text"), h.overlay.innerHTML).toEqual([
+    expect(textsAt(h, ".phone > .stream > .template.bubble > .box > .content[data-kind=dialogue] > .text"), h.overlay.innerHTML).toEqual([
       "first line",
       "second line",
     ]);
@@ -52,7 +52,7 @@ describe("a stream entry made from a template element shows its line in the play
 
   test("a template carrying the kind as a class shows each line in its own text", async () => {
     const h = await playAll("  stream {\n    template.bubble #kind=dialogue { text }\n  }");
-    expect(textsAt(h, ".phone > .stream > .template.dialogue.bubble > .text"), h.overlay.innerHTML).toEqual([
+    expect(textsAt(h, ".phone > .stream > .template[data-kind=dialogue].bubble > .text"), h.overlay.innerHTML).toEqual([
       "first line",
       "second line",
     ]);

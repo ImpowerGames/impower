@@ -24,7 +24,7 @@ component incoming {
 }
 
 layout phone {
-  stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} { template.dialogue { incoming } }
+  stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} { template #kind=dialogue { incoming } }
 }
 
 define style.bubble {
@@ -97,7 +97,7 @@ const writes = (h: Harness, id: string) =>
     .map((m) => m.params.instructions.map((i: any) => i.text).join(""));
 
 const bubbleIds = (h: Harness, variant: string) =>
-  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === `dialogue bubble ${variant} incoming`)
+  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === `content bubble ${variant} incoming`)
     .map((m) => m.params.element as string);
 
 const page = (h: Harness) => {
@@ -149,7 +149,7 @@ test("reconnection during the leave restores the current run without waiting on 
   expect(page(h).map((entry: any) => [entry.text, entry.reserved, entry.carried]))
     .toEqual([["kept and more", false, true], ["later", true, false]]);
   const [kept] = page(h);
-  expect(writes(h, kept.id)).toContain("kept and more");
+  expect(writes(h, kept.bubble)).toContain("kept and more");
   h.releasePresence();
   h.releaseLayout();
   await flushMicrotasks(60);

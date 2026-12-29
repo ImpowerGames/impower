@@ -411,7 +411,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     const layouts = pauses
       .map(
         ([pause], i) =>
-          `layout log${i} {\n  stream #advance=auto #pause=${pause} {\n    template.dialogue { text }\n  }\n}\n`,
+          `layout log${i} {\n  stream #advance=auto #pause=${pause} {\n    template #kind=dialogue { text }\n  }\n}\n`,
       )
       .join("\n");
     const h = createHarness(`${DEFS()}\n${layouts}\nscene start\n  RAFFLES: one\nend\n`, 0, {

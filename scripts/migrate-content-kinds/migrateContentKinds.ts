@@ -114,7 +114,7 @@ export function migrateMarkdownContentKinds(source: string): ContentKindResult {
 
 const BODY_HEADER = /(^|\n)[ \t]*(?:replace[ \t]+|override[ \t]+)?(?:layout|component)[ \t]+[A-Za-z_]/;
 
-const OLD_ELEMENT = /(^|[{;])[ \t]*(dialogue|action|title|heading|transitional)(\.[\w-]+)*[ \t]*([{#]|$)/m;
+const OLD_ELEMENT = /(^|[{;])[ \t]*(dialogue|action|title|heading|transitional)(\.[\w-]+)*([ \t]*(\{|$)|[ \t]+#)/m;
 
 const OLD_TEMPLATE = /template[.\w-]*\.(dialogue|action|title|heading|transitional)\b/;
 
@@ -139,7 +139,7 @@ function writtenText(raw: string, from: number, masked: readonly { from: number;
     const escape = hole ? null : ESCAPE.exec(raw);
     const step = hole ? hole.to - from - i : escape ? escape[0].length : 1;
     const code = escape?.[0][1];
-    const char = hole ? " " : !escape ? raw[i]! : code === "n" ? "\n" : code === "t" ? "\t" : escape[0].length === 2 ? code! : " ";
+    const char = hole ? (raw[i - 1] === "=" ? "0" : " ") : !escape ? raw[i]! : code === "n" ? "\n" : code === "t" ? "\t" : escape[0].length === 2 ? code! : " ";
     text += char;
     at.push(from + i);
     i += step;

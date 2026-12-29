@@ -11,7 +11,9 @@ define font.fancy {
 }
 
 define style.action {
-  font_family = "fancy"
+  (> content) {
+    font_family = "fancy"
+  }
 }
 
 replace layout textbox {

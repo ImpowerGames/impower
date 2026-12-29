@@ -12,7 +12,7 @@ layout stage_ui {
   photo.kept { image }
   content.left #kind=action ${clear} { text }
   content.right #kind=action { text }
-  content #kind=dialogue #clear { text }
+  content.said #kind=dialogue #clear { text }
 }
 
 scene start
@@ -53,7 +53,7 @@ const frameOf = (h: Harness) => {
     pictures,
     left: lettersIn(frame, "left"),
     right: lettersIn(frame, "right"),
-    dialogue: lettersIn(frame, "dialogue"),
+    dialogue: lettersIn(frame, "said"),
   };
 };
 

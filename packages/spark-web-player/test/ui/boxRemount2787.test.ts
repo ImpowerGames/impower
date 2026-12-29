@@ -36,7 +36,7 @@ const inShell = (story: string) =>
     )
     .replace("[[open main]]", "[[open shell to page]]");
 
-const BOX = `content #kind=dialogue {
+const BOX = `content.said #kind=dialogue {
     if expanded then
       text.first
     else
@@ -56,7 +56,7 @@ async function next(h: DOMHarness) {
 }
 
 const texts = (h: DOMHarness) =>
-  [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .text")].map(
+  [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .content[data-kind=dialogue] .text")].map(
     (el) => `${el.classList.contains("second") ? "second" : "first"}=${el.textContent ?? ""}`,
   );
 
@@ -92,7 +92,7 @@ const release = (h: DOMHarness) => {
 const at = advanceTo;
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .text .textletter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .content[data-kind=dialogue] .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -125,11 +125,11 @@ describe("a box's text across a remount of its content (#2787)", () => {
     const h = createDOMHarness(
       source(`if expanded then
     wrapper.first {
-      content #kind=dialogue { text }
+      content.said #kind=dialogue { text }
     }
   else
     wrapper.second {
-      content #kind=dialogue { text }
+      content.said #kind=dialogue { text }
     }
   end`),
       0,
@@ -140,7 +140,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
     await next(h);
     expect(texts(h)).toEqual(["first=slight problem"]);
     await toggle(h);
-    expect(h.overlay.querySelector(".main .wrapper.second .dialogue")).not.toBeNull();
+    expect(h.overlay.querySelector(".main .wrapper.second .content[data-kind=dialogue]")).not.toBeNull();
     expect(texts(h)).toEqual(["first=slight problem"]);
   });
 
@@ -167,7 +167,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
 
   test("a box whose layout an outer layout's branch rehosts keeps its line", async () => {
     const h = createDOMHarness(
-      inShell(source(`content #kind=dialogue {
+      inShell(source(`content.said #kind=dialogue {
     text
   }`)),
       0,
@@ -178,13 +178,13 @@ describe("a box's text across a remount of its content (#2787)", () => {
     await next(h);
     expect(texts(h)).toEqual(["first=slight problem"]);
     await toggle(h);
-    expect(h.overlay.querySelector(".shell .panel.second .page .dialogue")).not.toBeNull();
+    expect(h.overlay.querySelector(".shell .panel.second .page .content[data-kind=dialogue]")).not.toBeNull();
     expect(texts(h)).toEqual(["first=slight problem"]);
   });
 
   test("a text slot a for loop adds receives the box's line, and a sibling with its own words keeps them", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     for row in rows do
       text
     end
@@ -288,16 +288,16 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
     Object.fromEntries(
       ["back", "gone"].map((name) => [
         name,
-        [...h.overlay.querySelectorAll<HTMLElement>(`:is(.main, .page) .dialogue.${name} > .text`)].map(
+        [...h.overlay.querySelectorAll<HTMLElement>(`:is(.main, .page) .content[data-kind=dialogue].${name} > .text`)].map(
           (el) => el.textContent ?? "",
         ),
       ]),
     );
 
-  const PAIR = `content.back #kind=dialogue {
+  const PAIR = `content.back.said #kind=dialogue {
       text
     }
-    content.gone #kind=dialogue #clear {
+    content.gone.said #kind=dialogue #clear {
       text
     }`;
 
@@ -367,7 +367,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
 
 describe("a line still typing keeps its reveal when the whole box is replaced (#2787)", () => {
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .textletter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .content[data-kind=dialogue] .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -382,18 +382,18 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
     [
       "an if branch",
       source(`if expanded then
-    content.first #kind=dialogue {
+    content.first.said #kind=dialogue {
       text
     }
   else
-    content.second #kind=dialogue {
+    content.second.said #kind=dialogue {
       text
     }
   end`),
     ],
     [
       "an outer layout's slot",
-      inShell(source(`content #kind=dialogue {
+      inShell(source(`content.said #kind=dialogue {
     text
   }`)),
     ],
@@ -417,7 +417,7 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
 
   test("in a box limited to the line's speaker", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue #speaker=raffles {
+      source(`content.said #kind=dialogue #speaker=raffles {
     if expanded then
       text.first
     else
@@ -444,7 +444,7 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
     expect(before.length).toBeGreaterThan(0);
     expect(before.length).toBeLessThan("slight problem".length);
     await toggle(h);
-    expect(h.overlay.querySelector(".main .dialogue .text.second")?.textContent).toBe(
+    expect(h.overlay.querySelector(".main .content[data-kind=dialogue] .text.second")?.textContent).toBe(
       "slight problem",
     );
     expect(shown(h)).toBe(before);
@@ -455,7 +455,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
   const typed = (text: string) => [...text].map((t, i) => ({ text: t, after: i * 0.05 }));
 
   const shownIn = (h: DOMHarness, box: string) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .textletter`)]
+    [...h.overlay.querySelectorAll<HTMLElement>(`.main .content[data-kind=${box}] .textletter`)]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -468,7 +468,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
 
   test("two boxes written the same line at the same time each keep their reveal across a pause and a remount of one", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     if expanded then
       text.first
     else
@@ -497,7 +497,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
     await at(1100);
     release(h);
     await toggle(h);
-    expect(h.overlay.querySelector(".main .dialogue .text.second")?.textContent).toBe(
+    expect(h.overlay.querySelector(".main .content[data-kind=dialogue] .text.second")?.textContent).toBe(
       "slight problem",
     );
     expect(shownIn(h, "dialogue")).toBe(dialogue);
@@ -513,7 +513,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
     "a box limited to the speaker whose earlier text %s the typing write's characters resumes after them",
     async (_name, earlier, current) => {
       const h = createDOMHarness(
-        source(`content #kind=dialogue #speaker=raffles {
+        source(`content.said #kind=dialogue #speaker=raffles {
     if expanded then
       text.first
     else
@@ -535,7 +535,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
       expect(before.startsWith(earlier)).toBe(true);
       expect(before.length).toBeLessThan(earlier.length + current.length);
       await toggle(h);
-      expect(h.overlay.querySelector(".main .dialogue .text.second")?.textContent).toBe(
+      expect(h.overlay.querySelector(".main .content[data-kind=dialogue] .text.second")?.textContent).toBe(
         earlier + current,
       );
       expect(shownIn(h, "dialogue")).toBe(before);
@@ -571,22 +571,22 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
   const story = (mode: string, limit: string) => {
     if (mode === "box") {
       return source(`if expanded then
-    content.first #kind=dialogue${limit} {
+    content.first.said #kind=dialogue${limit} {
       text
     }
   else
-    content.second #kind=dialogue${limit} {
+    content.second.said #kind=dialogue${limit} {
       text
     }
   end`);
     }
     if (mode === "outer slot") {
-      return inShell(source(`content #kind=dialogue${limit} {
+      return inShell(source(`content.said #kind=dialogue${limit} {
     text
   }`));
     }
     if (mode === "loop") {
-      return source(`content #kind=dialogue${limit} {
+      return source(`content.said #kind=dialogue${limit} {
     for row in rows do
       text
     end
@@ -594,13 +594,13 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
         .replace("store expanded = true", "store expanded = true\n\nstore rows = { 1 }")
         .replace("  expanded = not expanded", "  expanded = not expanded\n  rows = { 1, 2 }");
     }
-    return source(`content #kind=dialogue${limit} {
+    return source(`content.said #kind=dialogue${limit} {
     ${BRANCH}
   }`);
   };
 
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .textletter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .content[data-kind=dialogue] .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -638,11 +638,11 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 
   test("while the line's box still arrives", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     ${BRANCH}
   }`).replace(
         "layout main {",
-        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
+        "define style.said {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -666,7 +666,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 
   test("after many other typed writes", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     ${BRANCH}
   }
   content #kind=action {
@@ -699,7 +699,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 describe("a replayed line resumes where a line never replayed has got to (#2787)", () => {
   const typed = (text: string) => [...text].map((t, i) => ({ text: t, after: i * 0.05 }));
 
-  const PAIR = source(`content #kind=dialogue {
+  const PAIR = source(`content.said #kind=dialogue {
     if expanded then
       text.first
     else
@@ -711,7 +711,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   }`);
 
   const shownIn = (h: DOMHarness, box: string) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .textletter`)].filter((el) => {
+    [...h.overlay.querySelectorAll<HTMLElement>(`.main .content[data-kind=${box}] .textletter`)].filter((el) => {
       const reveal = (el as any).__sdReveal;
       return reveal
         ? reveal.currentTime != null &&
@@ -817,7 +817,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
     await pair(h, 20, [{ text: "prefix " }, ...typed("slight problem")], 1);
     await pause(h, 100, 1100);
     await toggle(h);
-    expect(h.overlay.querySelector(".main .dialogue .text.second")?.textContent).toBe(
+    expect(h.overlay.querySelector(".main .content[data-kind=dialogue] .text.second")?.textContent).toBe(
       "prefix slight problem",
     );
     const now = same(h);
@@ -860,7 +860,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
 
   test("a line the beat wait releases after a pause during its box's arrival leaves a replay showing the letters of a box never replayed (#2861)", async () => {
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     if expanded then
       text.first
     else
@@ -868,7 +868,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
     end
   }`).replace(
         "layout main {",
-        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
+        "define style.said {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -892,7 +892,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   test("with an authored 5 ms letter spacing, a pause that spans the line's start within the lead leaves a replay showing the letters of a box never replayed (#2861)", async () => {
     const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const h = createDOMHarness(
-      source(`content #kind=dialogue {
+      source(`content.said #kind=dialogue {
     if expanded then
       text.first
     else

@@ -302,8 +302,8 @@ const pageWords = (h: Harness): string[] =>
   h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join(""));
 
 test.each([
-  ["[[open textbox]] Opened.", "layoutaction", ["textbox/action"]],
-  ["[[open letter]] MARA: Opened.", "layoutdialogue", ["letter/dialogue"]],
+  ["[[open textbox]] Opened.", "action", ["textbox/action"]],
+  ["[[open letter]] MARA: Opened.", "dialogue", ["letter/dialogue"]],
 ])("a layout that a line both opens and turns opens on the line's own kind (I-3866): %s", async (line, root, open) => {
   const h = await start(`layout letter {
   slot { signature | dialogue }
@@ -320,7 +320,7 @@ end
   expect(openLayouts(h)).toEqual(open);
   const created = createdSince(h);
   expect(created).toContain(root);
-  for (const other of ["layoutaction", "layoutdialogue", "signature"].filter((name) => name !== root)) {
+  for (const other of ["action", "dialogue", "signature"].filter((name) => name !== root)) {
     expect(created).not.toContain(other);
   }
 });
@@ -411,8 +411,8 @@ describe("a line turns a layout that its own directives open, without the first 
     h.reset();
     await next(h);
     expect(openLayouts(h)).toEqual(["textbox/action"]);
-    expect(createdSince(h)).toContain("layoutaction");
-    expect(createdSince(h)).not.toContain("layoutdialogue");
+    expect(createdSince(h)).toContain("action");
+    expect(createdSince(h)).not.toContain("dialogue");
   });
 
   test.each(["[[open hud to letter]]", "[[close hud]] [[open hud to letter]]"])("when the layout opens inside another and the line writes %s", async (directive) => {
@@ -433,7 +433,7 @@ scene start
 end
 `);
     expect(openLayouts(h)).toEqual(["hud/letter/dialogue"]);
-    expect(createdSince(h)).toContain("layoutdialogue");
+    expect(createdSince(h)).toContain("dialogue");
     expect(createdSince(h)).not.toContain("signature");
     expect(wordsShown(h)).toBe("dialogue: Hello.");
   });

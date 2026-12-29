@@ -49,19 +49,19 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
     [
       "a stream entry rooted at a kind-named element",
       "  stream {\n    template.bubble #kind=dialogue { framed { content { text } } }\n  }",
-      ".phone > .stream > .dialogue.bubble > .box > .dialogue > .text",
+      ".phone > .stream > .bubble > .box > .content > .text",
       ["slot line one", "slot line two"],
     ],
     [
       "a plain layout",
       "  content #kind=dialogue { framed { content #kind=dialogue { text } } }",
-      ".phone > .dialogue > .box > .dialogue > .text",
+      ".phone > .content[data-kind=dialogue] > .box > .content[data-kind=dialogue] > .text",
       ["slot line two"],
     ],
     [
       "a plain wrapper in a plain layout",
       "  content #kind=dialogue { wrap { content #kind=dialogue { text } } }",
-      ".phone > .dialogue > .wrap > .dialogue > .text",
+      ".phone > .content[data-kind=dialogue] > .wrap > .content[data-kind=dialogue] > .text",
       ["slot line two"],
     ],
   ])("shows the line in a kind-named element around the text: %s", async (_, body, leaf, expected) => {
@@ -73,13 +73,13 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
     [
       "a stream entry",
       "  stream {\n    template.bubble #kind=dialogue { framed { text } }\n  }",
-      ".phone > .stream > .dialogue.bubble > .box > .text",
+      ".phone > .stream > .bubble > .box > .text",
       2,
     ],
     [
       "a plain layout",
       "  content #kind=dialogue { framed { text } }",
-      ".phone > .dialogue > .box > .text",
+      ".phone > .content[data-kind=dialogue] > .box > .text",
       1,
     ],
   ])("leaves a text with no kind-named element directly around it empty: %s", async (_, body, leaf, count) => {

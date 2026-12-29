@@ -64,7 +64,7 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
 `;
     const stream = layoutAst(source).phone.children[0];
     expect(stream.templates.map((t: any) => [t.tag, t.classes])).toEqual([["template", ["bubble"]]]);
-    expect(warnings(source)).toContain(`4: ${NOT_TEMPLATE("stream", "dialogue.bubble")}`);
+    expect(warnings(source)).toContain(`4: ${coded("component-without-template", { owner: "stream", head: "content.bubble" })}`);
   });
 
   test("a cast's non-template child gets the warning with the template form", () => {
@@ -99,7 +99,7 @@ layout phone {
 `;
     const { program } = compile(source);
     expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
-    expect(warnings(source).filter((w) => w.includes("cannot be named"))).toEqual([
+    expect(warnings(source).filter((w) => w.includes("this component is ignored"))).toEqual([
       "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
       "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
       "9: `stream` is a built-in element of streams and casts, so a component cannot be named `stream`; this component is ignored.",
@@ -259,7 +259,7 @@ layout phone {
   test("mark the same words a fresh compile marks", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [file(SOURCE, 1)] } as never);
-    expect(marked(compiler, SOURCE)).toEqual(["10:framed", "11:dialogue", "12:template", "13:#variant=left"]);
+    expect(marked(compiler, SOURCE)).toEqual(["10:framed", "11:content", "12:template", "13:#variant=left"]);
     const inserted = "  Hello again.\n  And again.\n";
     const edited = SOURCE.replace("  Hello.\n", `  Hello.\n${inserted}`);
     compiler.updateDocument({
@@ -269,7 +269,7 @@ layout phone {
     const fresh = new SparkdownCompiler();
     fresh.configure({ files: [file(edited, 1)] } as never);
     expect(marked(compiler, edited)).toEqual(marked(fresh, edited));
-    expect(marked(compiler, edited)).toEqual(["12:framed", "13:dialogue", "14:template", "15:#variant=left"]);
+    expect(marked(compiler, edited)).toEqual(["12:framed", "13:content", "14:template", "15:#variant=left"]);
   });
 });
 

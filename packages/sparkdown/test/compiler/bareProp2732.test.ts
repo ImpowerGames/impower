@@ -59,7 +59,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
       "layout hud {\n  content #kind=title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.layout?.hud).toMatchObject({
-      title: { $clear: true },
+      content: { $clear: true },
       note: {},
     });
   });
@@ -69,7 +69,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
       "layout hud {\n  content #kind=title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.layout?.hud).toMatchObject({
-      title: { text: {}, $clear: true },
+      content: { text: {}, $clear: true },
       note: { text: {} },
     });
     expect((program as any).context?.layout?.hud?.note).not.toHaveProperty("$clear");

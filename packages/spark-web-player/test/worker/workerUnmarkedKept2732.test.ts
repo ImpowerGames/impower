@@ -36,8 +36,8 @@ define config.ui {
 
 replace layout textbox {
   box {
-    content #kind=title { text }
-    content #kind=action #clear { text }
+    content.titled #kind=title { text }
+    content.narrated #kind=action #clear { text }
   }
 }
 
@@ -90,12 +90,12 @@ describe("an element without #clear keeps an earlier line's text where a preview
     try {
       await h.compile();
       await h.select(lineOf("Chapter One"));
-      expect(textIn(h.snapshotDOM() as Node, "title")).toContain("Chapter One");
+      expect(textIn(h.snapshotDOM() as Node, "titled")).toContain("Chapter One");
       await h.select(lineOf("First line."));
-      expect(textIn(h.snapshotDOM() as Node, "action")).toContain("First line.");
-      expect(textIn(h.snapshotDOM() as Node, "title")).toContain("Chapter One");
+      expect(textIn(h.snapshotDOM() as Node, "narrated")).toContain("First line.");
+      expect(textIn(h.snapshotDOM() as Node, "titled")).toContain("Chapter One");
       await h.select(lineOf("Second line."));
-      expect(textIn(h.snapshotDOM() as Node, "title")).toContain("Chapter One");
+      expect(textIn(h.snapshotDOM() as Node, "titled")).toContain("Chapter One");
     } finally {
       h.dispose();
     }
@@ -133,7 +133,7 @@ describe("an element without #clear keeps an earlier line's text where a preview
         await h.tick(1000 / 60, 2);
       }
       await settle(20);
-      expect(textIn(h.snapshotDOM() as Node, "title")).toContain("Chapter One");
+      expect(textIn(h.snapshotDOM() as Node, "titled")).toContain("Chapter One");
     } finally {
       await h.controller.stopGame("quit");
       await settle(20);

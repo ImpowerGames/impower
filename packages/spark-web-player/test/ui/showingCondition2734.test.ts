@@ -260,7 +260,7 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
     expect(h.overlay.querySelector(FRAME_UNDER_ACTION)).toBeNull();
 
     await showBeat(h);
-    const action = h.overlay.querySelector(".textbox .action");
+    const action = h.overlay.querySelector(".textbox .action > .content");
     expect(action).not.toBeNull();
     expect(frame!.closest(".hud")).not.toBe(action!.closest(".textbox"));
     expect(action!.textContent).toContain("The door opens.");
@@ -449,7 +449,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
-      expect(h.overlay.querySelector(".dialogue")?.textContent).toContain("Old dialogue.");
+      expect(h.overlay.querySelector(".content[data-kind=dialogue]")?.textContent).toContain("Old dialogue.");
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       await commitHeldBeat(h, timeline);
       expect(h.overlay.getAttribute("data-showing")).toBe("action");

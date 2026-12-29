@@ -432,7 +432,7 @@ end
   test("covers the stage, or fills its slot, with no style of its own", async () => {
     await showing(ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".layoutaction"];
+      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".action"];
       for (const selector of roots) {
         const written = await page.evaluate((wanted) => window.styleRanks.inline(wanted), root(selector));
         expect(written, selector).toHaveLength(1);
@@ -585,7 +585,7 @@ end
     await showing(source, DESKTOP, async (page) => {
       const before = (await page.evaluate(() => window.styleRanks.chosen())).length;
       await page.evaluate(() => window.styleRanks.click());
-      await page.evaluate(() => window.styleRanks.until(".action"));
+      await page.evaluate(() => window.styleRanks.until(".action > .content"));
       await page.waitForFunction(async (count) => {
         await window.styleRanks.run(1);
         return window.styleRanks.chosen().length > count;

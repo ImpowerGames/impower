@@ -107,7 +107,7 @@ ${ANIMATIONS}
 
 layout main {
   ${layout}
-  content #kind=dialogue #clear { text }
+  content.said #kind=dialogue #clear { text }
   content #kind=action #clear { text }
   speakername #clear { text }
 }
@@ -244,7 +244,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a dimmed text box stays dimmed when it arrives again", async () => {
-    const styles = `define style.dialogue {
+    const styles = `define style.said {
   opacity = 1
   transition = "opacity 0.3s linear"
   (@initial) { opacity = 0 }
@@ -255,7 +255,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
       "They slip out.",
       "RAFFLES: [[show portrait bunny]] Now.",
     ]);
-    const [dimmed, narration, returns] = await played(source, 3, 700, ".dialogue");
+    const [dimmed, narration, returns] = await played(source, 3, 700, ".content[data-kind=dialogue]");
     expect(dimmed!.at(-1)!.looks[0]!.opacity, tell(dimmed!)).toBe(0.5);
     for (const frames of [narration!, returns!]) {
       expect(new Set(frames.flatMap(({ looks }) => looks.map(({ opacity }) => opacity))), tell(frames)).toEqual(new Set([0.5]));

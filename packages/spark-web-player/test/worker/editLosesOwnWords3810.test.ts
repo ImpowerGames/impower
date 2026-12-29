@@ -20,7 +20,7 @@ end
 const menu = (second: string) => `layout main {
   textbox {
     content #kind=dialogue { text }
-    content #kind=action { text }
+    content.narrated #kind=action { text }
   }
   choices {
     choice.0 { text "First" }
@@ -55,7 +55,7 @@ layout main {
     illustration { image "BOX" }
   }
   textbox {
-    content #kind=action { text }
+    content.narrated #kind=action { text }
   }
 }
 
@@ -126,7 +126,7 @@ async function editing(text: string, at: string, edits: readonly Edit[], refuse:
     current = current.replace(find, () => replace);
     let wentBare = false;
     const observer = new win.MutationObserver(() => {
-      wentBare ||= !h.overlay.querySelector(".action")?.textContent?.trim();
+      wentBare ||= !h.overlay.querySelector(".content[data-kind=action]")?.textContent?.trim();
     });
     observer.observe(h.overlay, { subtree: true, childList: true, characterData: true });
     await h.edit([{ range, text: replace }]);
@@ -167,22 +167,22 @@ const NARRATE = { find: SPEAK.replace, replace: SPEAK.find };
 
 describe("an edit that stops a beat writing an element with words of its own (I-3810)", () => {
   it.each([
-    { action: 'content #kind=action { text "Then" }', narrated: "Narrated words." },
-    { action: 'content #kind=action #clear { text "Then" }', narrated: "Narrated words." },
-    { action: 'content #kind=action { label { text "Then" } }', narrated: "Then" },
+    { action: 'content.narrated #kind=action { text "Then" }', narrated: "Narrated words." },
+    { action: 'content.narrated #kind=action #clear { text "Then" }', narrated: "Narrated words." },
+    { action: 'content.narrated #kind=action { label { text "Then" } }', narrated: "Then" },
   ])("shows $action as a full display does each time the beat stops writing it", async ({ action, narrated }) => {
     const shown = await editsAlike(worded(action), "Narrated words.", [SPEAK, NARRATE, SPEAK]);
-    expect(words(shown, "action")).toEqual(["Then", narrated, "Then"]);
+    expect(words(shown, "narrated")).toEqual(["Then", narrated, "Then"]);
     expect(paths(shown)).toEqual([LOST, BEAT, LOST]);
     expect(shown.map(({ wentBare }) => wentBare)).toEqual([false, false, false]);
   }, 240_000);
 
   it("repaints only the beat while the beat still writes the element", async () => {
-    const shown = await editsAlike(worded('content #kind=action { text "Then" }'), "Narrated words.", [
+    const shown = await editsAlike(worded('content.narrated #kind=action { text "Then" }'), "Narrated words.", [
       { find: "Narrated words.", replace: "Narrated wordss." },
       { find: "Narrated wordss.", replace: "Narrated wordsss." },
     ]);
-    expect(words(shown, "action")).toEqual(["Narrated wordss.", "Narrated wordsss."]);
+    expect(words(shown, "narrated")).toEqual(["Narrated wordss.", "Narrated wordsss."]);
     expect(paths(shown)).toEqual([BEAT, BEAT]);
   }, 240_000);
 
