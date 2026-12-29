@@ -17,11 +17,11 @@ define style.actor {
 
 layout main {
   actor {
-    dialogue {
+    content #kind=dialogue {
       text
     }
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }

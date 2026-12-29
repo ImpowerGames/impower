@@ -178,8 +178,8 @@ override style.button {
 ```sparkdown
 layout phone {
   stream.thread {
-    template.dialogue.bubble.incoming #variant=receive { text }
-    template.dialogue.bubble.outgoing #variant=send { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
+    template.bubble.outgoing #kind=dialogue #variant=send { text }
   }
 }
 

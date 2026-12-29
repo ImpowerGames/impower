@@ -30,11 +30,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -49,7 +49,7 @@ const PICTURE_STORY = `define image.HERO {
 
 layout main {
   portrait #clear { image }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 scene start
@@ -72,7 +72,7 @@ const BOXED_STORY = `replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -108,7 +108,7 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 scene start

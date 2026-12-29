@@ -35,8 +35,8 @@ const PHONE = `${DEFS}
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -205,7 +205,7 @@ end
 layout talk {
   panel {
     speakername #clear { text }
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
@@ -227,8 +227,8 @@ end
 replace layout exchange {
   panel {
     stream.duo_lines #advance=auto {
-      template.dialogue.duo_line #variant=left { text }
-      template.dialogue.duo_line #variant=right { text }
+      template.duo_line #kind=dialogue #variant=left { text }
+      template.duo_line #kind=dialogue #variant=right { text }
     }
   }
 }
@@ -284,7 +284,7 @@ describe("a variant element in an outer layout's body or a component picks its l
   test("a [receive] line opens the layout whose outer layout holds a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 layout inbox {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
   slot { phone }
 }
 
@@ -308,7 +308,7 @@ end
   test("a [receive] line opens the layout that uses a component holding a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -328,12 +328,12 @@ describe("an entry whose template holds a component (I-2744)", () => {
   test("carries the line's variant and speaker on the template's rendered root", async () => {
     const h = await play(`${DEFS}
 component incoming {
-  dialogue.bubble { text }
+  content.bubble #kind=dialogue { text }
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template #kind=dialogue #variant=receive { incoming }
   }
 }
 
@@ -370,15 +370,15 @@ store alt = false
 
 component incoming {
   if alt then
-    dialogue.bubble.changed { text }
+    content.bubble.changed #kind=dialogue { text }
   else
-    dialogue.bubble.original { text }
+    content.bubble.original #kind=dialogue { text }
   end
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template #kind=dialogue #variant=receive { incoming }
   }
 }
 
@@ -418,13 +418,13 @@ end
 
 component thread {
   stream {
-    template.dialogue { passthrough { slot } }
+    template #kind=dialogue { passthrough { slot } }
   }
 }
 
 layout phone {
   thread {
-    dialogue.bubble { text }
+    content.bubble #kind=dialogue { text }
   }
 }
 
@@ -462,8 +462,8 @@ describe("a limited element without #clear keeps its content through narration (
     const h = await play(`${DEFS}
 layout talk {
   speakername.kept #variant=left { text }
-  dialogue { text }
-  action { text }
+  content #kind=dialogue { text }
+  content #kind=action { text }
 }
 
 scene start
@@ -486,7 +486,7 @@ describe("a stream entry rebuilt from saved state (I-2744)", () => {
   test("keeps a visibility its saved styles give it", async () => {
     const h = createHarness(
       `layout phone {
-  stream { template.dialogue.bubble { text } }
+  stream { template.bubble #kind=dialogue { text } }
 }
 
 scene start
@@ -541,8 +541,8 @@ describe("a stream makes each entry from the template for its line's variant (I-
   const LOG = `${DEFS}
 layout log {
   stream {
-    template.dialogue.mine #variant=left { text }
-    template.dialogue.any { text }
+    template.mine #kind=dialogue #variant=left { text }
+    template.any #kind=dialogue { text }
   }
 }
 
@@ -821,7 +821,7 @@ store side = "${side}"
 
 layout phone {
   stream {
-    template.dialogue.bubble #variant={side} { text }
+    template.bubble #kind=dialogue #variant={side} { text }
   }
 }
 
@@ -847,9 +847,9 @@ describe("a stream template whose variant is bound (I-2907)", () => {
   test("is chosen over an unlimited template for a line of the variant its binding holds", async () => {
     const h = await play(
       boundPhone("receive").replace(
-        "dialogue.bubble #variant={side} { text }",
-        `dialogue.plain { text }
-    template.dialogue.bubble #variant={side} { text }`,
+        "content.bubble #kind=dialogue #variant={side} { text }",
+        `content.plain #kind=dialogue { text }
+    template.bubble #kind=dialogue #variant={side} { text }`,
       ),
     );
     const [entry] = h.game.module.ui.streams.entries("phone") as StreamEntry[];
@@ -863,7 +863,7 @@ describe("a stream template whose variant is bound (I-2907)", () => {
 
 component feed(side) {
   stream {
-    template.dialogue.bubble #variant={side} { text }
+    template.bubble #kind=dialogue #variant={side} { text }
   }
 }
 

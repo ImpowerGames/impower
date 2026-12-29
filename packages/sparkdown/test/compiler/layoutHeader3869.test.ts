@@ -46,7 +46,7 @@ describe("a layout is declared by `layout NAME { … }` and nothing else (I-3869
   });
 
   test("a component's `as` still compiles to the parent it names", () => {
-    const program = compile('component card(title) {\n  text title\n}\n\ncomponent tile(title) as card {\n  text title\n}');
+    const program = compile('component card(title) {\n  text content #kind=title\n}\n\ncomponent tile(title) as card {\n  text content #kind=title\n}');
     expect(errorsOf(program)).toEqual([]);
     expect(program.sparkle?.components?.["tile"]).toMatchObject({ name: "tile", extends: "card", params: ["title"] });
     expect(program.context?.["component"]?.["tile"]).toMatchObject({ $extends: "card" });

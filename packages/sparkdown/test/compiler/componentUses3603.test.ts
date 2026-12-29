@@ -214,7 +214,7 @@ layout phone {
 });
 
 describe("the compiler's checks read a use's props on its outer element (I-3603)", () => {
-  const SPOKEN = "component spoken {\n  dialogue { text }\n}\n";
+  const SPOKEN = "component spoken {\n  content #kind=dialogue { text }\n}\n";
 
   test("two layouts whose uses name the same variant are marked at the variant on each use, once", () => {
     const text = `${SPOKEN}
@@ -263,7 +263,7 @@ layout radio {
   test("a component's name leaves its element named exactly after its kind, and a class on the use does not", () => {
     const holds = (use: string) =>
       holdsLine(
-        compile(used(SPOKEN, `if true then\n    dialogue { text }\n  else\n    ${use}\n  end`)).sparkle,
+        compile(used(SPOKEN, `if true then\n    content #kind=dialogue { text }\n  else\n    ${use}\n  end`)).sparkle,
         "phone",
         "dialogue",
         {},
@@ -280,7 +280,7 @@ layout radio {
   });
 
   test("a component named after a kind of line claims no variant for that kind", () => {
-    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue #variant=receive"));
+    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "content.dialogue #kind=title #variant=receive"));
     expect(variantLayoutKinds(sparkle, "phone", "receive")).toEqual(["box", "dialogue"]);
   });
 
@@ -302,7 +302,7 @@ layout radio {
   });
 
   test("a stream's own props are taken on the use of a component around a stream, and refused elsewhere", () => {
-    const feed = "component feed {\n  stream { template.dialogue { text } }\n}\n";
+    const feed = "component feed {\n  stream { template #kind=dialogue { text } }\n}\n";
     expect(warned(used(feed, "feed #carry=1"))).toEqual([]);
     expect(warned(used(feed, "feed #carry=lots")).map((line) => line.split(" | ")[0])).toEqual(["6 #carry=lots"]);
     expect(warned(used("component tile {\n  box\n}\n", "tile #carry=1")).map((line) => line.split(" | ")[0])).toEqual([

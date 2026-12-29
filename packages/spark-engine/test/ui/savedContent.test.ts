@@ -41,11 +41,11 @@ describe("the plan to restore text", () => {
   test("puts each saved target on its elements, and the last line written on elements two targets share", () => {
     const { state, root, add, plan, saved, names } = savedOf();
     const [first, second] = [add(root, "dialogue"), add(root, "dialogue")];
-    state.text = { dialogue: says("all"), "dialogue#1": says("second"), nobody: says("lost") };
-    state.textWritten = { dialogue: 1, "dialogue#1": 2 };
-    expect(plan()).toEqual({ dialogue: [first.id], "dialogue#1": [second.id], nobody: [] });
-    state.textWritten = { dialogue: 3, "dialogue#1": 2 };
-    expect(plan()).toEqual({ dialogue: [first.id, second.id], "dialogue#1": [], nobody: [] });
+    state.text = { dialogue: says("all"), "content #kind=dialogue#1": says("second"), nobody: says("lost") };
+    state.textWritten = { dialogue: 1, "content #kind=dialogue#1": 2 };
+    expect(plan()).toEqual({ dialogue: [first.id], "content #kind=dialogue#1": [second.id], nobody: [] });
+    state.textWritten = { dialogue: 3, "content #kind=dialogue#1": 2 };
+    expect(plan()).toEqual({ dialogue: [first.id, second.id], "content #kind=dialogue#1": [], nobody: [] });
     expect(names([...saved.heldTextElements()])).toEqual([first.id, second.id]);
   });
 

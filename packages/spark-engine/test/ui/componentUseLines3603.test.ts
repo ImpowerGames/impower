@@ -46,7 +46,7 @@ const created = (h: Harness): { name: string; attributes?: Record<string, unknow
 const createdNames = (h: Harness): string[] => created(h).map(({ name }) => String(name ?? ""));
 
 const PLAIN = `component spoken {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `;
 
@@ -72,7 +72,7 @@ layout phone {
   test("a component used by another component passes the variant on, and the use's variant wins over the body's", async () => {
     const source = story(
       `component spoken {
-  dialogue #variant=send { text }
+  content #kind=dialogue #variant=send { text }
 }
 
 component message {
@@ -103,13 +103,13 @@ component message {
 }
 
 component marked {
-  dialogue.marked { text }
+  content.marked #kind=dialogue { text }
 }
 
 layout phone {
-  dialogue { text }
+  content #kind=dialogue { text }
   ${use}
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open phone]]
@@ -133,7 +133,7 @@ layout phone {
 layout gallery {
   ${use}
   box.plain.${kind} { text }
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -154,7 +154,7 @@ layout gallery {
 
 layout gallery {
   ${use}
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -179,7 +179,7 @@ layout gallery {
 layout gallery {
   card
   card.note
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -200,11 +200,11 @@ layout gallery {
 
 layout gallery {
   shot_of
-  action { text }
+  content #kind=action { text }
 }
 
 layout other {
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -254,11 +254,11 @@ layout pair {
   test.each(["#clear", "#clear={flag}"])("`%s` on a use empties its outer element at the next line", async (clear) => {
     const source = story(
       `component heading_of {
-  title { text }
+  content #kind=title { text }
 }
 
 layout scene_ui {
-  action { text }
+  content #kind=action { text }
   heading_of.kept
   heading_of.cleared ${clear}
 }
@@ -276,11 +276,11 @@ layout scene_ui {
   test("a live `#clear` on a use reads the loop variable of the caller", async () => {
     const source = story(
       `component heading_of {
-  title { text }
+  content #kind=title { text }
 }
 
 layout scene_ui {
-  action { text }
+  content #kind=action { text }
   for clears in {false, true} do
     heading_of #clear={clears}
   end
@@ -299,11 +299,11 @@ layout scene_ui {
   test("a live `#clear` in a component's body reads the component's own parameter for each use", async () => {
     const source = story(
       `component heading_of(clears) {
-  title #clear={clears} { text }
+  content #kind=title #clear={clears} { text }
 }
 
 layout scene_ui {
-  action { text }
+  content #kind=action { text }
   for clears in {false, true} do
     heading_of(clears)
   end
@@ -335,7 +335,7 @@ layout scene_ui {
 }
 
 layout gallery {
-  action { text }
+  content #kind=action { text }
   ${body}
 }
 `,
@@ -361,7 +361,7 @@ layout gallery {
 
 layout gallery {
   box.plain.title { text }
-  action { text }
+  content #kind=action { text }
 }
 
 layout other {
@@ -398,7 +398,7 @@ define style.shot_of {
 layout gallery {
   shot_of
   photo { image }
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -417,7 +417,7 @@ layout gallery {
 
 layout gallery {
   card.note
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -441,7 +441,7 @@ layout gallery {
   cast {
     template.actor { shot_of }
   }
-  action { text }
+  content #kind=action { text }
 }
 `,
       `[[open gallery]]
@@ -456,9 +456,9 @@ layout gallery {
   });
 
   test.each([
-    ["if", "if flag then\n    dialogue { text }\n  else\n    row\n  end"],
-    ["match", "match flag do\n    case true\n      dialogue { text }\n    else\n      row\n  end"],
-    ["for", "for n in (if flag then {1} else {}) do\n    dialogue { text }\n  end"],
+    ["if", "if flag then\n    content #kind=dialogue { text }\n  else\n    row\n  end"],
+    ["match", "match flag do\n    case true\n      content #kind=dialogue { text }\n    else\n      row\n  end"],
+    ["for", "for n in (if flag then {1} else {}) do\n    content #kind=dialogue { text }\n  end"],
   ])("a use of a component that starts with `%s` takes a line only while its line element shows", async (_, body) => {
     const source = (flag: boolean) =>
       story(
@@ -468,7 +468,7 @@ layout gallery {
 
 layout phone {
   spoken.incoming #variant=receive
-  action { text }
+  content #kind=action { text }
 }
 `,
         `[[open phone]]
@@ -563,12 +563,12 @@ layout log {
       story(
         `component feed {
   stream {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 
 layout log {
-  action { text }
+  content #kind=action { text }
   ${use}
 }
 `,
@@ -592,8 +592,8 @@ layout log {
 }
 
 layout stage_ui {
-  action { text }
-  dialogue { text }
+  content #kind=action { text }
+  content #kind=dialogue { text }
   cast {
     template.actor { face.shown ${clear} }
   }

@@ -29,7 +29,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream ${phone} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -513,7 +513,7 @@ layout main {
 
 layout phone {
   stream #carry=2 {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -566,7 +566,7 @@ layout main {
 
 layout phone {
   stream #replace=run #carry=1 {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

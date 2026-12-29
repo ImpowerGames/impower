@@ -49,7 +49,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.cast {
@@ -85,8 +85,8 @@ const SHARED = (rest: string) => `${PEOPLE}
 layout main {
   frame {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
@@ -154,7 +154,7 @@ const SLOWLY = `define typewriter.slow {
   letter_pause = 0.08
 }
 
-${CAST.replace("Where to?", TYPED).replace("dialogue #clear { text }", "dialogue #clear #typewriter=slow { text }")}`;
+${CAST.replace("Where to?", TYPED).replace("content #kind=dialogue #clear { text }", "content #kind=dialogue #clear #typewriter=slow { text }")}`;
 
 const MARGINS = SHARED(`define style.frame {
   display = "flex"
@@ -188,7 +188,7 @@ layout main {
       card.first { text "First" }
     end
   }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.holder {
@@ -239,7 +239,7 @@ const BEFORE = ({
   words,
   back = "z_index = -1",
   badge = 'position = "absolute" top = "0" left = "0"',
-  order = ["dialogue #clear", "action #clear", "badge"],
+  order = ["content #kind=dialogue #clear", "content #kind=action #clear", "badge"],
   arriving = "",
   around = "",
 }: Siblings) => `${PEOPLE}
@@ -377,10 +377,10 @@ const TRACKS = `${PEOPLE}
 layout main {
   frame {
     column {
-      dialogue #clear { text }
+      content #kind=dialogue #clear { text }
       speakername #clear { text }
     }
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
@@ -428,7 +428,7 @@ store composing = true
 layout main {
   handset {
     stream.thread #advance=auto #pause=0.2s #replace=run #stack=bottom {
-      template.dialogue.bubble #from=draft { text }
+      template.bubble #kind=dialogue #from=draft { text }
     }
     if composing then
       composer {
@@ -479,7 +479,7 @@ layout main {
     banner #clear { text }
     frame {
       speakername #clear { text }
-      action #clear { text }
+      content #kind=action #clear { text }
     }
   }
 }
@@ -586,7 +586,7 @@ layout main {
   scroller {
     top_pad { text "Top" }
     speakername #clear { text }
-    action #clear { text }
+    content #kind=action #clear { text }
     bottom_pad { text "Bottom" }
   }
 }
@@ -616,7 +616,7 @@ define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout panel {
@@ -866,7 +866,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
   test.each<[string, Siblings]>([
     ["placed siblings", { frame: 'display = "block"', words: 'position = "relative"', back: "" }],
     ["static siblings", STATIC],
-    ["static siblings, the old one first", { ...STATIC, order: ["action #clear", "dialogue #clear", "badge"] }],
+    ["static siblings, the old one first", { ...STATIC, order: ["content #kind=action #clear", "content #kind=dialogue #clear", "badge"] }],
     ["items of a flex box", { ...STATIC, frame: 'display = "flex" z_index = 0' }],
     [
       "items of a grid with an `order`",
@@ -875,7 +875,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
         frame: 'display = "grid" z_index = 0',
         words: 'position = "static" grid_area = "1 / 1"',
         badge: 'position = "static" grid_area = "1 / 1" order = 3',
-        order: ["badge", "dialogue #clear", "action #clear"],
+        order: ["badge", "content #kind=dialogue #clear", "content #kind=action #clear"],
       },
     ],
     ["static siblings with a backdrop, in a box with no `z_index`", { ...STATIC, frame: 'display = "block"' }],
@@ -885,7 +885,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     ],
     ...['transform = "rotate(4deg)"', "opacity = 0.999"].map((over): [string, Siblings] => [
       `static siblings after one with ${over}`,
-      { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "dialogue #clear", "action #clear"] },
+      { ...STATIC, badge: `position = "static" margin_bottom = "-40px" ${over}`, order: ["badge", "content #kind=dialogue #clear", "content #kind=action #clear"] },
     ]),
   ])("what takes the place of something in its box is drawn over it, and the rest keeps its order, for %s", async (_name, siblings) => {
     await inPage(BEFORE(siblings), async (page) => {
@@ -959,7 +959,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
 
   test.each<[string, Siblings]>([
     ["relative, the new one first", { frame: "", words: 'position = "relative"' }],
-    ["static, the old one first", { frame: "", words: 'position = "static"', order: ["action #clear", "dialogue #clear", "badge"] }],
+    ["static, the old one first", { frame: "", words: 'position = "static"', order: ["content #kind=action #clear", "content #kind=dialogue #clear", "badge"] }],
   ])("the underlay of a box with no background stays behind the background around it while something leaves, for %s", async (_name, siblings) => {
     const arriving = `(@before) { content = "''" position = "absolute" top = "0" left = "0" width = "300px" height = "200px" z_index = -1 background = "rgb(0, 0, 90)" }`;
     const frame = 'display = "block" background = "rgb(120, 130, 140)"';

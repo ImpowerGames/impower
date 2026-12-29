@@ -52,13 +52,13 @@ layout main {
   portrait #clear {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
   caption #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -83,8 +83,8 @@ end
 const STILL_BOX = SOURCE.replace(/define style\.action \{[^}]*\}/, "");
 
 const INLINE = STILL_BOX.replace(
-  "  action #clear {",
-  "  action #clear #transition_property=layout #transition_duration=0.5s {",
+  "  content #kind=action #clear {",
+  "  content #kind=action #clear #transition_property=layout #transition_duration=0.5s {",
 );
 
 const LEAD = 20;
@@ -778,7 +778,7 @@ const MENU = `define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {

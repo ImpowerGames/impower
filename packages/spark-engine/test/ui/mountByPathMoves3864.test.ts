@@ -30,7 +30,7 @@ layout desk {
 }
 
 layout chat {
-  heading { text "Chat" }
+  content #kind=heading { text "Chat" }
   body { slot { room } }
 }
 
@@ -260,7 +260,7 @@ describe("a cast that shows in two places (I-3864)", () => {
 const TURNS = `${INTERFACE.replace("slot { chat | map }", "slot { map | log }")}
 layout log {
   stream {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

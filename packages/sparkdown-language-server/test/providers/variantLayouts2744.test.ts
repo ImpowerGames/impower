@@ -17,8 +17,8 @@ end
 
 const DUEL = `layout duel {
   stream {
-    template.dialogue #variant=left { text }
-    template.dialogue #variant=right { text }
+    template #kind=dialogue #variant=left { text }
+    template #kind=dialogue #variant=right { text }
   }
 }
 `;
@@ -26,8 +26,8 @@ const DUEL = `layout duel {
 const PHONE = `layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -89,7 +89,7 @@ describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 6
   it("warns in a component that two layouts use, where the element is written", () => {
     expect(
       warningsIn(`component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -117,12 +117,12 @@ ${SCENE}`),
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }
 
 layout radio {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 ${SCENE}`),
     ).toEqual([]);
@@ -136,13 +136,13 @@ ${SCENE}`),
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }
 
 layout radio {
   frame {
-    dialogue.dial #variant=receive { text }
+    content.dial #kind=dialogue #variant=receive { text }
   }
 }
 ${SCENE}`),
@@ -165,7 +165,7 @@ ${SCENE}`),
       warningsIn(`layout duel {
   stream {
     template.bubble {
-      dialogue #variant=left { text }
+      content #kind=dialogue #variant=left { text }
     }
   }
 }
@@ -176,7 +176,7 @@ ${SCENE}`),
   it("does not warn for a component only one layout uses", () => {
     expect(
       warningsIn(`component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -195,7 +195,7 @@ ${SCENE}`),
       warningsIn(`layout main {
   box {
     speakername #variant=left #clear { text }
-    dialogue #variant=left #clear { text }
+    content #kind=dialogue #variant=left #clear { text }
   }
 }
 ${SCENE}`),
@@ -227,7 +227,7 @@ describe("hover on #variant= in a layout (I-2744)", { timeout: 60000 }, () => {
     const hover = await hoverAt(
       `layout phone {
   stream {
-    template.bubble.dialogue #variant=receive { text }
+    template.bubble #kind=dialogue #variant=receive { text }
   }
 }
 ${SCENE}`,

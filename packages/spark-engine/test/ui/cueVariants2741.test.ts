@@ -32,8 +32,8 @@ layout main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
-    dialogue #speaker=bunny #clear { text }
-    action #clear { text }
+    content #kind=dialogue #speaker=bunny #clear { text }
+    content #kind=action #clear { text }
   }
 }
 `;
@@ -268,7 +268,7 @@ define config.ui {
 }
 
 layout main {
-  dialogue #${prop}={selected} #clear { text }
+  content #kind=dialogue #${prop}={selected} #clear { text }
 }
 
 scene start

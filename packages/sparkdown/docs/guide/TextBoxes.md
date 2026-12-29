@@ -13,11 +13,11 @@ How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-las
 ```sparkdown
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout heading {
-  heading { text }
+  content { text }
 }
 ```
 
@@ -104,15 +104,15 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 replace layout heading {
-  heading { text }
+  content { text }
 }
 ```
 
@@ -149,7 +149,7 @@ A `text` element holds one line. A `stream` adds a copy of one of the `template`
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -173,8 +173,8 @@ replace layout exchange {
     speakername #variant=right { text }
   }
   stream.lines #advance=auto {
-    template.dialogue.line #variant=left { text }
-    template.dialogue.line #variant=right { text }
+    template.line #kind=dialogue #variant=left { text }
+    template.line #kind=dialogue #variant=right { text }
   }
 }
 
@@ -262,12 +262,12 @@ A phone thread is the same parts with other names. Received messages are `[recei
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble.incoming.typing #variant=receive {
+      template.bubble.incoming.typing #kind=dialogue #variant=receive {
         dots "• • •"
         text
       }
-      template.dialogue.bubble.incoming #variant=earlier { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=earlier { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -422,14 +422,14 @@ layout phone {
       header_rule
     }
     stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive {
+      template.bubble.incoming #kind=dialogue #variant=receive {
         dots "• • •"
         text
       }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }

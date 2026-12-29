@@ -52,7 +52,7 @@ define config.ui {
 ${name === "textbox" ? "replace " : ""}layout ${name} {
   textbox {
 ${children}
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 `;
@@ -213,12 +213,12 @@ define config.ui {
 replace layout textbox {
   textbox.${classes} {
 ${children}
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 `;
-  const before = pair("probe_14017", "    title #clear { text }\n    title { text }");
-  const after = pair("probe_100937", "    title { text }\n    title #clear { text }");
+  const before = pair("probe_14017", "    content #kind=title #clear { text }\n    content #kind=title { text }");
+  const after = pair("probe_100937", "    content #kind=title { text }\n    content #kind=title #clear { text }");
 
   test("have different key roots, so the reordered layout's unmarked title keeps its content", async () => {
     const k = KINDS.text;
@@ -285,7 +285,7 @@ describe("a program update during a game (I-2732)", () => {
 
 describe("where an element's #clear identity comes from (I-2732)", () => {
   test.each(["#clear", "#clear=true", "#clear=false", "#clear={shown}", '#clear="{shown}"'])("%s compiles without a diagnostic", (prop) => {
-    const source = PREFIX + layout("textbox", `    title ${prop} { text }`) + KINDS.text.scene;
+    const source = PREFIX + layout("textbox", `    content #kind=title ${prop} { text }`) + KINDS.text.scene;
     expect(compileUI(source).errors).toEqual([]);
   });
 });

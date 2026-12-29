@@ -53,10 +53,10 @@ ${arrives ? ARRIVES : ""}layout main {
   speakername #clear {
     text
   }
-${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\n  caption {\n    text\n  }\n" : ""}  dialogue #clear {
+${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\n  caption {\n    text\n  }\n" : ""}  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -102,7 +102,7 @@ end
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       if expanded then
         speakername.first { text }
         text.first

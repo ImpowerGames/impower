@@ -118,7 +118,7 @@ const LETTER_STEPS: Step[] = [
 
 const OWN_DIALOGUE = `replace layout dialogue {
   bubble {
-    dialogue #clear { text }
+    content #clear { text }
   }
 }
 
@@ -591,7 +591,7 @@ end
   test("and a layout that the line leaves where it stands keeps what was written in it, also after a load and a step back", async () => {
     const story = `replace layout dialogue {
   badge { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 layout letter {
@@ -634,7 +634,7 @@ layout letter {
 
 layout cover {
   stream {
-    template.dialogue #variant={flag} { text }
+    template #kind=dialogue #variant={flag} { text }
   }
 }
 
@@ -762,7 +762,7 @@ end
 }
 
 layout note {
-  dialogue #${limit} #clear { text }
+  content #kind=dialogue #${limit} #clear { text }
 }
 
 scene start
@@ -780,8 +780,8 @@ end
   test("and the continue mark in a list beside the page hides on a line that only the page takes", async () => {
     const h = await start(`layout talk {
   stream {
-    template.dialogue {
-      dialogue { text }
+    template #kind=dialogue {
+      content { text }
       continuemark { text ">" }
     }
   }

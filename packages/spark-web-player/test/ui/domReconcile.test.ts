@@ -13,7 +13,7 @@ const V1 = `layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -29,7 +29,7 @@ const V2 = `layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

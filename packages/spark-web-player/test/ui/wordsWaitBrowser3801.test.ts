@@ -91,7 +91,7 @@ describe("in Chromium, when a line's words start (I-3801)", () => {
     expect(named, told).toBe(changed(played));
   }, 120_000);
 
-  const ARRIVES = LAYOUTS.replace("dialogue #clear { text }", "dialogue #clear { text }\n    action #clear { text }");
+  const ARRIVES = LAYOUTS.replace("content #kind=dialogue #clear { text }", "content #kind=dialogue #clear { text }\n    content #kind=action #clear { text }");
   const arrival = (style: string, initial: string) => `define style.action {
   position = "static"
   font_size = "16px"
@@ -149,7 +149,7 @@ define style.action {
     expect(typed - played.seen[changed(played)]!.at, told).toBeLessThan(470);
   }, 120_000);
 
-  const ROWS = (content: string) => LAYOUTS.replace("dialogue #clear { text }", `dialogue #clear { text }
+  const ROWS = (content: string) => LAYOUTS.replace("content #kind=dialogue #clear { text }", `content #kind=dialogue #clear { text }
     ${content}`);
   const HELP = `define style.help {
   position = "static"
@@ -169,7 +169,7 @@ define style.action {
   }, 120_000);
 
   test("text beside a picture in its own box that makes the box grow starts when the box has its size", async () => {
-    const layouts = LAYOUTS.replace("dialogue #clear { text }", "dialogue #clear { text }\n    badge { image }");
+    const layouts = LAYOUTS.replace("content #kind=dialogue #clear { text }", "content #kind=dialogue #clear { text }\n    badge { image }");
     const extra = `define style.badge {
   position = "static"
   width = "40px"
@@ -336,7 +336,7 @@ describe("in Chromium, a game that leaves or comes back while its words wait (I-
   test("a line left while its words wait still types in the log, and not over the next line", async () => {
     const log = `layout log {
   stream.history {
-    template.dialogue.said { text }
+    template.said #kind=dialogue { text }
   }
 }`;
     await onPage(async (page) => {

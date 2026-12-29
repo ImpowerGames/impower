@@ -58,7 +58,7 @@ describe("ClosedLayouts", () => {
     const { closed, did, catalog } = closedLayoutsOf(
       { text: { title: words("Mia") }, image: { portrait: picture("mia") } },
       `${PHONE}layout card {
-  title { text }
+  content #kind=title { text }
   portrait { image }
 }
 `,

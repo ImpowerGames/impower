@@ -72,13 +72,13 @@ async function play(source: string) {
 describe("arrival and leave looks count in the layout whose styles hold them (I-3293)", () => {
   const SOURCE = `layout card {
   box.panel {
-    dialogue { text }
+    content #kind=dialogue { text }
   }
 }
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -132,13 +132,13 @@ end
     const h = createHarness(
       `layout card {
   box.panel {
-    dialogue { text }
+    content #kind=dialogue { text }
   }
 }
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

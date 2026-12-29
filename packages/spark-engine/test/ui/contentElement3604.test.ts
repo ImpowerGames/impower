@@ -196,10 +196,10 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
 
   test("a content in a cast takes no other kind's words by its class, and a `#clear` that is computed empties it", async () => {
     const cast = (template: string) => story(`store wipe = true\n\nlayout phone {\n  cast {\n    ${template}\n  }\n}\n`, "[[open phone]]\nMARA: One.\nTOM: Two.");
-    const classed = await played(cast("template { dialogue { text } content.dialogue #kind=action { text } }"), ["One."]);
+    const classed = await played(cast("template { content #kind=dialogue { text } content.dialogue #kind=action { text } }"), ["One."]);
     expect(classed["One."]!.words["phone"]).toEqual(["One."]);
     for (const template of [
-      "template { dialogue #clear={wipe} { text } }",
+      "template { content #kind=dialogue #clear={wipe} { text } }",
       "template { content #kind=dialogue #clear={wipe} { text } }",
       "template #kind=dialogue #clear={wipe} { text }",
     ]) {
@@ -217,7 +217,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
       expect(stepOf(await started(source, h.game.saveHere()!.data)).words["phone"], `${template}, loaded`).toEqual(words);
       expect(drawnInLayouts(await previewed(source, "Two."))["phone"]?.filter((text) => !NAMES.has(text)), `${template}, preview`).toEqual(words);
     }
-    const other = await played(cast("template { dialogue { text } content.dialogue #kind=action #clear={wipe} { text } }"), ["Two."]);
+    const other = await played(cast("template { content #kind=dialogue { text } content.dialogue #kind=action #clear={wipe} { text } }"), ["Two."]);
     expect(other["Two."]!.words["phone"]).toEqual(["One.", "Two."]);
   });
 
@@ -262,7 +262,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     ["a template whose #clear is computed beside a content that is not drawn", inCast("template #kind=dialogue #clear={wipe} { if fancy then\n content { text }\n else\n text\n end }"), emptied],
     ["a marked content in every branch of an unmarked template", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n content.plain #clear { text }\n end }"), last],
     ["a component named after a kind that holds no place for it", inCast("template { dialogue }", "component dialogue {\n  box { text }\n}\n\n"), none],
-    ["a text with a kind's name as its class inside a marked element", inCast("template { dialogue.bubble #clear { text.dialogue } }"), last],
+    ["a text with a kind's name as its class inside a marked element", inCast("template { content.bubble #kind=dialogue #clear { text.dialogue } }"), last],
     ["a marked content in a component's slot", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear { text } }"), last],
     ["a content in a component's slot whose #clear is computed", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear={wipe} { text } }"), last],
     ["a content in a component's slot that names the kind itself", inCast("", troupe("template { slot }"), "troupe { content #kind=dialogue { text } }"), both],

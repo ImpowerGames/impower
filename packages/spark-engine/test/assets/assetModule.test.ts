@@ -462,7 +462,7 @@ define style.layouthud {
 }
 
 replace layout title {
-  title {
+  content {
     text "My Game"
   }
 }

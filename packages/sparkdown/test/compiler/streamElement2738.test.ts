@@ -26,8 +26,8 @@ describe("the stream element (#2738)", () => {
     const ast = layoutAst(`layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
-      template.action.note { text }
+      template.bubble #kind=dialogue { text }
+      template.note #kind=action { text }
     }
   }
 }
@@ -73,7 +73,7 @@ describe("a stream keeps the settings written on it (#2738)", () => {
   test("its classes and inline props compile onto the stream node", () => {
     const ast = layoutAst(`layout phone {
   stream.feed #height=44px #overflow=scroll #gap=8px {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 `);
@@ -94,12 +94,12 @@ describe("a stream says what it ignores (#2738)", () => {
     const source = `layout phone {
   stream "hello" {
     for i = 1, 2 do
-      action { text }
+      content #kind=action { text }
     end
     stream {
-      template.action { text }
+      template #kind=action { text }
     }
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 `;
@@ -116,12 +116,12 @@ describe("a stream says what it ignores (#2738)", () => {
 describe("clear names a layout with a stream (#2738)", () => {
   const LAYOUTS = `layout phone {
   stream {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 
 layout card {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `;
   const inStart = (line: string) => `${LAYOUTS}\nscene start\n  ${line}\nend\n`;

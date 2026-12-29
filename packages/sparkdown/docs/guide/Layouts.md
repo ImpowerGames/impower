@@ -48,11 +48,11 @@ replace layout textbox {
 replace layout dialogue {
   speakername #clear { text }
   speakerparen #clear { text }
-  dialogue { text }
+  content { text }
 }
 
 replace layout action {
-  action { text }
+  content { text }
 }
 
 layout note {
@@ -72,9 +72,9 @@ component framed {
 }
 
 layout phone {
-  dialogue {
+  content #kind=dialogue {
     framed {
-      dialogue { text }
+      content #kind=dialogue { text }
     }
   }
 }
@@ -210,8 +210,8 @@ Each part of the built-in box is marked [`#clear`](./Structure.md#clear-content-
 replace layout main {
   textbox {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }
 }
 ```
@@ -274,8 +274,8 @@ layout display {
 layout phone {
   thread {
     stream #advance=auto {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }

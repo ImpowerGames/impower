@@ -29,6 +29,6 @@ column {
 }
 replace component   card( title ,size ) {
 row {
-text title
+text content #kind=title
 }
 }

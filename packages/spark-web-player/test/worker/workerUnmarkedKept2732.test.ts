@@ -36,8 +36,8 @@ define config.ui {
 
 replace layout textbox {
   box {
-    title { text }
-    action #clear { text }
+    content #kind=title { text }
+    content #kind=action #clear { text }
   }
 }
 

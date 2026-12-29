@@ -19,15 +19,15 @@ store swap = false
 
 component incoming {
   if swap then
-    dialogue.bubble.changed { text }
+    content.bubble.changed #kind=dialogue { text }
   else
-    dialogue.bubble.original { text }
+    content.bubble.original #kind=dialogue { text }
   end
 }
 
 layout phone {
-  stream ${PROPS} { template.dialogue { incoming } }
-  ${double ? `stream ${PROPS} { template.dialogue { incoming } }` : ""}
+  stream ${PROPS} { template #kind=dialogue { incoming } }
+  ${double ? `stream ${PROPS} { template #kind=dialogue { incoming } }` : ""}
 }
 
 define style.bubble {

@@ -21,10 +21,10 @@ const lines = (style: string) => `${NO_BOX}
 ${style}
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -406,7 +406,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
     image
   }
@@ -439,7 +439,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
     image
   }
@@ -474,7 +474,7 @@ define image.SPRITE {
 ${FADING}
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
     image
   }
@@ -865,8 +865,8 @@ define style.options_page {
 ${FADING}
 
 layout stage {
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
   slot { scene_layout }
 }
 

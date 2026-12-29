@@ -172,7 +172,7 @@ end
 
 layout main {
   column.panel {
-    title #clear { text }
+    content #kind=title #clear { text }
     row.dialogue.title #clear { text }
     row.dialogue.control #clear { text }
     text "Rope"
@@ -214,7 +214,7 @@ layout main {
   column.panel {
     row.title { text "Inventory" }
     if named then
-      title { text "Named" }
+      content #kind=title { text "Named" }
     end
   }
 }

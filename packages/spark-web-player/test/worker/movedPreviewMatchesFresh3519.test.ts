@@ -88,7 +88,7 @@ end
 
 layout panel {
   if show_box then
-    dialogue {
+    content #kind=dialogue {
       text
     }
   else

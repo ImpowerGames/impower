@@ -303,7 +303,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     );
     observer.observe(leaf, { childList: true, subtree: true, characterData: true });
 
-    await h.rerender(LAYOUT("dialogue #background_color=red", "text"), LAYOUT_LINE);
+    await h.rerender(LAYOUT("content #kind=dialogue #background_color=red", "text"), LAYOUT_LINE);
     rebuilt.push(...observer.takeRecords());
     observer.disconnect();
 
@@ -405,9 +405,9 @@ async function nestedShowing() {
 
 const NESTED = `layout main {
   textbox {
-    dialogue.outer {
+    content.outer #kind=dialogue {
       line {
-        dialogue.inner { text }
+        content.inner #kind=dialogue { text }
       }
     }
   }
@@ -475,7 +475,7 @@ const HUD = `layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -483,7 +483,7 @@ const HUD = `layout main {
 
 layout hud {
   panel {
-    dialogue {
+    content #kind=dialogue {
       text "HUD label"
     }
   }
@@ -565,7 +565,7 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
       if alternate then
         text "NEW"
@@ -590,7 +590,7 @@ end
     const h = await playing(SOURCE);
     await composeBeat(h, (ui) => {
       void ui.text.change("line replace", ["dialogue"]);
-      void ui.text.change("line write", "dialogue#0", [{ text: "A" }], true);
+      void ui.text.change("line write", "content #kind=dialogue#0", [{ text: "A" }], true);
       void ui.text.change("line replace", ["dialogue"]);
       void ui.text.change("line write", "dialogue", [{ text: "B" }], true);
     });
@@ -601,10 +601,10 @@ end
   test("a write to an indexed target reaches the element it named, though the beat moves it after", async () => {
     const h = await playing(`layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -618,7 +618,7 @@ end
 `);
     await composeBeat(h, (ui) => {
       const [first] = ui.findElements("dialogue");
-      void ui.text.change("line write", "dialogue#0", [{ text: "A" }], true);
+      void ui.text.change("line write", "content #kind=dialogue#0", [{ text: "A" }], true);
       ui.elements.moveElement(first, null);
     });
 
@@ -651,7 +651,7 @@ const TRANSITIONS = `layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -1150,7 +1150,7 @@ const NAMED = `layout main {
     speakername {
       text "Name:"
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

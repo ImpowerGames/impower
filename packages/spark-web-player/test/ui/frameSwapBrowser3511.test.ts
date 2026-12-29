@@ -34,11 +34,11 @@ const SOURCE = `replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -88,7 +88,7 @@ const SHARED = `replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout exchange {
@@ -97,8 +97,8 @@ replace layout exchange {
     speakername #variant=right { text }
   }
   stream.lines #advance=auto {
-    template.dialogue.line #variant=left { text }
-    template.dialogue.line #variant=right { text }
+    template.line #kind=dialogue #variant=left { text }
+    template.line #kind=dialogue #variant=right { text }
   }
 }
 

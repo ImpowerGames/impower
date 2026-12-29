@@ -18,11 +18,11 @@ define character.SAM {
 layout phone {
   handset {
     stream.thread ${props} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -315,7 +315,7 @@ MIA [receive]: three
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -846,7 +846,7 @@ MIA [receive]: later
 layout stage {
   cast.actors {
     template.actor {
-      dialogue #clear { text }
+      content #kind=dialogue #clear { text }
     }
   }
 }
@@ -1079,7 +1079,7 @@ MIA [receive]: three
   test("a beat with no words is not part of a stream's run, so the line before it waits for a click", async () => {
     const source = `layout phone {
   stream.thread ${AUTO} {
-    template.action.note { text }
+    template.note #kind=action { text }
   }
 }
 
@@ -1242,7 +1242,7 @@ MIA [receive]: one
 SAM [send]: Got it. >
 [[close phone]] [[open speech]] MIA: Hello.
 `,
-        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
+        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  content #kind=dialogue { text }\n}\n`,
       ),
       "Got it.",
     );
@@ -1266,15 +1266,15 @@ define character.SAM {
 layout phone {
   handset {
     stream.primary ${AUTO} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     stream.secondary ${AUTO} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -1452,11 +1452,11 @@ layout phone {
   handset {
     banner #clear { image }
     stream.thread ${AUTO} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -1504,7 +1504,7 @@ describe("the story's end clears like the next line, and a closing layout's draf
 MIA [receive]: one
 SAM [send]: Got it. >
 `,
-        `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
+        `${MOVING}\nlayout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`,
       ),
       "Got it.",
     );
@@ -1531,14 +1531,14 @@ define character.SAM {
 layout phone {
   handset {
     header {
-      dialogue.last_received #variant=receive { text }
+      content.last_received #kind=dialogue #variant=receive { text }
     }
     stream.thread ${AUTO} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -1638,11 +1638,11 @@ define image.avatar {
 layout phone {
   handset {
     stream.thread ${AUTO} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         image
         text
       }
@@ -1652,7 +1652,7 @@ layout phone {
 
 layout speech {
   speakername { text }
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 
 define style.draft {
@@ -1742,7 +1742,7 @@ SAM [send]: Got it. >
 
   test.each([
     ["only `#clear` elements", MOVING],
-    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
+    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`],
   ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, styles) => {
     const h = await startHeld(
       script(

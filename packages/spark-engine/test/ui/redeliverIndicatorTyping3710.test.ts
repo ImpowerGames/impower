@@ -22,11 +22,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 scene start

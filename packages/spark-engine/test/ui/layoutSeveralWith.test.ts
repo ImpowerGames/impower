@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const MAIN = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

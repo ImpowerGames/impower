@@ -8,7 +8,7 @@ const SOURCE = `define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {

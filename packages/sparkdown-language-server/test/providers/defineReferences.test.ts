@@ -122,13 +122,13 @@ replace layout hud {
 
 describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
   const source = `component tile(title) {
-  text title
+  text content #kind=title
 }
 component card(title) {
-  text title
+  text content #kind=title
 }
 replace component card(title) as tile {
-  text title
+  text content #kind=title
 }
 define style.plain {
   color = "red"

@@ -240,7 +240,7 @@ describe("image_slice vector resize and active morph playback (#3743)", () => {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -459,7 +459,7 @@ end
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -595,7 +595,7 @@ end
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {

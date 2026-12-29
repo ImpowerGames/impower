@@ -31,7 +31,7 @@ const hoverAt = async (text: string, needle: string) => {
 };
 
 const phone = (head: string) =>
-  `layout phone {\n  handset {\n    stream.thread {\n      template.dialogue.bubble.incoming { text }\n      ${head}\n    }\n    compose {\n      dialogue.draft #clear { text }\n    }\n  }\n}\n`;
+  `layout phone {\n  handset {\n    stream.thread {\n      template.bubble.incoming #kind=dialogue { text }\n      ${head}\n    }\n    compose {\n      content.draft #kind=dialogue #clear { text }\n    }\n  }\n}\n`;
 
 const compiled = (source: string) => {
   const uri = "file:///main.sd";
@@ -47,7 +47,7 @@ const compiled = (source: string) => {
 const labels = (source: string, trigger?: string) => completeAt(source, undefined, trigger).map((i) => i.label);
 
 describe("`#from` in the editor (I-3197)", () => {
-  test.each(["template.dialogue.bubble.outgoing #|", "template.dialogue.bubble.outgoing #fr| { text }"])(
+  test.each(["template.bubble.outgoing #kind=dialogue #|", "template.bubble.outgoing #kind=dialogue #fr| { text }"])(
     "`from` is offered after # on a template inside a stream: %s",
     (head) => {
       const source = phone(head);
@@ -65,7 +65,7 @@ describe("`#from` in the editor (I-3197)", () => {
   });
 
   test("the names and classes written in the layout are offered after `#from=`", () => {
-    const source = phone("template.dialogue.bubble.outgoing #from=| { text }");
+    const source = phone("template.bubble.outgoing #kind=dialogue #from=| { text }");
     const found = completeAt(source, compiled(source)).map((i) => i.label);
     expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
     expect(found).not.toContain("outgoing");
@@ -73,28 +73,28 @@ describe("`#from` in the editor (I-3197)", () => {
   }, 60_000);
 
   test("a typed prefix narrows the names and the accepted one replaces the word", () => {
-    const source = phone("template.dialogue.bubble.outgoing #from=dr| { text }");
+    const source = phone("template.bubble.outgoing #kind=dialogue #from=dr| { text }");
     const items = completeAt(source, compiled(source));
     expect(items.map((i) => i.label)).toEqual(["draft"]);
     expect(accept(source, items[0]!).text).toBe(source.replace("#from=dr|", "#from=draft"));
   }, 60_000);
 
   test("the names are offered from the program compiled before `#from=` was typed", () => {
-    const before = phone("template.dialogue.bubble.outgoing { text }");
-    const source = phone("template.dialogue.bubble.outgoing #from=d| { text }");
+    const before = phone("template.bubble.outgoing #kind=dialogue { text }");
+    const source = phone("template.bubble.outgoing #kind=dialogue #from=d| { text }");
     const found = completeAt(source, compiled(before)).map((i) => i.label);
     expect(found).toEqual(expect.arrayContaining(["dialogue", "draft"]));
   }, 60_000);
 
   test("with no compiled program the names written in the layout's text are offered", () => {
-    const found = labels(phone("template.dialogue.bubble.outgoing #from=| { text }"));
+    const found = labels(phone("template.bubble.outgoing #kind=dialogue #from=| { text }"));
     expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
     expect(found).not.toContain("outgoing");
     expect(found).not.toContain("template");
   });
 
   const backlog = (value: string) =>
-    `layout main {\n  backlog {\n    stream.history {\n      template.dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    dialogue { text }\n  }\n}\n`;
+    `layout main {\n  backlog {\n    stream.history {\n      template #kind=dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`;
 
   test.each([
     ["with the compiled program", true],
@@ -114,7 +114,7 @@ describe("`#from` in the editor (I-3197)", () => {
   });
 
   test("hover over `#from` on a stream template describes the prop", async () => {
-    const hover = await hoverAt(phone("template.dialogue.bubble.outgoing #from=draft { text }"), "from=");
+    const hover = await hoverAt(phone("template.bubble.outgoing #kind=dialogue #from=draft { text }"), "from=");
     expect(hover?.marked).toBe("#from=draft");
     expect(hover?.value).toContain("starts level with the element `NAME` names");
   });

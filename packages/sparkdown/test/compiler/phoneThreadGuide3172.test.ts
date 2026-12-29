@@ -83,8 +83,8 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     expect(style["handset"]?.["height"]).toBeUndefined();
     expect(String(style["handset"]?.["transition_property"])).toContain("layout");
     expect(program.context?.["animation"]?.["typing"]?.["timing"]).toMatchObject({ duration: 0.5, iterations: 2 });
-    expect(SAMPLE).toContain("template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }");
-    expect(SAMPLE).toContain("dialogue.draft #variant=send #clear {");
+    expect(SAMPLE).toContain("template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }");
+    expect(SAMPLE).toContain("content.draft #kind=dialogue #variant=send #clear {");
   });
 
   test("no style in the sample hides an entry by its position or its opacity", () => {

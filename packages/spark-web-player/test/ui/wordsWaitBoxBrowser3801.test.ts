@@ -32,7 +32,7 @@ layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
@@ -89,7 +89,7 @@ layout tablet {
 }
 
 layout talk {
-  box { dialogue #clear { text } }
+  box { content #kind=dialogue #clear { text } }
 }
 
 define style.handset {
@@ -151,7 +151,7 @@ override typewriter.dialogue {
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -209,7 +209,7 @@ define image.mia {
 layout phone {
   backdrop { image }
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -350,7 +350,7 @@ define config.ui {
 }
 
 layout desk {
-  box { dialogue #clear { text } }
+  box { content #kind=dialogue #clear { text } }
   backdrop { image }
 }
 
@@ -427,11 +427,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -478,7 +478,7 @@ end
 
   const GROWS_IN = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
 
-  const OPENED = "action { text }";
+  const OPENED = "content #kind=action { text }";
 
   const MOVES_LATER = 'transition = "layout 0.2s linear"';
 
@@ -605,7 +605,7 @@ end
 
 layout phone {
   stream.thread {
-    template.dialogue.bubble #from=draft { text }
+    template.bubble #kind=dialogue #from=draft { text }
   }
   draft
 }
@@ -695,7 +695,7 @@ define typewriter.note {
 layout phone {
   panel { note { text } }
   stream.thread {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

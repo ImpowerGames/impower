@@ -97,7 +97,7 @@ replace layout textbox {
     box { image }
     textboxcontent {
       slot { dialogue | action | title | heading | transitional | exchange }
-      action #clear { text }
+      content #kind=action #clear { text }
       display #clear { text }
     }
   }
@@ -258,7 +258,7 @@ replace layout textbox {
     badge { image }
     textboxcontent {
       slot { dialogue | action | title | heading | transitional | exchange }
-      action #clear { text }
+      content #kind=action #clear { text }
       led #clear { text }
     }
   }

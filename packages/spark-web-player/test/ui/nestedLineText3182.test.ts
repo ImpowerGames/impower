@@ -48,19 +48,19 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
   test.each([
     [
       "a stream entry rooted at a kind-named element",
-      "  stream {\n    template.dialogue.bubble { framed { dialogue { text } } }\n  }",
+      "  stream {\n    template.bubble #kind=dialogue { framed { content { text } } }\n  }",
       ".phone > .stream > .dialogue.bubble > .box > .dialogue > .text",
       ["slot line one", "slot line two"],
     ],
     [
       "a plain layout",
-      "  dialogue { framed { dialogue { text } } }",
+      "  content #kind=dialogue { framed { content #kind=dialogue { text } } }",
       ".phone > .dialogue > .box > .dialogue > .text",
       ["slot line two"],
     ],
     [
       "a plain wrapper in a plain layout",
-      "  dialogue { wrap { dialogue { text } } }",
+      "  content #kind=dialogue { wrap { content #kind=dialogue { text } } }",
       ".phone > .dialogue > .wrap > .dialogue > .text",
       ["slot line two"],
     ],
@@ -72,13 +72,13 @@ describe("a line's text inside a component's slot or a wrapper under the kind el
   test.each([
     [
       "a stream entry",
-      "  stream {\n    template.dialogue.bubble { framed { text } }\n  }",
+      "  stream {\n    template.bubble #kind=dialogue { framed { text } }\n  }",
       ".phone > .stream > .dialogue.bubble > .box > .text",
       2,
     ],
     [
       "a plain layout",
-      "  dialogue { framed { text } }",
+      "  content #kind=dialogue { framed { text } }",
       ".phone > .dialogue > .box > .text",
       1,
     ],

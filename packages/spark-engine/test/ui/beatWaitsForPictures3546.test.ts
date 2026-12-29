@@ -32,10 +32,10 @@ layout main {
   portrait {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -145,7 +145,7 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -461,11 +461,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -579,7 +579,7 @@ define character.hero {
 replace layout dialogue {
   box { image }
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -608,11 +608,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -645,8 +645,8 @@ const LEAVING_NAMEPLATE = `define character.hero {
 layout main {
   box { image }
   speakername #clear { text }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.box {
@@ -678,8 +678,8 @@ layout main {
     nameplate_art { image }
     text
   }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.box {
@@ -728,11 +728,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {

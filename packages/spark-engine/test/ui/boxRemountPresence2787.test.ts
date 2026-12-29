@@ -26,11 +26,11 @@ define style.dialogue {
 
 layout main {
   if expanded then
-    dialogue.first {
+    content.first #kind=dialogue {
       text
     }
   else
-    dialogue.second {
+    content.second #kind=dialogue {
       text
     }
   end
@@ -91,7 +91,7 @@ describe("a line redelivered to a layout reopened during its beat (#2787)", () =
   test("keeps typing from the beat's start time instead of finishing at once", async () => {
     const h = createHarness(
       `layout panel {
-  action {
+  content #kind=action {
     text
   }
 }
@@ -174,11 +174,11 @@ define style.dialogue {
 
 layout main {
   if expanded then
-    dialogue.first {
+    content.first #kind=dialogue {
       text
     }
   else
-    dialogue.second {
+    content.second #kind=dialogue {
       text
     }
   end

@@ -18,7 +18,7 @@ define gadget.phone {
 }
 
 component card(title) {
-  text title
+  text content #kind=title
 }
 
 define crate {
@@ -228,7 +228,7 @@ override gadget {
   });
 
   it("says what a block does to its target and what the target holds", async () => {
-    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text title\n}\n\nreplace layout main extra {\n  stage\n}\n\nreplace screen menu\n\noverride script.main {\n}\n`;
+    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text content #kind=title\n}\n\nreplace layout main extra {\n  stage\n}\n\nreplace screen menu\n\noverride script.main {\n}\n`;
     const documents = new SparkdownDocumentRegistry(["references"]);
     const uri = "file:///proj/main.sd";
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });

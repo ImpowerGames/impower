@@ -10,7 +10,7 @@ const SOURCE = `define character.raffles {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble {
+      template.bubble #kind=dialogue {
         text
         continuemark { text "▼" }
       }

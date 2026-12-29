@@ -73,7 +73,7 @@ function expectSameAsCold(registry: SparkdownDocumentRegistry, text: string, lab
 
 const lines = (count: number, line: (i: number) => string) => Array.from({ length: count }, (_, i) => line(i)).join("\n");
 
-const LAYOUT = "layout main {\n  row big {\n    text title\n\n    box {\n      label caption\n    }\n  }\n}\n";
+const LAYOUT = "layout main {\n  row big {\n    text content #kind=title\n\n    box {\n      label caption\n    }\n  }\n}\n";
 const STYLE = 'define style.card {\n  (@hovered) {\n    color = "red"\n  }\n}\n';
 const FRAMES = `define style.card {\n  frames = {\n${lines(12, (i) => `    { step_${i} = ${i} }`)}\n  }\n}\n`;
 

@@ -8,7 +8,7 @@ import {
 
 const OWN_LAYOUT = `layout main {
   textbox {
-    dialogue {
+    content #kind=dialogue {
       text "Says:"
     }
   }

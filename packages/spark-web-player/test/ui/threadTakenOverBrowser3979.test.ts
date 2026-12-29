@@ -14,7 +14,7 @@ interface ScrollSample {
 
 const SETTINGS = "#advance=auto #pause=0.6s #stack=bottom";
 
-const TEMPLATE = "template.dialogue.bubble { text }";
+const TEMPLATE = "template.bubble #kind=dialogue { text }";
 
 const SCROLLERS = [
   { name: "the stream itself", layout: `stream.thread ${SETTINGS} { ${TEMPLATE} }` },

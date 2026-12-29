@@ -39,10 +39,10 @@ replace layout textbox {
     speakername #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action {
+    content #kind=action {
       text
     }
   }
@@ -323,7 +323,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue.action { text "Says:" } }
+  textbox { content.action #kind=dialogue { text "Says:" } }
 }
 `);
     expect(stamps).toEqual({
@@ -341,8 +341,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action { text }
-    title { text }
+    content #kind=action { text }
+    content #kind=title { text }
   }
 }
 
@@ -381,7 +381,7 @@ replace layout textbox {
     choice.0 { text }
     choice.1 { text }
   }
-  textbox { action #clear { text } }
+  textbox { content #kind=action #clear { text } }
 }
 
 scene start
@@ -491,8 +491,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title.action { text }
-    dialogue #clear { text }
+    content.action #kind=title { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
@@ -545,9 +545,9 @@ end
   test("a stream's templates leave an element of the same name outside the stream on screen", async () => {
     const h = createHarness(`${SHARED_PREFIX}
 layout main {
-  action { text "Ready" }
+  content #kind=action { text "Ready" }
   stream {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 
@@ -556,7 +556,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 
 scene start
@@ -578,8 +578,8 @@ end
 
 layout main {
   textbox {
-    dialogue.action { text "Default" }
-    title { text "Title" }
+    content.action #kind=dialogue { text "Default" }
+    content #kind=title { text "Title" }
   }
 }
 
@@ -634,7 +634,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    dialogue.action {
+    content.action #kind=dialogue {
       text "Says:"
     }
   }
@@ -652,8 +652,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    dialogue { text "Dialogue" }
-    action { text "Action" }
+    content #kind=dialogue { text "Dialogue" }
+    content #kind=action { text "Action" }
     decorative.dialogue.action { text "Decoration" }
   }
 }
@@ -671,7 +671,7 @@ replace layout textbox {
   test("a restore puts back only the newest line's text on a shared element inside a component", async () => {
     const { ui, restored } = await playThenRestore(`
 component shared_box {
-  dialogue.action { text "Says:" }
+  content.action #kind=dialogue { text "Says:" }
 }
 
 define config.ui {
@@ -695,7 +695,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue.action #clear { text } }
+  textbox { content.action #kind=dialogue #clear { text } }
 }
 `,
       `

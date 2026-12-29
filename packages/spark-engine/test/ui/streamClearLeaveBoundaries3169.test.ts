@@ -17,9 +17,9 @@ store alternate = false
 
 component incoming {
   if alternate then
-    dialogue.bubble.alternate { text }
+    content.bubble.alternate #kind=dialogue { text }
   else
-    dialogue.bubble.original { text }
+    content.bubble.original #kind=dialogue { text }
   end
 }
 

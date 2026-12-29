@@ -104,16 +104,16 @@ layout main {
   portrait { image }
   box {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }
   panel { note { text } }
   aside { text }
   stream.log {
-    template.dialogue.said #variant=log { text }
+    template.said #kind=dialogue #variant=log { text }
   }
   stream.plain {
-    template.dialogue.told #variant=plain { text }
+    template.told #kind=dialogue #variant=plain { text }
   }
 }
 

@@ -107,8 +107,8 @@ ${ANIMATIONS}
 
 layout main {
   ${layout}
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
   speakername #clear { text }
 }
 

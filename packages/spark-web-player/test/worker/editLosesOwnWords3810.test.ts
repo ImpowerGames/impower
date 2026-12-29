@@ -4,7 +4,7 @@ import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 const worded = (action: string) => `layout main {
   textbox {
     speakername { text }
-    dialogue { text }
+    content #kind=dialogue { text }
     ${action}
   }
 }
@@ -19,8 +19,8 @@ end
 
 const menu = (second: string) => `layout main {
   textbox {
-    dialogue { text }
-    action { text }
+    content #kind=dialogue { text }
+    content #kind=action { text }
   }
   choices {
     choice.0 { text "First" }
@@ -55,7 +55,7 @@ layout main {
     illustration { image "BOX" }
   }
   textbox {
-    action { text }
+    content #kind=action { text }
   }
 }
 
@@ -167,9 +167,9 @@ const NARRATE = { find: SPEAK.replace, replace: SPEAK.find };
 
 describe("an edit that stops a beat writing an element with words of its own (I-3810)", () => {
   it.each([
-    { action: 'action { text "Then" }', narrated: "Narrated words." },
-    { action: 'action #clear { text "Then" }', narrated: "Narrated words." },
-    { action: 'action { label { text "Then" } }', narrated: "Then" },
+    { action: 'content #kind=action { text "Then" }', narrated: "Narrated words." },
+    { action: 'content #kind=action #clear { text "Then" }', narrated: "Narrated words." },
+    { action: 'content #kind=action { label { text "Then" } }', narrated: "Then" },
   ])("shows $action as a full display does each time the beat stops writing it", async ({ action, narrated }) => {
     const shown = await editsAlike(worded(action), "Narrated words.", [SPEAK, NARRATE, SPEAK]);
     expect(words(shown, "action")).toEqual(["Then", narrated, "Then"]);
@@ -178,7 +178,7 @@ describe("an edit that stops a beat writing an element with words of its own (I-
   }, 240_000);
 
   it("repaints only the beat while the beat still writes the element", async () => {
-    const shown = await editsAlike(worded('action { text "Then" }'), "Narrated words.", [
+    const shown = await editsAlike(worded('content #kind=action { text "Then" }'), "Narrated words.", [
       { find: "Narrated words.", replace: "Narrated wordss." },
       { find: "Narrated wordss.", replace: "Narrated wordsss." },
     ]);

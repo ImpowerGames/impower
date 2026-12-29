@@ -42,26 +42,26 @@ const TREES: Tree[] = [
   {
     name: "an element in the layout",
     source: `layout phone {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }`,
   },
   {
     name: "an unlimited element and an action in the layout",
     source: `layout phone {
-  dialogue { text }
-  action { text }
+  content #kind=dialogue { text }
+  content #kind=action { text }
 }`,
   },
   {
     name: "an element limited to a speaker",
     source: `layout phone {
-  dialogue #speaker=bunny { text }
+  content #kind=dialogue #speaker=bunny { text }
 }`,
   },
   {
     name: "an exact-named element limited to another variant beside a class match",
     source: `layout phone {
-  dialogue #variant=send { text }
+  content #kind=dialogue #variant=send { text }
   bubble.dialogue #variant=receive { text }
 }`,
   },
@@ -75,7 +75,7 @@ const TREES: Tree[] = [
     name: "an element in the outer layout's body",
     showings: ["inbox", "inbox/phone"],
     source: `layout inbox {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
   slot { phone }
 }
 
@@ -87,7 +87,7 @@ layout phone {
     name: "a stream template",
     source: `layout phone {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -95,8 +95,8 @@ layout phone {
     name: "limited and unlimited stream templates",
     source: `layout phone {
   stream {
-    template.dialogue.bubble.incoming #variant=receive { text }
-    template.dialogue.bubble { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
+    template.bubble #kind=dialogue { text }
   }
 }`,
   },
@@ -105,7 +105,7 @@ layout phone {
     showings: ["inbox", "inbox/phone"],
     source: `layout inbox {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
   slot { phone }
 }
@@ -119,7 +119,7 @@ layout phone {
     source: `layout phone {
   stream {
     template.bubble {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
   }
 }`,
@@ -130,7 +130,7 @@ layout phone {
   stream {
     template.bubble {
       stream {
-        template.dialogue #variant=receive { text }
+        template #kind=dialogue #variant=receive { text }
       }
     }
   }
@@ -140,7 +140,7 @@ layout phone {
     name: "a stream that carries the kind as a class",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    template.action { text }
+    template #kind=action { text }
   }
 }`,
   },
@@ -149,7 +149,7 @@ layout phone {
     source: `layout phone {
   cast {
     template.actor {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
   }
 }`,
@@ -162,7 +162,7 @@ layout phone {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -174,7 +174,7 @@ layout phone {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -188,7 +188,7 @@ layout phone {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -202,7 +202,7 @@ layout phone {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -226,9 +226,9 @@ layout phone {
 layout phone {
   frame {
     fill head {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
-    action { text }
+    content #kind=action { text }
   }
 }`,
   },
@@ -241,7 +241,7 @@ layout phone {
 layout phone {
   frame {
     fill head {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
   }
 }`,
@@ -249,7 +249,7 @@ layout phone {
   {
     name: "a component used twice",
     source: `component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -270,7 +270,7 @@ layout radio {
 layout phone {
   frame
   frame {
-    action { text }
+    content #kind=action { text }
   }
 }`,
   },
@@ -283,7 +283,7 @@ layout phone {
 layout phone {
   frame {
     frame {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
   }
 }`,
@@ -300,7 +300,7 @@ component outer {
 
 layout phone {
   outer {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -316,7 +316,7 @@ component outer {
 
 layout phone {
   outer {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
   },
@@ -324,7 +324,7 @@ layout phone {
     name: "a slot passed on into a stream template",
     source: `component inner {
   stream {
-    template.dialogue #variant=receive { slot }
+    template #kind=dialogue #variant=receive { slot }
   }
 }
 
@@ -339,7 +339,7 @@ layout phone {
   {
     name: "a component as a stream template",
     source: `component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -351,12 +351,12 @@ layout phone {
   {
     name: "a component template carrying the kind",
     source: `component incoming {
-  dialogue.bubble { text }
+  content.bubble #kind=dialogue { text }
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template #kind=dialogue #variant=receive { incoming }
   }
 }`,
   },
@@ -368,19 +368,19 @@ layout phone {
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template #kind=dialogue #variant=receive { incoming }
   }
 }`,
   },
   {
     name: "a component template that takes children",
     source: `component incoming {
-  dialogue.bubble { slot }
+  content.bubble #kind=dialogue { slot }
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming { text } }
+    template #kind=dialogue #variant=receive { incoming { text } }
   }
 }`,
   },
@@ -392,7 +392,7 @@ layout phone {
 
 component thread {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -406,7 +406,7 @@ layout phone {
     name: "a component holding a stream, used twice",
     source: `component thread {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -419,7 +419,7 @@ layout phone {
     name: "a component used as a template that holds a stream",
     source: `component box {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -433,7 +433,7 @@ layout phone {
     name: "a stream in a component slot nested three deep",
     source: `component frame {
   stream {
-    template.bubble.dialogue #variant=receive { slot }
+    template.bubble #kind=dialogue #variant=receive { slot }
   }
 }
 
@@ -451,9 +451,9 @@ layout phone {
 
 layout phone {
   if alt then
-    dialogue.alt #variant=receive { text }
+    content.alt #kind=dialogue #variant=receive { text }
   else
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   end
 }`,
     states: true,
@@ -464,7 +464,7 @@ layout phone {
 
 layout phone {
   if alt then
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   end
 }`,
     states: true,
@@ -483,7 +483,7 @@ component frame {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
     states: true,
@@ -502,7 +502,7 @@ component frame {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
     states: true,
@@ -514,7 +514,7 @@ layout phone {
 layout phone {
   if alt then
     stream {
-      template.dialogue #variant=receive { text }
+      template #kind=dialogue #variant=receive { text }
     }
   end
 }`,
@@ -526,15 +526,15 @@ layout phone {
 
 component incoming {
   if alt then
-    dialogue.bubble.changed { text }
+    content.bubble.changed #kind=dialogue { text }
   else
-    dialogue.bubble.original { text }
+    content.bubble.original #kind=dialogue { text }
   end
 }
 
 layout phone {
   stream {
-    template.dialogue #variant=receive { incoming }
+    template #kind=dialogue #variant=receive { incoming }
   }
 }`,
     states: true,
@@ -546,9 +546,9 @@ layout phone {
 layout phone {
   match alt do
     case true
-      dialogue.alt #variant=receive { text }
+      content.alt #kind=dialogue #variant=receive { text }
     else
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
   end
 }`,
     states: true,
@@ -568,7 +568,7 @@ component frame {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
     states: true,
@@ -587,7 +587,7 @@ component frame(open) {
 
 layout phone {
   frame(alt) {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }`,
     states: true,
@@ -606,10 +606,10 @@ component frame(open) {
 
 layout phone {
   frame(alt) {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
   frame(not alt) {
-    dialogue.other #variant=receive { text }
+    content.other #kind=dialogue #variant=receive { text }
   }
 }`,
     states: true,
@@ -622,7 +622,7 @@ layout phone {
 layout phone {
   for row in (alt and { true } or { false }) do
     if row then
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     end
   end
 }`,
@@ -641,7 +641,7 @@ layout phone {
   frame {
     if alt then
       fill head {
-        dialogue #variant=receive { text }
+        content #kind=dialogue #variant=receive { text }
       }
     end
   }
@@ -660,7 +660,7 @@ layout inbox {
 }
 
 layout phone {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }`,
   },
   {
@@ -678,10 +678,10 @@ component outer {
 layout phone {
   outer {
     fill a {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
     fill b {
-      action { text }
+      content #kind=action { text }
     }
   }
 }`,
@@ -692,7 +692,7 @@ layout phone {
 
 layout phone {
   for row in (alt and { 1 } or {}) do
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   end
 }`,
     states: true,
@@ -709,7 +709,7 @@ component frame {
 
 layout phone {
   stream {
-    template.dialogue #variant=receive {
+    template #kind=dialogue #variant=receive {
       frame { text }
     }
   }
@@ -860,7 +860,7 @@ end
 
 layout main {
   if bump() then
-    dialogue { text }
+    content #kind=dialogue { text }
   end
 }
 
@@ -885,12 +885,12 @@ end
 
 layout phone {
   stream {
-    template.action {
+    template #kind=action {
       if payload.missing.value then
         decoration
       end
     }
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -914,7 +914,7 @@ describe("a class match beside an element named exactly after the kind in anothe
     const h = createHarness(
       `${DEFS}
 layout radio {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 
 layout phone {

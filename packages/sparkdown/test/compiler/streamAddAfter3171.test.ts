@@ -43,8 +43,8 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
   test("`#add=after` on a stream template is accepted and read by the template", () => {
     const source = `layout phone {
   stream {
-    template.dialogue.bubble.outgoing #variant=send #add=after { text }
-    template.dialogue.bubble { text }
+    template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 `;
@@ -59,10 +59,10 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
       warnings(`layout phone {
   strip #add=after { text }
   stream {
-    template.dialogue #add { text }
-    template.action #add=before { text }
-    template.heading #add="after" { text }
-    template.title #add={mode} { text }
+    template #kind=dialogue #add { text }
+    template #kind=action #add=before { text }
+    template #kind=heading #add="after" { text }
+    template #kind=title #add={mode} { text }
     template.note #add=
   }
   cast {
@@ -88,7 +88,7 @@ describe("a live `#add` (I-3761)", () => {
 layout phone {
   strip #add=${value} { text }
   stream {
-    template.dialogue #add=${value} { text }
+    template #kind=dialogue #add=${value} { text }
   }
   cast {
     template.actor #add=${value} { portrait { image } }

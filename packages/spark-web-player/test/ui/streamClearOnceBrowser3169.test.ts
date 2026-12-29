@@ -36,7 +36,7 @@ define character.BUNNY {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1${stack === "bottom" ? " #stack=bottom" : ""} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -174,7 +174,7 @@ define character.ADA {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #carry=1 #stack=bottom {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

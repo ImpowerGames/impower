@@ -1,6 +1,6 @@
 component card(title, subtitle) as box {
   box.card {
-    text title
+    text content #kind=title
     text.sub subtitle
     slot
   }

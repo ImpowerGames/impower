@@ -8,7 +8,7 @@ const INTERFACE = `layout phone {
 }
 
 layout chat {
-  heading { text "Chat" }
+  content #kind=heading { text "Chat" }
   body { slot { room | people } }
 }
 

@@ -43,7 +43,7 @@ const textsAt = (h: DOMHarness, selector: string) =>
 
 describe("a stream entry made from a template element shows its line in the player (#3206)", () => {
   test("a template that wraps the kind element in a component shows each line in that element", async () => {
-    const h = await playAll("  stream {\n    template.bubble { framed { dialogue { text } } }\n  }");
+    const h = await playAll("  stream {\n    template.bubble { framed { content #kind=dialogue { text } } }\n  }");
     expect(textsAt(h, ".phone > .stream > .template.bubble > .box > .dialogue > .text"), h.overlay.innerHTML).toEqual([
       "first line",
       "second line",
@@ -51,7 +51,7 @@ describe("a stream entry made from a template element shows its line in the play
   });
 
   test("a template carrying the kind as a class shows each line in its own text", async () => {
-    const h = await playAll("  stream {\n    template.dialogue.bubble { text }\n  }");
+    const h = await playAll("  stream {\n    template.bubble #kind=dialogue { text }\n  }");
     expect(textsAt(h, ".phone > .stream > .template.dialogue.bubble > .text"), h.overlay.innerHTML).toEqual([
       "first line",
       "second line",
@@ -59,7 +59,7 @@ describe("a stream entry made from a template element shows its line in the play
   });
 
   test("a template holding a dialogue element and an action element takes both kinds, each in its own element", async () => {
-    const h = await playAll("  stream {\n    template.note { dialogue { text }; action { text } }\n  }");
+    const h = await playAll("  stream {\n    template.note { content #kind=dialogue { text }; content #kind=action { text } }\n  }");
     expect(textsAt(h, ".phone > .stream > .template.note"), h.overlay.innerHTML).toEqual([
       "first line",
       "The street is empty.",
@@ -68,7 +68,7 @@ describe("a stream entry made from a template element shows its line in the play
   });
 
   test("a child of the stream that is not a template makes no entries", async () => {
-    const h = await playAll("  stream {\n    dialogue.bubble { dialogue { text } }\n  }");
+    const h = await playAll("  stream {\n    content.bubble #kind=dialogue { content #kind=dialogue { text } }\n  }");
     expect(h.overlay.querySelectorAll(".phone > .stream > *").length, h.overlay.innerHTML).toBe(0);
   });
 });

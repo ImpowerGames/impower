@@ -17,7 +17,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream #advance=auto #pause=0.2s #stack=bottom ${props} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -402,12 +402,12 @@ store alternate = false
 
 component incoming {
   if alternate then
-    dialogue.bubble.alternate {
+    content.bubble.alternate #kind=dialogue {
       text
       continuemark { text "continue" }
     }
   else
-    dialogue.bubble.original {
+    content.bubble.original #kind=dialogue {
       text
       continuemark { text "continue" }
     }
@@ -416,7 +416,7 @@ component incoming {
 
 layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=1 {
-    template.dialogue { incoming }
+    template #kind=dialogue { incoming }
   }
 }
 

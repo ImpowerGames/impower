@@ -36,7 +36,7 @@ const inShell = (story: string) =>
     )
     .replace("[[open main]]", "[[open shell to page]]");
 
-const BOX = `dialogue {
+const BOX = `content #kind=dialogue {
     if expanded then
       text.first
     else
@@ -125,11 +125,11 @@ describe("a box's text across a remount of its content (#2787)", () => {
     const h = createDOMHarness(
       source(`if expanded then
     wrapper.first {
-      dialogue { text }
+      content #kind=dialogue { text }
     }
   else
     wrapper.second {
-      dialogue { text }
+      content #kind=dialogue { text }
     }
   end`),
       0,
@@ -167,7 +167,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
 
   test("a box whose layout an outer layout's branch rehosts keeps its line", async () => {
     const h = createDOMHarness(
-      inShell(source(`dialogue {
+      inShell(source(`content #kind=dialogue {
     text
   }`)),
       0,
@@ -184,7 +184,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
 
   test("a text slot a for loop adds receives the box's line, and a sibling with its own words keeps them", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     for row in rows do
       text
     end
@@ -294,10 +294,10 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
       ]),
     );
 
-  const PAIR = `dialogue.back {
+  const PAIR = `content.back #kind=dialogue {
       text
     }
-    dialogue.gone #clear {
+    content.gone #kind=dialogue #clear {
       text
     }`;
 
@@ -382,18 +382,18 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
     [
       "an if branch",
       source(`if expanded then
-    dialogue.first {
+    content.first #kind=dialogue {
       text
     }
   else
-    dialogue.second {
+    content.second #kind=dialogue {
       text
     }
   end`),
     ],
     [
       "an outer layout's slot",
-      inShell(source(`dialogue {
+      inShell(source(`content #kind=dialogue {
     text
   }`)),
     ],
@@ -417,7 +417,7 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
 
   test("in a box limited to the line's speaker", async () => {
     const h = createDOMHarness(
-      source(`dialogue #speaker=raffles {
+      source(`content #kind=dialogue #speaker=raffles {
     if expanded then
       text.first
     else
@@ -468,14 +468,14 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
 
   test("two boxes written the same line at the same time each keep their reveal across a pause and a remount of one", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     if expanded then
       text.first
     else
       text.second
     end
   }
-  action {
+  content #kind=action {
     text
   }`),
       0,
@@ -513,7 +513,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
     "a box limited to the speaker whose earlier text %s the typing write's characters resumes after them",
     async (_name, earlier, current) => {
       const h = createDOMHarness(
-        source(`dialogue #speaker=raffles {
+        source(`content #kind=dialogue #speaker=raffles {
     if expanded then
       text.first
     else
@@ -571,22 +571,22 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
   const story = (mode: string, limit: string) => {
     if (mode === "box") {
       return source(`if expanded then
-    dialogue.first${limit} {
+    content.first #kind=dialogue${limit} {
       text
     }
   else
-    dialogue.second${limit} {
+    content.second #kind=dialogue${limit} {
       text
     }
   end`);
     }
     if (mode === "outer slot") {
-      return inShell(source(`dialogue${limit} {
+      return inShell(source(`content #kind=dialogue${limit} {
     text
   }`));
     }
     if (mode === "loop") {
-      return source(`dialogue${limit} {
+      return source(`content #kind=dialogue${limit} {
     for row in rows do
       text
     end
@@ -594,7 +594,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
         .replace("store expanded = true", "store expanded = true\n\nstore rows = { 1 }")
         .replace("  expanded = not expanded", "  expanded = not expanded\n  rows = { 1, 2 }");
     }
-    return source(`dialogue${limit} {
+    return source(`content #kind=dialogue${limit} {
     ${BRANCH}
   }`);
   };
@@ -638,7 +638,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 
   test("while the line's box still arrives", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     ${BRANCH}
   }`).replace(
         "layout main {",
@@ -666,10 +666,10 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 
   test("after many other typed writes", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     ${BRANCH}
   }
-  action {
+  content #kind=action {
     text
   }`),
       0,
@@ -699,14 +699,14 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
 describe("a replayed line resumes where a line never replayed has got to (#2787)", () => {
   const typed = (text: string) => [...text].map((t, i) => ({ text: t, after: i * 0.05 }));
 
-  const PAIR = source(`dialogue {
+  const PAIR = source(`content #kind=dialogue {
     if expanded then
       text.first
     else
       text.second
     end
   }
-  action {
+  content #kind=action {
     text
   }`);
 
@@ -860,7 +860,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
 
   test("a line the beat wait releases after a pause during its box's arrival leaves a replay showing the letters of a box never replayed (#2861)", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     if expanded then
       text.first
     else
@@ -892,7 +892,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   test("with an authored 5 ms letter spacing, a pause that spans the line's start within the lead leaves a replay showing the letters of a box never replayed (#2861)", async () => {
     const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const h = createDOMHarness(
-      source(`dialogue {
+      source(`content #kind=dialogue {
     if expanded then
       text.first
     else

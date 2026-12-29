@@ -16,7 +16,7 @@ layout hud {
       text.busy "Busy"
     end
     choice.0 #clear { text }
-    title #clear { stroke; text }
+    content #kind=title #clear { stroke; text }
   }
   stage #clear {
     mask.shadow_1

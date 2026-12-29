@@ -95,8 +95,8 @@ async function follow(h: Harness, line: string) {
 
 describe("`#clear={…}` on an element follows a story variable (I-3762)", () => {
   const TEXT = `layout stage_ui {
-  action #clear={flag} { text }
-  dialogue #clear { text }
+  content #kind=action #clear={flag} { text }
+  content #kind=dialogue #clear { text }
 }
 `;
 
@@ -129,7 +129,7 @@ describe("`#clear={…}` on an element follows a story variable (I-3762)", () =>
 
   const PICTURE = `layout stage_ui {
   photo #clear={flag} { image }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
 
@@ -227,7 +227,7 @@ describe("elements of one name each follow their own value (I-3762)", () => {
   ${tag}.right #clear={other} ${body}
   ${tag}.fixed ${body}
   ${tag}.brief #clear ${body}
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
 
@@ -263,9 +263,9 @@ describe("a value that never changes gives what the written mark gives (I-3762)"
   const WRITTEN = { true: "#clear", false: "" };
 
   const LIMITED = (clear: string) => `layout stage_ui {
-  dialogue.left #speaker=MIA ${clear} { text }
-  dialogue.right #speaker=SAM ${clear} { text }
-  action #clear { text }
+  content.left #kind=dialogue #speaker=MIA ${clear} { text }
+  content.right #kind=dialogue #speaker=SAM ${clear} { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -273,8 +273,8 @@ describe("a value that never changes gives what the written mark gives (I-3762)"
   photo ${clear} { image }
   textbox {
     speakername ${clear} { text }
-    action ${clear} { text }
-    dialogue ${clear} { text }
+    content #kind=action ${clear} { text }
+    content #kind=dialogue ${clear} { text }
   }
 }
 `;
@@ -282,9 +282,9 @@ describe("a value that never changes gives what the written mark gives (I-3762)"
   const BESIDE = (clear: string) => `layout stage_ui {
   photo.brief ${clear} { image }
   photo.kept { image }
-  action.brief ${clear} { text }
-  action.kept { text }
-  dialogue ${clear} { text }
+  content.brief #kind=action ${clear} { text }
+  content.kept #kind=action { text }
+  content #kind=dialogue ${clear} { text }
 }
 `;
 
@@ -333,7 +333,7 @@ describe("a picture that was emptied while its value was true (I-3762)", () => {
   photo.brief #clear={flag} { image }
   photo.kept { image }
   photo.line #clear { image }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       `[[show photo sky]]
@@ -351,9 +351,9 @@ describe("a picture that was emptied while its value was true (I-3762)", () => {
 
 describe("an element limited to a speaker follows its value (I-3762)", () => {
   const LAYOUTS = `layout stage_ui {
-  dialogue.left #speaker=MIA #clear={flag} { text }
-  dialogue.right #speaker=SAM { text }
-  action #clear { text }
+  content.left #kind=dialogue #speaker=MIA #clear={flag} { text }
+  content.right #kind=dialogue #speaker=SAM { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -380,9 +380,9 @@ describe("an element limited to a speaker follows its value (I-3762)", () => {
 describe("a stream with `#clear={…}` (I-3762)", () => {
   const LAYOUTS = `layout stage_ui {
   stream #clear={flag} {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -424,8 +424,8 @@ describe("a picture in a cast's template with `#clear={…}` (I-3762)", () => {
       }
     }
   }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -474,11 +474,11 @@ describe("the value is read where the element stands (I-3762)", () => {
 
   test("inside a component it reads the component's parameter, in play and in the preview", async () => {
     const layouts = `component note(brief) {
-  action #clear={brief} { text }
+  content #kind=action #clear={brief} { text }
 }
 layout stage_ui {
   note(flag)
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
     const source = story(layouts, LINES);
@@ -495,11 +495,11 @@ layout stage_ui {
   test("in an outer layout's own body it follows the variable, in play and in the preview", async () => {
     const layouts = `layout desk {
   photo #clear={flag} { image }
-  action #clear={flag} { text }
+  content #kind=action #clear={flag} { text }
   slot { stage_ui }
 }
 layout stage_ui {
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
     const source = story(layouts, `[[show photo sky]]\n${LINES}`).replace("[[open stage_ui]]", "[[open desk]]");
@@ -517,10 +517,10 @@ layout stage_ui {
   test("inside a `for` body each pass reads its own loop variable, in play and in the preview", async () => {
     const layouts = `layout stage_ui {
   for n in list do
-    action #clear={flag == (n == 2)} { text }
+    content #kind=action #clear={flag == (n == 2)} { text }
     photo #clear={flag == (n == 2)} { image }
   end
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
     const source = story(
@@ -546,9 +546,9 @@ layout stage_ui {
 
   test("a parameter that is nil leaves an element, a stream and a cast's picture unmarked", async () => {
     const layouts = `component note(brief) {
-  action #clear={brief} { text }
+  content #kind=action #clear={brief} { text }
   stream #clear={brief} {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
   cast {
     template.actor {
@@ -572,9 +572,9 @@ layout stage_ui {
   test("a nil parameter leaves a template's live `#variant` and `#speaker` taking no line, and play goes on", async () => {
     const layouts = `component messages(kind, who) {
   stream {
-    template.dialogue.sent #variant={kind} { text }
-    template.dialogue.named #speaker={who} { text }
-    template.dialogue.any { text }
+    template.sent #kind=dialogue #variant={kind} { text }
+    template.named #kind=dialogue #speaker={who} { text }
+    template.any #kind=dialogue { text }
   }
 }
 layout stage_ui {
@@ -592,9 +592,9 @@ layout stage_ui {
 describe("the lines a stream gathers each keep the value they were reached with (I-3762)", () => {
   const LAYOUTS = `layout stage_ui {
   stream #advance=auto {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
-  action #clear={flag} { text }
+  content #kind=action #clear={flag} { text }
   button "Go" @click=let_go
 }
 `;
@@ -622,9 +622,9 @@ describe("the lines a stream gathers each keep the value they were reached with 
 
 describe("a value that is neither true, false nor nil (I-3762)", () => {
   const layouts = {
-    element: "layout stage_ui {\n  action #clear={flag} { text }\n  dialogue #clear { text }\n}\n",
-    stream: "layout stage_ui {\n  stream #clear={flag} { template.dialogue { text } }\n  action #clear { text }\n}\n",
-    cast: "layout stage_ui {\n  cast { template.actor { portrait #clear={flag} { image } } }\n  dialogue #clear { text }\n}\n",
+    element: "layout stage_ui {\n  content #kind=action #clear={flag} { text }\n  content #kind=dialogue #clear { text }\n}\n",
+    stream: "layout stage_ui {\n  stream #clear={flag} { template #kind=dialogue { text } }\n  content #kind=action #clear { text }\n}\n",
+    cast: "layout stage_ui {\n  cast { template.actor { portrait #clear={flag} { image } } }\n  content #kind=dialogue #clear { text }\n}\n",
   };
 
   const kept = {
@@ -677,7 +677,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
 
   test("each element and each new value reports its own", async () => {
     const source = story(
-      "layout stage_ui {\n  action.a #clear={flag} { text }\n  action.b #clear={flag} { text }\n  dialogue #clear { text }\n}\n",
+      "layout stage_ui {\n  content.a #kind=action #clear={flag} { text }\n  content.b #kind=action #clear={flag} { text }\n  content #kind=dialogue #clear { text }\n}\n",
       "flag = 3\nMIA: One.\nMIA: Two.\nflag = 4\nMIA: Three.\nflag = 3\nMIA: Four.",
     );
     const h = await played(source, "Four.");
@@ -707,7 +707,7 @@ describe("a value that is neither true, false nor nil (I-3762)", () => {
 describe("a component called from two branches reads the branch that shows (I-3762)", () => {
   const stream = (call: string) => `component thread(brief) {
   stream #clear={brief} {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 layout stage_ui {
@@ -716,7 +716,7 @@ layout stage_ui {
   else
     thread(false)
   end
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -733,8 +733,8 @@ layout stage_ui {
   else
     actors(false)
   end
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 `;
 
@@ -754,10 +754,10 @@ layout stage_ui {
 describe("a gathered line reports the value it was reached with (I-3762)", () => {
   const layouts = (value: string) => `layout stage_ui {
   stream #advance=auto {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
   if other then
-    action #clear={${value}} { text }
+    content #kind=action #clear={${value}} { text }
   end
 }
 `;
@@ -784,9 +784,9 @@ describe("a gathered line reports the value it was reached with (I-3762)", () =>
 
   const RAISES = `layout stage_ui {
   stream #advance=auto {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
-  action #clear={not (other and raise())} { text }
+  content #kind=action #clear={not (other and raise())} { text }
   button.b1 "Break" @click=break_it
   button.b2 "Fix" @click=fix
 }
@@ -860,10 +860,10 @@ describe("an element that is hidden while a line shows (I-3762)", () => {
     const source = story(
       `layout stage_ui {
   if not other then
-    action #clear={flag} { text }
+    content #kind=action #clear={flag} { text }
     photo #clear={flag} { image }
   end
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       `[[show photo sky]]
@@ -881,20 +881,20 @@ describe("an element that is hidden while a line shows (I-3762)", () => {
   });
 
   test.each([
-    ["its own value", "action #clear={card.brief == 1} { text }"],
+    ["its own value", "content #kind=action #clear={card.brief == 1} { text }"],
     ["the argument of its component", "note(card.brief)"],
-    ["text with a value in it", 'action #clear="so {mute}" { text }'],
-    ["the list of its loop", "for n in card.list do\n      action #clear={n == 1} { text }\n    end"],
+    ["text with a value in it", 'content #kind=action #clear="so {mute}" { text }'],
+    ["the list of its loop", "for n in card.list do\n      content #kind=action #clear={n == 1} { text }\n    end"],
   ])("does not stop the story when %s cannot be read there", async (_, body) => {
     const source = story(
       `component note(brief) {
-  action #clear={brief} { text }
+  content #kind=action #clear={brief} { text }
 }
 layout stage_ui {
   if card then
     ${body}
   end
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       "MIA: One.\nMIA: Two.\nMIA: Three.",
@@ -908,7 +908,7 @@ layout stage_ui {
 describe("a stream's value counts only where a line leaves the stream (I-3762)", () => {
   test("a refused value at a line the stream takes is not reported", async () => {
     const source = story(
-      "layout stage_ui {\n  stream #clear={flag} { template.dialogue { text } }\n  action #clear { text }\n}\n",
+      "layout stage_ui {\n  stream #clear={flag} { template #kind=dialogue { text } }\n  content #kind=action #clear { text }\n}\n",
       "flag = 3\nMIA: One.\nflag = false\nRain falls.",
     );
     const h = await played(source, "Rain falls.");
@@ -918,7 +918,7 @@ describe("a stream's value counts only where a line leaves the stream (I-3762)",
 
   test("an expression that raises an error there is still a run-time error", async () => {
     const source = story(
-      "layout stage_ui {\n  stream #clear={raise()} { template.dialogue { text } }\n}\n",
+      "layout stage_ui {\n  stream #clear={raise()} { template #kind=dialogue { text } }\n}\n",
       "MIA: One.\nMIA: Two.",
     );
     const h = await started(source);
@@ -932,9 +932,9 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
     const source = story(
       `layout stage_ui {
   for n in list do
-    dialogue #speaker=MIA #clear={flag == (n == 2)} { text }
+    content #kind=dialogue #speaker=MIA #clear={flag == (n == 2)} { text }
   end
-  dialogue.sam #speaker=SAM { text }
+  content.sam #kind=dialogue #speaker=SAM { text }
 }
 `,
       "list = { 1 }\nMIA: One.\nlist = {}\nSAM: Two.\nlist = { 1 }\nSAM: Three.\nSAM: Four.",
@@ -947,10 +947,10 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
     const source = story(
       `layout stage_ui {
   for n in list do
-    action.item #clear={flag == (n == 2)} { text }
+    content.item #kind=action #clear={flag == (n == 2)} { text }
   end
-  action.other #clear { text }
-  dialogue #clear { text }
+  content.other #kind=action #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       "list = { 1 }\nRain falls.\nlist = {}\nMIA: One.\nlist = { 1 }\nMIA: Two.\nMIA: Three.",
@@ -969,7 +969,7 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
       end
     }
   }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       "list = { 1 }\n[[mia@happy]]\nMIA: One.\nlist = {}\nMIA: Two.\nlist = { 1 }\nMIA: Three.",
@@ -983,7 +983,7 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
   for n in list do
     photo #clear={flag and (n == 2)} { image }
   end
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
 
@@ -1056,7 +1056,7 @@ component flip() {
 }
 layout stage_ui {
   ${body}
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       `card = { brief = true }\n[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\ncard.brief = false\n[[show photo#${index} sea]]\nMIA: Three.\nMIA: Four.`,
@@ -1073,7 +1073,7 @@ layout stage_ui {
     photo.a #clear { image }
   end
   photo.b { image }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       "[[show photo sky]]\nMIA: One.\nMIA: Two.\n[[show photo#1 sea]]\nMIA: Three.\nMIA: Four.",
@@ -1090,7 +1090,7 @@ layout stage_ui {
     photo #clear={flag and (n == 2)} { image }
   end
   photo.line #clear { image }
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `,
       `[[show photo sky]]
@@ -1110,10 +1110,10 @@ layout stage_ui {
 describe("an element of a `for` loop over tables follows its table (I-3762)", () => {
   const LAYOUTS = `layout stage_ui {
   for each in cards do
-    action #clear={each.brief} { text }
+    content #kind=action #clear={each.brief} { text }
     photo #clear={each.brief} { image }
   end
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 `;
 

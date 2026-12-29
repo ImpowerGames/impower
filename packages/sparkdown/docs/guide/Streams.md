@@ -8,7 +8,7 @@ A `text` element holds one line, and the next line replaces it. A `stream` keeps
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -35,9 +35,9 @@ layout log {
   stream {
     template.said {
       speakername { text }
-      dialogue { text }
+      content #kind=dialogue { text }
     }
-    template.action.narrated { text }
+    template.narrated #kind=action { text }
   }
 }
 ```
@@ -66,9 +66,9 @@ A template can be limited to a variant or a speaker ([Variants](./Variants.md)).
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
-      template.dialogue.bubble { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -97,7 +97,7 @@ A stream is an element like any other, so it takes classes and props, and a `def
 ```sparkdown
 layout phone {
   stream.thread #height=240px {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -125,7 +125,7 @@ Props written on a `stream` set how it shows its lines. With `#advance=auto`, ea
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -183,7 +183,7 @@ With `#replace=run`, each new run turns the stream to a fresh page: when the fir
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s #replace=run #carry=1 {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -232,7 +232,7 @@ With `#clear`, a stream's entries do not outlast the lines that wrote them. The 
 ```sparkdown
 layout phone {
   stream.thread #advance=auto #clear {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -276,7 +276,7 @@ With `#stack=bottom`, each line arrives at the bottom of the stream and the entr
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s #stack=bottom {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -315,7 +315,7 @@ store thread_mode = "auto"
 
 layout phone {
   stream.thread #advance={thread_mode} #pause={message_pause} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -351,11 +351,11 @@ A template with `#add=after` adds its entry when its line ends instead of when i
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -422,17 +422,17 @@ An ordinary box and a stream whose templates carry `#add=after` make a backlog: 
 replace layout main {
   backlog {
     stream.history {
-      template.dialogue.said #add=after {
+      template.said #kind=dialogue #add=after {
         speakername { text }
-        dialogue { text }
+        content { text }
       }
-      template.action.narrated #add=after { text }
+      template.narrated #kind=action #add=after { text }
     }
   }
   box {
     speakername { text }
-    dialogue { text }
-    action { text }
+    content #kind=dialogue { text }
+    content #kind=action { text }
   }
 }
 
@@ -452,11 +452,11 @@ A template with `#from=NAME` makes its entry start level with the element `NAME`
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -515,8 +515,8 @@ layout log {
     status.typing #variant=send { text }
   }
   stream.history {
-    template.dialogue.said #variant=send #from=typing { text }
-    template.dialogue.heard #variant=receive { text }
+    template.said #kind=dialogue #variant=send #from=typing { text }
+    template.heard #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -536,11 +536,11 @@ store reply_origin = "draft"
 
 layout phone {
   stream.thread #advance=auto {
-    template.dialogue.bubble.incoming #variant=receive { text }
-    template.dialogue.bubble.outgoing #variant=send #add={reply_timing} #from={reply_origin} { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
+    template.bubble.outgoing #kind=dialogue #variant=send #add={reply_timing} #from={reply_origin} { text }
   }
   compose {
-    dialogue.draft #variant=send #clear { text }
+    content.draft #kind=dialogue #variant=send #clear { text }
   }
 }
 ```

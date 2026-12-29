@@ -33,10 +33,10 @@ define character.sam {
 const layout = (speaker: string) => `
 replace layout exchange {
   frame {
-    dialogue.line #speaker=${speaker} {
+    content.line #kind=dialogue #speaker=${speaker} {
       text
     }
-    dialogue.line #variant=right {
+    content.line #kind=dialogue #variant=right {
       text
     }
   }

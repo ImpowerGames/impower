@@ -31,7 +31,7 @@ layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 `;

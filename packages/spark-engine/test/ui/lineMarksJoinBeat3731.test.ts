@@ -32,7 +32,7 @@ replace layout dialogue {
     }
   }
   page {
-    dialogue #clear {
+    content #clear {
       text
     }
   }
@@ -40,7 +40,7 @@ replace layout dialogue {
 
 replace layout action {
   page {
-    action #clear {
+    content #clear {
       text
     }
   }
@@ -110,7 +110,7 @@ replace layout dialogue {
     }
   }
   page {
-    dialogue #clear {
+    content #clear {
       text
     }
   }
@@ -118,7 +118,7 @@ replace layout dialogue {
 
 replace layout action {
   page {
-    action #clear {
+    content #clear {
       text
     }
   }

@@ -23,7 +23,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
 ${Array.from({ length: uses }, () => "    banner()").join("\n")}
   }
 }
@@ -109,7 +109,7 @@ describe("#clear on an element inside a component (I-2732)", () => {
   test("a #clear inside a component that another component calls empties at the next line", async () => {
     const { h, ui, beats } = await play(`${PREFIX}
 component crest {
-  title #clear { text }
+  content #kind=title #clear { text }
 }
 
 component banner {
@@ -122,7 +122,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
     banner()
   }
 }

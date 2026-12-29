@@ -26,7 +26,7 @@ replace layout dialogue {
 }
 
 replace component card(title) {
-  text title
+  text content #kind=title
 }
 
 replace layout main

@@ -28,7 +28,7 @@ define color.accent {
 
 layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

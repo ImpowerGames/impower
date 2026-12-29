@@ -63,7 +63,7 @@ describe("the word after `slot` or `fill` is its name (I-3853)", () => {
 
   test("in one-line bodies", () => {
     expect(treeOf("  box { slot caption }")[0].children).toEqual([{ kind: "slot", name: "caption" }]);
-    expect(treeOf("  feed { fill message { dialogue { text } } }")[0].children).toEqual([
+    expect(treeOf("  feed { fill message { content #kind=dialogue { text } } }")[0].children).toEqual([
       { kind: "fill", name: "message", children: [element("dialogue")] },
     ]);
     expect(treeOf('  box { slot; text "after" }')[0].children).toEqual([{ kind: "slot" }, element("text")]);

@@ -49,7 +49,7 @@ end
 
 const HOLDERS: [string, string][] = [
   ["a cast", "  cast PROP {\n    template { portrait { image } }\n  }"],
-  ["a stream", "  stream PROP {\n    template.dialogue { text }\n  }"],
+  ["a stream", "  stream PROP {\n    template #kind=dialogue { text }\n  }"],
   ["the element around a slot", "  box PROP {\n    slot { home | settings }\n  }"],
   ["the element around an `if`", "  box PROP {\n    if shown then\n      row\n    end\n  }"],
   ["the element around a `match`", '  box PROP {\n    match mode do\n      case "wait" then\n        row\n    end\n  }'],

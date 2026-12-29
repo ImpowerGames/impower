@@ -79,7 +79,7 @@ const KEPT = `layout main {
     speakername #clear {
       text
     }
-    dialogue {
+    content #kind=dialogue {
       text
     }
   }

@@ -38,7 +38,7 @@ const PHONE = `define character.RAFFLES {
 layout phone {
   thread {
     stream.messages #advance=auto #pause=0.6s #stack=bottom {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -69,7 +69,7 @@ const LOG = (align: string) => `define character.RAFFLES {
 
 layout log {
   stream.lines #stack=bottom #height=300px {
-    template.dialogue.line { text }
+    template.line #kind=dialogue { text }
   }
 }
 
@@ -202,7 +202,7 @@ describe("in Chromium, entries whose style sets their own `order` (I-3167)", () 
 
 describe("in Chromium, entries whose template sets an inline `order` (I-3167)", () => {
   test("keep that order after leaving the kept room, so each line still lands under the others", async () => {
-    const page = await open(PHONE.replace("dialogue.bubble { text }", "dialogue.bubble #order=2 { text }"));
+    const page = await open(PHONE.replace("content.bubble #kind=dialogue { text }", "content.bubble #kind=dialogue #order=2 { text }"));
     try {
       await call(page, "finish");
       for (const line of LINES.slice(1)) {
@@ -286,7 +286,7 @@ component swap {
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
-      template.bubble { swap { dialogue { text } } }
+      template.bubble { swap { content #kind=dialogue { text } } }
     }
   }
 }
@@ -299,9 +299,9 @@ scene start
 end
 `;
 
-const SWAP_TEMPLATE = "template.bubble { swap { dialogue { text } } }";
+const SWAP_TEMPLATE = "template.bubble { swap { content #kind=dialogue { text } } }";
 
-const ALTERNATE = "template #variant=alternate { swap }\n      template.dialogue.steady { text }";
+const ALTERNATE = "template #variant=alternate { swap }\n      template.steady #kind=dialogue { text }";
 
 const branchOf = (sample: Sample) =>
   sample.entries.map((e) => e.inner.find((name) => name === "first" || name === "second"));
@@ -397,9 +397,9 @@ end
 
 component swap {
   for cell in cells do
-    dialogue.second { text "new root" }
+    content.second #kind=dialogue { text "new root" }
   else
-    dialogue.first { text }
+    content.first #kind=dialogue { text }
   end
 }`
     : `store expanded = true
@@ -410,9 +410,9 @@ end
 
 component swap {
   if expanded then
-    dialogue.first { text }
+    content.first #kind=dialogue { text }
   else
-    dialogue.second { text }
+    content.second #kind=dialogue { text }
   end
 }
 
@@ -424,9 +424,9 @@ end
 
 component later {
   if late then
-    dialogue.first { text }
+    content.first #kind=dialogue { text }
   else
-    dialogue.second { text }
+    content.second #kind=dialogue { text }
   end
 }`
 }
@@ -435,7 +435,7 @@ layout phone {
   thread {
     stream.messages #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
       template #variant=alternate { swap }
-      template.dialogue.steady { text }
+      template.steady #kind=dialogue { text }
       ${kind === "two" ? "template #variant=late { later }" : ""}
     }
   }
@@ -509,7 +509,7 @@ const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
     .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe");
 
 const CARRIED_SWAP = SWAPPED("bottom")
-  .replace("box.first { slot }", "dialogue.first { text }")
+  .replace("box.first { slot }", "content.first #kind=dialogue { text }")
   .replace("box.second { slot }", 'box.second { text "placeholder" }')
   .replace("#stack=bottom", "#replace=run #carry=1 #stack=bottom")
   .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
@@ -665,7 +665,7 @@ const OPACITY_ONLY = (stack: "top" | "bottom") => `define character.RAFFLES {
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -695,7 +695,7 @@ function toggle()
 end
 
 component message {
-  dialogue { slot }
+  content #kind=dialogue { slot }
   if expanded then
     box.original { text "old badge" }
   else
@@ -738,15 +738,15 @@ end
 
 component swap {
   if expanded then
-    dialogue.original { slot }
+    content.original #kind=dialogue { slot }
   else
-    dialogue.replacement { slot }
+    content.replacement #kind=dialogue { slot }
   end
 }
 
 component empty {
   if expanded then
-    dialogue.unused { slot }
+    content.unused #kind=dialogue { slot }
   end
 }
 
@@ -755,7 +755,7 @@ layout phone {
     stream #advance=auto #pause=0.6s #stack=bottom {
       template #variant=alternate { swap { text } }
       template #variant=quiet { empty { text } }
-      template.dialogue.steady { text }
+      template.steady #kind=dialogue { text }
     }
   }
 }
@@ -863,7 +863,7 @@ function nextBadge()
 end
 
 component message {
-  dialogue { slot }
+  content #kind=dialogue { slot }
   if badge == 0 then
     box.old { text "original badge" }
   elseif badge == 1 then

@@ -488,7 +488,7 @@ define character.ADA {
 }
 replace layout dialogue {
   bare { image }
-  dialogue #clear { text }
+  content #clear { text }
 }
 layout board { bare { image } }
 layout holder { bare { image } }
@@ -587,8 +587,8 @@ end
   badge { image }
   slot { dialogue | action }
 }
-layout dialogue { dialogue #clear { text } }
-layout action { action #clear { text } }
+layout dialogue { content #clear { text } }
+layout action { content #clear { text } }
 
 scene start
   [[open box]] HERO: First.

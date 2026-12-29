@@ -34,10 +34,10 @@ layout main {
   portrait #clear {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -329,7 +329,7 @@ layout main {
   portrait #clear {
     image
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -629,7 +629,7 @@ describe("a stream entry arriving with its line (#2739)", () => {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

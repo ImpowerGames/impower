@@ -302,13 +302,13 @@ end
 }
 
 layout main {
-  action #clear {
+  content #kind=action #clear {
     text
     badge {
       text "!"
     }
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

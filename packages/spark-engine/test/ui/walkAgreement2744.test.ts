@@ -21,14 +21,14 @@ const CASES: Case[] = [
   {
     name: "an element in the layout",
     source: `layout phone {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }`,
     shownIn: "phone",
   },
   {
     name: "an element in the outer layout's body",
     source: `layout inbox {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
   slot { phone }
 }
 
@@ -40,7 +40,7 @@ layout phone {
   {
     name: "an element in a component two layouts use",
     source: `component incoming {
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }
 
 layout phone {
@@ -56,7 +56,7 @@ layout radio {
     name: "a stream template in the layout",
     source: `layout phone {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }`,
     shownIn: "phone",
@@ -65,7 +65,7 @@ layout radio {
   {
     name: "a component inside a stream template",
     source: `component incoming {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 
 layout phone {
@@ -81,7 +81,7 @@ layout phone {
     source: `layout phone {
   stream {
     template.bubble #variant=receive {
-      dialogue { text }
+      content #kind=dialogue { text }
     }
   }
 }`,
@@ -94,7 +94,7 @@ layout phone {
   stream {
     template.bubble {
       stream {
-        template.dialogue #variant=receive { text }
+        template #kind=dialogue #variant=receive { text }
       }
     }
   }
@@ -108,7 +108,7 @@ layout phone {
     template.bubble {
       cast {
         template.actor {
-          dialogue #variant=receive { text }
+          content #kind=dialogue #variant=receive { text }
         }
       }
     }
@@ -120,7 +120,7 @@ layout phone {
     name: "a component used as a template that holds a stream",
     source: `component box {
   stream {
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
   }
 }
 
@@ -135,9 +135,9 @@ layout phone {
     name: "a container carrying the kind as a class beside a real holder",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    template.action { text }
+    template #kind=action { text }
   }
-  dialogue #variant=receive { text }
+  content #kind=dialogue #variant=receive { text }
 }`,
     shownIn: "phone",
   },
@@ -145,7 +145,7 @@ layout phone {
     name: "a stream that carries the kind as a class",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    template.action { text }
+    template #kind=action { text }
   }
 }`,
     shownIn: "dialogue",
@@ -164,7 +164,7 @@ layout phone {
     source: `layout phone {
   cast {
     template.actor {
-      dialogue #variant=receive { text }
+      content #kind=dialogue #variant=receive { text }
     }
   }
 }`,

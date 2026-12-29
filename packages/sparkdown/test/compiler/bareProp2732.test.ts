@@ -56,7 +56,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
 
   test("marks an element with no block $clear", () => {
     const { program } = compileScript(
-      "layout hud {\n  title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
+      "layout hud {\n  content #kind=title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.layout?.hud).toMatchObject({
       title: { $clear: true },
@@ -66,7 +66,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
 
   test("marks #clear=true $clear and leaves #clear=false unmarked", () => {
     const { program } = compileScript(
-      "layout hud {\n  title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
+      "layout hud {\n  content #kind=title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
     expect((program as any).context?.layout?.hud).toMatchObject({
       title: { text: {}, $clear: true },

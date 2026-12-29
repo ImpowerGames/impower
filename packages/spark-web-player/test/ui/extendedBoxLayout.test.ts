@@ -13,7 +13,7 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

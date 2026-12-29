@@ -65,13 +65,13 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    action #clear { text }
+    content #kind=title #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { title { text } }
+  banner { content #kind=title { text } }
 }
 
 scene start
@@ -148,13 +148,13 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    action #clear { text }
+    content #kind=title #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { title #clear { text } }
+  banner { content #kind=title #clear { text } }
 }
 
 scene start
@@ -179,9 +179,9 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    caption { title { text } }
-    action #clear { text }
+    content #kind=title #clear { text }
+    caption { content #kind=title { text } }
+    content #kind=action #clear { text }
   }
 }
 
@@ -225,8 +225,8 @@ end
 `;
 
   test.each([
-    ["the marked one first", "title #clear { text }\n    title { text }", 0],
-    ["the unmarked one first", "title { text }\n    title #clear { text }", 1],
+    ["the marked one first", "content #kind=title #clear { text }\n    content #kind=title { text }", 0],
+    ["the unmarked one first", "content #kind=title { text }\n    content #kind=title #clear { text }", 1],
   ])("two sibling titles, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
 define config.ui {
@@ -235,7 +235,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
     ${children}
   }
 }
@@ -291,8 +291,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
-    banner() { title #clear { text } }
+    content #kind=action #clear { text }
+    banner() { content #kind=title #clear { text } }
   }
 }
 ${SCENE}`);
@@ -317,7 +317,7 @@ define config.ui {
 replace layout textbox {
   textbox {
     ${tag} #clear { ${leaf} }
-    action #clear { text }
+    content #kind=action #clear { text }
     banner()
     banner()
   }
@@ -353,7 +353,7 @@ define config.ui {
 replace layout textbox {
   textbox {
     checkbox.title #clear "Heading"
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 ${SCENE}`);
@@ -375,9 +375,9 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
     for n in items do
-      title #clear { text }
+      content #kind=title #clear { text }
     end
   }
 }
@@ -395,8 +395,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
-    title${mark} { text }
+    content #kind=action #clear { text }
+    content #kind=title${mark} { text }
   }
 }
 ${SCENE}`;

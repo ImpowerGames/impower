@@ -82,10 +82,10 @@ const SLOTTED = (mark: string) => `layout main {
     speakerparen${mark} {
       text
     }
-    dialogue${mark} {
+    content #kind=dialogue${mark} {
       text
     }
-    action${mark} {
+    content #kind=action${mark} {
       text
     }
   }
@@ -121,7 +121,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -146,11 +146,11 @@ end
 layout main {
   textbox {
     if mode then
-      dialogue #clear {
+      content #kind=dialogue #clear {
         text
       }
     else
-      dialogue #clear {
+      content #kind=dialogue #clear {
         text
       }
     end
@@ -168,15 +168,15 @@ const PICKS = lineIn(BRANCHED, "First. > Second.");
 
 const BRANCHED_INSIDE = BRANCHED.replace(
   `    if mode then
-      dialogue {
+      content #kind=dialogue {
         text
       }
     else
-      dialogue {
+      content #kind=dialogue {
         text
       }
     end`,
-  `    dialogue {
+  `    content #kind=dialogue {
       if mode then
         text
       else
@@ -218,14 +218,14 @@ end
 layout main {
   textbox {
     if mode then
-      title.action {
+      content.action #kind=title {
         text "Slot:"
       }
     else
-      title {
+      content #kind=title {
         text "Slot:"
       }
-      action {
+      content #kind=action {
         text "Slot:"
       }
     end
@@ -278,7 +278,7 @@ layout main {
         text "{bump()}"
       }
     end
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
     badge {
@@ -305,7 +305,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -333,7 +333,7 @@ end
 
 layout main {
   textbox {
-    dialogue {
+    content #kind=dialogue {
       text "Says:"
     }
   }
@@ -353,10 +353,10 @@ const PLACEHOLDER = `layout main {
     speakername #clear {
       text
     }
-    dialogue {
+    content #kind=dialogue {
       text "Says:"
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -386,7 +386,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -405,7 +405,7 @@ const IMPLIES = lineIn(IMPLIED, "[[show portrait HAPPY:sad]]");
 
 const OPENS = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -468,7 +468,7 @@ layout main {
     text "{mode}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -510,7 +510,7 @@ layout main {
     text "{counter.n}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -529,7 +529,7 @@ const READS = (binding: string) => `layout main {
     text "{${binding}}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -552,7 +552,7 @@ layout main {
     text "{count.visits(-> f)}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -575,7 +575,7 @@ layout main {
     text "{${bound}}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -596,7 +596,7 @@ layout main {
     text "{stamp}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -623,10 +623,10 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -653,7 +653,7 @@ const TYPED = `store name = "Zelda"
 layout main {
   input #value={name} @input={ }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -722,7 +722,7 @@ replace layout dialogue {
   speakername {
     text
   }
-  dialogue {
+  content {
     text
   }
 }

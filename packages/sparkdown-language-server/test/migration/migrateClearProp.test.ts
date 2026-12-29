@@ -180,8 +180,8 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   test("marks an element inside a component definition only by a name a layout empties", () => {
     const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
     const component = source.slice(source.indexOf("component card"), source.indexOf("layout menu"));
-    expect(component).toContain("heading {\n    text\n  }");
-    expect(migrateClearProp(source).text).toContain(component.replace("heading {", "heading #clear {"));
+    expect(component).toContain("content #kind=heading {\n    text\n  }");
+    expect(migrateClearProp(source).text).toContain(component.replace("content #kind=heading {", "content #kind=heading #clear {"));
     const lone = `${component}\nlayout box {\n  card("A")\n}\n`;
     expect(migrateClearProp(lone)).toMatchObject({ text: lone, migrated: 0 });
   });
@@ -190,12 +190,12 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
     const chat = source.slice(source.search(/^layout chat/m), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
-    expect(migrated.text).toContain("heading #clear { text }");
+    expect(migrated.text).toContain("content #kind=heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");
-    expect(migrated.text).toContain("dialogue.bubble { text }");
+    expect(migrated.text).toContain("content.bubble #kind=dialogue { text }");
     expect(migrated.text).toContain("speakername { text }");
-    expect(migrated.text).toContain("dialogue { text }");
-    expect(migrated.text).toContain("action.narrated { text }");
+    expect(migrated.text).toContain("content #kind=dialogue { text }");
+    expect(migrated.text).toContain("content.narrated #kind=action { text }");
     expect(migrated.migrated).toBe(2);
   });
 
@@ -203,18 +203,18 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const source = [
       "layout main {",
       "  textbox {",
-      "    dialogue {",
+      "    content #kind=dialogue {",
       "      text",
       "    }",
-      "    action {",
+      "    content #kind=action {",
       "      text",
       "    }",
       "  }",
       "  textbox {",
-      "    dialogue {",
+      "    content #kind=dialogue {",
       "      dialogue_background",
       "    }",
-      "    action {",
+      "    content #kind=action {",
       "      action_background {",
       '        image "linear-gradient(black, transparent)"',
       "      }",
@@ -226,8 +226,8 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const migrated = migrateClearProp(source);
     expect(migrated.text).toBe(
       source
-        .replace(/dialogue \{/g, "dialogue #clear {")
-        .replace(/action \{/g, "action #clear {"),
+        .replace(/dialogue \{/g, "content #kind=dialogue #clear {")
+        .replace(/action \{/g, "content #kind=action #clear {"),
     );
     expect(migrated.migrated).toBe(4);
   });
@@ -240,12 +240,12 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "  }",
       "  shade {",
       "    caption",
-      "    title.big { title_background }",
+      "    content.big #kind=title { title_background }",
       "  }",
       "}",
       "",
       "layout other {",
-      "  title { text }",
+      "  content #kind=title { text }",
       "  thread {",
       "    stream {",
       "      template.caption { caption_background }",
@@ -256,7 +256,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     ].join("\n");
     const migrated = migrateClearProp(source);
     expect(migrated.text).toContain("    caption #clear\n");
-    expect(migrated.text).toContain("title.big { title_background }");
+    expect(migrated.text).toContain("content.big #kind=title { title_background }");
     expect(migrated.text).toContain("      template.caption { caption_background }");
     expect(migrated.migrated).toBe(3);
   });
@@ -283,21 +283,21 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const source = [
       "component banner {",
       "  frame {",
-      "    title { title_background }",
-      "    action { text }",
+      "    content #kind=title { title_background }",
+      "    content #kind=action { text }",
       "  }",
       "}",
       "",
       "layout main {",
-      "  title { text }",
+      "  content #kind=title { text }",
       "  banner",
       "}",
       "",
     ].join("\n");
     const migrated = migrateClearProp(source);
-    expect(migrated.text).toContain("    title #clear { title_background }");
-    expect(migrated.text).toContain("    action { text }");
-    expect(migrated.text).toContain("  title #clear { text }");
+    expect(migrated.text).toContain("    content #kind=title #clear { title_background }");
+    expect(migrated.text).toContain("    content #kind=action { text }");
+    expect(migrated.text).toContain("  content #kind=title #clear { text }");
     expect(migrated.migrated).toBe(2);
   });
 
@@ -307,7 +307,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   ])("marks an element in a script literal that holds only a %s, by a shared name", (keyword) => {
     const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({
-      text: script.replace("title {", "title #clear {"),
+      text: script.replace("content #kind=title {", "content #kind=title #clear {"),
       migrated: 1,
     });
     expect(migrateScriptClearProp(script, ts, "card.ts")).toEqual({ text: script, migrated: 0 });
@@ -317,12 +317,12 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const first = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     const second = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     scratch.push(first, second);
-    writeFileSync(join(first, "ui.sd"), "layout main {\n  title { title_background }\n  badge { text }\n}\n");
+    writeFileSync(join(first, "ui.sd"), "layout main {\n  content #kind=title { title_background }\n  badge { text }\n}\n");
     writeFileSync(join(second, "ui.sd"), "layout main {\n  badge { badge_background }\n}\n");
     const result = run(first, second);
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(join(first, "ui.sd"), "utf8")).toBe(
-      "layout main {\n  title #clear { title_background }\n  badge #clear { text }\n}\n",
+      "layout main {\n  content #kind=title #clear { title_background }\n  badge #clear { text }\n}\n",
     );
     expect(readFileSync(join(second, "ui.sd"), "utf8")).toBe("layout main {\n  badge { badge_background }\n}\n");
   });

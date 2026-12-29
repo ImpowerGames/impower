@@ -8,7 +8,7 @@ const SOURCE = `layout main {
     image
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

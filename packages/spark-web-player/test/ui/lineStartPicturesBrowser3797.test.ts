@@ -46,8 +46,8 @@ layout main {
   backdrop {
     image
   }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
   location { text }
   caption { text }
   speakername #clear { text }

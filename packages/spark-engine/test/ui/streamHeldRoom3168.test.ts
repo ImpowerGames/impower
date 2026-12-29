@@ -6,11 +6,11 @@ import { callInStory } from "../harness/gameUnderTest";
 const LAYOUT = (props = "") => `layout phone {
   handset {
     stream.thread ${props} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -65,11 +65,11 @@ function toggle()
 end
 
 ${EXAMPLE.replace(
-  `      dialogue.draft #variant=send #clear {
+  `      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }`,
-  `      dialogue.draft #variant=send #clear {
+  `      content.draft #kind=dialogue #variant=send #clear {
         rule
         if expanded then
           text.first
@@ -88,17 +88,17 @@ function toggle()
 end
 
 ${EXAMPLE.replace(
-  `      dialogue.draft #variant=send #clear {
+  `      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }`,
   `      if expanded then
-        dialogue.draft #variant=send #clear {
+        content.draft #kind=dialogue #variant=send #clear {
           rule
           text
         }
       else
-        dialogue.draft #variant=send #clear {
+        content.draft #kind=dialogue #variant=send #clear {
           text
         }
       end`,
@@ -119,8 +119,8 @@ ${EXAMPLE.replace(
 )}`;
 
 const INLINE_HIDDEN = EXAMPLE.replace(
-  "dialogue.draft #variant=send #clear {",
-  "dialogue.draft #variant=send #clear #visibility=hidden {",
+  "content.draft #kind=dialogue #variant=send #clear {",
+  "content.draft #kind=dialogue #variant=send #clear #visibility=hidden {",
 );
 
 const REMOVED = `store showing = true
@@ -130,12 +130,12 @@ function hide_draft()
 end
 
 ${EXAMPLE.replace(
-  `      dialogue.draft #variant=send #clear {
+  `      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }`,
   `      if showing then
-        dialogue.draft #variant=send #clear {
+        content.draft #kind=dialogue #variant=send #clear {
           rule
           text
         }
@@ -148,7 +148,7 @@ function turn()
   side = "other"
 end
 
-${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
+${EXAMPLE.replace("content.draft #kind=dialogue #variant=send #clear {", "content.draft #kind=dialogue #variant={side} #clear {")}`;
 
 const NESTED = EXAMPLE.replace(
   `layout phone {
@@ -156,7 +156,7 @@ const NESTED = EXAMPLE.replace(
   `layout handset_screen {
   slot { phone }
   compose {
-    dialogue.draft #variant=send #clear {
+    content.draft #kind=dialogue #variant=send #clear {
       rule
       text
     }
@@ -167,7 +167,7 @@ layout phone {
   handset {`,
 ).replace(
   `    compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -203,8 +203,8 @@ const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[eas
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {
-    template.dialogue #variant=west { text }
-    template.dialogue #variant=east { text }
+    template #kind=dialogue #variant=west { text }
+    template #kind=dialogue #variant=east { text }
   }
 }
 

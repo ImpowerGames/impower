@@ -19,7 +19,7 @@ const SOURCE = `layout main {
     }
   }
   textbox {
-    dialogue {
+    content #kind=dialogue {
       text
     }
   }

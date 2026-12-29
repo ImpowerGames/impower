@@ -16,10 +16,10 @@ layout main {
       image
     }
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -419,7 +419,7 @@ define character.RAFFLES {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble {
+      template.bubble #kind=dialogue {
         face {
           image
         }

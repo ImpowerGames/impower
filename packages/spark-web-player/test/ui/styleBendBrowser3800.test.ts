@@ -54,11 +54,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -112,7 +112,7 @@ const GUEST = (...lines: string[]) => `define config.ui {
 }
 
 layout main {
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 
 layout stage {
@@ -154,7 +154,7 @@ const PAGES = (box: string) => `define config.ui {
 }
 
 layout main {
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 
 layout menu {
@@ -493,8 +493,8 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
 }
 
 layout main {
-  dialogue #clear { text }
-  action #clear {
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear {
     box { image }
     text
   }

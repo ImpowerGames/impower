@@ -85,7 +85,7 @@ describe.each([["default", undefined], ["appear", "appear"], ["speech", "speech"
 
     test("a bare word inside a position, alone or beside another item, is reported as an entry that is not a pose", () => {
       expect(found(`(from) { dialogue }\n${TO}`)).toEqual([["dialogue", BARE_WORD], NO_FIRST_STATE]);
-      expect(found(`(from) {\nrim.dialogue\ndialogue\n}\n${TO}`)).toEqual([
+      expect(found(`(from) {\nrim.dialogue\ncontent #kind=dialogue\n}\n${TO}`)).toEqual([
         ["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = \"dialogue\" }`."],
         ["dialogue", BARE_WORD],
         NO_FIRST_STATE,

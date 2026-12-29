@@ -5,7 +5,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
 const LAYOUT = `layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }

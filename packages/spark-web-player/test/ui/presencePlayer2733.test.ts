@@ -39,10 +39,10 @@ define style.dialogue {
 }
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -312,7 +312,7 @@ layout main {
       text "Badge"
     }
   end
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }
@@ -365,7 +365,7 @@ define style.dialogue {
 }
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
     image
   }

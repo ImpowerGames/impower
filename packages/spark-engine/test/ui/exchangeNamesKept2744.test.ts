@@ -31,8 +31,8 @@ const DUEL = SOURCE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {
-    template.dialogue #variant=west { text }
-    template.dialogue #variant=east { text }
+    template #kind=dialogue #variant=west { text }
+    template #kind=dialogue #variant=east { text }
   }
 }
 
@@ -190,8 +190,8 @@ define character.bunny {
 
 layout main {
   box {
-    dialogue.raffles_box #speaker=raffles { text }
-    dialogue.bunny_box #speaker=bunny { text }
+    content.raffles_box #kind=dialogue #speaker=raffles { text }
+    content.bunny_box #kind=dialogue #speaker=bunny { text }
   }
 }
 

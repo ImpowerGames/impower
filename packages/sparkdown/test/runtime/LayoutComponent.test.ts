@@ -253,7 +253,7 @@ describe("component", () => {
   test("component produces $type component", () => {
     const r = compileUI(`component card {
   body {
-    title {
+    content #kind=title {
       text
     }
   }
@@ -289,7 +289,7 @@ describe("layout · coexistence", () => {
 }
 layout s {
   textbox {
-    title {
+    content #kind=title {
       text
     }
   }

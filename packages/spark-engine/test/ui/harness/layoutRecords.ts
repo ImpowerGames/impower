@@ -12,18 +12,18 @@ export const PHONE = `layout phone {
   frame { slot { chat | calls } }
 }
 layout chat {
-  title { text }
+  content #kind=title { text }
   portrait { image }
 }
 layout calls {
-  title { text }
+  content #kind=title { text }
 }
 layout note {
   caption { text }
   portrait { image }
 }
 layout main {
-  dialogue { text }
+  content #kind=dialogue { text }
 }
 `;
 

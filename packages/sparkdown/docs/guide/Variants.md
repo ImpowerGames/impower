@@ -29,7 +29,7 @@ replace layout main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 ```
@@ -74,8 +74,8 @@ replace layout exchange {
     speakername.exchangename #variant=right { stroke; text }
   }
   stream.exchangelines #advance=auto {
-    template.dialogue.exchangeline #variant=left { stroke; text }
-    template.dialogue.exchangeline #variant=right { stroke; text }
+    template.exchangeline #kind=dialogue #variant=left { stroke; text }
+    template.exchangeline #kind=dialogue #variant=right { stroke; text }
   }
 }
 ```
@@ -89,11 +89,11 @@ replace layout exchange {
   stream.exchangelines #advance=auto {
     template.exchangeline #variant=left {
       speakername { stroke; text }
-      dialogue { stroke; text }
+      content #kind=dialogue { stroke; text }
     }
     template.exchangeline #variant=right {
       speakername { stroke; text }
-      dialogue { stroke; text }
+      content #kind=dialogue { stroke; text }
     }
   }
 }
@@ -107,8 +107,8 @@ A message thread uses the same rules with other names:
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
   }
 }

@@ -16,7 +16,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -123,7 +123,7 @@ describe("the player draws a stream's entries (#2738)", () => {
 
   test("a template named exactly like the box's element keeps every entry's text while the box changes line", async () => {
     const h = createDOMHarness(
-      STORY.replace("dialogue.bubble { text }", "dialogue { text }").replace(
+      STORY.replace("content.bubble #kind=dialogue { text }", "content #kind=dialogue { text }").replace(
         "[[open phone]]",
         "[[open phone]] [[open textbox to dialogue]]",
       ),
@@ -191,7 +191,7 @@ end
 
 layout phone {
   stream {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       if expanded then
         text.first
       else
@@ -268,7 +268,7 @@ end
 
 layout phone {
   stream {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       ${body}
     }
   }

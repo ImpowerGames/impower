@@ -4,7 +4,7 @@ import { wire } from "./harness/wireMessages";
 
 const MAIN = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -280,7 +280,7 @@ end
     async (verb, line, half) => {
       const { h } = await start(`layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -391,7 +391,7 @@ end
 
   const SCREEN_MAIN = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -502,7 +502,7 @@ layout inventory {
 
   const TWO_LAYERS = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -717,7 +717,7 @@ layout settings {
   describe("an outer layout being taken away gets no part", () => {
     const STYLED_MENU = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -794,7 +794,7 @@ layout inventory {
 
   const SWAP = (pauseScreen: boolean) => `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

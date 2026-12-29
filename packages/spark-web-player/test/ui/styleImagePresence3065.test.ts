@@ -34,7 +34,7 @@ ${blocks}
 }
 
 layout talk {
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
 }
 
 define morph.unfold {

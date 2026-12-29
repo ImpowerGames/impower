@@ -161,7 +161,7 @@ A line that takes no time to type, such as a line at `<speed=0>`, finishes the m
 layout phone {
   thread {
     stream #advance=auto {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

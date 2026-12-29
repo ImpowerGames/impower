@@ -240,7 +240,7 @@ const both = (moments: Moment[], old: string, next: string) =>
 
 const OVER = (lines: string, extra = "") => `${PEOPLE}
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout save {
@@ -275,7 +275,7 @@ end
 
 const HANDSET = `${PEOPLE}
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout talk {
@@ -285,11 +285,11 @@ layout talk {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.3s #replace=run #stack=bottom {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear { text }
+      content.draft #kind=dialogue #variant=send #clear { text }
     }
   }
 }
@@ -428,7 +428,7 @@ override style.layoutaction { position = "absolute" inset = "0" }`;
 
   test("a layout written with `replace` over a built-in one leaves and arrives as the built-in one does", async () => {
     const extra = `replace layout action {
-  action #clear { text }
+  content #clear { text }
   badge { text "!" }
 }
 
@@ -458,11 +458,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.plain {
