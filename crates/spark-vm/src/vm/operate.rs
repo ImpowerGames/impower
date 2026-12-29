@@ -1069,6 +1069,48 @@ mod tests {
     }
 
     #[test]
+    fn story_text_is_a_table_with_no_entry_to_an_index_and_to_every_other_operator() {
+        let text = || story_text("abc");
+        let read = |key: Code| evaluate(&[text(), key, Code::Index, Code::Return]);
+        let written = [
+            text(),
+            Code::str("x"),
+            Code::Int(1),
+            Code::StoreIndex,
+            Code::Nil,
+            Code::Return,
+        ];
+
+        assert_eq!(read(Code::str("x")), gives(SurfaceValue::Nil));
+        assert_eq!(read(Code::str("$parts")), gives(SurfaceValue::Nil));
+        assert_eq!(read(Code::Int(1)), gives(SurfaceValue::Nil));
+        assert_eq!(
+            evaluate(&written),
+            raises("attempt to index table with 'x'")
+        );
+        assert_eq!(
+            binary(text(), IntrinsicOp::Less, text()),
+            raises("attempt to compare table < table")
+        );
+        assert_eq!(
+            binary(text(), IntrinsicOp::Add, Code::Int(1)),
+            raises("attempt to perform arithmetic (add) on table and number")
+        );
+        assert_eq!(
+            unary(IntrinsicOp::Negate, text()),
+            raises("attempt to perform arithmetic (unm) on table")
+        );
+        assert_eq!(
+            binary(text(), IntrinsicOp::Concat, Code::True),
+            raises("attempt to concatenate table with boolean")
+        );
+        assert_eq!(
+            unary(IntrinsicOp::Truthy, text()),
+            gives(SurfaceValue::Bool(true))
+        );
+    }
+
+    #[test]
     fn a_remainder_has_the_sign_of_its_divisor_and_is_no_number_by_zero_or_infinity() {
         assert_eq!(modulo(7.0, 3.0), 1.0);
         assert_eq!(modulo(-7.0, 3.0), 2.0);
