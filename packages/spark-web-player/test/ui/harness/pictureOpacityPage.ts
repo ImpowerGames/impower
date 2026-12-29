@@ -15,6 +15,7 @@ export interface Look {
   left: number;
   pictures: string[];
   drawn: number;
+  drawnEach: number[];
   presence: string | null;
   speaker: string | null;
 }
@@ -60,6 +61,7 @@ function look(el: HTMLElement): Look {
       return [own, ...inner].join(" ").match(/example\.com\/(\w+)/)?.[1] ?? "?";
     }),
     drawn: Math.max(0, ...spans.map(drawnOf)),
+    drawnEach: spans.map(drawnOf),
     presence: el.getAttribute("data-presence"),
     speaker: el.closest("[data-speaker]")?.getAttribute("data-speaker") ?? null,
   };

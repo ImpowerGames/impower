@@ -1,9 +1,12 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
 import { fileNameOfUri } from "../attributes/filePath";
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
+import { DiagnosticSeverity, type UnconvertedText, type Worded } from "../compiler/types/diagnosticTypes";
 import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
 import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
 import { readAlpha } from "./color";
+import diagnostics from "./layered.diagnostics.ts";
 import { own } from "./own";
 import { poseLeaf, type MorphFrameState } from "./render";
 import { styleProperty } from "./svgDocument";
@@ -26,6 +29,7 @@ export interface LayeredMorphFile {
   uri?: string;
   struct: any;
   size?: LayeredMorphSize;
+  unsized?: "exif";
 }
 
 export interface LayeredMorphArtwork {
@@ -90,7 +94,8 @@ function layeredMorphStack(context: Context | undefined, image: any): LayeredMor
     const root = drawn.struct?.$type === "filteredimage" ? resolveImageRoot(context, drawn.struct) : drawn.struct;
     const file = root?.$type === "image" ? root : undefined;
     const size = sizeOf(file);
-    if (!size && typeof file?.uri === "string") unsized.add(file.uri);
+    const reason = !size && file?.unsized === "exif" ? file.unsized : undefined;
+    if (!size && !reason && typeof file?.uri === "string") unsized.add(file.uri);
     const uri = typeof drawn.uri === "string" ? drawn.uri : typeof file?.uri === "string" ? file.uri : undefined;
     return {
       key: layer.key,
@@ -99,6 +104,7 @@ function layeredMorphStack(context: Context | undefined, image: any): LayeredMor
       ...(uri === undefined ? {} : { uri }),
       struct: drawn.struct,
       ...(size ? { size } : {}),
+      ...(reason ? { unsized: reason } : {}),
     };
   };
   let unreadable = false;
@@ -148,18 +154,18 @@ const mismatchesOf = (files: readonly LayeredMorphFile[]): LayeredSizeMismatch[]
 
 export interface LayeredSizeCheck {
   mismatches: LayeredSizeMismatch[];
+  unchecked: LayeredMorphFile[];
   unsized: string[];
 }
 
 export function layeredSizeCheck(context: Context | undefined, image: any): LayeredSizeCheck {
   const stack = layeredMorphStack(context, image);
-  return stack ? { mismatches: mismatchesOf(stack.files), unsized: stack.unsized } : { mismatches: [], unsized: [] };
+  if (!stack) return { mismatches: [], unchecked: [], unsized: [] };
+  const unchecked = new Map(stack.files.flatMap((file) => (file.unsized ? [[file.uri ?? file.src, file] as const] : [])));
+  return { mismatches: mismatchesOf(stack.files), unchecked: [...unchecked.values()], unsized: stack.unsized };
 }
 
-export interface LayeredSizeWarning {
-  uri: string;
-  message: string;
-}
+export type LayeredSizeReport = { uri: string } & Worded<{ severity: DiagnosticSeverity; message: UnconvertedText }>;
 
 const fileLabel = (file: LayeredMorphFile) => {
   if (!file.uri) return file.name;
@@ -168,21 +174,31 @@ const fileLabel = (file: LayeredMorphFile) => {
 
 const sizeLabel = (size: LayeredMorphSize) => `${size.width}×${size.height}`;
 
-export function layeredSizeWarnings(
+export function layeredSizeReports(
   picture: string,
   pictureUri: string | undefined,
-  mismatches: readonly LayeredSizeMismatch[],
-): LayeredSizeWarning[] {
-  return mismatches.flatMap(({ file, size, bottom, pictureSize }) => {
+  { mismatches, unchecked }: LayeredSizeCheck,
+): LayeredSizeReport[] {
+  const odd = mismatches.flatMap(({ file, size, bottom, pictureSize }): LayeredSizeReport[] => {
     const uri = file.uri ?? bottom.uri ?? pictureUri;
     if (!uri) return [];
     return [
       {
         uri,
-        message: `Layer file "${fileLabel(file)}" is ${sizeLabel(size)} pixels, but picture "${picture}" is ${sizeLabel(pictureSize)}, the size of its bottom layer "${fileLabel(bottom)}". Morphs do not play on "${picture}" while its layer files differ in size. Export every layer at the document size.`,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown",
+          value: `Layer file "${fileLabel(file)}" is ${sizeLabel(size)} pixels, but picture "${picture}" is ${sizeLabel(pictureSize)}, the size of its bottom layer "${fileLabel(bottom)}". Morphs do not play on "${picture}" while its layer files differ in size. Export every layer at the document size.`,
+        },
       },
     ];
   });
+  const skipped = unchecked.flatMap((file): LayeredSizeReport[] => {
+    const uri = file.uri ?? pictureUri;
+    if (!uri) return [];
+    return [{ uri, report: report(diagnostics["unchecked-layer-size"], { file: fileLabel(file), picture }) }];
+  });
+  return [...odd, ...skipped];
 }
 
 export function layeredMorphArtwork(context: Context | undefined, image: any): LayeredMorphArtwork | undefined {

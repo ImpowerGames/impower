@@ -13,6 +13,20 @@ define video.movie {
 define image.Q {
   src = "https://example.com/q.png"
 }
+define animation.bob {
+  keyframes {
+    {
+      transform = "translateY(0%)"
+    }
+    {
+      transform = "translateY(2%)"
+    }
+  }
+  timing {
+    duration = "1s"
+    iterations = "infinite"
+  }
+}
 define transition.uneven {
   on_hide = animation.shake
   on_show = animation.fadein
@@ -99,6 +113,27 @@ describe("every `with` on a `show` or `hide` line plays on its picture (I-2855)"
     expect(before.every((el) => el.isConnected)).toBe(true);
     await advanceTo(h, 2200);
     expect(before.some((el) => el.isConnected)).toBe(false);
+  });
+
+  test.each([
+    "[[show portrait Q with pulse over 1s loop]]",
+    "[[show portrait Q with spin over 1s loop]]",
+    "[[show portrait Q with bob]]",
+  ])("`%s` removes the replaced picture after one pass and keeps looping on the arriving one (I-2904)", async (line) => {
+    const { h, before, after } = await play(line);
+    const arriving = after.filter((el) => !before.includes(el));
+    const loops = animations.filter(
+      (a) => arriving.some((el) => el === a.effect.target || el.contains(a.effect.target)) && Number(a.effect.timing.iterations) === Infinity,
+    );
+    expect(before).toHaveLength(1);
+    expect(arriving).toHaveLength(1);
+    expect(loops).toHaveLength(1);
+    await advanceTo(h, 600);
+    expect(before[0]!.isConnected).toBe(true);
+    await advanceTo(h, 1200);
+    expect(before[0]!.isConnected).toBe(false);
+    expect(arriving[0]!.isConnected).toBe(true);
+    expect(loops[0]!.playState).toBe("running");
   });
 
   test("a replaced picture is removed when its own exits end, while a transition's screen arm still runs", async () => {
