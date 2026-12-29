@@ -91,16 +91,16 @@ describe("a switch's off state needs no layer of its own", () => {
 describe("a clip label no portrait draws is still reported where it is written", () => {
   test("a blink whose clip labels the portrait lacks binds, and its clip labels are flagged", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-<g data-name="eyes.open default"><path data-name="eye-line" d="M0,50 C30,5 70,5 100,50Z"/></g>
-<g data-name="eyes.closed"><path data-name="eye-line" d="M0,50 C30,44 70,44 100,50Z"/></g>
+<g data-name="eyes.open default"><path data-name="eye_line" d="M0,50 C30,5 70,5 100,50Z"/></g>
+<g data-name="eyes.closed"><path data-name="eye_line" d="M0,50 C30,44 70,44 100,50Z"/></g>
 </svg>`;
     const clips = `  clips {
     {
       between {
-        "eyelash-left"
+        "eyelash_left"
       }
       targets {
-        "eyeball-white-left"
+        "eyeball_white_left"
       }
     }
   }
@@ -108,7 +108,7 @@ describe("a clip label no portrait draws is still reported where it is written",
     const text = morph("blink", "eyes", ["open", "closed", "open"], clips);
     expect(bindingOf(text, "blink", svg).candidates[0]!.variants[0]!.status).toBe("active");
     const warnings = morphWarnings(text, svg);
-    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyelash-left`.");
-    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyeball-white-left`.");
+    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyelash_left`.");
+    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyeball_white_left`.");
   });
 });

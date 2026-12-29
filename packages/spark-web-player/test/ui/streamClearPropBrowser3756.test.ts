@@ -72,12 +72,14 @@ describe.each(["top", "bottom"])("in Chromium, a stream marked `#clear` with `#s
     expect(emptying.settled.entries).toEqual([]);
   });
 
-  test("the stream's box keeps its size while they leave and changes it once", () => {
+  test("the stream's box changes its size once, as they start to leave", () => {
     const heights = [...emptying.frames, emptying.settled].map((sample) => Math.round(sample.stream.height));
     const sizes = heights.filter((height, index) => index === 0 || height !== heights[index - 1]);
     expect(sizes, heights.join(", ")).toHaveLength(2);
     expect(sizes[1]!).toBeLessThan(sizes[0]!);
-    expect(emptying.frames.filter((sample) => sample.entries.length > 0).every((sample) => Math.round(sample.stream.height) === sizes[0])).toBe(true);
+    const leaving = emptying.frames.filter((sample) => sample.entries.some(({ opacity }) => opacity < 1));
+    expect(leaving.length).toBeGreaterThan(2);
+    expect(new Set(leaving.map((sample) => Math.round(sample.stream.height)))).toEqual(new Set([sizes[1]]));
   });
 
   test("the next line the stream takes is alone in it", async () => {

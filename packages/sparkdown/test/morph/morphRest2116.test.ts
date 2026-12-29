@@ -21,7 +21,7 @@ ${TEETH_LAYER}
 
 const WIDE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 ${square("lips mouth.open", "m-open", 30)}
-${square("wide mouth.open-wide default", "m-wide", 75)}
+${square("wide mouth.open_wide default", "m-wide", 75)}
 ${square("lips mouth.closed", "m-closed", 45)}
 </svg>`;
 
@@ -205,7 +205,7 @@ describe("a morph's rest beside other poses", () => {
 
   test("a rest no keyframe names is clipped by its own opening, not by the first keyframe's", () => {
     const art = partnerPortrait({
-      more: { half: `<path data-name="eyelash-left" d="${UPPER_OPEN}" transform="translate(0 6)"/><path data-name="eyelash-left" d="${LOWER_OPEN}" transform="translate(0 -6)"/>` },
+      more: { half: `<path data-name="eyelash_left" d="${UPPER_OPEN}" transform="translate(0 6)"/><path data-name="eyelash_left" d="${LOWER_OPEN}" transform="translate(0 -6)"/>` },
     });
     const recipe = (ends: string) =>
       blink({
@@ -228,7 +228,7 @@ describe("a morph's rest beside other poses", () => {
   });
 
   test("a rest no keyframe names, drawn with one closed edge, is clipped shut like the same drawing reached by a keyframe", () => {
-    const drawings = `<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>`;
+    const drawings = `<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/><path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>`;
     const art = partnerPortrait({ closed: drawings, more: { asleep: drawings } });
     const bake = (rest: string) => bakeMorphArtifact({ source: art, selection: {}, recipes: [blink({ rest: { eyes: { state: rest } } })], key: `rest-${rest}` });
     const area = (svg: string) => maskLoops(svg).reduce((sum, loop) => sum + loopArea(loop), 0);
@@ -243,11 +243,11 @@ describe("a morph's rest beside other poses", () => {
   });
 
   test("one clip holding both eyes closes each eye a rest outside the keyframes draws with one lash, beside an eye it draws open", () => {
-    const left = (path: string) => `<path data-name="eyelash-left" d="${shiftPath(path, 20, 10)}" fill="#111"/>`;
-    const right = (path: string) => `<path data-name="eyelash-right" d="${shiftPath(path, 140, 10)}" fill="#111"/>`;
-    const rightWhite = `<path data-name="eyeball-white-right" d="${shiftPath(EYEBALL, 140, 10)}" fill="#fff"/>`;
+    const left = (path: string) => `<path data-name="eyelash_left" d="${shiftPath(path, 20, 10)}" fill="#111"/>`;
+    const right = (path: string) => `<path data-name="eyelash_right" d="${shiftPath(path, 140, 10)}" fill="#111"/>`;
+    const rightWhite = `<path data-name="eyeball_white_right" d="${shiftPath(EYEBALL, 140, 10)}" fill="#fff"/>`;
     const art = (drawings: string) => portrait({ right: true }).replace("</svg>", `<g data-name="eyes.asleep">${drawings}</g></svg>`);
-    const clips = [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-white-left", "pupil-left", "eyeball-white-right", "pupil-right"] }];
+    const clips = [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "pupil_left", "eyeball_white_right", "pupil_right"] }];
     const bake = (drawings: string) =>
       bakeMorphArtifact({ source: art(drawings), selection: {}, recipes: [blink({ rest: { eyes: { state: "asleep" } }, clips }, true)], key: "asleep" });
     const openLoops = (svg: string) => maskLoops(svg).filter((loop) => loopArea(loop) > 100);
@@ -264,7 +264,7 @@ describe("a morph's rest beside other poses", () => {
   });
 
   test("a rest opening drawn away from the keyframes' openings lies inside its mask", () => {
-    const away = `<g transform="translate(600 0)"><path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/><path data-name="eyelash-left" d="${UPPER_OPEN}"/><path data-name="eyelash-left" d="${LOWER_OPEN}"/></g>`;
+    const away = `<g transform="translate(600 0)"><path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/><path data-name="eyelash_left" d="${UPPER_OPEN}"/><path data-name="eyelash_left" d="${LOWER_OPEN}"/></g>`;
     const art = partnerPortrait({ more: { away } }).replace('viewBox="0 0 140 100" width="140"', 'viewBox="0 0 750 100" width="750"');
     const artifact = bakeMorphArtifact({ source: art, selection: {}, recipes: [blink({ rest: { eyes: { state: "away" } } })], key: "away" });
     expect(artifact.status).toBe("live");
@@ -279,7 +279,7 @@ describe("a morph's rest beside other poses", () => {
   });
 
   test("a rest no keyframe names that draws none of a clip's edges bakes still, naming the clip", () => {
-    const art = partnerPortrait({ more: { bare: `<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>` } });
+    const art = partnerPortrait({ more: { bare: `<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>` } });
     const artifact = bakeMorphArtifact({ source: art, selection: {}, recipes: [blink({ rest: { eyes: { state: "bare" } } })], key: "bare" });
     expect(artifact.status).toBe("static");
     expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);

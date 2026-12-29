@@ -44,7 +44,7 @@ const art = (open: string, closed: string, extra = "") => `<svg xmlns="http://ww
 <g data-name="eyes.closed">${closed}</g>
 ${extra}
 </svg>`;
-const lash = (d: string, label = "eyelash-left", attrs = "") => `<path data-name="${label}" d="${d}" fill="#111"${attrs}/>`;
+const lash = (d: string, label = "eyelash_left", attrs = "") => `<path data-name="${label}" d="${d}" fill="#111"${attrs}/>`;
 const LASHES_OPEN = lash(UPPER_OPEN) + lash(LOWER_OPEN);
 const LASH_CLOSED = lash(CLOSED);
 
@@ -68,7 +68,7 @@ const maskedDrawing = (wrapper: Element): Element | undefined => {
 
 describe("morph bake: layered art", () => {
   const layeredRecipe = blink({
-    clips: [{ between: ["eyelash-left"], targets: ["eyeball-left", "eyeball-shadow-left"] }],
+    clips: [{ between: ["eyelash_left"], targets: ["eyeball_left", "eyeball_shadow_left"] }],
   });
   const artifact = bake(layeredPortrait(), layeredRecipe);
 
@@ -109,16 +109,16 @@ describe("morph bake: layered art", () => {
     const live = elements(artifact.parts[1]!.svg);
     const iris = live.find((e) => e.attributes["data-name"] === "iris")!;
     expect(iris.attributes["clip-path"]).toBe(`url(#${artifact.idPrefix}iris-cut)`);
-    const wrapper = live.find((e) => e.tagName === "g" && e.attributes["mask"] && maskedDrawing(e)?.attributes["data-name"] === "eyeball-left");
+    const wrapper = live.find((e) => e.tagName === "g" && e.attributes["mask"] && maskedDrawing(e)?.attributes["data-name"] === "eyeball_left");
     expect(wrapper).toBeDefined();
   });
 
   test("the morphing shadow morphs and is clipped, instead of holding", () => {
     const closing = artifact.segments[0]!;
     const byNode = new Map(elements(artifact.parts[1]!.svg).filter((e) => e.attributes["data-morph"]).map((e) => [e.attributes["data-morph"], e.attributes["data-name"]]));
-    const shadow = closing.transitions.filter((t) => t.kind === "morph" && byNode.get(t.from) === "eyeball-shadow-left");
+    const shadow = closing.transitions.filter((t) => t.kind === "morph" && byNode.get(t.from) === "eyeball_shadow_left");
     expect(shadow).toHaveLength(1);
-    const wrapped = elements(artifact.parts[1]!.svg).filter((e) => e.tagName === "g" && e.attributes["mask"] && maskedDrawing(e)?.attributes["data-name"] === "eyeball-shadow-left");
+    const wrapped = elements(artifact.parts[1]!.svg).filter((e) => e.tagName === "g" && e.attributes["mask"] && maskedDrawing(e)?.attributes["data-name"] === "eyeball_shadow_left");
     expect(wrapped).toHaveLength(2);
   });
 
@@ -152,8 +152,8 @@ describe("morph bake: resting states", () => {
 <g data-name="eyes.closed">${LASH_CLOSED}</g>
 </g>
 <g data-name="right" transform="translate(120 0)">
-<g data-name="eyes.open default">${lash(UPPER_OPEN, "eyelash-right") + lash(LOWER_OPEN, "eyelash-right")}</g>
-<g data-name="eyes.closed">${lash(CLOSED, "eyelash-right")}</g>
+<g data-name="eyes.open default">${lash(UPPER_OPEN, "eyelash_right") + lash(LOWER_OPEN, "eyelash_right")}</g>
+<g data-name="eyes.closed">${lash(CLOSED, "eyelash_right")}</g>
 </g>
 </svg>`;
 
@@ -201,7 +201,7 @@ describe("morph bake: compositing and authored style", () => {
   });
 
   test("a live drawing's own display gives way to the rest pose's inline one", () => {
-    const styled = art(LASHES_OPEN, lash(CLOSED, "eyelash-left", ' display="inline" style="display:inline;fill:#111"'));
+    const styled = art(LASHES_OPEN, lash(CLOSED, "eyelash_left", ' display="inline" style="display:inline;fill:#111"'));
     const live = elements(bake(styled, recipe()).parts.find((p) => p.kind === "live")!.svg);
     const closed = live.find((e) => e.attributes["d"] === CLOSED)!;
     expect(closed.attributes["display"]).toBeUndefined();
@@ -215,8 +215,8 @@ describe("morph bake: compositing and authored style", () => {
       empty: art(LASHES_OPEN, LASH_CLOSED, "<style></style>"),
       "touching no drawing": art(LASHES_OPEN, LASH_CLOSED, "<style>.unused { display: none } @font-face { font-family: x }</style>"),
       "with a display rule": art(
-        lash(UPPER_OPEN, "eyelash-left", ' class="authored"') + lash(LOWER_OPEN, "eyelash-left", ' class="authored"'),
-        lash(CLOSED, "eyelash-left", ' class="authored"'),
+        lash(UPPER_OPEN, "eyelash_left", ' class="authored"') + lash(LOWER_OPEN, "eyelash_left", ' class="authored"'),
+        lash(CLOSED, "eyelash_left", ' class="authored"'),
         "<style>.authored { display: inline !important }</style>",
       ),
       "with a compositing rule": art(LASHES_OPEN, LASH_CLOSED, '<g class="dim"/><style>.dim { opacity: .5 }</style>'),
@@ -345,7 +345,7 @@ describe("morph bake: compositing and authored style", () => {
 </g>
 </svg>`;
     expect(bake(dim, recipe()).parts.map((p) => p.kind)).toEqual(["live"]);
-    const moved = bake(art(lash(UPPER_OPEN, "eyelash-left", ' style="fill:#111;\n\trotate : 10deg"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
+    const moved = bake(art(lash(UPPER_OPEN, "eyelash_left", ' style="fill:#111;\n\trotate : 10deg"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
     expect(codes(moved)).toContain("unsupported-transform");
   });
 
@@ -409,14 +409,14 @@ describe("morph bake: compositing and authored style", () => {
       const glint = elements(artifact.parts.find((p) => p.kind === "live")!.svg).find((e) => e.attributes["data-name"] === "glint")!;
       expect(glint.tagName, shape).toBe(shape.slice(1, shape.indexOf(" ")));
     }
-    const restyled = bake(art(lash(UPPER_OPEN, "eyelash-left", ' style="d:none"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
+    const restyled = bake(art(lash(UPPER_OPEN, "eyelash_left", ' style="d:none"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
     expect(codes(restyled)).toContain("unsupported-element");
     expect(restyled.diagnostics.find((d) => d.code === "unsupported-element")!.message).toContain("style `d:");
   });
 
   test("a drawing moved by a CSS transform the bake cannot follow fades instead of moving", () => {
     for (const attrs of [' style="transform:translate(5px,0)"', ' style="fill:#111;rotate:10deg"', ' transform="rotate(10)" transform-origin="50 50"']) {
-      const artifact = bake(art(lash(UPPER_OPEN, "eyelash-left", attrs) + lash(LOWER_OPEN), LASH_CLOSED), recipe());
+      const artifact = bake(art(lash(UPPER_OPEN, "eyelash_left", attrs) + lash(LOWER_OPEN), LASH_CLOSED), recipe());
       expect(codes(artifact), attrs).toContain("unsupported-transform");
       const morphs = artifact.segments[0]!.transitions.filter((t) => t.kind === "morph");
       expect(morphs.length, attrs).toBeLessThan(2);
@@ -547,25 +547,25 @@ describe("morph bake: apertures that cannot be built", () => {
   const ball = `<path data-name="eyeball" d="${EYEBALL}" fill="#fff"/>`;
 
   test("an edge label no drawing carries disables the morph", () => {
-    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash-right"], ["eyeball"]));
+    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash_right"], ["eyeball"]));
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toContain("edge-missing");
   });
 
   test("a clip none of whose accepted edges the artwork draws is reported on its first edge", () => {
-    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["missing-edge", "eyelash-right"], ["eyeball"]));
+    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["missing-edge", "eyelash_right"], ["eyeball"]));
     expect(artifact.status).toBe("static");
     expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "edge-missing", layer: "missing-edge", uri: URI })]);
   });
 
   test("an accepted edge the artwork does not draw is no obstacle when the drawn ones form the aperture", () => {
-    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash-left", "missing-edge"], ["eyeball"]));
+    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash_left", "missing-edge"], ["eyeball"]));
     expect(artifact.diagnostics).toEqual([]);
     expect(artifact.status).toBe("live");
   });
 
   test("every sample of an aperture has the same points, the closed one included", () => {
-    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash-left"], ["eyeball"]));
+    const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["eyelash_left"], ["eyeball"]));
     const table = artifact.apertures[0]!;
     expect(new Set(table.map((sample) => sample.map((loop) => loop.length).join("+"))).size).toBe(1);
     expect(area(table[table.length - 1]![0]!)).toBeLessThan(1e-3);
@@ -573,22 +573,22 @@ describe("morph bake: apertures that cannot be built", () => {
 
   test("three edges meeting at the same tips are ambiguous", () => {
     const middle = lash("M0,50 C30,40 70,40 100,50 C70,45 30,45 0,50Z");
-    const artifact = bake(art(ball + LASHES_OPEN + middle, LASH_CLOSED), clip(["eyelash-left"], ["eyeball"]));
+    const artifact = bake(art(ball + LASHES_OPEN + middle, LASH_CLOSED), clip(["eyelash_left"], ["eyeball"]));
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toContain("aperture-ambiguous");
   });
 
   test("a target that contains its own edges is refused", () => {
     const wrapped = art(`<g data-name="eye">${ball + LASHES_OPEN}</g>`, `<g data-name="eye">${LASH_CLOSED}</g>`);
-    const artifact = bake(wrapped, clip(["eyelash-left"], ["eye"]));
+    const artifact = bake(wrapped, clip(["eyelash_left"], ["eye"]));
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toEqual(["clip-self-dependent"]);
   });
 
   test("an edge that does not morph with bend cannot bound an aperture", () => {
     const fading = recipe({
-      clips: [{ between: ["eyelash-left"], targets: ["eyeball"] }],
-      layers: { "eyelash-left": { blend: "fade" } },
+      clips: [{ between: ["eyelash_left"], targets: ["eyeball"] }],
+      layers: { "eyelash_left": { blend: "fade" } },
     });
     const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), fading);
     expect(artifact.status).toBe("static");
@@ -624,7 +624,7 @@ describe("morph bake: apertures that cannot be built", () => {
 
   test("a moving drawing reached through a kept group's clip path keeps the variant static", () => {
     const copyClip = `<defs><clipPath id="copy"><use href="#open-lash"/></clipPath></defs>`;
-    const withId = art(lash(UPPER_OPEN, "eyelash-left", ` id="open-lash"`) + lash(LOWER_OPEN), LASH_CLOSED);
+    const withId = art(lash(UPPER_OPEN, "eyelash_left", ` id="open-lash"`) + lash(LOWER_OPEN), LASH_CLOSED);
     const throughGroup = withId.replace(
       "</svg>",
       `${copyClip}<g clip-path="url(#copy)"><path data-name="nose" d="M0,0H120V100H0Z" fill="#a76"/></g>\n</svg>`,
@@ -679,14 +679,14 @@ describe("morph bake: apertures that cannot be built", () => {
 
   test("a reference inside an inline style's comment or string is not reported missing", () => {
     const commented = art(
-      lash(UPPER_OPEN, "eyelash-left", ` style="fill:#111 /* url(#gone) */;--text:'url(#gone)'"`) + lash(LOWER_OPEN),
+      lash(UPPER_OPEN, "eyelash_left", ` style="fill:#111 /* url(#gone) */;--text:'url(#gone)'"`) + lash(LOWER_OPEN),
       LASH_CLOSED,
     );
     expect(codes(bake(commented, recipe()))).toEqual(["unsupported-element"]);
   });
 
   test("a missing referenced resource is reported on the artwork", () => {
-    const artifact = bake(art(lash(UPPER_OPEN, "eyelash-left", ` stroke="url(#gone)"`) + lash(LOWER_OPEN), LASH_CLOSED), recipe());
+    const artifact = bake(art(lash(UPPER_OPEN, "eyelash_left", ` stroke="url(#gone)"`) + lash(LOWER_OPEN), LASH_CLOSED), recipe());
     expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "resource-missing", uri: URI })]);
   });
 });
@@ -698,7 +698,7 @@ describe("morph bake: the edge names a clip accepts", () => {
   const CLOSED_BOTTOM = "M0,62 C15,66 25,68 35,69 C45,70 55,70 65,69 C75,68 85,66 100,62 C80,72 65,78 50,78 C35,78 20,72 0,62Z";
   const ball = `<path data-name="eyeball" d="${EYEBALL}" fill="#fff"/>`;
   const named = (d: string, label: string, id: string) => lash(d, label, ` id="${id}"`);
-  const shared = recipe({ clips: [{ between: ["eyelash-right", "eyelash-top-right", "eyelash-bottom-right"], targets: ["eyeball"] }] });
+  const shared = recipe({ clips: [{ between: ["eyelash_right", "eyelash_top_right", "eyelash_bottom_right"], targets: ["eyeball"] }] });
   const pairsOf = (artifact: MorphArtifact) => {
     const live = artifact.parts.find((p) => p.kind === "live")!;
     const idOf = new Map(elements(live.svg).filter((e) => e.attributes["data-morph"]).map((e) => [e.attributes["data-morph"], e.attributes["id"]?.slice(artifact.idPrefix.length)]));
@@ -715,8 +715,8 @@ describe("morph bake: the edge names a clip accepts", () => {
   test("lashes named top and bottom pair by name under a clip that also accepts one shared name", () => {
     const artifact = bake(
       art(
-        ball + named(OPEN_TOP, "eyelash-top-right", "open-top") + named(OPEN_BOTTOM, "eyelash-bottom-right", "open-bottom"),
-        named(CLOSED_TOP, "eyelash-top-right", "closed-top") + named(CLOSED_BOTTOM, "eyelash-bottom-right", "closed-bottom"),
+        ball + named(OPEN_TOP, "eyelash_top_right", "open-top") + named(OPEN_BOTTOM, "eyelash_bottom_right", "open-bottom"),
+        named(CLOSED_TOP, "eyelash_top_right", "closed-top") + named(CLOSED_BOTTOM, "eyelash_bottom_right", "closed-bottom"),
       ),
       shared,
     );
@@ -727,7 +727,7 @@ describe("morph bake: the edge names a clip accepts", () => {
   });
 
   test("the same clip cuts the aperture of a portrait that names both lashes alike", () => {
-    const artifact = bake(art(ball + LASHES_OPEN.replaceAll("eyelash-left", "eyelash-right"), LASH_CLOSED.replace("eyelash-left", "eyelash-right")), shared);
+    const artifact = bake(art(ball + LASHES_OPEN.replaceAll("eyelash_left", "eyelash_right"), LASH_CLOSED.replace("eyelash_left", "eyelash_right")), shared);
     expect(artifact.diagnostics).toEqual([]);
     expect(artifact.status).toBe("live");
     expect(artifact.segments[0]!.clips).toHaveLength(1);
@@ -735,7 +735,7 @@ describe("morph bake: the edge names a clip accepts", () => {
 
   test("an accepted name drawn without a facing edge cannot form the aperture", () => {
     const artifact = bake(
-      art(ball + named(OPEN_TOP, "eyelash-top-right", "open-top"), named(CLOSED_TOP, "eyelash-top-right", "closed-top")),
+      art(ball + named(OPEN_TOP, "eyelash_top_right", "open-top"), named(CLOSED_TOP, "eyelash_top_right", "closed-top")),
       shared,
     );
     expect(artifact.status).toBe("static");

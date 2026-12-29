@@ -10,6 +10,6 @@ define morph.blink {
     }
   }
   clips {
-    { between { "eyelash-left" }, targets { "eyeball-white-left", "pupil-left" } }
+    { between { "eyelash_left" }, targets { "eyeball_white_left", "pupil_left" } }
   }
 }

@@ -11,10 +11,10 @@ The chapter covers what the art needs, how to declare the morph, how it chooses 
 Mia's eyes are drawn twice, once open and once closed, as [Character Portraits](./Portraits.md) describes:
 
 ```
-eyelash-left eyes.closed
-eyelash-left eyes.open default
-eyelash-right eyes.closed
-eyelash-right eyes.open default
+eyelash_left eyes.closed
+eyelash_left eyes.open default
+eyelash_right eyes.closed
+eyelash_right eyes.open default
 ```
 
 This morph closes them and opens them again:
@@ -53,7 +53,7 @@ Reading it:
 - `method = "bend"` says how a drawing changes shape into its counterpart. The methods are described below; a morph that changes shapes has to name one.
 - `unless = "eyes.closed"` keeps the morph off a look whose eyes are closed, such as `[[mia:eyes.closed]]` or a face drawn with `eyes.closed:default`, so a sleeping face stays asleep. Without it the blink plays there too and rests the eyes open ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on)).
 
-The drawings that change are found from the artwork, by their labels: the open `eyelash-left` becomes the closed `eyelash-left`, and the open `eyelash-right` becomes the closed `eyelash-right`.
+The drawings that change are found from the artwork, by their labels: the open `eyelash_left` becomes the closed `eyelash_left`, and the open `eyelash_right` becomes the closed `eyelash_right`.
 
 ## Preparing the art
 
@@ -61,9 +61,9 @@ A morph pairs drawings by their labels, so the art has to be labelled with that 
 
 ### Matching labels
 
-The label is the first word of a layer's name, when that word holds no dot: `eyelash-left` in `eyelash-left eyes.open default`. A drawing whose layer has no label of its own takes the label of the nearest labelled layer around it. A drawing with no label anywhere above it never pairs.
+The label is the first word of a layer's name, when that word holds no dot: `eyelash_left` in `eyelash_left eyes.open default`. A drawing whose layer has no label of its own takes the label of the nearest labelled layer around it. A drawing with no label anywhere above it never pairs.
 
-Give the drawing that changes the same nonempty label in each state. `eyelash-left eyes.open` and `eyelash-left eyes.closed` pair. `lash-left eyes.open` and `lid-left eyes.closed` do not, and each leaves or arrives by itself through the morph's `fallback` instead, a fade unless the morph sets another.
+Give the drawing that changes the same nonempty label in each state. `eyelash_left eyes.open` and `eyelash_left eyes.closed` pair. `lash_left eyes.open` and `lid_left eyes.closed` do not, and each leaves or arrives by itself through the morph's `fallback` instead, a fade unless the morph sets another.
 
 Each drawn element is one pairing unit. When a label holds one drawing in one state, every drawing of that label in the other state pairs with it. When it holds the same number of drawings in both states, they pair by position: the two drawings nearest each other pair first, then the nearest of the rest, and so on, so the top lash becomes the top lash whatever order the elements are in. Drawings at equal distances pair in the order they are drawn, so the same art always moves the same way. A label with different numbers of drawings in the two states, more than one on each side, does not pair at all: each of its drawings uses the fallback, with a warning on the artwork. A shape split across several elements pairs element by element.
 
@@ -72,9 +72,9 @@ Each drawn element is one pairing unit. When a label holds one drawing in one st
 An open eye is often drawn with a top lash and a bottom lash, while the closed eye is one line. Give both open lashes the label of the closed lash:
 
 ```
-eyelash-right eyes.closed
-eyelash-right eyes.open default
-eyelash-right eyes.open default
+eyelash_right eyes.closed
+eyelash_right eyes.open default
+eyelash_right eyes.open default
 ```
 
 Both open drawings then move onto the one closed drawing. Two drawings sharing one destination give two moving edges, which meet at the closed line. They do not make a single opening out of three drawings.
@@ -91,7 +91,7 @@ As lashes close, the eyeball between them has to disappear with them. The morph 
 
 - Draw the eyeball whole, as if the lids were not there, rather than cut to the open eye's outline. A clip shows less of a drawing, never more.
 - Keep any mask the artist drew. The morph's clip is applied on top of it, and the two intersect.
-- Label each side's pieces separately, so a clip can name them: the reference project below uses `eyeball-white-left`, `eyeball-shadow-left` and `pupil-left`, and the same with `-right`.
+- Label each side's pieces separately, so a clip can name them: the reference project below uses `eyeball_white_left`, `eyeball_shadow_left` and `pupil_left`, and the same with `_right`.
 
 ### Art the morph can read
 
@@ -165,13 +165,13 @@ define morph.blink {
 }
 ```
 
-A `state` is always the name of an option, never a variable or a number, so `state = "closed"`, `state = "01"` and `state = "open-wide"` are each read as written. It may also be qualified with its group, `state = "eyes.closed"`, the way a script line writes it. The qualifier has to be the container's own group: `state = "mouth.closed"` inside `eyes { … }` is an error. After you type `eyes.`, the editor completes the states the project's portraits draw.
+A `state` is always the name of an option, never a variable or a number, so `state = "closed"`, `state = "01"` and `state = "open_wide"` are each read as written. It may also be qualified with its group, `state = "eyes.closed"`, the way a script line writes it. The qualifier has to be the container's own group: `state = "mouth.closed"` inside `eyes { … }` is an error. After you type `eyes.`, the editor completes the states the project's portraits draw.
 
 Every group the morph drives needs its `state` in the first pose; a morph whose group first appears in a later pose is an error and plays nowhere. Each group rests in the state of the last pose that names it, or in the state the morph's `rest` gives it ([Where a morph rests](#where-a-morph-rests)). A morph whose first and last poses are both its rest comes back to rest seamlessly whichever direction it plays in; between the rest and a first or last pose that differs, the portrait cuts, whatever the morph's `blend`. As in CSS keyframes, a group whose first pose sits after `0%`, or whose last pose sits before `100%`, holds the morph's rest there.
 
 In a pose, `offset` is always the position. A portrait group or layer named `offset` cannot be posed, so give it another name in the artwork.
 
-States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a morph whose poses name `open` shows the `open` drawings, and `open-wide` is a state of its own. A folder that draws only `open-wide` does not fit a morph that names `open`.
+States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a morph whose poses name `open` shows the `open` drawings, and `open_wide` is a state of its own. A folder that draws only `open_wide` does not fit a morph that names `open`.
 
 ### How shapes change
 
@@ -234,9 +234,9 @@ define morph.blink {
   unless = "eyes.closed"
 
   layers {
-    (eyeball-shadow-left) {
+    eyeball_shadow_left {
       partner {
-        "eyelash-left"
+        "eyelash_left"
       }
       spread = "-1px"
     }
@@ -250,7 +250,7 @@ define morph.blink {
 }
 ```
 
-`partner` may also list several labels in priority order. In each pose the first listed label that pose draws decides which drawing the label takes, and the label's own name in the list pairs by name at that rank. The reference project lists two lashes for its right shadow, so a look whose right lash is labelled `eyelash-top-right` still gives the shadow a shape, while `eyelash-right` decides wherever a pose draws it:
+`partner` may also list several labels in priority order. In each pose the first listed label that pose draws decides which drawing the label takes, and the label's own name in the list pairs by name at that rank. The reference project lists two lashes for its right shadow, so a look whose right lash is labelled `eyelash_top_right` still gives the shadow a shape, while `eyelash_right` decides wherever a pose draws it:
 
 ```sparkdown
 define morph.blink {
@@ -258,10 +258,10 @@ define morph.blink {
   unless = "eyes.closed"
 
   layers {
-    (eyeball-shadow-right) {
+    eyeball_shadow_right {
       partner {
-        "eyelash-right"
-        "eyelash-top-right"
+        "eyelash_right"
+        "eyelash_top_right"
       }
       spread = "-1px"
     }
@@ -295,24 +295,24 @@ define morph.blink {
   clips {
     {
       between {
-        "eyelash-left"
+        "eyelash_left"
       }
       targets {
-        "eyeball-white-left"
-        "eyeball-shadow-left"
-        "pupil-left"
+        "eyeball_white_left"
+        "eyeball_shadow_left"
+        "pupil_left"
       }
     }
     {
       between {
-        "eyelash-right"
-        "eyelash-top-right"
-        "eyelash-bottom-right"
+        "eyelash_right"
+        "eyelash_top_right"
+        "eyelash_bottom_right"
       }
       targets {
-        "eyeball-white-right"
-        "eyeball-shadow-right"
-        "pupil-right"
+        "eyeball_white_right"
+        "eyeball_shadow_right"
+        "pupil_right"
       }
     }
   }
@@ -322,7 +322,7 @@ define morph.blink {
 The rules for an entry:
 
 - An entry applies to a portrait only when the portrait draws at least one layer labelled as one of its `targets`, in any pose of the groups the morph drives. A portrait that draws none of them, such as a face drawn without separate eyeballs, skips the entry with nothing reported on its artwork and plays the rest of the morph. An entry whose targets a portrait draws keeps every rule below there.
-- `between` lists the labels the entry accepts as edges. A portrait uses the ones it draws, so one morph serves a portrait whose two right lashes are both `eyelash-right` and one whose lashes are `eyelash-top-right` and `eyelash-bottom-right`. Listing different labels does not make them counterparts: drawings still pair by their own labels, and distinct labels keep lashes from pairing across each other.
+- `between` lists the labels the entry accepts as edges. A portrait uses the ones it draws, so one morph serves a portrait whose two right lashes are both `eyelash_right` and one whose lashes are `eyelash_top_right` and `eyelash_bottom_right`. Listing different labels does not make them counterparts: drawings still pair by their own labels, and distinct labels keep lashes from pairing across each other.
 - The edges have to be bend morphs: two moving edges that form the opening. A lone edge, an edge that never moves, three edges sharing their tips, or an edge inside its own target keeps the morph from playing on that portrait, with a warning.
 - Each entry is its own opening. Give each eye its own entry, naming that side's edges and targets, so one eye's lashes never clip the other eye.
 - The opening applies to the targets in the still portrait too, and is laid over any mask the artwork already gives them.
@@ -349,8 +349,8 @@ define morph.blink {
   paints {
     {
       targets {
-        "eyelash-left"
-        "eyelash-right"
+        "eyelash_left"
+        "eyelash_right"
       }
       state = "eyes.closed"
       when = "mask.on"
@@ -373,7 +373,7 @@ define morph.blink {
   unless = "eyes.closed"
 
   layers {
-    (brow-left) {
+    brow_left {
       blend = "fade"
     }
   }
@@ -1215,7 +1215,7 @@ A portrait is drawn on a canvas, and the line that shows it waits until its morp
 
 ## When something looks wrong
 
-Problems with the declaration itself appear on the morph's `define`, at the field that has them: a missing `method`, an unknown field or value, a state qualified with another group, `iteration_delay_max` without `iteration_delay_min` or below it, a `paints` entry with no `state`, a `when` or `unless` state written without its group, a layer movement field inside `rest`. Problems with how the morph fits the project's portraits also appear on the block, naming each portrait: a missing group or state, a folder that lacks a state the morph names. A state in `rest`, `when` or `unless` that no portrait the morph could play on draws is reported where it is written. A script line or named look whose choice a playing morph's rest replaces is warned on the choice. A label the morph names, in `layers`, `clips` or `paints`, that no portrait it plays on draws is reported where it is written, such as `No image the morph applies to has a layer labelled eyelash-top-right`; a label only some portraits draw is fine.
+Problems with the declaration itself appear on the morph's `define`, at the field that has them: a missing `method`, an unknown field or value, a state qualified with another group, `iteration_delay_max` without `iteration_delay_min` or below it, a `paints` entry with no `state`, a `when` or `unless` state written without its group, a layer movement field inside `rest`. Problems with how the morph fits the project's portraits also appear on the block, naming each portrait: a missing group or state, a folder that lacks a state the morph names. A state in `rest`, `when` or `unless` that no portrait the morph could play on draws is reported where it is written. A script line or named look whose choice a playing morph's rest replaces is warned on the choice. A label the morph names, in `layers`, `clips` or `paints`, that no portrait it plays on draws is reported where it is written, such as `No image the morph applies to has a layer labelled eyelash_top_right`; a label only some portraits draw is fine.
 
 Problems found while preparing a portrait's movement appear on the artwork file, naming the morph, the layer and the looks it affects: a pair the method could not morph, a clip whose edges cannot form an opening, art the morph cannot move, a layer whose showing depends on two driven groups, a moved layer that draws part of a clip. They show once per artwork, even for art the script has not used yet.
 
@@ -1261,7 +1261,7 @@ For a `replay` block:
 
 ## The reference project
 
-The project these rules were developed on declares its blink like this. Its art follows the preparation above: matching side labels, both open right lashes listed as edges, whole eyeballs as `eyeball-white-*`, `eyeball-shadow-*` and `pupil-*`, and shadows that take the closed lash's shape:
+The project these rules were developed on declares its blink like this. Its art follows the preparation above: matching side labels, both open right lashes listed as edges, whole eyeballs as `eyeball_white_*`, `eyeball_shadow_*` and `pupil_*`, and shadows that take the closed lash's shape:
 
 ```sparkdown
 define morph.blink {
@@ -1274,16 +1274,16 @@ define morph.blink {
     creases {
       fallback = "scale"
     }
-    (eyeball-shadow-left) {
+    eyeball_shadow_left {
       partner {
-        "eyelash-left"
+        "eyelash_left"
       }
       spread = "-1px"
     }
-    (eyeball-shadow-right) {
+    eyeball_shadow_right {
       partner {
-        "eyelash-right"
-        "eyelash-top-right"
+        "eyelash_right"
+        "eyelash_top_right"
       }
       spread = "-1px"
     }
@@ -1305,7 +1305,7 @@ define morph.blink {
       nose {
         translate = "0 -2px"
       }
-      (masked-nose) {
+      masked_nose {
         translate = "0 -2px"
       }
     }
@@ -1328,25 +1328,25 @@ define morph.blink {
   clips {
     {
       between {
-        "eyelash-left"
+        "eyelash_left"
       }
       targets {
-        "eyeball-white-left"
-        "eyeball-shadow-left"
-        "pupil-left"
+        "eyeball_white_left"
+        "eyeball_shadow_left"
+        "pupil_left"
       }
       spread = "1px"
     }
     {
       between {
-        "eyelash-right"
-        "eyelash-top-right"
-        "eyelash-bottom-right"
+        "eyelash_right"
+        "eyelash_top_right"
+        "eyelash_bottom_right"
       }
       targets {
-        "eyeball-white-right"
-        "eyeball-shadow-right"
-        "pupil-right"
+        "eyeball_white_right"
+        "eyeball_shadow_right"
+        "pupil_right"
       }
       spread = "1px"
     }
@@ -1355,8 +1355,8 @@ define morph.blink {
   paints {
     {
       targets {
-        "eyelash-left"
-        "eyelash-right"
+        "eyelash_left"
+        "eyelash_right"
       }
       state = "eyes.closed"
       when = "mask.on"
