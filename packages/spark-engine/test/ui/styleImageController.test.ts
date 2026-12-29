@@ -96,6 +96,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       markHolder: (element, marks) => now.marks.set(element.id, marks),
       notePictured: (element) => pictured.push(element.id),
       empty: (element) => empty.has(element),
+      keptHidden: () => false,
       composing: () => now.composing,
       afterSent: (work) => void (now.composing ? afterSent.push(work) : work()),
       bend: (params) => new Promise((answer) => bends.push({ params, answer })),

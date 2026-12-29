@@ -22,7 +22,7 @@ import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/prot
 import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
 import { SetPreviewThemeMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPreviewThemeMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
-import { effect, type ReadonlySignal } from "@preact/signals";
+import { effect, untracked, type ReadonlySignal } from "@preact/signals";
 import { startingValuesFrom } from "@impower/sparkdown/src/program/startingValueLiterals";
 import workspace from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
@@ -92,6 +92,13 @@ export const createPlayerPreferenceSync = (
     );
   const sendColorScheme = (scheme: ColorScheme) =>
     post(SetSimulatedColorSchemeMessage.type.request({ color_scheme: scheme }));
+  const sendRouteChoices = () =>
+    post(
+      SetRoutePinsMessage.type.request({
+        ...routeChoices(),
+        followPlayed: preferences.peek().previewFollowsPlayed,
+      }),
+    );
   const send = () => {
     sendTheme(theme.peek());
     sendIdleAnimations(motion.peek().idleAnimations);
@@ -111,7 +118,7 @@ export const createPlayerPreferenceSync = (
         values: startingValuesFrom(workspace.current.debug?.startingValues),
       }),
     );
-    post(SetRoutePinsMessage.type.request(routeChoices()));
+    sendRouteChoices();
   };
   let current = theme.peek();
   const disposeTheme = effect(() => {
@@ -125,6 +132,7 @@ export const createPlayerPreferenceSync = (
   let autoPlayBeats = autoPlayBeatsOf();
   let playAudio = preferences.peek().previewPlayAudio;
   let typingPauses = preferences.peek().previewTypingPauses;
+  let followsPlayed = preferences.peek().previewFollowsPlayed;
   let displayMode = startingDisplayModeOf(preferences.peek().previewMode);
   const disposePreferences = effect(() => {
     const value = preferences.value;
@@ -151,6 +159,10 @@ export const createPlayerPreferenceSync = (
     if (value.previewTypingPauses !== typingPauses) {
       typingPauses = value.previewTypingPauses;
       sendTypingPauses(typingPauses);
+    }
+    if (value.previewFollowsPlayed !== followsPlayed) {
+      followsPlayed = value.previewFollowsPlayed;
+      untracked(sendRouteChoices);
     }
   });
   let colorScheme = currentColorScheme();

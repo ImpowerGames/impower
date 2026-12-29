@@ -8,11 +8,8 @@ function f(x)
 end
 
 scene a
-  queue
-    | if x then return
-        Hello there.
-      end
-  end
+  & if x then return end
+  Hello there.
   & repeat return
   Hello again.
   & y = if c then 1 else return

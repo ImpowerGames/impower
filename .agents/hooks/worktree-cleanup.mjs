@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
 import { installedWindowsNpm, npmOptionKind, parseNpm, verifiesBundledNpm } from "./npm-options.mjs";
+import { copyOperation, copyReason } from "./repository-copies.mjs";
 
 const route = "Use node .agents/scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
@@ -286,6 +287,12 @@ function setupTargets(args, shell, command, npm) {
   targets.error ??= redirects.error;
   return targets;
 }
+const literalReader = (shell, command) => (token, offset = 0, checkPath = true) => {
+  const raw = command.slice(token.start, token.end), prefix = token.text.slice(0, offset), split = offset > 0 && raw.startsWith(prefix);
+  const part = split ? { ...token, text: token.text.slice(offset), start: token.start + offset, quoted: /^["']/.test(raw.slice(offset)) } : token;
+  const values = literalArguments([part], shell, command, checkPath), value = split ? values[0] : values[0].slice(offset);
+  return values.error || !value || /[`$*?\[]/.test(value) ? null : value;
+};
 const targetCandidates = targets => [...(targets.pathOperands ? targets : targets.filter(text => !text.startsWith("-"))), ...(targets.redirects ?? [])];
 function itemLinkTargets(args, targets, command) {
   const selectors = args.flatMap((arg, at) => powerShellParameter(arg, command) && /^-(?:itemtype|type)(?::|$)/i.test(powerShellFlag(arg)) ? [at] : []);
@@ -407,11 +414,29 @@ function linkPaths(spec, cwd) {
   }
   return paths;
 }
+const controlWord = /^(?:[{}!]|if|then|elif|else|fi|while|until|for|do|done|case|esac|select|function|foreach|switch|try|catch|finally)$/i;
+function runsAfterMove(command, tokens, move, start) {
+  const flow = (from, to) => {
+    let text = command.slice(from, to);
+    for (const token of tokens) if (token.start >= from && token.end <= to) {
+      if (!token.quoted && controlWord.test(token.text)) return null;
+      text = text.slice(0, token.start - from) + " ".repeat(token.end - token.start) + text.slice(token.end - from);
+    }
+    return text;
+  };
+  const before = flow(0, move.start), between = flow(move.end, start);
+  if (!move.leads || before === null || between === null) return false;
+  if (!between.replaceAll("&&", "").trim() && !/[\r\n]/.test(between)) return !before.includes("|");
+  return !between.replaceAll("&&", "").replaceAll(";", "").trim() && !before.replaceAll(";", "").trim();
+}
 function operations(command, shell, cwd, depth = 0, locationState = null) {
   if (depth > 3) return [{ kind: "analysis-limit", cwd, cwds: locationState?.cwds ?? [cwd], targets: Object.assign([], { error: "Supported cleanup/setup analysis nesting exceeded" }) }];
   const { segments, subs } = readCommand(command, shell), found = [];
   const possibleCwds = new Set(locationState?.cwds ?? [cwd]), substitutionOps = [];
   let locationError = locationState?.error ?? null, childLocationError = null, hasLocation = false;
+  const startCwds = locationState?.latest ?? [...possibleCwds], allTokens = segments.flatMap(segment => segment.tokens);
+  let move = null;
+  const cwdsAt = start => !move ? startCwds : runsAfterMove(command, allTokens, move, start) ? move.to : [...new Set([...startCwds, ...possibleCwds])];
   const addCwd = next => {
     if (possibleCwds.size >= 8 && !possibleCwds.has(next)) locationError = "Possible location states exceed the supported bound";
     else possibleCwds.add(next);
@@ -420,7 +445,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
     found.push({ ...op, cwd, cwds: [...possibleCwds], locationError: locationError ?? childLocationError });
   };
   for (const sub of subs) {
-    const nested = operations(sub, shell, cwd, depth + 1, { cwds: [...possibleCwds], error: locationError });
+    const nested = operations(sub, shell, cwd, depth + 1, { cwds: [...possibleCwds], latest: startCwds, error: locationError });
     found.push(...nested);
     substitutionOps.push(...nested);
     if (nested.hasLocation) { hasLocation = true; locationError = "Nested location flow cannot be verified"; }
@@ -438,7 +463,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         const childProgram = before >= 0 ? baseName(tokens[before]) : "";
         if (childProgram === "cmd") { emit({ kind: "cmd-boundary", targets: [] }); continue; }
         const innerShell = /^(pwsh|powershell)$/.test(childProgram) ? "powershell" : "bash";
-        found.push(...operations(token.text, innerShell, cwd, depth + 1, { cwds: [...possibleCwds], error: locationError ?? childLocationError }));
+        found.push(...operations(token.text, innerShell, cwd, depth + 1, { cwds: [...possibleCwds], latest: cwdsAt(token.start), error: locationError ?? childLocationError }));
       }
       const method = !token.quoted && /(?:\.|::)Delete$/i.test(token.text) && command.slice(token.end).trimStart().startsWith("(");
       if (method) {
@@ -499,6 +524,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         if (target && !locationError) {
           const prior = [...possibleCwds];
           if (["pushd", "push-location"].includes(name)) locationStack.push(prior);
+          move = { leads: i === 0, start: token.start, end: tokens.at(-1).end, to: [...new Set(cwdsAt(token.start).map(from => path.resolve(from, target)))] };
           for (const possible of prior) {
             const next = absoluteLiteral(possible, target);
             try {
@@ -514,6 +540,10 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         continue;
       }
       if (["rm", "rmdir", "rd", "remove-item", "del", "erase"].includes(name)) emit({ kind: "delete", targets: pathArguments(args, argumentShell, command) });
+      if (name === "git" || name === "gh") {
+        const copy = copyOperation(name, setupArguments(args, argumentShell, command).operands, literalReader(argumentShell, command));
+        if (copy) emit({ kind: "copy", targets: [], latestCwds: cwdsAt(token.start), copy: /\bGIT_(?:COMMON_)?DIR\b/i.test(command) ? { ...copy, gitDir: null } : copy });
+      }
       if (name === "git") {
         let k = 0;
         while (args[k]?.text.startsWith("-")) { const value = args[k].text; k += gitValueOptions.has(value) ? 2 : 1; }
@@ -636,7 +666,7 @@ function judge(command, shell, cwd, git) {
   if (!["bash", "powershell"].includes(shell)) {
     return judge(command, "bash", cwd, git) ?? judge(command, "powershell", cwd, git);
   }
-  const ops = operations(command, shell, cwd);
+  const found = operations(command, shell, cwd), ops = found.filter(op => op.kind !== "copy");
   const refusal = (reason, op) => {
     if (op?.kind === "npm-setup") return `${reason} ${installRoute}`;
     return ops.some(op => ["delete", "remove", "link-setup"].includes(op.kind)) ? reason : `${reason} ${setupRoute}`;
@@ -652,6 +682,10 @@ function judge(command, shell, cwd, git) {
     }
   }
   for (const op of ops) { const reason = inspect(op, git); if (reason) return refusal(reason, op); }
+  for (const op of found) {
+    const reason = op.kind === "copy" ? copyReason(op.copy, { cwds: op.latestCwds, locationError: op.locationError }, git) : null;
+    if (reason) return reason;
+  }
   return null;
 }
 export async function main() {

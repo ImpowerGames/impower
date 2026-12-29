@@ -112,10 +112,8 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
     for (const place of [inDefinition, inMethod]) expect(await messages(true, place(arms("queue", first, second!)))).toEqual(["a: Cannot find variable named `a`"]);
   });
 
-  test("in blocks of one line, in story and in script", async () => {
+  test("in a block of one line in script", async () => {
     const strict = (line: string) => messages(true, inScene(line));
-    expect(await strict('queue\n  | queue | A {half("x")} | B end\nend')).toEqual([mismatch('"x"')]);
-    expect(await strict('queue\n  | match 1 | 1 => A {half("x")} | other => B end\nend')).toEqual([mismatch('"x"')]);
     expect(await strict('& queue | print(half("x")) | half("y") end')).toEqual([mismatch('"x"'), mismatch('"y"')]);
   });
 

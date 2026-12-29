@@ -178,9 +178,12 @@ end
     );
   });
 
-  it("reports nothing on a character or a variant named `none` (#2891)", () => {
+  it("reports only the name on a character or a variant named `none` (#4822)", () => {
     const text = `define character.none {\n  name = "NOBODY"\n}\n\nscene start\n  NOBODY [none]: Hello.\nend\n`;
-    expect((compile(text).diagnostics?.[MAIN] ?? []).map((d: any) => reportText(d))).toEqual([]);
+    expect((compile(text).diagnostics?.[MAIN] ?? []).map((d: any) => reportText(d))).toEqual([
+      coded("character-named-none"),
+      coded("variant-named-none"),
+    ]);
   });
 
   it("describes no line condition on a state named after an Object member", async () => {
