@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // agent-tooling-timeout-ms: 900000
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -4106,7 +4107,16 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const past = SCRATCH_AGE_MS + HOUR;
   const key = (digit) => `${digit.repeat(64)}.json`;
   const owned = (pid, start) => JSON.stringify({ owner: { pid, start } });
+  const checkFolder = (pid, ageMs) => {
+    const dir = path.join(temp, `impower-check-${pid}-${(NOW_MS - ageMs).toString(36)}-Ab12Cd`);
+    put(path.join(dir, "repo", ".git", "HEAD"), "ref: refs/heads/main", ageMs);
+    for (const made of [path.join(dir, "repo"), dir]) fs.utimesSync(made, new Date(NOW_MS - ageMs), new Date(NOW_MS - ageMs));
+    return dir;
+  };
+  const checkFolders = { killed: checkFolder(9201, past), reused: checkFolder(REUSED, past), fresh: checkFolder(9202, HOUR), running: checkFolder(LIVE, past), named: checkFolder(9203, past) };
   const expired = [
+    checkFolders.killed,
+    checkFolders.reused,
     path.dirname(put(path.join(temp, "impower-measure-Ab12Cd", "main.sd"), "x", past)),
     path.dirname(put(path.join(temp, "impower-line-timing-out-Ab12Cd", "report.json"), "{}", past)),
     path.dirname(put(path.join(temp, "impower-profile-Ab12Cd", "Preferences"), "{}", past)),
@@ -4119,6 +4129,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     put(path.join(suite, "recovered-guard-20261201-ab.json"), "cut", recoveredAgeMs + HOUR),
   ];
   const fresh = [
+    checkFolders.fresh,
     path.dirname(put(path.join(temp, "impower-pacing-Ab12Cd", "report.json"), "{}", HOUR)),
     path.dirname(put(path.join(data, "projects", "34002", "main.sd"), "x", HOUR)),
     path.dirname(put(path.join(data, "builds", "stable", "version"), "x", past)),
@@ -4130,10 +4141,13 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     path.dirname(put(path.join(temp, "impower-profile-Live12", "Preferences"), "{}", past)),
     path.dirname(put(path.join(data, "projects", "34003", "main.sd"), "x", past)),
     put(path.join(data, "logs", "serve-34003.log"), "x", past),
+    checkFolders.running,
+    checkFolders.named,
     put(path.join(suite, "recovered-live.json"), JSON.stringify({ owner: { pid: 9103, start: "1" }, child: { pid: LIVE, start: "7" } }), recoveredAgeMs + HOUR),
   ];
   const unruled = [
     path.dirname(put(path.join(temp, "someone-elses", "a.txt"), "x", 900 * HOUR)),
+    ...["integration-Ab12Cd", "checkpoint-Ab12Cd", "impower-check-discovery-Ab12Cd"].map((name) => path.dirname(put(path.join(temp, name, "a.txt"), "x", 900 * HOUR))),
     path.dirname(put(path.join(temp, "impower-measure-notes", "a.txt"), "x", 900 * HOUR)),
     put(path.join(suite, "reservation.json"), owned(9104, "1"), 900 * HOUR),
     put(path.join(suite, "waiting-old.json"), owned(9105, "1"), 900 * HOUR),
@@ -4143,8 +4157,9 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const processes = {
     ok: true,
     list: [
-      { pid: LIVE, name: "node.exe", start: "7", cmd: `node index.js --port 34003 --testRunnerDataDir "${path.join(data, "builds", "stable")}" "${live[1]}"` },
-      { pid: REUSED, name: "other.exe", start: "new", cmd: "other" },
+      { pid: LIVE, age: past + HOUR, name: "node.exe", start: "7", cmd: `node index.js --port 34003 --testRunnerDataDir "${path.join(data, "builds", "stable")}" "${live[1]}"` },
+      { pid: REUSED, age: HOUR, name: "other.exe", start: "new", cmd: "other" },
+      { pid: 4646, name: "git.exe", start: "9", cmd: `git -C ${checkFolders.named} status` },
       { pid: 4545, name: "chrome.exe", start: "8", cmd: `chrome --user-data-dir=${live[0]} --type=gpu` },
     ],
   };
@@ -4178,7 +4193,11 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(rowOf("recovered-live\\.json"), /^keep\s.*it names pid 4343, which is running/);
       assert.ok(lines.some((l) => /^3 files: 1 to remove \(1 B\), 2 kept, 1 of them under the 24\.0 h limit\.$/.test(l)), lines.join("\n"));
       assert.ok(lines.some((l) => /^5 files: 3 to remove \(.*\), 2 kept, 1 of them under the 168\.0 h limit\.$/.test(l)), lines.join("\n"));
-      for (const name of ["someone-elses", "impower-measure-notes", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
+      for (const dir of [checkFolders.killed, checkFolders.reused]) assert.match(rowOf(path.basename(dir)), /^remove\s.*\s20 B\s+scratch of a tooling check that was stopped, last written 25\.0 h ago, past the 24\.0 h limit/);
+      assert.match(rowOf(path.basename(checkFolders.fresh)), /^keep\s.*\s20 B\s+last written 1\.0 h ago, under the 24\.0 h limit/);
+      assert.match(rowOf(path.basename(checkFolders.running)), /^keep\s.*\s20 B\s+the check that made it \(pid 4343\) is still running/);
+      assert.match(rowOf(path.basename(checkFolders.named)), /^keep\s.*\s20 B\s+its path is on the command line of pid 4646 \(git\.exe\)/);
+      for (const name of ["integration-", "checkpoint-", "impower-check-discovery", "someone-elses", "impower-measure-notes", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
       for (const p of everything) assert.ok(fs.existsSync(p), `the dry run removed ${p}`);
       assert.equal(recorded.length, 0, "the dry run recorded a row");
     });

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
