@@ -6,8 +6,8 @@ import {
 } from "../../src/attributes";
 
 const vocabulary = buildAttributeVocabulary([
-  { key: "ear-arm", name: "arm arms.phone.phone-left.phone-close" },
-  { key: "away-arm", name: "arm arms.phone-away" },
+  { key: "ear-arm", name: "arm arms.phone.phone_left.phone_close" },
+  { key: "away-arm", name: "arm arms.phone_away" },
   { key: "down-arm", name: "arm arms.down default" },
 ]);
 
@@ -20,8 +20,8 @@ const visible = (attributes: string[]) => {
 };
 
 describe("attribute options match exactly", () => {
-  it("shows only the phone-away arm for phone-away", () => {
-    const result = visible(["arms.phone-away"]);
+  it("shows only the phone_away arm for phone_away", () => {
+    const result = visible(["arms.phone_away"]);
     expect(result.diagnostics).toEqual([]);
     expect(result.visible).toMatchObject({
       "ear-arm": false,
@@ -31,23 +31,23 @@ describe("attribute options match exactly", () => {
   });
 
   it("shows the at-ear arm for each option it lists", () => {
-    for (const option of ["phone", "phone-left", "phone-close"])
+    for (const option of ["phone", "phone_left", "phone_close"])
       expect(visible([`arms.${option}`]).visible).toMatchObject({
         "ear-arm": true,
         "away-arm": false,
       });
   });
 
-  it("reports a hyphenated option the image does not define", () => {
-    expect(visible(["arms.phone-awya"]).diagnostics).toContainEqual(
+  it("reports an underscored option the image does not define", () => {
+    expect(visible(["arms.phone_awya"]).diagnostics).toContainEqual(
       expect.objectContaining({ code: "unknown-attribute" }),
     );
   });
 
-  it("reports a child that narrows a parent to a different hyphenated option", () => {
+  it("reports a child that narrows a parent to a different underscored option", () => {
     const nested = buildAttributeVocabulary([
       { key: "a", name: "arms.phone" },
-      { key: "b", name: "arms.phone-left", parent: "a" },
+      { key: "b", name: "arms.phone_left", parent: "a" },
     ]);
     expect(nested.diagnostics).toContainEqual(
       expect.objectContaining({ code: "contradictory-inherited-condition" }),

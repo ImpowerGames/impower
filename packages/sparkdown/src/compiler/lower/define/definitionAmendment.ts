@@ -16,7 +16,7 @@ import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { setStructField } from "../../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
-import { writtenKeys } from "../../syntax/inheritDefaults";
+import { withoutCleared, writtenKeys } from "../../syntax/inheritDefaults";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { LowerContext } from "../context";
@@ -24,6 +24,7 @@ import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
+import { clearedKeys, markCleared } from "./nilProperties";
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -61,9 +62,9 @@ function amendmentDeclaration(
 ): VariableAssignment {
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
-  const amended = ObjectExpression.ofProperties(
-    (table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
-  );
+  const entries = table?.entries ?? [];
+  const clears = markCleared(entries);
+  const amended = ObjectExpression.ofProperties(entries.map(({ key, value }) => new ObjectExpressionEntry(key, value)));
   amended.addChecks(table?.checks ?? []);
   const variableIdentifier = new Identifier(`$amend_${type}_${name}`);
   variableIdentifier.debugMetadata = buildDebugMetadata(at.from, at.to, ctx);
@@ -76,6 +77,7 @@ function amendmentDeclaration(
       textExpression(mode),
       contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
       contextValueToExpression(type === SYNTH_TYPE),
+      ...(clears ? [contextValueToExpression(true)] : []),
     ]),
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
@@ -99,11 +101,13 @@ export function amendmentBlock(
   const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
   const variables = type === "style" ? variableNames(table) : {};
+  const cleared = clearedKeys(table?.entries ?? []);
   const record: DefinitionAmendment = {
     mode,
     type,
     name,
-    struct: fields,
+    struct: name === KIND_DEFAULTS ? fields : withoutCleared(fields, cleared),
+    ...(Object.keys(cleared).length > 0 ? { cleared } : {}),
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };
   const nameNode = getDescendent("LuauDefineName", node) ?? node;

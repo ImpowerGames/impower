@@ -270,13 +270,13 @@ export function validateOwnClips(ctx: MorphValidationContext): void {
       }
       if (!Array.isArray(list) || list.length === 0) {
         if (ctx.unreadIn(list)) continue;
-        ctx.push(ctx.keySpan(clip, field), `\`${field}\` is a list of layer labels: \`${field} { "eyelash-left" }\`.`);
+        ctx.push(ctx.keySpan(clip, field), `\`${field}\` is a list of layer labels: \`${field} { "eyelash_left" }\`.`);
         continue;
       }
       lists[field] = [];
       list.forEach((label, i) => {
         if (typeof label !== "string" || label.trim() === "") {
-          ctx.push(ctx.src(list)?.items[i], "A clip list item is a layer label, such as `\"eyelash-left\"`.");
+          ctx.push(ctx.src(list)?.items[i], "A clip list item is a layer label, such as `\"eyelash_left\"`.");
         } else {
           lists[field]!.push(label);
         }
@@ -316,11 +316,11 @@ export function validateOwnPaints(ctx: MorphValidationContext): void {
     if (targets === undefined) {
       if (!ctx.unreadIn(entry, "targets")) ctx.push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
     } else if (!Array.isArray(targets) || targets.length === 0) {
-      if (!ctx.unreadIn(targets)) ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
+      if (!ctx.unreadIn(targets)) ctx.push(ctx.keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash_left\" }`.");
     } else {
       targets.forEach((label, i) => {
         if (typeof label !== "string" || label.trim() === "") {
-          ctx.push(ctx.src(targets)?.items[i], "A `targets` item is a layer label, such as `\"eyelash-left\"`.");
+          ctx.push(ctx.src(targets)?.items[i], "A `targets` item is a layer label, such as `\"eyelash_left\"`.");
         }
       });
     }
