@@ -363,6 +363,17 @@ export function readLuauHeader(node: SyntaxNodeLike, documentText: string, index
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
+export function readLuauMemberFunction(node: SyntaxNodeLike, name: SyntaxNodeLike, documentText: string, index: LineIndex): AstExpr {
+  const tokenizer = new LuauTokenizer(documentText, index);
+  tokenizer.readDefinition = () => [];
+  tokenizer.read(node);
+  const { tokens } = tokenizer;
+  const at = tokens.findIndex((token) => token.to > token.from && token.from === name.from);
+  if (node.name === "LuauMethodDefinition") tokens[at] = { ...tokens[at]!, kind: "keyword", text: "function" };
+  else tokens.splice(at, 1);
+  return parseLoneTokens(tokenizer, documentText, index).expr;
+}
+
 export function readLuauParameters(
   node: SyntaxNodeLike,
   documentText: string,
