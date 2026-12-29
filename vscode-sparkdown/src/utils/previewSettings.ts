@@ -14,22 +14,31 @@ import {
   previewStartingMode,
 } from "./previewStartingMode";
 
+export const FOLLOWS_PLAYED_SETTING = "previewFollowsPlayed";
+
 export const PLAY_INSPECTOR_AUDIO_SETTING = "previewPlayInspectorAudio";
 
 const PREVIEW_SETTINGS_QUERY = "@ext:impowergames.sparkdown preview";
 
 const SETTING_KEYS: Record<PreviewSettingChange["setting"], string> = {
   followsCursor: FOLLOWS_CURSOR_SETTING,
+  followsPlayed: FOLLOWS_PLAYED_SETTING,
   autoPlayBeats: AUTO_PLAY_BEATS_SETTING,
   playAudio: PLAY_AUDIO_SETTING,
   playInspectorAudio: PLAY_INSPECTOR_AUDIO_SETTING,
   startingMode: PREVIEW_STARTING_MODE_SETTING,
 };
 
+export const previewFollowsPlayed = () =>
+  vscode.workspace
+    .getConfiguration("sparkdown.game")
+    .get<boolean>(FOLLOWS_PLAYED_SETTING) !== false;
+
 export const previewSettingsNotification = (systemReducesMotion: boolean) => {
   const game = vscode.workspace.getConfiguration("sparkdown.game");
   return ConfigurePreviewSettings.notification({
     followsCursor: game.get<boolean>(FOLLOWS_CURSOR_SETTING) !== false,
+    followsPlayed: previewFollowsPlayed(),
     autoPlayBeats: game.get<boolean>(AUTO_PLAY_BEATS_SETTING) === true,
     playAudio: game.get<boolean>(PLAY_AUDIO_SETTING) === true,
     playInspectorAudio:

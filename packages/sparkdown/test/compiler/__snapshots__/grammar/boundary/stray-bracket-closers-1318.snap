@@ -127,6 +127,7 @@ sparkdown [0..299]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 60
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 60
  │   │   │   └─ LuauSparkdownVariableDefinition_end 60
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 60
  │   │   ├─ LuauSparkdownExplicitStatement [60..62]
  │   │   │   ├─ LuauSparkdownExplicitStatement_begin [60..61]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c1 [60..61]

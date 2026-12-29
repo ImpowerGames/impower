@@ -81,7 +81,7 @@ describe("the narrative assignment rules", () => {
     ).toEqual(narrative.patterns);
     expect(narrative.end!).toContain(NARRATIVE_CLOSERS);
     const narrativeEnd = withoutDivertStop(narrative.end!).replace(NARRATIVE_CLOSERS, CLOSERS);
-    const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\])");
+    const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\][^\\S\\n\\r]*)");
     expect(afterComment).toBeGreaterThan(0);
     const lineEnd = "|(?!\\G)$";
     expect(luau.end!).toContain(lineEnd);

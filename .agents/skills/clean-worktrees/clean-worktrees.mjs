@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
-import { CHECKOUT_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
+import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
@@ -1905,7 +1905,7 @@ function ownWorkReason(dir, { repos, stores }, ctx, deps) {
   return repoReason(dir, { repos: [], stores: stores.filter((store) => !repos.some((repo) => samePath(path.join(repo, ".git"), store))) }, ctx, deps, { any: true });
 }
 
-function holdingReason(dir, scan, ctx, deps, fresh, judged = null) {
+function holdingReason(dir, scan, ctx, deps, fresh, { judged = null, any = true } = {}) {
   if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
   if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
   const nesting = nestingIn(dir, ctx, deps, fresh);
@@ -1913,7 +1913,7 @@ function holdingReason(dir, scan, ctx, deps, fresh, judged = null) {
   const around = itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);
   if (around) return around;
   const inside = { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) };
-  if (!judged) return repoReason(dir, inside, ctx, deps, { any: true });
+  if (!judged) return repoReason(dir, inside, ctx, deps, { any });
   if (!judged.has(dir)) judged.set(dir, ownWorkReason(dir, inside, ctx, deps));
   return judged.get(dir);
 }
@@ -2568,6 +2568,27 @@ export function classifyAged(dir, deps, ctx, scan, what, limitMs) {
 
 const aged = (what, limitMs) => (dir, deps, ctx, scan) => classifyAged(dir, deps, ctx, scan, what, limitMs);
 
+const REUSED_PID_MARGIN_MS = 60 * 60 * 1000;
+
+function startedAfterMaking(dir, holder, deps) {
+  try {
+    const madeMs = deps.lstat(dir).birthtimeMs;
+    return madeMs > 0 && Date.parse(deps.now()) - holder.age > madeMs + REUSED_PID_MARGIN_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function classifyCheckScratch(dir, deps, ctx, scan) {
+  const verdict = classifyAged(dir, deps, ctx, scan, "scratch of a tooling check that was stopped", SCRATCH_AGE_MS);
+  const pid = checkScratchPid(path.basename(dir));
+  const holder = ctx.processes.ok ? ctx.processes.list.find((p) => p.pid === pid) : null;
+  const reused = holder?.age != null && startedAfterMaking(dir, holder, deps);
+  if (!holder || reused) return verdict;
+  const running = `the check that made it (pid ${pid}) is still running`;
+  return { remove: false, reason: verdict.remove ? running : `${running}; ${verdict.reason}` };
+}
+
 export function classifyTestRun(dir, deps, ctx, scan = null) {
   let run;
   try {
@@ -2682,7 +2703,7 @@ async function cleanGroups(groups, ctx, deps, apply, record) {
       const dir = path.join(g.root, name);
       const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply));
+      const verdict = unless(g.classify(dir, deps, ctx, scan), () => holdingReason(dir, scan, ctx, deps, apply, { any: !g.ownRepositories }));
       let decision = verdict.remove ? "remove" : "keep";
       let why = verdict.reason;
       if (verdict.remove) {
@@ -2807,6 +2828,7 @@ export async function cleanMachineScratch(ctx, deps, apply, record) {
   const now = { ...ctx, processes, processStarts: processStartsOf(processes) };
   const dirs = await cleanGroups([
     { label: `driver scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => SCRATCH_NAME.test(d)), classify: aged("driver scratch", SCRATCH_AGE_MS) },
+    { label: `tooling-check scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => CHECK_SCRATCH_NAME.test(d)), classify: classifyCheckScratch, ownRepositories: true },
     { label: `VS Code projects under ${projects}`, root: projects, names: deps.listDirs(projects), classify: aged("a served project", VSCODE_PROJECT_AGE_MS) },
     { label: `VS Code builds under ${builds}`, root: builds, names: deps.listDirs(builds), classify: aged("a VS Code build, which `up` downloads again", VSCODE_BUILD_AGE_MS) },
   ], now, deps, apply, record);
@@ -3413,7 +3435,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   const sizes = new Map();
   const going = new Set();
   const gone = (dir) => lost.has(dir) || isGone(dir, deps);
-  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, judged));
+  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, { judged }));
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
     const again = classify();
@@ -3480,7 +3502,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   for (const { dir } of chosen) {
     const folder = readTicketFolder(dir, deps);
     const scan = await scanOf(dir);
-    const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? commandLineReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, judged);
+    const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? commandLineReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, { judged });
     const waiting = waitsFor(ctx, false, new Map(), folder);
     const verdict = (what) => (waiting ? { remove: false, reason: `its ticket folder is not finished: ${waiting}` } : { remove: true, reason: `${what} of a ticket whose issue is closed and whose writer directories are gone` });
     const fresh = waiting || !apply ? null : freshNow();
