@@ -64,6 +64,7 @@ import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
 import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
 import { type CheckedDocument, type DefinitionWarning, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
+import { refusedGivenValues, withoutValuesAt } from "./givenValueRules";
 import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
 
 const UNUSED_CODE = "UnusedNewArgument";
@@ -325,8 +326,10 @@ export class KindsNamed {
 
 class GivenToNew {
   readonly units: LuauUnit[] = [];
+  readonly refused: SparkDiagnostic[] = [];
   readonly diagnostics: SparkDiagnostic[] = [];
   readonly warnings: DefinitionWarning[] = [];
+  private readonly refusedPlaces: Range[] = [];
   private readonly kinds: KindsNamed;
 
   constructor(
@@ -354,9 +357,12 @@ class GivenToNew {
     const target = this.kinds.kindOf(definition, part.locals);
     const { view } = this.definitions;
     if (!target || givesToInit(target, view, this.setsInit)) return;
-    const known = knownDefinitionProperties(view, target.type, target.name, [], true);
-    if (!known.described || isRecursiveType(view, target.type)) return;
     const given = withoutGroups(args[0]!);
+    if (isRecursiveType(view, target.type)) {
+      if (given instanceof AstExprTable) this.refuse(target, this.fieldsOf(given, part, new Map(), new Map()));
+      return;
+    }
+    if (!knownDefinitionProperties(view, target.type, target.name, [], true).described) return;
     if (given instanceof AstExprTable) this.table(target, given, part);
     this.unused(target, args, part);
   }
@@ -396,7 +402,27 @@ class GivenToNew {
   }
 
   private hasError(range: Range): boolean {
-    return this.document.errors.some((error) => rangesMeet(error, range));
+    return [...this.document.errors, ...this.refusedPlaces].some((error) => rangesMeet(error, range));
+  }
+
+  private refuse(target: DefinedTarget, fields: readonly ConfigField[]): SourceSpan[] {
+    const { uri, text, cache } = this.document;
+    const index = cache.lineIndex(text);
+    const rangeOf = ({ from, to }: SourceSpan): Range => {
+      const [start, end] = [index.position(from), index.position(to)];
+      return { start: { line: start.line, character: start.column }, end: { line: end.line, character: end.column } };
+    };
+    const lines = linesByKey(fields);
+    const places: SourceSpan[] = [];
+    for (const { span, told } of refusedGivenValues(target, fields, this.definitions)) {
+      const range = rangeOf(span);
+      if (this.document.errors.some((error) => rangesMeet(error, range))) continue;
+      this.refused.push({ range, ...told({ uri, range }), source: LANGUAGE_NAME, origin: "definition-ranges" });
+      const place = lines.get(span.from) ?? span;
+      places.push(place);
+      this.refusedPlaces.push(rangeOf(place));
+    }
+    return places;
   }
 
   private report(range: Range, code: string, told: Pick<SparkDiagnostic, "message" | "data">): void {
@@ -412,6 +438,7 @@ class GivenToNew {
     const locations = new Map<SourceSpan, Location>();
     const keys = new Map<ConfigField, Location>();
     const fields = this.fieldsOf(given, part, locations, keys);
+    const refused = this.refuse(target, fields);
     this.unnamed(target, given, part);
     this.names([ownLevel(this.definitions.view, target.type, target.name, true)], fields, (field) => rangeIn(part, keys.get(field)!));
     for (const found of numbersOutOfRange(fields, target, this.schemas)) {
@@ -421,7 +448,7 @@ class GivenToNew {
     const units = givenValuesUnits(
       {
         target,
-        fields,
+        fields: withoutValuesAt(fields, refused),
         failureSubject: "The values given to `new` here",
         documentLine: (line) => documentLine(part.unit, line - part.movedBy),
         locationOf: ({ span }) => locations.get(span)!,
@@ -432,10 +459,14 @@ class GivenToNew {
   }
 
   private fieldsOf(table: AstExprTable, part: ReadPart, locations: Map<SourceSpan, Location>, keys: Map<ConfigField, Location>): ConfigField[] {
-    const span = { from: 0, to: 0 };
+    const { starts } = this.document.cache.lineIndex(this.document.text);
+    const spanOf = (location: Location): SourceSpan => {
+      const { start, end } = rangeIn(part, location);
+      return { from: starts[start.line]! + start.character, to: starts[end.line]! + end.character };
+    };
     const valueOf = (expr: AstExpr): ConfigValue => {
       const inner = withoutGroups(expr);
-      const span = { from: 0, to: 0 };
+      const span = spanOf(inner.location);
       const settled = inner instanceof AstExprTable ? undefined : this.settled(inner, part);
       const tableOf = (table: AstExprTable): ConfigValue => {
         const fields = this.fieldsOf(table, part, locations, keys);
@@ -446,15 +477,18 @@ class GivenToNew {
       return value;
     };
     return table.items.flatMap((item): ConfigField[] => {
-      if (item.kind === TableItemKind.List) return [{ kind: "item", line: span, value: valueOf(item.value) }];
+      const value = valueOf(item.value);
+      const keySpan = item.key ? spanOf(item.key.location) : value.span;
+      const line = { from: keySpan.from, to: value.span.to };
+      if (item.kind === TableItemKind.List) return [{ kind: "item", line, value }];
       if (!(item.key instanceof AstExprConstantString)) {
         const number = item.key ? constantNumber(item.key) : null;
         if (!item.key || number === null) return [];
-        const numbered: ConfigField = { kind: "item", number, line: span, value: valueOf(item.value) };
+        const numbered: ConfigField = { kind: "item", number, line, value };
         keys.set(numbered, item.key.location);
         return [numbered];
       }
-      const field: ConfigField = { kind: "field", key: item.key.value, keySpan: span, line: span, value: valueOf(item.value) };
+      const field: ConfigField = { kind: "field", key: item.key.value, keySpan, line, value };
       keys.set(field, item.key.location);
       return [field];
     });
@@ -505,6 +539,14 @@ class GivenToNew {
   }
 }
 
+const linesByKey = (fields: readonly ConfigField[]): Map<number, SourceSpan> =>
+  new Map(
+    fields.flatMap((field): [number, SourceSpan][] => {
+      const inner = field.kind !== "pending" && field.value.kind === "table" ? [...linesByKey(field.value.fields)] : [];
+      return field.kind === "field" ? [[field.keySpan.from, field.line], ...inner] : inner;
+    }),
+  );
+
 export const withoutGroups = (expr: AstExpr): AstExpr => (expr instanceof AstExprGroup ? withoutGroups(expr.expr) : expr);
 
 const holdsValue = (expr: AstExpr): boolean => !(withoutGroups(expr) instanceof AstExprConstantNil) && !(expr instanceof AstExprVarargs);
@@ -539,7 +581,9 @@ function readsOutside(expr: AstExpr, locals: Locals): boolean {
 
 const MAKES = /\bnew\b/;
 
-const NOTHING_GIVEN: Pick<GivenToNew, "units" | "diagnostics" | "warnings"> = { units: [], diagnostics: [], warnings: [] };
+type Given = Pick<GivenToNew, "units" | "diagnostics" | "warnings" | "refused">;
+
+const NOTHING_GIVEN: Given = { units: [], diagnostics: [], warnings: [], refused: [] };
 
 export function readGivenProperties(
   input: AnalysisDocumentInput,
@@ -547,7 +591,7 @@ export function readGivenProperties(
   errors: readonly Range[],
   setsInit: (type: string) => boolean,
   schemas: Schemas,
-): Pick<GivenToNew, "units" | "diagnostics" | "warnings"> {
+): Given {
   const { uri, text } = input;
   if (!MAKES.test(text)) return NOTHING_GIVEN;
   const parts = partsOf(unitsToCheck(input).units);
