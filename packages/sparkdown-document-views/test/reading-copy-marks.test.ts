@@ -67,6 +67,10 @@ describe("reading copy: styling is written as the script writes it", () => {
     expectCopy("*yes[[show x]]*\n", "*yes*");
   });
 
+  it("escapes a plain mark that a pair written as tags would let open", () => {
+    expectCopy("A *say \\*wo *x*[[show x]]*rd* z\n", "A \\*say \\*wo <b=1>x</b>*rd* z");
+  });
+
   it("writes marks in every kind of line", () => {
     const out = readingCopy(
       `^: *Title*\n\n$: INT. /ROOM/ - DAY\n\nBUNNY:\n  Say *no*.\n  (/softly/)\n\n%: -CUT- TO:\n\n+ *Go* now\n`,
