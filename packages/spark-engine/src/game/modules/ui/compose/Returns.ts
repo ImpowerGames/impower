@@ -53,6 +53,7 @@ export class Returns {
   release(element: Element): void {
     this._continued.get(element)?.turn?.claimed(false);
     this._continued.delete(element);
+    element.children.forEach((child) => this.release(child));
   }
 
   forget(): void {

@@ -161,6 +161,7 @@ interface Quick {
   busy?: number;
   last?: string;
   during?: string;
+  half?: boolean;
 }
 
 const quickly = async (page: Page, selector: string, options: Quick = {}) => {
@@ -291,6 +292,68 @@ describe("in Chromium, what comes back while it is leaving turns round from the 
       }
       expect(read.translate(old), told).toBeGreaterThan(5);
       expect(own.at(-1)!.width, told).toBe(own[0]!.width);
+    });
+  }, 60_000);
+
+  test.each([
+    ["at rest", false],
+    ["half arrived", true],
+  ])("one that is held in its place, out of the flow, as it leaves %s goes on from its own look", async (_, half) => {
+    const turn = (on: boolean, words: string) => `& on = ${on}\n<speed=0>${words}.`;
+    const lines = ["<speed=0>One.", ...(half ? [turn(true, "Two")] : []), turn(false, "Three"), turn(true, "Four")].join("\n");
+    const source = `store on = ${!half}
+
+layout main {
+  hall {
+    if on then
+      badge { text "Badge" }
+    end
+  }
+  action #clear { text }
+}
+
+define style.hall {
+  display = "block"
+  width = "400px"
+  padding = "40px 0 0 100px"
+}
+
+define style.badge {
+  position = "relative"
+  opacity = 1
+  left = "0px"
+  margin_left = "24px"
+  padding = "10px"
+  width = "120px"
+  height = "60px"
+  transition = "all ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = 0, left = "-20px", margin_left = "0px", padding = "2px", width = "40px" }
+  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+}
+
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".badge", { properties: ["position", "left", "margin-left", "padding-left", "width"], half, below: half ? 0.3 : 0.7 });
+      const own = of(shots, "Badge").flat();
+      const end = own.at(-1)!;
+      const back = own.findIndex(({ id }) => id === end.id);
+      const [was, is] = [own[back - 1]!, own[back]!];
+      expect(was.leaving, told).toBe(true);
+      expect(was.look["position"], told).toBe("absolute");
+      const at = (each: Shown) => shots.find(({ seen }) => seen.includes(each))!.at;
+      const passed = (at(is) - at(was)) / ARRIVE_MS;
+      expect(is.shown, told).toBeGreaterThan(was.shown - 0.1);
+      expect(Math.abs(is.left - was.left), told).toBeLessThan(44 * passed + 1);
+      expect(Math.abs(is.width - was.width), told).toBeLessThan(96 * passed + 1);
+      expect(end.left - was.left > 3, told).toBe(half);
+      for (const { left, width } of own.slice(back)) {
+        expect(left, told).toBeLessThan(end.left + 0.6);
+        expect(width, told).toBeLessThan(end.width + 0.6);
+      }
+      if (!half) {
+        expect(is.look, told).toEqual(end.look);
+      }
+      expect(end.shown, told).toBe(1);
     });
   }, 60_000);
 

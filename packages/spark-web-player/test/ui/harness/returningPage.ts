@@ -67,7 +67,7 @@ const block = (ms: number) => {
 
 async function quickly(
   selector: string,
-  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string },
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean },
 ): Promise<{ shots: Shot[]; turns: number[]; missed?: string }> {
   const shots: Shot[] = [];
   const turns: number[] = [];
@@ -89,6 +89,10 @@ async function quickly(
     }
   };
   await shoot();
+  if (half) {
+    click();
+    await until(() => shots.at(-1)!.seen.some(({ leaving, shown }) => !leaving && shown > 0.3), "nothing came");
+  }
   let before = new Set<string>();
   for (let turn = 0; turn < clicks; turn += 1) {
     if (turn > 0) {

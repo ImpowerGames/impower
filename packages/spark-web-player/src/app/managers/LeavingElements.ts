@@ -32,6 +32,21 @@ const INSETS = {
   height: ["padding-top", "padding-bottom", "border-top-width", "border-bottom-width"],
 } as const;
 
+const HELD = [
+  ...Object.keys(FREED),
+  ...INSETS.width,
+  ...INSETS.height,
+  "width",
+  "height",
+  "left",
+  "top",
+  "z-index",
+  "clip-path",
+  "background-color",
+  "background-image",
+  "box-shadow",
+];
+
 const LAYOUT_UNITS = 64;
 
 const UNCLIPPED = "-100vmax";
@@ -74,6 +89,7 @@ interface Leaver {
   fix: LayoutPoint;
   moved: LayoutPoint;
   written: Map<string, Written>;
+  look: ReadonlyMap<string, string>;
 }
 
 export interface LeavingElementsHost {
@@ -110,6 +126,11 @@ export class LeavingElements {
 
   still(el: Element): boolean {
     return Boolean(this._leaving.get(el as HTMLElement)?.still);
+  }
+
+  lookOf(el: Element, name: string): string | undefined {
+    const leaver = this._leaving.get(el as HTMLElement);
+    return leaver?.written.has(name) ? leaver.look.get(name) : undefined;
   }
 
   get removed(): HTMLElement[] {
@@ -350,10 +371,12 @@ export class LeavingElements {
       fix: { x: 0, y: 0 },
       moved: { x: 0, y: 0 },
       written: new Map(),
+      look: new Map(),
     };
     if (stays || !style || style.position === "fixed" || el.getClientRects().length === 0) {
       return leaver;
     }
+    leaver.look = new Map(HELD.map((name) => [name, style.getPropertyValue(name)]));
     leaver.scale = this._host.motion.scaleAround(el);
     leaver.size = this.sizeOf(el, style, leaver.scale);
     leaver.spot = this.spotOf(el, parent, leaver.scale);
@@ -396,7 +419,10 @@ export class LeavingElements {
       "padding-right": pad("right", full.width - at.x - size.width),
       "padding-bottom": pad("bottom", full.height - at.y - size.height),
       "padding-left": pad("left", at.x),
-      "border-width": "0",
+      "border-top-width": "0",
+      "border-right-width": "0",
+      "border-bottom-width": "0",
+      "border-left-width": "0",
       "background-color": "transparent",
       "background-image": "none",
       "box-shadow": "none",

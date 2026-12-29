@@ -466,15 +466,20 @@ export class SwapGroups {
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
       return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
-    }, this._port.shownNow(), group.number, () => this.runEntries(group, waiting));
-    this.runEntries(group, unsent);
+    }, this._port.shownNow(), group.number, () => this.runEntries(group, unsent));
+    this.runEntries(group);
     unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
     this._entered += 1;
     this.noteIdle();
   }
 
-  protected runEntries({ entries }: SwapGroup, elements: readonly Element[]): void {
-    elements.forEach((element) => entries.get(element)?.());
+  protected runEntries({ entries }: SwapGroup, later: readonly Element[] = []): void {
+    for (const [element, work] of [...entries]) {
+      if (!later.some((other) => this.isWithin(element, other))) {
+        entries.delete(element);
+        work();
+      }
+    }
   }
 
   protected layoutMotion(): IMessage[] {

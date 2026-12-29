@@ -91,6 +91,44 @@ layout main {
 }
 `;
 
+const NESTED = `define config.ui {
+  layouts_initial = { "main", "menu", "home", "second" }
+}
+
+store shown = true
+
+${fades("home", "settings", "first", "second", "badge")}
+
+layout main {
+  caption #clear { text }
+}
+
+layout menu {
+  frame #swap=wait {
+    slot { home | settings }
+    if shown then
+      badge { text "!" }
+    end
+  }
+}
+
+layout home {
+  slot { first | second }
+}
+
+layout settings {
+  text "Settings"
+}
+
+layout first {
+  text "First"
+}
+
+layout second {
+  text "Second"
+}
+`;
+
 const MATCH = `${NO_BOX}
 store place = "inside"
 
@@ -489,6 +527,32 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
     const [back] = ids(h, "item");
     h.reset();
     await calling("second", "Four.")(h);
+    expect(effects(h.messages, "hide").map(({ element }) => element)).toEqual([back]);
+    expect(destroyed(h.messages)).toEqual([]);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+  });
+
+  test("a layout that comes back inside one that waits to come back leaves with its motion again", async () => {
+    const h = await openStage(NESTED);
+    const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "menu", to }));
+    await goTo("One.", "home", "second");
+    await settle(h);
+    const old = ids(h, "second");
+    expect(old).toHaveLength(1);
+    await goTo("Two.", "home", "first");
+    await goTo("Three.", "settings");
+    setGlobal(h.game.vm, "shown", false);
+    await goTo("Four.", "home", "first");
+    await goTo("Five.", "home", "second");
+    const [back] = ids(h, "second");
+    expect(back).not.toBe(old[0]);
+    expect(shows(h).map(({ element }) => element)).not.toContain(back);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+    expect(ids(h, "second")).toEqual([back]);
+    h.reset();
+    await goTo("Six.", "home", "first");
     expect(effects(h.messages, "hide").map(({ element }) => element)).toEqual([back]);
     expect(destroyed(h.messages)).toEqual([]);
     await settle(h);

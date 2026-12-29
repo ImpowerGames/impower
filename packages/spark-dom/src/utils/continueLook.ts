@@ -9,6 +9,11 @@ interface Continued {
 
 export type MovedStyles = WeakMap<Element, Set<string>>;
 
+export interface LeavingLook {
+  old: HTMLElement;
+  held(el: Element, name: string): string | undefined;
+}
+
 const LEAVING = "[data-leaving]";
 
 const animationsWithin = (root: Element): Animation[] => (root as Animated).getAnimations?.({ subtree: true }) ?? [];
@@ -49,12 +54,12 @@ const counterparts = (old: Element, element: HTMLElement): [Element, HTMLElement
 const within = (animations: readonly Animation[], element: Element): Animation[] =>
   animations.filter((animation) => effectOf(animation)?.target === element && !effectOf(animation)?.pseudoElement);
 
-const lookOf = (old: Element, element: HTMLElement, moved: MovedStyles, begun: readonly Animation[], view: Window): [string, string][] => {
+const lookOf = (old: Element, element: HTMLElement, held: LeavingLook["held"], moved: MovedStyles, begun: readonly Animation[], view: Window): [string, string][] => {
   const own = within(begun, element);
   const properties = new Set([...(moved.get(old) ?? []), ...own.flatMap((animation) => transitionOf(animation) ?? [])]);
   own.filter((animation) => !transitionOf(animation)).flatMap(animatedBy).forEach((name) => properties.delete(name));
   const style = view.getComputedStyle(old);
-  return [...properties].map((name) => [name, style.getPropertyValue(name)]);
+  return [...properties].map((name) => [name, held(old, name) ?? style.getPropertyValue(name)]);
 };
 
 const cancelTransitions = (animations: readonly Animation[]): void =>
@@ -86,7 +91,7 @@ const startAt = (root: HTMLElement, continued: readonly Continued[]): void => {
   animationsWithin(root);
 };
 
-export const continueLook = (old: HTMLElement, element: HTMLElement, moved: MovedStyles): void => {
+export const continueLook = ({ old, held }: LeavingLook, element: HTMLElement, moved: MovedStyles): void => {
   const view = element.ownerDocument.defaultView;
   if (!view || !(element as Animated).getAnimations) {
     return;
@@ -97,7 +102,7 @@ export const continueLook = (old: HTMLElement, element: HTMLElement, moved: Move
   for (const [from, to] of pairs) {
     begun.filter((animation) => effectOf(animation)?.target === to && effectOf(animation)?.pseudoElement).forEach((animation) => startPseudo(animation, from, view));
   }
-  const continued = pairs.map(([from, to]) => ({ element: to, look: lookOf(from, to, moved, begun, view) }));
+  const continued = pairs.map(([from, to]) => ({ element: to, look: lookOf(from, to, held, moved, begun, view) }));
   for (const { element: to, look } of continued) {
     const taken = new Set(look.map(([name]) => name));
     cancelTransitions(within(begun, to).filter((animation) => taken.has(transitionOf(animation) ?? "")));

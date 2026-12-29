@@ -3,7 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { continueLook, noteMoved, type MovedStyles } from "../utils/continueLook";
+import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -106,7 +106,7 @@ export default class PresencePlayer {
     presence: Exclude<Presence, "initial">,
     returns = false,
     arrival?: number,
-    continues?: HTMLElement,
+    continues?: LeavingLook,
   ): Promise<void> {
     if (presence === "hide") {
       this.dropArrivals(element);
