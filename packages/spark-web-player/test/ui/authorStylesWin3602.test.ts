@@ -643,6 +643,39 @@ end
   }, 120_000);
 });
 
+describe("a style named after a layout of one kind of line (I-3605)", () => {
+  test("colours that layout and its text, and no `content` in another layout", async () => {
+    const source = `define character.mia {
+  name = "MIA"
+}
+override style.dialogue {
+  background_color = "${AUTHORED}"
+  (> content) { color = "${AUTHORED}" }
+}
+layout postcard {
+  frame { content #kind=dialogue #variant=aside { text } }
+}
+scene start
+  MIA: In the dialogue layout.
+  MIA [aside]: On the postcard.
+end
+`;
+    await showing(source, DESKTOP, async (page) => {
+      await page.evaluate(() => window.styleRanks.until(".dialogue > .content"));
+      expect((await look(page, ".dialogue")).background).toBe(AUTHORED);
+      const spoken = await look(page, ".dialogue > .content");
+      expect(spoken.color).toBe(AUTHORED);
+      expect(spoken.background).not.toBe(AUTHORED);
+      await page.evaluate(() => window.styleRanks.click());
+      await page.evaluate(() => window.styleRanks.click());
+      await page.evaluate(() => window.styleRanks.until(".postcard .content"));
+      const written = await look(page, ".postcard .content");
+      expect(written.background).not.toBe(AUTHORED);
+      expect(written.color).not.toBe(AUTHORED);
+    });
+  }, 120_000);
+});
+
 describe("the selectors of the two style sheets", () => {
   test("name no id in the built-in one, and one id more than it in the author's", async () => {
     const source = `define style.mine {

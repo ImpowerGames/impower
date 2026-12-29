@@ -3,6 +3,7 @@ import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
 import { CONTENT_TAG, isBuiltInLineKind } from "./contentKinds";
 import diagnostics from "./entryTemplates.diagnostics.ts";
+import { kindNamedElements } from "./kindNames";
 import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf, type DroppedEntry } from "./layoutStreams";
 import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
@@ -161,13 +162,14 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
   const template = (node: ElementNode, owner: string) => {
     checkedProps(node);
     if (owner === "stream" && project) {
+      const alreadyReported = kindNamedElements([node], components).length > 0;
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
         const calls = project.callersOf(node);
         return calls.length === 0 || calls.some(({ caller, around }) => takesLine(templateKinds(node, components, caller, around)));
       };
       const takes = takesLine(taken.kinds) || (taken.readsCaller && takesThroughCallers());
-      if (!takes) {
+      if (!takes && !alreadyReported) {
         warnings.push({ at: node, report: report(diagnostics["template-kind"]) });
       }
     } else if (owner === "stream") {

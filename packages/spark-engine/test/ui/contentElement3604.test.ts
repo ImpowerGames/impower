@@ -809,3 +809,28 @@ layout main {
     expect(atRest(h)).toEqual([]);
   });
 });
+
+describe("the name and the classes of an ordinary element (I-3605)", () => {
+  test("a kind's name as a class takes no line, so the line goes to its own layout", async () => {
+    const board = `layout board {
+  frame.dialogue { text }
+}
+`;
+    const steps = await played(story(board, `[[open board]]
+      MARA: Spoken.`), ["Spoken."]);
+    expect(steps["Spoken."]).toEqual({ open: ["board", "textbox/dialogue auto"], words: { dialogue: ["Spoken."] } });
+  });
+
+  test("a name no layout has still takes the lines written with it, by name and by class", async () => {
+    const board = `layout board {
+  note { text }
+  frame.caption { text }
+}
+`;
+    const steps = await played(story(board, `[[open board]]
+      @note: Noted.
+      @caption: Captioned.`), ["Noted.", "Captioned."]);
+    expect(steps["Noted."]).toEqual({ open: ["board"], words: { board: ["Noted."] } });
+    expect(steps["Captioned."]!.words["board"]).toContain("Captioned.");
+  });
+});
