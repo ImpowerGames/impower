@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { coded, reportText } from "../reportText";
+import { compileTyped } from "./compiledTypes";
 import { askType, sparkdownCompletions } from "./luauCompletions";
-import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
-import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { inScene, livingSession, reports, STRICT, withoutUnused, written, wrong } from "./typeReports";
+import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -73,7 +75,9 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(story + inScene("& local l = item.sword.leader", 'Got {item.sword.leader:greet("a")}, {l:greet("b")}, {l.greet(l, "c")}.'), []);
       const text = story + inScene('One {item.sword.leader:gret("a")}.', 'Two {item.sword.leader:greet("a", "b")}.', "Three {item.sword.leader:greet(1)}.");
       expect(await reports(text)).toEqual([missing("gret", "hero", "greet")]);
-      expect((await reports(STRICT + text)).sort()).toEqual([wrong("1", "string", "number"), missing("gret", "hero", "greet"), "item.sword.leader:greet: `greet` requires 1 argument, but this call gives 2."].sort());
+      const { program } = await compileTyped(compilerOf({ [MAIN]: STRICT + text }), MAIN);
+      const found = withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => `${written(STRICT + text, diagnostic)}: ${reportText(diagnostic)}`);
+      expect(found.sort()).toEqual([wrong("1", "string", "number"), missing("gret", "hero", "greet"), `item.sword.leader:greet: ${coded("wrong-argument-count-one", { called: "greet", given: 2 })}`].sort());
     });
 
     test("has the kind's properties in the list after it, and the kind as the type of what holds it", async () => {
