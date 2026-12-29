@@ -520,6 +520,7 @@ class DefinitionValues {
     if (!isWrong && !(isInList && isRead && isAnnotated)) return false;
     const location = this.places.locationOf(value);
     const shape = isListOfScalars(expected) ? valueOfType(location, namedTableType(fields)) : tableShape(fields, location);
+    if (!isWrong) this.tablesGiven.push(location);
     this.check(isWrong ? shape : keysOf(fields, location), expected);
     return isWrong;
   }

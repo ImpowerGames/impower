@@ -78,6 +78,13 @@ describe("a table given where a written type takes none (I-4427)", { timeout: LI
       expect(await inBothModes(inside(type, '"a"', "{ len = 1 }"))).toEqual([wrong("{ len = 1 }", "string", "{ len: number }")]);
       expect(await inBothModes(holding(`name: ${type} = "a"`, "name = { len = 1 }"))).toEqual([wrong("{ len = 1 }", "string", "{ len: number }")]);
     }
+    const inItem = (type: string, value: string, given: string) => holding(`tags: { ${type} } = { ${value} }`, `tags = { ${given} }`);
+    const item = [wrong("{ len = 1 }", "string", "{ len: any }")];
+    expect(await inBothModes(inItem("string", '"a"', "{ len = 1 }"))).toEqual(item);
+    expect(await inBothModes(inItem("{ name: string }", '{ name = "a" }', "{ name = { len = 1 } }"))).toEqual(item);
+    const lacking = await inBothModes(inItem("{ name: string, size: number }", '{ name = "a", size = 1 }', "{ name = 1 }"));
+    expect(lacking).toHaveLength(2);
+    expect(lacking[1]).toEqual(wrong("1", "string", "number"));
     const two = holding('profile: { name: string, size: number } = { name = "a", size = 1 }', 'profile { name = { len = 1 }, size = "bad" }');
     expect(await inBothModes(two)).toEqual([wrong("{ len = 1 }", "string", "{ len: number }"), wrong('"bad"', "number", "string")]);
   });
@@ -109,11 +116,20 @@ describe("a table that may be right is not reported (I-4427)", { timeout: LIMIT 
     ["a quote", String.raw`a\"b`, true],
     ["a backslash", String.raw`a\\b`, true],
     ["a letter outside ASCII", "é日😀", true],
+    ["nothing", "", true],
   ])("a name with %s in it leaves the other types checked", async (_, name, isChecked) => {
     const points = "points: { [string]: { x: number } } = { a = { x = 1 } }";
     const bad = wrong('"bad"', "number", "string");
     expect(await inBothModes(holding(points, `points { ["${name}"] = { 1 }, e { x = "bad" } }`))).toEqual([...(isChecked ? [wrong("{ 1 }", "{ x: number }", "{number}")] : []), bad]);
     expect(await inBothModes(holding(points, `points { ["${name}"] { x = { 1 } }, e { x = "bad" } }`))).toEqual([...(isChecked ? [wrong("{ 1 }", "number", "{number}")] : []), bad]);
+  });
+});
+
+describe("a name without letters (I-4427)", { timeout: LIMIT }, () => {
+  test("is a name of its own, not the table around it", async () => {
+    expect(await inBothModes(holding("points: { [string]: { number }, req: { number } } = { req = { 1 } }", 'points { [""] = { 1 } }'))).toEqual([]);
+    expect(await inBothModes(holding('stats: { [string]: { [string]: string } } = { b = { c = "a" } }', 'stats { [""] { [""] = { x = 1 }, d = "a" } }'))).toEqual([wrong("{ x = 1 }", "string", "{ x: number }")]);
+    expect(await inBothModes(holding('block { [""]: { at: string } = { at = "a" } }', 'block { [""] { at = { x = 1 } } }'))).toEqual([wrong("{ x = 1 }", "string", "{ x: number }")]);
   });
 });
 

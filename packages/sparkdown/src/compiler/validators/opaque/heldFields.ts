@@ -95,6 +95,8 @@ function setHeld(fields: Map<string, Held>, key: string, held: Held | undefined)
   else fields.set(key, held);
 }
 
+const placeInside = (inner: Path): string => inner.map((key) => `${NEXT_PART}${key}`).join("");
+
 const within = (key: string, places: readonly Path[]): Path[] => places.map((place) => [key, ...place]);
 
 function laidOver(before: Held | undefined, given: Held): Held {
@@ -162,13 +164,13 @@ class ProgramHeldFields implements HeldFields {
   }
 
   listPlaceOf({ type }: DefinedTarget, { declaredIn, path, inner }: ExpectedType): Path {
-    const inside = inner.join(NEXT_PART);
+    const inside = placeInside(inner);
     this.addLine(type, declaredIn, `L${path.join(NEXT_PART)}${HELD_AT}${inside}`);
     return [...path, `${LIST_GIVEN}${inside}`];
   }
 
   tablePlaceOf({ type }: DefinedTarget, { declaredIn, path, inner }: ExpectedType): Path {
-    const inside = inner.join(NEXT_PART);
+    const inside = placeInside(inner);
     if (inside) this.addLine(type, declaredIn, `G${path.join(NEXT_PART)}${HELD_AT}${inside}`);
     return [...path, `${TABLE_GIVEN}${inside}`];
   }

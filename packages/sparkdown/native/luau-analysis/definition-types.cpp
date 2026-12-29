@@ -45,6 +45,16 @@ std::vector<std::string> split(const std::string& text, char separator) {
     return parts;
 }
 
+std::vector<std::string> keysOf(const std::string& path) {
+    std::vector<std::string> keys = split(path, kNextPart);
+    if (path.empty() || path.back() == kNextPart) keys.emplace_back();
+    return keys;
+}
+
+std::vector<std::string> keysInside(const std::string& inside) {
+    return inside.empty() ? std::vector<std::string>{} : keysOf(inside.substr(1));
+}
+
 struct HeldFields {
     bool all = false;
     bool inPlace = false;
@@ -467,7 +477,7 @@ struct TableBuilder {
     }
     static std::string typeWritten(const ShapeLevel& root, const std::string& place) {
         const ShapeLevel* level = &root;
-        for (const std::string& key : split(place, kNextPart)) {
+        for (const std::string& key : keysOf(place)) {
             if (key == kOpen) return level->openType;
             auto leaf = level->leaves.find(key);
             if (leaf != level->leaves.end()) return leaf->second;
@@ -524,9 +534,9 @@ struct TableBuilder {
     PathTypes valuesOf(const ShapeLevel& level) {
         PathTypes found;
         addValues(level, found);
-        for (const auto& [place, inside] : level.lists) found.emplace(place + kNextPart + kListGiven + inside, listGiven(typesInside(typeWritten(level, place), split(inside, kNextPart))));
-        for (const auto& [place, inside] : level.tables) found.emplace(place + kNextPart + kTableGiven + inside, tableGiven(typesInside(typeWritten(level, place), split(inside, kNextPart))));
-        for (const auto& [place, written] : level.held) found.emplace(place + kNextPart + kHeld + written, withHeld(level, split(place, kNextPart), 0, heldIn(written)));
+        for (const auto& [place, inside] : level.lists) found.emplace(place + kNextPart + kListGiven + inside, listGiven(typesInside(typeWritten(level, place), keysInside(inside))));
+        for (const auto& [place, inside] : level.tables) found.emplace(place + kNextPart + kTableGiven + inside, tableGiven(typesInside(typeWritten(level, place), keysInside(inside))));
+        for (const auto& [place, written] : level.held) found.emplace(place + kNextPart + kHeld + written, withHeld(level, keysOf(place), 0, heldIn(written)));
         return found;
     }
     void addValues(const ShapeLevel& level, PathTypes& found) {
