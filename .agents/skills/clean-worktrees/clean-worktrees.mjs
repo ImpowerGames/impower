@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
 import { CHECKOUT_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
-import { ticketsRepo } from "../../repos.mjs";
+import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { machineRoot, recoveredAgeMs, recoveredName } from "../../../scripts/test-suite-process.mjs";
@@ -1793,12 +1793,122 @@ function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps,
   return has(".git") || ["HEAD", "objects", "refs"].every(has) ? "it is itself a repository or a worktree of one, so whether that has work no other copy has cannot be told; left for a person" : null;
 }
 
-function holdingReason(dir, scan, ctx, deps, fresh) {
+const OWN_WORK_TIMEOUT_MS = 60_000;
+const LEADS_ELSEWHERE = /^(?:core\.(?:fsmonitor|sshcommand|worktree)|extensions\.worktreeconfig|filter\..*\.(?:clean|smudge|process)|include(?:if)?\..*path)$/i;
+const slugOf = (url) => url.replace(/\/+$/, "").replace(/\.git$/i, "").split(/[/:]/).slice(-2).join("/").toLowerCase();
+const isNetworkUrl = (url) => /^(?:https?|ssh|git|ftps?):\/\//i.test(url) || (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && /^[^/\\:]{2,}:(?!:|[/\\]{2})/.test(url));
+
+function remotesOf(at, deps) {
+  const list = deps.exec("git", ["remote", "-v"], at, OWN_WORK_TIMEOUT_MS);
+  if (list.status !== 0) die(`its remotes could not be listed (${list.err || list.out || "no answer"})`);
+  return list.out.split(/\r?\n/).map((line) => /^(\S+)\t(.+) \(fetch\)/.exec(line)).filter(Boolean).map(([, name, url]) => ({ name, url }));
+}
+
+function loggedCommits(gitDir, deps) {
+  const found = [];
+  const pending = [path.join(gitDir, "logs")];
+  while (pending.length) {
+    const at = pending.pop();
+    let entries;
+    try {
+      entries = (deps.readEntries ?? liveDeps.readEntries)(at);
+    } catch (err) {
+      if (err.code === "ENOENT" && samePath(at, path.join(gitDir, "logs"))) return found;
+      throw err;
+    }
+    for (const entry of entries) {
+      const p = path.join(at, entry.name);
+      if (entry.isDirectory()) {
+        if (!samePath(p, path.join(gitDir, "logs", "refs", "remotes"))) pending.push(p);
+      } else for (const line of (deps.readFile ?? liveDeps.readFile)(p).split("\n")) found.push(...(/^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) /.exec(line)?.slice(1) ?? []));
+    }
+  }
+  return found;
+}
+
+function isOursByRemote(remotes, ctx, deps) {
+  const code = readRepos().code.toLowerCase();
+  const own = remotesOf(ctx.mainRoot, deps).map((r) => r.url);
+  return remotes.some(({ url }) => {
+    if (isNetworkUrl(url)) return slugOf(url) === code || own.some((o) => isNetworkUrl(o) && slugOf(o) === slugOf(url));
+    const local = /^file:\/\//i.test(url) ? fileURLToPath(url) : url;
+    return path.isAbsolute(local) && [ctx.mainRoot, path.join(ctx.mainRoot, ".git"), ...own.filter((o) => path.isAbsolute(o))].some((p) => samePath(physicalPath(p, deps), physicalPath(local, deps)));
+  });
+}
+
+function mainBorrowsFrom(dir, ctx, deps) {
+  const objects = path.join(ctx.mainRoot, ".git", "objects");
+  let text;
+  try {
+    text = (deps.readFile ?? liveDeps.readFile)(path.join(objects, "info", "alternates"));
+  } catch (err) {
+    if (["ENOENT", "ENOTDIR"].includes(err.code)) return false;
+    throw err;
+  }
+  return text.split(/\r?\n/).filter(Boolean).some((line) => !leadsOut(path.resolve(objects, line), dir, deps));
+}
+
+function ownWork(repo, dir, ctx, deps) {
+  const gitDir = path.join(repo, ".git");
+  if (!(deps.lstat ?? liveDeps.lstat)(gitDir).isDirectory()) return "which is a link or names a repository kept elsewhere, so it is a worktree, a submodule or a copy of one";
+  if (deps.exists(path.join(gitDir, "reftable"))) return "whose reflog is in a format this tool does not read";
+  const needed = embeddedRepoDependency(repo, "dir", dir, deps);
+  if (needed) return `which something outside the directory uses: ${needed}`;
+  if ((deps.readEntries ?? liveDeps.readEntries)(gitDir).some((entry) => entry.name === "worktrees")) return "which has linked worktrees of its own on record";
+  const git = (what, ...args) => {
+    const r = deps.exec("git", ["--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", ...args], repo, OWN_WORK_TIMEOUT_MS);
+    if (r.status !== 0) die(`${what} could not be read (${(r.err || r.out || "no answer in time").split("\n")[0]})`);
+    return r.out;
+  };
+  const runs = git("its configuration", "config", "--file", path.join(gitDir, "config"), "--no-includes", "--name-only", "--list").split(/\r?\n/).find((key) => LEADS_ELSEWHERE.test(key));
+  if (runs) return `whose configuration sets ${runs}, which can run a program or point git at other files, so git was not run on its files`;
+  if (git("its status", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")) return "which has uncommitted or untracked files";
+  const unchecked = git("its index", "ls-files", "-v", "-z").split("\0").find((line) => /^[a-z] /.test(line) || (/^S /.test(line) && deps.exists(path.join(repo, line.slice(2)))));
+  if (unchecked) return `in which git was told not to look at ${unchecked.slice(2)} for changes`;
+  const refs = git("its refs", "for-each-ref", "--format=%(objectname) %(refname)").split(/\r?\n/).filter((line) => line && !/ refs\/remotes\//.test(line)).map((line) => line.split(" ")[0]);
+  const head = git("its HEAD", "rev-parse", "--verify", "HEAD");
+  const commits = [...new Set([...refs, head, ...loggedCommits(gitDir, deps)])].filter((oid) => !/^0+$/.test(oid));
+  const remotes = remotesOf(repo, deps);
+  const ours = isOursByRemote(remotes, ctx, deps);
+  const network = remotes.filter((r) => isNetworkUrl(r.url) && /^[\w.-]+$/.test(r.name));
+  if (!ours && !network.length) return "which has no remote with a network address, so its commits may be nowhere else";
+  const kept = ours ? ["--remotes=origin"] : network.map((r) => `--remotes=${r.name}`);
+  const where = ours ? "origin as the main checkout last fetched it" : "its remote-tracking branches";
+  for (let at = 0; at < commits.length; at += 200) {
+    const batch = commits.slice(at, at + 200);
+    const count = deps.exec("git", ["--no-lazy-fetch", "--no-replace-objects", "rev-list", "--count", ...batch, "--not", ...kept], ours ? ctx.mainRoot : repo, OWN_WORK_TIMEOUT_MS);
+    const missing = ours && /bad object ([0-9a-f]{12})/.exec(count.err)?.[1];
+    if (missing) return `which has commit ${missing} not on ${where}`;
+    if (count.status !== 0) return `and whether ${where} has all its commits could not be told (${(count.err || count.out || "no answer in time").split("\n")[0]})`;
+    if (count.out !== "0") return `which has ${n(Number(count.out), "commit")} not on ${where}`;
+  }
+  return null;
+}
+
+function ownWorkReason(dir, { repos, stores }, ctx, deps) {
+  for (const repo of repos) {
+    let why;
+    try {
+      why = mainBorrowsFrom(dir, ctx, deps) ? "whose objects the main checkout borrows" : ownWork(repo, dir, ctx, deps);
+    } catch (err) {
+      why = `and ${err instanceof Refusal ? err.message : `it could not be read (${err.code ?? err.message})`}`;
+    }
+    if (why) return `it holds a .git at ${repo}, ${why}; check it by hand, then delete it by hand`;
+  }
+  return repoReason(dir, { repos: [], stores: stores.filter((store) => !repos.some((repo) => samePath(path.join(repo, ".git"), store))) }, ctx, deps, { any: true });
+}
+
+function holdingReason(dir, scan, ctx, deps, fresh, judged = null) {
   if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
   if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
   const nesting = nestingIn(dir, ctx, deps, fresh);
   const stays = (p) => !(ctx.goingFirst ?? []).some((r) => isInside(p, r.entry.path) || (r.physical && isInside(physicalPath(p, deps), r.physical)));
-  return itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting) ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any: true });
+  const around = itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);
+  if (around) return around;
+  const inside = { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) };
+  if (!judged) return repoReason(dir, inside, ctx, deps, { any: true });
+  if (!judged.has(dir)) judged.set(dir, ownWorkReason(dir, inside, ctx, deps));
+  return judged.get(dir);
 }
 
 function unless(verdict, reasonOf) {
@@ -2982,6 +3092,30 @@ export function sessionArtifactDirs(scratch, deps) {
   return dirs;
 }
 
+export function unrecognisedDirs(scratch, deps, failed) {
+  const top = deps.listDirs(scratch, failed);
+  if (!isGone(path.join(scratch, ".git"), deps) || ["HEAD", "objects", "refs"].every((name) => !isGone(path.join(scratch, name), deps))) return [scratch];
+  const found = [];
+  for (const name of top) {
+    if (SESSION_ARTIFACT.test(name)) continue;
+    const dir = path.join(scratch, name);
+    const inside = deps.listDirs(dir);
+    if (!inside.some((sub) => SESSION_ARTIFACT.test(sub))) found.push(dir);
+    else for (const sub of inside) if (!SESSION_ARTIFACT.test(sub)) found.push(path.join(dir, sub));
+  }
+  return found;
+}
+
+function unrecognisedReason(dir, scan, foreign, ctx, deps) {
+  const reasons = ["not a folder this tool knows (writer-<N>-, launch-<N>- or resume-<N>-), so whose it is cannot be told; left for a person"];
+  if (foreign) reasons.push(`its session also holds an owner.json naming ${foreign}, outside this checkout`);
+  const holding = holdingReason(dir, scan, ctx, deps, false);
+  if (holding) reasons.push(holding);
+  const using = commandLineReason(dir, deps, ctx);
+  if (using) reasons.push(using);
+  return reasons.join("; ");
+}
+
 export function sessionScratches(ctx, deps) {
   const tmpdir = deps.tmpdir?.();
   if (!tmpdir) return [];
@@ -3105,7 +3239,8 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
   for (const session of sessions) {
     const dirs = sessionArtifactDirs(session.scratch, deps);
     const files = deps.listFiles?.(session.scratch) ?? [];
-    if (dirs.length || files.length) items.push({ ...session, dirs, files });
+    const others = unrecognisedDirs(session.scratch, deps);
+    if (dirs.length || files.length || others.length) items.push({ ...session, dirs, files, others });
   }
   if (!items.length) return { failed: 0, rows: [] };
   await prefetchTicketStates(items, ctx, deps);
@@ -3116,7 +3251,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
   let bytes = 0;
   let count = 0;
   let shownRoot = null;
-  const judge = (dir, layout, foreign, scan, fresh) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh));
+  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, judged));
   const judgeFiles = (item, verdicts, now, fresh) => unless(classifySessionFiles(item.scratch, verdicts, deps, now, item.layout), () => itselfReason(item.scratch, now, deps, fresh));
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
@@ -3162,8 +3297,16 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
       const size = scan?.bytes ?? null;
       const verdict = judge(dir, item.layout, foreign, scan, false);
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
-      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, true))));
+      const judged = new Map();
+      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, true, judged))));
       verdicts.push({ writer, remove: decision === "remove" || decision === "removed" });
+      rows.push({ path: dir, decision, why, size });
+      log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
+    }
+    for (const dir of item.others) {
+      const scan = await deps.scan(dir).catch(() => null);
+      const size = scan?.bytes ?? null;
+      const { decision, why } = await settle(dir, { remove: false, reason: unrecognisedReason(dir, scan, foreign, ctx, deps) }, size, null);
       rows.push({ path: dir, decision, why, size });
       log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
     }

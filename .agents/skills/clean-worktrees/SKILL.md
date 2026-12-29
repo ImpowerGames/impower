@@ -47,6 +47,7 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - the filer job directories under `<main checkout>.filer-jobs`
 - redgreen snapshots, test-suite runs, driver scratch and caches under the main checkout's `.tmp/` (whose other entries it lists and keeps)
 - test-suite runs under its `.git/test-suites/`
+- unrecognised folders in session scratch, listed but never removed
 - the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes
 - expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots

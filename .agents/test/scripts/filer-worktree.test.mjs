@@ -970,8 +970,13 @@ for (const command of ["rm -rf $target", "Remove-Item -Recurse $p", "$item.Delet
   assert.ok(cleanup(command, "powershell", owned.tree), command);
 assert.ok(cleanup(`Set-Location '${scratch}'; Remove-Item -Recurse $unknown`, "powershell", owned.tree));
 const fixtureHookDir = path.join(main, ".agents", "hooks");
-fs.mkdirSync(fixtureHookDir, { recursive: true });
-for (const name of ["hooks/worktree-cleanup.mjs", "hooks/npm-options.mjs", "hooks/typed-issue-hook.mjs", "repos.mjs"]) fs.copyFileSync(path.join(root, ".agents", name), path.join(main, ".agents", name));
+const hookModules = new Set([path.join(root, ".agents", "hooks", "worktree-cleanup.mjs")]);
+for (const file of hookModules) {
+  const copy = path.join(main, path.relative(root, file));
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(file, copy);
+  for (const [, name] of fs.readFileSync(file, "utf8").matchAll(/^(?:import|export)\b[^"'=(]*["'](\.[^"']+\.mjs)["']/gm)) hookModules.add(path.resolve(path.dirname(file), name));
+}
 for (const [command, refused] of [[`Remove-Item -Recurse '${owned.tree}'`, true], [`Remove-Item -Recurse '${sibling}'`, false]]) {
   const payload = JSON.stringify({ tool_name: "PowerShell", cwd: scratch, tool_input: { command } });
   const r = spawnSync(process.execPath, [path.join(fixtureHookDir, "worktree-cleanup.mjs")], { cwd: scratch, input: payload, encoding: "utf8", windowsHide: true });

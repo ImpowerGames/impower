@@ -13,7 +13,7 @@ Run `node .agents/skills/drive-web-editor/driver.mjs preflight`. All checks must
 
 Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run from the main checkout. A stand-alone session [removes each removable worktree](references/worktree.md#remove-finished-worktrees) it lists by name; a coordinated writer runs the dry run only. Never run the broad apply. Blocked disk headroom requires separate, explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain recovery blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
 
-Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation).
+Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation); scratch goes there.
 
 ## 1. Read the ticket
 
