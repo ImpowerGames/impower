@@ -54,7 +54,7 @@ describe("an @ joins a name in both grammar engines (#2109)", () => {
   });
 
   it.each(["while c) x@end style card {}", "for i = 1) x@end style card {}", "for k in t) x@end style card {}"])(
-    "reads `%s` in a .luau file as it reads the same line with the @ an _",
+    "reads `%s` in a .sdm file as it reads the same line with the @ an _",
     async (line) => {
       const source = `${line}\nlocal after = 1\n`;
       const read = async (text: string) => shape(formatTokens(await tokenize(text, { luauFile: true })));

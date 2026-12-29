@@ -132,7 +132,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   );
   files.set("scripts/definitions.sd", DEFINITIONS);
   files.set("scripts/surface.sd", surfaceScript());
-  files.set("scripts/tally.luau", "function tally_twice(count)\n  return count * 2\nend\n");
+  files.set("scripts/tally.sdm", "function tally_twice(count)\n  return count * 2\nend\n");
   let seed = 1;
   for (const c of CHARACTERS) for (const e of EXPRESSIONS) files.set(`assets/${c.id}_${e}.svg`, portraitSvg(c.id, e, seed++));
   return {

@@ -17,11 +17,11 @@ const NEWLINE = String.fromCharCode(10);
 const lines = (...text: string[]) => text.join(NEWLINE);
 
 const LUAU = {
-  "lib/helpers.luau": "local a = 1",
-  "lib/util.luau": "local b = 2",
-  "scripts/util.luau": "local c = 3",
+  "lib/helpers.sdm": "local a = 1",
+  "lib/util.sdm": "local b = 2",
+  "scripts/util.sdm": "local c = 3",
   "other/main.sd": lines("scene start", "  done", "end"),
-  "other/elsewhere.luau": "local d = 4",
+  "other/elsewhere.sdm": "local d = 4",
 };
 
 const compile = (main: string, files: Record<string, string> = LUAU): SparkProgram => {
@@ -35,7 +35,7 @@ const compile = (main: string, files: Record<string, string> = LUAU): SparkProgr
       ext: name.slice(name.lastIndexOf(".") + 1),
       text,
       version: 1,
-      languageId: name.endsWith(".luau") ? "luau" : "sparkdown",
+      languageId: name.endsWith(".sdm") ? "luau" : "sparkdown",
     };
   };
   compiler.configure({
@@ -92,9 +92,9 @@ describe("the run operand's quick fixes", () => {
 
   test.each([
     ["Helpers", "Change to 'helpers'", "run helpers"],
-    ["HELPERS.luau", "Change to 'helpers'", "run helpers"],
+    ["HELPERS.sdm", "Change to 'helpers'", "run helpers"],
     ['"Lib/Helpers"', "Change to 'lib/helpers'", 'run "lib/helpers"'],
-    ["'./lib/helpers.LUAU'", "Change to './lib/helpers.luau'", "run './lib/helpers.luau'"],
+    ["'./lib/helpers.SDM'", "Change to './lib/helpers.sdm'", "run './lib/helpers.sdm'"],
   ])("corrects an operand that differs only by case in its own form: run %s", (operand, title, fixed) => {
     const fixes = fixesOf(lines(`run ${operand}`, "scene start", "  done", "end", ""));
     expect(fixes).toEqual([{ title, preferred: true, text: lines(fixed, "scene start", "  done", "end", "") }]);
@@ -118,8 +118,8 @@ describe("the run operand's quick fixes", () => {
       lines("scene chapter", `  run ${operand}`, "  done", "end", "");
     const files = {
       "chapters/chapter.sd": chapter("util"),
-      "lib/O'Brien/util.luau": "local a = 1",
-      "scripts/util.luau": "local b = 2",
+      "lib/O'Brien/util.sdm": "local a = 1",
+      "scripts/util.sdm": "local b = 2",
     };
     const fixes = fixesIn(CHAPTER, chapter("util"), compile(lines("scene start", "  -> chapter", "end", ""), files));
     expect(fixes).toEqual([
@@ -228,7 +228,7 @@ describe("the run operand's rename and link", () => {
   test.each([
     ["run helpers", "run tools"],
     ['run "lib/helpers"', 'run "lib/tools"'],
-    ["run './lib/helpers.luau'  # tag", "run './lib/tools.luau'  # tag"],
+    ["run './lib/helpers.sdm'  # tag", "run './lib/tools.sdm'  # tag"],
   ])("renames the file it names with it: %s", (line, renamed) => {
     const text = lines(line, "scene start", "  done", "end", "");
     const { workspace, documents, document } = workspaceWith(text);
@@ -243,8 +243,8 @@ describe("the run operand's rename and link", () => {
     );
     expect(edit?.documentChanges).toContainEqual({
       kind: "rename",
-      oldUri: `${ROOT}lib/helpers.luau`,
-      newUri: `${ROOT}lib/tools.luau`,
+      oldUri: `${ROOT}lib/helpers.sdm`,
+      newUri: `${ROOT}lib/tools.sdm`,
     });
     expect(
       TextDocument.applyEdits(
@@ -256,7 +256,7 @@ describe("the run operand's rename and link", () => {
 
   test("renames every run operand that names the file, and none that does not", () => {
     const CHAPTER = `${ROOT}chapters/chapter.sd`;
-    const main = lines("run helpers", 'run "./lib/helpers.luau"', "run util", "scene start", "  done", "end", "");
+    const main = lines("run helpers", 'run "./lib/helpers.sdm"', "run util", "scene start", "  done", "end", "");
     const chapter = lines("scene chapter", '  run "../lib/helpers"', "  run helpers", "end", "");
     const { workspace, documents, document } = workspaceWith(main, { [CHAPTER]: chapter });
     const edit = getRenameEdits(
@@ -274,7 +274,7 @@ describe("the run operand's rename and link", () => {
         edit!.changes![uri] ?? [],
       );
     expect(applied(MAIN, main)).toBe(
-      lines("run tools", 'run "./lib/tools.luau"', "run util", "scene start", "  done", "end", ""),
+      lines("run tools", 'run "./lib/tools.sdm"', "run util", "scene start", "  done", "end", ""),
     );
     expect(applied(CHAPTER, chapter)).toBe(
       lines("scene chapter", '  run "../lib/tools"', "  run tools", "end", ""),
@@ -282,13 +282,13 @@ describe("the run operand's rename and link", () => {
     expect(
       edit?.documentChanges?.filter((change) => "kind" in change),
     ).toEqual([
-      { kind: "rename", oldUri: `${ROOT}lib/helpers.luau`, newUri: `${ROOT}lib/tools.luau` },
+      { kind: "rename", oldUri: `${ROOT}lib/helpers.sdm`, newUri: `${ROOT}lib/tools.sdm` },
     ]);
   });
 
   test.each([
-    ["run helpers", "helpers", `${ROOT}lib/helpers.luau`],
-    ['run "./scripts/util"  # tag', '"./scripts/util"', `${ROOT}scripts/util.luau`],
+    ["run helpers", "helpers", `${ROOT}lib/helpers.sdm`],
+    ['run "./scripts/util"  # tag', '"./scripts/util"', `${ROOT}scripts/util.sdm`],
     ["run util", "util", undefined],
     ["run elsewhere", "elsewhere", undefined],
   ])("links the operand to the file it names: %s", (line, operand, target) => {
@@ -313,8 +313,8 @@ describe("the run operand's rename and link", () => {
   });
 
   test.each([
-    [true, `${ROOT}lib space/helpers.luau`],
-    [false, `${ROOT}lib%20space/helpers.luau`],
+    [true, `${ROOT}lib space/helpers.sdm`],
+    [false, `${ROOT}lib%20space/helpers.sdm`],
   ])("links a quoted path through a folder with a space (as written: %s)", (asWritten, target) => {
     const text = lines('run "lib space/helpers"', "scene start", "  done", "end", "");
     const { workspace, documents, document } = workspaceWith(text);
@@ -344,8 +344,8 @@ describe("an edit to a Luau file a run reads", () => {
         return undefined;
       });
     try {
-      await workspace.compile(`${ROOT}lib/helpers.luau`, false);
-      await workspace.compile(`${ROOT}other/elsewhere.luau`, true);
+      await workspace.compile(`${ROOT}lib/helpers.sdm`, false);
+      await workspace.compile(`${ROOT}other/elsewhere.sdm`, true);
     } finally {
       spy.mockRestore();
     }
@@ -357,7 +357,7 @@ describe("an edit to a Luau file a run reads", () => {
 
   test("compiles every entry whose program read the file", async () => {
     const { workspace } = workspaceWith(lines('run "other/elsewhere"', "scene start", "  done", "end", ""));
-    const LUAU_URI = `${ROOT}other/elsewhere.luau`;
+    const LUAU_URI = `${ROOT}other/elsewhere.sdm`;
     const OTHER = `${ROOT}other/main.sd`;
     const program = (uri: string, read: number) =>
       ({ program: { uri, scripts: { [uri]: 1, [LUAU_URI]: read } } }) as never;

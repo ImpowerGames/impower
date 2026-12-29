@@ -121,7 +121,7 @@ title: "My game" -- c
 -----  
 scene scene oops(a, b) x -- c
 branch b (a,
-  run "a b.luau"  # tag
+  run "a b.sdm"  # tag
   run 'x' y "z
   label done extra
   -> load ->-> a.b(1, /* c

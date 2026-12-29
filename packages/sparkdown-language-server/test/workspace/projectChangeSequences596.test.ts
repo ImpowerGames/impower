@@ -23,8 +23,8 @@ const FILES = [
   NESTED_MAIN,
   "file:///project/second.sd",
   "file:///project/part/second.sd",
-  "file:///project/tools.luau",
-  "file:///project/part/tools.luau",
+  "file:///project/tools.sdm",
+  "file:///project/part/tools.sdm",
   "file:///project/.notes/second.sd",
 ];
 const COUNTED_FILES = [...FILES, "file:///project/part/.notes/second.sd"];
@@ -61,7 +61,7 @@ interface Compiled {
   changes: number;
 }
 
-const isLuau = (uri: string) => uri.endsWith(".luau");
+const isLuau = (uri: string) => uri.endsWith(".sdm");
 const isNested = (uri: string) => uri.includes("/part/");
 const isMain = (uri: string) => uri.endsWith("/main.sd");
 const isHidden = (uri: string) => uri.includes("/.");
@@ -111,7 +111,7 @@ const scriptsBy = (runs: Runs, isMatch: (entry: string) => boolean) =>
 
 const reads = (entry: string, uri: string, runs: Runs) =>
   holds(entry, uri, runs) ||
-  [...runs].some(([script, run]) => run && new URL(`${run}.luau`, script).href === uri && holds(entry, script, runs));
+  [...runs].some(([script, run]) => run && new URL(`${run}.sdm`, script).href === uri && holds(entry, script, runs));
 
 const readersOf = (luau: string, runs: Runs) => scriptsBy(runs, (entry) => reads(entry, luau, runs));
 

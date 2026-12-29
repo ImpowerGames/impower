@@ -405,7 +405,7 @@ my-game/
     defs.sd           -- part of the story
     chapters/
       act1.sd         -- part of the story
-  helpers.luau
+  helpers.sdm
   images/
     forest.png        -- the asset `forest`
 ```
@@ -451,11 +451,11 @@ A `local` belongs to a scene, a branch, a choice's body or a function. At the to
 **`run` calls a Luau file.** At a script's top level, `run` runs the file once each time the story starts, with the declarations and before the story's first line, after every `store` and `const` of the project has its value; the scripts' `run` lines run in the order the scripts are read, `main.sd` first and the others by path. The globals the file defines therefore exist in every scene, one a preview starts in included. An error the file raises there is an error on its `run` line, as an error a `store`'s value raises is on the `store`'s. Inside a scene or a branch, `run` runs the file where its line stands, as often as the line runs. It takes either form:
 
 ```sparkdown
-run helpers -- the one helpers.luau anywhere in the project
+run helpers -- the one helpers.sdm anywhere in the project
 run "./lib/helpers" -- a path relative to this script, extension implied
 ```
 
-An unquoted name is the file's name before its first dot, and it must name one `.luau` file in the project: two candidates are an error listing both, and an unquoted name with a slash in it asks you to quote it as a path.
+An unquoted name is the file's name before its first dot, and it must name one `.sdm` file in the project: two candidates are an error listing both, and an unquoted name with a slash in it asks you to quote it as a path.
 
 **Assets are per project.** An asset's name is its file name without the extension, shared by the whole project, so two assets with one name anywhere in the project warn on both files. A subfolder that holds its own `main.sd` is a separate project: its scripts and assets are not part of the parent's, and its asset names are its own. In the web editor, the layout migration currently moves a sub-project's assets out of its folder, so this separation holds in a folder layout such as VS Code's.
 

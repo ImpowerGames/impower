@@ -10,7 +10,7 @@ sparkdown [0..122]
  │   ├─ Run_content [4..24]
  │   │   └─ RunContent [4..24]
  │   │       ├─ RunContent_c1 [4..24]
- │   │       │   └─ RunQuotedPath [4..24]: "\"scripts/start.luau\""
+ │   │       │   └─ RunQuotedPath [4..24]: "\"scripts/start.sdm\""
  │   │       ├─ RunContent_c2 24
  │   │       └─ RunContent_c3 24
  │   └─ Run_end 24
@@ -58,7 +58,7 @@ sparkdown [0..122]
  │   ├─ Run_content [67..94]
  │   │   ├─ RunContent [67..89]
  │   │   │   ├─ RunContent_c1 [67..87]
- │   │   │   │   └─ RunQuotedPath [67..87]: "\"scripts/start.luau\""
+ │   │   │   │   └─ RunQuotedPath [67..87]: "\"scripts/start.sdm\""
  │   │   │   ├─ RunContent_c2 [87..89]
  │   │   │   │   └─ ExtraWhitespace [87..89]: "  "
  │   │   │   └─ RunContent_c3 89

@@ -140,11 +140,11 @@ describe("a `...` with no values to read", () => {
 
   test("a Luau file reads its own arguments at its top level", () => {
     const compiler = testCompiler();
-    const luau = "inmemory:///a.luau";
+    const luau = "inmemory:///a.sdm";
     compiler.configure({
       files: [
-        { uri: URI, type: "script", name: "main", ext: "sd", text: 'run "a.luau"\nscene start()\n  Hi.\nend\n', version: 1, languageId: "sparkdown" },
-        { uri: luau, type: "script", name: "a", ext: "luau", text: "local t = {...}\nfunction g() return ... end\nreturn t\n", version: 1, languageId: "luau" },
+        { uri: URI, type: "script", name: "main", ext: "sd", text: 'run "a.sdm"\nscene start()\n  Hi.\nend\n', version: 1, languageId: "sparkdown" },
+        { uri: luau, type: "script", name: "a", ext: "sdm", text: "local t = {...}\nfunction g() return ... end\nreturn t\n", version: 1, languageId: "luau" },
       ],
     });
     const { program } = compiler.compile({ textDocument: { uri: URI } });

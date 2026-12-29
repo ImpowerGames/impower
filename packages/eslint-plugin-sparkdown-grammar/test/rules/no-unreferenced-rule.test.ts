@@ -45,7 +45,7 @@ Helper:
   assert.deepEqual(names(source), []);
 });
 
-test("the rule a `.luau` document is read from (`luauFile.rule`) is a root, with what it includes", () => {
+test("the rule a `.sdm` document is read from (`luauFile.rule`) is a root, with what it includes", () => {
   const source = `luauFile:\n  rule: FileRoot\n${grammar({
     repository: `FileRoot:
   patterns:

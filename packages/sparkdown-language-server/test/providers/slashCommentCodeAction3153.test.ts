@@ -11,7 +11,7 @@ import { getCodeActions, type DiagnosticEditAction } from "../../src/utils/provi
 import { SLASH_COMMENT_FIX_TITLE } from "../../src/utils/providers/slashCommentFix";
 
 const MAIN = "file:///proj/main.sd";
-const UTIL = "file:///proj/util.luau";
+const UTIL = "file:///proj/util.sdm";
 
 const lines = (...text: string[]) => [...text, ""].join("\n");
 
@@ -29,7 +29,7 @@ const compile = async (text: string, uri: string): Promise<SparkProgram> => {
         uri,
         type: "script",
         name: luau ? "util" : "main",
-        ext: luau ? "luau" : "sd",
+        ext: luau ? "sdm" : "sd",
         text,
         version: 1,
         languageId: "sparkdown",
@@ -142,7 +142,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
   test.each([
     ...IN_A_SCRIPT.map((row) => [`main.sd: ${row.name}`, row] as const),
     ...IN_AN_INTERFACE_BODY.map((row) => [`main.sd: ${row.name}`, row] as const),
-    ...IN_A_LUAU_FILE.map((row) => [`util.luau: ${row.name}`, row] as const),
+    ...IN_A_LUAU_FILE.map((row) => [`util.sdm: ${row.name}`, row] as const),
   ])("%s", async (_, { text, uri = MAIN, elsewhere = [] }) => {
     const commented = text.replace("//", "--");
     const fixes = await fixesOn(text, uri);
@@ -381,7 +381,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
 
   test.each([
     ["main.sd", MAIN, inFunction("local x = 1 // tweak later", "print(x)")],
-    ["util.luau", UTIL, lines("local x = 1 // tweak later", "print(x)")],
+    ["util.sdm", UTIL, lines("local x = 1 // tweak later", "print(x)")],
     ["an interface body", MAIN, inBody("layout", "// note", 'text "Hi"')],
   ])("both editors are given the same fix in %s", async (_, uri, text) => {
     const program = await compile(text, uri);
