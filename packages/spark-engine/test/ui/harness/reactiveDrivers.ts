@@ -77,7 +77,7 @@ export async function startHeld(source: string) {
 
 export const firstBubble = (h: Harness) =>
   wire(h.messages)
-    .filter((m: any) => m?.method === "ui/write-text" && /dialogue_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
+    .filter((m: any) => m?.method === "ui/write-text" && /template_bubble-0$/.test(m.params?.target ?? "") && !m.params.held)
     .at(-1)?.params;
 
 export const wroteText = (h: Harness, text: string) =>

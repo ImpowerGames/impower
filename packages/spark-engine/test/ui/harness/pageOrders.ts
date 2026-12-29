@@ -64,7 +64,7 @@ define image.SAM {
 store mode = nil
 store open = false
 
-${fades("actor", "action", "draft")}
+${fades("actor", "narrated", "draft")}
 
 define style.bubble {
   transition_property = "opacity, translate, layout"
@@ -79,28 +79,28 @@ layout phone {
       portrait #clear { image }
     }
   }
-  action #clear { text }
+  content.narrated #kind=action #clear { text }
   stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
-    template.dialogue.bubble.incoming #variant=receive { text }
-    template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    template.bubble.incoming #kind=dialogue #variant=receive { text }
+    template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
   }
   stream.log #advance=auto #pause=0.2s #replace=run #carry=1 #stack=bottom {
-    template.dialogue.bubble.beside #variant=aside { text }
+    template.bubble.beside #kind=dialogue #variant=aside { text }
   }
   stream.live #advance=auto #pause=0.2s #replace=run #swap={mode} {
-    template.dialogue.bubble.noted #variant=note { text }
+    template.bubble.noted #kind=dialogue #variant=note { text }
   }
   panel #swap=wait {
     if open then
       stream.side #advance=auto #pause=0.2s #replace=run #swap=wait {
-        template.dialogue.bubble.inner #variant=side { text }
+        template.bubble.inner #kind=dialogue #variant=side { text }
       }
     else
       blank { text "-" }
     end
   }
   compose {
-    dialogue.draft #variant=send #clear { text }
+    content.draft #kind=dialogue #variant=send #clear { text }
   }
 }
 

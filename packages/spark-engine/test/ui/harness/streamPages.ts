@@ -49,16 +49,16 @@ layout phone {
     }
   }
   banner {
-    dialogue.echo { text }
+    content.echo #kind=dialogue { text }
   }
   handset {
     stream.thread #advance=auto #pause=0.2s ${stream} {
-      template.dialogue.bubble.incoming #variant=receive ${incoming} { text }
-      template.dialogue.bubble.outgoing #variant=send ${outgoing} { text }
+      template.bubble.incoming #kind=dialogue #variant=receive ${incoming} { text }
+      template.bubble.outgoing #kind=dialogue #variant=send ${outgoing} { text }
     }
     ${beside}
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         text
       }
     }

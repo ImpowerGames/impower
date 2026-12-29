@@ -3,7 +3,7 @@ import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/
 import { hashText } from "../../morph/hash";
 import { liveEntryProps, liveStreamProps, writtenStreamProp, type EntryPropName } from "./streamProps";
 import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type LayoutTreePath, type TemplateCaller } from "./layoutTree";
-import { isContent, kindAround, kindOf } from "./contentKinds";
+import { isBuiltInLineKind, isContent, kindAround, kindOf } from "./contentKinds";
 import { componentBody, lineNames } from "./outerElements";
 
 export type TemplateLabel = "variant" | "speaker";
@@ -75,7 +75,7 @@ export function templateKindsOf(
   }
   const own = kindOf(template);
   const inside = kindAround(template, around);
-  const kinds = new Set<string>([...(template.classes ?? []), ...(own ? [own] : [])]);
+  const kinds = new Set<string>([...(template.classes ?? []).filter((name) => !isBuiltInLineKind(name)), ...(own ? [own] : [])]);
   let readsCaller = false;
   const visit = (nodes: readonly BodyNode[] | undefined, stack: readonly string[], slots: TemplateCaller | undefined) => {
     for (const node of nodes ?? []) {

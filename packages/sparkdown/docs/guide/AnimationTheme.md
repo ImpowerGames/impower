@@ -533,7 +533,7 @@ replace layout main {
 }
 
 replace layout dialogue {
-  dialogue #clear {
+  content #clear {
     text
   }
 }

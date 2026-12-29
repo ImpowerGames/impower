@@ -302,18 +302,18 @@ end
 }
 
 layout main {
-  action #clear {
+  content.told #kind=action #clear {
     text
     badge {
       text "!"
     }
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }
 
-define style.action {
+define style.told {
   (@hide) { opacity = 0 }
 }
 

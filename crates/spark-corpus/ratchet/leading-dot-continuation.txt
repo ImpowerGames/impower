@@ -1,0 +1,2 @@
+a-line-starting-with-a-dot-after-a-statement-in-a-scene-is-prose
+a-line-starting-with-a-minus-after-a-statement-in-a-scene-is-prose

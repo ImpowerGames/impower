@@ -100,7 +100,7 @@ describe("a style under @variant(shout) applies in another layout (#2741)", () =
     h.jumpTo("start");
     await showBeat(h);
     const frame = h.overlay.querySelector(".hud .frame");
-    const dialogue = h.overlay.querySelector(".textbox .dialogue");
+    const dialogue = h.overlay.querySelector(".textbox .dialogue > .content");
     expect(frame).not.toBeNull();
     expect(dialogue).not.toBeNull();
     expect(frame!.closest(".hud")).not.toBe(dialogue!.closest(".textbox"));

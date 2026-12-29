@@ -1,5 +1,5 @@
 import { firstDescendant } from "../../syntax/cstTraversal";
-import { BUILT_IN_LINE_KINDS } from "../../syntax/entryTemplates";
+import { isBuiltInLineKind } from "../../syntax/contentKinds";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { openDirective } from "../../syntax/slotLists";
 import { OWN_LAYOUTS } from "../../syntax/variantLayouts";
@@ -56,7 +56,7 @@ export const SLOT_CYCLES: StatementValidator<NodeView, SlotEntry> = {
 const showsText = (layout: string, read: ProjectReadView): boolean =>
   !OWN_LAYOUTS.has(layout) &&
   (layout === MENU_LAYOUT ||
-    BUILT_IN_LINE_KINDS.includes(layout) ||
+    isBuiltInLineKind(layout) ||
     read.get(LINE_TARGET, layout) ||
     read.get(LAYOUT_VARIANT_CLAIMS, layout).length > 0);
 

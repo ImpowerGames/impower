@@ -9,7 +9,7 @@ layout card {
   box {
     image
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

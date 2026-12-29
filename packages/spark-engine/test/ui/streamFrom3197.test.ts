@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
+import { idsWithClass } from "./harness/idsWithClass";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
@@ -19,11 +20,11 @@ define character.SAM {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s ${props} {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -93,7 +94,7 @@ const swapped = (h: Harness, attribute: string): string[] =>
         : [],
     );
 
-const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
+const draftIds = (h: Harness): string[] => idsWithClass(h, "draft");
 
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");

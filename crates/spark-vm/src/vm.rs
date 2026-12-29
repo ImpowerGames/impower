@@ -1,35 +1,47 @@
 //! The VM that owns a story's state and runs its program.
 //!
-//! A [`Vm`] is made of a program, a library and a host, and everything else it holds is its own: no two VMs share state, and none is kept outside a VM. Making a VM links its program, which resolves each string and each library function the program names once, so the instructions look nothing up by name while they run. Between two instructions and at the end of a run, everything the story uses is in one of its roots, and those are the places where it lets its heap collect. A VM moves to another thread whenever its host does, which this module holds at compile time.
+//! A [`Vm`] is made of a program, a library and a host, and everything else it holds is its own: no two VMs share state, and none is kept outside a VM. Making a VM links its program, which resolves each string, each function and each global the program names once, so the instructions look nothing up by name while they run, and then runs the program's declarations, which give the globals their first values. Between two instructions and at the end of a run, everything the story uses is in one of its roots, and those are the places where it lets its heap collect. A VM moves to another thread whenever its host does, which this module holds at compile time.
 
+mod access;
 mod call;
 mod choice;
+mod declare;
 mod flow;
+mod frame;
+mod globals;
+mod link;
+mod meta;
+mod operate;
 mod output;
+mod place;
 mod step;
 
 use alloc::boxed::Box;
-use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{
-    Address, CallResult, DoneForm, Instruction, LastValue, Program, StrForm, StringIndex, TableForm,
-};
+use spark_program::{Address, Place, Program};
 
-use crate::error::{DeclarationDiagnostic, LinkError};
+use crate::error::{DeclarationDiagnostic, GlobalError, LinkError};
 use crate::heap::{Heap, Marker, StringId, TextId, Trace};
 use crate::host::Host;
-use crate::native::{BuiltinId, Library};
+use crate::native::Library;
 use crate::refs::Refs;
-use crate::value::{StoryPart, Value};
+use crate::value::{StoryPart, SurfaceValue, Value};
 
+pub use call::Called;
 pub use flow::{Standing, Status};
 pub use output::Beat;
-pub use step::{ConditionTaken, Ending, RunResult, Stop};
+pub use step::{ConditionTaken, Ending, RunOptions, RunResult, Stop};
 
+use declare::Declaring;
 use flow::Position;
+use frame::Frames;
+use globals::Globals;
+use link::Linked;
+use meta::Metanames;
 use output::Line;
+use place::Marked;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -40,7 +52,7 @@ use output::Line;
 ///
 /// use spark_corpus::{Case, CorpusHost};
 /// use spark_program::Program;
-/// use spark_vm::{Ending, Status, Stop, Vm};
+/// use spark_vm::{Ending, RunOptions, Status, Stop, Vm};
 ///
 /// let case = Case::read("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
 /// let program = Arc::new(Program::from_bytes(&case.program)?);
@@ -48,10 +60,11 @@ use output::Line;
 /// assert!(declared.diagnostics.is_empty());
 /// assert_eq!(vm.standing().status, Status::Ready);
 ///
-/// let Stop::Beat { beat } = vm.run().stop else { panic!("the story's one line") };
+/// let options = RunOptions::default();
+/// let Stop::Beat { beat } = vm.run(&options).stop else { panic!("the story's one line") };
 /// assert_eq!(beat.parts.len(), 1);
 ///
-/// let Stop::Ended { ending, .. } = vm.run().stop else { panic!("the story's end") };
+/// let Stop::Ended { ending, .. } = vm.run(&options).stop else { panic!("the story's end") };
 /// assert_eq!(ending, Some(Ending::Out));
 /// assert_eq!(vm.standing().status, Status::Stopped);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -71,97 +84,214 @@ pub struct Declared {
     pub conditions: Vec<ConditionTaken>,
 }
 
-/// What a VM holds for its program: where the story stands, its stack, its objects and the line it is writing.
+/// What a VM holds for its program: where the story stands, its call stack, its globals, its objects and the line it is writing.
 #[derive(Debug)]
 pub(crate) struct Story {
     program: Arc<Program>,
     library: Arc<Library>,
-    links: Box<[Link]>,
+    linked: Arc<Linked>,
+    strings: Box<[StringId]>,
+    texts: Box<[Option<TextId>]>,
+    methods: Box<[Option<StringId>]>,
+    marked: Box<[Option<Marked>]>,
+    metanames: Metanames,
     pub(crate) heap: Heap,
     pub(crate) refs: Refs,
     pub(crate) stack: Vec<Value>,
     pub(crate) line: Line,
+    frames: Frames,
+    globals: Globals,
     position: Option<Position>,
     previous: Option<Address>,
+    executing: Option<Position>,
+    running: Option<Address>,
+    aborted: Option<Address>,
     untouched: bool,
+    paused: bool,
     executed: u64,
-}
-
-/// What linking resolved for one string of a program's string table.
-#[derive(Clone, Copy, Debug)]
-struct Link {
-    string: StringId,
-    text: Option<TextId>,
-    builtin: Option<BuiltinId>,
+    calls: u64,
+    callback_limit: Option<u64>,
+    callback_left: Option<u64>,
+    waiting: Vec<usize>,
+    callees: Vec<Value>,
+    conditions: Vec<ConditionTaken>,
+    declaring: Option<Declaring>,
 }
 
 impl<H: Host> Vm<H> {
-    /// Makes a VM that plays `program`, calls the functions of `library` and reaches its environment through `host`.
+    /// Makes a VM that plays `program`, calls the functions of `library` and reaches its environment through `host`, and runs the program's declarations.
     ///
-    /// The story stands at its beginning, ready and untouched, and a run plays it from there. A program that has no beginning leaves it stopped.
+    /// The story stands at its beginning, ready and untouched, and a run plays it from there. A program that has no beginning leaves it stopped. What the declarations raised is no error of the VM's making: it comes back beside the VM.
     ///
     /// # Errors
     ///
-    /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, [`LinkError::Instruction`] when it holds an instruction this VM does not run yet, and [`LinkError::Declarations`] when it runs declarations, which this VM does not run yet.
+    /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, and [`LinkError::Instruction`] when it holds an instruction this VM does not run yet.
     pub fn new(
         program: Arc<Program>,
         library: Arc<Library>,
         host: H,
     ) -> Result<(Self, Declared), LinkError> {
-        let declarations = program.initialization().len();
-        if declarations > 0 {
-            return Err(LinkError::Declarations {
-                count: declarations,
-            });
-        }
-        let mut heap = Heap::default();
-        let links = link(&program, &library, &mut heap)?;
-        let mut story = Story {
-            program,
-            library,
-            links,
-            heap,
-            refs: Refs::new(),
-            stack: Vec::new(),
-            line: Line::default(),
-            position: None,
-            previous: None,
-            untouched: true,
-            executed: 0,
-        };
+        let linked = Arc::new(link::link(&program, &library)?);
+        Ok(Self::of(Story::new(program, library, linked), host))
+    }
+
+    /// Makes another VM over the program and the library this one holds, as [`Vm::new`] would from the same two, without linking them again. The two share nothing else: each has its own story, and an id of one names nothing in the other.
+    pub fn sibling(&self, host: H) -> (Self, Declared) {
+        let story = &self.story;
+        let story = Story::new(
+            Arc::clone(&story.program),
+            Arc::clone(&story.library),
+            Arc::clone(&story.linked),
+        );
+        Self::of(story, host)
+    }
+
+    /// The VM that plays `story` from its beginning, once its declarations have run.
+    fn of(mut story: Story, mut host: H) -> (Self, Declared) {
+        let declared = story.run_declarations(&mut host);
         story.place_at_beginning();
-        Ok((Self { host, story }, Declared::default()))
+        story.untouched = true;
+        (Self { host, story }, declared)
+    }
+
+    /// The program the VM plays.
+    #[must_use]
+    pub const fn program(&self) -> &Arc<Program> {
+        &self.story.program
     }
 
     /// The host the VM reaches its environment through, for a caller that keeps something of its own in it.
     pub const fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
+
+    /// A copy of what the global `name` holds.
+    ///
+    /// # Errors
+    ///
+    /// [`GlobalError::UnknownGlobal`] when the story holds no global of that name: one that no declaration and no assignment gave a value.
+    pub fn global(&self, name: &str) -> Result<SurfaceValue, GlobalError> {
+        let story = &self.story;
+        let name = story.heap.find(name.as_bytes());
+        let slot = name.and_then(|name| story.globals.slot_of(name));
+        let held = slot.and_then(|slot| story.globals.get(slot, &story.heap));
+        let held = held.ok_or(GlobalError::UnknownGlobal)?;
+        Ok(story.heap.copy_out(held))
+    }
 }
 
 impl Story {
-    /// The string that linking gave a string of the program, as the value an instruction pushes in `form`.
-    fn linked(&self, string: StringIndex, form: StrForm) -> Option<Value> {
-        let link = self.links.get(string.get())?;
-        match form {
-            StrForm::String => Some(Value::String(link.string)),
-            StrForm::StoryText => link.text.map(Value::Text),
+    /// The story of `program` as linking resolved it, with a heap of its own that holds the program's strings, and nothing run yet.
+    fn new(program: Arc<Program>, library: Arc<Library>, linked: Arc<Linked>) -> Self {
+        let mut heap = Heap::default();
+        let strings: Box<[StringId]> = program
+            .strings()
+            .iter()
+            .map(|string| heap.intern(string))
+            .collect();
+        let texts = linked.names().iter().zip(program.strings().iter());
+        let texts = texts.map(|(name, string)| {
+            name.story_text.then(|| {
+                let parts = if string.is_empty() {
+                    Vec::new()
+                } else {
+                    Vec::from([StoryPart::Text {
+                        text: string.into(),
+                    }])
+                };
+                heap.new_text(parts)
+            })
+        });
+        let texts = texts.collect();
+        let methods = program.strings().iter().map(|string| {
+            let method = string.strip_prefix(link::METHOD_PREFIX);
+            method.map(|method| heap.intern(method))
+        });
+        let methods = methods.collect();
+        let marked = program.strings().iter();
+        let marked = marked.map(|string| Marked::of(string, &mut heap)).collect();
+        Self {
+            metanames: Metanames::new(&mut heap),
+            globals: Globals::new(linked.globals(), &mut heap),
+            program,
+            library,
+            linked,
+            strings,
+            texts,
+            methods,
+            marked,
+            heap,
+            refs: Refs::new(),
+            stack: Vec::new(),
+            line: Line::default(),
+            frames: Frames::default(),
+            position: None,
+            previous: None,
+            executing: None,
+            running: None,
+            aborted: None,
+            untouched: true,
+            paused: false,
+            executed: 0,
+            calls: 0,
+            callback_limit: None,
+            callback_left: None,
+            waiting: Vec::new(),
+            callees: Vec::new(),
+            conditions: Vec::new(),
+            declaring: None,
         }
     }
 
-    /// The library function that linking found for a name of the program.
-    fn builtin(&self, name: StringIndex) -> Option<BuiltinId> {
-        self.links.get(name.get())?.builtin
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition is listed yet, and no instruction is executing and no library function running.
+    fn begin_operation(&mut self) {
+        self.untouched = false;
+        self.refs.begin_run();
+        self.conditions.clear();
+        self.executing = None;
+        self.running = None;
+        self.aborted = None;
+        self.callees.clear();
+    }
+
+    /// Whether the statement at `position` is inside a function: in a function's own body, or in a block of one.
+    fn in_function(&self, position: Position) -> bool {
+        let mut sequence = self.program.sequence(position.sequence());
+        while let Some(held) = sequence {
+            match held.place() {
+                Place::Flow { kind, .. } => return kind == spark_program::SymbolKind::Function,
+                Place::Declarations { .. } => return false,
+                Place::Block { owner, block, .. } => {
+                    let Some((outer, entry)) = self.program.holder(owner) else {
+                        return false;
+                    };
+                    let chunk = outer.chunks().get(entry);
+                    let row = chunk.and_then(|chunk| chunk.blocks().get(block as usize));
+                    if row.is_some_and(|row| row.form.is_function()) {
+                        return true;
+                    }
+                    sequence = Some(outer);
+                }
+            }
+        }
+        false
     }
 
     /// Frees what the story no longer reaches, once its heap has allocated enough to ask for it. The story stands between two instructions or at the end of a run, where everything it uses is in one of its roots.
     fn collect_when_wanted(&mut self) {
         if self.heap.wants_collection() {
             let roots = Roots {
-                links: &self.links,
+                strings: &self.strings,
+                texts: &self.texts,
+                methods: &self.methods,
+                marked: &self.marked,
+                metanames: &self.metanames,
                 refs: &self.refs,
                 stack: &self.stack,
+                callees: &self.callees,
                 line: &self.line,
+                frames: &self.frames,
+                globals: &self.globals,
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -169,147 +299,43 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, what code outside the VM holds, its stack and the line it is writing.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
 struct Roots<'story> {
-    links: &'story [Link],
+    strings: &'story [StringId],
+    texts: &'story [Option<TextId>],
+    methods: &'story [Option<StringId>],
+    marked: &'story [Option<Marked>],
+    metanames: &'story Metanames,
     refs: &'story Refs,
     stack: &'story [Value],
+    callees: &'story [Value],
     line: &'story Line,
+    frames: &'story Frames,
+    globals: &'story Globals,
 }
 
 impl Trace for Roots<'_> {
     fn trace(&self, marker: &mut Marker<'_>) {
-        for link in self.links {
-            marker.string(link.string);
-            if let Some(text) = link.text {
-                marker.text(text);
-            }
+        for string in self.strings {
+            marker.string(*string);
         }
+        for text in self.texts.iter().flatten() {
+            marker.text(*text);
+        }
+        for method in self.methods.iter().flatten() {
+            marker.string(*method);
+        }
+        for marked in self.marked.iter().flatten() {
+            marker.string(marked.name);
+        }
+        self.metanames.trace(marker);
         self.refs.trace(marker);
         self.stack.trace(marker);
+        self.callees.trace(marker);
         self.line.trace(marker);
+        self.frames.trace(marker);
+        self.globals.trace(marker);
     }
-}
-
-/// Resolves what the instructions of `program` name: every string as a string of `heap`, every string an instruction pushes as story text as that story text, and every function an instruction calls as its place in `library`.
-#[expect(
-    clippy::too_many_lines,
-    reason = "the match lists every instruction, those this VM does not run among them"
-)]
-fn link(program: &Program, library: &Library, heap: &mut Heap) -> Result<Box<[Link]>, LinkError> {
-    let strings = program.strings().iter();
-    let mut links: Vec<Link> = strings
-        .map(|string| Link {
-            string: heap.intern(string),
-            text: None,
-            builtin: None,
-        })
-        .collect();
-    let code = program.chunks().flat_map(|chunk| {
-        let addresses = (0..).map(|index| chunk.address(index));
-        addresses.zip(chunk.code())
-    });
-    for (address, instruction) in code {
-        match *instruction {
-            Instruction::Str {
-                string,
-                form: StrForm::StoryText,
-            } => {
-                if let Some(link) = links
-                    .get_mut(string.get())
-                    .filter(|link| link.text.is_none())
-                {
-                    let text = heap.string(link.string).unwrap_or_default();
-                    let parts = if text.is_empty() {
-                        Vec::new()
-                    } else {
-                        Vec::from([StoryPart::Text { text: text.into() }])
-                    };
-                    link.text = Some(heap.new_text(parts));
-                }
-            }
-            Instruction::CallStd {
-                name,
-                result: CallResult::Discard,
-                ..
-            } => {
-                if let Some(link) = links.get_mut(name.get()) {
-                    let name = heap.string(link.string).unwrap_or_default();
-                    let unknown = || LinkError::UnknownFunction {
-                        name: String::from_utf8_lossy(name).into_owned(),
-                    };
-                    link.builtin = Some(library.find(name).ok_or_else(unknown)?);
-                }
-            }
-            Instruction::LineStart(_)
-            | Instruction::Str {
-                form: StrForm::String,
-                ..
-            }
-            | Instruction::MakeTable {
-                last: LastValue::One,
-                form: TableForm::Plain,
-                ..
-            }
-            | Instruction::Done(DoneForm::Always) => {}
-            Instruction::Text(_)
-            | Instruction::Newline
-            | Instruction::Out
-            | Instruction::BeginTag
-            | Instruction::EndTag
-            | Instruction::Tag(_)
-            | Instruction::BeginString
-            | Instruction::EndString(_)
-            | Instruction::Run(_)
-            | Instruction::Int(_)
-            | Instruction::Num(_)
-            | Instruction::Const(_)
-            | Instruction::Sym(_)
-            | Instruction::VarPtr { .. }
-            | Instruction::MakeTable { .. }
-            | Instruction::MakeClosure { .. }
-            | Instruction::Dup
-            | Instruction::Pop
-            | Instruction::Pack(_)
-            | Instruction::Unpack(_)
-            | Instruction::DeclareValue(_)
-            | Instruction::GuardValue { .. }
-            | Instruction::Index
-            | Instruction::StoreIndex
-            | Instruction::GetVar(_)
-            | Instruction::SetVar { .. }
-            | Instruction::GetCount(_)
-            | Instruction::CountOf(_)
-            | Instruction::VisitIndex(_)
-            | Instruction::ShuffleIndex(_)
-            | Instruction::Visit(_)
-            | Instruction::BeginScope
-            | Instruction::EndScope
-            | Instruction::Intrinsic(_)
-            | Instruction::Native { .. }
-            | Instruction::CallStd { .. }
-            | Instruction::Jump { .. }
-            | Instruction::JumpIfFalse { .. }
-            | Instruction::JumpIfKeep { .. }
-            | Instruction::JumpSym { .. }
-            | Instruction::JumpVar(_)
-            | Instruction::Call { .. }
-            | Instruction::CallVar { .. }
-            | Instruction::Tunnel { .. }
-            | Instruction::TunnelVar(_)
-            | Instruction::CallValue { .. }
-            | Instruction::CallMethod { .. }
-            | Instruction::Return
-            | Instruction::TunnelReturn
-            | Instruction::Thread { .. }
-            | Instruction::EnterBlock(_)
-            | Instruction::Leave(_)
-            | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait)
-            | Instruction::End => return Err(LinkError::Instruction { address }),
-        }
-    }
-    Ok(links.into_boxed_slice())
 }
 
 #[expect(
@@ -324,14 +350,25 @@ const fn moves_with_its_host<H: Host + Send>() {
 #[cfg(test)]
 mod tests {
     use alloc::sync::Arc;
+    use alloc::vec::Vec;
 
-    use spark_program::{Address, Program};
+    use spark_corpus::{Code, Function, Packed, Statement};
+    use spark_program::{Address, IntrinsicOp, Program};
 
-    use super::{Ending, Stop, Vm};
+    use super::{Ending, RunOptions, Stop, Vm};
+    use crate::error::{GlobalError, LinkError};
+    use crate::fixture;
     use crate::heap::{Heap, Table};
     use crate::host::{Host, LogLevel};
-    use crate::native::{Library, NativeContext, NativeFunction};
-    use crate::value::Value;
+    use crate::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
+    use crate::value::{SurfaceValue, Value};
+
+    /// The opcode of `Newline`, an instruction that writes a story's output.
+    const NEWLINE: u8 = 3;
+
+    /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
+    const CONST: u8 = 9;
+    const CLEARED: u16 = 4;
 
     #[derive(Debug)]
     struct Silent;
@@ -354,17 +391,21 @@ mod tests {
         fn progress(&mut self, _at: Option<Address>) {}
     }
 
-    fn display(context: &mut NativeContext<'_>) {
+    fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
             context.show(table);
         }
         context.end_line();
+        Ok(0)
     }
 
-    fn shows_and_leaves_the_line_open(context: &mut NativeContext<'_>) {
+    fn shows_and_leaves_the_line_open(
+        context: &mut NativeContext<'_>,
+    ) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
             context.show(table);
         }
+        Ok(0)
     }
 
     fn plain_line() -> Vm<Silent> {
@@ -378,9 +419,13 @@ mod tests {
         )
         .unwrap();
         let mut library = Library::new();
-        library.define("display", display);
+        library.define("display", Builtin::new(display));
         let program = Arc::new(Program::from_bytes(&program).unwrap());
         Vm::new(program, Arc::new(library), Silent).unwrap().0
+    }
+
+    fn run(vm: &mut Vm<Silent>) -> Stop {
+        vm.run(&RunOptions::default()).stop
     }
 
     fn allocate_until_a_collection_is_wanted(heap: &mut Heap) {
@@ -392,13 +437,13 @@ mod tests {
     #[test]
     fn a_story_played_over_and_over_holds_no_more_than_it_reaches() {
         let mut vm = plain_line();
-        let first = vm.run().stop;
+        let first = run(&mut vm);
         let linked = vm.story.heap.counts();
 
         for _ in 0..2000 {
-            vm.run();
+            run(&mut vm);
             vm.start();
-            assert_eq!(vm.run().stop, first);
+            assert_eq!(run(&mut vm), first);
         }
 
         let held = vm.story.heap.counts();
@@ -423,7 +468,7 @@ mod tests {
         while !story.heap.wants_collection() {
             story.heap.new_table(Table::with_capacity(4096, 0).unwrap());
         }
-        vm.run();
+        run(&mut vm);
 
         assert!(vm.story.heap.table(handed).is_none());
     }
@@ -431,13 +476,13 @@ mod tests {
     #[test]
     fn a_run_that_stops_at_its_first_step_still_looks_for_a_collection() {
         let mut vm = plain_line();
-        vm.run();
+        run(&mut vm);
         let story = &mut vm.story;
         let handed = story.heap.new_table(Table::with_capacity(4096, 0).unwrap());
         story.refs.ref_of(&story.heap, Value::Table(handed));
         allocate_until_a_collection_is_wanted(&mut story.heap);
 
-        let ended = vm.run().stop;
+        let ended = run(&mut vm);
 
         let out = Some(Ending::Out);
         assert!(matches!(ended, Stop::Ended { ending, .. } if ending == out));
@@ -448,11 +493,11 @@ mod tests {
     #[test]
     fn a_run_of_a_story_that_has_stopped_still_looks_for_a_collection() {
         let mut vm = plain_line();
-        vm.run();
-        vm.run();
+        run(&mut vm);
+        run(&mut vm);
         allocate_until_a_collection_is_wanted(&mut vm.story.heap);
 
-        let stopped = vm.run().stop;
+        let stopped = run(&mut vm);
 
         assert!(matches!(stopped, Stop::Ended { ending: None, .. }));
         assert_eq!(vm.story.heap.counts().tables, 0);
@@ -461,7 +506,7 @@ mod tests {
     #[test]
     fn a_line_that_a_run_handed_out_keeps_none_of_its_tables() {
         let mut vm = plain_line();
-        let line = vm.run().stop;
+        let line = run(&mut vm);
         assert!(matches!(line, Stop::Beat { .. }));
         assert_eq!(vm.story.heap.counts().tables, 1);
 
@@ -480,11 +525,11 @@ mod tests {
         .unwrap();
         let faulting = spark_corpus::faulting(&plain_line).unwrap();
         let mut library = Library::new();
-        library.define("display", display);
+        library.define("display", Builtin::new(display));
         let program = Arc::new(Program::from_bytes(&faulting).unwrap());
         let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
 
-        let ended = vm.run().stop;
+        let ended = run(&mut vm);
 
         let error = Some(Ending::Error);
         assert!(matches!(ended, Stop::Ended { ending, .. } if ending == error));
@@ -494,7 +539,7 @@ mod tests {
     #[test]
     fn the_line_a_story_ended_in_keeps_none_of_its_tables() {
         let mut vm = plain_line_shown_by(shows_and_leaves_the_line_open);
-        let ended = vm.run().stop;
+        let ended = run(&mut vm);
         assert!(matches!(ended, Stop::Ended { last: Some(_), .. }));
         assert_eq!(vm.story.heap.counts().tables, 1);
 
@@ -502,5 +547,322 @@ mod tests {
         vm.story.collect_when_wanted();
 
         assert_eq!(vm.story.heap.counts().tables, 0);
+    }
+
+    /// The statement that makes a table holding a value under the key 1, and gives it to `watch`.
+    fn watching() -> [Code; 5] {
+        [
+            Code::Int(1),
+            Code::True,
+            Code::MakeTable { pairs: 1 },
+            Code::Dup,
+            Code::call_std("watch", 1),
+        ]
+    }
+
+    /// Whether the table that the code `holds` gave to `watch` is still the heap's after a collection that ran while a library function was calling the script back.
+    ///
+    /// `holds` runs first, as statements of the function `main`. The function then has `pcall` call a function that makes the heap ask for a collection and, an instruction later, asks after the table.
+    fn kept_through_a_callback(holds: &[Statement]) -> bool {
+        let inside = Function::named("inside").body(&[
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::call_std("watched", 0),
+            Code::Return,
+        ]);
+        let mut statements = holds.to_vec();
+        statements.push(Statement::new(&[
+            Code::get("inside"),
+            Code::call_std("pcall", 1),
+            Code::Unpack(2),
+            Code::Pop,
+            Code::Return,
+        ]));
+        let main = Function::named("main").statements(&statements);
+        let returned = fixture::called(&mut fixture::vm(&fixture::story(&[inside, main])), "main");
+        match returned.as_deref() {
+            Ok([SurfaceValue::Bool(kept)]) => *kept,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_frees_a_table_that_nothing_holds() {
+        let mut dropped = Vec::from(watching());
+        dropped.extend([Code::Pop, Code::Pop]);
+
+        assert!(!kept_through_a_callback(&[Statement::new(&dropped)]));
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_keeps_what_a_local_a_global_or_the_stack_holds() {
+        let held_by = |keep: &[Code]| {
+            let mut code = Vec::from(watching());
+            code.push(Code::Pop);
+            code.extend_from_slice(keep);
+            kept_through_a_callback(&[Statement::new(&code)])
+        };
+
+        assert!(held_by(&[Code::local("held")]));
+        assert!(held_by(&[Code::set("held")]));
+        assert!(held_by(&[]));
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_keeps_a_variable_that_only_a_closure_reaches() {
+        let reads = [Code::get("held"), Code::Return];
+        let mut makes = Vec::from(watching());
+        makes.extend([Code::Pop, Code::local("held")]);
+        let make = Function::named("make").statements(&[
+            Statement::new(&makes),
+            fixture::local_function("read", "\0read", &[], &["held"], &reads),
+            Statement::new(&[Code::get("read"), Code::Return]),
+        ]);
+        let inside = Function::named("inside").body(&[
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::call_std("watched", 0),
+            Code::Return,
+        ]);
+        let main = Function::named("main").body(&[
+            Code::call("make", 0),
+            Code::local("reader"),
+            Code::get("inside"),
+            Code::call_std("pcall", 1),
+            Code::Unpack(2),
+            Code::Pop,
+            Code::get("reader"),
+            Code::call_value(0),
+            Code::Int(1),
+            Code::Index,
+            Code::Pack(2),
+            Code::Return,
+        ]);
+
+        let returned = fixture::called(
+            &mut fixture::vm(&fixture::story(&[make, inside, main])),
+            "main",
+        );
+
+        let kept = SurfaceValue::Bool(true);
+        assert_eq!(returned, Ok(Vec::from([kept.clone(), kept])));
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_keeps_what_a_library_function_holds_in_a_slot() {
+        let inside = Function::named("inside").body(&[
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::call_std("watched", 0),
+            Code::Return,
+        ]);
+        let main = Function::named("main").body(&[
+            Code::get("inside"),
+            Code::call_std("holding", 1),
+            Code::Return,
+        ]);
+
+        let returned = fixture::called(&mut fixture::vm(&fixture::story(&[inside, main])), "main");
+
+        assert_eq!(returned, Ok(Vec::from([SurfaceValue::Bool(true)])));
+    }
+
+    #[test]
+    fn a_function_that_a_library_function_calls_back_takes_none_of_the_library_function_s_slots() {
+        let greedy = Function::named("greedy").body(&[
+            Code::Pop,
+            Code::Pop,
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::call_std("watched", 0),
+            Code::Return,
+        ]);
+        let main = Function::named("main").body(&[
+            Code::get("greedy"),
+            Code::call_std("holding", 1),
+            Code::Return,
+        ]);
+
+        let returned = fixture::called(&mut fixture::vm(&fixture::story(&[greedy, main])), "main");
+
+        assert_eq!(
+            returned,
+            Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
+        );
+    }
+
+    /// `stepped(function)`: returns an iterator whose state is a table that holds a value under the key 1, and the function.
+    fn stepped(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(1, 0)?;
+        let held = context.push(Value::Table(table));
+        context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
+        let step = context.function("step");
+        let step = step.ok_or_else(|| context.error("the library holds no step"))?;
+        let iterator = context.new_iterator(step, &[context.value(held), context.value(0)]);
+        context.push(iterator.unwrap_or(Value::Nil));
+        Ok(1)
+    }
+
+    /// The step of the iterator `stepped` makes: calls the function its state holds, and returns whether its state still holds the table, and the value that was called to reach the step.
+    fn step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.push(context.state(1));
+        context.call(0)?;
+        let held = if let Value::Table(table) = context.state(0) {
+            context.raw_get(table, Value::Number(1.0))
+        } else {
+            Value::Bool(false)
+        };
+        context.push(held);
+        context.push(context.callee());
+        Ok(2)
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_keeps_the_iterator_whose_step_is_running() {
+        let inside = Function::named("inside").body(&[
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::Void,
+            Code::Return,
+        ]);
+        let once = [
+            Code::get("inside"),
+            Code::call_std("stepped", 1),
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::local("held"),
+            Code::call_std("type", 1),
+            Code::get("held"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let again = [
+            Code::get("inside"),
+            Code::call_std("stepped", 1),
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::Pop,
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::local("held"),
+            Code::Pop,
+            Code::get("held"),
+            Code::Return,
+        ];
+        let returned = |code: &[Code]| {
+            let mut library = fixture::library();
+            library.define("stepped", Builtin::new(stepped));
+            library.define("step", Builtin::new(step));
+            let story = fixture::story(&[inside.clone(), fixture::main(code)]);
+            fixture::called(&mut fixture::vm_with(&story, library), "main")
+        };
+
+        let kept = SurfaceValue::Bool(true);
+        assert_eq!(
+            returned(&once),
+            Ok(Vec::from([fixture::text("function"), kept.clone()]))
+        );
+        assert_eq!(returned(&again), Ok(Vec::from([kept])));
+    }
+
+    #[test]
+    fn a_sibling_shares_the_program_and_what_linking_resolved_and_nothing_of_the_story() {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[Code::Int(1), Code::global("score")]));
+        packed.function(Function::named("raise").body(&[
+            Code::get("score"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::set("score"),
+        ]));
+        let (mut first, _) = fixture::declared(&packed);
+        first.call("raise", &[]).unwrap();
+
+        let (second, declared) = first.sibling(fixture::Silent::default());
+
+        assert_eq!(declared.diagnostics, []);
+        assert!(Arc::ptr_eq(&first.story.linked, &second.story.linked));
+        assert!(Arc::ptr_eq(first.program(), second.program()));
+        assert_eq!(first.global("score"), Ok(SurfaceValue::Number(2.0)));
+        assert_eq!(second.global("score"), Ok(SurfaceValue::Number(1.0)));
+        assert!(second.standing().untouched);
+    }
+
+    #[test]
+    fn a_global_is_read_from_outside_once_it_was_given_a_value() {
+        let mut packed = Packed::new();
+        packed.function(Function::named("fill").body(&[
+            Code::str("name"),
+            Code::str("Ana"),
+            Code::MakeTable { pairs: 1 },
+            Code::set("player"),
+            Code::Nil,
+            Code::set("cleared"),
+            Code::get("unset"),
+            Code::Pop,
+        ]));
+        let (mut vm, _) = fixture::declared(&packed);
+        assert_eq!(vm.global("player"), Err(GlobalError::UnknownGlobal));
+
+        vm.call("fill", &[]).unwrap();
+
+        let name = (b"name"[..].into(), SurfaceValue::String(b"Ana"[..].into()));
+        assert_eq!(
+            vm.global("player"),
+            Ok(SurfaceValue::Map(Vec::from([name])))
+        );
+        assert_eq!(vm.global("cleared"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("unset"), Err(GlobalError::UnknownGlobal));
+        assert_eq!(vm.global("nowhere"), Err(GlobalError::UnknownGlobal));
+    }
+
+    #[test]
+    fn a_program_with_an_instruction_the_vm_does_not_run_or_a_function_it_lacks_makes_no_vm() {
+        let make = |packed: &Packed| {
+            let program = Arc::new(Program::from_bytes(&packed.pack()).unwrap());
+            Vm::new(
+                program,
+                Arc::new(fixture::library()),
+                fixture::Silent::default(),
+            )
+            .err()
+        };
+        let unknown = Packed::of_scene(&[Code::call_std("nowhere", 0), Code::Done]);
+        let unread = Packed::of_scene(&[Code::get("nowhere"), Code::Pop, Code::Done]);
+        let refused = Packed::of_scene(&[
+            Code::Int(1),
+            Code::Raw {
+                opcode: NEWLINE,
+                flags: 0,
+                aux: 0,
+                arg: 0,
+            },
+            Code::Done,
+        ]);
+        let cleared = Packed::of_scene(&[
+            Code::Raw {
+                opcode: CONST,
+                flags: 0,
+                aux: CLEARED,
+                arg: 0,
+            },
+            Code::Done,
+        ]);
+
+        assert_eq!(
+            make(&unknown),
+            Some(LinkError::UnknownFunction {
+                name: "nowhere".into()
+            })
+        );
+        assert_eq!(make(&unread), None);
+        let Some(LinkError::Instruction { address }) = make(&refused) else {
+            panic!("the program was linked");
+        };
+        assert_eq!(address.offset(), 2);
+        assert!(matches!(
+            make(&cleared),
+            Some(LinkError::Instruction { .. })
+        ));
     }
 }

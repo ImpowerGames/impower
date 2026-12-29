@@ -36,7 +36,7 @@ const FEED = `define character.mia {
 }
 component feed(who) {
   stream {
-    template.dialogue #speaker={who} { text }
+    template #kind=dialogue #speaker={who} { text }
   }
 }
 `;

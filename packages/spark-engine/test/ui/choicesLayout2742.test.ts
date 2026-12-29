@@ -485,7 +485,7 @@ ${MENU}`);
 
   test("a project whose own main holds the option buttons keeps its menu there", async () => {
     const h = await play(`layout main {
-  dialogue #clear { text }
+  content #kind=dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }
 }

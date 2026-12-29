@@ -21,7 +21,7 @@ define character.MIA {
 
 layout phone {
   stream.thread ${props} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

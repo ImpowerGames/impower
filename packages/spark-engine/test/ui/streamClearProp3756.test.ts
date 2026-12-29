@@ -15,10 +15,10 @@ define character.SAM {
 }
 `;
 
-const PLAIN = "template.dialogue.bubble { text }";
+const PLAIN = "template.bubble #kind=dialogue { text }";
 
-const REPLIES = `template.dialogue.incoming #variant=receive { text }
-    template.dialogue.outgoing #variant=send #add=after { text }`;
+const REPLIES = `template.incoming #kind=dialogue #variant=receive { text }
+    template.outgoing #kind=dialogue #variant=send #add=after { text }`;
 
 const phone = (props: string, templates = PLAIN, beside = "") => `layout phone {
   stream.thread ${props} {
@@ -288,8 +288,8 @@ describe("`#clear`, `#replace=run` and `#carry` together (I-3756)", () => {
     const h = await play(
       script(
         `layout phone {
-  stream.left #clear #carry=1 { template.dialogue.bubble #speaker=MIA { text } }
-  stream.right { template.dialogue.bubble #speaker=SAM { text } }
+  stream.left #clear #carry=1 { template.bubble #kind=dialogue #speaker=MIA { text } }
+  stream.right { template.bubble #kind=dialogue #speaker=SAM { text } }
 }
 `,
         "MIA: one\nMIA: two\nSAM: three\nMIA: four",
@@ -307,8 +307,8 @@ describe("`#clear`, `#replace=run` and `#carry` together (I-3756)", () => {
     const h = await play(
       script(
         `layout phone {
-  stream.left #advance=auto #pause=0.2s #replace=run #clear { template.dialogue.bubble #speaker=MIA { text } }
-  stream.right #advance=auto #pause=0.2s { template.dialogue.bubble #speaker=SAM #add=after { text } }
+  stream.left #advance=auto #pause=0.2s #replace=run #clear { template.bubble #kind=dialogue #speaker=MIA { text } }
+  stream.right #advance=auto #pause=0.2s { template.bubble #kind=dialogue #speaker=SAM #add=after { text } }
 }
 `,
         "MIA: zero >\nMIA: one\nSAM: two\nMIA: three",
