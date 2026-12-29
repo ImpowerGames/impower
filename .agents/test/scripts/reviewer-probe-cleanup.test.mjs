@@ -237,18 +237,40 @@ console.log('PASS: parent backoff rechecks reservations and retains staged proof
 }
 console.log('PASS: permanent parent failures are not replayed by sibling retries or left as stale diagnostics');
 
-fs.mkdirSync(path.join(directory,'contended','.git'),{recursive:true});
 const guard=path.join(reservationRoot,'guard.json');
+for(const released of [1,3]){
+  const probe=path.join(directory,'briefly-contended');
+  fs.mkdirSync(path.join(probe,'.git'),{recursive:true});
+  fs.writeFileSync(guard,JSON.stringify({owner:coordinator}));
+  const wait=Atomics.wait,backoffs=[];
+  Atomics.wait=(...args)=>{
+    if(args[3]<1000)return wait(...args);
+    backoffs.push(args[3]);
+    if(backoffs.length===released)fs.unlinkSync(guard);
+    return 'timed-out';
+  };
+  try{assert.doesNotThrow(()=>removeProbeCheckouts(directory,{reservationRoot}),'a guard released during the backoff must not fail the cleanup');}
+  finally{Atomics.wait=wait;fs.rmSync(guard,{force:true});}
+  assert.equal(backoffs.length,released);
+  assert.ok(backoffs.every((delay,at)=>at===0||delay>backoffs[at-1]),'each backoff is longer than the one before');
+  assert.equal(fs.existsSync(probe),false,'the clone goes once the guard is free');
+}
+console.log('PASS: a guard held by another transaction is retried with backoff until it is free');
+
+fs.mkdirSync(path.join(directory,'contended','.git'),{recursive:true});
 fs.writeFileSync(guard,JSON.stringify({owner:coordinator}));
 const began=Date.now();
+const originalWait=Atomics.wait,exhausted=[];
+Atomics.wait=(...args)=>{if([11,12].includes(args[3]))exhausted.push(args[3]);return originalWait(...args);};
 try{
-  assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot}),error=>{
+  assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot,guardDelays:[11,12]}),error=>{
     assert.ok(error.message.includes(`recorded guard owner PID ${coordinator.pid}, start ${coordinator.start}`));
     assert.ok(error.message.includes(directory),'guard refusal must name the preserved reviewer directory');
     assert.ok(error.message.includes('removed 0 files and 0 links'));
     return true;
   });
-}finally{fs.unlinkSync(guard);}
+}finally{Atomics.wait=originalWait;fs.unlinkSync(guard);}
+assert.deepEqual(exhausted,[11,12],'a guard that stays held is retried once per backoff and then reported');
 assert.ok(Date.now()-began>=4900,'existing reservation guard contention waits within its bound');
 assert.ok(fs.existsSync(path.join(directory,'contended','.git')),'exhausted contention removes nothing');
 removeProbeCheckouts(directory,{reservationRoot});
@@ -260,7 +282,7 @@ for(const [record,state] of [['{}','recorded guard owner PID unknown, start unkn
   fs.writeFileSync(path.join(probe,'proof'),'retained');
   fs.writeFileSync(guard,record);
   try{
-    assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot}),error=>{
+    assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot,guardDelays:[]}),error=>{
       assert.ok(error.message.includes(guard));
       assert.ok(error.message.includes(state));
       assert.ok(error.message.includes(directory));

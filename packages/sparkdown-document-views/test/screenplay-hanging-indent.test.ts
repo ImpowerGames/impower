@@ -192,6 +192,8 @@ describe("a wrapped row of an alternative", () => {
     for (const draw of draws) expect(draw.x + draw.width).toBeLessThanOrEqual(612);
   });
 
+  const outerEdge = (inner: number, { lineLeft }: PageRows) => (inner + lineLeft) / 2;
+
   it("continues under its text on a source line shared with other printed rows, which keep their own edge, on the page", async () => {
     const rows = await pageRows();
     const near = (a: number | undefined, b: number, label: string, within = 0.5) => expect(Math.abs(a! - b), label).toBeLessThan(within);
@@ -204,36 +206,37 @@ describe("a wrapped row of an alternative", () => {
     }
     const text = rows["shared with text"]!;
     near(text.others["Short."], text.rows[0]!, "Short.");
-    near(text.others["}"], text.lineLeft, "closing brace", 1);
-    near(text.others["Afterwards."], text.lineLeft, "Afterwards.", 1);
+    near(text.others["}"], outerEdge(text.rows[0]!, text), "closing brace", 1);
+    near(text.others["Afterwards."], outerEdge(text.rows[0]!, text), "Afterwards.", 1);
     const block = rows["shared with a block"]!;
     near(block.others["One."], block.rows[0]!, "One.");
     near(block.others["Two."], block.rows[0]!, "Two.");
-    near(block.others["}"], block.lineLeft, "first block's closing brace", 1);
-    near(block.others["{"], block.lineLeft, "second block's opening brace", 1);
+    near(block.others["}"], outerEdge(block.rows[0]!, block), "first block's closing brace", 1);
+    near(block.others["{"], outerEdge(block.rows[0]!, block), "second block's opening brace", 1);
   }, 120_000);
 
   it("leaves an unmarked row sharing a hanging line to wrap from the line's edge, on the page as in the PDF", async () => {
     const found = (await pageRows())["unmarked text wrapping after a block"]!;
     expect(found.rows.length).toBeGreaterThan(1);
-    for (const left of found.rows) expect(Math.abs(left - found.lineLeft), "page row").toBeLessThan(1);
-    expect(found.others["One."]! - found.lineLeft, "the alternative still hangs").toBeGreaterThan(5);
-    const draws = await pdfDraws(["scene s", `  queue | One. | Two. end : ${LONG}`, "end", ""].join("\n"));
-    const brace = draws.find((draw) => draw.text.trim() === "{")!;
+    const edge = outerEdge(found.others["One."]!, found);
+    for (const left of found.rows) expect(Math.abs(left - edge), "page row").toBeLessThan(1);
+    expect(found.others["One."]! - edge, "the alternative still hangs").toBeGreaterThan(5);
+    const draws = await pdfDraws(["scene s", "  queue", `    | queue | One. | Two. end : ${LONG}`, "  end", "end", ""].join("\n"));
+    const brace = draws.find((draw) => draw.text.trim() === "}")!;
     const rows = pdfRows(draws);
     expect(rows.length).toBeGreaterThan(1);
     for (const x of rows) expect(Math.abs(x - brace.x), "PDF row").toBeLessThan(0.01);
   }, 120_000);
 
   it("hangs each row by its own depth when one source line holds rows of two depths, on the page as in the PDF", async () => {
-    const script = ["scene s", "  if flag then", `    queue | ${LONG} | Short. end : Outer tail.`, "  end", "end", ""].join("\n");
+    const script = ["scene s", "  if flag then", "    queue", `      | queue | ${LONG} | Short. end : Outer tail.`, "    end", "  end", "end", ""].join("\n");
     const found = (await pageRows())["mixed depths on one line"]!;
     expect(found.rows.length).toBeGreaterThan(1);
     expect(found.markLeft).toBeLessThan(found.rows[0]!);
     for (const left of found.rows) expect(Math.abs(left - found.rows[0]!), "page row").toBeLessThan(0.5);
     expect(Math.abs(found.others["Short."]! - found.rows[0]!), "Short.").toBeLessThan(0.5);
-    const cell = (found.rows[0]! - found.markLeft) / 4;
-    expect(Math.abs(found.others["Outer tail."]! - (found.markLeft + 2 * cell)), "Outer tail.").toBeLessThan(1);
+    const cell = (found.rows[0]! - found.markLeft) / 6;
+    expect(Math.abs(found.others["Outer tail."]! - (found.markLeft + 4 * cell)), "Outer tail.").toBeLessThan(1);
     const draws = await pdfDraws(script);
     const rows = pdfRows(draws);
     expect(rows.length).toBeGreaterThan(1);
@@ -271,14 +274,14 @@ describe("a wrapped row of an alternative", () => {
   }, 120_000);
 
   it("hangs the first arm of a block that follows a nested block on its source line as the PDF does", async () => {
-    const script = ["scene s", `  queue | queue | In A. | In B. end | Out. end queue | ${LONG} | Four. end`, "end", ""].join("\n");
+    const script = ["scene s", "  queue", `    | queue | queue | In A. | In B. end | Out. end queue | ${LONG} | Four. end`, "  end", "end", ""].join("\n");
     const found = (await pageRows())["a block after a nested block"]!;
     expect(found.rows.length).toBeGreaterThan(1);
     expect(found.markLeft).toBeLessThan(found.rows[0]!);
     for (const left of found.rows) expect(Math.abs(left - found.rows[0]!), "page row").toBeLessThan(0.5);
     expect(Math.abs(found.others["Four."]! - found.rows[0]!), "Four.").toBeLessThan(0.5);
     expect(Math.abs(found.others["Out."]! - found.rows[0]!), "Out.").toBeLessThan(0.5);
-    const cell = (found.rows[0]! - found.markLeft) / 2;
+    const cell = (found.rows[0]! - found.markLeft) / 4;
     expect(Math.abs(found.others["In A."]! - (found.rows[0]! + 2 * cell)), "In A.").toBeLessThan(1);
     expect(Math.abs(found.others["In B."]! - found.others["In A."]!), "In B.").toBeLessThan(0.5);
     const rows = pdfRows(await pdfDraws(script));
@@ -318,12 +321,12 @@ describe("a wrapped row of an alternative", () => {
 const SHARED_LINE_ROWS: [string, string, string[]][] = [
   [
     "a function then a block",
-    ["scene s", "  Before.", "  function f() end queue | One. | Two. end", "  After.", "end", ""].join("\n"),
+    ["scene s", "  Before.", "  queue", "    | function f() end queue | One. | Two. end", "  end", "  After.", "end", ""].join("\n"),
     ["Before.", "{", "One.", "Two.", "}", "After."],
   ],
   [
     "a block then a function",
-    ["scene s", "  Before.", "  queue | One. | Two. end function f() end", "  After.", "end", ""].join("\n"),
+    ["scene s", "  Before.", "  queue", "    | queue | One. | Two. end function f() end", "  end", "  After.", "end", ""].join("\n"),
     ["Before.", "{", "One.", "Two.", "}", "After."],
   ],
 ];

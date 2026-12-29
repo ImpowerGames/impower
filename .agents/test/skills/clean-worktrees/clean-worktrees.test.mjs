@@ -803,6 +803,11 @@ function makeWorld() {
           return fail(`error: failed to delete '${t.path}': Permission denied`, 255);
         }
         if (t.blockedFirst) return fail(`error: failed to delete '${t.path}': Filename too long`, 255);
+        if (t.leaves) {
+          Object.assign(onDisk(t.path), { size: 0, gutted: ["held", "unreadable"].includes(t.leaves) });
+          if (t.leaves === "unreadable") t.unreadable = [["node_modules", "EACCES"]];
+          return ok();
+        }
         w.disk.delete(t.path.toLowerCase());
         w.removed.push(t.branch);
         return ok();
@@ -878,6 +883,7 @@ function makeWorld() {
     isLink: (p) => w.linkTargets?.has(path.resolve(p).toLowerCase()) === true,
     unlinkLinks: (p) => {
       const t = onDisk(p)?.tree;
+      if (t?.leaves === "links held") throw Object.assign(new Error("EPERM: operation not permitted, unlink"), { code: "EPERM" });
       w.unlinked.push(path.resolve(p));
       const count = t?.links?.length ?? 0;
       if (t) t.links = [];
@@ -905,6 +911,8 @@ function makeWorld() {
         unreadable: (t?.unreadable ?? []).map(([u, code]) => `${path.join(abs, u)}: ${code}`),
       };
     },
+    lockApply: async () => ({ release: () => {} }),
+    runningApply: () => null,
     freeSpace: () => 26 * GB,
     pidAlive: (pid) => pid === LIVE_PID,
     readLog: () => w.log.join("\n"),
@@ -1538,6 +1546,36 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       return found;
     };
   };
+  await step("a worktree whose directory git leaves behind while reporting success is finished, and is failed with what remains when it cannot be", async () => {
+    const leaving = (leaves) => {
+      const pw = makeWorld();
+      const at = R("impower.worktrees/fix/107-links-left");
+      addTree(pw, { path: at, branch: "fix/107-links-left", leaves, links: [["node_modules/a", path.join(at, "packages", "a")], [".claude/skills", path.join(at, ".agents", "skills")]] });
+      return { pw, at };
+    };
+    const { pw, at } = leaving("links");
+    expectRows((await run(mainFn, pw, MAIN, "--apply", "--root", MAIN)).out, [["fix/107-links-left", "removed", "git worktree remove reported success but left the directory with 2 links in it; they were unlinked, targets untouched, and the directory was removed directly"]]);
+    assert.ok(!pw.disk.has(at.toLowerCase()), "the directory a removed row names is still there");
+    assert.ok(!pw.branches.has("fix/107-links-left"), "the branch is still there");
+    for (const [leaves, freed, remains] of [["held", "12.0 GB", "(EPERM); 0 B remain there; once"], ["links held", "12.0 GB", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there; once"], ["unreadable", "11.0 GB", "(EPERM); 0 B remain there, and 1 directory or link inside it could not be read (node_modules: EACCES); once"]]) {
+      const { pw: stuck, at: left } = leaving(leaves);
+      const r = await run(mainFn, stuck, MAIN, "--apply", "--root", MAIN);
+      assert.equal(r.status, 1, r.out);
+      assert.ok(r.out.includes(`, freeing ${freed};`), `${leaves}: the freed space is not ${freed}:\n${r.out}`);
+      expectRows(r.out, [["fix/107-links-left", "failed", "git worktree remove reported success but left", remains.replaceAll("/", path.sep), "the branch stays until then"]]);
+      assert.ok(stuck.disk.has(left.toLowerCase()), `${leaves}: the directory went`);
+      assert.ok(stuck.branches.has("fix/107-links-left"), `${leaves}: the branch of a directory still there was deleted`);
+      expectRows((await run(mainFn, stuck, MAIN)).out, [[rel(left), "keep", "(not a worktree)", "failed to remove it", "its branch fix/107-links-left is still local"]]);
+    }
+    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly; its branch fix/107-links-left stays"], ["held", 1, "git worktree remove reported success but left"]]) {
+      const { pw: named, at: dir } = leaving(leaves);
+      const r = await run(mainFn, named, MAIN, "--apply", "--root", MAIN, "--remove", dir);
+      assert.equal(r.status, status, r.out);
+      assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
+      assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
+      assert.ok(named.branches.has("fix/107-links-left"), `${leaves}: --remove deleted the branch`);
+    }
+  });
   await step("a leftover keeps its place in the log when the rename test could not rename it back, and gets none where the file system gives no creation time", async () => {
     const at = path.join(OTHER, "fix", "106-gutted");
     const left = async (identity) => {
@@ -2168,6 +2206,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../repos.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "repos.mjs")).href));
   text = text.replace('"../../scripts/review-job-root.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "review-job-root.mjs")).href));
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
+  text = text.replace('"./apply-lock.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "apply-lock.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
@@ -2770,7 +2809,9 @@ try {
   await control("--remove takes a tree that is in use", [["if (holds.length) die(", "if (false) die("]], ["--remove refuses a tree a process is using", "--remove refuses a tree whose dev servers are up", "--remove refuses when the processes cannot be listed"]);
   await control("--remove takes a tree holding a link that leads outside it", [["if (blocked) die(", "if (false) die("]], ["--remove refuses a link that leads outside the tree", "--remove refuses a directory it cannot read"]);
   await control("--remove takes the default branch's worktree", [["if (entry?.branch && ctx.defaultBranches.has(entry.branch)) die(", "if (false) die("]], ["--remove refuses the default branch's worktree"]);
-  await control("--remove follows the links inside", [["unlinked = deps.unlinkLinks(abs);", "unlinked = 0;"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
+  await control("--remove follows the links inside", [["unlinked = deps.unlinkLinks(abs);\n  } catch (err) {", "unlinked = 0;\n  } catch (err) {"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
+  await control("a directory git leaves while reporting success is called removed", [["if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);", "if (rm.status === 0) return null;"]], ["a worktree whose directory git leaves behind"]);
+  await control("the links in a directory git leaves are not unlinked first", [["unlinked = deps.unlinkLinks(abs);\n    deps.removeDir(abs);", "deps.removeDir(abs);"]], ["a worktree whose directory git leaves behind"]);
   await control("--remove deletes the branch", [["const what = live ? \"worktree\" : \"directory\";", "if (entry?.branch) deps.exec(\"git\", [\"branch\", \"-D\", entry.branch], ctx.mainRoot); const what = live ? \"worktree\" : \"directory\";"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
 } finally {
   fs.rmSync(controls, { recursive: true, force: true });
@@ -3189,6 +3230,21 @@ try {
     assert.ok(!fs.existsSync(path.dirname(applied)) && fs.existsSync(elsewhere), "the empty type directory stays, or the folder went with it");
     assert.ok(!branches().includes("chore/75-elsewhere"), "the branch is still there");
     assert.ok(!git(mainRoot, "worktree", "list", "--porcelain").includes("75-elsewhere"), "git still lists the worktree");
+  });
+
+  await check("as a command, --apply leaves no directory of a merged worktree that holds links into itself", () => {
+    mergedWorktree("chore/78-links-inside", true);
+    const at = wt("chore/78-links-inside");
+    const real = path.join(at, ".deep", "real");
+    fs.mkdirSync(real, { recursive: true });
+    fs.writeFileSync(path.join(real, "f.txt"), "x");
+    fs.mkdirSync(path.join(at, "node_modules"));
+    for (const name of ["a", "b"]) fs.symlinkSync(real, path.join(at, "node_modules", name), "junction");
+    const r = cli(mainRoot, "--apply", "--root", mainRoot);
+    assert.equal(r.status, 0, r.out);
+    assert.match(rowOf(r.out, "78-links-inside"), /^removed\s/);
+    assert.ok(!fs.existsSync(at), `${at} was reported removed and is still there`);
+    assert.ok(!branches().includes("chore/78-links-inside"), "the branch is still there");
   });
 
   await check("as a command, --apply keeps a merged worktree that holds another one, whose uncommitted work stays", () => {
@@ -4068,6 +4124,75 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.ok(fs.existsSync(lateNote) && fs.existsSync(mixed) && fs.existsSync(mixedNote) && fs.existsSync(mixedLaunch), "a file of a live or foreign session was removed");
       for (const gone of [finished, finishedNote, launch, retired, retiredNote, cliWriter, moved, left]) assert.equal(fs.existsSync(gone), false, `${gone} survived apply`);
       for (const kept of [pointed, pointedNote, unattributed, other, taken]) assert.ok(fs.existsSync(kept), `${kept} was removed`);
+    });
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+{
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-clean-short-layout-")));
+  console.log(`Scratch short session layout parent: ${scratch}`);
+  const mainRoot = path.join(scratch, "repo");
+  const pointers = path.join(mainRoot, ".git", "orchestrate-issues");
+  fs.mkdirSync(pointers, { recursive: true });
+  const short = path.join(scratch, "claude", "s");
+  const make = (session, name, owner) => {
+    const dir = path.join(short, session, "scratchpad", name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "out.jsonl"), "{}");
+    if (owner) fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify(owner));
+    return dir;
+  };
+  const goneTree = path.join(scratch, "repo.worktrees", "fix", "32-gone");
+  const elsewhere = path.join(scratch, "elsewhere");
+  const closed = make("014512700446", "writer-30-a", { issue: 30, worktree: mainRoot });
+  const note = path.join(path.dirname(closed), "notes.txt");
+  fs.writeFileSync(note, "left over");
+  const nested = make("751926435636", path.join("w", "writer-31-b"), { issue: 31, worktree: mainRoot });
+  const gone = make("751926435636", "writer-32-c", { issue: 32, worktree: goneTree });
+  const launch = make("751926435636", path.join("w", "launch-31-d"), null);
+  const resume = make("751926435636", "resume-31-e", null);
+  const open = make("751926435636", "writer-40-f", { issue: 40, worktree: mainRoot });
+  const openLaunch = make("751926435636", "launch-40-g", null);
+  const pointed = make("751926435636", "writer-33-h", { issue: 33, worktree: mainRoot });
+  const running = make("751926435636", "launch-34-i", null);
+  const mixedOurs = make("060081644996", "writer-35-j", { issue: 35, worktree: mainRoot });
+  const mixedOther = make("060081644996", "writer-36-k", { issue: 36, worktree: elsewhere });
+  const other = make("997608918208", "writer-37-l", { issue: 37, worktree: elsewhere });
+  const unowned = make("081965448028", "launch-38-m", null);
+  const notSession = make("0819654480281", "writer-39-n", { issue: 39, worktree: mainRoot });
+  fs.writeFileSync(path.join(pointers, "Owner_tickets-33.json"), JSON.stringify({ record: path.join(pointed, "run.json"), coordinator: "local_x" }));
+  try {
+    await check("session scratch in the desktop app's claude/s/<12 digits> folders is listed, attributed by owner record and cleared by the rules of the other layouts", async () => {
+      const lines = [];
+      const ctx = { mainRoot, processes: { ok: true, list: [{ pid: 7, name: "claude.exe", cmd: `claude --add-dir ${running}` }] } };
+      const deps = { ...liveDeps, tmpdir: () => scratch, log: (line) => lines.push(line), pid: () => 1, processes: () => ctx.processes, exec: (cmd, args, cwd, timeout) => {
+        if (cmd === "git" && args[0] === "worktree") return { status: 0, out: `worktree ${mainRoot}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n`, err: "" };
+        if (cmd !== "gh") return liveDeps.exec(cmd, args, cwd, timeout);
+        return { status: 0, out: /\/issues\/40$/.test(args[1]) ? "open" : "closed", err: "" };
+      } };
+      const dry = await cleanWriterArtifacts(ctx, deps, false, () => assert.fail("a dry run recorded rows"));
+      const removable = [closed, nested, gone, launch, resume, mixedOurs];
+      const kept = [open, openLaunch, pointed, running, mixedOther];
+      assert.deepEqual(Object.fromEntries(dry.rows.map((r) => [path.relative(short, r.path), r.decision])), Object.fromEntries([
+        ...[...removable, path.dirname(closed)].map((p) => [path.relative(short, p), "remove"]),
+        ...kept.map((p) => [path.relative(short, p), "keep"]),
+      ]));
+      const why = (p) => dry.rows.find((r) => r.path === p).why;
+      assert.ok(dry.rows.every((r) => r.size > 0 && r.why), "a row has no size or no reason");
+      assert.match(why(closed), /#30 is closed/);
+      assert.match(why(gone), /whose worktree .*32-gone is gone/);
+      assert.match(why(open), /#40 is open/);
+      assert.match(why(openLaunch), /#40 is open/);
+      assert.match(why(pointed), /the coordinator pointer .*Owner_tickets-33\.json names its run record/);
+      assert.match(why(running), /\b7\b/);
+      assert.match(why(mixedOther), /another checkout's cleanup owns it/);
+      assert.equal(lines.filter((line) => line === `session scratch under ${short} (the desktop app's folder for the sessions of every project):`).length, 1);
+      const run = await cleanWriterArtifacts(ctx, deps, true, () => {});
+      assert.equal(run.failed, 0);
+      for (const p of [...removable, note]) assert.equal(fs.existsSync(p), false, `${p} survived apply`);
+      for (const p of [...kept, other, unowned, notSession]) assert.ok(fs.existsSync(p), `${p} was removed`);
     });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });

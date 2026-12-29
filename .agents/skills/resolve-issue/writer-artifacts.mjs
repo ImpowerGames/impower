@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { removeTreeEntries } from '../../scripts/link-safe-removal.mjs';
 import { protectPrivatePath } from '../../scripts/reviewer-security.mjs';
 
 const within = (root, file) => {
@@ -75,14 +76,23 @@ export function allocateWriterArtifacts({ parent, issue, writer, session, worktr
     if (path.dirname(ancestor) === ancestor) break;
   }
   const artifactDir = fs.mkdtempSync(path.join(directory, `writer-${issue}-`));
-  protectPrivatePath(artifactDir);
-  const result = { artifactDir, commitMessage: path.join(artifactDir, 'commit-msg.txt'), prBody: path.join(artifactDir, 'pr-body.md'), ownerFile: path.join(artifactDir, 'owner.json') };
-  const owner = { issue, writer, session, attempt: path.basename(artifactDir), worktree: fs.realpathSync.native(worktree), createdAt: new Date().toISOString(), ...result };
-  fs.writeFileSync(result.ownerFile, JSON.stringify(owner, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-  fs.writeFileSync(result.commitMessage, '', { flag: 'wx', mode: 0o600 });
-  fs.writeFileSync(result.prBody, '', { flag: 'wx', mode: 0o600 });
-  if (JSON.stringify(JSON.parse(fs.readFileSync(result.ownerFile, 'utf8'))) !== JSON.stringify(owner)) throw new Error(`Artifact ownership read-back failed: ${result.ownerFile}`);
-  return result;
+  try {
+    protectPrivatePath(artifactDir);
+    const result = { artifactDir, commitMessage: path.join(artifactDir, 'commit-msg.txt'), prBody: path.join(artifactDir, 'pr-body.md'), ownerFile: path.join(artifactDir, 'owner.json') };
+    const owner = { issue, writer, session, attempt: path.basename(artifactDir), worktree: fs.realpathSync.native(worktree), createdAt: new Date().toISOString(), ...result };
+    fs.writeFileSync(result.ownerFile, JSON.stringify(owner, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    fs.writeFileSync(result.commitMessage, '', { flag: 'wx', mode: 0o600 });
+    fs.writeFileSync(result.prBody, '', { flag: 'wx', mode: 0o600 });
+    if (JSON.stringify(JSON.parse(fs.readFileSync(result.ownerFile, 'utf8'))) !== JSON.stringify(owner)) throw new Error(`Artifact ownership read-back failed: ${result.ownerFile}`);
+    return result;
+  } catch (error) {
+    try {
+      removeTreeEntries(artifactDir, { delays: [250, 1000], refuseLinks: true, force: true });
+    } catch (removal) {
+      throw new Error(`${error.message}; the unfinished directory ${artifactDir} could not be removed (${removal.message})`, { cause: error });
+    }
+    throw error;
+  }
 }
 
 export function main(args = process.argv.slice(2)) {

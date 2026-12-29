@@ -1,3 +1,5 @@
 scene start
-  queue | apple | banana | cherry end
+  queue
+    | queue | apple | banana | cherry end
+  end
 end

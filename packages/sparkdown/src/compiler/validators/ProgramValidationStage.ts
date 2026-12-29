@@ -4,6 +4,7 @@ import {
   type FastTierDiagnostics,
   type RuleDiagnostics,
 } from "../diagnostics/fastTierDiagnostics";
+import { oneReportPerKeywordLine } from "../diagnostics/keywordLineDiagnostics";
 import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -250,6 +251,9 @@ export class ProgramValidationStage {
     }
 
     flushDeferredDiagnostics(program, plan.deferredDiagnostics);
+    for (const [uri, diagnostics] of Object.entries(program.diagnostics ?? {})) {
+      program.diagnostics![uri] = oneReportPerKeywordLine(diagnostics, this._host.documents.get(uri), this._host.documents.tree(uri));
+    }
   }
 
   protected buildCheckSteps(program: SparkProgram): CheckStep[] {
@@ -277,6 +281,7 @@ export class ProgramValidationStage {
     const runTypeCheck = (target: SparkProgram) => {
       const base = (p: SparkProgram) => {
         const request = checkTypes(this.typeCheckHost, p);
+        p.typeNames = request.definitions.typeNames;
         if (this._activeCommit) this._typeCheckRequests.set(p, request);
       };
       if (this.typeCheckOverride) {

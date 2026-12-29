@@ -57,7 +57,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Punctuation [22..23]: "."
  │   │   │   │       │   │   └─ TextChunk_end 23
  │   │   │   │       │   ├─ Break [23..26]
- │   │   │   │       │   │   └─ Break_c1 [23..26]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [23..26]
+ │   │   │   │       │   │       └─ BreakMark [23..26]: " > "
  │   │   │   │       │   └─ TextChunk [26..30]
  │   │   │   │       │       ├─ TextChunk_begin 26
  │   │   │   │       │       ├─ TextChunk_content [26..30]
@@ -107,7 +108,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Punctuation [41..42]: "."
  │   │   │   │       │   │   └─ TextChunk_end 42
  │   │   │   │       │   └─ Break [42..44]
- │   │   │   │       │       └─ Break_c1 [42..44]: " >"
+ │   │   │   │       │       └─ Break_c1 [42..44]
+ │   │   │   │       │           └─ BreakMark [42..44]: " >"
  │   │   │   │       └─ LineEnd_end 44
  │   │   │   └─ InlineDialogue_end 44
  │   │   ├─ Newline [44..45]: "\n"
@@ -122,7 +124,8 @@ sparkdown [0..184]
  │   │   │   │       │       └─ OptionalWhitespace 47
  │   │   │   │       ├─ ActionLineEnd_content [47..48]
  │   │   │   │       │   └─ Break [47..48]
- │   │   │   │       │       └─ Break_c1 [47..48]: ">"
+ │   │   │   │       │       └─ Break_c1 [47..48]
+ │   │   │   │       │           └─ BreakMark [47..48]: ">"
  │   │   │   │       └─ ActionLineEnd_end 48
  │   │   │   └─ ImplicitAction_end 48
  │   │   ├─ Newline [48..49]: "\n"
@@ -137,7 +140,8 @@ sparkdown [0..184]
  │   │   │   │       │       └─ OptionalWhitespace 51
  │   │   │   │       ├─ ActionLineEnd_content [51..58]
  │   │   │   │       │   ├─ Break [51..53]
- │   │   │   │       │   │   └─ Break_c1 [51..53]: "> "
+ │   │   │   │       │   │   └─ Break_c1 [51..53]
+ │   │   │   │       │   │       └─ BreakMark [51..53]: "> "
  │   │   │   │       │   └─ TextChunk [53..58]
  │   │   │   │       │       ├─ TextChunk_begin 53
  │   │   │   │       │       ├─ TextChunk_content [53..58]
@@ -183,7 +187,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │               └─ OptionalWhitespace [74..75]: " "
  │   │   │   │       │   │   └─ TextChunk_end 75
  │   │   │   │       │   └─ Break [75..76]
- │   │   │   │       │       └─ Break_c1 [75..76]: ">"
+ │   │   │   │       │       └─ Break_c1 [75..76]
+ │   │   │   │       │           └─ BreakMark [75..76]: ">"
  │   │   │   │       └─ ActionLineEnd_end 76
  │   │   │   └─ ImplicitAction_end 76
  │   │   ├─ Newline [76..77]: "\n"
@@ -235,7 +240,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Word [91..92]: "C"
  │   │   │   │       │   │   └─ TextChunk_end 92
  │   │   │   │       │   ├─ Break [92..95]
- │   │   │   │       │   │   └─ Break_c1 [92..95]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [92..95]
+ │   │   │   │       │   │       └─ BreakMark [92..95]: " > "
  │   │   │   │       │   └─ TextChunk [95..96]
  │   │   │   │       │       ├─ TextChunk_begin 95
  │   │   │   │       │       ├─ TextChunk_content [95..96]
@@ -267,7 +273,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Word [102..103]: "E"
  │   │   │   │       │   │   └─ TextChunk_end 103
  │   │   │   │       │   ├─ Break [103..106]
- │   │   │   │       │   │   └─ Break_c1 [103..106]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [103..106]
+ │   │   │   │       │   │       └─ BreakMark [103..106]: " > "
  │   │   │   │       │   └─ TextChunk [106..107]
  │   │   │   │       │       ├─ TextChunk_begin 106
  │   │   │   │       │       ├─ TextChunk_content [106..107]
@@ -299,7 +306,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Word [113..114]: "G"
  │   │   │   │       │   │   └─ TextChunk_end 114
  │   │   │   │       │   ├─ Break [114..117]
- │   │   │   │       │   │   └─ Break_c1 [114..117]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [114..117]
+ │   │   │   │       │   │       └─ BreakMark [114..117]: " > "
  │   │   │   │       │   └─ TextChunk [117..118]
  │   │   │   │       │       ├─ TextChunk_begin 117
  │   │   │   │       │       ├─ TextChunk_content [117..118]
@@ -335,7 +343,8 @@ sparkdown [0..184]
  │   │   │   │       │   │   │   └─ Word [133..134]: "I"
  │   │   │   │       │   │   └─ TextChunk_end 134
  │   │   │   │       │   ├─ Break [134..137]
- │   │   │   │       │   │   └─ Break_c1 [134..137]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [134..137]
+ │   │   │   │       │   │       └─ BreakMark [134..137]: " > "
  │   │   │   │       │   └─ TextChunk [137..138]
  │   │   │   │       │       ├─ TextChunk_begin 137
  │   │   │   │       │       ├─ TextChunk_content [137..138]
@@ -384,7 +393,8 @@ sparkdown [0..184]
  │   │       │   │   │   │   │   └─ Punctuation [154..155]: "."
  │   │       │   │   │   │   └─ TextChunk_end 155
  │   │       │   │   │   ├─ Break [155..158]
- │   │       │   │   │   │   └─ Break_c1 [155..158]: " > "
+ │   │       │   │   │   │   └─ Break_c1 [155..158]
+ │   │       │   │   │   │       └─ BreakMark [155..158]: " > "
  │   │       │   │   │   └─ TextChunk [158..162]
  │   │       │   │   │       ├─ TextChunk_begin 158
  │   │       │   │   │       ├─ TextChunk_content [158..162]
@@ -401,7 +411,8 @@ sparkdown [0..184]
  │   │       │   │   │   └─ BlockLineContinue_begin_c2 167
  │   │       │   │   ├─ BlockLineContinue_content [167..168]
  │   │       │   │   │   └─ Break [167..168]
- │   │       │   │   │       └─ Break_c1 [167..168]: ">"
+ │   │       │   │   │       └─ Break_c1 [167..168]
+ │   │       │   │   │           └─ BreakMark [167..168]: ">"
  │   │       │   │   └─ BlockLineContinue_end 168
  │   │       │   │       └─ BlockLineContinue_end_c1 168
  │   │       │   ├─ Newline [168..169]: "\n"

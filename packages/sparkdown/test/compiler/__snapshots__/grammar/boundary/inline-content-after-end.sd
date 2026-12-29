@@ -1,5 +1,7 @@
 scene start
-  while x do end scene foo
+  queue
+    | while x do end scene foo
+  end
 end
 scene RealScene()
   Real content.

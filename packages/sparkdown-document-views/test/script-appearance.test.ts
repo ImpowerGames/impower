@@ -504,16 +504,16 @@ describe("the route rule", () => {
     ]);
   });
 
-  it("bridges a block's end line that carries a Luau comment", () => {
+  it("bridges a block's end line that carries a comment", () => {
     const doc = [
       "scene start",
       "  for i = 1, 2 do",
       "    Before.",
-      "  end -- closed",
+      "  end // closed",
       "  After.",
       "  if true then",
       "    Inside.",
-      "  end --[[ closed ]]",
+      "  end //",
       "  Last.",
       "end",
     ].join("\n");

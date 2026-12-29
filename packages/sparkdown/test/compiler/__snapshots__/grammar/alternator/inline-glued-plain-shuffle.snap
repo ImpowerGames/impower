@@ -276,7 +276,8 @@ sparkdown [0..227]
  │   │   │   │       │       │   └─ Glue [201..204]
  │   │   │   │       │       │       ├─ Glue_c1 [201..202]
  │   │   │   │       │       │       │   └─ Whitespace [201..202]: " "
- │   │   │   │       │       │       └─ Glue_c2 [202..204]: ".."
+ │   │   │   │       │       │       └─ Glue_c2 [202..204]
+ │   │   │   │       │       │           └─ GlueMark [202..204]: ".."
  │   │   │   │       │       └─ TextChunk_end 204
  │   │   │   │       └─ ActionLineEnd_end 204
  │   │   │   └─ ImplicitAction_end 204
@@ -305,7 +306,8 @@ sparkdown [0..227]
  │   │   │   │       │       │   └─ Glue [219..222]
  │   │   │   │       │       │       ├─ Glue_c1 [219..220]
  │   │   │   │       │       │       │   └─ Whitespace [219..220]: " "
- │   │   │   │       │       │       └─ Glue_c2 [220..222]: ".."
+ │   │   │   │       │       │       └─ Glue_c2 [220..222]
+ │   │   │   │       │       │           └─ GlueMark [220..222]: ".."
  │   │   │   │       │       └─ TextChunk_end 222
  │   │   │   │       └─ ActionLineEnd_end 222
  │   │   │   └─ ImplicitAction_end 222
