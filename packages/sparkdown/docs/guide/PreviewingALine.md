@@ -288,6 +288,6 @@ scene interrogation
 end
 ```
 
-With the cursor on line 21, the button reads `interrogation (4 → 21)` with the detour arrow. The list shows the option the preview chose at line 8 as Auto, the condition on line 15 as Forced, the loop on line 18 as Clipped, and Target line 21. The preview shows fewer clues than the game would, because it left the loop early.
+With the cursor on line 21, the button reads `interrogation (4 → 21)` with the scissors. The list shows the option the preview chose at line 10 as Auto, the loop on line 18 as Clipped, and Target line 21. Nothing is forced, because "Show the photograph." adds enough trust to pass the condition on line 15. The preview shows fewer clues than the game would, because it left the loop early.
 
 With "Tell the truth." pinned, the preview takes it at line 8 and forces `trust > 3` true to reach line 21, so the list reads Pinned 8, Forced 15, Clipped 18. With "Lie." pinned, line 11 cannot be reached through the pin, since it is inside "Show the photograph.", so the preview takes that option and its entry says the pin was not followed.

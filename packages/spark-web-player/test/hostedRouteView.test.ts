@@ -85,7 +85,7 @@ describe("a route view the host shows", () => {
     const view = p.views.at(-1)!;
     expect(view.route).toEqual(route());
     expect(view.open).toBe(false);
-    expect(view.toggles).toEqual({ pinned: true, auto: true, forced: true, clipped: true });
+    expect(view.toggles).toEqual({ pinned: true, played: true, auto: true, forced: true, clipped: true });
     expect(view.tab).toBe("route");
     expect(p.routeButton.childElementCount).toBe(0);
     expect(p.routeList.childElementCount).toBe(0);
