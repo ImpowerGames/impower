@@ -7,12 +7,18 @@ import {
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
 import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/syntax";
-import { choiceSentence } from "@impower/spark-web-player/src/route/routeView";
+import {
+  choiceSentence,
+  routeDecisionsOf,
+} from "@impower/spark-web-player/src/route/routeView";
 import * as vscode from "vscode";
 import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
+import { SparkdownRoutePinsManager } from "../managers/SparkdownRoutePinsManager";
 import { addExecutedHighlightLines } from "./executedHighlightLines";
 import { getActiveOrVisibleEditor } from "./getActiveOrVisibleEditor";
+import { plainMarkdown } from "./plainMarkdown";
+import { previewFollowsPlayed } from "./previewSettings";
 
 const currentlyExecutedLineDecoration: vscode.TextEditorDecorationType =
   vscode.window.createTextEditorDecorationType({
@@ -50,9 +56,13 @@ const previewingLineDecoration: vscode.TextEditorDecorationType =
     overviewRulerLane: vscode.OverviewRulerLane.Full,
   });
 
-type RouteChoiceKind = "pinned" | "auto";
+type RouteChoiceKind = "pinned" | "played" | "auto";
 
-const ROUTE_CHOICE_KINDS: readonly RouteChoiceKind[] = ["pinned", "auto"];
+const ROUTE_CHOICE_KINDS: readonly RouteChoiceKind[] = [
+  "pinned",
+  "played",
+  "auto",
+];
 
 let currentlyExecutedLines = new Set<number>();
 let previewingLines = new Set<number>();
@@ -79,6 +89,7 @@ export const activateExecutionLineDecorator = (
     });
   routeChoiceDecorations = {
     pinned: routeChoiceDecoration("pinned"),
+    played: routeChoiceDecoration("played"),
     auto: routeChoiceDecoration("auto"),
   };
   const handleGamePreviewed = (message: Message) => {
@@ -156,6 +167,12 @@ export const activateExecutionLineDecorator = (
       updateLineDecorationsOfAllEditors();
       updateRouteChoiceDecorationsOfAllEditors();
     }),
+  );
+
+  context.subscriptions.push(
+    SparkdownRoutePinsManager.instance.onDidChangeChoices(() =>
+      updateRouteChoiceDecorationsOfAllEditors(),
+    ),
   );
 
   context.subscriptions.push(
@@ -241,7 +258,9 @@ const routeChoiceMarks = (
     return [];
   }
   const uri = editor.document.uri.toString();
-  return route.decisions
+  const { pins, played } = SparkdownRoutePinsManager.instance.choices;
+  const kept = { pins, played: previewFollowsPlayed() ? played : undefined };
+  return routeDecisionsOf({ route, played: kept.played })
     .filter(
       (decision) =>
         decision.kind === kind &&
@@ -250,7 +269,9 @@ const routeChoiceMarks = (
     )
     .map((decision) => ({
       range: editor.document.lineAt(decision.location.range.start.line).range,
-      hoverMessage: choiceSentence(decision, route.target),
+      hoverMessage: plainMarkdown(
+        choiceSentence(decision, route.target, kept),
+      ),
     }));
 };
 

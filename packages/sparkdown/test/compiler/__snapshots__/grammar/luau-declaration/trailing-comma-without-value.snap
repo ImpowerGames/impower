@@ -496,6 +496,7 @@ sparkdown [0..294]
  │   │       └─ LuauCommaSeparator_c3 214
  │   │           └─ OptionalWhitespace 214
  │   └─ LuauSparkdownVariableDefinition_end 214
+ │       └─ LuauSparkdownVariableDefinition_end_c1 214
  ├─ Newline [214..215]: "\n"
  ├─ SceneBlock [215..258]
  │   ├─ SceneBlock_begin 215
@@ -600,6 +601,7 @@ sparkdown [0..294]
  │   │       └─ LuauCommaSeparator_c3 273
  │   │           └─ OptionalWhitespace 273
  │   └─ LuauSparkdownVariableDefinition_end 273
+ │       └─ LuauSparkdownVariableDefinition_end_c1 273
  ├─ Newline [273..274]: "\n"
  ├─ SceneBlock [274..293]
  │   ├─ SceneBlock_begin 274
