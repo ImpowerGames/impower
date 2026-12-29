@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
-import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
