@@ -297,9 +297,21 @@ export interface WrittenTypes {
   declaredValue(type: string, name: string, path: readonly string[]): DeclaredValue | undefined;
 }
 
+export const MAKER = "init";
+
+export interface ArgumentCounts {
+  least: number;
+  most: number | undefined;
+  takesSelf: boolean;
+}
+
 export interface WrittenSignatures {
   functionAt(type: string, name: string, chain: readonly string[], path: readonly string[]): string | undefined;
   makerOf(type: string, chain: readonly string[]): string | undefined;
+  countsAt(type: string, name: string, chain: readonly string[], path: readonly string[]): ArgumentCounts | undefined;
+  makerCounts(type: string, chain: readonly string[]): ArgumentCounts | undefined;
+  countsNamed(name: string): readonly ArgumentCounts[];
+  givesFunctions(): boolean;
 }
 
 export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
@@ -427,6 +439,17 @@ const functionType = (types: PropertyTypes, type: string, name: string, path: re
   const chain = chainNames(types.read, type, name);
   const written = types.functionAt(type, name, chain, path);
   return written !== undefined && !isBuiltinAt(types.read, type, chain, path) ? written : "";
+};
+
+export const functionCounts = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ArgumentCounts | undefined => {
+  const chain = chainNames(types.read, type, name);
+  const counts = types.countsAt(type, name, chain, path);
+  return counts && !isBuiltinAt(types.read, type, chain, path) && !expectedType(types, type, name, path) ? counts : undefined;
+};
+
+export const makerCounts = (types: PropertyTypes, type: string, name: string): ArgumentCounts | undefined => {
+  const counts = types.makerCounts(type, chainNames(types.read, type, name));
+  return counts && !expectedType(types, type, name, [MAKER]) ? counts : undefined;
 };
 
 const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: string): void => {
