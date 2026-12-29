@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -177,6 +177,7 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
+import { selectorCombinatorCompletions, typedCombinator } from "./selectorCombinatorHelp";
 import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
@@ -374,7 +375,7 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+|(?<=(?:^|[\r\n])\s*)(?:>{1,2}|[+]))$/u;
 
 const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
 
@@ -2349,6 +2350,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }
@@ -3503,6 +3509,19 @@ const completionsAt = (
           kind: CompletionItemKind.Keyword,
           documentation: { kind: MarkupKind.Markdown, value },
         });
+      }
+      return buildCompletions();
+    }
+    const combinator = typedCombinator(keyBefore);
+    if (keying && bodyCursor && braceDefine.type === "style" && combinator && fieldStart?.form !== "table") {
+      const after = lineText.slice(position.character).trimEnd();
+      const combinatorRest = /^>*/.exec(after)![0].length;
+      const range = document.range(
+        documentCursorOffset - combinator.length,
+        documentCursorOffset + combinatorRest,
+      );
+      for (const item of selectorCombinatorCompletions(after.slice(combinatorRest), !!parenKey, range)) {
+        completions.set(item.label, item);
       }
       return buildCompletions();
     }

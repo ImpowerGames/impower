@@ -16,7 +16,7 @@ define character.BUNNY {
 
 layout phone {
   thread {
-    stream #advance=auto #pause=0.2s #stack=bottom ${props} {
+    stream #advance=auto #pause=0.2s #stack=bottom #swap=wait ${props} {
       template.dialogue.bubble { text }
     }
   }
@@ -193,15 +193,15 @@ async function clearFrom(source: string) {
   return h;
 }
 
-describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
+describe("a clear in a stream with `#stack=bottom` and `#swap=wait` (I-3169)", () => {
   test.each([
     ["`#replace=run` and `#carry=1`", RUNS(1)],
     ["`[[clear phone]]` and `#carry=1`", CLEARED],
-  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts as its entry arrives after the move", async (_, source) => {
+  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together with the first line, whose words start when the page answers", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
 
-    expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
+    expect(motions(h).map((m: any) => m.presence)).toEqual(["hide", "show"]);
     const [leaving] = motions(h);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
     expect(removed).toBeGreaterThan(-1);
@@ -217,14 +217,12 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
     expect(h.heldLayout().length).toBeGreaterThan(0);
     expect(typedTexts(h, "three")).toEqual([]);
 
-    h.releasePresence();
-    await flushMicrotasks(40);
-    expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
-    expect(typedTexts(h, "three")).toEqual([]);
+    expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
+    expect(beatOf(h, (m) => m?.method === "ui/presence" && m.params.effects[0].element === three)).toBe(removed);
 
+    h.releasePresence();
     h.releaseLayout([two]);
     await flushMicrotasks(40);
-    expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
     expect(typedTexts(h, "three")).toEqual([]);
     expect(h.releaseWords()).toBe(1);
@@ -273,7 +271,7 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
   });
 });
 
-describe("a clear whose first line continues the carried entry, in a stream with `#stack=bottom` (I-3169)", () => {
+describe("a clear whose first line continues the carried entry, in a stream with `#stack=bottom` and `#swap=wait` (I-3169)", () => {
   test("keeps the carried entry's root through the leave and swaps the continuation into it with the removal of the leaving entries", async () => {
     const h = await start(
       story("#carry=1", "  RAFFLES: one\n  RAFFLES: two\n  BUNNY: kept .. >\n  [[clear phone]] BUNNY: .. and more"),
@@ -415,7 +413,7 @@ component incoming {
 }
 
 layout phone {
-  stream #advance=auto #pause=0.2s #stack=bottom #carry=1 {
+  stream #advance=auto #pause=0.2s #stack=bottom #carry=1 #swap=wait {
     template.dialogue { incoming }
   }
 }

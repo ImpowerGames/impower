@@ -22,12 +22,14 @@ import {
   type AstExpr,
   AstExprBinary,
   AstExprConstantBool,
+  AstExprConstantNil,
   AstExprConstantNumber,
   AstExprConstantString,
   AstExprGlobal,
   AstExprGroup,
   AstExprIndexName,
   AstExprSparkdownInterpString,
+  AstExprTypeAssertion,
   AstExprUnary,
   binaryOpToString,
   QuoteStyle,
@@ -362,6 +364,12 @@ function keyframeOffset(key: string): number | null {
   return Number(key.slice(0, -1)) / 100;
 }
 
+const nilRefusal = (keyword: DefineKeyword): string =>
+  `\`nil\` does not clear a property here. Leave the property out, so that it ${keyword === "override" ? "keeps the value it has" : "has the value it inherits"}.`;
+
+export const isNil = (expr: AstExpr): boolean =>
+  expr instanceof AstExprConstantNil || ((expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) && isNil(expr.expr));
+
 function reportUnreadableConfigValue(
   value: { expr: AstExpr; span: SourceSpan; reported: boolean },
   evalCtx: EvaluateConfigContext,
@@ -375,7 +383,7 @@ function reportUnreadableConfigValue(
     return;
   }
   evalCtx.diagnostics?.push({
-    message: UNREADABLE_VALUE,
+    message: isNil(value.expr) ? nilRefusal(evalCtx.keyword) : UNREADABLE_VALUE,
     severity: ErrorType.Error,
     source: makeSource(value.span.from, value.span.to, evalCtx.ctx),
   });

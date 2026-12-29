@@ -33,6 +33,8 @@ import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
+import { scrollEnd } from "../utils/scrollEnd";
+import { streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
 import {
@@ -1534,14 +1536,18 @@ export default class UIManager extends Manager {
       toward: 0,
       seen: el.scrollTop,
       hold: () => {
-        if (holdsBottom()) {
+        const turning = this._leaving.turnsPageIn(el);
+        if (holdsBottom() || turning) {
           hold(observer?.takeRecords() ?? []);
+        }
+        if (turning && el.scrollTop > endOf()) {
+          jump(endOf());
         }
       },
     };
     (el as any).__sdFollow = follow;
-    const atEnd = () =>
-      el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)));
+    const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
     const now = () => view?.performance.now() ?? Date.now();
     const settle = () => {
@@ -1553,16 +1559,17 @@ export default class UIManager extends Manager {
     const placed = (node: Element) =>
       Array.from(node.children).filter(
         (child): child is HTMLElement =>
-          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child),
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child) && !this._leaving.has(child),
       );
     const entries = () =>
       el.matches(BOTTOM_STREAM)
         ? placed(el)
         : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const inner = () => streamEntries(el).filter((entry) => !this.staged(entry) && !this._leaving.has(entry));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
-    const jump = (top: number) => {
+    const jump = (top: number, behavior: ScrollBehavior = "instant") => {
       if (typeof el.scrollTo === "function") {
-        el.scrollTo({ top, behavior: "instant" });
+        el.scrollTo({ top, behavior });
       } else {
         el.scrollTop = top;
       }
@@ -1592,6 +1599,7 @@ export default class UIManager extends Manager {
       node !== el &&
       el.contains(node) &&
       !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE) &&
+      !this._leaving.has(node) &&
       laidOut(node);
     const hold = (records: MutationRecord[]) => {
       if (!holdsBottom()) {
@@ -1609,7 +1617,7 @@ export default class UIManager extends Manager {
           return;
         }
         follow.moving = false;
-        jump(el.scrollHeight - el.clientHeight);
+        jump(endOf());
         return;
       }
       follow.anchors = follow.anchors.filter((anchor) => holding(anchor.node));
@@ -1633,12 +1641,8 @@ export default class UIManager extends Manager {
       }
     };
     const toEnd = () => {
-      follow.moving = true;
-      if (typeof el.scrollTo === "function") {
-        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-      } else {
-        el.scrollTop = el.scrollHeight;
-      }
+      follow.moving = !this._leaving.turnsPageIn(el);
+      jump(endOf(), follow.moving ? "smooth" : "instant");
       if (atEnd()) {
         follow.moving = false;
       }
@@ -1729,7 +1733,11 @@ export default class UIManager extends Manager {
     );
     const Observer = el.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      observer = new Observer(hold);
+      observer = new Observer((records) => {
+        if (records.some(({ target }) => !this._leaving.has(target as Element))) {
+          hold(records);
+        }
+      });
       observer.observe(el, {
         childList: true,
         subtree: true,
@@ -2676,12 +2684,13 @@ export default class UIManager extends Manager {
   protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
     const overlay = this.app.overlay;
     const view = overlay?.ownerDocument.defaultView;
-    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
-    const waiting = () =>
+    const named = () =>
       after.flatMap((id) => {
         const el = this.peekElement(id);
-        return el && el.isConnected && !this._presenceRequests.hidden.has(el) ? [el] : [];
+        return el?.isConnected ? [el] : [];
       });
+    const waiting = () => named().filter((el) => !this._presenceRequests.hidden.has(el));
+    const layout = () => named().flatMap((el) => this._layoutMotion.moving(el));
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
@@ -2829,6 +2838,7 @@ export default class UIManager extends Manager {
               applyAttributes,
               updateStyle: (el, style) => this.updateStyle(el, style),
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              schemeOf: (setting) => ColorSchemeHost.for(overlay).schemeOf(setting),
               applyScale: (root, params) =>
                 this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),

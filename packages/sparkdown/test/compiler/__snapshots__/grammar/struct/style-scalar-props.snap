@@ -95,8 +95,10 @@ sparkdown [0..70]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [59..60]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [60..66]
  │   │       │   │   │       │       │       │   └─ UnitValue [60..66]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..63]: "3.4"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [63..66]: "cqh"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..63]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [60..63]: "3.4"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [63..66]
+ │   │       │   │   │       │       │       │           └─ UnitName [63..66]: "cqh"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [66..67]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [66..67]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [66..67]: "\""

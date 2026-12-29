@@ -651,6 +651,26 @@ the same block of its parent and its kind, in a `define`, an `override`, a `repl
 and in what `new` is given. A list and a table from a variable take the place of
 what was there. See [Tables](./RUNTIME.md#8-tables).
 
+`nil` in an `override KIND { … }`, in a block of it too, removes the property from
+the kind's defaults, so a definition that has no value of its own reads `nil`. The
+table that the block becomes has a mark in the place of each `nil`, which the story
+takes out before it merges the table. In an `override KIND.NAME { … }`, `nil` removes the
+definition's own value, so the value of its parent or its kind shows again. In a
+`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. In a nested block,
+`nil` gives what leaving its line out gives, so `marks { [1] = 99, [3] = nil }` replaces a
+table as `marks { [1] = 99 }` does. Where the
+property holds a definition, `equipped { power = nil }` clears `power` in what that
+property holds, and the definition itself keeps its value. The context that the compiler
+makes does not show what is cleared there where a definition only inherits the property,
+or where `nil` removes a numbered item; the context of the running story does.
+
+Script code that assigns `nil` removes only the value of the table it names, as in
+Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value
+again. A `store` property differs from the others here, since every definition of the
+kind gets a copy of its value before the story starts. After `& hero.title = nil`,
+`hero.ann.title` still reads its copy, while `override hero { title = nil }` clears
+the copies as well.
+
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a target and then a `{` on the same line, whatever
 the braces hold, or a dotted target or a `layout` or `component` with a

@@ -5,6 +5,7 @@ import {
   STREAM_RESERVED_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
+import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
@@ -13,7 +14,6 @@ import { collectNodes, makeScope, type MountedStream, type StreamEntryView } fro
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
-import type { MotionPhase } from "../types/OwnedMotion";
 import type { StreamEntry } from "../types/StreamState";
 import { firstNamed, lineLabelled } from "../utils/streamTemplate";
 import type { ImageChannel } from "./ImageChannel";
@@ -28,14 +28,16 @@ export type EntryMark =
   | "data-speaker-repeated"
   | typeof STREAM_RESERVED_ATTRIBUTE;
 
+export type EntryPlace = "joins" | "follows" | "starts";
+
 export interface StreamEntryParts {
   readonly recorder: Pick<StreamRecorder, "avatarOf" | "originWord" | "resolvedTemplate" | "stream">;
   readonly layouts: Pick<MountedLayouts, "get">;
   readonly tree: Pick<ElementTree, "answersTo" | "attached" | "searchForAll">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren">;
   readonly timeline: Pick<PresenceTimeline, "presenceMark" | "present">;
-  readonly motions: Pick<BeatMotions, "afterLeave" | "own" | "stage">;
-  readonly composer: Pick<BeatComposer, "afterSent" | "composingBeat">;
+  readonly motions: Pick<BeatMotions, "afterLeave" | "leadTime" | "own">;
+  readonly composer: Pick<BeatComposer, "afterSent" | "ask" | "composingBeat" | "enterGroup">;
   readonly image: Pick<ImageChannel, "writeStyle">;
 }
 
@@ -45,6 +47,8 @@ export interface StreamEntryPort {
 }
 
 export class StreamEntryViews {
+  protected _origins = new WeakMap<Element, number>();
+
   constructor(
     protected readonly _parts: StreamEntryParts,
     protected readonly _port: StreamEntryPort,
@@ -83,114 +87,147 @@ export class StreamEntryViews {
     }
   }
 
-  protected unhide(view: StreamEntryView): void {
-    for (const root of collectNodes(view.group)) {
-      this._port.updateElement(root, { style: { visibility: null } });
-    }
-  }
-
-  showReserved(view: StreamEntryView): void {
-    const { composer, motions } = this._parts;
-    const show = () => this.unhide(view);
-    const beat = composer.composingBeat();
-    if (!beat) {
-      show();
-      return;
-    }
-    motions.own(beat, {
-      phase: "arrive",
-      start: () => {
-        show();
-        return Promise.resolve();
-      },
-      finish: () => {},
-      settle: show,
-    });
-  }
-
-  arrive(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
+  arrive(view: StreamEntryView, place: EntryPlace, animates: boolean, hidden: boolean, origin?: Element): void {
     const { composer, motions, timeline } = this._parts;
-    const roots = collectNodes(view.group);
-    for (const root of roots) {
-      this._port.updateElement(root, { attributes: timeline.presenceMark(root, true) });
-    }
-    const joins = phase === "move";
-    motions.stage(roots);
     const beat = composer.composingBeat();
-    if (!beat) {
-      if (joins) {
-        this.unhide(view);
+    const waits = beat !== undefined && place === "follows";
+    if (animates) {
+      this.updateAll(view, (root) => ({ attributes: timeline.presenceMark(root, true) }));
+    }
+    if (waits) {
+      this.updateAll(view, () => ({ style: { visibility: "hidden" } }));
+    }
+    const show = () => {
+      if (hidden || waits) {
+        this.updateAll(view, () => ({ style: { visibility: null } }));
       }
-      void timeline.present(roots, "show", undefined, null);
+    };
+    const enter = () => {
+      show();
+      return animates ? timeline.present(collectNodes(view.group), "show", undefined, null, beat) : Promise.resolve();
+    };
+    if (!beat) {
+      if (origin && place === "follows") {
+        this.travel(view, origin);
+      }
+      void enter();
       return;
     }
+    const follow = waits && origin ? this.followFrom(beat.number, view, origin) : undefined;
     motions.own(beat, {
-      phase,
-      ahead: true,
-      start: () => {
-        if (joins) {
-          this.unhide(view);
-        }
-        return timeline.present(collectNodes(view.group), "show", undefined, null, beat);
-      },
+      phase: place === "joins" ? "leave" : "arrive",
+      ...(place === "starts" ? { together: true } : { ahead: true }),
+      start: follow ? () => follow.start(enter) : enter,
       finish: () => {},
       settle: () => {
-        if (joins) {
-          this.unhide(view);
-        }
-        for (const root of collectNodes(view.group)) {
-          this._port.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+        follow?.end();
+        show();
+        if (animates) {
+          this.updateAll(view, () => ({ attributes: { [PRESENCE_ATTRIBUTE]: null } }));
         }
       },
     });
   }
 
-  travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
-    const own = new Set(collectNodes(view.group));
-    const origin = this.originOf(mount, entry, own);
-    if (!origin) {
-      return false;
+  protected updateAll(view: StreamEntryView, state: (root: Element) => ElementState): void {
+    for (const root of collectNodes(view.group)) {
+      this._port.updateElement(root, state(root));
     }
+  }
+
+  travel(view: StreamEntryView, origin: Element): void {
+    const own = collectNodes(view.group);
+    this.startFrom(own, origin);
+    this.afterCompose(() => this.unmarkFrom(own));
+  }
+
+  protected startFrom(own: readonly Element[], origin: Element): void {
     for (const el of own) {
       this._port.updateElement(el, { style: { visibility: null }, attributes: { [STREAM_FROM_ATTRIBUTE]: origin.id } });
     }
-    this.unmarkAfterCompose(own, STREAM_FROM_ATTRIBUTE);
-    return true;
+  }
+
+  protected unmarkFrom(own: readonly Element[]): void {
+    for (const el of own.filter((each) => this._parts.tree.attached(each))) {
+      this._port.updateElement(el, { attributes: { [STREAM_FROM_ATTRIBUTE]: null } });
+    }
+  }
+
+  protected followFrom(
+    beat: number,
+    view: StreamEntryView,
+    origin: Element,
+  ): { start: (enter: () => Promise<unknown>) => Promise<unknown>; end: () => void } {
+    const { composer, motions, tree } = this._parts;
+    let held = true;
+    const end = () => {
+      if (held) {
+        held = false;
+        this.releaseOrigin(origin);
+      }
+    };
+    this.holdOrigin(origin);
+    return {
+      start: (enter) => {
+        const own = tree.attached(origin) ? collectNodes(view.group) : [];
+        let travelled: Promise<unknown> | undefined;
+        composer.enterGroup(() => {
+          this.startFrom(own, origin);
+          travelled = composer.ask(LayoutMotionMessage.type.request({}));
+          return [];
+        }, motions.leadTime(), beat);
+        const entered = enter();
+        this.unmarkFrom(own);
+        end();
+        return Promise.all([entered, travelled]);
+      },
+      end,
+    };
+  }
+
+  protected holdOrigin(origin: Element): void {
+    const holds = this._origins.get(origin) ?? 0;
+    this._origins.set(origin, holds + 1);
+    if (holds === 0) {
+      this._port.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
+    }
+  }
+
+  protected releaseOrigin(origin: Element): void {
+    const holds = (this._origins.get(origin) ?? 0) - 1;
+    if (holds > 0) {
+      this._origins.set(origin, holds);
+      return;
+    }
+    this._origins.delete(origin);
+    if (this._parts.tree.attached(origin)) {
+      this._port.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: null } });
+    }
   }
 
   holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): Set<Element> {
     const origins = new Set(
       entries
-        .flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())]))
+        .flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry)]))
         .filter((origin): origin is Element => origin !== undefined),
     );
-    for (const origin of origins) {
-      this._port.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
-    }
+    origins.forEach((origin) => this.holdOrigin(origin));
     return origins;
   }
 
   releaseOrigins(origins: ReadonlySet<Element>): void {
-    this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
+    this.afterCompose(() => origins.forEach((origin) => this.releaseOrigin(origin)));
   }
 
-  protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
-    const { composer, motions, tree } = this._parts;
-    composer.afterSent(() =>
-      motions.afterLeave(() => {
-        for (const el of elements) {
-          if (tree.attached(el)) {
-            this._port.updateElement(el, { attributes: { [attribute]: null } });
-          }
-        }
-      }),
-    );
+  protected afterCompose(work: () => void): void {
+    const { composer, motions } = this._parts;
+    composer.afterSent(() => motions.afterLeave(work));
   }
 
-  protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
+  originOf(mount: MountedStream, entry: StreamEntry, view?: StreamEntryView): Element | undefined {
     const word = this._parts.recorder.originWord(mount.node, entry, mount.at);
     const root = this._parts.layouts.get(mount.at.layout)?.element;
-    return word && root ? firstNamed(root, word, own) : undefined;
+    return word && root ? firstNamed(root, word, new Set(view ? collectNodes(view.group) : [])) : undefined;
   }
 
   applySaved(

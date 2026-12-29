@@ -13,8 +13,21 @@ use crate::vm::Story;
 pub type NativeFunction = fn(&mut NativeContext<'_>);
 
 /// The place of a function in the library that a VM was linked against.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct BuiltinId(usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BuiltinId(usize);
+
+impl BuiltinId {
+    /// The place, counted from 0.
+    pub(crate) const fn index(self) -> usize {
+        self.0
+    }
+
+    /// The function at the place `index`, for a test that needs a library function to name.
+    #[cfg(test)]
+    pub(crate) const fn at(index: usize) -> Self {
+        Self(index)
+    }
+}
 
 /// The functions a program may call by name.
 ///
@@ -91,9 +104,11 @@ impl<'story> NativeContext<'story> {
     /// `None` when the call passed fewer arguments, or passed a value there that is no table.
     #[must_use]
     pub fn table(&self, index: usize) -> Option<TableId> {
-        match self.story.stack.get(self.base.checked_add(index)?)? {
-            Value::Table(table) => Some(*table),
-            Value::String(_) | Value::Text(_) => None,
+        let argument = self.story.stack.get(self.base.checked_add(index)?)?;
+        if let Value::Table(table) = argument {
+            Some(*table)
+        } else {
+            None
         }
     }
 

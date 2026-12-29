@@ -32,6 +32,7 @@ import { asOrThrows } from "../compiler/types/TypeAssertion";
 import {
   AbstractValue,
   BoolValue,
+  CLEARED,
   FloatValue,
   IntValue,
   NullValue,
@@ -3687,6 +3688,8 @@ const constValue = (aux: number): InkObject => {
       return new BoolValue(true);
     case ConstValue.False:
       return new BoolValue(false);
+    case ConstValue.Cleared:
+      return CLEARED;
     default:
       return new NullValue();
   }

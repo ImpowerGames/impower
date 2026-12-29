@@ -118,8 +118,8 @@ describe("morph bake", () => {
     expect(masks).toHaveLength(2);
     const wrapped = rest.filter((e) => e.tagName === "g" && e.attributes["mask"]);
     expect(wrapped.map((g) => (g.children[0] as Element).attributes["data-name"])).toEqual([
-      "eyeball-white-left",
-      "pupil-left",
+      "eyeball_white_left",
+      "pupil_left",
     ]);
     const plain = elements(filterSVGAttributes(svg, {}));
     const drawn = (list: Element[]) => list.filter((e) => e.tagName === "path" && e.attributes["data-name"]).map((e) => JSON.stringify(e.attributes));
