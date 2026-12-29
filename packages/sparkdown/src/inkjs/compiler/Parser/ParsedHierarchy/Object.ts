@@ -1,6 +1,7 @@
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { noteResolved } from "../../../../program/StatementWatch";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
+import type { Reported } from "../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../compiler/types/Error";
 import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { currentCompileEpoch } from "./CompileEpoch";
@@ -431,6 +432,10 @@ export abstract class ParsedObject {
         source.alreadyHadError = true;
       }
     }
+  }
+
+  public Report({ code, severity, message, values }: Reported, source: ParsedObject | Identifier | DebugMetadata | null = null): void {
+    this.Error(message.value, source, severity !== "error", this, { code, data: { values } });
   }
 
   public readonly Warning = (

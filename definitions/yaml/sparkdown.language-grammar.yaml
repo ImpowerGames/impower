@@ -27,15 +27,6 @@ variables:
   # stray text read one character at a time would let ArmDivert's own
   # DivertTarget and ArmTunnel read a word or an arrow inside it as a target.
   ARM_STRAY_CHARACTER: (?:(?!{{WS}}*{{COMMENT_START}}|{{STORY_COMMENT_START}}){{ARM_CHARACTER}})
-  IMAGE_CONTROL_KEYWORDS: ["show", "hide", "animate"]
-  IMAGE_CLAUSE_KEYWORDS: ["over", "after", "with", "using", "wait", "ease", "morph", "at"]
-  ASSET_VALUE_CLAUSE_KEYWORDS: ["after", "over", "to", "at", "with", "using", "ease", "morph"]
-  AUDIO_CONTROL_KEYWORDS: ["play", "stop", "fade", "queue", "await"]
-  AUDIO_CLAUSE_KEYWORDS:
-    ["over", "after", "to", "loop", "once", "mute", "unmute", "now"]
-  LAYOUT_CONTROL_KEYWORDS: ["open", "close", "clear"]
-  MOVIE_CONTROL_KEYWORDS: ["play"]
-  WRITE_CONTROL_KEYWORDS: ["write"]
 
   # lookaround: a letter, digit or `_`, or an `@` before one, after a word
   # of one of this file's keyword lists makes it part of a longer name
@@ -49,34 +40,16 @@ variables:
   # referenced-from: definitions/src/language.ts
   STORY_NAME_START: (?<![0-9_\p{L}]|[0-9_\p{L}][@])
 
-  DIRECTIVE_WORD: (?:[#]*[^ \t\r\n#][^ \t\r\n]*)
-  DIRECTIVE_NEXT_WORD: (?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_WORD}})
-  DIRECTIVE_NAMES: (?:{{DIRECTIVE_NEXT_WORD}}*?)
-  DIRECTIVE_CLAUSE_WORD: (?:{{IMAGE_CLAUSE_KEYWORDS}}|{{AUDIO_CLAUSE_KEYWORDS}})
-  DIRECTIVE_FIRST_CLAUSES: (?:{{DIRECTIVE_CLAUSE_WORD}}{{DIRECTIVE_NEXT_WORD}}*)
-  DIRECTIVE_LATER_CLAUSES: (?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_FIRST_CLAUSES}})
-  DIRECTIVE_TAG: (?:[#]+(?:{{DIRECTIVE_SEPARATOR}}.*?)?)
-  DIRECTIVE_CONTROL: (?:{{IMAGE_CONTROL_KEYWORDS}}|{{AUDIO_CONTROL_KEYWORDS}}|{{LOAD_CONTROL_KEYWORDS}}|{{MOVIE_CONTROL_KEYWORDS}}|{{WRITE_CONTROL_KEYWORDS}})
-  IMAGE_DIRECTIVE_CONTROL: (?:{{DIRECTIVE_CONTROL}}|{{LAYOUT_CONTROL_KEYWORDS}})
-  DIRECTIVE_NAME_TEXT: (?:[^ \t\r\n+]+)
-  ASSET_FILTERS: (?:(?:[:][^:~+\s]+)+)
-  _DIRECTIVE_END_: ({{DIRECTIVE_SPACE}}*)$
-  _DIRECTIVE_TAG_AND_END_: (?:({{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_TAG}}))?{{_DIRECTIVE_END_}}
-  _DIRECTIVE_CONTROLLED_WORDS_: (?:({{DIRECTIVE_SEPARATOR}})({{DIRECTIVE_WORD}}))?({{DIRECTIVE_NAMES}})({{DIRECTIVE_LATER_CLAUSES}}?){{_DIRECTIVE_TAG_AND_END_}}
   # lookaround: LuauLogicalOperator and the if expression's `then` and `else`
   # read a reserved word after the name `scene` or `branch` in a function's
   # brackets. A header's name is never a reserved word, and the bracket's
   # `end:` that uses this cannot leave the word to a child rule by order.
   NAMED_BEAT: (?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{WS}}+(?!{{LUAU_KEYWORD}}){{IDENTIFIER_START}})
   AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
-  # lookaround: `LuauComment` reads a comment to its line's end and leaves the
-  # then arm open there, so the arm's patterns meet the position after its
-  # last word; only the line before that position tells code from comment.
-  # The rule that would claim the position first, the arm's own `then`, has
-  # already been taken by the condition, so no ordering of the arm's patterns
-  # can tell the two apart. A `--` inside a string before the `then` also
-  # stops it, and the line then reads as it did before `LuauThenNextLineArm`.
-  AFTER_LUAU_GLUED_THEN: (?<={{LUAU_GLUED_THEN_BEHIND}})(?<!{{LUAU_COMMENT_START}}.*)
+  # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
+  AFTER_LUAU_THEN: (?:(?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
+  # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
+  AFTER_LUAU_GLUED_THEN: (?:(?<={{LUAU_GLUED_THEN_BEHIND}})(?:(?<!{{LUAU_COMMENT_START}}.*)|(?<=^{{LUAU_LINE_CODE_BEHIND}}*then)))
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
   # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued
@@ -140,12 +113,6 @@ variables:
   # character after the digits decides, and `1e3` and `2em` share their
   # prefix, so only the lookahead can tell them apart.
   CONFIG_VALUE_NUMBER: (?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.]))
-  CONFIG_VALUE_NUMBER_DIGITS: (?:\d+(?:[.]\d*)?|[.]\d+)
-  CONFIG_VALUE_NUMBER_EXPONENT: (?:[eE][-+]?\d+)
-  DOUBLE_QUOTED_CHAR: (?:\\.|[^"\r\n])
-  SINGLE_QUOTED_CHAR: (?:\\.|[^'\r\n])
-  IMAGE_COMMAND_CHAR: (?:\\.|[^\]\r\n])
-  AUDIO_COMMAND_CHAR: (?:\\.|[^)\r\n])
   BEFORE_KEYWORD: (?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\.\.\.)|(?<!\.))
   AFTER_KEYWORD: (?!{{IDENTIFIER_GOES_ON}})(?:(?=\.\.\.)|(?!\.))
   COMPARISON_OPERATOR: (?:[~]|[|]|[\^]|[$]|[*])
@@ -497,551 +464,6 @@ repository:
     tag: keyword
     name: punctuation.definition.template-expression.end.sd
     match: ([>][>])
-
-  Color:
-    emit: true
-    patterns:
-      - { include: "#HEXColor" }
-      - { include: "#RGBColor" }
-      - { include: "#HSLColor" }
-
-  HEXColor:
-    tag: string
-    name: string.color.hex.sd
-    match: (#)([0-9a-fA-F]{3,})
-    color: true
-
-  RGBColor:
-    tag: string
-    name: string.color.rgb.sd
-    match: (rgb)(a)?([(])([^()"'`\\\[\]{}\r\n]*)([)])
-    color: true
-
-  HSLColor:
-    tag: string
-    name: string.color.hsl.sd
-    match: (hsl)(a)?([(])([^()"'`\\\[\]{}\r\n]*)([)])
-    color: true
-
-  # lookaround: LuauAlternatorSeparator has read an arm's mark, so an image after
-  # it is not at a line's start, and ImplicitAction would play it as an empty line
-  # of text. It is tried from LuauSparkdownOptionBody at any place of the arm's
-  # line, so only the text behind tells the arm's start. The opener is asked for
-  # first, which keeps the lookbehind from every other character (GRAMMAR.md
-  # §16.5). At a line's start OptionalWhitespace takes all the whitespace.
-  ImageLine:
-    match: (?:^({{WS}}*)(?=\S)|(?=\[\[){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|{{WS}}+)+)({{EOL}})
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#ImageCommand" }
-          - { include: "#ExtraWhitespace" }
-      3:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  # lookaround: as ImageLine's, for a sound.
-  AudioLine:
-    match: (?:^({{WS}}*)(?=\S)|(?=[(][(]){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#AudioCommand" }
-          - { include: "#ExtraWhitespace" }
-      3:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  # lookaround: as ImageLine's, for images and sounds together.
-  ImageAndAudioLine:
-    match: (?:^({{WS}}*)(?=\S)|(?=\[\[|[(][(]){{AFTER_ALTERNATOR_ARM_SEPARATOR}})((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]|{{WS}}+)+)({{EOL}})
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#ImageCommand" }
-          - { include: "#AudioCommand" }
-          - { include: "#ExtraWhitespace" }
-      3:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  AssetLine:
-    patterns:
-      - { include: "#ImageLine" }
-      - { include: "#AudioLine" }
-      - { include: "#ImageAndAudioLine" }
-
-  # lookaround: Punctuation, which takes an opener with no closer on its line as
-  # text. Its begin is tried first in DisplayText so that a closed directive is
-  # the directive, and a begin once taken holds to its end, so no order can hand
-  # an unclosed opener back to Punctuation; DisplayText has no end to carry it,
-  # and the rule is no Switch. The closer it looks for is the first one its own
-  # end and the interpreter stop at (SPAN_DOUBLE_BRACKET_TEXT).
-  ImageCommand:
-    tag: macroName
-    name: meta.image.sd
-    brackets: true
-    begin: (\[\[)(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])({{DIRECTIVE_SPACE}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ImageBeginMark" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#ImageCommandContent" }
-    end: $|({{DIRECTIVE_SPACE}}*)(\]\])({{WS}}*)
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#ImageEndMark" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  ImageCommandContent:
-    match: ({{SPAN_DOUBLE_BRACKET_TEXT}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#ImageCommandWords" }
-
-  ImageCommandWords:
-    patterns:
-      - { include: "#ImageCommandControlled" }
-      - { include: "#AssetCommandUncontrolled" }
-
-  ImageCommandControlled:
-    match: ({{IMAGE_DIRECTIVE_CONTROL}}){{_DIRECTIVE_CONTROLLED_WORDS_}}
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandControl" }
-      2:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-      3:
-        patterns:
-          - { include: "#AssetCommandTarget" }
-      4:
-        patterns:
-          - { include: "#AssetCommandNames" }
-      5:
-        patterns:
-          - { include: "#AssetCommandClauses" }
-      6:
-        patterns:
-          - { include: "#Annotation" }
-      7:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  # lookaround: Punctuation, as for ImageCommand; the closer is the first `))`
-  # (SPAN_DOUBLE_PAREN_TEXT).
-  AudioCommand:
-    tag: macroName
-    name: meta.audio.sd
-    brackets: true
-    begin: ([(][(])(?={{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])({{DIRECTIVE_SPACE}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#AudioBeginMark" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#AudioCommandContent" }
-    end: $|({{DIRECTIVE_SPACE}}*)([)][)])({{WS}}*)
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#AudioEndMark" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  AudioCommandContent:
-    match: ({{SPAN_DOUBLE_PAREN_TEXT}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#AudioCommandWords" }
-
-  AudioCommandWords:
-    patterns:
-      - { include: "#AudioCommandControlled" }
-      - { include: "#AssetCommandUncontrolled" }
-
-  AudioCommandControlled:
-    match: ({{DIRECTIVE_CONTROL}}){{_DIRECTIVE_CONTROLLED_WORDS_}}
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandControl" }
-      2:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-      3:
-        patterns:
-          - { include: "#AssetCommandTarget" }
-      4:
-        patterns:
-          - { include: "#AssetCommandNames" }
-      5:
-        patterns:
-          - { include: "#AssetCommandClauses" }
-      6:
-        patterns:
-          - { include: "#Annotation" }
-      7:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  AssetCommandUncontrolled:
-    patterns:
-      - { include: "#AssetCommandClausesFirst" }
-      - { include: "#AssetCommandTagFirst" }
-      - { include: "#AssetCommandNamesFirst" }
-
-  AssetCommandClausesFirst:
-    match: ({{DIRECTIVE_FIRST_CLAUSES}}){{_DIRECTIVE_TAG_AND_END_}}
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandClauses" }
-      2:
-        patterns:
-          - { include: "#Annotation" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  AssetCommandTagFirst:
-    match: ({{DIRECTIVE_TAG}}){{_DIRECTIVE_END_}}
-    captures:
-      1:
-        patterns:
-          - { include: "#Annotation" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  AssetCommandNamesFirst:
-    match: ({{DIRECTIVE_WORD}}{{DIRECTIVE_NAMES}})({{DIRECTIVE_LATER_CLAUSES}}?){{_DIRECTIVE_TAG_AND_END_}}
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandNames" }
-      2:
-        patterns:
-          - { include: "#AssetCommandClauses" }
-      3:
-        patterns:
-          - { include: "#Annotation" }
-      4:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  AssetCommandNames:
-    patterns:
-      - { include: "#AssetCommandSeparator" }
-      - { include: "#AssetCommandAddOperator" }
-      - { include: "#AssetCommandNoneName" }
-      - { include: "#AssetCommandName" }
-
-  AssetCommandClauses:
-    patterns:
-      - { include: "#AssetCommandSeparator" }
-      - { include: "#AssetCommandValueClause" }
-      - { include: "#AssetCommandBareClause" }
-      - { include: "#AssetCommandClauseValue" }
-
-  AssetCommandSeparator:
-    match: ({{DIRECTIVE_SEPARATOR}})
-    captures:
-      1:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-
-  AssetCommandValueClause:
-    match: ({{ASSET_VALUE_CLAUSE_KEYWORDS}})({{DIRECTIVE_SEPARATOR}})({{DIRECTIVE_WORD}})
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandClauseKeyword" }
-      2:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-      3:
-        patterns:
-          - { include: "#AssetCommandClauseValue" }
-
-  AssetCommandBareClause:
-    match: ({{DIRECTIVE_CLAUSE_WORD}})({{DIRECTIVE_SEPARATOR}}|$)
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandClauseKeyword" }
-      2:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-
-  AssetCommandClauseValue:
-    match: ({{DIRECTIVE_WORD}})
-    captures:
-      1:
-        patterns:
-          - { include: "#TimeValue" }
-          - { include: "#NumberValue" }
-          - { include: "#NameValue" }
-          - { include: "#IllegalChar" }
-
-  ImageBeginMark:
-    tag: keyword
-    name: keyword.operator.expression.begin.image.sd
-
-  ImageEndMark:
-    tag: keyword
-    name: keyword.operator.expression.end.image.sd
-
-  AudioBeginMark:
-    tag: keyword
-    name: keyword.operator.expression.begin.audio.sd
-
-  AudioEndMark:
-    tag: keyword
-    name: keyword.operator.expression.end.audio.sd
-
-  AssetCommandControl:
-    tag: controlKeyword
-    name: keyword.control.asset.control.sd
-
-  AssetCommandTarget:
-    tag: typeName
-    name: entity.name.type.asset.target.sd
-
-  AssetCommandClauseKeyword:
-    tag: keyword
-    name: keyword.asset.clause.keyword.sd
-    match: ({{IMAGE_CLAUSE_KEYWORDS}}|{{AUDIO_CLAUSE_KEYWORDS}})
-
-  AssetCommandName:
-    match: ({{DIRECTIVE_NAME_TEXT}})
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandFilteredFileName" }
-          - { include: "#AssetCommandFileName" }
-          - { include: "#AssetCommandFilter" }
-          - { include: "#IllegalChar" }
-
-  AssetCommandNoneName:
-    match: (none)({{ASSET_FILTERS}}?)(?:([+])|({{DIRECTIVE_SEPARATOR}})|$)
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandKeywordNone" }
-      2:
-        patterns:
-          - { include: "#AssetCommandFilter" }
-      3:
-        patterns:
-          - { include: "#AssetCommandAddOperator" }
-      4:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-
-  AssetCommandKeywordNone:
-    tag: keyword
-    name: keyword.asset.keyword.none.sd
-    match: (none)
-
-  AssetCommandFilteredFileName:
-    tag: constant(variableName)
-    name: variable.other.constant.asset.file.sd
-    match: ({{IDENTIFIER}})({{ASSET_FILTERS}})
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandFileName" }
-      2:
-        patterns:
-          - { include: "#AssetCommandFilter" }
-
-  AssetCommandFileName:
-    tag: constant(variableName)
-    name: variable.other.constant.asset.file.sd
-    match: ({{IDENTIFIER}})
-
-  AssetCommandAddOperator:
-    tag: propertyName
-    name: variable.other.property.add.sd
-    match: ([+])
-
-  AssetCommandFilter:
-    match: ([:])($|[^:~\s]+)?
-    captures:
-      1:
-        patterns:
-          - { include: "#AssetCommandFilterOperator" }
-      2:
-        patterns:
-          - { include: "#AssetCommandFilterName" }
-
-  AssetCommandFilterOperator:
-    tag: propertyName
-    name: variable.other.property.filter.sd
-    match: ([:])
-
-  AssetCommandFilterName:
-    tag: constant(variableName)
-    name: variable.other.constant.asset.filter.sd
-    match: ([a-zA-Z0-9_][a-zA-Z0-9_-]*(?:[.][a-zA-Z0-9_][a-zA-Z0-9_-]*)*)
-
-  TimeValue:
-    tag: number
-    name: constant.numeric.time.sd
-    match: ([-]?(?:\d*[.])?\d+)(ms|s)(?=$|{{WS}})
-    captures:
-      1:
-        tag: number
-        name: constant.numeric.time.amount.sd
-      2:
-        tag: number
-        name: constant.numeric.time.unit.sd
-
-  NumberValue:
-    tag: number
-    name: constant.numeric.number.sd
-    match: ([-]?(?:\d*[.])?\d+)(?=$|{{WS}})
-
-  NameValue:
-    tag: constant(variableName)
-    name: variable.other.constant.sd
-    match: ({{IDENTIFIER}})(?=$|{{WS}})
-
-  # lookaround: Punctuation takes a `<` before whitespace (`a < b`), which opens no
-  # command, as CHOICE_START_TEXT_COMMAND reads it. Both rules start at the same `<` and
-  # TextCommand is tried first so that a command wins, so no order decides it, and
-  # no parent end applies inside one Match. Refusing whitespace in the content's
-  # first unit instead would need a second copy of both content alternatives, one
-  # with a first unit and one without, to keep `<>` a command.
-  TextCommand:
-    tag: macroName
-    name: meta.text.sd
-    match: ([<](?!{{WS}}))({{TEXT_COMMAND_CONTENT}})([>])
-    captures:
-      1:
-        tag: keyword
-        name: keyword.operator.expression.begin.tag.sd
-      2:
-        patterns:
-          - { include: "#TextCommandContent" }
-      3:
-        tag: keyword
-        name: keyword.operator.expression.end.tag.sd
-
-  TextCommandContent:
-    match: ({{WS}}*)([^ =\r\n]+)({{WS}}*)(?:([=])({{WS}}*)(.*)|(.+))?
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#TextCommandControl" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#EqualOperator" }
-      5:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      6:
-        patterns:
-          - { include: "#TextCommandArguments" }
-      7:
-        patterns:
-          - { include: "#TextCommandWords" }
-
-  TextCommandWords:
-    match: ({{WS}}*)([^ \r\n]+)({{WS}}*)
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#TextCommandControl" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  TextCommandControl:
-    captures:
-      1:
-        patterns:
-          - { include: "#LuauNumber" }
-          - { include: "#TextCommandControlKeyword" }
-
-  TextCommandControlKeyword:
-    tag: keyword
-    name: keyword.style.control.keyword.sd
-
-  TextCommandArguments:
-    captures:
-      1:
-        patterns:
-          - { include: "#TextCommandArgument" }
-
-  TextCommandArgument:
-    tag: meta
-    name: meta.argument.sd
-    match: (.+?)({{WS}}*)$
-    captures:
-      1:
-        patterns:
-          - { include: "#TextCommandArgumentNumber" }
-          - { include: "#TextCommandArgumentText" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  TextCommandArgumentNumber:
-    tag: number
-    name: constant.numeric.decimal.sd
-    match: ([-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)$
-
-  TextCommandArgumentText:
-    tag: string
-    name: string.unquoted.argument.sd
-    match: (.+)
-
-  LiteralDirectiveOpener:
-    tag: content
-    name: markup.raw.punctuation.sd
-    match: (\[\[|[(][(])
 
   Styling:
     patterns:
@@ -1727,18 +1149,6 @@ repository:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  PlainText:
-    patterns:
-      - { include: "#Newline" }
-      - { include: "#Space" }
-      - { include: "#Word" }
-      - { include: "#Punctuation" }
-
-  IllegalChar:
-    tag: invalid
-    name: invalid.illegal.illegal-char.sd
-    match: (.)
-
   BuiltinComponentName:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
@@ -1791,21 +1201,6 @@ repository:
       2:
         patterns:
           - { include: "#PunctuationBracketClose" }
-
-  UnitValue:
-    match: ([-]?(?:\d*[.])?\d+)([%]|[a-zA-Z]+)
-    captures:
-      1:
-        tag: number
-        name: constant.numeric.amount.sd
-      2:
-        tag: number
-        name: constant.numeric.unit.sd
-
-  CalcOperator:
-    tag: keyword
-    name: keyword.other.calc.operator.sd
-    match: ([+]|[-]|[*]|[/])
 
   StylingFunctionName:
     tag: function(name)
@@ -1895,26 +1290,10 @@ repository:
     tag: string
     name: punctuation.definition.string.begin.sd
 
-  PlainStringContent:
-    match: ({{DOUBLE_QUOTED_CHAR}}*?)(?=$|")
-    captures:
-      1:
-        patterns:
-          - { include: "#StringEscape" }
-          - { include: "#SparkleRichTextTag" }
-          - { include: "#SparkleRichTextTagUnknown" }
-          - { include: "#Color" }
-          - { include: "#StringCharacter" }
-
   PunctuationStringClose:
     match: (["])
     tag: string
     name: punctuation.definition.string.end.sd
-
-  UnquotedString:
-    tag: string
-    name: string.unquoted.sd
-    match: (.+)
 
   StyleAttribute:
     emit: true
@@ -1922,11 +1301,6 @@ repository:
       - { include: "#AssignedQuotedStyleAttribute" }
       - { include: "#AssignedUnquotedStyleAttribute" }
       - { include: "#UnassignedStyleAttribute" }
-
-  EqualOperator:
-    tag: updateOperator
-    name: keyword.operator.assignment.sd
-    match: ([=])
 
   ParameterStringIdentifier:
     tag: string
@@ -1947,21 +1321,6 @@ repository:
     patterns:
       - { include: "#Infinity" }
       - { include: "#NaN" }
-
-  StringEscape:
-    match: (\\)(.)
-    captures:
-      1:
-        tag: definition(escape)
-        name: constant.character.escape.sd
-      2:
-        tag: content
-        name: markup.raw.whitespace.sd
-
-  StringCharacter:
-    tag: content
-    name: markup.raw.whitespace.sd
-    match: (.)
 
   EventAttributeOperator:
     tag: function(name)
@@ -2057,21 +1416,6 @@ repository:
     tag: updateOperator
     name: keyword.operator.comparison.sd
     match: ({{COMPARISON_OPERATOR}})
-
-  StringContent:
-    match: ({{DOUBLE_QUOTED_CHAR}}*?)(?=$|")
-    captures:
-      1:
-        patterns:
-          - { include: "#StringEscape" }
-          - { include: "#LuauFunctionCallShorthand" }
-          - { include: "#LuauInterpolatedStringExpression" }
-          - { include: "#StringCharacter" }
-
-  UnquotedStyleAttributeValue:
-    tag: string
-    name: string.unquoted.attribute.value.sd
-    match: ((?:[\\](?:[0-9a-fA-F]{1,6}{{WS}}?|.)|(?!{{UNQUOTED_STRING_TERMINATOR}}|[,])[^\\\r\n])+)
 
   InlinePropQuotedValue:
     tag: string
@@ -2172,56 +1516,3 @@ repository:
     # lookaround: DivertPart owns identifier and dotted target parts; this path ends before any token that is not a target part.
     # See bounded-exit rationale above for the structural alternatives.
     end: (?=$)|(?!{{IDENTIFIER}}|[.^])
-
-  SparkleRichTextTag:
-    match: (</?)(font-weight|line-height|uppercase|lowercase|smallcaps|allcaps|voffset|noparse|cspace|indent|color|align|alpha|nobr|mark|size|sub|sup|br|b|i|u|s)(?:(=)("[^"\r\n]*"|[^>\r\n]*))?(>)
-    captures:
-      "1":
-        tag: keyword
-        name: punctuation.definition.tag.begin.sd
-      "2":
-        tag: keyword
-        name: keyword.other.richtext.tag.sd
-      "3":
-        tag: updateOperator
-        name: keyword.operator.assignment.sd
-      "4":
-        tag: string
-        name: string.other.richtext.value.sd
-        patterns:
-          - include: "#Color"
-      "5":
-        tag: keyword
-        name: punctuation.definition.tag.end.sd
-
-  SparkleRichTextTagUnknown:
-    match: (</?)([a-zA-Z][a-zA-Z0-9-]*)(?:(=)("[^"\r\n]*"|[^>\r\n]*))?(>)
-    captures:
-      "1":
-        tag: invalid
-        name: punctuation.definition.tag.begin.sd
-      "2":
-        tag: invalid
-        name: invalid.illegal.richtext.tag.sd
-      "3":
-        tag: updateOperator
-        name: keyword.operator.assignment.sd
-      "4":
-        tag: string
-        name: string.other.richtext.value.sd
-        patterns:
-          - include: "#Color"
-      "5":
-        tag: invalid
-        name: punctuation.definition.tag.end.sd
-
-  PlainStringContentSingleQuoted:
-    match: ({{SINGLE_QUOTED_CHAR}}*?)(?=$|')
-    captures:
-      "1":
-        patterns:
-          - include: "#StringEscape"
-          - include: "#SparkleRichTextTag"
-          - include: "#SparkleRichTextTagUnknown"
-          - include: "#Color"
-          - include: "#StringCharacter"
