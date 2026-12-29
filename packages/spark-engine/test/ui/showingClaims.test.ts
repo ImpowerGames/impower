@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ShowingClaims } from "../../src/game/modules/ui/compose/ShowingClaims";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import type { UIState } from "../../src/game/modules/ui/state/UIStateStore";
+import type { ElementState } from "../../src/game/modules/ui/types/ElementState";
 import { elementParts } from "./harness/elementParts";
 
 const WATCHED = ["hud", "note", "dialogue", "portrait", "box", "panel", "row", "gone"];
@@ -53,6 +54,28 @@ function showingOf() {
 }
 
 describe("what is hidden and what holds content", () => {
+  test("an element is kept hidden from a display that hides it until another display or a show", () => {
+    const { claims, root, add } = showingOf();
+    const box = add(root, "box");
+    const hiding: ElementState["style"][] = [{ display: "none" }, { displayed: "false" }, { displayed: "none" }];
+    const lifting: ElementState["style"][] = [{ display: "flex" }, { display: null }, { displayed: "true" }, null];
+    for (const hides of hiding) {
+      for (const lifts of lifting) {
+        claims.noteDisplay(box, hides);
+        claims.noteDisplay(box, { opacity: "1" });
+        claims.noteDisplay(box, undefined);
+        expect(claims.keptHidden(box)).toBe(true);
+        claims.noteDisplay(box, lifts);
+        expect(claims.keptHidden(box)).toBe(false);
+      }
+    }
+    claims.noteDisplay(box, { display: "none" });
+    claims.noteHidden(box, true);
+    expect(claims.keptHidden(box)).toBe(true);
+    claims.noteHidden(box, false);
+    expect(claims.keptHidden(box)).toBe(false);
+  });
+
   test("is kept for each element", () => {
     const { claims, root, add, held } = showingOf();
     const box = add(root, "box");

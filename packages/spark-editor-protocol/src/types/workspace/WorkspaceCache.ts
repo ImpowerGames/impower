@@ -178,6 +178,7 @@ export interface OutlineState {
 export interface DebugState {
   breakpoints?: Record<string, number[]>;
   routePins?: Record<string, { line: number; offer: number }[]>;
+  playedChoices?: Record<string, { line: number; offer: number }[]>;
   pinpoints?: Record<string, number[]>;
   highlights?: Record<string, number[]>;
   startingValues?: Record<string, Record<string, string>>;

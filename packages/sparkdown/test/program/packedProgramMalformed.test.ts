@@ -322,7 +322,7 @@ describe("a malformed packed program is refused with an error that names what is
       (s) => {
         s.runFiles = {
           removed: [],
-          records: [{ key: 999, value: { uri: "inmemory:///run.luau", label: "run" } }],
+          records: [{ key: 999, value: { uri: "inmemory:///run.sdm", label: "run" } }],
         };
       },
       /names symbol 999 as a run file's symbol/,

@@ -249,6 +249,7 @@ describe("PlayerBar controls", () => {
       canStepOut: false,
       rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
       rollForwardRefusal: canRollForward ? null : HISTORY_REASONS.rollForward,
+      skipForwardRefusal: canRollForward ? null : HISTORY_REASONS.skipChoice,
       stepRefusal: null,
       stepOutRefusal: HISTORY_REASONS.stepOut,
       heldChoices: [],
@@ -263,7 +264,8 @@ describe("PlayerBar controls", () => {
       });
     };
     const back = { disabled: true, title: HISTORY_REASONS.rollBack };
-    const forward = { disabled: true, title: HISTORY_REASONS.rollForward };
+    const unread = { disabled: true, title: HISTORY_REASONS.rollForward };
+    const forward = { disabled: true, title: HISTORY_REASONS.skipChoice };
     const backOpen = { disabled: false, title: "Skip back" };
     const forwardOpen = { disabled: false, title: "Skip forward" };
     const run = playing(true);
@@ -306,15 +308,15 @@ describe("PlayerBar controls", () => {
     expect(
       skips(reducePlayerBar(rolledToFirst, gameState({ run: null }))),
     ).toEqual([backOpen, forwardOpen]);
-    expect(skips(playing(true))).toEqual([back, forward]);
+    expect(skips(playing(true))).toEqual([back, unread]);
     const restarted = reducePlayerBar(
       reducePlayerBar(between, gameState({ run: null })),
       gameState({ launchState: "pause", run: 2, paused: true }),
     );
-    expect(skips(restarted)).toEqual([back, forward]);
+    expect(skips(restarted)).toEqual([back, unread]);
     expect(
       skips(reducePlayerBar(between, gameState({ launchState: "pause", run: 2, paused: true }))),
-    ).toEqual([back, forward]);
+    ).toEqual([back, unread]);
   });
 
   it("keeps only the current run's history whatever order runs and their reports arrive in", () => {
@@ -325,6 +327,7 @@ describe("PlayerBar controls", () => {
       canStepOut: false,
       rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
       rollForwardRefusal: HISTORY_REASONS.rollForward,
+      skipForwardRefusal: null,
       stepRefusal: null,
       stepOutRefusal: HISTORY_REASONS.stepOut,
       heldChoices: [],
@@ -407,6 +410,7 @@ describe("PlayerBar controls", () => {
             canStepOut: false,
             rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
             rollForwardRefusal: null,
+            skipForwardRefusal: null,
             stepRefusal: null,
             stepOutRefusal: HISTORY_REASONS.stepOut,
             heldChoices: [],
@@ -427,6 +431,11 @@ describe("PlayerBar controls", () => {
     });
     expect(onSkip).toHaveBeenCalledTimes(1);
     mount({ state: at(false), controls: { skip: true }, onSkip });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    mount({ state: at(true), controls: { skip: true }, onSkip });
     act(() => {
       vi.advanceTimersByTime(1000);
     });

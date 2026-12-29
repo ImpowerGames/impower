@@ -1,3 +1,4 @@
+import { placedIdentifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MemoizedAssignment";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { hasLuauExtension } from "../../syntax/parser";
 import { type SyntaxNode } from "@lezer/common";
@@ -29,7 +30,7 @@ import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
-import { astIdentifier, pathNames } from "../expression/lowerExpression";
+import { declaredIdentifier, pathNames, readIdentifier } from "../expression/pathNames";
 import {
   bodyReferencesNameAsCall,
   buildClosureExpression,
@@ -38,7 +39,7 @@ import {
   functionArguments,
   lowerFunctionBody,
   parameterNames,
-  capturedGlobals,
+  capturedPlaces,
   type BodyLocalRead,
   type CapturePlaces,
   unlistedNames,
@@ -66,9 +67,9 @@ export function lowerLuauFunctionDefinition(
   }
   const identifier =
     stat instanceof AstStatLocalFunction
-      ? astIdentifier({ name: stat.name.name, location: stat.name.location }, ctx)
+      ? declaredIdentifier({ name: stat.name.name, location: stat.name.location }, ctx)
       : stat.name instanceof AstExprGlobal || stat.name instanceof AstExprLocal
-        ? astIdentifier(pathNames(stat.name)![0]!, ctx)
+        ? readIdentifier(pathNames(stat.name)![0]!, ctx)
         : null;
   if (stat instanceof AstStatFunction) reportReassignedConst(stat.name, site.node, ctx);
   if (!identifier) return {};
@@ -138,16 +139,9 @@ function lowerNestedNamedFunction(
   fn._authoredName = selfName || null;
   enclosingScope.push(fn);
 
-  const closureValue = buildClosureExpression(
-    synthName,
-    upvals,
-    func.args.length,
-    capturedGlobals(
-      bodyLocalReads.filter(({ name }) => !isSelfReferential || name !== selfName),
-      ctx,
-    ),
-    places,
-  );
+  const localPlaces = capturedPlaces(bodyLocalReads, ctx);
+  if (isSelfReferential) localPlaces?.set(selfName, identifier.place);
+  const closureValue = buildClosureExpression(synthName, upvals, func.args.length, localPlaces, places);
 
   if (!isLocal) {
     return wrapInWeave([
@@ -161,12 +155,12 @@ function lowerNestedNamedFunction(
 
   if (isSelfReferential) {
     const declareNil = new VariableAssignment({
-      variableIdentifier: new Identifier(selfName),
+      variableIdentifier: placedIdentifier(selfName, identifier.place),
       assignedExpression: new NullExpression(),
       isTemporaryNewDeclaration: true,
     });
     const assignClosure = new VariableAssignment({
-      variableIdentifier: new Identifier(selfName),
+      variableIdentifier: placedIdentifier(selfName, identifier.place),
       assignedExpression: closureValue,
       isTemporaryNewDeclaration: false,
       isDeclarationInitializer: true,
@@ -219,7 +213,7 @@ function lowerPropertyTargetFunctionDefinition(
     synthName,
     upvals,
     userArity,
-    capturedGlobals(bodyLocalReads, ctx),
+    capturedPlaces(bodyLocalReads, ctx),
     places,
   );
   if (isCutShort(name, func)) {

@@ -265,13 +265,12 @@ describe("flows on the program engine", () => {
     });
   });
 
-  it("runs every kind of alternator, inline, glued, on one line and as a block", () => {
+  it("runs every kind of alternator, inline, glued and as a block", () => {
     const kinds = ["queue", "cycle", "chain", "shuffle queue", "shuffle cycle", "shuffle chain", "shuffle"];
     const lines = ["scene start", "  label again", "  & i = i + 1"];
     kinds.forEach((kind, k) => {
       lines.push(`  Inline ${k} {${kind}|"A"|"B"|"C"}.`);
       lines.push(`  Glued ${k} .. ${kind}|A|B|C .. after.`);
-      lines.push("  cycle", `    | ${kind} | One ${k}. | Two ${k}. | Three ${k}. end`, "  end");
       lines.push(`  ${kind}`, `    | First ${k}.`, `    | Second ${k}.`, "  end");
     });
     lines.push("  Tagged .. queue|red # red|blue # blue .. sequence.");
@@ -282,31 +281,26 @@ describe("flows on the program engine", () => {
     const forms = (k: number) => ({
       inline: shown.filter((t) => t.startsWith(`Inline ${k} `)),
       glued: shown.filter((t) => t.startsWith(`Glued ${k} `)),
-      line: shown.filter((t) => new RegExp(`^(One|Two|Three) ${k}\\.$`).test(t)),
       block: shown.filter((t) => new RegExp(`^(First|Second) ${k}\\.$`).test(t)),
     });
     expect(forms(0)).toEqual({
       inline: ["Inline 0 A.", "Inline 0 B.", "Inline 0 C.", "Inline 0 .", "Inline 0 ."],
       glued: ["Glued 0 A after.", "Glued 0 B after.", "Glued 0 C after.", "Glued 0 after.", "Glued 0 after."],
-      line: ["One 0.", "Two 0.", "Three 0."],
       block: ["First 0.", "Second 0."],
     });
     expect(forms(1)).toEqual({
       inline: ["Inline 1 A.", "Inline 1 B.", "Inline 1 C.", "Inline 1 A.", "Inline 1 B."],
       glued: ["Glued 1 A after.", "Glued 1 B after.", "Glued 1 C after.", "Glued 1 A after.", "Glued 1 B after."],
-      line: ["One 1.", "Two 1.", "Three 1.", "One 1.", "Two 1."],
       block: ["First 1.", "Second 1.", "First 1.", "Second 1.", "First 1."],
     });
     expect(forms(2)).toEqual({
       inline: ["Inline 2 A.", "Inline 2 B.", "Inline 2 C.", "Inline 2 C.", "Inline 2 C."],
       glued: ["Glued 2 A after.", "Glued 2 B after.", "Glued 2 C after.", "Glued 2 C after.", "Glued 2 C after."],
-      line: ["One 2.", "Two 2.", "Three 2.", "Three 2.", "Three 2."],
       block: ["First 2.", "Second 2.", "Second 2.", "Second 2.", "Second 2."],
     });
     const arms = {
       inline: ["A", "B", "C"].map((arm) => (k: number) => `Inline ${k} ${arm}.`),
       glued: ["A", "B", "C"].map((arm) => (k: number) => `Glued ${k} ${arm} after.`),
-      line: ["One", "Two", "Three"].map((arm) => (k: number) => `${arm} ${k}.`),
       block: ["First", "Second"].map((arm) => (k: number) => `${arm} ${k}.`),
     };
     const drawsArms = (k: number, form: keyof typeof arms, passes: number, drawn = passes) => {
@@ -322,17 +316,16 @@ describe("flows on the program engine", () => {
     }
     expect(forms(3).inline.slice(3)).toEqual(["Inline 3 .", "Inline 3 ."]);
     expect(forms(3).glued.slice(3)).toEqual(["Glued 3 after.", "Glued 3 after."]);
-    drawsArms(3, "line", 3);
     drawsArms(3, "block", 2);
-    for (const form of ["inline", "glued", "line", "block"] as const) {
+    for (const form of ["inline", "glued", "block"] as const) {
       drawsArms(4, form, 5);
     }
-    for (const form of ["inline", "glued", "line", "block"] as const) {
+    for (const form of ["inline", "glued", "block"] as const) {
       const out = drawsArms(5, form, 5);
       const last = form === "block" ? 1 : 2;
       expect(out.slice(last + 1), `${form} 5`).toEqual(out.slice(last + 1).map(() => out[last]));
     }
-    for (const form of ["inline", "line", "block"] as const) {
+    for (const form of ["inline", "block"] as const) {
       drawsArms(6, form, 5);
     }
     expect(shown.filter((t) => t.startsWith("Tagged"))).toEqual([

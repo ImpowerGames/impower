@@ -1,6 +1,8 @@
+import type { DefinitionShape } from "../types/definitionTypes";
 import { LIST_ITEM } from "./defineSyntax";
+import { mergeShapes } from "./definitionShapes";
 import { holdsKeyframes, isKeyframePosition } from "./keyframePositions";
-import { morphFieldNames, morphFieldPlaces, takesMorphName } from "./morphFieldForms";
+import { MORPH_LISTED_PLACES, morphFieldNames, morphFieldPlaces, takesMorphName } from "./morphFieldForms";
 import { TEXT_EFFECT_FIELDS, TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "./textEffectFields";
 
 export const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
@@ -14,6 +16,7 @@ type Path = readonly string[];
 interface FixedKind {
   namesAt(path: Path): readonly string[];
   places: readonly Path[];
+  listedPlaces?: readonly Path[];
   takesName?(path: Path, holdsScalar: boolean): boolean;
 }
 
@@ -27,7 +30,7 @@ const kindOfFields = (fieldsIn: readonly (readonly [place: Path, names: Iterable
 
 const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
   ["framing", kindOfFields([[[], FRAMING_FIELDS]])],
-  ["morph", { namesAt: morphFieldNames, places: morphFieldPlaces(AUTHORED_NAME), takesName: takesMorphName }],
+  ["morph", { namesAt: morphFieldNames, places: morphFieldPlaces(AUTHORED_NAME), listedPlaces: MORPH_LISTED_PLACES, takesName: takesMorphName }],
   [
     "texteffect",
     kindOfFields([
@@ -37,6 +40,17 @@ const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
     ]),
   ],
 ]);
+
+const shapeOfPlace = ([segment, ...inner]: Path): DefinitionShape => {
+  if (segment === undefined) return {};
+  const inside = shapeOfPlace(inner);
+  if (segment === LIST_ITEM) return { items: inside };
+  return segment === AUTHORED_NAME ? { items: inside, keyed: true } : { keys: { [segment]: { ...inside, declares: "own" } } };
+};
+
+const FIXED_SHAPES: ReadonlyMap<string, DefinitionShape> = new Map(
+  [...FIXED_KINDS].map(([type, { places, listedPlaces = [] }]) => [type, [...places, ...listedPlaces].map(shapeOfPlace).reduce(mergeShapes)]),
+);
 
 export interface FixedFields {
   names: readonly string[];
@@ -53,6 +67,20 @@ const entryAt = ({ places }: FixedKind, path: Path): string | undefined =>
 export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
 
 export const fixedFieldPlaces = (type: string): readonly Path[] => FIXED_KINDS.get(type)?.places ?? [];
+
+const besideDeclared = (fixed: DefinitionShape, declared: DefinitionShape): DefinitionShape => {
+  if (!fixed.keys) return fixed;
+  const keys = Object.entries(fixed.keys).map(([key, inner]): [string, DefinitionShape] => {
+    const own = declared.keys && Object.hasOwn(declared.keys, key) ? declared.keys[key]! : undefined;
+    return [key, !own ? inner : own.written ? { declares: "own" } : besideDeclared(inner, own)];
+  });
+  return { ...fixed, keys: Object.fromEntries(keys) };
+};
+
+export const fixedShapeBeside = (type: string, declared: DefinitionShape): DefinitionShape | undefined => {
+  const fixed = FIXED_SHAPES.get(type);
+  return fixed && besideDeclared(fixed, declared);
+};
 
 export const isFixedKeyframe = (type: string, path: Path, key: string): boolean =>
   hasFixedFields(type) && holdsKeyframes(type, path) && isKeyframePosition(key);

@@ -61,6 +61,23 @@ describe("Switch", () => {
     expect(control.getAttribute("aria-checked")).toBe("true");
   });
 
+  it("flips once on Enter, however long the key is held, and leaves Enter to a handler that takes it", async () => {
+    const onCheckedChange = vi.fn();
+    const enter = (repeat = false) => new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true });
+    const control = await mount(<Switch aria-label="Wrap" onCheckedChange={onCheckedChange} />);
+    await act(async () => {
+      control.dispatchEvent(enter());
+      control.dispatchEvent(enter(true));
+    });
+    expect(control.checked).toBe(true);
+    expect(onCheckedChange.mock.calls).toEqual([[true]]);
+    await act(async () =>
+      render(<Switch aria-label="Wrap" onCheckedChange={onCheckedChange} onKeyDown={(event) => event.preventDefault()} />, host!),
+    );
+    await act(async () => void control.dispatchEvent(enter()));
+    expect(onCheckedChange.mock.calls).toEqual([[true]]);
+  });
+
   it("ignores clicks while disabled and dims to 40%", async () => {
     const onCheckedChange = vi.fn();
     const control = await mount(<Switch aria-label="Off" disabled onCheckedChange={onCheckedChange} />);

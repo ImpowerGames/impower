@@ -18,6 +18,12 @@ export async function settle(h: Harness) {
   }
 }
 
+async function reachWords(h: Harness) {
+  for (let i = 0; i < 40 && !shownLine(h); i += 1) {
+    await tick(h, i < 10 ? 0 : 16, 20);
+  }
+}
+
 export function storyWays(options: Pick<HarnessOptions, "assets"> = {}) {
   const build = (source: string, row = 0, more: HarnessOptions = {}) =>
     createHarness(source, row, { autoOpenAll: false, ...options, ...more });
@@ -29,9 +35,7 @@ export function storyWays(options: Pick<HarnessOptions, "assets"> = {}) {
     h.game.context.system.previewing = undefined;
     h.game.start();
     await flushMicrotasks(10);
-    for (let i = 0; i < 10 && !shownLine(h); i += 1) {
-      await tick(h, 0);
-    }
+    await reachWords(h);
     await settle(h);
     return h;
   }
@@ -39,6 +43,7 @@ export function storyWays(options: Pick<HarnessOptions, "assets"> = {}) {
   async function playTo(h: Harness, line: string) {
     for (let beat = 0; beat < 20 && shownLine(h) !== line; beat += 1) {
       await finishThenPress(h);
+      await reachWords(h);
       await settle(h);
     }
     expect(shownLine(h)).toBe(line);

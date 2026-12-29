@@ -4,7 +4,7 @@ import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
 
 const OTHER_URI = "inmemory:///other.sd";
-const LUAU_URI = "inmemory:///tools.luau";
+const LUAU_URI = "inmemory:///tools.sdm";
 
 const typesOf = (program: SparkProgram): string[] =>
   (program.diagnostics?.[MAIN_URI] ?? [])
@@ -95,7 +95,7 @@ test.each([
   ["a local of a block of the module", `do\n  local g = nil\n  ${G}\nend\n`, [unknown(2, "g")]],
   ["a local below it", `${G}\nlocal g = nil\n`, []],
 ])("a module's function with %s", async (_name, module, expected) => {
-  const text = 'run "tools.luau"\nfunction b()\n  g()\nend\n';
+  const text = 'run "tools.sdm"\nfunction b()\n  g()\nend\n';
   expect(await typeWarnings(text, { [LUAU_URI]: module })).toEqual(expected);
 });
 

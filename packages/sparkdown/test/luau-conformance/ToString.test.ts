@@ -74,7 +74,7 @@ function ignoreMissingAnnotations(diagnostics: readonly LuauDiagnostic[]): LuauD
   return diagnostics.filter((d) => d.code !== "TypeAnnotationRequired");
 }
 
-const luauFileParser = createSparkdownParser("inmemory:///snippet.luau");
+const luauFileParser = createSparkdownParser("inmemory:///snippet.sdm");
 
 function luauTextUnit(source: string): LuauUnit {
   return luauFileUnit(source, luauFileParser.parse(source));

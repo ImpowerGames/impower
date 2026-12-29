@@ -18,7 +18,7 @@ export interface TargetVisibilityParts {
   readonly catalog: Pick<LayoutCatalog, "ownPaths">;
   readonly tree: Pick<ElementTree, "attached" | "elementPath" | "findElements" | "isSlotElement">;
   readonly elements: Pick<ScreenElements, "updateElement" | "updateElementUncounted">;
-  readonly showing: Pick<ShowingClaims, "noteHidden">;
+  readonly showing: Pick<ShowingClaims, "noteDisplay" | "noteHidden">;
   readonly timeline: Pick<PresenceTimeline, "canMove" | "isRoot" | "moving" | "playPresence">;
   readonly composer: Pick<BeatComposer, "afterSent" | "withLine">;
   readonly text: Pick<TextChannel, "change">;
@@ -44,7 +44,10 @@ export class TargetVisibility {
       this.findElements(target).filter((el) => !waiting || this._parts.streams.waits(el)),
     moving: (animate) => (animate ? this._parts.timeline.canMove() : this._parts.timeline.moving()),
     styles: () => this._port.context()?.style as Record<string, unknown> | undefined,
-    update: (el, state) => this._parts.elements.updateElementUncounted(el, state),
+    update: (el, state) => {
+      this._parts.showing.noteDisplay(el, state.style);
+      this._parts.elements.updateElementUncounted(el, state);
+    },
     attached: (el) => this._parts.tree.attached(el),
     withLine: (work) => this._parts.composer.withLine(work),
     afterLine: (work) => this._parts.composer.afterSent(work),
@@ -77,10 +80,10 @@ export class TargetVisibility {
   hide(target: string): void {
     const { elements, showing } = this._parts;
     for (const targetEl of this.findElements(target)) {
+      const style = { display: "none" };
       showing.noteHidden(targetEl, true);
-      elements.updateElement(targetEl, {
-        style: { display: "none" },
-      });
+      showing.noteDisplay(targetEl, style);
+      elements.updateElement(targetEl, { style });
     }
   }
 
@@ -99,6 +102,7 @@ export class TargetVisibility {
         const path = tree.elementPath(targetEl) ?? "";
         const hidden = { style: { display: "none" } };
         showing.noteHidden(targetEl, true);
+        showing.noteDisplay(targetEl, hidden.style);
         if (!tree.isSlotElement(targetEl) || catalog.ownPaths.text.has(path) || catalog.ownPaths.image.has(path)) {
           elements.updateElement(targetEl, hidden);
         } else {

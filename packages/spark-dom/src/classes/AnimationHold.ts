@@ -18,6 +18,12 @@ export default class AnimationHold {
 
   protected _gated?: Set<Animation>;
 
+  protected _timed = new WeakSet<Animation>();
+
+  protected _pausedAt?: number;
+
+  protected _resumedAt?: number;
+
   protected _restarts = new Map<Animation, number>();
 
   protected _restartTimer?: ReturnType<typeof setTimeout>;
@@ -32,7 +38,10 @@ export default class AnimationHold {
     return this._restarts.get(animation);
   }
 
-  add(animation: Animation): Promise<unknown> {
+  add(animation: Animation, timed = false): Promise<unknown> {
+    if (timed) {
+      this._timed.add(animation);
+    }
     let reached!: () => void;
     const reachedEnd = new Promise<void>((resolve) => {
       reached = resolve;
@@ -67,13 +76,13 @@ export default class AnimationHold {
     this._gated ??= new Set();
   }
 
-  open(start?: number): void {
+  open(start?: number, told = false): void {
     const gated = this._gated;
     this._gated = undefined;
     for (const animation of gated ?? []) {
-      this.startFrom(animation, start);
+      const from = this.startFrom(animation, start, told);
       if (!this._held) {
-        this.restart(animation, this.paintedTime(animation));
+        this.restart(animation, from);
       }
     }
   }
@@ -83,6 +92,7 @@ export default class AnimationHold {
       return;
     }
     this._held = true;
+    this._pausedAt = at;
     this.prune();
     for (const [animation, reached] of this._animations) {
       const now = at ?? this.now(animation);
@@ -97,6 +107,7 @@ export default class AnimationHold {
       return;
     }
     this._held = false;
+    this._resumedAt = at;
     this.prune();
     for (const animation of this._animations.keys()) {
       if (!this._gated?.has(animation)) {
@@ -116,12 +127,23 @@ export default class AnimationHold {
     this._animations.clear();
   }
 
-  protected startFrom(animation: Animation, start: number | undefined): void {
+  protected startFrom(animation: Animation, start: number | undefined, told: boolean): number | undefined {
     const time = animation.currentTime;
     const now = this.paintedTime(animation);
     if (start !== undefined && animation.playState === "paused" && time != null && now !== undefined) {
+      const keepsTime = !told && this._timed.has(animation);
+      if (start > now && (keepsTime || this.endsBy(animation, Number(time)))) {
+        return this.withoutPause(now);
+      }
       animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
     }
+    return now;
+  }
+
+  protected withoutPause(painted: number): number {
+    const from = this._pausedAt;
+    const to = this._resumedAt;
+    return from === undefined || to === undefined || painted >= to ? painted : to - Math.max(0, from - painted);
   }
 
   protected paintedTime(animation: Animation): number | undefined {

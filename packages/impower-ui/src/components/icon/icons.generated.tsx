@@ -313,6 +313,10 @@ export const PinFillIcon: IconComponent = (props) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" {...props} dangerouslySetInnerHTML={{ __html: "<path d=\"M9 3v6l-3 3v2h12v-2l-3-3V3z\" fill=\"currentColor\"/><path d=\"M8 3h8M9 3v6l-3 3v2h12v-2l-3-3V3M12 14v7\"/>" }} />
 );
 
+export const PinPlayedIcon: IconComponent = (props) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" {...props} dangerouslySetInnerHTML={{ __html: "<path d=\"M4.5 2.25h7.5M5.25 2.25v6l-3 3v1.5h12v-1.5l-3-3v-6M8.25 12.75v7.5\"/><path d=\"M13.5 15v7.5l7.5-3.75z\" fill=\"currentColor\" stroke=\"none\"/>" }} />
+);
+
 export const PinIcon: IconComponent = (props) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" {...props} dangerouslySetInnerHTML={{ __html: "<path d=\"M8 3h8M9 3v6l-3 3v2h12v-2l-3-3V3M12 14v7\"/>" }} />
 );

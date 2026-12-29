@@ -143,7 +143,7 @@ describe("asset rows coloured from the language server's published diagnostics",
     published(ARTWORK, [bakeError]);
     published(MAIN, [bakeError]);
     expect(row()).toBe("");
-    published("file://proj/scripts/util.luau", [unusedWarning]);
+    published("file://proj/scripts/util.sdm", [unusedWarning]);
     expect(row()).toBe("text-warning-strong");
   });
 });
