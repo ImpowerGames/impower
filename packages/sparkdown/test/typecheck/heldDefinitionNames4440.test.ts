@@ -122,10 +122,11 @@ describe("a name read or written through a property that holds a definition (I-4
       const kinds = lines("define weapon {", '  name = "sword"', "}", "define weapon.axe {}", "define hero {", "  health = 3", "  items = { { name = \"a\" } }", "  arm = weapon.axe", "  spare: { weapon } = { weapon.axe }", "}", "define hero.ann {}");
       const text = (name: string, arm: string, spare: string) => kinds + lines(`store mine = { health = 2, items = { { name = ${name} } }, arm = { name = ${arm} }, spare = { { name = ${spare} } } }`) + item(leader) + lines("define item.axe {", "  leader = mine", "}") + inScene("Got {item.axe.leader.health}.");
       await inBothModes(text('"b"', '"c"', '"d"'), []);
-      for (const [place, given] of [["name", ["1", '"c"', '"d"']], ["arm", ['"b"', "1", '"d"']], ["spare", ['"b"', '"c"', "1"]]] as const) {
-        const [found, ...others] = await reports(text(given[0], given[1], given[2]));
-        expect(found, place).toMatch(/^mine: Expected this to be 'hero', but got '\{.*`string`, but got `number`/);
-        expect(others, place).toEqual([]);
+      for (const [name, arm, spare, given] of [["1", '"c"', '"d"', "items: {{ name: number }}"], ['"b"', "1", '"d"', "arm: { name: number }"], ['"b"', '"c"', "1", "spare: {{ name: number }}"]] as const) {
+        const [found, ...others] = await reports(text(name, arm, spare));
+        expect(found).toMatch(/^mine: Expected this to be 'hero', but got '/);
+        expect(found).toContain(given);
+        expect(others).toEqual([]);
       }
     });
 
