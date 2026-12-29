@@ -184,9 +184,6 @@ const emptyValueAt = (key: string, offset: number): ConfigDefineValueAt => ({
   restTo: offset,
 });
 
-// value-level: the source text of an entry the reader could not read
-const NUMBER_KEY_WITHOUT_VALUE = /^\[[ \t]*\d+[ \t]*\][ \t]*=[ \t]*$/;
-
 const isSimpleValue = (expr: AstExpr): boolean =>
   expr instanceof AstExprConstantString ||
   expr instanceof AstExprSparkdownInterpString ||
@@ -356,16 +353,14 @@ export function configDefineCursor<Reading extends DefineFields>(
     // value-level: the text between the last read entry and the cursor
     entryFrom += lineStart + rest.length - rest.replace(/^[\s,;]*/, "").length;
   }
-  const entryText = read(entryFrom, offset);
-  const lacksValue = !entry && container.form === "block" && NUMBER_KEY_WITHOUT_VALUE.test(entryText);
   return {
     reading,
     path,
     container,
     entry,
     entryFrom,
-    entryText,
-    value: entry ? valueAt(entry, offset, read) : lacksValue ? emptyValueAt(ITEM_KEY, offset) : null,
+    entryText: read(entryFrom, offset),
+    value: entry ? valueAt(entry, offset, read) : null,
   };
 }
 
