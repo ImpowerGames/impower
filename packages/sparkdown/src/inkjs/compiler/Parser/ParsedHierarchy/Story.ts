@@ -33,7 +33,7 @@ import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
 import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
-import { FieldReads } from "./Variable/StartingReads";
+import { FieldReads, type FieldPath } from "./Variable/StartingReads";
 import {
   type HeldRead,
   type StartingValue,
@@ -877,9 +877,9 @@ export class Story extends FlowBase {
     return lineage.add(KIND_DEFAULTS);
   }
 
-  public FieldsReadAt([kind, member, ...rest]: readonly string[]): HeldRead[] {
-    if (kind === undefined) return [];
-    const isMember = member !== undefined && this.HoldsDefinition(kind, member);
+  public FieldsReadAt([kind, member, ...rest]: FieldPath): HeldRead[] {
+    if (typeof kind !== "string") return [];
+    const isMember = typeof member === "string" && this.HoldsDefinition(kind, member);
     const root = this.variableDeclarations.get(rootOverrideKey(kind)) ?? this.variableDeclarations.get(kind);
     if (!isMember && !root?.isDefineDeclaration) return [];
     const fields = new FieldReads(isMember || member === undefined ? rest : [member, ...rest]);

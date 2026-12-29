@@ -3,6 +3,7 @@ import { ClosureExpression } from "../Expression/ClosureExpression";
 import type { Expression } from "../Expression/Expression";
 import { IndexExpression } from "../Expression/IndexExpression";
 import { NullExpression } from "../Expression/NullExpression";
+import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression, type ObjectExpressionKey } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
 import { ValueCheck } from "../Expression/ValueCheck";
@@ -10,7 +11,9 @@ import { FunctionCall } from "../FunctionCall";
 import type { ParsedObject } from "../Object";
 import { VariableReference } from "./VariableReference";
 
-type FieldPath = readonly string[];
+type FieldKey = string | number | boolean;
+
+export type FieldPath = readonly FieldKey[];
 
 export interface StartingRead {
   readonly reference: VariableReference;
@@ -20,16 +23,26 @@ export interface StartingRead {
 const startsWith = (path: FieldPath, start: FieldPath): boolean =>
   start.length <= path.length && start.every((name, at) => name === path[at]);
 
-const keyText = (key: ObjectExpressionKey): string | null => {
-  if (typeof key === "string" || typeof key === "number") return String(key);
+const writtenKey = (key: ObjectExpressionKey): FieldKey | null => {
+  if (typeof key === "string" || typeof key === "number") return key;
+  if (key instanceof NumberExpression) return key.value;
   return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
 };
+
+export function namesLeading(path: FieldPath): string[] {
+  const names: string[] = [];
+  for (const key of path) {
+    if (typeof key !== "string") break;
+    names.push(key);
+  }
+  return names;
+}
 
 function pathReadBy(object: ParsedObject): StartingRead | null {
   if (object instanceof VariableReference) return { reference: object, path: object.globalPath };
   if (!(object instanceof IndexExpression)) return null;
   const base = pathReadBy(object.baseExpression);
-  const key = keyText(object.keyExpression);
+  const key = writtenKey(object.keyExpression);
   return base && key !== null ? { ...base, path: [...base.path, key] } : null;
 }
 
@@ -64,9 +77,9 @@ export class FieldReads {
 
   private addEntries(table: ObjectExpression, within: FieldPath, above: readonly FieldPath[]): void {
     for (const { key, value } of table.entries) {
-      const name = keyText(key);
-      if (name !== null) {
-        this.addField([...within, name], value, above);
+      const field = writtenKey(key);
+      if (field !== null) {
+        this.addField([...within, field], value, above);
       } else if (startsWith(within, this._field)) {
         this.reads.push(...startingReadsOf(key as Expression), ...startingReadsOf(value));
       }

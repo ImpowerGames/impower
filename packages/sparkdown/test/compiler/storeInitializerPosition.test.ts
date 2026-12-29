@@ -65,6 +65,8 @@ describe("store initialized from another variable", () => {
   });
 
   const IN_NOTE = "define note { page = c }\n";
+  const LISTED = "define note { items = { c, 3 } }\n";
+  const NUMBERED = "define note {\n  [1] = c\n  [2] = 3\n}\n";
   const TWO = "function two(x)\n  return x, 2\nend\n";
 
   test.each<[string, Record<string, string>, string]>([
@@ -92,6 +94,11 @@ describe("store initialized from another variable", () => {
     ["a field that a definition inherits", { main: "define tool { power = c }\ndefine tool.axe { }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 0:22-0:23 ${early("c", "tool")}`],
     ["a field of a definition of a kind", { main: "define tool { power = 1 }\ndefine tool.axe { power = c }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 1:26-1:27 ${early("c", "tool.axe")}`],
     ["a field of a define above that reads the store", { main: "define note { page = b }\nstore b = note.page\n" }, `main.sd 1:10-1:19 ${coded("starting-value-of-itself", { name: "b" })}`],
+    ["an item of a define's list", { main: `${LISTED}store b = note.items[1]\nstore c = 1\n` }, `main.sd 0:24-0:25 ${early("c", "note")}`],
+    ["a numbered field of a define", { main: `${NUMBERED}store b = note[1]\nstore c = 1\n` }, `main.sd 1:8-1:9 ${early("c", "note")}`],
+    ["a value past its last name, in place of the error it raises", { main: "store b = 1, a + 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
+    ["a value past its last name, in an `or`", { main: "store b = 1, a or 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
+    ["a value past the last of several names", { main: "store b, d = 1, 2, 3, a or 0\nstore a = 10\n" }, `main.sd 0:22-0:23 ${early("a", "d")}`],
   ])("reports on a later store that a starting value reads in %s", (_, files, error) => {
     expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
   });
@@ -105,6 +112,10 @@ describe("store initialized from another variable", () => {
     ["a name nothing declares, in an `or`", "store b = nope or 1\n"],
     ["a field beside one that reads a later store", "define note {\n  page = c\n  line = 3\n}\nstore b = note.line\nstore c = 1\n"],
     ["a field beside one that reads a later store, by its key", 'define note {\n  page = c\n  line = 3\n}\nstore b = note["line"]\nstore c = 1\n'],
+    ["an item beside one that reads a later store", `${LISTED}store b = note.items[2]\nstore c = 1\n`],
+    ["a numbered field beside one that reads a later store", `${NUMBERED}store b = note[2]\nstore c = 1\n`],
+    ["a value past its last name that reads a store above", "store a = 10\nstore b = 1, a + 0\n"],
+    ["a name nothing declares, past its last name", "store b = 1, nope\n"],
     ["a nested field beside one that reads a later store", "define note { page = { x = c, y = 3 } }\nstore b = note.page.y\nstore c = 1\n"],
     ["a field through a define that reads a later store elsewhere", "define inner {\n  p = 3\n  q = c\n}\ndefine note { page = inner }\nstore b = note.page.p\nstore c = 1\n"],
     ["a field that an override fills again", `${IN_NOTE}override note { page = 2 }\nstore b = note.page\nstore c = 1\n`],

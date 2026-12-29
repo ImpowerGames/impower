@@ -4,7 +4,7 @@ import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
-import { type StartingRead, startingReadsOf } from "./StartingReads";
+import { namesLeading, type StartingRead, startingReadsOf } from "./StartingReads";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
 import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
@@ -411,17 +411,20 @@ export class VariableAssignment extends ParsedObject {
   }
 
   public CheckStartingValue(context: Story, isSetBefore: SetBefore): void {
-    if (!this.isStore || !this.expression) return;
+    if (!this.isStore) return;
     const isAlone = this.expression instanceof VariableReference;
-    for (const read of startingReadsOf(this.expression)) {
+    for (const read of this.expression ? startingReadsOf(this.expression) : []) {
       this.CheckStartingRead(read, isAlone, context, isSetBefore);
+    }
+    for (const read of this.discarded.flatMap(startingReadsOf)) {
+      this.CheckStartingRead(read, false, context, isSetBefore);
     }
   }
 
   private CheckStartingRead(read: StartingRead, isAlone: boolean, context: Story, isSetBefore: SetBefore): void {
     const { reference, path } = read;
     if (reference.isConstantReference || reference.readsVarargs || reference.NamesFunction(context)) return;
-    const source = context.StartingValueNamedBy(reference, path);
+    const source = context.StartingValueNamedBy(reference, namesLeading(path));
     const store = this.variableName;
     if (source === null) {
       if (!isAlone) return;
@@ -449,10 +452,11 @@ export class VariableAssignment extends ParsedObject {
     const paths = [read.path];
     const seen = new Set<string>();
     for (const path of paths) {
-      if (seen.has(path.join("."))) continue;
-      seen.add(path.join("."));
+      const key = JSON.stringify(path);
+      if (seen.has(key)) continue;
+      seen.add(key);
       for (const { holder, name: store, reference, path: held } of context.FieldsReadAt(path)) {
-        const source = context.StartingValueNamedBy(reference, held);
+        const source = context.StartingValueNamedBy(reference, namesLeading(held));
         if (!source) continue;
         const late = source.declarations.find((declaration) => !isSetBefore(declaration, holder));
         if (!late) {
