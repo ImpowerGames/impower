@@ -1054,6 +1054,15 @@ variables:
   LUAU_WHOLE_MEMBER_OR_INDEX_START: (?:[.]{{WS}}*{{LUAU_WORD}}|{{LUAU_INDEXER_START}})
   LUAU_MEMBER_OR_INDEX_START: (?:[.]{{LUAU_BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{LUAU_WORD}}|{{LUAU_INDEXER_START}})
   LUAU_TYPE_CODE_AHEAD: (?![|&?.<>=,;)\]}]|[-][>]|{{WS}}|$|{{LUAU_COMMENT_START}}|{{LUAU_COLON_BEFORE_RESERVED_WORD}})
+  LUAU_COMMENT_CLOSE_BEFORE_CODE: (?:\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
+  # lookaround: a comment that a later line closes ends before its brackets when code follows them, and the story statement around it goes on there. A statement that stands at a line's start for any other reason ends.
+  LUAU_STORY_STATEMENT_LINE_START: (?:^(?!{{LUAU_COMMENT_CLOSE_BEFORE_CODE}}))
+  # lookaround: the brackets that close a comment from an earlier line, told from those of an index or a long string by a line that opens no bracket for them.
+  LUAU_EARLIER_COMMENT_CLOSE_BEHIND: (?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}})
+  LUAU_LINE_TO_EARLIER_COMMENT_CLOSE: (?:^(?:[^\[\n]|\[[^\[\]\n]*\])*\]=*\])
+  # lookaround: the comment before the member closes on a line that shows no path, so the member's own rule tells it by the brackets behind. An index is left out, since a table's key begins the same way.
+  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?:(?=[.]{{WS}}*{{LUAU_WORD}})(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}{{WS}}*))
+  LUAU_STATEMENT_AFTER_EARLIER_COMMENT: (?:{{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}}(?={{LUAU_STATEMENT_CODE_AHEAD}}|[(]))
   LUAU_STATEMENT_CODE_AHEAD: (?=(?!(?:and|or){{LUAU_NAME_END}})[A-Za-z_])
   LUAU_VALUE_COMMENT_BEFORE_STATEMENT: (?:{{AFTER_LUAU_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD}}|{{AFTER_LUAU_UNCALLABLE_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_PAREN_AHEAD}})
   LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD: (?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})
@@ -1515,6 +1524,7 @@ repository:
         patterns:
           - { include: "#RequiredWhitespace" }
     patterns:
+      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitUntilCondition" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitDoBlock" }
@@ -1528,7 +1538,7 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauInvalidStatementToken" }
-    end: (?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|$|(?={{LUAU_STORY_STATEMENT_LINE_START}})|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|{{LUAU_DIVERT_AFTER_VALUE}}
 
   # lookaround: `Action` keeps a `;` that `LUAU_STORY_STATEMENT_BEHIND`
   # refuses. Oniguruma tries a line at each of its characters, so the `;`
@@ -1547,12 +1557,12 @@ repository:
   # and `LuauSparkdownExplicitStatement` an `&`.
   LuauSparkdownFollowingStatement:
     variantOf: LuauSparkdownExplicitStatement
-    begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})|{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}|{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}})({{WS}}*)"
+    begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})|{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}|{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}}(?={{WS}}*(?:{{LUAU_STORY_FOLLOWING_START}}|[(])))({{WS}}*)"
     beginCaptures:
       1:
         patterns:
           - { include: "#OptionalWhitespace" }
-    end: "(?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}})|(?={{WS}}*{{LUAU_NAMED_DECLARATION_WORD}})|{{LUAU_DIVERT_AFTER_VALUE}}"
+    end: "(?={{BEAT}})|$|(?={{LUAU_STORY_STATEMENT_LINE_START}})|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}})|(?={{WS}}*{{LUAU_NAMED_DECLARATION_WORD}})|{{LUAU_DIVERT_AFTER_VALUE}}"
 
   # lookaround: as for `LuauSparkdownFollowingStatement`, in an option. After
   # an `end` on an option's line the text is `Action`'s: the `end` may be that
@@ -1564,7 +1574,7 @@ repository:
       1:
         patterns:
           - { include: "#OptionalWhitespace" }
-    end: "(?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}})|(?={{WS}}*{{LUAU_NAMED_DECLARATION_WORD}})|{{LUAU_DIVERT_AFTER_VALUE}}"
+    end: "(?={{BEAT}})|$|(?={{LUAU_STORY_STATEMENT_LINE_START}})|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}})|(?={{WS}}*{{LUAU_NAMED_DECLARATION_WORD}})|{{LUAU_DIVERT_AFTER_VALUE}}"
 
   LuauExplicitStatementMark:
     tag: keyword
@@ -1603,6 +1613,7 @@ repository:
         patterns:
           - { include: "#LuauReassignmentTargets" }
     patterns:
+      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
@@ -1612,7 +1623,7 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "{{LUAU_REASSIGNMENT_END}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|(?={{WS}}*[&])"
+    end: "(?!{{LUAU_COMMENT_CLOSE_BEFORE_CODE}})(?:{{LUAU_REASSIGNMENT_END}})|{{LUAU_STATEMENT_AFTER_EARLIER_COMMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|(?={{WS}}*[&])"
 
   LuauReassignmentTargets:
     patterns:
@@ -3723,6 +3734,7 @@ repository:
           - { include: "#LuauComment" }
           - { include: "#OptionalWhitespace" }
     patterns:
+      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitTargetTypeCast" }
@@ -3733,7 +3745,7 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?=^|{{WS}}*(?:$|[&;)\\]}]))|(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})|(?={{WS}}*{{LUAU_DECLARATION_STOP}})|{{LUAU_COMMENT_BEFORE_ASSIGNMENT}}|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_STATEMENT_AFTER_TYPE}}"
+    end: "(?={{BEAT}})|(?={{LUAU_STORY_STATEMENT_LINE_START}}|(?!{{LUAU_COMMENT_CLOSE_BEFORE_CODE}}){{WS}}*(?:$|[&;)\\]}]))|{{LUAU_STATEMENT_AFTER_EARLIER_COMMENT}}|(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})|(?={{WS}}*{{LUAU_DECLARATION_STOP}})|{{LUAU_COMMENT_BEFORE_ASSIGNMENT}}|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_STATEMENT_AFTER_TYPE}}"
 
   LuauVariableDefinitionValue:
     patterns:
@@ -4522,6 +4534,7 @@ repository:
 
   LuauSparkdownExplicitBlockBody:
     patterns:
+      - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauSparkdownExplicitUntilCondition" }
       - { include: "#LuauSparkdownExplicitBlockStatement" }
       - { include: "#LuauSparkdownExplicitDoBlock" }
@@ -4548,7 +4561,7 @@ repository:
     # lookaround: branch/end/until belong to the enclosing bounded block;
     # consuming them here steals its closer. A sibling reorder cannot close
     # an already-open marker scope (BoundedExplicitBlock931 ownership cases).
-    end: (?={{BEAT}})|(?={{WS}}*(?:{{LUAU_IF_BRANCH_END_KEYWORDS}}|until{{LUAU_NAME_END}}))|$|(?=^)
+    end: (?={{BEAT}})|(?={{WS}}*(?:{{LUAU_IF_BRANCH_END_KEYWORDS}}|until{{LUAU_NAME_END}}))|$|(?={{LUAU_STORY_STATEMENT_LINE_START}})
 
   LuauSparkdownExplicitTernaryElseifClause:
     begin: (elseif){{LUAU_NAME_END}}
@@ -4997,7 +5010,7 @@ repository:
   # lookaround: as for `LuauCommentedPropertyAccess`.
   LuauSparkdownExplicitCommentedPropertyAccess:
     variantOf: LuauSparkdownExplicitChainedPropertyAccess
-    begin: (?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)
+    begin: (?:(?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)|{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}})
     beginCaptures: {}
     end: "(?!{{WS}}*{{LUAU_WHOLE_MEMBER_OR_INDEX_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}|$"
 
@@ -7497,7 +7510,7 @@ repository:
   # lookaround: `LuauComment` begins at the same comment, so this rule is tried before it, and what follows the comments on the line tells one that a member or an index goes on past from any other. Without the lookbehind it would begin at every comment before a table's `[key]`.
   LuauCommentedPropertyAccess:
     variantOf: LuauChainedPropertyAccess
-    begin: (?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)
+    begin: (?:(?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)|{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}})
     beginCaptures: {}
     end: "(?!{{WS}}*{{LUAU_WHOLE_MEMBER_OR_INDEX_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}"
 
@@ -9100,7 +9113,7 @@ repository:
       - { include: "#LuauDocCommentTags" }
       - { include: "#LuauBlockCommentContent" }
       - { include: "#Newline" }
-    end: (?=\]\3\]{{LUAU_TYPE_CODE_AHEAD}})|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_TYPE_CODE_AHEAD}})|)
+    end: (?=\]\3\](?!{{LUAU_GLUED_KEYWORD}}){{LUAU_TYPE_CODE_AHEAD}})|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_TYPE_CODE_AHEAD}})|)
     endCaptures:
       1:
         patterns:
@@ -9142,7 +9155,7 @@ repository:
       - { include: "#LuauDocCommentTags" }
       - { include: "#LuauBlockCommentContent" }
       - { include: "#Newline" }
-    end: (?=\]\3\](?:{{LUAU_STATEMENT_CODE_AHEAD}}|[(]))|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_STATEMENT_CODE_AHEAD}}|[(])|)
+    end: (?=\]\3\](?!{{LUAU_GLUED_KEYWORD}})(?:{{LUAU_STATEMENT_CODE_AHEAD}}|[(]))|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_STATEMENT_CODE_AHEAD}}|[(])|)
     endCaptures:
       1:
         patterns:
@@ -9179,7 +9192,7 @@ repository:
       - { include: "#LuauDocCommentTags" }
       - { include: "#LuauBlockCommentContent" }
       - { include: "#Newline" }
-    end: (?=\]\3\]{{LUAU_STATEMENT_CODE_AHEAD}})|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_STATEMENT_CODE_AHEAD}})|)
+    end: (?=\]\3\](?!{{LUAU_GLUED_KEYWORD}}){{LUAU_STATEMENT_CODE_AHEAD}})|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_STATEMENT_CODE_AHEAD}})|)
     endCaptures:
       1:
         patterns:

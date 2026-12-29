@@ -1,0 +1,41 @@
+function conditions(a)
+  if a == 1 --[[ c
+  ]]then
+    a = a + 1 --[=[ c
+]=]print(a)
+  end
+  while a < 2 --[[ c
+    d ]]do a = 2 end
+  local f = function() return a + 1 --[[ c
+]]end
+  return if a == 1 --[[ c
+]]then 1 + 1 --[[ c
+]]else 2
+end
+
+store n = 0
+store player = { mood = 3 }
+
+scene start
+  & n = 1 --[[ c
+]]print(n)
+  & local a = n --[==[ c
+    ]] d ]==]local b = 2 --[[ c
+]]if b == 2 then print(b) end
+  & do n = n + 1 --[[ c
+]]end
+  & if n == 2 --[[ c
+]]then print(n) end
+  local c = 1 --[[ c
+]]print(c)
+  local d: number --[[ c
+  d ]] print(1)
+  & n = player --[[ c
+]] . mood
+  & n = 1
+]]print(n)
+  if n == 1 --[[ c
+]]then
+    Done.
+  end
+end
