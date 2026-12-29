@@ -5,19 +5,19 @@ description: Resolve a specified GitHub ticket through reproduction, an isolated
 
 # Resolve a GitHub issue
 
-Run the steps below in order in a dedicated worktree. Commands are relative to the repository root. Load each step skill when reached; references are conditional.
+Run these steps in order in a dedicated worktree. Commands are relative to the repository root. Load step skills when reached; references are conditional.
 
 ## 0. Preflight
 
 Run `node .agents/skills/drive-web-editor/driver.mjs preflight`. All checks must pass. Tooling/docs-only work with an intentionally absent install uses `preflight --tooling-only`.
 
-Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run from the main checkout. A stand-alone session [removes each removable worktree](references/worktree.md#remove-finished-worktrees) it lists by name; a coordinated writer runs the dry run only. Never run the broad apply. Blocked disk headroom requires separate, explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain recovery blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
+Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run from the main checkout. A stand-alone session [removes each removable worktree](references/worktree.md#remove-finished-worktrees) it lists by name; a coordinated writer runs the dry run only. Never run the broad apply. Blocked disk headroom requires explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
 
-Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation); scratch goes there.
+Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation), naming your runner's scratch directory; scratch goes there.
 
 ## 1. Read the ticket
 
-Read the full body, labels and type with `gh issue view N -R <tickets> --json number,title,body,labels` and REST ([tickets](../references/publishing.md#the-tickets-repository)). Verify cited code still supports the claim; investigate missing evidence yourself.
+Read the full body, labels and type with `gh issue view N -R <tickets> --json number,title,body,labels` and REST ([tickets](../references/publishing.md#the-tickets-repository)). Verify cited code still supports the claim; investigate missing evidence.
 
 ## 2. Create the worktree
 

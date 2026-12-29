@@ -12,6 +12,8 @@ import { admissionSlots, poolSlotLimit } from "../../../scripts/test-suite-proce
 import { modelId, readReviewerDefaults, routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/native-reviewer.mjs";
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
+import { mainCheckout } from "../../scripts/review-job-root.mjs";
+import { ticketFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { githubCacheDir } from "../drive-web-editor/scratch-locations.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
@@ -1833,6 +1835,7 @@ function assertFree(ticket, number) {
 
 const CLAIM_ACTIONS = { dispatch: ["dispatch"], continue: ["adopt-pr", "adopt-worktree"] };
 export function claim(record, { plan, ticket: number, worktree, branch, artifactParent, operation = "dispatch", evidence, host = os.hostname(), defaults = readWriterDefaults(), machine, observations, freeBytes }) {
+  if (artifactParent !== undefined) throw new Error("claim takes no --artifact-parent: the writer's launch, resume and private directories go in the ticket's folder beside the main checkout");
   if (!Object.hasOwn(CLAIM_ACTIONS, operation)) throw new Error(`--operation must be ${Object.keys(CLAIM_ACTIONS).join(", ")}`);
   const planned = readPlan(plan, record);
   if (operation === "dispatch" && planned.concurrency.capacityNow === 0) {
@@ -1849,7 +1852,7 @@ export function claim(record, { plan, ticket: number, worktree, branch, artifact
       throw new Error(`Flake lane already holds active flake writer #${activeFlakes[0]}; at most ${MAX_ACTIVE_FLAKES_PER_RUN} active flake writer is permitted per coordinator`);
     }
   }
-  if (!path.isAbsolute(worktree ?? "") || !path.isAbsolute(artifactParent ?? "")) throw new Error("--worktree and --artifact-parent must be absolute paths");
+  if (!path.isAbsolute(worktree ?? "")) throw new Error("--worktree must be an absolute path");
   let start = entry, continues = null;
   if (operation === "continue") {
     if (!evidence) throw new Error("--evidence must say how the previous writer is known to have ended");
@@ -1872,7 +1875,7 @@ export function claim(record, { plan, ticket: number, worktree, branch, artifact
   const ticket = ticketOf(record, number);
   assertFree(ticket, number);
   const permissionMode = routeVendor(start.model) === "claude" ? record.coordinator.permissionMode ?? null : null;
-  ticket.pending = { operation: "dispatch", launchId: randomUUID(), route: start.route, model: start.model, effort: start.effort, coordinator: record.coordinator.session, ...(permissionMode && { permissionMode }), worktree, branch, artifactParent, host, reportFields: [...REPORT_FIELDS], ...(continues && { continues }), time: new Date().toISOString() };
+  ticket.pending = { operation: "dispatch", launchId: randomUUID(), route: start.route, model: start.model, effort: start.effort, coordinator: record.coordinator.session, ...(permissionMode && { permissionMode }), worktree, branch, artifactParent: ticketFolder(record.checkout, number), host, reportFields: [...REPORT_FIELDS], ...(continues && { continues }), time: new Date().toISOString() };
   if (entry.lane === "flake" && record.flakes?.[number]) {
     record.flakes[number].claimed = true;
     record.flakes[number].claimedAt = ticket.pending.time;
@@ -2321,7 +2324,15 @@ export function filedActions(record) {
 }
 
 const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
-const artifactParentsOf = (owns) => owns.flatMap((own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)]).map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)).reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);
+const recordedParentsOf = (own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)].map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p));
+
+function artifactParentsOf(record, numbers) {
+  const root = writerJobRootOf(mainCheckout(record.checkout));
+  const parents = [...numbers.flatMap((number) => recordedParentsOf(record.tickets[number])), ...numbers.map((number) => path.join(root, `issue-${number}`))];
+  return parents.reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);
+}
+
+
 const isArtifactDir = (entry) => entry.isDirectory() && !entry.isSymbolicLink() && ARTIFACT_DIR.test(entry.name);
 
 const ARTIFACT_SCAN_MS = 60000;
@@ -2345,7 +2356,7 @@ function treeSize(root, until) {
 function artifactUsage(record, scanMs) {
   const until = Date.now() + scanMs;
   const usage = [];
-  for (const parent of artifactParentsOf(Object.values(record.tickets ?? {}))) {
+  for (const parent of artifactParentsOf(record, Object.keys(record.tickets ?? {}))) {
     let entries;
     try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
@@ -2384,7 +2395,7 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
   if (ticket.pending) throw new Error(`#${number} has a pending start; settle it before its artifacts go`);
   const unreported = unreportedWriter(ticket, number);
   if (unreported && !evidence?.trim()) throw new Error(`#${number}'s last writer (${unreported}) has no report recorded since it started, and its artifacts may hold the only copy; record the report with result, or pass --evidence saying where its outcome is kept`);
-  const parents = artifactParentsOf([ticket]);
+  const parents = artifactParentsOf(record, [number]);
   const listing = processes();
   const removed = [], kept = [];
   for (const parent of parents) {
@@ -2886,7 +2897,7 @@ function briefBody(record, planFile, number, decisions, defaults) {
     `Run the resolve-issue skill for #${number} exactly as written.`,
     ...(entry.delivers?.length ? [`Your PR also delivers ${entry.delivers.map((n) => `#${n}`).join(", ")} (sub-issues of #${number}, or tickets its body or PR closes), never dispatched to another writer, so the PR body carries a closing reference for each of them beside the one for #${number}, and GitHub closes them with it when it merges.`] : []),
     adopted ? `Continue the existing work ${place} on branch ${work.branch}${adopted.pr ? ` and its PR #${adopted.pr}` : ""}.` : `Create your worktree at ${work.worktree} on branch ${work.branch} from origin/main, as resolve-issue's worktree setup describes. Never work on main or in another ticket's worktree.`,
-    `Allocate your private artifact directory with resolve-issue's allocator under ${work.artifactParent ?? "a scratch parent of your own"}, and keep every artifact in it.`,
+    `Allocate your private artifact directory with resolve-issue's allocator, naming with --scratch the scratch directory your runner gave your own session (leave it out when it gave none), and keep every artifact in the directory it returns.`,
     `The design of record is the body of ${parent}, as its template structures it, together with the decisions below. Settled decisions:${decisions.length ? "" : " none beyond the ticket and that body."}`,
     ...decisions.map((d) => `- ${d}`),
     "Review: run review-pr with the repository's reviewer defaults. Review rounds and acceptance of unreviewed corrections are the coordinator's decision: whenever you need another round past the default cap, think remaining unreviewed corrections can be accepted, or need another decision from the user, report the PR's state to the coordinator and end your turn.",

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
+import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
 import { liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
@@ -650,15 +651,48 @@ export function closeContainer(file, { coordinator, expectRevision, ticket, evid
 const OPEN_STATES = new Set(["intent", "uncertain"]);
 const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel)); };
 
+const NEXT_FOR_LEFT = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
+
+function foldersLeftIn(scratch, own, deps) {
+  if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("it is not a session's scratch directory");
+  return unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(own, dir) && !within(dir, own));
+}
+
+function recordedScratches(file, ticket, deps) {
+  const root = path.dirname(ticket);
+  const numbers = new Set([ticketOfFolder(ticket), ...Object.keys(JSON.parse(deps.readFile(file)).tickets ?? {}).map(Number)]);
+  const found = new Map();
+  for (const number of numbers) {
+    const folder = path.join(root, `issue-${number}`);
+    let entries;
+    try { entries = deps.readEntries(folder); }
+    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    for (const { file: record, scratch, unread } of scratchRecordsIn(folder, entries, deps.readFile)) {
+      if (unread) throw new Error(`${record} could not be read (${unread})`);
+      found.set(process.platform === "win32" ? scratch.toLowerCase() : scratch, scratch);
+    }
+  }
+  return [...found.values()].filter((scratch) => {
+    try { deps.lstat(scratch); return true; }
+    catch (error) { if (error.code === "ENOENT") return false; throw error; }
+  });
+}
+
 export function leftInScratch(file, deps = liveDeps) {
   const folder = path.dirname(path.resolve(file));
   const parent = path.dirname(folder);
+  if (ticketOfFolder(parent) !== null && path.basename(path.dirname(parent)).endsWith(".writer-jobs")) {
+    let scratch = null;
+    try {
+      scratch = recordedScratches(file, parent, deps);
+      const folders = scratch.flatMap((dir) => foldersLeftIn(dir, folder, deps));
+      return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
+    } catch (error) { return { scratch, folders: null, reason: `the scratch directories this run's sessions recorded could not be checked: ${error.message}; list them by hand` }; }
+  }
   const scratch = [parent, path.dirname(parent)].find((dir) => path.basename(dir) === "scratchpad") ?? parent;
-  const next = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
   try {
-    if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("the record folder is not in a session's scratch directory");
-    const folders = unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(folder, dir) && !within(dir, folder));
-    return { scratch, folders, ...(folders.length && { next }) };
+    const folders = foldersLeftIn(scratch, folder, deps);
+    return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
   } catch (error) { return { scratch, folders: null, reason: `the run's scratch directory could not be checked: ${error.message}; list it by hand` }; }
 }
 

@@ -9,8 +9,10 @@
     "defaultMode": "bypassPermissions",
     "allow": [
       "Write(../impower.review-jobs/**)",
+      "Write(../impower.writer-jobs/**)",
       "PowerShell(Start-Process node *agent-handoff.mjs*)",
       "Edit(../impower.review-jobs/**)",
+      "Edit(../impower.writer-jobs/**)",
       "Bash(rm -rf /home/user/impower.review-jobs/*)",
       "Bash(node .agents/scripts/agent-handoff.mjs *)",
       "Bash(node .agents/scripts/reviewer-defaults.mjs *)",

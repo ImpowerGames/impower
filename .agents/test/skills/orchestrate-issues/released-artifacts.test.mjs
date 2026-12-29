@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
 import { observedFrom } from "../../../skills/orchestrate-issues/checkpoint.mjs";
 import { watchFingerprint } from "../../../skills/orchestrate-issues/watch.mjs";
@@ -11,6 +12,7 @@ console.log(`scratch: ${tmp}`);
 const GB = 2 ** 30;
 const defaults = run.readWriterDefaults();
 const parent = path.join(tmp, "artifacts");
+const checkout = path.join(tmp, "impower"), folder = path.join(tmp, "impower.writer-jobs", "issue-101");
 const outside = path.join(tmp, "outside");
 const early = "2026-01-01T00:00:00.000Z", later = "2026-01-02T00:00:00.000Z", last = "2026-01-03T00:00:00.000Z";
 const quiet = () => ({ ok: true, list: [] });
@@ -27,13 +29,14 @@ const owner = (over = {}) => ({ launchId: "L1", artifactParent: parent, since: e
 const slot = (over = {}) => ({ owner: null, pending: null, history: [], results: [], ...over });
 const released = (over) => ({ owner: owner(over), released: "exited", time: later });
 const recordOf = (tickets) => ({
-  runId: "run", repository: "acme/widgets", issue: 100, revision: 1, checkout: tmp,
+  runId: "run", repository: "acme/widgets", issue: 100, revision: 1, checkout,
   coordinator: { session: "local_a", host: os.hostname(), permissionMode: "bypassPermissions", harness: "claude" },
   writer: { model: "claude-opus-5-6" }, concurrency: { limit: 4, basis: "test" }, log: [], diskRecoveries: [], tickets,
 });
 const clean = (record, options = {}) => run.cleanArtifacts(record, { ticket: 101, processes: quiet, ...options });
 
 try {
+  execFileSync("git", ["init", "-q", checkout], { windowsHide: true });
   fs.mkdirSync(parent);
   fs.mkdirSync(outside);
   fs.writeFileSync(path.join(outside, "keep.bin"), Buffer.alloc(5000));
@@ -91,6 +94,17 @@ try {
     record.tickets[101].owner = null;
     assert.throws(() => clean(record), /has no report recorded/, "a resume whose outcome is unconfirmed keeps its stream");
     assert.deepEqual(clean(record, { evidence: "read: it did nothing" }).removed, [launchDir]);
+  }
+
+  {
+    const old = artifactDir("writer-101-old", 300, 101);
+    const launch = path.join(folder, "launch-101-L2"), record = path.join(folder, "scratch-x.json"), another = path.join(folder, "notes");
+    for (const dir of [launch, another]) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(record, "{}");
+    const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }));
+    assert.deepEqual([removed.sort(), kept], [[old, launch].sort(), []], "a run under way loses the directories under its recorded parent and in the ticket's folder");
+    assert.deepEqual(fs.readdirSync(folder).sort(), ["notes", "scratch-x.json"], "only writer, launch and resume directories go");
+    fs.rmSync(folder, { recursive: true });
   }
 
   {

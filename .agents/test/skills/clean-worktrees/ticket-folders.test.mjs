@@ -1,0 +1,310 @@
+// agent-tooling-timeout-ms: 600000
+import "../../scripts/fixtures/own-temp.mjs";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { cleanTicketLeftovers, cleanWriterArtifacts, liveDeps, main } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
+import { leftInScratch } from "../../../skills/orchestrate-issues/integration.mjs";
+
+const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "ticket-folders-")));
+console.log(`Scratch repositories for ticket folders: ${base}`);
+const env = { ...process.env, GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid", GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false", GIT_CONFIG_KEY_1: "init.defaultBranch", GIT_CONFIG_VALUE_1: "main" };
+const git = (cwd, ...args) => {
+  const r = spawnSync("git", args, { cwd, env, encoding: "utf8", windowsHide: true });
+  assert.equal(r.status, 0, `git ${args.join(" ")} in ${cwd}:\n${r.stderr}${r.stdout}`);
+  return r.stdout.trim();
+};
+const origin = path.join(base, "origin.git");
+const LINK = process.platform === "win32" ? "junction" : "dir";
+const write = (file, text = "bytes") => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+};
+
+function fixture(name) {
+  const at = path.join(base, name);
+  const f = { at, repo: path.join(at, "impower"), temp: path.join(at, "temp"), closed: new Set(), processes: [] };
+  f.jobs = `${f.repo}.writer-jobs`;
+  fs.mkdirSync(f.temp, { recursive: true });
+  git(at, "init", "-q", f.repo);
+  git(f.repo, "remote", "add", "origin", origin);
+  git(f.repo, "fetch", "-q", "origin");
+  git(f.repo, "checkout", "-q", "-B", "main", "origin/main");
+  git(f.repo, "remote", "set-head", "origin", "main");
+  f.tree = (branch) => {
+    const dir = path.join(`${f.repo}.worktrees`, ...branch.split("/"));
+    git(f.repo, "worktree", "add", "-q", "-b", branch, dir, "origin/main");
+    return dir;
+  };
+  f.folder = (issue) => path.join(f.jobs, `issue-${issue}`);
+  f.dir = (issue, kind, worktree) => {
+    const dir = path.join(f.folder(issue), kind);
+    write(path.join(dir, "evidence.bin"));
+    if (worktree) fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify({ issue, session: "session-a", worktree }));
+    return dir;
+  };
+  f.records = (issue, scratch, suffix = "a") => write(path.join(f.folder(issue), `scratch-${suffix}.json`), JSON.stringify({ issue, session: "session-a", scratch }));
+  f.session = (digits) => {
+    const dir = path.join(f.temp, "claude", "s", digits, "scratchpad");
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+  const gh = (args) => {
+    const issue = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
+    return issue ? { status: 0, out: f.closed.has(issue) ? "closed" : "open", err: "" } : { status: 0, out: "", err: "" };
+  };
+  f.deps = (lines, over = {}) => ({
+    ...liveDeps, tmpdir: () => f.temp, reviewerSlotRoot: () => path.join(at, "slots"), driverHome: () => path.join(at, "driver"), processes: () => ({ ok: true, list: f.processes }), cwd: () => f.repo, log: (...a) => lines.push(...a.join(" ").split("\n")),
+    exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
+    execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
+    ...over,
+  });
+  f.run = async (argv, over) => {
+    const lines = [];
+    const status = await main(argv, f.deps(lines, over));
+    return { status, lines, out: lines.join("\n") };
+  };
+  f.dry = (over) => f.run([], over);
+  f.apply = (over) => f.run(["--apply", "--root", f.repo], over);
+  f.sweep = async (apply, over = {}) => {
+    const lines = [];
+    const result = await cleanWriterArtifacts({ mainRoot: f.repo, processes: { ok: true, list: f.processes } }, f.deps(lines, over), apply, over.record ?? (() => {}));
+    return { ...result, out: lines.join("\n") };
+  };
+  return f;
+}
+
+const rowsFor = (r, label) => r.lines.filter((l) => /^(keep|remove|kept|removed|failed)\s/.test(l) && l.split(/\s{2,}/)[1] === label);
+const row = (r, label, decision, why = /./) => {
+  const rows = rowsFor(r, label);
+  assert.equal(rows.length, 1, `${label} has ${rows.length} rows:\n${r.out}`);
+  assert.equal(rows[0].split(/\s/)[0], decision, `${rows[0]}\n${r.out}`);
+  assert.match(rows[0], why);
+  assert.match(rows[0], /  \d[\d.]* (?:B|KB|MB)\s/, `the row has no size: ${rows[0]}`);
+};
+const failures = [];
+const check = async (name, body) => {
+  if (!name.includes(process.argv[2] ?? "")) return;
+  try {
+    await body(fixture(`f${failures.length}-${Math.random().toString(36).slice(2, 8)}`));
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    failures.push(name);
+    console.log(`FAIL: ${name}\n  ${String(err.stack ?? err.message).split("\n").slice(0, 60).join("\n  ")}`);
+  }
+};
+
+try {
+  git(base, "init", "-q", "--bare", origin);
+  git(base, "init", "-q", "seed");
+  git(path.join(base, "seed"), "commit", "-q", "--allow-empty", "-m", "one");
+  git(path.join(base, "seed"), "push", "-q", origin, "HEAD:main");
+  const gone = path.join(base, "gone-worktree");
+
+  await check("ticket folders are listed with every directory in them, and what is finished goes by the rules of the session scratch", async (f) => {
+    const standing = f.tree("feat/2-stands"), held = path.join(f.folder(7), "tree");
+    const label = (dir) => path.relative(f.jobs, dir);
+    const writer1 = f.dir(1, "writer-1-a", gone), writer2 = f.dir(2, "writer-2-a", standing);
+    const finished = [f.dir(3, "writer-3-a", f.repo), f.dir(3, "launch-3-b"), f.dir(3, "resume-3-c")], notes = f.dir(3, "notes");
+    write(path.join(f.folder(3), "filer-3-body.md"));
+    const target = path.join(f.at, "target");
+    write(path.join(target, "keep.txt"));
+    fs.symlinkSync(target, path.join(notes, "inner-link"), LINK);
+    fs.symlinkSync(target, path.join(f.folder(3), "a-link"), LINK);
+    const pointed = f.dir(4, "writer-4-a", f.repo), busy = f.dir(5, "writer-5-a", f.repo);
+    write(path.join(f.repo, ".git", "orchestrate-issues", "acme_widget-4.json"), JSON.stringify({ record: path.join(pointed, "run.json") }));
+    f.processes.push({ pid: 777, name: "node.exe", cmd: `node probe.mjs "${busy}"` });
+    const writer6 = f.dir(6, "writer-6-a", f.repo), own = path.join(f.folder(6), "copy"), beside = f.dir(6, "beside");
+    git(f.folder(6), "clone", "-q", origin, own);
+    git(own, "commit", "-q", "--allow-empty", "-m", "own work");
+    fs.mkdirSync(f.folder(7), { recursive: true });
+    git(f.repo, "worktree", "add", "-q", "--detach", held, "origin/main");
+    const clean = path.join(f.folder(8), "copy");
+    fs.mkdirSync(f.folder(8));
+    git(f.folder(8), "clone", "-q", origin, clean);
+    const stranger = path.join(f.jobs, "misc");
+    write(path.join(stranger, "note.txt"));
+    for (const issue of [3, 4, 5, 6, 7, 8]) f.closed.add(issue);
+
+    const judge = (r, goes, stays) => {
+      for (const dir of [writer1, ...finished, writer6, clean]) row(r, label(dir), goes);
+      row(r, "issue-1", stays, /its issue \S+#1 is open/);
+      row(r, label(writer2), stays, /is still there and its issue \S+#2 is open/);
+      row(r, label(notes), goes);
+      row(r, path.join("issue-3", "(2 files)"), goes);
+      for (const folder of ["issue-3", "issue-8"]) row(r, folder, goes);
+      row(r, label(pointed), stays, /the coordinator pointer .* names its run record/);
+      row(r, "issue-4", stays, /writer-4-a in it stays/);
+      row(r, label(busy), stays, /command line of pid 777/);
+      row(r, "issue-5", stays, /writer-5-a in it stays/);
+      for (const at of [label(own), label(beside), "issue-6"]) row(r, at, stays, /it holds a \.git at .*copy, which has (?:1 commit|commit [0-9a-f]{12}) not on origin/);
+      for (const at of [label(held), "issue-7"]) row(r, at, stays, /it holds another worktree \(/);
+      row(r, "misc", stays, /not a ticket folder/);
+    };
+    judge(await f.dry(), "remove", "keep");
+    assert.ok([writer1, ...finished, notes, clean].every((dir) => fs.existsSync(dir)), "a dry run removed a directory");
+    const applied = await f.apply();
+    assert.equal(applied.status, 0, applied.out);
+    judge(applied, "removed", "kept");
+    assert.deepEqual(fs.readdirSync(f.jobs).sort(), ["issue-1", "issue-2", "issue-4", "issue-5", "issue-6", "issue-7", "misc"]);
+    for (const kept of [writer2, pointed, busy, own, beside, held, stranger, path.join(target, "keep.txt")]) assert.ok(fs.existsSync(kept), `${kept} went`);
+  });
+
+  await check("a recorded scratch directory is listed once, its loose files go once every ticket that records it is finished, and its record and ticket folder stay until it is empty", async (f) => {
+    const shared = f.session("000000000009"), layout = f.session("000000000010"), absent = path.join(f.at, "absent");
+    write(path.join(shared, "brief.md"));
+    write(path.join(shared, "compare", "note.txt"));
+    write(path.join(layout, "log.txt"));
+    write(path.join(layout, "writer-10-old", "owner.json"), JSON.stringify({ issue: 10, worktree: f.repo }));
+    f.dir(9, "writer-9-a", f.repo);
+    f.dir(10, "writer-10-a", f.repo);
+    f.records(9, shared);
+    f.records(10, shared);
+    f.records(10, layout, "b");
+    f.records(12, absent);
+    for (const issue of [9, 12]) f.closed.add(issue);
+    const files = path.join("000000000009", "scratchpad", "(1 file)"), folder = path.join("000000000009", "scratchpad", "compare");
+    const first = await f.apply();
+    assert.equal(first.status, 0, first.out);
+    row(first, files, "kept", /the work it was recorded for is not finished: issue-10: its issue \S+#10 is open/);
+    row(first, folder, "kept", /not a folder this tool knows/);
+    row(first, path.join("000000000010", "scratchpad", "(1 file)"), "kept", /issue-10: its issue/);
+    row(first, path.join("000000000010", "scratchpad", "writer-10-old"), "kept");
+    row(first, "issue-9", "kept", /its scratch record scratch-a\.json names .*000000000009.*, which still holds 2 entries/);
+    row(first, "issue-12", "removed");
+    assert.ok(fs.existsSync(path.join(shared, "brief.md")) && !fs.existsSync(path.join(f.folder(9), "writer-9-a")) && !fs.existsSync(f.folder(12)));
+
+    f.closed.add(10);
+    const dry = await f.dry();
+    row(dry, files, "remove");
+    row(dry, "issue-9", "keep", /which still holds 1 entry$/);
+    row(dry, path.join("issue-10", "scratch-b.json"), "remove", /is gone or empty$/);
+    const second = await f.apply();
+    assert.equal(second.status, 0, second.out);
+    row(second, files, "removed");
+    row(second, folder, "kept");
+    row(second, "issue-9", "kept", /which still holds 1 entry$/);
+    row(second, "issue-10", "kept", /which still holds 1 entry$/);
+    assert.deepEqual([fs.readdirSync(shared), fs.readdirSync(layout), fs.readdirSync(f.folder(10))], [["compare"], [], ["scratch-a.json"]]);
+
+    fs.rmSync(path.join(shared, "compare"), { recursive: true });
+    const third = await f.apply();
+    for (const issue of [9, 10]) row(third, `issue-${issue}`, "removed");
+    assert.deepEqual([fs.readdirSync(f.jobs), fs.existsSync(shared)], [[], true]);
+  });
+
+  await check("a scratch directory in no session layout, or with no system temp directory, is listed and nothing in it is removed", async (f) => {
+    const outside = path.join(f.at, "runner", "scratch"), inside = f.session("000000000011");
+    for (const dir of [outside, inside]) {
+      write(path.join(dir, "log.txt"));
+      write(path.join(dir, "writer-11-old", "owner.json"), JSON.stringify({ issue: 11, worktree: path.join(`${f.repo}.worktrees`, "feat", "11-gone") }));
+    }
+    const writer = f.dir(11, "writer-11-a", gone);
+    f.records(11, outside);
+    f.records(11, inside, "b");
+    f.closed.add(11);
+    const kept = await f.sweep(true, { tmpdir: () => null });
+    for (const dir of [outside, inside]) {
+      for (const at of [dir, path.join(dir, "writer-11-old")]) assert.deepEqual(kept.rows.filter((r) => r.path === at).map((r) => [r.decision, /in no session scratch folder this tool reads/.test(r.why)]), [["kept", true]], kept.out);
+      assert.deepEqual(fs.readdirSync(dir).sort(), ["log.txt", "writer-11-old"]);
+    }
+    assert.ok(!fs.existsSync(writer), "a writer directory in a ticket folder needs no system temp directory");
+    const swept = await f.sweep(true);
+    assert.deepEqual([fs.readdirSync(outside).length, fs.readdirSync(inside).length], [2, 0], swept.out);
+  });
+
+  await check("what changes between the judgement and the removal keeps what it covers", async (f) => {
+    const scratch = f.session("000000000012");
+    write(path.join(scratch, "log.txt"));
+    f.records(12, scratch);
+    f.records(13, path.join(f.at, "absent"));
+    write(path.join(f.folder(14), "scratch-a.json"), "{");
+    f.dir(15, "notes");
+    for (const issue of [12, 13, 14, 15]) f.closed.add(issue);
+    const r = await f.sweep(true, { record: ({ decision, path: at }) => {
+      if (decision !== "removing") return;
+      if (at === scratch) f.records(20, scratch);
+      if (at === f.folder(13)) f.dir(13, "writer-13-late", f.repo);
+      if (at === path.join(f.folder(15), "notes")) f.dir(15, "writer-15-late", f.repo);
+    } });
+    const why = (at) => r.rows.find((x) => x.path === at && x.decision === "kept")?.why ?? r.out;
+    assert.match(why(scratch), /issue-20: its issue \S+#20 is open/);
+    assert.match(why(f.folder(13)), /writer-13-late in it stays/);
+    assert.match(why(f.folder(14)), /its scratch record scratch-a\.json could not be read/);
+    assert.match(why(path.join(f.folder(15), "notes")), /writer-15-late in it stays/);
+    for (const kept of [path.join(scratch, "log.txt"), path.join(f.folder(13), "writer-13-late"), path.join(f.folder(14), "scratch-a.json"), path.join(f.folder(15), "notes")]) assert.ok(fs.existsSync(kept), `${kept} went`);
+    assert.equal(r.failed, 0);
+
+    const old = f.session("000000000013"), unread = path.join(f.folder(21), "scratch-a.json");
+    write(path.join(old, "log.txt"));
+    write(path.join(old, "writer-16-old", "owner.json"), JSON.stringify({ issue: 16, worktree: f.repo }));
+    f.closed.add(16);
+    write(unread, "{");
+    const doubtful = await f.sweep(false);
+    const files = (result) => result.rows.find((x) => x.path === old && x.files);
+    assert.match(files(doubtful).why, /issue-21, whose scratch record cannot be read: its issue \S+#21 is open/, doubtful.out);
+    fs.rmSync(unread);
+    const denied = await f.sweep(false, { readEntries: (p) => { if (p === f.jobs) throw Object.assign(new Error("denied"), { code: "EACCES" }); return liveDeps.readEntries(p); } });
+    assert.match(files(denied).why, /the ticket folders under .* could not be read \(EACCES\)/);
+    assert.equal(denied.rows.find((x) => x.path === f.jobs).decision, "keep");
+    const late = await f.sweep(true, { record: ({ decision, path: at }) => { if (decision === "removing" && at === old) f.records(22, old); } });
+    assert.match(files(late).why, /issue-22: its issue \S+#22 is open/);
+    assert.ok(fs.existsSync(path.join(old, "log.txt")));
+    f.closed.add(22);
+    assert.equal(files(await f.sweep(true)).decision, "removed");
+  });
+
+  await check("a worktree removed by name takes its ticket's folder with it and leaves another ticket's", async (f) => {
+    const tree = f.tree("feat/30-named"), scratch = f.session("000000000030");
+    f.dir(30, "writer-30-a", f.repo);
+    f.dir(31, "writer-31-a", tree);
+    f.dir(32, "writer-32-a", gone);
+    write(path.join(f.folder(30), "filer-30-body.md"));
+    write(path.join(scratch, "log.txt"));
+    f.records(30, scratch);
+    for (const issue of [30, 31, 32]) f.closed.add(issue);
+    const r = await f.run(["--apply", "--root", f.repo, "--remove", tree]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual([fs.existsSync(tree), fs.readdirSync(f.jobs), fs.readdirSync(scratch)], [false, ["issue-32"], []], r.out);
+    assert.ok(!r.out.includes("issue-32"), `another ticket was judged:\n${r.out}`);
+    assert.match(r.lines.at(-1), /ticket folder of it stays\.$/);
+
+    const waiting = f.tree("feat/33-waits"), shared = f.session("000000000033");
+    f.dir(33, "writer-33-a", waiting);
+    f.records(33, shared);
+    f.records(34, shared);
+    write(path.join(shared, "log.txt"));
+    f.closed.add(33);
+    const held = await f.run(["--apply", "--root", f.repo, "--remove", waiting]);
+    assert.match(held.lines.at(-1), /still there, for the reasons above: .*its ticket folder issue-33\.$/);
+    assert.ok(fs.existsSync(path.join(shared, "log.txt")));
+    const lines = [];
+    const left = await cleanTicketLeftovers({ mainRoot: f.repo, worktree: waiting, branch: "feat/33-waits", ticket: 33 }, f.deps(lines));
+    const stays = lines.filter((l) => /^kept\s/.test(l));
+    assert.equal(left.failed, 0);
+    assert.ok(stays.length === 2 && stays.every((l) => left.lasting.includes(l)), `what waits for another ticket or a person is work left:\n${lines.join("\n")}`);
+  });
+
+  await check("the end of a run names what is left in each scratch directory its ticket folders record", async (f) => {
+    const mine = f.session("000000000040"), writers = f.session("000000000041");
+    const own = f.dir(40, "writer-40-a", f.repo), run = write(path.join(own, "run.json"), JSON.stringify({ tickets: { 41: {}, 42: {} } }));
+    f.records(40, mine);
+    f.records(41, writers);
+    f.records(42, path.join(f.at, "absent"));
+    for (const dir of [mine, writers]) write(path.join(dir, "compare", "note.txt"));
+    const left = leftInScratch(run);
+    assert.deepEqual([left.scratch, left.folders], [[mine, writers], [path.join(mine, "compare"), path.join(writers, "compare")]], JSON.stringify(left));
+    assert.match(left.next, /--remove.*final report/);
+    for (const dir of [mine, writers]) fs.rmSync(path.join(dir, "compare"), { recursive: true });
+    assert.deepEqual(leftInScratch(run), { scratch: [mine, writers], folders: [] });
+    write(path.join(f.folder(41), "scratch-b.json"), "{");
+    assert.match(leftInScratch(run).reason, /scratch-b\.json could not be read/);
+  });
+  assert.deepEqual(failures, []);
+  console.log("all passed");
+} finally {
+  fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}

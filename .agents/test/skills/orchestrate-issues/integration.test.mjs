@@ -261,7 +261,7 @@ try {
   for (const n of [41, 43]) {
     const planFile = write(`plan-${n}.json`, plan());
     worktrees[n] = path.join(tmp, `wt-${n}`);
-    change((r) => run.claim(r, { plan: planFile, ticket: n, worktree: worktrees[n], branch: `feat/${n}-${slices[n]}`, artifactParent: srcPrivate, host: SRC }));
+    change((r) => run.claim(r, { plan: planFile, ticket: n, worktree: worktrees[n], branch: `feat/${n}-${slices[n]}`, host: SRC }));
     change((r) => run.launched(r, { ticket: n, handleKind: "session", handle: `local_w${n}`, host: SRC }));
   }
 
@@ -709,7 +709,7 @@ try {
 
   const plan42 = write("plan-42.json", plan());
   worktrees[42] = path.join(tmp, "wt-42");
-  change((r) => run.claim(r, { plan: plan42, ticket: 42, worktree: worktrees[42], branch: "feat/42-beta", artifactParent: srcPrivate, host: SRC }));
+  change((r) => run.claim(r, { plan: plan42, ticket: 42, worktree: worktrees[42], branch: "feat/42-beta", host: SRC }));
   change((r) => run.launched(r, { ticket: 42, handleKind: "session", handle: "local_w42", host: SRC }));
   startBranch(42);
   const h42 = commitIn(worktrees[42], "beta.txt", "beta 1\n", "feat: beta change (#42)");
