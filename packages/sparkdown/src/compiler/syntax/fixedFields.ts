@@ -7,12 +7,14 @@ export const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
 
 export const AUTHORED_NAME = "…";
 
+const KEYFRAME_ENDS: readonly string[] = ["from", "to"];
+
 type Path = readonly string[];
 
 interface FixedKind {
   namesAt(path: Path): readonly string[];
   places: readonly Path[];
-  takes?(path: Path, key: string, holdsScalar: boolean): boolean;
+  takesName?(path: Path, holdsScalar: boolean): boolean;
 }
 
 const kindOfFields = (fieldsIn: readonly (readonly [place: Path, names: Iterable<string>])[]): FixedKind => {
@@ -25,7 +27,7 @@ const kindOfFields = (fieldsIn: readonly (readonly [place: Path, names: Iterable
 
 const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
   ["framing", kindOfFields([[[], FRAMING_FIELDS]])],
-  ["morph", { namesAt: morphFieldNames, places: morphFieldPlaces(AUTHORED_NAME), takes: takesMorphName }],
+  ["morph", { namesAt: morphFieldNames, places: morphFieldPlaces(AUTHORED_NAME), takesName: takesMorphName }],
   [
     "texteffect",
     kindOfFields([
@@ -52,16 +54,20 @@ export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
 
 export const fixedFieldPlaces = (type: string): readonly Path[] => FIXED_KINDS.get(type)?.places ?? [];
 
+const isKeyframes = (path: Path): boolean => path.length === 1 && path[0] === "keyframes";
+
 export const isFixedKeyframe = (type: string, path: Path, key: string): boolean =>
-  hasFixedFields(type) && path.length === 1 && path[0] === "keyframes" && isKeyframePosition(key);
+  hasFixedFields(type) && isKeyframes(path) && isKeyframePosition(key);
 
 export const fixedFieldsAt = (type: string, path: Path): FixedFields | undefined => {
   const kind = FIXED_KINDS.get(type);
   if (!kind) return undefined;
+  const entry = entryAt(kind, path);
+  if (entry === LIST_ITEM && isKeyframes(path)) return { names: KEYFRAME_ENDS, entry, takes: isKeyframePosition };
   const names = kind.namesAt(path);
   return {
     names,
-    entry: entryAt(kind, path),
-    takes: (key, holdsScalar = false) => names.includes(key) || (kind.takes?.(path, key, holdsScalar) ?? false),
+    entry,
+    takes: (key, holdsScalar = false) => names.includes(key) || (kind.takesName?.(path, holdsScalar) ?? false),
   };
 };

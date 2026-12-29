@@ -151,8 +151,7 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
     const wrong = tables("zom", "opacty", "stager_delay");
     for (const script of [written, given]) {
       await inBothModes(script(right), []);
-      const found = await reports(script(wrong));
-      expect(found.map((report) => report.replace(/ To add it on purpose.*/, ""))).toEqual([
+      for (const mode of ["", STRICT]) expect((await reports(mode + script(wrong))).map((report) => report.replace(/ To add it on purpose.*/, "")), mode).toEqual([
         "zom: Cannot add property `zom` to framing. Did you mean `zoom`?",
         "opacty: Cannot add property `opacty` to texteffect. Did you mean `opacity`?",
         "stager_delay: Cannot add property `stager_delay` to texteffect. Did you mean `stagger_delay`?",
@@ -164,5 +163,17 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
     const keyframes = (key: string) => ann(`effect { keyframes { (from) { ${key} = 0 }; (50%) { rotate = 1 }; (to) { ${key} = 1 } } }`);
     await inBothModes(HELD + keyframes("opacity") + END, []);
     await inBothModes(HELD + keyframes("opacty") + END, [unknown("opacty", "opacity", "texteffect"), unknown("opacty", "opacity", "texteffect")]);
+  });
+
+  test("a wrong position beside a right one is reported, in a block, a table and the table given to `new`", async () => {
+    const frm = (kind: string, meant?: string) => unknown("frm", meant, kind, "(frm)");
+    const held = HELD + block("define animation.fade", "timing { duration = 1 }") + block("define door", "enter = animation.fade");
+    const keyframes = "keyframes { (from) { opacity = 0 }; (frm) { opacity = 1 }; (to) { opacity = 1 } }";
+    await inBothModes(held + ann(`effect { ${keyframes} }`) + block("define door.front", `enter { ${keyframes} }`) + END, [frm("texteffect", "from"), frm("animation")]);
+    const table = 'effect = { keyframes = { ["from"] = { opacity = 0 }, frm = { opacity = 1 } } }';
+    const meant = "frm: Cannot add property `frm` to texteffect. Did you mean `from`?";
+    const inTable = await reports(HELD + ann(table) + END);
+    expect(inTable.map((report) => report.replace(/ To add it on purpose.*/, ""))).toEqual([meant]);
+    await inBothModes(HELD + inScene(`& local made = new hero({ ${table} })`, "Got {made.effect}."), [meant]);
   });
 });
