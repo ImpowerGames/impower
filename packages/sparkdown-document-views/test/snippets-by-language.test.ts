@@ -38,7 +38,7 @@ if (!Range.prototype.getClientRects) {
 }
 
 const SD_URI = "file:///main.sd";
-const LUAU_URI = "file:///module.luau";
+const LUAU_URI = "file:///module.sdm";
 
 const FIXTURE_SNIPPETS = {
   [SPARKDOWN_LANGUAGE]: {
@@ -139,7 +139,7 @@ describe("the snippet source offers the snippets of the language at the cursor",
     expect(labels(snippetResult(state, pos))).not.toContain("luaufix");
   });
 
-  it("offers Luau snippets throughout a .luau document", () => {
+  it("offers Luau snippets throughout a .sdm document", () => {
     const { state, pos } = stateAt("local x = 1\nluauf", "luauf", LUAU_URI);
     expect(labels(snippetResult(state, pos))).toEqual(["luaufix"]);
   });

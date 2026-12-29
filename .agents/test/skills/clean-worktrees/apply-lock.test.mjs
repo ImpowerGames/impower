@@ -183,6 +183,59 @@ try {
     fs.unlinkSync(lockFile);
   });
 
+  const lockWritten = (msAgo) => {
+    fs.writeFileSync(lockFile, "");
+    const at = new Date(Date.now() - msAgo);
+    fs.utimesSync(lockFile, at, at);
+  };
+  const HOUR = 3_600_000;
+  const listing = (...list) => () => ({ ok: true, list });
+
+  await check("a lock that names no process is cleared when it was written before the machine started, or when no run that could hold it is alive", async () => {
+    for (const [what, msAgo, how] of [
+      ["before the start", HOUR, { bootedAt: Date.now() - HOUR / 2 }],
+      ["no such process", HOUR, { bootedAt: 0, processes: listing({ pid: 1, name: "node", cmd: "node clean-worktrees.mjs" }, { pid: 2, name: "node", cmd: "node C:/x/after-merge.mjs run C:/x/record.json" }) }],
+      ["only this process", HOUR, { bootedAt: 0, processes: listing({ pid: process.pid, name: "node", cmd: "node clean-worktrees.mjs --apply --root x" }) }],
+    ]) {
+      lockWritten(msAgo);
+      const got = await lockApply(mainRoot, "--apply", () => {}, { ...quick, ...how });
+      assert.ok(!got.refused, `${what}: ${got.refused}`);
+      assert.equal(runningApply(mainRoot).pid, process.pid);
+      got.release();
+      assert.deepEqual(fs.readdirSync(path.dirname(lockFile)).filter((name) => name.startsWith("clean-worktrees.lock")), [], what);
+    }
+  });
+
+  await check("the shell that started a run is not taken for another run that holds a lock without a name", async () => {
+    lockWritten(HOUR);
+    const cmd = "node clean-worktrees.mjs --apply --root x --remove y";
+    const deps = {
+      ...liveDeps, cwd: () => mainRoot, log: () => {},
+      processes: listing({ pid: process.pid, ppid: 7, age: 5, name: "node", cmd }, { pid: 7, ppid: 1, age: 9, name: "bash", cmd: `bash -c '${cmd}'` }),
+      lockApply: (main, run, log, options) => lockApply(main, run, log, { ...options, ...quick, bootedAt: 0 }),
+    };
+    await assert.rejects(main(["--apply", "--root", mainRoot, "--remove", path.join(root, "x")], deps), /does not exist; nothing was touched/);
+  });
+
+  await check("a lock that names no process stays while a live run may be writing it, or that cannot be told", async () => {
+    const run = (cmd, name = "node.exe") => listing({ pid: process.ppid + 100_000, ppid: 1, age: 1, name, cmd });
+    for (const [what, msAgo, how] of [
+      ["just written", 0, { bootedAt: 0, processes: listing() }],
+      ["written around the start", HOUR, { bootedAt: Date.now() - HOUR }],
+      ["a live --apply", HOUR, { bootedAt: 0, processes: run('node "C:/x/clean-worktrees.mjs" --apply --root C:/x') }],
+      ["a live unattended cleanup", HOUR, { bootedAt: 0, processes: run('node "C:/x/after-merge.mjs" "attempt" C:/x/record.json') }],
+      ["a node process whose command line cannot be read", HOUR, { bootedAt: 0, processes: run("") }],
+      ["no process list", HOUR, { bootedAt: 0, processes: () => ({ ok: false }) }],
+      ["no process lister", HOUR, { bootedAt: 0 }],
+    ]) {
+      lockWritten(msAgo);
+      const got = await lockApply(mainRoot, "--apply", () => {}, { ...quick, ...how });
+      holds(got.refused ?? `${what}: cleared`, `delete ${lockFile} once no clean-worktrees run is alive`);
+      assert.ok(fs.existsSync(lockFile), what);
+      fs.unlinkSync(lockFile);
+    }
+  });
+
   await check("release leaves a lock another run holds", async () => {
     const got = await lockApply(mainRoot, "--apply", () => {}, quick);
     const row = lockRow("e", process.pid, null);

@@ -193,6 +193,7 @@ export const wireCasts = ({ game, context, simulating }: UIHost, ui: UICollabora
     },
     {
       simulating,
+      timedPicture: (event) => timedPicture(context(), event),
       updateElement: (element, state) => ui.elements.updateElement(element, state),
     },
   );

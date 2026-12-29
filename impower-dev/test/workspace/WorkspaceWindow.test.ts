@@ -169,13 +169,17 @@ vi.mock("@impower/impower-ui/components", async () => {
         children,
       );
     },
-    useHoldRepeat: (action: () => void) => ({
+    useHoldRepeat: (action: () => void, refused = false) => ({
       pressed: false,
       onPointerDown: () => {},
       onPointerUp: () => {},
       onPointerCancel: () => {},
       onPointerLeave: () => {},
-      onClick: () => action(),
+      onClick: () => {
+        if (!refused) {
+          action();
+        }
+      },
     }),
     ...Object.fromEntries(icons.map((name) => [name, element("svg")])),
   };
@@ -350,11 +354,11 @@ describe("WorkspaceWindow store transitions", () => {
     );
   });
 
-  it("getPaneType and getPanelType route a .luau file to the logic/scripts panel", () => {
-    expect(win.getPaneType("scripts/util.luau")).toBe("logic");
-    expect(win.getPanelType("scripts/util.luau")).toBe("scripts");
-    expect(win.getPaneType("main.luau")).toBe("logic");
-    expect(win.getPanelType("main.luau")).toBe("scripts");
+  it("getPaneType and getPanelType route a .sdm file to the logic/scripts panel", () => {
+    expect(win.getPaneType("scripts/util.sdm")).toBe("logic");
+    expect(win.getPanelType("scripts/util.sdm")).toBe("scripts");
+    expect(win.getPaneType("main.sdm")).toBe("logic");
+    expect(win.getPanelType("main.sdm")).toBe("scripts");
   });
 
   it("getPaneType and getPanelType keep .sd routing and give other files no pane", () => {
@@ -364,17 +368,17 @@ describe("WorkspaceWindow store transitions", () => {
     expect(win.getPanelType("scripts/intro.sd")).toBe("scripts");
     expect(win.getPaneType("assets/hero.png")).toBeNull();
     expect(win.getPanelType("assets/hero.png")).toBeNull();
-    expect(win.getPaneType("assets/luau")).toBeNull();
-    expect(win.getPanelType("assets/luau")).toBeNull();
+    expect(win.getPaneType("assets/sdm")).toBeNull();
+    expect(win.getPanelType("assets/sdm")).toBeNull();
   });
 
-  it("openFileEditor opens a .luau file in the logic/scripts editor", () => {
-    win.openFileEditor("scripts/util.luau");
+  it("openFileEditor opens a .sdm file in the logic/scripts editor", () => {
+    win.openFileEditor("scripts/util.sdm");
     const editor = workspace.current.panes.logic.panels.scripts!.activeEditor;
     expect(editor?.open).toBe(true);
-    expect(editor?.filename).toBe("scripts/util.luau");
-    expect(win.getActiveEditorForFile("scripts/util.luau")?.filename).toBe(
-      "scripts/util.luau",
+    expect(editor?.filename).toBe("scripts/util.sdm");
+    expect(win.getActiveEditorForFile("scripts/util.sdm")?.filename).toBe(
+      "scripts/util.sdm",
     );
   });
 
@@ -1058,7 +1062,7 @@ describe("WorkspaceWindow store transitions", () => {
             ".vscode/settings.json",
             "main.sd",
             "scripts/act1.sd",
-            "scripts/util.luau",
+            "scripts/util.sdm",
             "images/cover.png",
             "audio/theme.mp3",
             ".layout",
@@ -1671,12 +1675,15 @@ describe("Route pins", () => {
   const sentPins = (method: string) =>
     sent.filter((m) => m.method === method).map((m) => m.params.pins);
 
+  const sentPlayed = (method: string) =>
+    sent.filter((m) => m.method === method).map((m) => m.params.played);
+
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
     workspace.current = {
       ...workspace.current,
-      debug: { ...workspace.current.debug, routePins: {} },
+      debug: { ...workspace.current.debug, routePins: {}, playedChoices: {} },
     };
     sent = [];
     window.addEventListener(MessageProtocol.event, listener);
@@ -1696,7 +1703,7 @@ describe("Route pins", () => {
           { uri: MAIN, line: 7, offer: 1 },
           { uri: OTHER, line: 2, offer: 2 },
         ],
-      }),
+      }).pins,
     ).toEqual([
       { uri: MAIN, line: 7, offer: 1 },
       { uri: OTHER, line: 2, offer: 2 },
@@ -1705,12 +1712,12 @@ describe("Route pins", () => {
       win.changeRoutePins({
         add: [{ uri: MAIN, line: 11, offer: 1 }],
         remove: [{ uri: MAIN, line: 7, offer: 1 }],
-      }),
+      }).pins,
     ).toEqual([
       { uri: MAIN, line: 11, offer: 1 },
       { uri: OTHER, line: 2, offer: 2 },
     ]);
-    expect(win.changeRoutePins({ removeAll: true })).toEqual([]);
+    expect(win.changeRoutePins({ removeAll: true }).pins).toEqual([]);
     const expected = [
       [
         { uri: MAIN, line: 7, offer: 1 },
@@ -1736,7 +1743,9 @@ describe("Route pins", () => {
         pins: [{ line: 10, offer: 1 }],
       }),
     );
-    expect(win.getRoutePins()).toEqual([{ uri: MAIN, line: 10, offer: 1 }]);
+    expect(win.getRouteChoices().pins).toEqual([
+      { uri: MAIN, line: 10, offer: 1 },
+    ]);
     expect(sentPins("preview/setRoutePins")).toEqual([
       [{ uri: MAIN, line: 10, offer: 1 }],
     ]);
@@ -1752,7 +1761,9 @@ describe("Route pins", () => {
     windows = [];
     workspace.current = savedWorkspaceState();
     const reloaded = load();
-    expect(reloaded.getRoutePins()).toEqual([{ uri: MAIN, line: 7, offer: 1 }]);
+    expect(reloaded.getRouteChoices().pins).toEqual([
+      { uri: MAIN, line: 7, offer: 1 },
+    ]);
     expect(reloaded.getActiveEditorForFile("main.sd")?.routePins).toEqual([
       { line: 7, offer: 1 },
     ]);
@@ -1762,7 +1773,10 @@ describe("Route pins", () => {
     const posted: { method: string; params: any }[] = [];
     const sync = createPlayerPreferenceSync(
       (m) => posted.push(m as any),
-      () => [{ uri: MAIN, line: 7, offer: 1 }],
+      () => ({
+        pins: [{ uri: MAIN, line: 7, offer: 1 }],
+        played: [{ uri: MAIN, line: 9, offer: 1 }],
+      }),
     );
     sync.received({
       jsonrpc: "2.0",
@@ -1772,8 +1786,93 @@ describe("Route pins", () => {
     expect(
       posted
         .filter((m) => m.method === "preview/setRoutePins")
-        .map((m) => m.params.pins),
-    ).toEqual([[{ uri: MAIN, line: 7, offer: 1 }]]);
+        .map((m) => m.params),
+    ).toEqual([
+      {
+        pins: [{ uri: MAIN, line: 7, offer: 1 }],
+        played: [{ uri: MAIN, line: 9, offer: 1 }],
+      },
+    ]);
+  });
+
+  const PLAYED = { uri: MAIN, line: 9, offer: 1 };
+  const PLAYED_OTHER = { uri: OTHER, line: 4, offer: 2 };
+
+  it("played choices are stored apart from pins, answered with them, and sent with them even when empty", () => {
+    const win = load();
+    const pin = { uri: MAIN, line: 7, offer: 1 };
+    expect(win.changeRoutePins({ add: [pin] })).toEqual({
+      pins: [pin],
+      played: [],
+    });
+    expect(
+      win.changeRoutePins({ played: { add: [PLAYED, PLAYED_OTHER] } }),
+    ).toEqual({ pins: [pin], played: [PLAYED, PLAYED_OTHER] });
+    expect(
+      win.changeRoutePins({ played: { remove: [PLAYED_OTHER] } }),
+    ).toEqual({ pins: [pin], played: [PLAYED] });
+    expect(win.changeRoutePins({ removeAll: true })).toEqual({
+      pins: [],
+      played: [PLAYED],
+    });
+    win.changeRoutePins({ add: [pin] });
+    expect(win.changeRoutePins({ played: { removeAll: true } })).toEqual({
+      pins: [pin],
+      played: [],
+    });
+    const expected = [
+      [],
+      [PLAYED, PLAYED_OTHER],
+      [PLAYED],
+      [PLAYED],
+      [PLAYED],
+      [],
+    ];
+    expect(sentPlayed("preview/setRoutePins")).toEqual(expected);
+    expect(sentPlayed("editor/setRoutePins")).toEqual(expected);
+  });
+
+  it("an edit that moves or drops played choices is stored and goes to the player, leaving the other scripts'", () => {
+    const win = load();
+    win.changeRoutePins({
+      add: [{ uri: MAIN, line: 7, offer: 1 }],
+      played: { add: [PLAYED, PLAYED_OTHER] },
+    });
+    sent = [];
+    const edited = (played: { line: number; offer: number }[]) =>
+      sendProtocolMessage(
+        ChangedEditorRoutePinsMessage.type.notification({
+          textDocument: { uri: MAIN },
+          pins: [{ line: 8, offer: 1 }],
+          played,
+        }),
+      );
+    edited([{ line: 10, offer: 1 }]);
+    expect(win.getRouteChoices()).toEqual({
+      pins: [{ uri: MAIN, line: 8, offer: 1 }],
+      played: [{ uri: MAIN, line: 10, offer: 1 }, PLAYED_OTHER],
+    });
+    edited([]);
+    expect(win.getRouteChoices().played).toEqual([PLAYED_OTHER]);
+    expect(sentPlayed("preview/setRoutePins")).toEqual([
+      [{ uri: MAIN, line: 10, offer: 1 }, PLAYED_OTHER],
+      [PLAYED_OTHER],
+    ]);
+    expect(sentPlayed("editor/setRoutePins")).toEqual([]);
+  });
+
+  it("played choices are kept for the project through an editor reload, and loaded into its script's editor", () => {
+    const win = load();
+    win.openFileEditor("main.sd");
+    win.changeRoutePins({ played: { add: [PLAYED] } });
+    win.dispose();
+    windows = [];
+    workspace.current = savedWorkspaceState();
+    const reloaded = load();
+    expect(reloaded.getRouteChoices()).toEqual({ pins: [], played: [PLAYED] });
+    expect(reloaded.getActiveEditorForFile("main.sd")?.playedChoices).toEqual([
+      { line: 9, offer: 1 },
+    ]);
   });
 });
 
@@ -2723,7 +2822,7 @@ describe("the story's front matter", () => {
 
   it("opens a file of a script ending added under File types in the script editor", () => {
     expect(win.getPaneType("scripts/chapter.story")).toBeNull();
-    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,luau,story}");
+    workspaceSettings.setProjectSetting("scriptFiles", "*.{sd,sdm,story}");
     try {
       expect(win.getPaneType("scripts/chapter.story")).toBe("logic");
       expect(win.getPanelType("scripts/chapter.story")).toBe("scripts");
@@ -3236,6 +3335,7 @@ describe("The preview's top bar", () => {
     canStepOut: false,
     rollBackRefusal: null,
     rollForwardRefusal: null,
+    skipForwardRefusal: null,
     stepRefusal: "Make the choice, or skip to the latest beat, to step on.",
     stepOutRefusal: "Nothing is calling, so there is nothing to step out of.",
     ...change,
@@ -3261,7 +3361,7 @@ describe("The preview's top bar", () => {
     expect(rollForward.mock.calls).toEqual([["beat"], ["choice"]]);
   });
 
-  it("disables Skip back at the run's first beat and Skip forward at its latest, with their reasons", async () => {
+  it("disables Skip back at the run's first beat and Skip forward at a choice, with their reasons", async () => {
     const rollBack = vi.spyOn(win.debug, "rollBack").mockResolvedValue(true);
     const rollForward = vi.spyOn(win.debug, "rollForward").mockResolvedValue(true);
     holding({
@@ -3270,24 +3370,20 @@ describe("The preview's top bar", () => {
       behindLatest: false,
       rollBackRefusal: "Nothing to go back to.",
       rollForwardRefusal: "No later played beat. Continue the story to play more.",
+      skipForwardRefusal: "Make a choice to skip on.",
       stepRefusal: null,
     });
     show({ running: true });
     expect(control("Skip back")?.getAttribute("aria-disabled")).toBe("true");
     expect(control("Skip back")?.title).toBe("Nothing to go back to.");
     expect(control("Skip forward")?.getAttribute("aria-disabled")).toBe("true");
-    expect(control("Skip forward")?.title).toBe(
-      "No later played beat. Continue the story to play more.",
-    );
+    expect(control("Skip forward")?.title).toBe("Make a choice to skip on.");
     const skipBeat = vi.spyOn(win, "skipBeat");
     control("Skip back")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(1));
     control("Skip forward")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(2));
-    expect(await Promise.all(skipBeat.mock.results.map((result) => result.value))).toEqual([
-      false,
-      false,
-    ]);
+    expect(await win.skipBeat(-1)).toBe(false);
+    expect(await win.skipBeat(1)).toBe(false);
+    expect(skipBeat).toHaveBeenCalledTimes(2);
     expect(rollBack).not.toHaveBeenCalled();
     expect(rollForward).not.toHaveBeenCalled();
   });

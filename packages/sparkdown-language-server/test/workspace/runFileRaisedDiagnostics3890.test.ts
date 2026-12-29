@@ -3,7 +3,7 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
-const BOOM = "file:///project/boom.luau";
+const BOOM = "file:///project/boom.sdm";
 const TEXT = 'local z = 1\nerror("boom")\n';
 
 afterEach(() => {
@@ -17,7 +17,7 @@ describe("a run file whose code raises while the declarations run (I-3890)", () 
     const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
     const files = [
       { uri: MAIN, type: "script", name: "main", ext: "sd", text: "run boom\n", version: 1, languageId: "sparkdown" },
-      { uri: BOOM, type: "script", name: "boom", ext: "luau", text: TEXT, version: 1, languageId: "sparkdown-luau" },
+      { uri: BOOM, type: "script", name: "boom", ext: "sdm", text: TEXT, version: 1, languageId: "sparkdown-luau" },
     ];
     await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
     Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });

@@ -1,6 +1,7 @@
 import { Expression } from "./Expression";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op, ROOT_GLOBAL } from "../../../../../program/ProgramInstructions";
+import { GLOBAL_PLACE } from "../../../../../program/localPlaces";
 import type { Story } from "../Story";
 import { reportCapture, type CapturePlace } from "../Variable/capturedNames";
 
@@ -22,7 +23,7 @@ import { reportCapture, type CapturePlace } from "../Variable/capturedNames";
 export class VariablePointerExpression extends Expression {
   constructor(
     public readonly variableName: string,
-    public readonly isGlobal = false,
+    public readonly place = "",
     public readonly capturedAt: readonly CapturePlace[] = [],
   ) {
     super();
@@ -38,11 +39,13 @@ export class VariablePointerExpression extends Expression {
 
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
-    reportCapture(this.variableName, this.capturedAt, this, context);
+    reportCapture(this.variableName, this.capturedAt, this, context, this.place);
   }
 
   public override EmitExpression(emitter: ProgramEmitter): void {
-    emitter.emit(Op.VarPtr, emitter.variable(this.variableName), 0, this.isGlobal ? ROOT_GLOBAL : 0);
+    const isGlobal = this.place === GLOBAL_PLACE;
+    const name = isGlobal ? this.variableName : `${this.variableName}${this.place}`;
+    emitter.emit(Op.VarPtr, emitter.variable(name), 0, isGlobal ? ROOT_GLOBAL : 0);
   }
 
   public override readonly toString = (): string => `&${this.variableName}`;

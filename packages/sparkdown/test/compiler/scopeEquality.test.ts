@@ -326,7 +326,7 @@ describe("engine scope-stack equality", () => {
     }
   });
 
-  describe(".luau files under the .luau root", () => {
+  describe(".luau files under the .sdm root", () => {
     for (const fixture of loadLuauFiles()) {
       test(`${fixture.category}/${fixture.name}`, async () => {
         await assertEqual(fixture.source, { luauFile: true });
