@@ -1,7 +1,7 @@
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
-import { getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
+import { closingTagCompletion, getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
 import { nameText } from "@impower/sparkdown/src/compiler/syntax";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
@@ -2308,11 +2308,16 @@ const completionsAt = (
 
   const tagBeingTyped = storyTagBeingTyped(document, tree, position);
   if (tagBeingTyped) {
-    for (const item of getStoryTagCompletions(tagBeingTyped)) {
-      completions.set(item.label, item);
-    }
-    if (!tagBeingTyped.closing) {
-      addStructReferenceCompletions(completions, program, ["texteffect"], isBuiltInTagName);
+    const opening = new Map(getStoryTagCompletions(tagBeingTyped).map((item) => [item.label, item]));
+    addStructReferenceCompletions(opening, program, ["texteffect"], isBuiltInTagName);
+    for (const item of opening.values()) {
+      if (!tagBeingTyped.closing || item.label.startsWith("/")) {
+        completions.set(item.label, item);
+      }
+      const closing = closingTagCompletion(item, tagBeingTyped);
+      if (closing) {
+        completions.set(closing.label, closing);
+      }
     }
     for (const item of completions.values()) {
       item.textEdit ??= { range: tagBeingTyped.range, newText: item.label };

@@ -123,6 +123,18 @@ describe("effect tag completion (I-3246)", () => {
     );
   });
 
+  it("offers the closing tag of each effect after < and after </ (I-4661)", () => {
+    const line = (typed: string) => `${EFFECTS}scene start\n  ALICE: I <wobble>feel ${typed}\nend\n`;
+    const closing = ["/wobble", "/flash", "/wavy", "/shaky", "/rainbow", "/pop"];
+    expect(labels(line("<@0"))).toEqual(expect.arrayContaining(["wobble", ...closing]));
+    const { items } = complete(line("</wo@0"), { program });
+    expect(items.map(({ label }) => label)).toEqual(expect.arrayContaining(closing));
+    expect(items.filter(({ label }) => !label.startsWith("/"))).toEqual([]);
+    const wobble = items.find(({ label }) => label === "/wobble");
+    expect(wobble?.textEdit?.newText).toBe("/wobble");
+    expect(wobble?.documentation).toEqual({ kind: "markdown", value: "`</wobble>` ends `<wobble>`." });
+  });
+
   it("offers project and built-in effects after < in a choice", () => {
     const items = labels(
       `${EFFECTS}scene start\n  choose\n    * Feel <@0\n  end\nend\n`,
