@@ -5,7 +5,7 @@ define morph.blink {
     { offset = 0.4, eyes { state = "eyes.closed" } }
   }
   clips {
-    { between { "eyelash-right", "eyelash-top-right" }, targets { "eyeball-white-left", "pupil-left" } }
+    { between { "eyelash_right", "eyelash_top_right" }, targets { "eyeball_white_left", "pupil_left" } }
   }
   paints { { targets { "a" }, state = "eyes.closed", fill = "red" }, { targets { "b" }, state = "eyes.closed", fill = "blue" } }
 }

@@ -334,7 +334,7 @@ end
 - The `[earlier]` messages are already there when the thread opens. Their variant has a typewriter with `letter_pause = 0`, its template has no typing dots, and its `@initial` is its settled look, so each one is on screen the moment it starts, and `>>` moves straight on to the next.
 - Sam's reply types out and waits for a click, because it ends with `>`.
 - Each received message shows its typing dots, then its text. A message after a line that waits, such as `slight problem` after `Why not? >`, starts when the reader clicks. A message after a line that ends with `>>` starts the moment that line finishes. Any other message starts `#pause` after the line before it finishes, so `doors locked` follows `slight problem` 0.6s later.
-- At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
+- At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms while Sam's last question, which is carried, moves to the top by its `layout` transition and the dots for `maybe` appear under it.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
 The thread fills from the top, as a stream does without `#stack`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `#stack=bottom` to the stream ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
@@ -421,7 +421,7 @@ layout phone {
       }
       header_rule
     }
-    stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
+    stream.thread #advance=auto #pause=0.4s #replace=run #swap=wait #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive {
         dots "• • •"
         text
@@ -447,7 +447,7 @@ layout phone {
 
 ### Pages and stacking
 
-The props on `stream.thread` pace the conversation. With `#advance=auto` the messages follow each other `#pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `#replace=run` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Replacing at each run](./Streams.md#replacing-at-each-run)). With `#stack=bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `#carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
+The props on `stream.thread` pace the conversation. With `#advance=auto` the messages follow each other `#pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `#replace=run` turns to a fresh page at each run, so each page holds the messages from one reply to the next, and with `#swap=wait` a page starts once the one before it has faded out ([Replacing at each run](./Streams.md#replacing-at-each-run)). With `#stack=bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `#carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
 
 ### A handset sized to each page
 
@@ -620,7 +620,7 @@ override style.continuemark {
 
 ### The send
 
-A click on a finished reply sends it. The draft empties and fades with its rule, the page's messages fade out over 220ms, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
+A click on a finished reply sends it. The draft empties and fades with its rule while the page's messages fade out over 220ms. The stream's `#swap=wait` keeps the next page back until they are gone, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
 
 ```sparkdown
 define style.outgoing {
@@ -631,7 +631,7 @@ define style.outgoing {
 }
 ```
 
-The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
+The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page arrives below it once it is in place, and each later one pushes it up.
 
 ### The ends of pages
 

@@ -38,11 +38,11 @@ export interface EyeOptions {
 }
 
 const eye = (side: "left" | "right", dx: number, dy: number) => ({
-  white: `<path data-name="eyeball-white-${side}" d="${shift(EYEBALL, dx, dy)}" fill="#fff"/>`,
-  pupil: `<path data-name="pupil-${side}" d="${shift(PUPIL, dx, dy)}" fill="#234"/>`,
-  upper: `<path data-name="eyelash-${side}" d="${shift(UPPER_OPEN, dx, dy)}" fill="#111"/>`,
-  lower: `<path data-name="eyelash-${side}" d="${shift(LOWER_OPEN, dx, dy)}" fill="#111"/>`,
-  closed: `<path data-name="eyelash-${side}" d="${shift(CLOSED, dx, dy)}" fill="#111"/>`,
+  white: `<path data-name="eyeball_white_${side}" d="${shift(EYEBALL, dx, dy)}" fill="#fff"/>`,
+  pupil: `<path data-name="pupil_${side}" d="${shift(PUPIL, dx, dy)}" fill="#234"/>`,
+  upper: `<path data-name="eyelash_${side}" d="${shift(UPPER_OPEN, dx, dy)}" fill="#111"/>`,
+  lower: `<path data-name="eyelash_${side}" d="${shift(LOWER_OPEN, dx, dy)}" fill="#111"/>`,
+  closed: `<path data-name="eyelash_${side}" d="${shift(CLOSED, dx, dy)}" fill="#111"/>`,
 });
 
 export function portrait(options: EyeOptions = {}): string {
@@ -76,24 +76,24 @@ export function layeredPortrait(): string {
 <g data-name="head" transform="translate(30 10)">
 <g data-name="eyeballs" transform="scale(1)">
 <g data-name="eyes.open default">
-<g data-name="eyeball-left">
-<path data-name="eyeball-white" d="${EYEBALL}" fill="url(#white-tint)"/>
+<g data-name="eyeball_left">
+<path data-name="eyeball_white" d="${EYEBALL}" fill="url(#white-tint)"/>
 <path data-name="iris" d="${PUPIL}" fill="#365" clip-path="url(#iris-cut)"/>
 </g>
-<path data-name="eyeball-shadow-left" d="${UPPER_OPEN}" fill="#000" opacity="0.3"/>
+<path data-name="eyeball_shadow_left" d="${UPPER_OPEN}" fill="#000" opacity="0.3"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyeball-shadow-left" d="${CLOSED}" fill="#000" opacity="0.3"/>
+<path data-name="eyeball_shadow_left" d="${CLOSED}" fill="#000" opacity="0.3"/>
 </g>
 </g>
 <path data-name="cheeks" d="M0,60H100V70H0Z" fill="#f99" opacity="0.5"/>
 <g data-name="lashes" transform="translate(0 0)">
 <g data-name="eyes.open default">
-<path data-name="eyelash-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
 </g>
 </g>
 </g>
@@ -105,15 +105,15 @@ export function shadowedPortrait(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#b76"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="eyeball-shadow-left" d="${UPPER_OPEN}" fill="#ccc"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#000"/>
-<path data-name="eyelash-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="eyeball_shadow_left" d="${UPPER_OPEN}" fill="#ccc"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#000"/>
+<path data-name="eyelash_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyeball-shadow-left" d="${CLOSED}" fill="#ccc"/>
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyeball_shadow_left" d="${CLOSED}" fill="#ccc"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
 </g>
 </svg>`;
 }
@@ -126,21 +126,21 @@ export interface PartnerEyeOptions {
 }
 
 export function partnerPortrait(options: PartnerEyeOptions = {}): string {
-  const closed = options.closed ?? `<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>`;
+  const closed = options.closed ?? `<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>`;
   const more = Object.entries(options.more ?? {})
     .map(([state, drawings]) => `<g data-name="eyes.${state}">\n${drawings}\n</g>`)
     .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="140" height="100">
 <path data-name="face" d="M0,0H140V100H0Z" fill="#b76"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<g transform="translate(0 -2)"><path data-name="eyeball-shadow-left" d="${shift(UPPER_OPEN, 0, 2)}" ${options.shadow ?? 'fill="#ccc"'}/></g>
-<path data-name="pupil-left" d="${PUPIL}" fill="#000"/>
-<path data-name="eyelash-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<g transform="translate(0 -2)"><path data-name="eyeball_shadow_left" d="${shift(UPPER_OPEN, 0, 2)}" ${options.shadow ?? 'fill="#ccc"'}/></g>
+<path data-name="pupil_left" d="${PUPIL}" fill="#000"/>
+<path data-name="eyelash_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-${options.closedShadow ? `<path data-name="eyeball-shadow-left" d="${CLOSED}" fill="#ccc"/>` : ""}
+${options.closedShadow ? `<path data-name="eyeball_shadow_left" d="${CLOSED}" fill="#ccc"/>` : ""}
 ${closed}
 </g>
 ${more}
@@ -232,11 +232,11 @@ ${extra}  keyframes {
   clips {
     {
       between {
-        "eyelash-left"
+        "eyelash_left"
       }
       targets {
-        "eyeball-white-left"
-        "pupil-left"
+        "eyeball_white_left"
+        "pupil_left"
       }
     }
   }
@@ -254,8 +254,8 @@ export function blink(overrides: Record<string, unknown> = {}, right = false): M
       { offset: 1, eyes: { state: "open" } },
     ],
     clips: [
-      { between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"] },
-      ...(right ? [{ between: ["eyelash-right"], targets: ["eyeball-white-right", "pupil-right"] }] : []),
+      { between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"] },
+      ...(right ? [{ between: ["eyelash_right"], targets: ["eyeball_white_right", "pupil_right"] }] : []),
     ],
     ...overrides,
   });
@@ -345,13 +345,13 @@ export function maskedPortrait(): string {
 </g>
 <g data-name="face.plain default"><path data-name="cheek" d="M0,80H140V90H0Z" fill="#d98"/></g>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#000"/>
-<path data-name="eyelash-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#000"/>
+<path data-name="eyelash_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
 </g>
 </svg>`;
 }
@@ -372,7 +372,7 @@ export function maskedBlink(paints: Record<string, unknown>[] = []): MorphRecipe
       { offset: 1 / 3, eyes: { state: "closed" } },
       { offset: 1, eyes: { state: "open" } },
     ],
-    clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"] }],
+    clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"] }],
     paints,
   });
 }
