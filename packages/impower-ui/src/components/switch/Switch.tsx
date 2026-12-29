@@ -48,7 +48,7 @@ export type SwitchProps = Omit<
   };
 
 const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
-  { size, class: className, checked, defaultChecked, onCheckedChange, ...rest },
+  { size, class: className, checked, defaultChecked, onCheckedChange, onKeyDown, ...rest },
   ref,
 ) {
   const controlled = checked !== undefined;
@@ -84,6 +84,16 @@ const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
       {...rest}
       {...(controlled ? { checked, defaultChecked: checked } : { defaultChecked })}
       aria-checked={controlled ? checked : !!defaultChecked}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.key !== "Enter" || event.defaultPrevented) {
+          return;
+        }
+        event.preventDefault();
+        if (!event.repeat) {
+          event.currentTarget.click();
+        }
+      }}
       onChange={(event) => {
         const input = event.currentTarget;
         const next = input.checked;

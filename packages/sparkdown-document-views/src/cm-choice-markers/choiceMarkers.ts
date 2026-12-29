@@ -29,12 +29,13 @@ import {
   updateGutterButton,
 } from "../cm-gutter-button/gutterButton";
 
-export type ChoiceMarkerIcon = "pinned" | "auto";
+export type ChoiceMarkerIcon = "pinned" | "played" | "auto";
 
 export interface ChoiceMarkerOption {
   text: string;
   taken: boolean;
   pinned: boolean;
+  played: boolean;
 }
 
 export interface ChoiceMarker {
@@ -50,6 +51,7 @@ export interface ChoiceMarker {
 export type ChoiceMarkerAction =
   | { kind: "pin"; option: number }
   | { kind: "unpin" }
+  | { kind: "forget" }
   | { kind: "route" };
 
 export type ChoiceMarkerHandler = (
@@ -220,6 +222,9 @@ const choiceTooltip = ({ from, marker }: PlacedMarker): Tooltip => ({
         row.append(icon("arrow"));
       }
       row.append(element("span", "cm-choice-popover-option-text", option.text));
+      if (option.played) {
+        row.append(element("span", "cm-choice-popover-option-played", "played"));
+      }
       const pin = element(
         "button",
         "cm-choice-popover-pin",
@@ -248,6 +253,13 @@ const choiceTooltip = ({ from, marker }: PlacedMarker): Tooltip => ({
       unpin.addEventListener("click", () => act({ kind: "unpin" }));
       foot.append(unpin);
     }
+    if (marker.options.some((option) => option.played)) {
+      const forget = element("button", "cm-choice-popover-action", "Forget");
+      forget.type = "button";
+      forget.title = "Forget the choice you last played here";
+      forget.addEventListener("click", () => act({ kind: "forget" }));
+      foot.append(forget);
+    }
     const route = element("button", "cm-choice-popover-action", "Whole route");
     route.type = "button";
     route.dataset["route"] = "";
@@ -273,6 +285,12 @@ const CHOICE_MARKS: Record<ChoiceMarkerIcon, (line: number) => GutterButtonMark>
     icon: iconMasks["pin"],
     color: "var(--muted)",
     label: `Choice the preview made on line ${line}`,
+    className: "cm-choice-marker",
+  }),
+  played: (line) => ({
+    icon: iconMasks["pin-played"],
+    color: "var(--accent)",
+    label: `Choice you last played on line ${line}`,
     className: "cm-choice-marker",
   }),
   pinned: (line) => ({
@@ -364,13 +382,17 @@ const markerAt = (target: EventTarget | null): number | null => {
 
 const choiceMarkerEvents = [
   ViewPlugin.define((view) => {
+    let openedByHover: number | null = null;
     const onClick = (event: MouseEvent) => {
       const line = markerAt(event.target);
       if (line === null) {
         return;
       }
       event.preventDefault();
-      openChoicePopover(view, openChoiceLine(view.state) === line ? null : line);
+      const pressedOpen =
+        openChoiceLine(view.state) === line && openedByHover !== line;
+      openedByHover = null;
+      openChoicePopover(view, pressedOpen ? null : line);
     };
     const onOver = (event: MouseEvent) => {
       const line = markerAt(event.target);
@@ -379,6 +401,7 @@ const choiceMarkerEvents = [
         !view.state.facet(coarsePointer) &&
         openChoiceLine(view.state) !== line
       ) {
+        openedByHover = line;
         openChoicePopover(view, line);
       }
     };
@@ -487,6 +510,10 @@ const choiceMarkersTheme = EditorView.baseTheme(withIconMaskPaint({
     color: "var(--syntax-string)",
     overflowWrap: "anywhere",
   },
+  ".cm-choice-popover-option-played": {
+    flex: "none",
+    color: "var(--muted)",
+  },
   ".cm-choice-popover-pin": {
     display: "inline-flex",
     alignItems: "center",
@@ -511,7 +538,7 @@ const choiceMarkersTheme = EditorView.baseTheme(withIconMaskPaint({
   },
   ".cm-choice-popover-foot": {
     display: "flex",
-    justifyContent: "space-between",
+    gap: "16px",
   },
   ".cm-choice-popover-action": {
     padding: "4px 0",
@@ -538,6 +565,10 @@ const choiceMarkersTheme = EditorView.baseTheme(withIconMaskPaint({
   ".cm-choice-icon-pinned": {
     maskImage: iconMasks["pin-fill"],
     WebkitMaskImage: iconMasks["pin-fill"],
+  },
+  ".cm-choice-icon-played": {
+    maskImage: iconMasks["pin-played"],
+    WebkitMaskImage: iconMasks["pin-played"],
   },
   ".cm-choice-popover-head .cm-choice-icon-auto": {
     color: "var(--muted)",

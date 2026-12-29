@@ -66,6 +66,7 @@ export type PreviewTopBarProps = Partial<typeof propDefaults> & {
 type PreviewToggleKey = Extract<
   PreferenceKey,
   | "previewFollowsCursor"
+  | "previewFollowsPlayed"
   | "previewAutoPlayBeats"
   | "previewPlayAudio"
   | "previewPlayInspectorAudio"
@@ -104,6 +105,10 @@ export const PREVIEW_TOGGLES: Record<
   previewFollowsCursor: {
     name: "Game preview follows cursor",
     detail: "The game shows the line the caret is on.",
+  },
+  previewFollowsPlayed: {
+    name: "Game preview follows played choices",
+    detail: "The stopped preview takes the options you last chose while playing.",
   },
   previewAutoPlayBeats: {
     name: "Auto-play beats",
@@ -144,12 +149,12 @@ export const PREVIEW_TOGGLES: Record<
 
 export const QUICK_TOGGLES: Record<PreviewMode, PreviewToggleKey[][]> = {
   game: [
-    ["previewFollowsCursor", "previewAutoPlayBeats"],
+    ["previewFollowsCursor", "previewFollowsPlayed", "previewAutoPlayBeats"],
     ["previewPlayAudio", "previewPlayInspectorAudio"],
     ["previewIdleAnimations", "previewTypingPauses"],
   ],
   textstream: [
-    ["previewFollowsCursor", "previewAutoPlayBeats"],
+    ["previewFollowsCursor", "previewFollowsPlayed", "previewAutoPlayBeats"],
     ["previewPlayAudio", "previewPlayInspectorAudio"],
   ],
   screenplay: [

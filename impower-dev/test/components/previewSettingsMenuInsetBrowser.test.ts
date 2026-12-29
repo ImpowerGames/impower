@@ -213,7 +213,7 @@ describe("the preview settings menu's rows take the prototype's 2px gap (I-2541)
     const { overflows, rows } = await inBrowser(await openMenuMarkup(), 360, "charcoal", "phone", readTextInsets);
     await setPhone(false);
     expect(overflows).toBe(true);
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
     expect(rows.filter((row) => row.above < 8 || row.below < 8)).toEqual([]);
   }, 60_000);
 
