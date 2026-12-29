@@ -246,7 +246,7 @@ describe("both configs read a name as one word wherever its underscores sit (I-4
 describe("sparkdownLanguageFor", () => {
   it.each([
     ["file:///main.sd", "sparkdown"],
-    ["file:///lib/module.luau", "sparkdown-luau"],
+    ["file:///lib/module.sdm", "sparkdown-luau"],
     [undefined, "sparkdown"],
   ])("reads %s as %s", (uri, language) => {
     expect(sparkdownLanguageFor(uri)).toBe(language);

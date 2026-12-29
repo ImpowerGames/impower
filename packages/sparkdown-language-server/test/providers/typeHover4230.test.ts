@@ -41,6 +41,13 @@ describe("hover shows the inferred type (I-4230)", () => {
     });
   });
 
+  test.each(["leader: hero = hero.ann", "leader = hero.ann"])("of a property that holds a definition, as its kind, whose properties are in the list after it (`%s`)", async (leader) => {
+    const definitions = `define hero {\n  health = 3\n}\ndefine hero.ann {}\ndefine item {\n  ${leader}\n}\ndefine item.sword {}\n`;
+    const { hover, at } = await typedDocument(`${definitions}\nscene start\n  Got {item.sword.@1leader.@2health}.\nend\n`);
+    expect([(await hover("1"))?.value, (await hover("2"))?.value]).toEqual([code("leader: hero"), code("health: number")]);
+    expect((await at("2")).labels).toEqual(["health"]);
+  });
+
   test("marks the name it is about", async () => {
     const { hover } = await typedDocument(TICKET);
     expect([(await hover("2"))?.marked, (await hover("6"))?.marked]).toEqual(["sharpness", "edge"]);

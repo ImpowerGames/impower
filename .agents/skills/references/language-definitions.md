@@ -39,7 +39,7 @@ top-level keys and the root `patterns:` live in
 `sparkdown.language-grammar.yaml`. Rules and variables share one namespace
 across all the files, a name defined twice fails the build, and in the two older
 files the grammar lint fails a name whose prefix and file disagree.
-`sparkdown-luau.language-grammar.json` is the `.luau` file grammar, written
+`sparkdown-luau.language-grammar.json` is the `.sdm` file grammar, written
 from the story file's `luauFile:` key; it holds no rules of its own.
 
 The sources are easy to miss: they live under `definitions/yaml/` at the repo

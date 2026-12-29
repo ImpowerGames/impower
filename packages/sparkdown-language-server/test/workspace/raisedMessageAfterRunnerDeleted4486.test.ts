@@ -5,7 +5,7 @@ import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker
 const MAIN = "file:///project/main.sd";
 const SECOND = "file:///project/second.sd";
 const THIRD = "file:///project/third.sd";
-const TOOLS = "file:///project/tools.luau";
+const TOOLS = "file:///project/tools.sdm";
 const RUNNER_TEXT = 'run "tools"\nscene start\n  Hello.\nend\n';
 const BOOM = {
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 13 } },
@@ -37,9 +37,9 @@ async function project(runners: string[], toolsText = "error('boom')\n") {
       version: 1,
       languageId: "sparkdown",
     })),
-    { uri: TOOLS, type: "script", name: "tools", ext: "luau", text: toolsText, version: 1, languageId: "sparkdown-luau" },
+    { uri: TOOLS, type: "script", name: "tools", ext: "sdm", text: toolsText, version: 1, languageId: "sparkdown-luau" },
   ];
-  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,luau}" });
+  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,sdm}" });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   for (const file of files) (workspace as any)._watchedFiles.set(file.uri, file);
   (workspace as any).markProjectLoaded();
@@ -68,7 +68,7 @@ async function project(runners: string[], toolsText = "error('boom')\n") {
   };
 }
 
-describe("the raised-error message on an open .luau file after a script that ran it is deleted (I-4486)", () => {
+describe("the raised-error message on an open .sdm file after a script that ran it is deleted (I-4486)", () => {
   it("goes away with the only script that ran the file", async () => {
     const { shown, remove } = await project([SECOND]);
     expect(shown()).toEqual([BOOM]);
@@ -107,7 +107,7 @@ describe("the raised-error message on an open .luau file after a script that ran
     expect(shown()).toEqual(own);
   }, BUDGET);
 
-  it("only clears a .luau file that is deleted together with its runner", async () => {
+  it("only clears a .sdm file that is deleted together with its runner", async () => {
     const { published, remove } = await project([SECOND]);
     const count = published().length;
     await remove(TOOLS, SECOND);

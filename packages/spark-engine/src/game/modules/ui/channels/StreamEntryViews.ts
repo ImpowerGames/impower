@@ -37,7 +37,7 @@ export interface StreamEntryParts {
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren">;
   readonly timeline: Pick<PresenceTimeline, "presenceMark" | "present">;
   readonly motions: Pick<BeatMotions, "afterLeave" | "leadTime" | "own">;
-  readonly composer: Pick<BeatComposer, "afterSent" | "ask" | "composingBeat" | "enterGroup">;
+  readonly composer: Pick<BeatComposer, "afterSent" | "ask" | "composingBeat" | "enterGroup" | "follow">;
   readonly image: Pick<ImageChannel, "writeStyle">;
 }
 
@@ -170,16 +170,17 @@ export class StreamEntryViews {
     return {
       start: (enter) => {
         const own = tree.attached(origin) ? collectNodes(view.group) : [];
-        let travelled: Promise<unknown> | undefined;
+        let played: Promise<unknown>[] = [];
         composer.enterGroup(() => {
           this.startFrom(own, origin);
-          travelled = composer.ask(LayoutMotionMessage.type.request({}));
+          played = [enter(), composer.ask(LayoutMotionMessage.type.request({}))];
           return [];
         }, motions.leadTime(), beat);
-        const entered = enter();
-        this.unmarkFrom(own);
-        end();
-        return Promise.all([entered, travelled]);
+        composer.follow(beat, () => {
+          this.unmarkFrom(own);
+          end();
+        });
+        return Promise.all(played);
       },
       end,
     };
@@ -221,7 +222,7 @@ export class StreamEntryViews {
 
   protected afterCompose(work: () => void): void {
     const { composer, motions } = this._parts;
-    composer.afterSent(() => motions.afterLeave(work));
+    composer.afterSent((number) => motions.afterLeave(() => composer.follow(number, work)));
   }
 
   originOf(mount: MountedStream, entry: StreamEntry, view?: StreamEntryView): Element | undefined {

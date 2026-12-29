@@ -313,6 +313,27 @@ describe("the motion of the lines before (#3804)", () => {
     expect(page.turns[1]!.at).toBeLessThanOrEqual(2 * SOON);
   });
 
+  test.each([
+    ["while the words after a line without words type", "[[open phone using fade over 3s]]\nWords.\nNext.", "Words.", 100, "Next."],
+    ["once the words after a line without words are complete", "[[open phone using fade over 3s]]\nWords.\nNext.", "Words.", 1000, "Next."],
+    ["while a `wait` holds a line without words", "[[open phone using fade over 3s wait]]\nWords.\nNext.", "open phone", 300, "Words."],
+    ["while a `wait` holds a line's words", "[[open phone using fade over 3s wait]] Words.\nNext.", "Words.", 300, "Next."],
+    ["while a `wait` holds the end of a line", "Words. [[open phone using fade over 3s wait]]\nNext.", "Words.", 1000, "Next."],
+    ["over a line that would wait", "Words.\n[[open phone using fade over 3s wait]]\nNext.", "Words.", 1000, "Next."],
+  ])("a skip %s finishes every motion and shows the next words", async (_, lines, from, after, to) => {
+    const page = await open(lines);
+    await page.runTo(from);
+    await page.run(after);
+    await page.h.game.skipForward("beat");
+    await page.run(20);
+    expect(page.line).toBe(to);
+    expect(page.moving("fadein")).toEqual([]);
+    expect(page.h.game.module.ui.holding).toBe(false);
+    await page.run(300);
+    expect(page.line).toBe(to);
+    expect(page.finished).toBe(true);
+  });
+
   test("runs to its end after the story has ended", async () => {
     const page = await open("[[open phone using fade over 0.4s]]\nfin");
     await page.run(50);

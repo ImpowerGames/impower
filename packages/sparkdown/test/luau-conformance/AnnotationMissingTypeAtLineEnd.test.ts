@@ -31,12 +31,12 @@ describe("a type annotation left empty at the end of its line", () => {
     ["local w:\n", "0:8-1:0 Expected type, got <eof>"],
     ["local w: -- a note\n", "0:8-1:0 Expected type, got <eof>"],
     ["local w:\nlocal z = 1\n", "0:8-1:0 Expected type, got 'local'"],
-  ])("%j in a .luau file reports the missing type", (source, message) => {
-    expect(errorsIn("snippet.luau", { "snippet.luau": source })).toEqual([message]);
+  ])("%j in a .sdm file reports the missing type", (source, message) => {
+    expect(errorsIn("snippet.sdm", { "snippet.sdm": source })).toEqual([message]);
   });
 
-  test("a return type that ends a .luau file", () => {
-    expect(errorsIn("snippet.luau", { "snippet.luau": "function g():\n" })).toEqual([
+  test("a return type that ends a .sdm file", () => {
+    expect(errorsIn("snippet.sdm", { "snippet.sdm": "function g():\n" })).toEqual([
       "0:13-1:0 Expected type, got <eof>",
       "1:0-1:0 Expected 'end' (to close 'function' at line 1), got <eof>",
     ]);
@@ -46,7 +46,7 @@ describe("a type annotation left empty at the end of its line", () => {
     const filler = "-- filler\n".repeat(1638);
     expect(filler.length).toBe(16380);
     const source = `${filler}local w:\nlocal z = 1\n`;
-    expect(errorsIn("snippet.luau", { "snippet.luau": source })).toEqual([
+    expect(errorsIn("snippet.sdm", { "snippet.sdm": source })).toEqual([
       "1638:8-1639:0 Expected type, got 'local'",
     ]);
   });

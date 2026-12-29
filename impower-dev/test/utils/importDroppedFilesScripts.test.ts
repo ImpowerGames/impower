@@ -85,10 +85,10 @@ beforeEach(() => {
 });
 
 describe("importing a script", () => {
-  it("writes a dropped .luau script", async () => {
-    await importFiles("p", [dropped("scripts/util.luau")]);
+  it("writes a dropped .sdm script", async () => {
+    await importFiles("p", [dropped("scripts/util.sdm")]);
     expect(mocks.createFiles).toHaveBeenCalledWith({
-      files: [{ uri: "file://p/scripts/util.luau", data: expect.any(ArrayBuffer) }],
+      files: [{ uri: "file://p/scripts/util.sdm", data: expect.any(ArrayBuffer) }],
     });
   });
 });

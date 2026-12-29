@@ -11,6 +11,7 @@ import type { WaitHolds } from "./WaitHolds";
 export interface PresenceComposer {
   readonly kind: CompositionKind | undefined;
   readonly composing: boolean;
+  readonly grouping: boolean;
   readonly heldForBeat: boolean;
   composingBeat(): BeatWait | undefined;
   holdStarted(element: Element, beat: BeatWait): void;

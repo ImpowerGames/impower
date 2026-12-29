@@ -5,7 +5,7 @@ import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker
 const MAIN = "file:///project/main.sd";
 const SECOND = "file:///project/second.sd";
 const HIDDEN = "file:///project/.notes/second.sd";
-const TOOLS = "file:///project/tools.luau";
+const TOOLS = "file:///project/tools.sdm";
 const TOOLS_TEXT = "error('boom')\n";
 const RUN_LINE = 'run "tools"\n';
 const REST = "scene start\n  Hello.\nend\n";
@@ -29,9 +29,9 @@ async function project(runner: string, runLine = RUN_LINE) {
   const text = runLine + REST;
   const files = [
     { uri: runner, type: "script", name: "second", ext: "sd", text, version: 1, languageId: "sparkdown" },
-    { uri: TOOLS, type: "script", name: "tools", ext: "luau", text: TOOLS_TEXT, version: 1, languageId: "sparkdown-luau" },
+    { uri: TOOLS, type: "script", name: "tools", ext: "sdm", text: TOOLS_TEXT, version: 1, languageId: "sparkdown-luau" },
   ];
-  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,luau}" });
+  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,sdm}" });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   for (const file of files) (workspace as any)._watchedFiles.set(file.uri, file);
   (workspace as any).markProjectLoaded();
@@ -76,7 +76,7 @@ async function project(runner: string, runLine = RUN_LINE) {
   };
 }
 
-describe("the raised-error message on an open .luau file (I-4479)", () => {
+describe("the raised-error message on an open .sdm file (I-4479)", () => {
   it("goes away when the script that ran the file joins a main.sd and stops running it", async () => {
     const { shown, createMain, removeRunLine } = await project(SECOND);
     expect(shown()).toEqual([BOOM]);

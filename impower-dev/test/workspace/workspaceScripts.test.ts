@@ -298,7 +298,7 @@ describe("Scripts following File types", () => {
       await vi.waitFor(() => expect(listed()).toContain("Scripts/intro.sd"));
       expect(listed()).not.toContain("Scripts/chapter.story");
       const reads = fs.getFiles.mock.calls.length;
-      setScriptFiles("*.{sd,luau,story}");
+      setScriptFiles("*.{sd,sdm,story}");
       await vi.waitFor(() => expect(listed()).toContain("Scripts/chapter.story"));
       expect(fs.getFiles.mock.calls.length).toBe(reads + 1);
       setScriptFiles(SCRIPT_FILES_GLOB);

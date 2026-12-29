@@ -69,7 +69,7 @@ describe("a declaration that never ends", () => {
         {
           files: [
             ...scriptFiles({ [MAIN_URI]: main }),
-            { uri: "inmemory:///spin.luau", type: "script", name: "spin", ext: "luau", text, version: 1, languageId: "luau" },
+            { uri: "inmemory:///spin.sdm", type: "script", name: "spin", ext: "sdm", text, version: 1, languageId: "luau" },
           ] as never,
         },
       ).compile().program;
