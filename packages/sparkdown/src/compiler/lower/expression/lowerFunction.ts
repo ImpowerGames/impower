@@ -52,7 +52,7 @@ import {
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
-import { NilAdmission } from "../luau/nilAdmission";
+import { NilAdmission, recordedDeclarations } from "../luau/nilAdmission";
 import {
   bodyDeclarationAnswer,
   bodyLocalAnswer,
@@ -221,7 +221,7 @@ export function reportReadingErrors(
 }
 
 export function functionArguments(func: AstExprFunction, ctx: LowerContext): Argument[] {
-  const nil = new NilAdmission(ctx, offsetAt(func.location.begin, ctx), func.generics);
+  const nil = new NilAdmission(recordedDeclarations(ctx, offsetAt(func.location.begin, ctx)), func.generics);
   const args = func.args.map(({ name, annotation }) => {
     const arg = new Argument(new Identifier(bindingName(name)), false, false);
     arg.admitsNil = nil.admitsNil(annotation);

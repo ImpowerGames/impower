@@ -27,7 +27,7 @@ const elements = (svg: string): Element[] => {
 };
 
 const shownArms = (svg: string) =>
-  elements(svg).filter((e) => e.attributes["data-name"] === "arm-left" && e.attributes["data-morph"] && !/display:none/.test(e.attributes["style"] ?? ""));
+  elements(svg).filter((e) => e.attributes["data-name"] === "arm_left" && e.attributes["data-morph"] && !/display:none/.test(e.attributes["style"] ?? ""));
 
 const box = (d: string) => {
   const values = [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
@@ -38,7 +38,7 @@ const box = (d: string) => {
 
 const ARM = (poses: Record<string, string>, fills: Record<string, string> = {}) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
 ${Object.entries(poses)
-  .map(([state, d], i) => `<g data-name="arm.${state}${i === 0 ? " default" : ""}"><path data-name="arm-left" d="${d}" fill="${fills[state] ?? "#345"}"/></g>`)
+  .map(([state, d], i) => `<g data-name="arm.${state}${i === 0 ? " default" : ""}"><path data-name="arm_left" d="${d}" fill="${fills[state] ?? "#345"}"/></g>`)
   .join("\n")}
 </svg>`;
 

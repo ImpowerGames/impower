@@ -716,6 +716,7 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       │           └─ LuauPropertyIndexer_end_c1 [277..278]
  │   │   │   │       │       │   │   │       │               └─ PunctuationBracketClose [277..278]: "]"
  │   │   │   │       │       │   │   │       └─ LuauChainedPropertyAccess_end 278
+ │   │   │   │       │       │   │   │           └─ LuauChainedPropertyAccess_end_c1 278
  │   │   │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [278..279]
  │   │   │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [278..279]
  │   │   │   │       │       │   │           └─ PunctuationBraceClose [278..279]: "}"

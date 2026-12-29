@@ -1,6 +1,7 @@
 import {
   IMAGE_HOLDER_TREE,
   matchesStyleSubject,
+  NO_LINE_LABEL,
   type ImageHolderEntry,
   type StyleImageConditions,
   type StyleSubject,
@@ -47,7 +48,8 @@ export const styleConditionTruth = (
     if (kind === "showing") {
       truth[key] = Boolean(names?.has(name));
     } else {
-      truth[key] = (kind === "variant" ? line?.variant : line?.speaker) === name;
+      const label = kind === "variant" ? line?.variant : line?.speaker;
+      truth[key] = name === NO_LINE_LABEL ? !label : label === name;
     }
   }
   return truth;

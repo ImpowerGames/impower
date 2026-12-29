@@ -11,7 +11,7 @@ define character.SAM {
 }
 
 layout phone {
-  stream.thread #advance=auto #pause=0.2s #replace=run {
+  stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send #add=after { text }
   }
@@ -98,7 +98,7 @@ async function send(h: H) {
   await tick(h);
 }
 
-test("a send in a `#replace=run` stream holds the swap in the player until the old bubbles' @hide ends, then shows the next page", async () => {
+test("a send in a `#replace=run #swap=wait` stream holds the swap in the player until the old bubbles' @hide ends, then shows the next page", async () => {
   const { h, finishHides } = await atSend();
   await send(h);
   expect(shown(h)).toBe("three");

@@ -60,8 +60,8 @@ describe("Character portraits guide examples", () => {
       "pupils eyes.open look.camera default",
       "pupils eyes.open look.left",
       "hat.on",
-      "hair-top hat.off",
-      "hair-under-brim hat.on",
+      "hair_top hat.off",
+      "hair_under_brim hat.on",
       "body",
     ]);
     const party = resolveAttributes(vocabulary, ["happy", "hat", "look.left"]);
@@ -81,7 +81,7 @@ describe("Character portraits guide examples", () => {
     expect(visible["hat.on"]).toBe(true);
     expect(visible["pupils eyes.open look.left"]).toBe(true);
     expect(visible["face.happy"]).toBe(false);
-    expect(visible["hair-top hat.off"]).toBe(false);
+    expect(visible["hair_top hat.off"]).toBe(false);
   });
 
   it("shows the office resting state, then changes each requested prop", () => {

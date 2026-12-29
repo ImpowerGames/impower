@@ -29,6 +29,7 @@ export {
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkle/sparkleBlockEntries";
+export { joinSparkleContinuations } from "./sparkle/sparkleContinuations";
 export { partClassNodes } from "./sparkle/sparkleExpressions";
 export {
   readStructBodyEntries,
