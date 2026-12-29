@@ -15,6 +15,7 @@ const MERGED = "  -- keeps the rest";
 
 interface Write extends WrittenValue {
   unknown: boolean;
+  clears: boolean;
   target: string;
   isOverride: boolean;
 }
@@ -34,13 +35,19 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
   const inOrder = [...written.filter(({ mode }) => !mode), ...written.filter(({ mode }) => mode)];
   for (const { type, name, mode, values } of inOrder) {
     const key = `${type}/${name}`;
-    const before = mode === "replace" ? [] : (byTarget.get(key) ?? []);
-    const writes = values.map((entry) => ({
-      ...entry,
-      unknown: entry.runtime === true || isUnknown(entry.value, literals),
-      target: key,
-      isOverride: mode === "override",
-    }));
+    const isDefinition = name !== KIND_DEFAULTS;
+    const isOverride = mode === "override";
+    const cleared = new Set(isDefinition && isOverride ? values.filter(({ nil }) => nil).map((entry) => spellingOf(type, entry.key)) : []);
+    const before = mode === "replace" ? [] : (byTarget.get(key) ?? []).filter((entry) => !cleared.has(spellingOf(type, entry.key)));
+    const writes = values
+      .filter(({ nil }) => !(isDefinition && nil))
+      .map((entry) => ({
+        ...entry,
+        clears: entry.nil === true && isOverride,
+        unknown: entry.runtime === true || isUnknown(entry.value, literals),
+        target: key,
+        isOverride,
+      }));
     byTarget.set(key, [...before, ...writes]);
   }
   return byTarget;
@@ -59,6 +66,10 @@ function lastWrites(type: string, writes: readonly Write[], builtin: (key: strin
   for (const write of writes) {
     const spelling = spellingOf(type, write.key);
     const before = last.get(spelling);
+    if (write.clears) {
+      last.delete(spelling);
+      continue;
+    }
     if (write.nil) {
       if (before) before.unknown = true;
       continue;
