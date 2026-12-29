@@ -69,7 +69,10 @@ export const titleLine = (asset: InspectedAsset): string =>
 
 export const whereOf = (path: string, home: string): string => {
   const folder = folderOf(path);
-  if (!folder || folder === home) {
+  if (!folder) {
+    return "Project root";
+  }
+  if (folder === home) {
     return "Assets root";
   }
   return folder.startsWith(`${home}/`) ? folder.slice(home.length + 1) : folder;

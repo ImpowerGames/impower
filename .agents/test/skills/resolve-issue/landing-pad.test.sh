@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+[ -n "${IMPOWER_CHECK_SCRATCH:-}" ] || exec node "$(dirname "$0")/../../scripts/fixtures/own-temp.mjs" "$BASH" "$0" "$@"
 
 self="${BASH_SOURCE[0]:-$0}"
 dir="$(cd "$(dirname "$self")/../../../.." && pwd)"

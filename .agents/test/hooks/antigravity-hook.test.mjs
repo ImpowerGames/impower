@@ -1,5 +1,7 @@
+import "../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -121,8 +123,10 @@ assert.equal(verdict(payload("sed_file", { TargetFile: target, Operations: [{ Pa
 for (const [tool, args] of [["sed_file", { TargetFile: target }], ["sed_file", { TargetFile: target, Operations: 123 }], ["notebook_edit", { NotebookPath: target }]]) named(verdict(payload(tool, args)), /could not check.*no readable content/, `${tool} with a path and no readable content is denied`);
 named(verdict(payload("multi_replace_file_content", { TargetFile: target, ReplacementChunks: [] })), /could not check.*ReplacementChunks/, "an empty ReplacementChunks list is denied");
 
-fs.mkdirSync(path.join(root, ".tmp"), { recursive: true });
-const scratch = fs.mkdtempSync(path.join(root, ".tmp", "antigravity-hook-"));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "antigravity-hook-"));
+fs.mkdirSync(path.join(scratch, ".git"));
+fs.mkdirSync(path.join(scratch, ".agents", "hooks"), { recursive: true });
+fs.copyFileSync(path.join(agentsDir, "hooks", "comment-policy.json"), path.join(scratch, ".agents", "hooks", "comment-policy.json"));
 try {
   const code = path.join(scratch, "probe.mjs");
   fs.writeFileSync(code, 'const label = "TOKEN";\nexport const value = TOKEN;\n');

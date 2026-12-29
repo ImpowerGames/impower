@@ -16,7 +16,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
 import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
-import { isLuauFile } from "../../src/compiler/syntax/parser";
+import { hasUnreadLuauExtension, isLuauFile } from "../../src/compiler/syntax/parser";
 import { scriptLintDiagnostics } from "../../src/compiler/lint/scriptLints";
 import { defineReader } from "../../src/compiler/lower/define/defineReader";
 import { loweringDiagnostics } from "../../src/compiler/diagnostics/loweringDiagnostics";
@@ -226,7 +226,7 @@ export function tierAfterEdit(compiler: FastTierCompiler, files: readonly Baseli
   const tier = compiler.languageServerTier();
   const mismatches: TierMismatch[] = [];
   for (const [uri, , , languageId, version, text] of files) {
-    if (isLuauFile(uri)) continue;
+    if (isLuauFile(uri) || hasUnreadLuauExtension(uri)) continue;
     const at = Math.floor(text.length / 2);
     tier.documents.add({ textDocument: { uri, languageId, version, text: text.slice(0, at) + text.slice(at + 1) } });
     tier.diagnostics(uri);
