@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Plain } from "../corpus/caseFormat";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { lines, memoryStory } from "./memoryRecordingHarness";
 
 const READ = 64;
@@ -42,6 +43,7 @@ describe("a table copied out of the VM is read as deep as the VM reads (I-3037)"
     }
 
     expect(held.depth).toBe(READ);
+    expect("inner" in held).toBe(OVER_TYPESCRIPT_VM);
   });
 
   test("a list nested deeper than the VM reads is copied down to the depth the VM reads", (context) => {
@@ -53,5 +55,6 @@ describe("a table copied out of the VM is read as deep as the VM reads (I-3037)"
     }
 
     expect(held[0]).toBe(READ);
+    expect(held[1] === null).toBe(!OVER_TYPESCRIPT_VM);
   });
 });
