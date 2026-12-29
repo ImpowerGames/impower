@@ -99,7 +99,10 @@ describe("the numbered items of a definition's own body (I-4842)", () => {
     const text = "store n = 5\n" + block("define weapon", "[1] = n + 1", '[2] = "a{n}"', "[3] = 7") + block("define weapon.axe", "[3] = n + 3");
     const program = quietly(text);
     expect(heldBy(program, "weapon", "$default")).toEqual({ context: { "3": 7 }, story: { "1": 6, "2": "a5", "3": 7 } });
+    expect(heldBy(program, "weapon", "axe")).toEqual({ context: { "3": 7 }, story: { "1": 6, "2": "a5", "3": 8 } });
     expect(program.runtimeLines!["weapon"]!["axe"]).toEqual({ "1": "[1] = n + 1", "2": '[2] = "a{n}"', "3": "[3] = n + 3" });
+    const named = compiled("function eight()\n  return 8\nend\n" + block("define weapon", "size = 7") + block("define weapon.axe", "size = eight()"));
+    expect(heldBy(named, "weapon", "axe")).toEqual({ context: { size: 7 }, story: { size: 8 } });
   });
 });
 
@@ -138,6 +141,18 @@ describe("the messages about a definition with numbered items in its own body (I
 
   test("have none for a number in quotes, which is the kind's own item", () => {
     quietly(axe('["1"] = 11'));
+  });
+
+  const NAMED_NIL = [expect.stringMatching(/^`nil` changes nothing here: /)];
+  test.each<[string, string[], string, unknown[]]>([
+    ["a name that only the kind gives", ["[1] = 11"], "power = nil", NAMED_NIL],
+    ["a name that the definition gives", ["[1] = 11", "power = 2"], "power = nil", []],
+    ["a number in quotes that the definition gives", ["[1] = 11"], '["1"] = nil', []],
+    ["a number in quotes that only the kind gives", ["[1] = 11"], '["2"] = nil', NAMED_NIL],
+    ["a name, where the numbers do not run from 1", ["[3] = 11"], "power = nil", NAMED_NIL],
+    ["a name beside a number known at the start", ["[math.pi] = 11"], "power = nil", []],
+  ])("say whether nil in an override changes %s", (_, lines, change, messages) => {
+    expect(messagesOf(compiled(axe(...lines) + block("override weapon.axe", change)))).toEqual(messages);
   });
 });
 

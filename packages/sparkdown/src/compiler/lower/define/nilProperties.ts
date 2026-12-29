@@ -87,7 +87,7 @@ function ownValue(expr: Expression): OwnValues {
 }
 
 export function ownValuesOf(properties: readonly DefineProperty[], methods: readonly { name: string }[]): OwnValues {
-  if (properties.some(({ key }) => key)) return true;
+  if (properties.some(({ key, numberKey }) => key && numberKey === undefined)) return true;
   const own: OwnValues = {};
   for (const property of properties) setStructField(own, property.name, isEmptyDeclared(property) ? {} : ownValue(property.expr));
   for (const { name } of methods) setStructField(own, name, true);
