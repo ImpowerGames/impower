@@ -149,7 +149,7 @@ function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigFiel
     const value = field.kind === "field" ? values.get(field) : undefined;
     if (field.kind !== "field" || value === undefined) return [];
     const wrong = wrongPropertyType([type, name, field.key], valueTypeOf(value), definitions.view);
-    return wrong ? [{ span: field.value.span, told: () => wrong }] : [];
+    return wrong ? [{ span: field.value.span, told: (at) => publishedReport(wrong, at) }] : [];
   });
 }
 

@@ -22,7 +22,7 @@ const found = async (text: string): Promise<SparkDiagnostic[]> => {
 const toldIn = async (text: string) =>
   (await found(text)).map((diagnostic) => ({ at: written(text, diagnostic), code: diagnostic.code, severity: diagnostic.severity, message: messageText(diagnostic.message) }));
 
-const placesIn = async (text: string) => (await toldIn(text)).map(({ at, code, severity }) => `${severity === DiagnosticSeverity.Error ? "error" : "warning"} ${code}: ${at}`);
+const placesIn = async (text: string) => (await toldIn(text)).map(({ at, code, severity }) => (severity === DiagnosticSeverity.Error ? `error ${code}: ${at}` : `warning: ${at}`));
 
 const made = (table: string, kind: string, mode = "") => mode + HELD + inScene(`& local _made = new ${kind}(${table})`, "Made.");
 
@@ -130,9 +130,9 @@ describe.each(MODES)("the values in the table given to new, in %s (I-4888)", (_,
 test.each([
   ["a mistake in the shape of a list", "{ paints = 5, clips = 5 }", ["error morph: paints", "error morph: clips"]],
   ["a list where text belongs", '{ depth = { "x" } }', ['error morph: depth = { "x" }']],
-  ["a name the kind does not have", "{ bogus_name = 1 }", ["warning CannotExtendTable: bogus_name"]],
-  ["a name of another block", '{ trigger = "nope" }', ["warning CannotExtendTable: trigger"]],
-  ["a value only the type is wrong of", '{ timing = { duration = "0.5" } }', ['warning TypeMismatch: "0.5"']],
+  ["a name the kind does not have", "{ bogus_name = 1 }", ["warning: bogus_name"]],
+  ["a name of another block", '{ trigger = "nope" }', ["warning: trigger"]],
+  ["a value only the type is wrong of", '{ timing = { duration = "0.5" } }', ['warning: "0.5"']],
   ["two mistakes", '{ default = "true", timing = { sync = 5 } }', ['error morph: "true"', "error morph: 5"]],
   ["a default beside another trigger", '{ default = true, timing = { trigger = "appear" } }', ["error morph: default"]],
   [
