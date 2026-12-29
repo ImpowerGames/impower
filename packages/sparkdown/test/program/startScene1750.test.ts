@@ -5,8 +5,8 @@ import { errorsOf, programCompiler, recordedScript, storyRun, warningsOf, type R
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
 const OTHER = `${ROOT}scripts/opening.sd`;
-const HELPERS = `${ROOT}helpers.luau`;
-const STEP = `${ROOT}step.luau`;
+const HELPERS = `${ROOT}helpers.sdm`;
+const STEP = `${ROOT}step.sdm`;
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error, log } = console;

@@ -592,7 +592,7 @@ function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | n
   if (!keyExpr) return null;
   stampDebugMetadata([keyExpr], indexNode.from, indexNode.to, ctx);
   const numberKey = staticNumberKey(key.expr);
-  return { name: "", keyExpr, ...(numberKey === null ? {} : { numberKey }) };
+  return numberKey === null ? { name: "", keyExpr } : { name: String(numberKey), keyExpr, numberKey };
 }
 
 function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {

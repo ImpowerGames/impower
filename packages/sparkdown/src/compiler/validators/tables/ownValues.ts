@@ -27,7 +27,8 @@ const isWhole = (values: OwnValues): boolean => {
 export function fallsOnWhole(read: ProjectReadView, type: string, name: string, path: readonly string[]): boolean {
   const around = path.slice(0, -1);
   const links = [KIND_DEFAULTS, ...namesInChain(read, type, name)].reverse();
-  return isWhole(links.map((link) => keptAt(read, type, link, around)).find((value) => value !== false) ?? false);
+  const held = links.map((link) => keptAt(read, type, link, around)).find((value) => value !== false) ?? false;
+  return around.length > 0 ? isWhole(held) : held === true;
 }
 
 export function inheritedFrom(

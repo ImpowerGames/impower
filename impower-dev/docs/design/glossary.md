@@ -867,7 +867,9 @@ The preview sits beside the script on desktop and tablet and expands from the ph
 | `No earlier played beat` | tooltip of Skip back when there is none | folio-playback.js:976 |  |
 | `Previous beat in script` | tooltip of Skip back while stopped | folio-playback.js:977 |  |
 | `Next played beat` | tooltip of Skip forward while playing | folio-playback.js:980 |  |
-| `No later played beat. Continue the story to play more.` | tooltip of Skip forward when there is none | folio-playback.js:981 |  |
+| `Make a choice to skip on.` | tooltip of Skip forward at a choice |  |  |
+| `The story has ended.` | tooltip of Skip forward after the story ends |  |  |
+| `No later played beat. Continue the story to play more.` | tooltip of Skip forward before the story's first line shows | folio-playback.js:981 |  |
 | `Next beat in script` | tooltip of Skip forward while stopped | folio-playback.js:982 |  |
 | `Pause the story while it plays` | tooltip of Pause while stopped | folio-playback.js:990 |  |
 | `Resume the story` | tooltip of Resume | folio-playback.js:992 |  |

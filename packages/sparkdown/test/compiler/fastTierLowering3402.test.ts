@@ -145,7 +145,7 @@ describe("the language server's thread keeps a script's lowering only while it i
   });
 
   test("a Luau file has no statements outside scenes and is not lowered", () => {
-    const util = `${ROOT}util.luau`;
+    const util = `${ROOT}util.sdm`;
     const tier = opened(util, "local x = 1\nprint(x)\nreturn x\n", "luau");
     expect(codes(tier, util)).toEqual([]);
     expect(tier.isReady(util)).toBe(false);

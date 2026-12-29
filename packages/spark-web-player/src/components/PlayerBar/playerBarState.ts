@@ -129,8 +129,8 @@ export const skipRefusal = (
     ? history?.canRollBack
       ? undefined
       : HISTORY_REASONS.rollBack
-    : history?.canRollForward
-      ? undefined
+    : history
+      ? (history.skipForwardRefusal ?? undefined)
       : HISTORY_REASONS.rollForward;
 
 export const reducePlayerBar = (

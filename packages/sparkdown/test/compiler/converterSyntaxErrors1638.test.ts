@@ -183,7 +183,7 @@ describe("an if expression in another's then arm needs no parentheses (I-899)", 
     const wrapped = `function f()\n${snippet}end\n`;
     expect(officialErrorList(snippet, { luauFile: true })).toEqual([]);
     expect(officialErrorList(wrapped)).toEqual([]);
-    expect(syntaxErrors(snippet, "snippet.luau")).toEqual([]);
+    expect(syntaxErrors(snippet, "snippet.sdm")).toEqual([]);
     expect(syntaxErrors(wrapped)).toEqual([]);
   });
 

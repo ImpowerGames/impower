@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { inScene, livingSession, newSessionReports, reports, SCENE, STRICT, wrong } from "./typeReports";
-import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { extended, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 60_000;
 const TYPES = lines(
@@ -102,9 +102,29 @@ describe("a table that may be right is not reported (I-4427)", { timeout: LIMIT 
     expect(await inBothModes(holding(declared, given))).toEqual([]);
   });
 
-  test("a name with a line break in it leaves the other types checked", async () => {
-    const text = holding("points: { [string]: { x: number } } = { a = { x = 1 } }", String.raw`points { ["a\nb"] = { 1 }, ["c\nd"] { x = { y = 1 } }, e { x = "bad" } }`);
-    expect(await inBothModes(text)).toEqual([wrong('"bad"', "number", "string")]);
+  test.each([
+    ["a line break", String.raw`a\nb`, false],
+    ["a NUL", String.raw`a\0b`, false],
+    ["a carriage return", String.raw`a\rb`, true],
+    ["a quote", String.raw`a\"b`, true],
+    ["a backslash", String.raw`a\\b`, true],
+    ["a letter outside ASCII", "é日😀", true],
+  ])("a name with %s in it leaves the other types checked", async (_, name, isChecked) => {
+    const points = "points: { [string]: { x: number } } = { a = { x = 1 } }";
+    const bad = wrong('"bad"', "number", "string");
+    expect(await inBothModes(holding(points, `points { ["${name}"] = { 1 }, e { x = "bad" } }`))).toEqual([...(isChecked ? [wrong("{ 1 }", "{ x: number }", "{number}")] : []), bad]);
+    expect(await inBothModes(holding(points, `points { ["${name}"] { x = { 1 } }, e { x = "bad" } }`))).toEqual([...(isChecked ? [wrong("{ 1 }", "number", "{number}")] : []), bad]);
+  });
+});
+
+describe("a name in a list with a written type (I-4427)", { timeout: LIMIT }, () => {
+  test.each([
+    ["names alone", "tags: { string }", '{ "old" }', "tags = { x = 1 }"],
+    ["names alone, for numbers", "tags: { number }", "{ 1 }", "tags = { x = 1 }"],
+    ["items and names", "tags: { string }", '{ "old" }', 'tags = { "ok", x = 1 }'],
+  ])("%s", async (_, declared, value, given) => {
+    const declares = "To add it on purpose, write it in a block instead of a table: `tags { declare x = … }`.";
+    expect(await inBothModes(holding(`${declared} = ${value}`, given))).toEqual([`${extended("x", "hero `bob`").replace(" CannotExtendTable", "")}. ${declares}`]);
   });
 });
 
