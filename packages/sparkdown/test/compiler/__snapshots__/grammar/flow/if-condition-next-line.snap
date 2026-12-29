@@ -99,6 +99,7 @@ sparkdown [0..156]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 44
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 44
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 44
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 44
  │   │   │   │   ├─ Newline [44..45]: "\n"
  │   │   │   │   └─ LuauSparkdownElseifBlock [45..82]
  │   │   │   │       ├─ LuauSparkdownElseifBlock_begin [45..53]
@@ -182,6 +183,7 @@ sparkdown [0..156]
  │   │   │   │       │   │   │       │       └─ LuauNumericDecimal_c2 81
  │   │   │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 81
  │   │   │   │       │   │   └─ LuauSparkdownReassignment_end 81
+ │   │   │   │       │   │       └─ LuauSparkdownReassignment_end_c1 81
  │   │   │   │       │   └─ Newline [81..82]: "\n"
  │   │   │   │       └─ LuauSparkdownElseifBlock_end 82
  │   │   │   └─ LuauSparkdownIfBlock_end [82..87]
