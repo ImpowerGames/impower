@@ -274,12 +274,13 @@ describe("who leaves a cast", () => {
     const t = both();
     const writes = t.speak("mia", "Unseen.", { image: { portrait: [hide] } });
     expect(writes.map(({ id, kind, exits }) => [id, kind, exits])).toEqual([[0, "image", true], [1, "image", true], [0, "text", undefined]]);
+    expect(writes.map(({ dropped }) => dropped?.speaker)).toEqual([undefined, "sam", undefined]);
     expect(t.cards()).toEqual([[0, "mia", "", "Unseen."]]);
   });
 
   test("a hide that names a character reaches only them, on every element that shows them", () => {
     const t = both();
-    expect(t.beat({ image: { mia: [hide] } }).map(({ id, target }) => [id, target])).toEqual([[0, "portrait"]]);
+    expect(t.beat({ image: { mia: [hide] } }).map(({ id, target, dropped }) => [id, target, dropped?.speaker])).toEqual([[0, "portrait", "mia"]]);
     expect(t.cards()).toEqual([[1, "sam", "sam@calm", ""]]);
     const [write] = t.beat({ image: { portrait: [show("mia@sad")], mia: [hide] } as never });
     expect(write!.image!.map(({ control }) => control)).toEqual(["show", "hide"]);

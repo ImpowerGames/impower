@@ -40,6 +40,7 @@ export interface CastWrite {
   view?: PictureView;
   exits?: boolean;
   shown?: number;
+  dropped?: CastEntry;
 }
 
 export interface CastRecorderPort {
@@ -456,14 +457,21 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ cast, created, hidden, touched }: CastBeat): void {
+  protected dropEntries({ key, cast, created, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
-    cast.entries = cast.entries.filter((entry) =>
+    const before = cast.entries;
+    cast.entries = before.filter((entry) =>
       hidden.has(entry.id)
         ? this.showsPicture(entry) || spoke(entry)
         : !this.empty(entry) || created.size === 0 || created.has(entry.id),
     );
+    for (const write of writes) {
+      const dropped = before.find((entry) => write.key === key && entry.id === write.id && !cast.entries.includes(entry));
+      if (dropped) {
+        write.dropped = dropped;
+      }
+    }
   }
 
   protected labelEntries(cast: CastState): void {
