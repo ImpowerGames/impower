@@ -9,6 +9,10 @@ export default defineDiagnostics({
     severity: "error",
     text: "store declaration must be at the top level; assign it here with & name = value instead",
   },
+  "store-inside-function": {
+    severity: "error",
+    text: "store declaration must be at the top level; assign it here with name = value instead",
+  },
   "definition-inside-flow": {
     severity: "error",
     text: "{{keyword}} must be at the top level",

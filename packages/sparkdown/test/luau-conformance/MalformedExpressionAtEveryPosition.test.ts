@@ -387,8 +387,12 @@ describe("the reported layouts", () => {
     ]],
     ["scene start\n  if then\n    Hi.\n  end\nend", ["1:5-1:9 Expected identifier when parsing expression, got 'then'"]],
   ])("in a Sparkdown document, %j reports %j", (source, messages) => {
-    expect(compileDocument(`${source}\n`).errors).toEqual(messages);
-    if (source.startsWith("function")) expectLuauReports(source, messages);
+    const inFunction = source.startsWith("function");
+    const { errors } = compileDocument(`${source}\n`);
+    const misplaced = errors.filter((error) => error.endsWith(coded("store-inside-function")));
+    expect(misplaced).toHaveLength(inFunction ? 1 : 0);
+    expect(errors.filter((error) => !misplaced.includes(error))).toEqual(messages);
+    if (inFunction) expectLuauReports(source, messages);
   });
 
   test("#1144: a value on the line after a list that lacks its comma is an error", (context) => {
