@@ -137,6 +137,11 @@ describe("each clause of a directive is described in completion and hover (I-486
     },
   );
 
+  it("says that `loop` repeats on an `open` line and plays one time on a `close` line", async () => {
+    expect((await hoverOn("[[open banner with shake |loop]]"))?.value).toContain("without end");
+    expect((await hoverOn("[[close banner with shake |loop]]"))?.value).toContain("plays through one time");
+  });
+
   it("describes a clause from its end, and every `with` of a line", async () => {
     expect((await hoverOn("[[open banner wait|]]"))?.marked).toBe("wait");
     expect((await hoverOn("[[hero with shake |with spin]]"))?.marked).toBe("with");
