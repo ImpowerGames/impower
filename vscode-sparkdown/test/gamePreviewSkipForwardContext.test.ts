@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { SparkdownDebugManager } from "../src/managers/SparkdownDebugManager";
+import { SparkdownPreviewGamePanelManager } from "../src/managers/SparkdownPreviewGamePanelManager";
 import type { FakeVscode } from "./fakeVscode";
 
 const state = vi.hoisted(() => ({
@@ -64,10 +66,6 @@ const history = (canRollForward: boolean) => ({
 });
 
 const open = async () => {
-  const { SparkdownDebugManager } =
-    await import("../src/managers/SparkdownDebugManager");
-  const { SparkdownPreviewGamePanelManager } =
-    await import("../src/managers/SparkdownPreviewGamePanelManager");
   state.vscode.commands.executed.length = 0;
   state.terminate.length = 0;
   const context = {

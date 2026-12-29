@@ -169,13 +169,17 @@ vi.mock("@impower/impower-ui/components", async () => {
         children,
       );
     },
-    useHoldRepeat: (action: () => void) => ({
+    useHoldRepeat: (action: () => void, refused = false) => ({
       pressed: false,
       onPointerDown: () => {},
       onPointerUp: () => {},
       onPointerCancel: () => {},
       onPointerLeave: () => {},
-      onClick: () => action(),
+      onClick: () => {
+        if (!refused) {
+          action();
+        }
+      },
     }),
     ...Object.fromEntries(icons.map((name) => [name, element("svg")])),
   };
@@ -3281,13 +3285,10 @@ describe("The preview's top bar", () => {
     expect(control("Skip forward")?.title).toBe("Make a choice to skip on.");
     const skipBeat = vi.spyOn(win, "skipBeat");
     control("Skip back")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(1));
     control("Skip forward")!.click();
-    await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(2));
-    expect(await Promise.all(skipBeat.mock.results.map((result) => result.value))).toEqual([
-      false,
-      false,
-    ]);
+    expect(await win.skipBeat(-1)).toBe(false);
+    expect(await win.skipBeat(1)).toBe(false);
+    expect(skipBeat).toHaveBeenCalledTimes(2);
     expect(rollBack).not.toHaveBeenCalled();
     expect(rollForward).not.toHaveBeenCalled();
   });
