@@ -66,8 +66,19 @@ describe("the settings of a morph in a block over a property that holds one (I-4
     ['partner = "lash"', [unknown("partner", "layers { … { partner } }")]],
     ['timing { method = "match" }', [unknown("method")]],
     ['clips { between { "a" } }', [unknown("between", "{ between }")]],
+    [
+      'keyframes { (from) { offst = -1; state = "off"; loud = true; mouth = "teeth" } }',
+      [unknown("offst", "offset"), unknown("state"), unknown("loud"), unknown("mouth")],
+    ],
+    ['rest { state = "off"; brows = 1 }', [unknown("state", "{ state }"), unknown("brows")]],
+    ['layers { method = "bend"; partner = "lash"; brows = (-1) }', [unknown("method", "{ method }"), unknown("partner", "{ partner }"), unknown("brows")]],
   ])("a wrong name in `p { %s }` is reported with the right one", async (body, expected) => {
     await inBothModes(HERO + ann(`p { ${body} }`) + END, expected);
+  });
+
+  test("a group and a label may hold a variable", async () => {
+    const body = "keyframes { (from) { mouth = pose } }; rest { mouth = pose }; layers { mouth = pose }";
+    await inBothModes(lines("store pose = 1") + HERO + ann(`p { ${body} }`) + END, []);
   });
 
   test("are known, and a misspelt one is not, in a table and in the table given to `new`", async () => {
@@ -75,11 +86,12 @@ describe("the settings of a morph in a block over a property that holds one (I-4
       "metod: Cannot add property `metod` to morph. Did you mean `method`? To add it on purpose, write it in a block instead of a table: `p { declare metod = … }`.",
       "stat: Cannot add property `stat` to morph. Did you mean `state`? To add it on purpose, write it in a block instead of a table: `p { rest { screen { declare stat = … } } }`.",
     ]);
-    const table = '{ method = "match", metod = 1, replay = { chance = 1, chnce = 1 }, keyframes = { { offst = 1 } } }';
+    const table = '{ method = "match", metod = 1, replay = { chance = 1, chnce = 1 }, keyframes = { { offst = "1" } }, rest = { state = "off", screen = { state = "off" } } }';
     await inBothModes(HERO + inScene(`& local made = new hero({ p = ${table} })`, "Got {made.p}."), [
       "metod: Cannot add property `metod` to morph. Did you mean `method`?",
       "chnce: Cannot add property `chnce` to morph. Did you mean `chance`?",
       "offst: Cannot add property `offst` to morph. Did you mean `offset`?",
+      "state: Cannot add property `state` to morph",
     ]);
   });
 

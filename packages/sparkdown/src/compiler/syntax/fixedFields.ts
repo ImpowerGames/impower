@@ -12,7 +12,7 @@ type Path = readonly string[];
 interface FixedKind {
   namesAt(path: Path): readonly string[];
   places: readonly Path[];
-  takes?(path: Path, key: string, holdsNumber: boolean): boolean;
+  takes?(path: Path, key: string, holdsScalar: boolean): boolean;
 }
 
 const kindOfFields = (fieldsIn: readonly (readonly [place: Path, names: Iterable<string>])[]): FixedKind => {
@@ -39,7 +39,7 @@ const FIXED_KINDS: ReadonlyMap<string, FixedKind> = new Map([
 export interface FixedFields {
   names: readonly string[];
   listed: boolean;
-  takes(key: string, holdsNumber?: boolean): boolean;
+  takes(key: string, holdsScalar?: boolean): boolean;
 }
 
 export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
@@ -56,6 +56,6 @@ export const fixedFieldsAt = (type: string, path: Path): FixedFields | undefined
   return {
     names,
     listed: names.length === 0 && kind.namesAt([...path, LIST_ITEM]).length > 0,
-    takes: (key, holdsNumber = false) => names.includes(key) || (kind.takes?.(path, key, holdsNumber) ?? false),
+    takes: (key, holdsScalar = false) => names.includes(key) || (kind.takes?.(path, key, holdsScalar) ?? false),
   };
 };

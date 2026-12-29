@@ -1,10 +1,11 @@
-import { AstExprConstantNumber } from "../../typecheck/luau/Ast";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { type FixedFields, isFixedKeyframe } from "../../syntax/fixedFields";
+import { isConstantLiteral } from "../../typecheck/bridge/luauLexUtils";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
+import { type AstExpr, AstExprConstantNil, AstExprGroup, AstExprUnary, UnaryOp } from "../../typecheck/luau/Ast";
 import type { ProjectReadView } from "../contracts";
 import { DEFINED_ENTRY } from "../inputTables";
 import {
@@ -108,10 +109,15 @@ export const isDescribed = ({ isOpen, fixed, known: { described, written } }: Le
 export const takesAnyKey = ({ isOpen, known, fixed }: Level): boolean =>
   isOpen || (!fixed && (known.open || (takesNewKeys(known) && !known.written?.kinds)));
 
-const holdsNumber = (field: KeyedField): boolean => field.kind === "field" && field.value.kind === "scalar" && field.value.expr instanceof AstExprConstantNumber;
+const isScalarLiteral = (expr: AstExpr): boolean =>
+  expr instanceof AstExprGroup || (expr instanceof AstExprUnary && expr.op === UnaryOp.Minus)
+    ? isScalarLiteral(expr.expr)
+    : isConstantLiteral(expr) && !(expr instanceof AstExprConstantNil);
+
+const holdsScalar = (field: KeyedField): boolean => field.kind === "field" && field.value.kind === "scalar" && isScalarLiteral(field.value.expr);
 
 export const namesKey = ({ known, fixed, type }: Level, field: KeyedField): boolean =>
-  fixed ? fixed.takes(field.key, holdsNumber(field)) : knownProperty(known, type, field.key) !== undefined || isNamedByType(known, field.key);
+  fixed ? fixed.takes(field.key, holdsScalar(field)) : knownProperty(known, type, field.key) !== undefined || isNamedByType(known, field.key);
 
 export const declaredAt = ({ known, fixed, type }: Level, key: string): KnownProperty | undefined =>
   knownProperty(known, type, key) ?? (fixed?.names.includes(key) ? { key, owner: { type }, ownedHere: false } : undefined);

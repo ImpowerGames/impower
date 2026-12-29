@@ -160,10 +160,10 @@ export const morphFieldPlaces = (authored: string): readonly (readonly string[])
     ["rest", authored],
   ].flatMap((place) => morphFieldNames(place).map((name) => [...place, name]));
 
-export function takesMorphName(path: readonly string[], key: string, holdsNumber: boolean): boolean {
+export function takesMorphName(path: readonly string[], key: string, holdsScalar: boolean): boolean {
   if (isWhole(path, "keyframes")) return isKeyframePosition(key);
-  if (isWhole(path, "layers") || isWhole(path, "rest")) return true;
-  return path[0] === "keyframes" && isListEntry(path.slice(1)) && !holdsNumber;
+  const holdsNamedBlocks = isWhole(path, "layers") || isWhole(path, "rest") || (path[0] === "keyframes" && isListEntry(path.slice(1)));
+  return holdsNamedBlocks && !holdsScalar;
 }
 
 export function morphFieldForm(path: readonly string[], key: string): FieldForm {
