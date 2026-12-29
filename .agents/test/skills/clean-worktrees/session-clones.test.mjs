@@ -9,7 +9,7 @@ import { leftInScratch } from "../../../skills/orchestrate-issues/integration.mj
 
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(systemTemp(), "session-clones-")));
 console.log(`Scratch repositories for clones in session directories: ${base}`);
-const env = { ...process.env, GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid", GIT_CONFIG_COUNT: "3", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false", GIT_CONFIG_KEY_1: "init.defaultBranch", GIT_CONFIG_VALUE_1: "main", GIT_CONFIG_KEY_2: "core.autocrlf", GIT_CONFIG_VALUE_2: "false" };
+const env = { ...process.env, GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid", GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z", GIT_CONFIG_COUNT: "3", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false", GIT_CONFIG_KEY_1: "init.defaultBranch", GIT_CONFIG_VALUE_1: "main", GIT_CONFIG_KEY_2: "core.autocrlf", GIT_CONFIG_VALUE_2: "false" };
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, env, encoding: "utf8", windowsHide: true });
   assert.equal(r.status, 0, `git ${args.join(" ")} in ${cwd}:\n${r.stderr}${r.stdout}`);
@@ -57,7 +57,7 @@ try {
     return repo;
   };
   const network = (repo) => git(repo, "remote", "set-url", "origin", "https://example.invalid/acme/other.git");
-  const commit = (repo) => git(repo, "commit", "-q", "--allow-empty", "-m", "own work");
+  const commit = (repo) => git(repo, "commit", "-q", "--allow-empty", "-m", `own work in ${path.basename(path.dirname(repo))}`);
 
   clone("a clean clone", null);
   clone("a clean clone with an ignored file", null, {}, (repo) => {
