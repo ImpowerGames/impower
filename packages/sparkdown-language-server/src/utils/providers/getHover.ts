@@ -19,7 +19,6 @@ import { fileNameOfUri, pathOfUri } from "@impower/sparkdown/src/attributes/file
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { MORPH_CLAUSE_DOC } from "@impower/sparkdown/src/compiler/morph";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
@@ -27,6 +26,7 @@ import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { directiveClauseDescription } from "./directiveClauseDescriptions";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -309,7 +309,7 @@ const getMorphFieldHover = (
   };
 };
 
-const getMorphClauseHover = (
+const getDirectiveClauseHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
@@ -317,16 +317,18 @@ const getMorphClauseHover = (
   const offset = document.offsetAt(position);
   for (const side of [1, -1] as const) {
     const node = tree.resolveInner(offset, side);
-    if (node.name !== "AssetCommandClauseKeyword" || document.read(node.from, node.to) !== "morph") continue;
+    if (node.name !== "AssetCommandClauseKeyword") continue;
     let command = node.parent;
-    while (command && command.name !== "ImageCommand") command = command.parent;
+    while (command && command.name !== "ImageCommand" && command.name !== "AudioCommand") command = command.parent;
     const directive = command ? readSourceDirective(command, (from, to) => document.read(from, to)) : undefined;
-    const read = directive?.kind === "image" && directive.clauses.some(
-      (clause) => clause.word.text === "morph" && clause.word.from === node.from && clause.word.to === node.to,
-    );
-    if (!read) continue;
+    if (!directive) continue;
+    const isAtNode = (word: { from: number; to: number }) => word.from === node.from && word.to === node.to;
+    const pathWords = (directive.path ?? []).map((step) => directive.words[directive.words.findIndex(({ from }) => from === step.from) - 1]!);
+    const word = [...directive.clauses.map((clause) => clause.word), ...pathWords].find(isAtNode);
+    const value = word && directiveClauseDescription(directive.bracket, directive.control?.text ?? "", word.text);
+    if (!value) continue;
     return {
-      contents: { kind: MarkupKind.Markdown, value: MORPH_CLAUSE_DOC },
+      contents: { kind: MarkupKind.Markdown, value },
       range: document.range(node.from, node.to),
     };
   }
@@ -585,9 +587,9 @@ export const getHover = async (
     if (morphFieldHover) {
       return morphFieldHover;
     }
-    const morphClauseHover = getMorphClauseHover(document, tree, position);
-    if (morphClauseHover) {
-      return morphClauseHover;
+    const directiveClauseHover = getDirectiveClauseHover(document, tree, position);
+    if (directiveClauseHover) {
+      return directiveClauseHover;
     }
     const presenceHover = getPresenceBlockHover(document, tree, position);
     if (presenceHover) {
