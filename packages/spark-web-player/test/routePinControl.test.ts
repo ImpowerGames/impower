@@ -496,7 +496,7 @@ describe("a run's played choices", () => {
   });
   const record = { change: { add: [pin(12)], remove: [pin(8)] } };
   const ended = (p: ReturnType<typeof player>, played?: unknown) =>
-    (p.controller as any)._routeChoices.runEnded(played);
+    (p.controller as any)._routeChoices.runEnded({ choices: 1, played });
   const heldPlayed = (p: ReturnType<typeof player>) =>
     (p.controller as any)._routeState.played;
   const note = (p: ReturnType<typeof player>) =>

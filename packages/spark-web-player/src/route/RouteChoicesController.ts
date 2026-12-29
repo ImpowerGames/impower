@@ -9,7 +9,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import type { RunMeeting } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import { LastRunMessage } from "../main/workers/messages/LastRunMessage";
-import type { PlayedRecord } from "../main/workers/messages/StopPlayMessage";
+import type { StopPlayResult } from "../main/workers/messages/StopPlayMessage";
 import { reportUnlessRestarted } from "../utils/reportUnlessRestarted";
 import { followsPlayed, sameRouteChoices, steersAlike } from "./routeChoices";
 import {
@@ -91,7 +91,13 @@ export class RouteChoicesController {
     await this.save({ change });
   };
 
-  async runEnded(record: PlayedRecord | undefined): Promise<void> {
+  async runEnded({
+    choices,
+    played: record,
+  }: Pick<StopPlayResult, "choices" | "played">): Promise<void> {
+    if (choices === undefined && !record) {
+      return;
+    }
     if (record && "change" in record && this._saved.played) {
       const change = { played: record.change };
       this._told = changedChoices(this._told, change);

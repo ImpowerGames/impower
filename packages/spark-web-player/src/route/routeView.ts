@@ -140,20 +140,23 @@ export const forgetChange = (
   return remove.length > 0 ? { played: { remove } } : null;
 };
 
+export const runChoices = (
+  run: RunMeeting[],
+): { add: RoutePin[]; remove: RoutePin[] } => ({
+  add: run.map((meeting) => meeting.pin),
+  remove: run
+    .flatMap((meeting) => meeting.others)
+    .filter((other) => !run.some((meeting) => samePin(meeting.pin, other))),
+});
+
 export const lastRunChange = (
   pins: RoutePin[],
   run: RunMeeting[],
 ): RoutePinsChange | null => {
-  const add = run
-    .map((meeting) => meeting.pin)
-    .filter((pin) => !pins.some((at) => samePin(at, pin)));
-  const remove = run
-    .flatMap((meeting) => meeting.others)
-    .filter(
-      (other) =>
-        pins.some((at) => samePin(at, other)) &&
-        !run.some((meeting) => samePin(meeting.pin, other)),
-    );
+  const chosen = runChoices(run);
+  const isHeld = (pin: RoutePin) => pins.some((at) => samePin(at, pin));
+  const add = chosen.add.filter((pin) => !isHeld(pin));
+  const remove = chosen.remove.filter(isHeld);
   return add.length > 0 || remove.length > 0 ? { add, remove } : null;
 };
 

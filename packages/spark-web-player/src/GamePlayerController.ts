@@ -3243,7 +3243,7 @@ export class GamePlayerController {
       if (play.run != null) {
         link
           .request(StopPlayMessage.type, { run: play.run })
-          .then((stopped) => this._routeChoices.runEnded(stopped.played))
+          .then((stopped) => this._routeChoices.runEnded(stopped))
           .catch((e) => reportUnlessRestarted(e));
       }
       return false;
@@ -3264,9 +3264,7 @@ export class GamePlayerController {
         ...(save !== undefined ? { save } : {}),
       });
       play.run = built.run;
-      if (built.played) {
-        void this._routeChoices.runEnded(built.played);
-      }
+      void this._routeChoices.runEnded(built);
       if (built.refusal) {
         if (current()) {
           this._workerPlay = undefined;
@@ -3406,8 +3404,8 @@ export class GamePlayerController {
       if (stopped?.choices && !this._workerPlay) {
         this._routeState = { ...this._routeState, lastRun: stopped.choices };
       }
-      if (stopped?.choices) {
-        void this._routeChoices.runEnded(stopped.played);
+      if (stopped) {
+        void this._routeChoices.runEnded(stopped);
       }
       return stopped?.location ?? null;
     } catch (e) {

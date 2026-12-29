@@ -2,7 +2,9 @@ import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/proto
 import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { describe, expect, it } from "vitest";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { PlayMessage } from "../../src/main/workers/messages/PlayMessage";
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";
+import { programIdentity } from "../../src/utils/programIdentity";
 import {
   changedPins,
   LAST_RUN_CHANGED,
@@ -147,7 +149,7 @@ const playerOf = async (source: string, line: number) => {
   return h;
 };
 
-const playAndStop = async (h: any, from: number, choices: string[]) => {
+const playTo = async (h: any, from: number, choices: string[]) => {
   await h.select(from);
   await settle(40);
   expect(await h.controller.startGameAndApp()).toBe(true);
@@ -155,6 +157,10 @@ const playAndStop = async (h: any, from: number, choices: string[]) => {
   for (const text of choices) {
     await choose(h, text);
   }
+};
+
+const playAndStop = async (h: any, from: number, choices: string[]) => {
+  await playTo(h, from, choices);
   await h.controller.stopGame("quit");
   await settle(40);
 };
@@ -362,6 +368,7 @@ const HOSTS: [string, HostLists][] = [
 
 const hostOf = async (h: any, lists: HostLists) => {
   const requests: any[] = [];
+  const host = { lists, requests, answering: Promise.resolve() };
   h.controller.requestHost = async (type: any, params: any) => {
     if (type.method !== ChangeRoutePinsMessage.method) {
       return type.method === "preview/listSaves" ? { saves: [] } : {};
@@ -371,13 +378,14 @@ const hostOf = async (h: any, lists: HostLists) => {
     if (lists.played) {
       lists.played = changedPins(lists.played, params.played ?? {});
     }
+    await host.answering;
     return { pins: lists.pins, ...(lists.played ? { played: lists.played } : {}) };
   };
   await h.controller.handleSetRoutePins(
     SetRoutePinsMessage.type.request({ ...lists }),
   );
   await settle(40);
-  return { lists, requests };
+  return host;
 };
 
 const stopRecords = (h: any) =>
@@ -407,6 +415,7 @@ const byLine = (pins: Pins) => [...pins].sort((a, b) => a.line - b.line);
 const TRUST = lineIn(SOURCE, "Trust is");
 const ASKED = lineIn(SOURCE, "Where were you at nine?");
 const KNOCK = pinIn(SOURCE, "[Knock.]");
+const WALK = pinIn(SOURCE, "[Walk in.]");
 const TELL = pinIn(SOURCE, "[Tell the truth.]");
 const PHOTO = pinIn(SOURCE, "[Show the photograph.]");
 const LIE = pinIn(SOURCE, "[Lie.]");
@@ -437,10 +446,15 @@ describe("PLAY and the played choices", () => {
         ["auto", "Knock."],
         ["auto", "Tell the truth."],
       ]);
+      let answer = () => {};
+      host.answering = new Promise<void>((resolve) => (answer = resolve));
+      await playTo(h, ASKED, ["Lie.", "Stay."]);
       const previews = previewsOf(h);
-      await playAndStop(h, ASKED, ["Lie.", "Stay."]);
-      previews.length = 0;
+      await h.controller.stopGame("quit");
       await h.select(lineIn(SOURCE, "The end."));
+      await settle(40);
+      expect(previews.length).toBeGreaterThan(0);
+      answer();
       await settle(40);
       await h.select(TRUST);
       await settle(40);
@@ -458,12 +472,12 @@ describe("PLAY and the played choices", () => {
         ],
         trust: -1,
       });
-      expect(stopRecords(h)).toEqual([
-        { change: { add: [KNOCK, LIE, STAY], remove: [] } },
-      ]);
-      expect(host.requests).toEqual([
-        { played: { add: [KNOCK, LIE, STAY], remove: [] } },
-      ]);
+      const change = {
+        add: [KNOCK, LIE, STAY],
+        remove: [WALK, TELL, PHOTO, LEAVE],
+      };
+      expect(stopRecords(h)).toEqual([{ change }]);
+      expect(host.requests).toEqual([{ played: change }]);
       expect(host.lists.pins).toEqual([]);
     });
   }, 120_000);
@@ -473,11 +487,117 @@ describe("PLAY and the played choices", () => {
       { pins: [], played: [KNOCK, LIE, STAY] },
       async (h, host) => {
         await playAndStop(h, ASKED, ["Show the photograph."]);
-        expect(stopRecords(h)).toEqual([
-          { change: { add: [PHOTO], remove: [LIE] } },
-        ]);
         expect(byLine(host.lists.played!)).toEqual([KNOCK, PHOTO, STAY]);
+        expect(byLine(h.controller._routeChoices.told.played)).toEqual([
+          KNOCK,
+          PHOTO,
+          STAY,
+        ]);
       },
+    );
+  }, 120_000);
+
+  it("a run replaces the choice at its menu where the host moved it before the worker heard", async () => {
+    await withPlayer({ pins: [], played: [TELL] }, async (h, host) => {
+      await playTo(h, ASKED, ["Lie."]);
+      host.lists.played = [{ ...TELL, line: TELL.line + 2 }];
+      await h.edit([
+        {
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+          text: "\n\n",
+        },
+      ]);
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(byLine(host.lists.played!)).toEqual(
+        [KNOCK, LIE].map((pin) => ({ ...pin, line: pin.line + 2 })),
+      );
+      await h.compile();
+      await h.select(TRUST + 2);
+      await settle(40);
+      expect(shown(h)).toEqual({
+        decisions: [
+          ["played", "Knock."],
+          ["played", "Lie."],
+        ],
+        trust: -1,
+      });
+    });
+  }, 120_000);
+
+  it("a list the host sent while the run was stopping does not take the run's choices from the preview", async () => {
+    await withPlayer({ pins: [], played: [] }, async (h, host) => {
+      let answer = () => {};
+      host.answering = new Promise<void>((resolve) => (answer = resolve));
+      await playTo(h, ASKED, ["Lie."]);
+      const stopped = h.controller.stopGame("quit");
+      void h.controller.handleSetRoutePins(
+        SetRoutePinsMessage.type.request({ pins: [LEAVE], played: [] }),
+      );
+      host.lists.pins = [LEAVE];
+      await stopped;
+      await h.select(TRUST);
+      await settle(40);
+      const followed = {
+        decisions: [
+          ["played", "Knock."],
+          ["played", "Lie."],
+        ],
+        trust: -1,
+      };
+      expect(shown(h)).toEqual(followed);
+      answer();
+      await settle(40);
+      expect(shown(h)).toEqual(followed);
+      expect(host.lists.pins).toEqual([LEAVE]);
+    });
+  }, 120_000);
+
+  it("a run replaced by another is recorded as the next one starts", async () => {
+    await withPlayer({ pins: [], played: [] }, async (h, host) => {
+      await playTo(h, ASKED, ["Lie."]);
+      expect(await h.controller.restartGame()).toBe(true);
+      await settle(40);
+      expect(byLine(host.lists.played!)).toEqual([KNOCK, LIE]);
+
+      await choose(h, "Show the photograph.");
+      const replaced = await h.link.request(PlayMessage.type, {
+        program: programIdentity(h.controller._program)!,
+        startFrom: { file: MAIN_URI, line: ASKED },
+      });
+      expect(replaced.built).toBe(true);
+      expect(replaced.played.change.add).toEqual([KNOCK, PHOTO]);
+      const again = await h.link.request(StopPlayMessage.type, {
+        run: replaced.run,
+      });
+      expect(again.played.change.add).toEqual([KNOCK]);
+    });
+  }, 120_000);
+
+  it("the note that a run was not kept goes when a run that chose nothing ends", async () => {
+    const plain = "scene plain\n  HERO:\n    Just a beat.\nend\n";
+    const source = SOURCE + "\n" + plain;
+    await withPlayer(
+      { pins: [], played: [] },
+      async (h) => {
+        await playTo(h, ASKED, ["Lie."]);
+        const at = source.split("\n")[LIE.line]!.indexOf("Lie.");
+        await h.edit([
+          {
+            range: {
+              start: { line: LIE.line, character: at },
+              end: { line: LIE.line, character: at + "Lie.".length },
+            },
+            text: "Lie to him.",
+          },
+        ]);
+        await h.controller.stopGame("quit");
+        await settle(40);
+        expect(noteOf(h)).toBe(RUN_NOT_KEPT);
+        await playAndStop(h, lineIn(source, "Just a beat."), []);
+        expect(noteOf(h)).toBeUndefined();
+      },
+      source,
     );
   }, 120_000);
 
@@ -508,7 +628,7 @@ describe("PLAY and the played choices", () => {
       await h.controller.stopGame("quit");
       await settle(40);
       expect(stopRecords(h)).toEqual([
-        { change: { add: [LEAVE], remove: [] } },
+        { change: { add: [LEAVE], remove: [STAY] } },
       ]);
     });
   }, 120_000);

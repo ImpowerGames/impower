@@ -1857,11 +1857,10 @@ describe("Route pins", () => {
     expect(sentPlayed("editor/setRoutePins")).toEqual([]);
   });
 
-  it("played choices are kept for the project through an editor reload, and loaded into its script's editor", async () => {
+  it("played choices are kept for the project through an editor reload, and loaded into its script's editor", () => {
     const win = load();
     win.openFileEditor("main.sd");
     win.changeRoutePins({ played: { add: [PLAYED] } });
-    await new Promise((resolve) => setTimeout(resolve, 400));
     win.dispose();
     windows = [];
     workspace.current = savedWorkspaceState();

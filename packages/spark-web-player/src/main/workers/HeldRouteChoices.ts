@@ -11,7 +11,7 @@ import type { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
 import { followedChoices, steersAlike } from "../../route/routeChoices";
-import { changedPins, lastRunChange } from "../../route/routeView";
+import { changedPins, runChoices } from "../../route/routeView";
 import type { PlayedRecord } from "./messages/StopPlayMessage";
 
 export interface RouteChoicesGame {
@@ -76,10 +76,7 @@ export class HeldRouteChoices {
     if (!meetings) {
       return { lost: true };
     }
-    const change = lastRunChange(played, meetings);
-    if (!change) {
-      return undefined;
-    }
+    const change = runChoices(meetings);
     this.set({ ...this._held, played: changedPins(played, change) });
     return { change };
   }
@@ -88,9 +85,7 @@ export class HeldRouteChoices {
     const { compiler, latestCompile } = this._worker;
     const program = this._worker.game()?.program;
     if (program && !this.matchesDocuments(program)) {
-      compiler.compile({
-        textDocument: { uri: (latestCompile() ?? program).uri },
-      });
+      compiler.compile({ textDocument: { uri: program.uri } });
       const latest = latestCompile();
       if (
         latest &&
