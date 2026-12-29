@@ -95,10 +95,13 @@ const hides = ({ h }: Story): number =>
 const picks = ({ h }: Story): number =>
   wire(h.messages).filter((m: any) => m?.method === "game/chosePathToContinue").length;
 
-const words = ({ h }: Story): string => JSON.stringify(coordinator(h)?._instructions.text);
+const words = ({ h }: Story): string => {
+  const { dialogue, action } = coordinator(h)?._instructions.text ?? {};
+  return (dialogue ?? action ?? []).map((event: any) => event.text ?? "").join("");
+};
 
 const seen = (story: Story) => ({
-  line: words(story).includes("Second question.") ? "second question" : words(story),
+  line: words(story),
   hides: hides(story),
   picks: picks(story),
 });
@@ -149,7 +152,7 @@ describe("a choice key pressed before its line is written (I-4854)", () => {
     await game.onReceive(key);
     await step(story);
     await finish(story);
-    expect(seen(story)).toEqual({ line: "second question", hides: 1, picks: 1 });
+    expect(seen(story)).toEqual({ line: "Second question.", hides: 1, picks: 1 });
   });
 
   test("picks once the line is written", async () => {
@@ -159,9 +162,7 @@ describe("a choice key pressed before its line is written (I-4854)", () => {
     await finish(story);
     await press(story, "2");
     await finish(story);
-    expect(picks(story)).toBe(2);
-    expect(hides(story)).toBe(1);
-    expect(words(story)).toContain("They go.");
+    expect(seen(story)).toEqual({ line: "They go.", hides: 1, picks: 2 });
   });
 
   test("an arrow key pressed before the line is written focuses nothing for Enter to pick", async () => {
@@ -169,12 +170,12 @@ describe("a choice key pressed before its line is written (I-4854)", () => {
     await press(story, "1");
     await press(story, "ArrowDown");
     await press(story, "Enter");
-    expect(words(story)).toContain("Second question.");
     await finish(story);
     await press(story, "Enter");
-    expect(picks(story)).toBe(1);
+    expect(seen(story)).toEqual({ line: "Second question.", hides: 1, picks: 1 });
     await press(story, "ArrowDown");
     await press(story, "Enter");
-    expect(picks(story)).toBe(2);
+    await finish(story);
+    expect(seen(story)).toEqual({ line: "They stay.", hides: 1, picks: 2 });
   });
 });
