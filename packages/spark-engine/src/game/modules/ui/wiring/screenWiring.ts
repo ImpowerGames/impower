@@ -34,6 +34,7 @@ export const wireReconciler = ({ game }: UIHost, ui: UICollaborators): void => {
     destroyElement: (element) => ui.elements.destroyElement(element),
     hideUnwritten: (root) => ui.unwrittenTargets.hideIn(root),
     rewriteRemounted: (roots) => ui.restorer.rewriteRemounted(roots),
+    noteLayoutRoot: (root, lineName) => ui.elementTree.noteLayoutRoot(root, lineName),
     layoutMounted: (root) => {
       if (ui.elementTree.searchForAll(root, PAGE_COLUMN).length > 0) {
         ui.page.mounted();

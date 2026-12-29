@@ -6,7 +6,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { configKindAt, CONTENT_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import {
   CompletionItemKind,
@@ -16,6 +16,7 @@ import {
   type Hover,
   type Position,
 } from "vscode-languageserver";
+import { CONTENT_ELEMENT_DESCRIPTION } from "./contentHelp";
 
 export const STREAM_ELEMENT = "stream";
 
@@ -30,7 +31,7 @@ export const CAST_ELEMENT_DESCRIPTION =
 export const TEMPLATE_ELEMENT = "template";
 
 export const TEMPLATE_ELEMENT_DESCRIPTION =
-  "The pattern a `stream` or a `cast` copies for each entry, written directly inside it. In a stream, a template takes lines of every kind it carries as a class, as in `template.dialogue.bubble { text }`, and of every kind named by an element inside it, as in `template.bubble { framed { dialogue { text } } }`. `#variant=` and `#speaker=` limit it, and a line uses the template that matches both, then one that matches its `#variant`, then its `#speaker`, then one with neither. In a cast, a template with `#speaker=mia` makes Mia's entry and one without `#speaker` makes every other character's. Outside a stream or a cast, a template is ignored.";
+  "The pattern a `stream` or a `cast` copies for each entry, written directly inside it. In a stream, a template takes lines of every kind it carries as a class, as in `template.dialogue.bubble { text }`, and of every kind named by an element inside it, as in `template.bubble { framed { dialogue { text } } }`. `#kind=dialogue` names its kind without a class, for it and for a `content` inside it. `#variant=` and `#speaker=` limit it, and a line uses the template that matches both, then one that matches its `#variant`, then its `#speaker`, then one with neither. In a cast, a template with `#speaker=mia` makes Mia's entry and one without `#speaker` makes every other character's. Outside a stream or a cast, a template is ignored.";
 
 export const AVATAR_ELEMENT = "avatar";
 
@@ -56,6 +57,7 @@ const DESCRIBED_ELEMENTS: ReadonlyMap<string, string> = new Map([
   ...TEMPLATED_ELEMENTS,
   [TEMPLATE_ELEMENT, TEMPLATE_ELEMENT_DESCRIPTION],
   [AVATAR_ELEMENT, AVATAR_ELEMENT_DESCRIPTION],
+  [CONTENT_TAG, CONTENT_ELEMENT_DESCRIPTION],
 ]);
 
 const TEMPLATE_PLACEHOLDERS: Readonly<Record<string, string>> = {

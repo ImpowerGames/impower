@@ -34,7 +34,7 @@ replace layout main {
 }
 ```
 
-An element with both props takes only the lines that match both. An element with neither takes every line written to its name.
+An element with both props takes only the lines that match both. An element with neither takes every line written to its name. Both props work the same way on a [`content`](./Layouts.md#where-a-lines-text-goes-content): `content #kind=dialogue #variant=left { text }` takes the `[left]` dialogue lines.
 
 A limited element without `#clear` keeps what it shows until a line it takes replaces it, so a left name stays while the right side speaks. With `#clear`, as in the box above, it empties at the next line that does not write to it.
 
@@ -63,7 +63,7 @@ end
 
 The four labelled lines are one exchange. It closes at the first line that belongs in a different layout, here the action line, and the plain dialogue line after it opens the ordinary dialogue box. A pair after the action line would start a fresh exchange. If no layout holds the variant, the line opens the layout named after its kind, and `@variant(name)` is true there, so `BUNNY [shout]:` stays in the ordinary box and only changes its style. Only variants pick a layout; speakers do not.
 
-If a layout you opened already holds the line's kind, the labelled line goes there and nothing else opens. A box you opened with `[[open textbox]]` lists `exchange`, so it turns to `exchange` for a `[left]` or `[right]` line. A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)).
+If a layout you opened already holds the line's kind, the labelled line goes there and nothing else opens. A box you opened with `[[open textbox]]` lists `exchange`, so it turns to `exchange` for a `[left]` or `[right]` line. An open text box gives way only to a layout of your own ([below](#a-layout-of-your-own-for-a-variant)). A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)).
 
 The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so `replace layout exchange` puts your own in its place:
 
@@ -122,9 +122,36 @@ end
 
 The first line opens `phone`, and the action line closes it. To keep the phone up through narration, write `[[open phone]]` first; it then stays until `[[close phone]]`, and the labelled lines go to it.
 
+### A layout of your own for a variant
+
+A layout of your own limited to a variant takes its lines ahead of the built-in text box and the layouts in its list, for any word, including `left` and `right`:
+
+```sparkdown
+layout duel {
+  content.first #kind=dialogue #variant=left { text }
+  content.second #kind=dialogue #variant=right { text }
+}
+
+scene start
+  [[open textbox]]
+  RAFFLES: Listen.
+  RAFFLES [left]: Well-- I mean--
+  BUNNY [right]: Seriously???
+  BUNNY: Fine.
+end
+```
+
+`duel` opens for the two labelled lines and closes at the last one. It opens alone, without the text box's background or continue mark. The text box that the story opened stays on screen and shows none of the words of a line `duel` takes; closed, it stays closed. To show the layout inside the box, list it in the `slot` of a text box of your own: `replace layout textbox { frame { slot { dialogue | action | duel } } }`.
+
+Three things still come first:
+
+- while the [`textstream`](./Layouts.md#the-textstream-layout-interactive-fiction) layout is open, it takes every line;
+- a layout you opened that is not the text box, such as `[[open chat]]` or one of your own, keeps the lines it holds;
+- a layout that replaces a built-in one, such as `replace layout exchange`, stands where the built-in stood, so `duel` takes a `[left]` line ahead of it.
+
 In a stream, `#variant` and `#speaker` go on the `template` and choose which lines it takes ([Streams and Casts](./Streams.md#a-stream-adds-an-entry-for-each-line)). On an element inside a template they limit nothing, and the editor warns that they limit the lines of an entry only on its `template`.
 
-When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
+When two of your layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `duel` or `pair`. Limit only one layout's elements to a variant." and the line opens the one written first. A layout that replaces a built-in one counts as yours in the warning, and gives way to the other. A layout of yours beside a built-in one gets no warning, because yours takes the line.
 
 ## Styling by variant and speaker
 

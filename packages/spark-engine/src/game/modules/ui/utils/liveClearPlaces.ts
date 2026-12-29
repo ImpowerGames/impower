@@ -29,9 +29,7 @@ export interface ClearPlace {
   layouts: Set<string>;
   prop: PropValue;
   name: string;
-  fullName: string;
   owner?: string;
-  template?: ElementNode;
   limited: boolean;
   readsScope: boolean;
   byPass: boolean;
@@ -77,7 +75,6 @@ const readsScope = (prop: PropValue): boolean =>
     ? (prop.binding.params?.length ?? 0) > 0
     : prop.kind === "content" && prop.content.some((part) => part.kind === "binding" && (part.binding.params?.length ?? 0) > 0);
 
-const nameOf = (node: ElementNode): string => [node.tag, ...node.classes].join(" ");
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index]);
@@ -182,12 +179,13 @@ export class ClearPlaces {
     const { node, path, template } = element;
     const { name: layout, key: at, root } = showing;
     const standing = this.standing(root ?? "", path);
-    const found = { showing, root: root ?? "", node, path, calls: standing.calls };
-    if (template && owner && !this.leaves(path, owner)) {
+    const found = { showing, root: root ?? "", node, around: element.around, path, calls: standing.calls };
+    if (template && owner) {
       if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
-        const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}`;
-        this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), template: template.choice, from: owner.length });
+        const from = this.leaves(path, owner) ? `${standing.base.slice(root?.length)}${this._catalog.nodePath(node) ?? ""}` : "";
+        const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}${from}`;
+        this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), from: owner.length });
       }
       return;
     }
@@ -209,15 +207,15 @@ export class ClearPlaces {
     showing: Showing;
     root: string;
     node: ElementNode;
+    around: string;
     path: LayoutTreePath;
     calls: readonly ElementNode[];
     key: string;
     kind: ClearPlaceKind;
     owner?: string;
-    template?: ElementNode;
     from: number;
   }): void {
-    const { showing, root, node, path, calls, key, kind, owner, template, from } = found;
+    const { showing, root, node, around, path, calls, key, kind, owner, from } = found;
     const prop = boundValue(node.props["clear"]!);
     const place = this._all.get(key) ?? {
       key,
@@ -225,10 +223,8 @@ export class ClearPlaces {
       kind,
       layouts: new Set<string>(),
       prop,
-      name: writtenName(node),
-      fullName: nameOf(node),
+      name: writtenName(node, around),
       ...(owner === undefined ? {} : { owner }),
-      ...(template ? { template } : {}),
       limited: limitsLine(node),
       readsScope: readsScope(prop),
       byPass: false,

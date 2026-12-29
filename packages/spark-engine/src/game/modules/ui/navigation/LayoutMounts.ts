@@ -21,6 +21,7 @@ export interface LayoutMountPort {
   hideUnwritten(root: Element): void;
   rewriteRemounted(roots: Element[]): void;
   layoutMounted(root: Element): void;
+  noteLayoutRoot(root: Element, lineName: string): void;
 }
 
 export class LayoutMounts {
@@ -124,6 +125,7 @@ export class LayoutMounts {
       layoutRoot(this._catalog.layoutRootName(name), this.placeIn(parent, slot)),
       slot ? anchorFor(slot) : null,
     );
+    this._port.noteLayoutRoot(element, this._catalog.layoutRootLineName(name));
     slot?.content.push({ el: element });
     const scope = makeScope({}, { base: this._catalog.rootOf(root) });
     const showing: MountedLayout = { ...shown, element, scope, ...(parent ? { parent } : {}), ...(slot ? { slot } : {}) };

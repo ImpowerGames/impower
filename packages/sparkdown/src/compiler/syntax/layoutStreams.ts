@@ -3,6 +3,7 @@ import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/
 import { hashText } from "../../morph/hash";
 import { liveEntryProps, liveStreamProps, writtenStreamProp, type EntryPropName } from "./streamProps";
 import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type LayoutTreePath, type TemplateCaller } from "./layoutTree";
+import { isContent, kindAround, kindOf } from "./contentKinds";
 import { componentBody, lineNames } from "./outerElements";
 
 export type TemplateLabel = "variant" | "speaker";
@@ -33,26 +34,25 @@ export type TemplateLabelOf = (template: ElementNode, key: TemplateLabel) => str
 
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
 
-export const elementNames = (node: ElementNode): string[] =>
-  [node.tag, node.name, ...(node.classes ?? [])].filter(
-    (name): name is string => typeof name === "string" && name !== "",
-  );
-
 export interface TemplateKinds {
   kinds: ReadonlySet<string>;
-  readsCallerSlot: boolean;
+  readsCaller: boolean;
 }
 
 const NO_COMPONENTS: Components = {};
 
 const NO_CALLER = {};
 
-const kindsByTemplate = new WeakMap<ElementNode, WeakMap<object, WeakMap<object, TemplateKinds>>>();
+const kindsByTemplate = new WeakMap<
+  ElementNode,
+  WeakMap<object, WeakMap<object, Map<string | undefined, TemplateKinds>>>
+>();
 
 export function templateKindsOf(
   template: ElementNode,
   components: Components = NO_COMPONENTS,
   caller?: TemplateCaller,
+  around?: string,
 ): TemplateKinds {
   let byComponents = kindsByTemplate.get(template);
   if (!byComponents) {
@@ -64,12 +64,19 @@ export function templateKindsOf(
     byCaller = new WeakMap();
     byComponents.set(components, byCaller);
   }
-  const cached = byCaller.get(caller ?? NO_CALLER);
+  let byAround = byCaller.get(caller ?? NO_CALLER);
+  if (!byAround) {
+    byAround = new Map();
+    byCaller.set(caller ?? NO_CALLER, byAround);
+  }
+  const cached = byAround.get(around);
   if (cached) {
     return cached;
   }
-  const kinds = new Set<string>(template.classes ?? []);
-  let readsCallerSlot = false;
+  const own = kindOf(template);
+  const inside = kindAround(template, around);
+  const kinds = new Set<string>([...(template.classes ?? []), ...(own ? [own] : [])]);
+  let readsCaller = false;
   const visit = (nodes: readonly BodyNode[] | undefined, stack: readonly string[], slots: TemplateCaller | undefined) => {
     for (const node of nodes ?? []) {
       if (node.kind === "element") {
@@ -78,7 +85,8 @@ export function templateKindsOf(
         }
         const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
         if (!component) {
-          lineNames(node).forEach((name) => kinds.add(name));
+          lineNames(node, inside).forEach((name) => kinds.add(name));
+          readsCaller ||= isContent(node) && kindOf(node, inside) === undefined;
           visit(node.children, stack, slots);
         } else if (!stack.includes(node.tag)) {
           visit(componentBody(component, node), [...stack, node.tag], { fills: fillsOf(node), slots, stack });
@@ -89,14 +97,14 @@ export function templateKindsOf(
         if (slots) {
           visit(slots.fills.get(node.name ?? ""), slots.stack, slots.slots);
         } else {
-          readsCallerSlot = true;
+          readsCaller = true;
         }
       }
     }
   };
   visit(template.children, [], caller);
-  const result: TemplateKinds = { kinds, readsCallerSlot };
-  byCaller.set(caller ?? NO_CALLER, result);
+  const result: TemplateKinds = { kinds, readsCaller };
+  byAround.set(around, result);
   return result;
 }
 
@@ -104,7 +112,8 @@ export const templateKinds = (
   template: ElementNode,
   components?: Components,
   caller?: TemplateCaller,
-): ReadonlySet<string> => templateKindsOf(template, components, caller).kinds;
+  around?: string,
+): ReadonlySet<string> => templateKindsOf(template, components, caller, around).kinds;
 
 export const writtenTemplateLabel: TemplateLabelOf = (template, key) => {
   const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
@@ -137,18 +146,19 @@ export interface ChooseTemplateOptions {
   anySpeaker?: boolean;
   components?: Components;
   caller?: TemplateCaller;
+  around?: string;
 }
 
 export function chooseTemplate(
   node: StreamNode,
   kinds: readonly string[],
   line: TemplateLine,
-  { labelOf = writtenTemplateLabel, anySpeaker = false, components, caller }: ChooseTemplateOptions = {},
+  { labelOf = writtenTemplateLabel, anySpeaker = false, components, caller, around }: ChooseTemplateOptions = {},
 ): number {
   let chosen = -1;
   let best = Infinity;
   node.templates.forEach((template, index) => {
-    const taken = templateKinds(template, components, caller);
+    const taken = templateKinds(template, components, caller, around);
     if (!kinds.some((kind) => taken.has(kind))) {
       return;
     }

@@ -45,6 +45,20 @@ Here dialogue lines make `said` entries, with the name and the line in their own
 
 Only a `template` makes entries. Any other element written directly inside a stream makes none, and the editor warns on it with the `template.` form to write instead: for `dialogue.bubble { text }`, "A stream makes its entries only from `template` elements, so `dialogue.bubble` makes none. Write `template.dialogue.bubble`." A template that carries no kind and holds no element named after one can take no line, and the editor warns on it too. A `template` anywhere outside a stream or a cast is ignored, with a warning.
 
+`#kind` names a template's kind without a class, and a [`content`](./Layouts.md#where-a-lines-text-goes-content) inside it takes that kind. This `log` makes the same entries as the one above:
+
+```sparkdown
+layout log {
+  stream {
+    template.said #kind=dialogue {
+      speakername { text }
+      content { text }
+    }
+    template.narrated #kind=action { text }
+  }
+}
+```
+
 A template can be limited to a variant or a speaker ([Variants](./Variants.md)). A line makes its entry from the template whose `#variant` and `#speaker` both match it, then one whose `#variant` matches and that has no `#speaker`, then one whose `#speaker` matches and that has no `#variant`, and then one with neither. Between two templates that fit equally, the first written wins. A template with no `#variant` therefore takes every line that no template limited to its variant takes:
 
 ```sparkdown
