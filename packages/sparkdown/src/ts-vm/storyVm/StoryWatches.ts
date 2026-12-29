@@ -1,3 +1,4 @@
+import { newestLocal } from "../../program/localPlaces";
 import type { InkObject } from "../Object";
 import { VariablePointerValue } from "../Value";
 import type { VariableBinding, VariablesState } from "../VariablesState";
@@ -129,19 +130,20 @@ export class StoryWatches {
     const named = frames.filter((frame) => frame.scope === label);
     const held = followed.scope;
     let scope: Map<string, InkObject> | null = null;
-    if (held?.has(name) && named.some((frame) => frame.element.temporaryScopes.includes(held))) {
+    if (held && newestLocal(held, name) !== undefined && named.some((frame) => frame.element.temporaryScopes.includes(held))) {
       scope = held;
     } else {
       const scopes = named.at(-1)?.element.temporaryScopes ?? [];
       for (let s = scopes.length - 1; s >= 0 && !scope; s -= 1) {
-        if (scopes[s]!.has(name)) {
+        if (newestLocal(scopes[s]!, name) !== undefined) {
           scope = scopes[s]!;
         }
       }
     }
     followed.scope = scope;
+    const key = (scope && newestLocal(scope, name)) ?? name;
     if (scope) {
-      const bound = scope.get(name);
+      const bound = scope.get(key);
       followed.cell = bound instanceof VariablePointerValue ? bound : null;
       followed.cellState = variables;
     } else if (!followed.cell || followed.cellState !== variables) {
@@ -152,7 +154,7 @@ export class StoryWatches {
       return;
     }
     const { binding, name: bindingName } = scope
-      ? variables.BindingOf(scope, name)
+      ? variables.BindingOf(scope, key)
       : variables.BindingThrough(followed.cell!);
     followed.binding = binding;
     followed.bindingName = bindingName;

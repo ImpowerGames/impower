@@ -13,7 +13,7 @@ const GENERATED = ["packages/sparkdown/language", "vscode-sparkdown/language"].f
   ["sparkdown.language-grammar.json", "sparkdown-luau.language-grammar.json"].map((file) => join(ROOT, dir, file)),
 );
 const WORD_BOUNDARY = String.raw`\b`;
-const NAME_BEHIND_SOURCE = String.raw`(?:[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*\b)`;
+const NAME_BEHIND_SOURCE = String.raw`[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*\b`;
 const NAME_BEHIND_EXPANDED = String.raw`[a-zA-Z_][a-zA-Z0-9_]*(?:[@][a-zA-Z0-9_]+)*\b`;
 
 const patternStrings = (value: unknown, out: string[] = []): string[] => {

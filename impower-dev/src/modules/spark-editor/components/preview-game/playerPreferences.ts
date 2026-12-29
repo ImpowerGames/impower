@@ -6,7 +6,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRouteTogglesMessage";
 import {
   SetRoutePinsMessage,
-  type RoutePin,
+  type SetRoutePinsParams,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { SetAnimatePortraitsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetAnimatePortraitsMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
@@ -61,7 +61,7 @@ export const playerUrl = (
 
 export const createPlayerPreferenceSync = (
   post: (message: unknown) => void,
-  routePins: () => RoutePin[] = () => [],
+  routeChoices: () => SetRoutePinsParams = () => ({ pins: [] }),
   theme: ReadonlySignal<string> = workspaceSettings.theme,
   preferences: ReadonlySignal<Preferences> = workspaceSettings.preferences,
   projectSettings: ReadonlySignal<ProjectSettings> = workspaceSettings.projectSettings,
@@ -111,7 +111,7 @@ export const createPlayerPreferenceSync = (
         values: startingValuesFrom(workspace.current.debug?.startingValues),
       }),
     );
-    post(SetRoutePinsMessage.type.request({ pins: routePins() }));
+    post(SetRoutePinsMessage.type.request(routeChoices()));
   };
   let current = theme.peek();
   const disposeTheme = effect(() => {

@@ -601,6 +601,27 @@ describe("the bar under the game", () => {
     expect(lead().nextElementSibling!.textContent).toBe("interrogation");
   });
 
+  it("leads the readout with the Played pin in the accent colour for a route the last played choices steered", async () => {
+    await mount();
+    await act(() => {
+      route.view.value = {
+        ...forcedRoute,
+        played: [{ uri: "file:///local/main.sd", line: 7, offer: 1 }],
+        route: {
+          ...forcedRoute.route,
+          decisions: [
+            { kind: "played" as const, location: lineAt(8), text: "Tell the truth.", meeting: 1 },
+          ],
+        },
+      } as unknown as typeof forcedRoute;
+    });
+    const readout = bar().querySelector<HTMLButtonElement>('button[aria-controls="route-panel"]')!;
+    const lead = readout.firstElementChild as HTMLElement;
+    expect(lead.getAttribute("data-icon")).toBe("pin-played");
+    expect(lead.getAttribute("class")).toContain("text-accent");
+    expect(readout.title).toContain("Your last played choices steered the route.");
+  });
+
   it("closes the route list when the route goes away, as it does while playing", async () => {
     await mount();
     await act(() => {

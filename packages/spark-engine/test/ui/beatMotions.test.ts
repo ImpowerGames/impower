@@ -462,6 +462,21 @@ describe("a line that ends early", () => {
     expect(t.said()).toEqual(["finish join"]);
   });
 
+  test("followed by the next line before its first batch, what drops its page settles before the page turns and the rest plays on", async () => {
+    const t = motionsOf();
+    const { beat } = t.beatOf();
+    const [leave, join] = [t.motion("leave", "leave", { drops: true }), t.motion("join", "leave", { ahead: true })];
+    t.motions.own(beat, leave.owned);
+    t.motions.own(beat, join.owned);
+    t.motions.onTurn(beat, true, (settled) => t.log.push(`page ${settled}`));
+    t.said();
+    t.beatOf(2000);
+    expect(t.said()).toEqual(["settle leave", "page true"]);
+    await leave.end();
+    await join.end();
+    expect(t.said()).toEqual(["finish join"]);
+  });
+
   test("settling a line whose page waits ends the old page's leave once, as soon as the swap has been sent", async () => {
     for (const settledFirst of [false, true]) {
       const t = motionsOf();

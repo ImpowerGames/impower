@@ -1,6 +1,6 @@
 import {
   SetRoutePinsMessage,
-  type RoutePin,
+  type SetRoutePinsParams,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
 import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
@@ -21,7 +21,6 @@ export interface GamePlayerOptions {
   workspace?: string;
   startFrom?: { file: string; line: number } | null;
   breakpoints?: { file: string; line: number }[];
-  routePins?: RoutePin[];
   functionBreakpoints?: { name: string }[];
   dataBreakpoints?: { dataId: string }[];
   debugging?: boolean;
@@ -33,6 +32,7 @@ export function restoreWorkerDebugger(
   link: WorkerGameLink,
   playAudio: boolean,
   options: GamePlayerOptions | undefined,
+  routeChoices: SetRoutePinsParams,
 ) {
   const sent: Promise<unknown>[] = [
     link.request(SetPreviewAudioMessage.type, { enabled: playAudio }),
@@ -58,10 +58,8 @@ export function restoreWorkerDebugger(
       }),
     );
   }
-  if (options?.routePins?.length) {
-    sent.push(
-      link.request(SetRoutePinsMessage.type, { pins: options.routePins }),
-    );
+  if (routeChoices.pins.length > 0 || routeChoices.played) {
+    sent.push(link.request(SetRoutePinsMessage.type, routeChoices));
   }
   if (options?.functionBreakpoints) {
     sent.push(

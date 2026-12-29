@@ -35,7 +35,7 @@ import {
   VARIABLE_DEFINITION_CONTENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
 } from "../../syntax/declarations";
-import { bodyLocalsOf, type BodyLocals } from "../../typecheck/bridge/bodyLocals";
+import { BodyLocals, bodyLocalsOf } from "../../typecheck/bridge/bodyLocals";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -116,6 +116,18 @@ interface CompilationAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
   rebuilt: { from: number; to: number } | null;
   inverse?: ChangeDesc;
 }
+
+const NO_BODY_LOCALS = new BodyLocals([]);
+
+const BODY_LOCAL_READS: Partial<
+  Record<LoweringRead["kind"], (locals: BodyLocals, name: string, at: number) => string>
+> = {
+  bodyLocal: (locals, name, at) => locals.answer(name, at),
+  bodyDeclaration: (locals, name, at) => locals.declared(name, at),
+  bindingPaths: (locals, name, at) => locals.bindingPaths(name, at),
+  localPlace: (locals, name, at) => locals.place(name, at),
+  declaredPlace: (locals, name, at) => locals.declaredPlace(name, at),
+};
 
 export class CompilationAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<CompiledBlock>,
@@ -268,6 +280,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       answer: takesOffset((name: string, at: number) => locals.answer(name, at)),
       bindingPaths: takesOffset((name: string, at: number) => locals.bindingPaths(name, at)),
       declared: takesOffset((name: string, at: number) => locals.declared(name, at)),
+      place: takesOffset((name: string, at: number) => locals.place(name, at)),
+      declaredPlace: takesOffset((name: string, at: number) => locals.declaredPlace(name, at)),
     };
   }
 
@@ -567,16 +581,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (!text || !tree) {
       return undefined;
     }
-    if (kind === "bodyLocal" || kind === "bodyDeclaration" || kind === "bindingPaths") {
-      const locals = this.bodyLocals();
-      const answer =
-        kind === "bodyLocal"
-          ? (locals?.answer(name, from) ?? "")
-          : kind === "bindingPaths"
-            ? (locals?.bindingPaths(name, from) ?? "none")
-            : (locals?.declared(name, from) ?? "");
-      return `${name}=${answer}`;
-    }
+    const readLocal = BODY_LOCAL_READS[kind];
+    if (readLocal) return `${name}=${readLocal(this.bodyLocals() ?? NO_BODY_LOCALS, name, from)}`;
     if (kind === "typeDeclaration" || kind === "valueDeclaration") {
       return `${name}=${this.fileDeclarations()?.find(kind, name)?.text ?? ""}`;
     }

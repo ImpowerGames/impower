@@ -40,7 +40,7 @@ export class TunnelOnwards extends ParsedObject {
       }
       const variable = after.variableDivertName;
       if (variable != null) {
-        emitter.emit(Op.GetVar, emitter.variable(variable));
+        emitter.emit(Op.GetVar, emitter.variable(after.placedVariableDivertName));
       } else {
         const symbol = emitter.targetSymbol(
           after.targetContent,
