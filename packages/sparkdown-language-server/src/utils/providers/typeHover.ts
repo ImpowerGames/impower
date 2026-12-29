@@ -15,7 +15,7 @@ const HOVER_TYPE_LENGTH = 600;
 const NODE_PART = /(?:_(?:begin|content|end|c\d+))+$/;
 const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|KeywordMethodName|FunctionParameter|SelfKeyword|TypeName|StdLib\w+)$/;
 const NEW_NAME_NODE = /^LuauNew(?:Kind|Class)Name$/;
-const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Length|Logical|TypeCast)Operator$/;
+const OPERATOR_NODE = /^Luau(?:(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Length|Logical|TypeCast)Operator|TypeCastMark)$/;
 const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
 const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hovered | undefined => {

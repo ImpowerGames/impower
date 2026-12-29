@@ -5,7 +5,7 @@ import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
-import { TEMPLATE_TAG } from "../../syntax/contentKinds";
+import { isBuiltInLineKind, TEMPLATE_TAG } from "../../syntax/contentKinds";
 import { isTemplated, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -35,6 +35,7 @@ import {
   lowerBinding,
   lowerBindingFromNodes,
   partClasses,
+  partClassNodes,
   readComponentArgs,
   readParts,
 } from "./sparkleExpressions";
@@ -79,6 +80,11 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
           continue;
         }
         locateProp(element, bindingSpan(name.from, name.to, ctx));
+        const parts = [...sparklePartNodes(entry), ...continuationPartNodes(entry.from, ctx)];
+        const kinds = partClassNodes(parts).filter((word) => isBuiltInLineKind(ctx.read(word.from, word.to)));
+        if (kinds.length > 0) {
+          locateProp(element.classes, bindingSpan(kinds[0]!.from, kinds.at(-1)!.to, ctx));
+        }
       }
       children.push(element);
     } else if (entry.name !== "LuauSparkleElementBlock") {
@@ -153,6 +159,9 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     children: [],
   };
   element.children = buildBlockEntries();
+  if (name && isBuiltInLineKind(tag)) {
+    locateProp(element, bindingSpan(name.from, name.to, ctx));
+  }
   return element;
 }
 

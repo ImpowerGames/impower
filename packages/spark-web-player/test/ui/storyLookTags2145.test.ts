@@ -8,7 +8,7 @@ async function letterStyles(line: string): Promise<[string, CSSStyleDeclaration]
   await h.ready;
   await h.rerender(src, at);
   await flushMicrotasks(10);
-  const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+  const text = h.overlay.querySelector(".dialogue > .content > .text") as HTMLElement | null;
   return ([...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[]).map(
     (el) => [el.textContent ?? "", el.style],
   );
@@ -21,7 +21,7 @@ async function letters(line: string) {
   await h.ready;
   await h.rerender(src, at);
   await flushMicrotasks(10);
-  const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+  const text = h.overlay.querySelector(".dialogue > .content > .text") as HTMLElement | null;
   const shown = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
   return {
     text: text?.textContent ?? "",
@@ -51,7 +51,7 @@ describe("a look tag in a story line styles the letters the player shows (#2145,
     await h.ready;
     await h.rerender(src, at);
     await flushMicrotasks(10);
-    const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+    const text = h.overlay.querySelector(".dialogue > .content > .text") as HTMLElement | null;
     const shown = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
     const styled = shown.filter((el) => el.classList.contains(className));
     expect(styled.map((el) => el.textContent).join("")).toBe("word");

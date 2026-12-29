@@ -22,7 +22,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 layout stage {

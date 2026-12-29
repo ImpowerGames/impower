@@ -15,6 +15,7 @@ store shown = true
 const KINDS = {
   text: {
     tag: "title",
+    element: "content #kind=title",
     body: "{ text }",
     method: "ui/write-text",
     saved: "textCleared",
@@ -28,6 +29,7 @@ end
   },
   picture: {
     tag: "portrait",
+    element: "portrait",
     body: "{ image }",
     method: "ui/write-image",
     saved: "pictureCleared",
@@ -52,34 +54,34 @@ define config.ui {
 ${name === "textbox" ? "replace " : ""}layout ${name} {
   textbox {
 ${children}
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 `;
 
-const BEFORE = (k: Kind) => layout("textbox", `    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`);
+const BEFORE = (k: Kind) => layout("textbox", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`);
 
 const EDITS: [string, (k: Kind) => string, ("marked" | "kept")[]][] = [
   ["nothing edited", BEFORE, ["marked", "kept"]],
   [
     "an element inserted before the marked one",
-    (k) => layout("textbox", `    ${k.tag} ${k.body}\n    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`),
+    (k) => layout("textbox", `    ${k.element} ${k.body}\n    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
     ["kept", "marked", "kept"],
   ],
-  ["the marked element removed", (k) => layout("textbox", `    ${k.tag} ${k.body}`), ["kept"]],
+  ["the marked element removed", (k) => layout("textbox", `    ${k.element} ${k.body}`), ["kept"]],
   [
     "the two reordered",
-    (k) => layout("textbox", `    ${k.tag} ${k.body}\n    ${k.tag} #clear ${k.body}`),
+    (k) => layout("textbox", `    ${k.element} ${k.body}\n    ${k.element} #clear ${k.body}`),
     ["kept", "marked"],
   ],
   [
     "the marked element wrapped in an if",
-    (k) => layout("textbox", `    if shown then\n      ${k.tag} #clear ${k.body}\n    end\n    ${k.tag} ${k.body}`),
+    (k) => layout("textbox", `    if shown then\n      ${k.element} #clear ${k.body}\n    end\n    ${k.element} ${k.body}`),
     ["marked", "kept"],
   ],
   [
     "the layout renamed",
-    (k) => layout("box", `    ${k.tag} #clear ${k.body}\n    ${k.tag} ${k.body}`),
+    (k) => layout("box", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
     ["marked", "kept"],
   ],
 ];
@@ -176,7 +178,7 @@ describe("state written before a layout edit (I-2732)", () => {
 });
 
 describe("an edit between a written mark and a live one (I-3762)", () => {
-  const LIVE = (k: Kind) => layout("textbox", `    ${k.tag} #clear={shown} ${k.body}\n    ${k.tag} ${k.body}`);
+  const LIVE = (k: Kind) => layout("textbox", `    ${k.element} #clear={shown} ${k.body}\n    ${k.element} ${k.body}`);
 
   describe.each(Object.entries(KINDS))("%s", (_, k) => {
     test.each([
@@ -213,12 +215,12 @@ define config.ui {
 replace layout textbox {
   textbox.${classes} {
 ${children}
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 `;
-  const before = pair("probe_14017", "    title #clear { text }\n    title { text }");
-  const after = pair("probe_100937", "    title { text }\n    title #clear { text }");
+  const before = pair("probe_14017", "    content #kind=title #clear { text }\n    content #kind=title { text }");
+  const after = pair("probe_100937", "    content #kind=title { text }\n    content #kind=title #clear { text }");
 
   test("have different key roots, so the reordered layout's unmarked title keeps its content", async () => {
     const k = KINDS.text;
@@ -285,7 +287,7 @@ describe("a program update during a game (I-2732)", () => {
 
 describe("where an element's #clear identity comes from (I-2732)", () => {
   test.each(["#clear", "#clear=true", "#clear=false", "#clear={shown}", '#clear="{shown}"'])("%s compiles without a diagnostic", (prop) => {
-    const source = PREFIX + layout("textbox", `    title ${prop} { text }`) + KINDS.text.scene;
+    const source = PREFIX + layout("textbox", `    content #kind=title ${prop} { text }`) + KINDS.text.scene;
     expect(compileUI(source).errors).toEqual([]);
   });
 });

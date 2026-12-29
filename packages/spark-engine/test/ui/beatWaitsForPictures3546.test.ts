@@ -16,13 +16,13 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.dialogue {
+define style.said {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+define style.told {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -32,10 +32,10 @@ layout main {
   portrait {
     image
   }
-  dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content.told #kind=action #clear {
     text
   }
 }
@@ -145,7 +145,7 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -461,11 +461,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -481,16 +481,20 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  (@speaker(hero)) { opacity = 1 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    (@speaker(hero)) { opacity = 1 }
+  }
 }
 
 scene start
@@ -579,7 +583,7 @@ define character.hero {
 replace layout dialogue {
   box { image }
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.box {
@@ -608,11 +612,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -628,8 +632,10 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start
@@ -645,8 +651,8 @@ const LEAVING_NAMEPLATE = `define character.hero {
 layout main {
   box { image }
   speakername #clear { text }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.box {
@@ -678,8 +684,8 @@ layout main {
     nameplate_art { image }
     text
   }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.box {
@@ -728,11 +734,11 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -751,15 +757,19 @@ define style.box {
 }
 
 define style.dialogue {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

@@ -15,7 +15,7 @@ const story = (count: number, after?: string) => {
 layout phone {
   thread {
     stream #advance=auto #pause=0 {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -171,8 +171,8 @@ const TWO_STREAMS = `define character.RAFFLES {
 
 layout phone {
   thread {
-    stream #advance=auto #pause=0 { template.dialogue.bubble { text } }
-    stream #advance=auto #pause=0 { template.action.memo { text } }
+    stream #advance=auto #pause=0 { template.bubble #kind=dialogue { text } }
+    stream #advance=auto #pause=0 { template.memo #kind=action { text } }
   }
 }
 `;
@@ -203,11 +203,11 @@ describe("a run that two open layouts receive (I-2743)", () => {
 }
 
 layout phone {
-  thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
+  thread { stream #advance=auto #pause=0.6s { template #kind=dialogue { text } } }
 }
 
 layout log {
-  thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
+  thread { stream #advance=auto #pause=0.6s { template #kind=dialogue { text } } }
 }
 
 scene start
@@ -291,7 +291,7 @@ describe("a run across the streams of one layout (I-2743)", () => {
 
 layout phone {
   thread {
-    stream #advance=auto #pause=0 { template.dialogue.bubble { text } }
+    stream #advance=auto #pause=0 { template.bubble #kind=dialogue { text } }
   }
 }
 

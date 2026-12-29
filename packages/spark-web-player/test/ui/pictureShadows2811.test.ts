@@ -22,7 +22,7 @@ ${Array.from({ length: SHADOWS }, (_, i) => `      mask.shadow_${i + 1}`).join("
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

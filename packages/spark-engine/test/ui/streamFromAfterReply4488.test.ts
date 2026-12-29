@@ -15,10 +15,10 @@ const source = (bubble: string) => `define character.SAM {
 
 layout phone {
   stream.thread #advance=auto {
-    template.dialogue.bubble.reply #variant=out #add=after { text }
-    template.dialogue.bubble #variant=in #from=draft { text }
+    template.bubble.reply #kind=dialogue #variant=out #add=after { text }
+    template.bubble #kind=dialogue #variant=in #from=draft { text }
   }
-  draft.dialogue #variant=out #clear { text }
+  content.draft #kind=dialogue #variant=out #clear { text }
 }
 
 define style.bubble {

@@ -1,0 +1,4 @@
+a-function-header-ending-in-a-colon-before-a-call-defines-the-f-37e67ee1
+a-function-header-ending-in-a-colon-defines-the-function-it-names
+a-function-header-ending-in-a-dot-defines-the-function-it-names
+a-store-with-no-name-declares-nothing

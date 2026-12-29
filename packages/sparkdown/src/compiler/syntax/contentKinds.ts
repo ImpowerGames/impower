@@ -6,6 +6,10 @@ export const TEMPLATE_TAG = "template";
 
 export const KIND_PROP = "kind";
 
+export const BUILT_IN_LINE_KINDS: readonly string[] = ["dialogue", "action", "title", "heading", "transitional"];
+
+export const isBuiltInLineKind = (name: string): boolean => BUILT_IN_LINE_KINDS.includes(name);
+
 export const isContent = (node: ElementNode): boolean => node.tag === CONTENT_TAG;
 
 export const takesKindProp = (node: ElementNode): boolean => isContent(node) || node.tag === TEMPLATE_TAG;

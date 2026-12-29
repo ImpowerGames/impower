@@ -30,13 +30,13 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 layout handset {
   thread {
     stream #advance=auto {
-      template.dialogue.bubble #variant=message { text }
+      template.bubble #kind=dialogue #variant=message { text }
     }
   }
 }

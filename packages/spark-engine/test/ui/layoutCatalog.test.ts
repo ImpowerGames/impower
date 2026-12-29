@@ -20,7 +20,7 @@ function catalogOf(source: string, context: LayoutCatalogContext = {}) {
 
 const BOX = (mark = "") => `layout room {
   box {
-    title${mark} { text }
+    content #kind=title${mark} { text }
     row {
       caption #clear { text }
       caption { text }

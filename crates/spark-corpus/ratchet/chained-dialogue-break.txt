@@ -1,1 +1,4 @@
+a-mid-line-break-splits-dialogue-into-two-separate-beats-each-re-cued
 a-non-chained-multi-line-dialogue-block-stays-a-single-beat
+a-trailing-break-no-content-after-stays-one-beat
+three-way-chain-produces-three-beats

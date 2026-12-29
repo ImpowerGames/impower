@@ -10,6 +10,7 @@ allow = [
   { crate = "getrandom" },
   { crate = "itoa" },
   { crate = "libc" },
+  { crate = "libm" },
   { crate = "memchr" },
   { crate = "num-traits" },
   { crate = "proc-macro2" },

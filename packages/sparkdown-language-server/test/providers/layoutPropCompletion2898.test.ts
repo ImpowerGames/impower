@@ -7,15 +7,15 @@ const labels = (source: string) => completeAt(source, undefined, "#").map((i) =>
 
 describe("variant and speaker completion on a layout element (I-2898)", () => {
   test("# offers clear, variant and speaker", () => {
-    expect(labels(inLayout("dialogue #|"))).toEqual(
+    expect(labels(inLayout("content #kind=dialogue #|"))).toEqual(
       expect.arrayContaining(["clear", "variant", "speaker"]),
     );
   });
 
   test.each([
-    ["dialogue #var|", "variant"],
-    ["dialogue.bubble #var| { text }", "variant"],
-    ["dialogue #spe|", "speaker"],
+    ["content #kind=dialogue #var|", "variant"],
+    ["content.bubble #kind=dialogue #var| { text }", "variant"],
+    ["content #kind=dialogue #spe|", "speaker"],
   ])("%s offers %s and accepting replaces only the typed text", (head, prop) => {
     const source = inLayout(head);
     const items = completeAt(source, undefined, "#");
@@ -26,9 +26,9 @@ describe("variant and speaker completion on a layout element (I-2898)", () => {
   });
 
   test.each([
-    ["dialogue #var|iant=left { text }", "variant", "dialogue #variant=left { text }"],
-    ["dialogue #sp|=bunny", "speaker", "dialogue #speaker=bunny"],
-    ["dialogue #cl|ear { text }", "clear", "dialogue #clear { text }"],
+    ["content #kind=dialogue #var|iant=left { text }", "variant", "content #kind=dialogue #variant=left { text }"],
+    ["content #kind=dialogue #sp|=bunny", "speaker", "content #kind=dialogue #speaker=bunny"],
+    ["content #kind=dialogue #cl|ear { text }", "clear", "content #kind=dialogue #clear { text }"],
   ])("accepting in %s replaces the whole prop name", (head, prop, expected) => {
     const source = inLayout(head);
     const item = completeAt(source, undefined, "#").find((i) => i.label === prop);
@@ -37,13 +37,13 @@ describe("variant and speaker completion on a layout element (I-2898)", () => {
   });
 
   test("outside a layout neither is offered", () => {
-    const found = labels("component card {\n  dialogue #|\n}\n");
+    const found = labels("component card {\n  content #kind=dialogue #|\n}\n");
     expect(found).not.toContain("variant");
     expect(found).not.toContain("speaker");
   });
 
   test("inside a value context neither is offered", () => {
-    const found = labels(inLayout('dialogue { text = "a #|" }'));
+    const found = labels(inLayout('content #kind=dialogue { text = "a #|" }'));
     expect(found).not.toContain("variant");
     expect(found).not.toContain("speaker");
   });

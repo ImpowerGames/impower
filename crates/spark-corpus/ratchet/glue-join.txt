@@ -1,1 +1,2 @@
+a-trailing-break-on-its-own-reads-as-the-flat-text-did
 mid-body-glue-in-a-block-dialogue-reads-as-the-flat-text-did

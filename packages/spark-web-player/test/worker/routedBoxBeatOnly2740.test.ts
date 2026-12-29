@@ -47,7 +47,7 @@ test("an edit that turns a line into the kind before it shows the edited text on
     await settle(60);
     expect(waited).toBeGreaterThan(0);
     expect((h.workerState.player as any).lastDisplayPath?.()).toEqual({ beatOnly: true });
-    expect(h.overlay.querySelector(".action")?.textContent).toContain("Edited action.");
+    expect(h.overlay.querySelector(".action > .content")?.textContent).toContain("Edited action.");
   } finally {
     h.dispose();
   }

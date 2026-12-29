@@ -10,7 +10,7 @@ layout phone {
   continuemark { text "▼" }
   thread {
     stream #advance=auto #pause=0.3s {
-      template.dialogue.bubble {
+      template.bubble #kind=dialogue {
         text
         continuemark { text "▼" }
       }

@@ -306,6 +306,12 @@ impl Table {
         self.array.len()
     }
 
+    /// How many keys the hash part has room for.
+    #[must_use]
+    pub const fn hash_size(&self) -> usize {
+        self.room
+    }
+
     /// The table's metatable, or `None` when it has none.
     #[must_use]
     pub const fn metatable(&self) -> Option<TableId> {

@@ -13,7 +13,7 @@ const V1 = `layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -29,7 +29,7 @@ const V2 = `layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -52,16 +52,16 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
     await flushMicrotasks();
     const backdrop = h.overlay.querySelector(".main .backdrop");
     const portrait = h.overlay.querySelector(".main .portrait");
-    const dialogue = h.overlay.querySelector(".main .dialogue");
+    const dialogue = h.overlay.querySelector(".main .content[data-kind=dialogue]");
     expect(backdrop && portrait && dialogue).toBeTruthy();
 
     await h.rerender(V1);
 
     expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
     expect(h.overlay.querySelector(".main .portrait")).toBe(portrait);
-    expect(h.overlay.querySelector(".main .dialogue")).toBe(dialogue);
+    expect(h.overlay.querySelector(".main .content[data-kind=dialogue]")).toBe(dialogue);
     expect(h.overlay.querySelectorAll(".main .backdrop").length).toBe(1);
-    expect(h.overlay.querySelectorAll(".main .dialogue").length).toBe(1);
+    expect(h.overlay.querySelectorAll(".main .content[data-kind=dialogue]").length).toBe(1);
   });
 
   test("a structural edit reuses unchanged nodes and sweeps the removed one", async () => {
@@ -69,13 +69,13 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
     await h.ready;
     await flushMicrotasks();
     const backdrop = h.overlay.querySelector(".main .backdrop");
-    const dialogue = h.overlay.querySelector(".main .dialogue");
+    const dialogue = h.overlay.querySelector(".main .content[data-kind=dialogue]");
     expect(h.overlay.querySelector(".main .portrait")).toBeTruthy();
 
     await h.rerender(V2);
 
     expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
-    expect(h.overlay.querySelector(".main .dialogue")).toBe(dialogue);
+    expect(h.overlay.querySelector(".main .content[data-kind=dialogue]")).toBe(dialogue);
     expect(h.overlay.querySelector(".main .portrait")).toBeNull();
     expect(h.overlay.querySelectorAll(".main .backdrop").length).toBe(1);
   });

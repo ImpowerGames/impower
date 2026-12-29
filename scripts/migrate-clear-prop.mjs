@@ -9,6 +9,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SKIP_DIRS = new Set(["node_modules", ".git"]);
 export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
 const BUILTINS = path.join(HERE, "..", "packages", "sparkdown", "src", "compiler", "builtins", "builtins.sd");
+const EMPTIED_KINDS = ["dialogue", "action", "title", "heading", "transitional"];
 
 export function isSource(name) {
   return /\.(sd|md)$/.test(name) || SCRIPT_FILE.test(name);
@@ -52,7 +53,7 @@ async function loadCodemod() {
 export async function migrateClearProps(targets, { check = false, log = console.log } = {}) {
   const codemod = await loadCodemod();
   const typescript = createRequire(import.meta.url)("typescript");
-  const builtins = codemod.emptiedNames(fs.readFileSync(BUILTINS, "utf8"));
+  const builtins = new Set([...codemod.emptiedNames(fs.readFileSync(BUILTINS, "utf8")), ...EMPTIED_KINDS]);
   const changed = [];
   const failed = [];
   const relativeOf = (file) => path.relative(process.cwd(), file).split(path.sep).join("/");

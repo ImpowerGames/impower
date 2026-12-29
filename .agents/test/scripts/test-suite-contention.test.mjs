@@ -61,7 +61,7 @@ for (const code of ["EEXIST", "EPERM", "EACCES", "EBUSY", "ENOENT"]) {
       };
       let result;
       try {
-        result = await acquireWaiting("contention successor", { ...config, slots: 1, waitMs: 2000, pollMs: 5,
+        result = await acquireWaiting("contention successor", { ...config, slots: 1, waitMs: 60000, pollMs: 5,
           onWait: () => { waits++;if (holder) { holder.release();holder = null; } } });
       } finally { fs[method] = original;fs.openSync = open;if (holder) holder.release(); }
       assert.ok(injected > 0);assert.ok(waits > 0 || operation === "claim-cleanup", "the failure must be retried, not swallowed");

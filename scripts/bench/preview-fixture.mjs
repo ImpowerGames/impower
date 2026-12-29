@@ -172,7 +172,7 @@ const DEFINITIONS = [
   "  status { image }",
   "  feed {",
   "    stream #advance=auto {",
-  "      template.dialogue.bubble { text }",
+  "      template.bubble #kind=dialogue { text }",
   "    }",
   "  }",
   "}",

@@ -1,0 +1,3 @@
+every-line-of-a-block-that-guide-opens-is-text
+every-line-of-a-block-that-opens-is-text
+other-words-and-a-keyword-that-is-not-first-or-not-in-lower-cas-f98fba14

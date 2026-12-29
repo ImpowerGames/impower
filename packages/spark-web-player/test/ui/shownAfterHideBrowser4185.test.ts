@@ -45,7 +45,7 @@ define animation.squash {
 
 layout main {
   ${target} { image }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 ${styles}

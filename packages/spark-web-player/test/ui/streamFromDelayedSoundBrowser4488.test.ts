@@ -12,7 +12,7 @@ const ORIGIN_LEFT = 400;
 const SOURCE = ({
   from = "",
   before = "",
-  templates = `template.dialogue.bubble ${from} { text }`,
+  templates = `template.bubble #kind=dialogue ${from} { text }`,
   draft = "draft",
   first = `SAM: ${BEFORE}`,
   lines = `SAM: ${SHORT}`,
@@ -122,9 +122,9 @@ describe("in Chromium, a stream entry's first frame when the sound comes out lat
 
   test("an entry with `#from` that comes in with the reply before it waits until the line is due", async () => {
     const source = SOURCE({
-      templates: `template.dialogue.bubble.reply #variant=out #add=after { text }
-    template.dialogue.bubble #variant=in #from=draft { text }`,
-      draft: "draft.dialogue #variant=out #clear { text }",
+      templates: `template.bubble.reply #kind=dialogue #variant=out #add=after { text }
+    template.bubble #kind=dialogue #variant=in #from=draft { text }`,
+      draft: "content.draft #kind=dialogue #variant=out #clear { text }",
       first: `SAM [out]: ${BEFORE}`,
       lines: `SAM [in]: ${SHORT}`,
     });

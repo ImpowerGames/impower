@@ -397,7 +397,7 @@ end
     const write = choices[0].writes.find((each: any) => each.picture === "ui_box:shape.action");
     expect(write.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
     expect((h.game.module.ui as any)._state.styleImage[id].wrote).toBe("ui_box:shape.action");
-    expect(h.overlay.querySelector(".action")?.textContent).toContain("The door opens.");
+    expect(h.overlay.querySelector(".action > .content")?.textContent).toContain("The door opens.");
   });
 
   test("holds the line's text for the length of the bend", async () => {

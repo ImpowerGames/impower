@@ -8,7 +8,7 @@ const DEFINITIONS = `define character.ada {
 
 layout main {
   speakername #clear { text }
-  dialogue #speaker=ada #clear { text }
+  content #kind=dialogue #speaker=ada #clear { text }
 }`;
 
 const readText = (beat: Instructions | undefined, target: string) =>

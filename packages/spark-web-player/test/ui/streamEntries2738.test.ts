@@ -16,7 +16,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -59,7 +59,7 @@ describe("the player draws a stream's entries (#2738)", () => {
     await showNext(h);
     const first = entriesOf(h);
     expect(first.map(textOf)).toEqual(["slight problem"]);
-    expect(first.map((el) => el.className)).toEqual(["template dialogue bubble"]);
+    expect(first.map((el) => el.className)).toEqual(["template bubble"]);
     expect(first.map((el) => el.hasAttribute("data-latest"))).toEqual([true]);
 
     await showNext(h);
@@ -123,7 +123,7 @@ describe("the player draws a stream's entries (#2738)", () => {
 
   test("a template named exactly like the box's element keeps every entry's text while the box changes line", async () => {
     const h = createDOMHarness(
-      STORY.replace("dialogue.bubble { text }", "dialogue { text }").replace(
+      STORY.replace("template.bubble #kind=dialogue { text }", "template #kind=dialogue { text }").replace(
         "[[open phone]]",
         "[[open phone]] [[open textbox to dialogue]]",
       ),
@@ -143,7 +143,7 @@ describe("the player draws a stream's entries (#2738)", () => {
       "doors locked",
       "Anything you can do about it?",
     ]);
-    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue")].filter(
+    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue > .content")].filter(
       (el) => !el.closest(".stream"),
     );
     expect(box.map((el) => el.textContent ?? "").join("|")).toContain(
@@ -191,7 +191,7 @@ end
 
 layout phone {
   stream {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       if expanded then
         text.first
       else
@@ -230,7 +230,7 @@ end
     h.jumpTo("start");
     await showNext(h);
     await showNext(h);
-    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue")].filter(
+    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue > .content")].filter(
       (el) => !el.closest(".stream"),
     );
     expect(box).toEqual([]);
@@ -247,7 +247,7 @@ end
     h.jumpTo("start");
     await showNext(h);
     await showNext(h);
-    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue")].filter(
+    const box = [...h.overlay.querySelectorAll<HTMLElement>(".dialogue > .content")].filter(
       (el) => !el.closest(".stream"),
     );
     expect(box.length).toBeGreaterThan(0);
@@ -268,7 +268,7 @@ end
 
 layout phone {
   stream {
-    template.dialogue.bubble {
+    template.bubble #kind=dialogue {
       ${body}
     }
   }

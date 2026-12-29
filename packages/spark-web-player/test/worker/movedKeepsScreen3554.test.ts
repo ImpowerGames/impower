@@ -75,7 +75,7 @@ const OWN_LAYOUT = `layout main {
     }
   }
   textbox {
-    title #clear {
+    content #kind=title #clear {
       text
     }
     speakername #clear {
@@ -84,10 +84,10 @@ const OWN_LAYOUT = `layout main {
     speakerparen #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
     continuemark {
@@ -122,13 +122,13 @@ const LIMITED = `layout main {
     speakername #clear {
       text
     }
-    dialogue.hero #speaker=HERO {
+    content.hero #kind=dialogue #speaker=HERO {
       text
     }
-    dialogue.villain #speaker=VILLAIN #clear {
+    content.villain #kind=dialogue #speaker=VILLAIN #clear {
       text
     }
-    action {
+    content #kind=action {
       text
     }
   }
@@ -162,10 +162,10 @@ layout main {
     text "Gold {${binding}}."
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -192,11 +192,11 @@ end
 layout main {
   textbox {
     if mode then
-      dialogue.loud #clear {
+      content.loud #kind=dialogue #clear {
         text
       }
     else
-      dialogue.quiet #clear {
+      content.quiet #kind=dialogue #clear {
         text
       }
     end
@@ -262,10 +262,10 @@ end
 
 const DEFAULTED = `layout main {
   textbox {
-    dialogue {
+    content #kind=dialogue {
       text "Says:"
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -280,10 +280,10 @@ end
 
 const CLEARED_WORDS = `layout main {
   textbox {
-    action #clear {
+    content #kind=action #clear {
       text
     }
-    title #clear {
+    content #kind=title #clear {
       text "Meanwhile"
     }
   }
@@ -309,7 +309,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
           stroke
@@ -317,17 +317,17 @@ layout main {
         }
       }
     }
-    action #clear {
+    content #kind=action #clear {
       action_box {
         image "BOX"
       }
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -373,7 +373,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -404,7 +404,7 @@ layout main {
     text "{count.visits(-> f)}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -431,18 +431,18 @@ end
 
 const TEXTBOX = `  textbox {
     speakername #clear { text }
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }`;
 
 const ANIMATED_DIALOGUE = `layout main {
   textbox {
     speakername #clear { text }
-    dialogue {
+    content #kind=dialogue {
       image
       text
     }
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 scene start
@@ -478,11 +478,11 @@ end
 layout main {
   textbox {
     speakername #clear { text }
-    dialogue {
+    content #kind=dialogue {
       image
       text
     }
-    action #clear { text }
+    content #kind=action #clear { text }
   }
 }
 scene start
@@ -516,8 +516,8 @@ end
     name: "own words in a child named by its class",
     text: `layout main {
   textbox {
-    action #clear { text }
-    title #clear { caption.text "Meanwhile" }
+    content #kind=action #clear { text }
+    content #kind=title #clear { caption.text "Meanwhile" }
     subtitle #clear { outline.stroke "Meanwhile" }
   }
 }
@@ -573,8 +573,8 @@ end
 component outer { inner { slot } }
 layout main {
   textbox {
-    action #clear { text }
-    title #clear { outer { text "Meanwhile" } }
+    content #kind=action #clear { text }
+    content #kind=title #clear { outer { text "Meanwhile" } }
   }
 }
 scene start
@@ -600,8 +600,8 @@ end
     text: `layout main {
   textbox {
     speakername #clear { text }
-    dialogue { text }
-    action #clear { text }
+    content #kind=dialogue { text }
+    content #kind=action #clear { text }
   }
 }
 scene start
@@ -638,7 +638,7 @@ const REBUILDING: { name: string; text: string }[] = [
     name: "a component that wraps an empty content element",
     text: `component wrap { slot }
 layout main {
-  textbox { dialogue #clear { wrap { text } } }
+  textbox { content #kind=dialogue #clear { wrap { text } } }
 }
 scene start
   HERO: Line one.
@@ -650,8 +650,8 @@ end
   {
     name: "named slots of a component, one filled with words",
     text: `component frame {
-  title #clear { slot header }
-  dialogue #clear { slot body }
+  content #kind=title #clear { slot header }
+  content #kind=dialogue #clear { slot body }
 }
 layout main {
   speakername #clear { text }
@@ -676,7 +676,7 @@ const KEEPING: { name: string; text: string }[] = [
     text: `${IMAGES}
 layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       image "BOX"
       text
     }
@@ -694,7 +694,7 @@ end
     text: `${IMAGES}
 layout main {
   stage { portrait #clear { image #opacity="0.9" } }
-  textbox { dialogue #clear { text #color="white" } }
+  textbox { content #kind=dialogue #clear { text #color="white" } }
 }
 scene start
   HERO:
@@ -714,7 +714,7 @@ layout main {
   if mode == "dark" then
     badge { text "Dark" }
   end
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 scene start
   HERO: Line one.
@@ -1031,7 +1031,7 @@ layout main {
     }
   }
   textbox {
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -1054,10 +1054,10 @@ end
 
 const OWN_CLEARED = `layout main {
   textbox {
-    action #clear {
+    content #kind=action #clear {
       text
     }
-    title #clear {
+    content #kind=title #clear {
       text "Meanwhile"
     }
   }
@@ -1080,7 +1080,7 @@ layout main {
     }
   }
   textbox {
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }

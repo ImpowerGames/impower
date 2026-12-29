@@ -76,11 +76,11 @@ replace layout dialogue {
     pip.pip_raffles { text "♠" }
     speakername #clear { text }
   }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 layout hud {

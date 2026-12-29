@@ -44,7 +44,7 @@ layout notes {
 
 layout card {
   stream {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 `;
