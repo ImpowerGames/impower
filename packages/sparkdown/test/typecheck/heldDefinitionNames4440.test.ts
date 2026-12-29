@@ -273,7 +273,7 @@ describe("a name read or written through a property that holds a definition (I-4
   });
 
   test("a misspelt name of any part of a union has a suggestion, whichever part is first", async () => {
-    const kinds = HERO + lines("define framing.close {", "  zoom = 2", "}", "define morph.grow {", '  method = "match"', "}");
+    const kinds = HERO + lines("define framing.close {", "  zoom = 2", "}", "define morph.grow {", '  method = "match"', '  keyframes { (from) { screen { state = "off" } }; (to) { screen { state = "on" } } }', "}");
     for (const [first, second, value] of [["framing", "hero", "framing.close"], ["hero", "framing", "hero.ann"], ["morph", "hero", "morph.grow"], ["hero", "morph", "hero.ann"]] as const)
       expect(await reports(kinds + item(`p: ${first} | ${second} = ${value}`) + inScene("Got {item.sword.p.helth}."))).toEqual([missing("helth", `${first} | ${second}`, "health")]);
     expect(await reports(kinds + item("p: hero | morph = hero.ann") + inScene("Got {item.sword.p.metod}."))).toEqual([missing("metod", "hero | morph", "method")]);
