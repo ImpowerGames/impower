@@ -4,7 +4,22 @@ What clean-worktrees lists after the worktrees, and when each goes.
 
 ## A worktree inside one of these
 
-A driver directory, a redgreen snapshot, a test-suite run or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
+A driver directory, a redgreen snapshot, a test-suite run or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. A [clone in a session directory](#a-clone-in-a-session-directory) that holds nothing of its own is the one exception. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
+
+## A clone in a session directory
+
+A repository inside a `writer-<N>-*`, `launch-<N>-*` or `resume-<N>-*` directory does not keep that directory when all of this holds:
+
+- Its `.git` is a directory, and nothing outside depends on it: it has no linked worktree on record, present or gone, no checkout elsewhere uses it, and the main checkout borrows no objects from it. Another clone made from it with `--shared` or `--reference` is not looked for.
+- `git status` is clean, untracked files included. Ignored files do not count, and they go.
+- Every commit on its branches, tags, HEAD, stash and reflog is also somewhere that stays. For a clone of this repository that is `origin` as the main checkout last fetched it, since the clone's own remote-tracking refs can name branches GitHub has deleted. For any other repository it is the clone's remote-tracking branches of a remote with a network address; a remote that is a path on this machine does not count.
+- Its configuration names no program or other file that reading it could run or follow.
+
+A repository with no remote, a linked worktree, a submodule, a bare repository, and one where any of this cannot be read or times out keep the directory, and the row says why. No other location has this exception.
+
+## Other folders in a session's scratch
+
+Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. `--apply` never removes one. A desktop app session that no `owner.json` ties to this checkout is not listed at all, so its folders are not either.
 
 ## Loose files among the worktrees
 

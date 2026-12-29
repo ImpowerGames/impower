@@ -39,7 +39,6 @@ const inFunction = (...body: string[]) =>
 
 const FORMS: [string, (arm: string) => string][] = [
   ["over several lines", (arm) => inScene("match v", `  | ${arm}`, "  | other => 2", "end")],
-  ["on a single line in an option", (arm) => inScene("queue", `  | match v | ${arm} | other => 2 end`, "end")],
   ["in braces", (arm) => inScene(`Got {match v | ${arm} | other => 2 end}.`)],
   ["in braces with no `end`", (arm) => inScene(`Got {match(v)|${arm}|other=>2}.`)],
   ["glued into a line", (arm) => inScene(`Got .. match(v)|${arm}|other=>2 .. now.`)],
@@ -48,7 +47,7 @@ const FORMS: [string, (arm: string) => string][] = [
   ["as a function's statement", (arm) => inFunction("match v", `  | ${arm}`, "  | other => n = 2", "end")],
   ["as a function's one-line statement", (arm) => inFunction(`match v | ${arm} | other => n = 2 end`)],
   ["after an `&`", (arm) => inScene(`& match v | ${arm} | other => n = 2 end`)],
-  ["nested in a named option", (arm) => inScene("match 1", `  | 1 => match v | ${arm} | other => 2 end`, "  | other => 3", "end")],
+  ["nested in a named option", (arm) => inScene("match 1", "  | 1 => match v", `        | ${arm}`, "        | other => 2", "      end", "  | other => 3", "end")],
   ["nested in a value", (arm) => inFunction(`return match 1 | 1 => match v | ${arm} | other => 2 end | other => 3 end`)],
 ];
 
@@ -63,7 +62,7 @@ describe("an option of a `match` with no name is an error at that option (I-3913
   });
 
   test("each unnamed option has its own error, and an empty one is marked at its bar", () => {
-    expect(problemsOf(inScene("queue", "  | match v | Small. | | Big. end", "end"))).toEqual([
+    expect(problemsOf(inScene("match v", "  | Small.", "  |", "  | Big.", "end"))).toEqual([
       { message: NO_NAME, at: "| Small." },
       { message: NO_NAME, at: "|" },
       { message: NO_NAME, at: "| Big." },
@@ -85,13 +84,13 @@ describe("an option of a `match` with no name is an error at that option (I-3913
   });
 
   test.each([
-    ["plural", "plural(v) | One. | Two. end"],
-    ["cycle", "cycle | One. | Two. end"],
-    ["queue", "queue | One. | Two. end"],
-    ["chain", "chain | One. | Two. end"],
-    ["shuffle", "shuffle | One. | Two. end"],
-  ])("a %s keeps its unnamed options", (_, set) => {
-    expect(problemsOf(inScene("queue", `  | ${set}`, "end"))).toEqual([]);
+    ["plural", "plural(v)"],
+    ["cycle", "cycle"],
+    ["queue", "queue"],
+    ["chain", "chain"],
+    ["shuffle", "shuffle"],
+  ])("a %s keeps its unnamed options", (_, head) => {
+    expect(problemsOf(inScene(head, "  | One.", "  | Two.", "end"))).toEqual([]);
   });
 
   test("a set with no option shows the new form", () => {

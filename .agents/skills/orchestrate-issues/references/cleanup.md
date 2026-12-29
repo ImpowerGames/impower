@@ -9,4 +9,12 @@ Clean up after each `confirmed` merge, and after a ticket is released or withdra
 3. Clear the other worktrees the run made for the ticket and no longer needs, such as a reproduction, a probe or a replaced attempt, through the same `--remove` form, which deletes the local branch too once every commit on it is on origin/main or a merged pull request carried its tip. A branch holding work no PR carries stays and is named in the report.
 4. Record each clean-worktrees removal with `disk-recovery --removed <path> --branch <branch> --classifier "<its row or the command that removed it>"`; `clean-artifacts` records its own.
 
+## Your own scratch
+
+Keep everything you make outside a worktree in your allocated directory, downloads and copies of other repositories included, so that it goes with the run. To check merged `main`, use a worktree and remove it by name, never a clone; the commands, and how to delete a clone or scratch repository you did make, are in [private writer allocation](../../resolve-issue/references/publishing.md#private-writer-allocation).
+
+`verify-issue`, `close-issue` and `retire` print `leftInScratch`: your session's scratch directory and each folder in it that clean-worktrees does not recognise. Act on the list from `verify-issue`, before the closure retires the run. Remove each folder the run made, a registered worktree through clean-worktrees' `--remove`, and name any that stays in the final report with the reason. When `folders` is null the check could not run: list the directory yourself.
+
+## What a guard keeps
+
 A worktree or branch a guard keeps (uncommitted or unpushed work, a live process, an unmerged commit) stays, with its reason in the report; never force it or delete with `-D`. Never touch a worktree or branch the run did not create, or one another ticket's writer still uses.

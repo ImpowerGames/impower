@@ -256,7 +256,7 @@ describe("Play builds the screen in one frame (#3748)", () => {
     expect(reconciles(shown)).toBe(true);
   });
 
-  test("a held Play's first batch names a hidden holder's style picture where the engine's own readback reveals that holder", async () => {
+  test("a held Play's first batch leaves out the style picture of a holder the script hid, and the readback keeps it hidden", async () => {
     for (const hiding of ["hide", "style", "restored"] as const) {
       const h = await connect({
         simulation: "success",
@@ -280,7 +280,7 @@ describe("Play builds the screen in one frame (#3748)", () => {
       const [first] = uiBatches(h.messages);
       expect(first?.settled, hiding).toBe(true);
       const holders = flattenMessages(first.settledPictures ?? []).flatMap((m: any) => m.params?.elements ?? []);
-      expect(holders, hiding).toContain(box.id);
+      expect(holders, hiding).not.toContain(box.id);
 
       const from = h.messages.length;
       h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "ui_box" } } as any);
@@ -289,7 +289,7 @@ describe("Play builds the screen in one frame (#3748)", () => {
       expect(
         readback.some((m: any) => m?.method === "ui/update" && m.params?.element === box.id && m.params?.style?.display === null),
         hiding,
-      ).toBe(true);
+      ).toBe(false);
     }
   });
 
