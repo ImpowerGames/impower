@@ -124,7 +124,7 @@ let lateStarts = 0;
 
 function holdStartingFrames() {
   requestAnimationFrame(holdStartingFrames);
-  if (lateBy > 0 && booted.ui._unfired) {
+  if (lateBy > 0 && booted.ui._unfired.pending) {
     lateStarts += 1;
     const until = performance.now() + lateBy;
     while (performance.now() < until);

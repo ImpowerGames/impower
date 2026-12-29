@@ -2,6 +2,7 @@ import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/mes
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
+import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt } from "../../syntax/fixedFields";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { inferredKindType, isInferredKind } from "../../typecheck/bridge/inferredKinds";
@@ -645,9 +646,8 @@ export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {
 
 export const isRecursiveType = (read: ProjectReadView, type: string): boolean => read.get(RECURSIVE_TYPES, type);
 
-const FIXED_FIELD_TYPES: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
-
-export const hasFixedFields = (type: string): boolean => FIXED_FIELD_TYPES.has(type);
+export const fixedFieldsIn = (type: string, path: readonly string[]): FixedFields | undefined =>
+  fixedFieldsAt(type, path.map((segment) => (segment === ITEM ? LIST_ITEM : segment)));
 
 export const knownDefinitionProperties = (
   read: ProjectReadView,
@@ -709,6 +709,30 @@ export interface PropertySuggestion {
   path?: readonly string[];
   blocks?: readonly string[];
 }
+
+const FIXED_BLOCKS: ReadonlyMap<string, string> = new Map([[ITEM, LIST_ITEM], [AUTHORED_NAME, AUTHORED_NAME]]);
+
+export const suggestedFixedField = (type: string, path: readonly string[], key: string): PropertySuggestion | undefined => {
+  const { names, entry } = fixedFieldsIn(type, path)!;
+  const places = fixedFieldPlaces(type).map((place) => place.map((segment) => (segment === LIST_ITEM ? ITEM : segment)));
+  const placed = (wanted: string): PropertySuggestion | undefined => {
+    const [found, ...others] = places.filter((place) => place.at(-1) === wanted);
+    if (!found || found.length === 1 || others.length > 0 || isWithin(found, path)) return undefined;
+    const blocks = found.slice(isWithin(path, found) ? path.length : 0, -1);
+    return { key: wanted, path: found, blocks: blocks.map((segment) => FIXED_BLOCKS.get(segment) ?? luauKeyText(segment)) };
+  };
+  const inEntry = entry === undefined ? [] : fixedFieldsIn(type, [...path, entry])!.names;
+  const entered = (wanted: string): PropertySuggestion => ({ key: wanted, path: [...path, entry === LIST_ITEM ? ITEM : entry!, wanted], blocks: [entry!] });
+  if (inEntry.includes(key)) return entered(key);
+  const exact = placed(key);
+  if (exact) return exact;
+  const [here, ...others] = closeMatches(key, names);
+  if (here) return { key: here, ...(others.length > 0 ? { others } : {}) };
+  const within = closeMatch(key, inEntry);
+  if (within) return entered(within);
+  const elsewhere = closeMatch(key, places.map((place) => place.at(-1)!));
+  return elsewhere ? placed(elsewhere) : undefined;
+};
 
 const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
   block.every((segment, at) => path[at] === segment);

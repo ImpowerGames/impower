@@ -62,23 +62,90 @@ const snapshot = (file) => {
   return {initial:rows[0], last:rows.at(-1)};
 };
 
+const slotFile = (root,index) => path.join(root,`slot-${index}.jsonl`);
+const markerError = (recovery) => new Error(`Recovery marker already exists at ${recovery}; inspect its owner and preserve uncertain ownership`);
+const markerExists = (recovery) => {
+  try { fs.lstatSync(recovery); return true; }
+  catch(error) { if(error.code==="ENOENT")return false;throw error; }
+};
+const currentIdentity = (recorded) => processIdentity(recorded.pid);
+
+export function slotIdentityLookup(root = machineSlotRoot) {
+  if (process.platform !== "win32") return currentIdentity;
+  let running;
+  return (recorded) => {
+    if (!running) {
+      const occupants = Array.from({length:reviewerSlotCount},(_,index)=>{
+        try { const record=snapshot(slotFile(root,index)); return record ? [record.initial.owner,record.last.child] : []; }
+        catch { return []; }
+      }).flat();
+      try { running=windowsRunningIdentities(occupants); }
+      catch { running=[]; }
+    }
+    return running.find(value=>same(value,recorded)) ?? currentIdentity(recorded);
+  };
+}
+
+function goneRecord(file, identify = currentIdentity) {
+  const record=snapshot(file);
+  if(!record)return null;
+  const {initial,last}=record;
+  if(same(initial.owner,identify(initial.owner)))throw new Error(`Coordinator still running (pid ${initial.owner.pid}); await it`);
+  if(last.phase!=="exited") {
+    if(last.phase!=="running" || !validIdentity(last.child))throw new Error("Uncertain reviewer launch; preserve the occupied slot");
+    if(same(last.child,identify(last.child)))throw new Error(`Reviewer still running (pid ${last.child.pid}); await confirmed exit`);
+  }
+  return record;
+}
+
+export function inspectReviewerSlot(file, identify = currentIdentity) {
+  let owner=null;
+  try {
+    const present=snapshot(file);
+    owner=present?.initial.owner ?? null;
+    if(markerExists(file+".recovery"))throw markerError(file+".recovery");
+    if(!present || !goneRecord(file,identify))return {state:"absent",owner:null};
+    return {state:"reclaimable",owner,reason:`its launcher (pid ${owner.pid}) and its reviewer are gone`};
+  } catch(error) { return {state:"kept",owner,reason:error.message}; }
+}
+
+function claimSlot(file) {
+  try { return fs.openSync(file,"wx",0o644); }
+  catch(error) { if(error.code==="EEXIST")return null;throw error; }
+}
+
+function claimReclaimedSlot(file, identify) {
+  const found=inspectReviewerSlot(file,identify);
+  if(found.state==="kept")return {reason:found.reason};
+  if(found.state==="reclaimable") {
+    try { recoverReviewerSlot(file); }
+    catch(error) { return {reason:error.message}; }
+  }
+  const fd=claimSlot(file);
+  return fd===null ? {reason:"Another launcher reserved it first"} : {fd};
+}
+
 export function reserveReviewerSlot(root = machineSlotRoot) {
   fs.mkdirSync(root,{recursive:true});
   const owner = processIdentity(process.pid);
   if (!owner) throw new Error("Coordinator process identity unavailable");
+  const identify=slotIdentityLookup(root),kept=[];
   for(let index=0;index<reviewerSlotCount;index++) {
-    const file=path.join(root,`slot-${index}.jsonl`);
-    if(fs.existsSync(file+".recovery"))continue;
-    let fd;
-    try { fd=fs.openSync(file,"wx",0o644); }
-    catch(e){if(e.code==="EEXIST")continue;throw e;}
+    const file=slotFile(root,index);
+    if(markerExists(file+".recovery")){kept.push(`slot ${index}: ${markerError(file+".recovery").message}`);continue;}
+    let fd=claimSlot(file);
+    if(fd===null) {
+      const claimed=claimReclaimedSlot(file,identify);
+      if(claimed.fd===undefined){kept.push(`slot ${index}: ${claimed.reason}`);continue;}
+      fd=claimed.fd;
+    }
     const token=randomUUID();
     const append=(row)=>{fs.writeSync(fd,JSON.stringify({token,...row})+"\n");fs.fsyncSync(fd);};
     try{append({phase:"reserved",owner,startedAt:new Date().toISOString()});}
     catch(e){fs.closeSync(fd);throw e;}
     return {file,token,owner,append,close:()=>fs.closeSync(fd)};
   }
-  const error=new Error(`All ${reviewerSlotCount} machine-wide reviewer slots are unavailable (occupied or recovery-blocked); await confirmed exit or inspect status in ${root}`);
+  const error=new Error(`All ${reviewerSlotCount} machine-wide reviewer slots are unavailable (${kept.join("; ")}); await confirmed exit or inspect status in ${root}`);
   error.code="ESLOTSFULL";
   throw error;
 }
@@ -95,27 +162,21 @@ export function releaseReviewerSlot(slot) {
 export function recoverReviewerSlot(file) {
   const recovery=file+".recovery";
   if(snapshot(file)===null){
-    try{fs.lstatSync(recovery);}
-    catch(error){if(error.code==="ENOENT")return {alreadyAbsent:file};throw error;}
-    throw new Error(`Recovery marker already exists at ${recovery}; inspect its owner and preserve uncertain ownership`);
+    if(!markerExists(recovery))return {alreadyAbsent:file};
+    throw markerError(recovery);
   }
   let lock;
   try { lock=fs.openSync(recovery,"wx"); }
   catch(error) {
-    if(error.code==="EEXIST")throw new Error(`Recovery marker already exists at ${recovery}; inspect its owner and preserve uncertain ownership`);
+    if(error.code==="EEXIST")throw markerError(recovery);
     if(error.code==="ENOENT" && snapshot(file)===null)return {alreadyAbsent:file};
     throw error;
   }
   try{
     fs.writeSync(lock,JSON.stringify({token:randomUUID(),owner:processIdentity(process.pid),startedAt:new Date().toISOString(),slot:file})+"\n");
     fs.fsyncSync(lock);
-    const record=snapshot(file);
+    const record=goneRecord(file);
     if(!record)return {alreadyAbsent:file};
-    if(same(record.initial.owner,processIdentity(record.initial.owner.pid)))throw new Error("Coordinator still running; await it");
-    if(record.last.phase!=="exited") {
-      if(record.last.phase!=="running" || !validIdentity(record.last.child))throw new Error("Uncertain reviewer launch; preserve the occupied slot");
-      if(same(record.last.child,processIdentity(record.last.child.pid)))throw new Error("Reviewer still running; await confirmed exit");
-    }
     const latest=snapshot(file);
     if(!latest)return {alreadyAbsent:file};
     if(latest.initial.token!==record.initial.token)throw new Error("Slot generation changed; preserve it");
@@ -126,7 +187,7 @@ export function recoverReviewerSlot(file) {
 
 export function reviewerSlotStatus(root = machineSlotRoot) {
   return Array.from({length:reviewerSlotCount},(_,index)=>{
-    const file=path.join(root,`slot-${index}.jsonl`);
+    const file=slotFile(root,index);
     const inspect=(target)=>{
       try { return {records:fs.readFileSync(target,"utf8").trim().split("\n").map(JSON.parse)}; }
       catch(error) { return error.code==="ENOENT" ? null : {error:error.message}; }

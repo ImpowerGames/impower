@@ -69,14 +69,10 @@ variables:
   # `end:` that uses this cannot leave the word to a child rule by order.
   NAMED_BEAT: (?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{WS}}+(?!{{LUAU_KEYWORD}}){{IDENTIFIER_START}})
   AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
-  # lookaround: `LuauComment` reads a comment to its line's end and leaves the
-  # then arm open there, so the arm's patterns meet the position after its
-  # last word; only the line before that position tells code from comment.
-  # The rule that would claim the position first, the arm's own `then`, has
-  # already been taken by the condition, so no ordering of the arm's patterns
-  # can tell the two apart. A `--` inside a string before the `then` also
-  # stops it, and the line then reads as it did before `LuauThenNextLineArm`.
-  AFTER_LUAU_GLUED_THEN: (?<={{LUAU_GLUED_THEN_BEHIND}})(?<!{{LUAU_COMMENT_START}}.*)
+  # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
+  AFTER_LUAU_THEN: (?:(?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
+  # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
+  AFTER_LUAU_GLUED_THEN: (?:(?<={{LUAU_GLUED_THEN_BEHIND}})(?:(?<!{{LUAU_COMMENT_START}}.*)|(?<=^{{LUAU_LINE_CODE_BEHIND}}*then)))
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
   # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued

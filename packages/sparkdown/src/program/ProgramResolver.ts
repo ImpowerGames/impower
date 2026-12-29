@@ -720,6 +720,7 @@ export class ProgramResolver {
 
       try {
         this.resolveFlow(root);
+        story.CheckStartingValues();
       } catch (e) {
         console.error(e);
         passes.stopped = true;
