@@ -3,7 +3,7 @@ import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
 
 const OTHER_URI = "inmemory:///other.sd";
-const LUAU_URI = "inmemory:///tools.luau";
+const LUAU_URI = "inmemory:///tools.sdm";
 
 const typeWarnings = async (text: string, others: Record<string, string> = {}): Promise<string[]> => {
   const { compiler } = programCompiler({ [MAIN_URI]: text, ...others });
@@ -69,7 +69,7 @@ test("another script's local function is unknown", async () => {
 });
 
 test("a module the script runs gives it its global functions, not its local or constant ones", async () => {
-  const text = 'run "tools.luau"\nfunction b()\n  k()\n  g()\n  h()\nend\n';
+  const text = 'run "tools.sdm"\nfunction b()\n  k()\n  g()\n  h()\nend\n';
   const others = { [LUAU_URI]: "function k() end\nlocal function g() end\nconst function h() end\n" };
   expect(await typeWarnings(text, others)).toEqual([unknown(3, 2, "g"), unknown(4, 2, "h")]);
 });

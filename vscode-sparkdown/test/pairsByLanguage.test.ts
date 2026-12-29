@@ -72,7 +72,7 @@ class FakeDocument {
   constructor(
     readonly languageId: string,
     content: string,
-    extension = languageId === "sparkdown" ? "sd" : "luau",
+    extension = languageId === "sparkdown" ? "sd" : "sdm",
   ) {
     const uri = `file:///pairs-${uriCount++}.${extension}`;
     this.uri = { toString: () => uri };
@@ -325,7 +325,7 @@ describe("auto-closing pairs in a .sd document follow the language at the cursor
     expect(editor.undo()).toBe(FUNCTION("local x = y :"));
   });
 
-  it("undoes a typed `--[=[` the same way as a .luau document", async () => {
+  it("undoes a typed `--[=[` the same way as a .sdm document", async () => {
     const editor = open("|\n", "sparkdown-luau");
     expect(await type(editor, "--[=[")).toBe("--[=[|]=]\n");
     expect(editor.undo()).toBe("--[=[]\n");
@@ -459,7 +459,7 @@ describe("auto-closing pairs in a .sd document follow the language at the cursor
   });
 });
 
-describe("a .luau document with comment closing off", () => {
+describe("a .sdm document with comment closing off", () => {
   it("leaves `--[[` open", async () => {
     state.settings.autoClosingComments = "never";
     try {
@@ -471,7 +471,7 @@ describe("a .luau document with comment closing off", () => {
   });
 });
 
-describe("a .luau document", () => {
+describe("a .sdm document", () => {
   it("inserts `::` alone", async () => {
     const editor = open("local y = x :|\n", "sparkdown-luau");
     expect(await type(editor, ":")).toBe("local y = x ::|\n");

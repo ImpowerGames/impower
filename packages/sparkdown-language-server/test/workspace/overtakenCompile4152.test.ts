@@ -6,7 +6,7 @@ import { CheckedTypesMessage } from "@impower/sparkdown/src/typecheck/typecheckM
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
 const MAIN = "file://overtaken/main.sd";
-const UTIL = "file://overtaken/util.luau";
+const UTIL = "file://overtaken/util.sdm";
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();

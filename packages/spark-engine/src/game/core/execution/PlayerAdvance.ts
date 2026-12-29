@@ -1,3 +1,4 @@
+import type { SkipResult } from "../types/RunHistory";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { ProgramView } from "../program/ProgramView";
 import type { BeatPresenter } from "./BeatPresenter";
@@ -11,13 +12,21 @@ export interface AdvanceHost {
   checkpoint(): void;
   forkRun(): void;
   rollForward(): void;
+  setSkipping(skipping: boolean): void;
+  finishShown(): void;
+  readonly passesShown: boolean;
+  readonly stopped: boolean;
 }
+
+const SKIP_LIMIT = 100;
 
 export interface AdvanceParts {
   readonly view: ProgramView;
   readonly runner: Pick<StoryRunner, "choose" | "menuShowing">;
   readonly beats: Pick<BeatPresenter, "ending" | "finishRun">;
-  readonly history: Pick<RunHistoryController, "forgetShownChoices" | "run">;
+  readonly history: Pick<RunHistoryController,
+    "forgetShownChoices" | "history" | "run" | "skipForwardRefusal"
+  >;
   readonly reporter: Pick<
     RunReporter,
     "autoAdvancedToContinue" | "chosePathToContinue" | "clickedToContinue"
@@ -64,6 +73,33 @@ export class PlayerAdvance {
     }
     reporter.clickedToContinue();
     advance();
+  }
+
+  skip(): SkipResult {
+    const { history, reporter } = this._parts;
+    const host = this._host;
+    const reason = history.skipForwardRefusal;
+    if (reason) {
+      return { moved: false, reason, history: history.history };
+    }
+    host.setSkipping(true);
+    try {
+      host.finishShown();
+      reporter.clickedToContinue();
+      host.continue();
+      for (let i = 0; i < SKIP_LIMIT && host.passesShown; i += 1) {
+        reporter.autoAdvancedToContinue();
+        host.continue();
+      }
+    } finally {
+      host.setSkipping(false);
+    }
+    return {
+      moved: true,
+      skipped: true,
+      stopped: host.stopped,
+      history: history.history,
+    };
   }
 
   chose(index: number): void {

@@ -185,12 +185,12 @@ describe("files dropped anywhere in the app", () => {
   });
 
   it("hands dropped scripts and assets to the one Assets upload, so one batch places them all", async () => {
-    setScriptFiles("*.{sd,luau,story}");
+    setScriptFiles("*.{sd,sdm,story}");
     try {
-      await fire("drop", files(["util.luau", "intro.sd", "chapter.story", "hero.png"]));
+      await fire("drop", files(["util.sdm", "intro.sd", "chapter.story", "hero.png"]));
       await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1));
       expect(mocks.upload.mock.calls[0]![0].map((file) => file.name)).toEqual([
-        "util.luau",
+        "util.sdm",
         "intro.sd",
         "chapter.story",
         "hero.png",

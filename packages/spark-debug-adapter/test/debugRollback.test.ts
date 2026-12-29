@@ -230,6 +230,35 @@ describe("rolling a debug run back and forward", () => {
     expect(stops()).toEqual(["step"]);
   });
 
+  it("leaves the stop to the engine when a skip plays on past the latest beat, and stops for a step when the run stays held", async () => {
+    const skipped = (held: boolean) => ({
+      moved: true,
+      skipped: true,
+      stopped: false,
+      history: {},
+      held,
+      run: 1,
+    });
+    for (const [held, expected] of [
+      [false, []],
+      [true, ["step"]],
+    ] as const) {
+      const { debug, following, response, responses, settle, stops } = session(
+        { "game/rollForward": skipped(held) },
+        true,
+      );
+      await following();
+      await debug.customRequest(
+        "sparkdown/rollForward",
+        response("sparkdown/rollForward"),
+        { to: "beat" },
+      );
+      await settle();
+      expect(responses[0]).toMatchObject({ success: true, body: { moved: true } });
+      expect(stops()).toEqual(expected);
+    }
+  });
+
   it("does not stop for a roll that did not move, when the client follows execution", async () => {
     const { debug, following, response, stops } = session(
       { "game/rollBack": { moved: false, reason: NOTHING_BEFORE, history: {}, held: false } },

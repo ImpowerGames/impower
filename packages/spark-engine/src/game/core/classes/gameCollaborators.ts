@@ -337,6 +337,9 @@ const rollHost = (
     get destroyed() {
       return game.destroyed;
     },
+    get ended() {
+      return parts.beats.ending !== null;
+    },
     get whenDestroyed() {
       return internals.whenDestroyed;
     },
@@ -454,9 +457,13 @@ const saveHost = (
   };
 };
 
+const stopsSkip = (game: Game<any>, parts: GameCollaborators): boolean =>
+  game.awaitingResume || parts.beats.ending !== null;
+
 const advanceHost = (
-  { game }: GameInternals,
+  internals: GameInternals,
   parts: GameCollaborators,
+  game = internals.game,
 ): AdvanceHost => ({
   get interpreter() {
     return game.module.interpreter;
@@ -466,6 +473,18 @@ const advanceHost = (
   forkRun: () => forkRun(parts),
   rollForward: () => {
     game.rollForward("beat").catch((error) => game.log(error, "error"));
+  },
+  setSkipping: (skipping) => {
+    game.context.system.skipping = skipping;
+  },
+  finishShown: () => internals.coordinator?.finishAtOnce(),
+  get passesShown() {
+    return (
+      !stopsSkip(game, parts) && internals.coordinator?.shouldContinue() === 1
+    );
+  },
+  get stopped() {
+    return stopsSkip(game, parts);
   },
 });
 
