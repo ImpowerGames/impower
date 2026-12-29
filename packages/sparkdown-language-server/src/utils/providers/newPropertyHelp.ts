@@ -21,7 +21,7 @@ import { customPropertyText, getCustomPropertyCompletions } from "./customProper
 import { addDeclaredPropertyCompletions, type DefinitionPlace, definitionPlacesAt, listedPlacesIn } from "./declaredPropertyHelp";
 import { LIST_ITEM } from "./defineFieldPath";
 import { defineMorphItems, morphValueEntry } from "./defineMorphEntry";
-import { holdsCode, listEntryValue, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
+import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { getMorphCompletions } from "./getMorphCompletions";
 import { morphFieldText } from "./morphFieldText";
 import { asTableEntry } from "./structPropertyCompletion";
@@ -132,7 +132,7 @@ export interface PropertyValueAt {
 
 export interface NewPropertyNames {
   names: CompletionItem[];
-  listed: PropertyValueAt | null;
+  mayListItem: boolean;
 }
 
 export const newPropertyCompletions = (
@@ -148,13 +148,13 @@ export const newPropertyCompletions = (
   if (!kind) return null;
   const { path, siblings } = place;
   const synthFields = kind.type === "synth" ? synthFieldsAt(withListItems(path), siblings, program, config) : null;
-  if (synthFields) return { names: synthFields, listed: null };
+  if (synthFields) return { names: synthFields, mayListItem: false };
   const declared = declaredProperties(document, kind, place, program, config, position);
   if (declared.length === 0) return null;
   const places = listedPlacesIn(program, config, definitionPlacesAt(program, config, { ...kind, amends: true }, path));
   return {
     names: declared.filter(({ label }) => !siblings.includes(label)),
-    listed: places.length > 0 ? { places, value: listEntryValue(place) } : null,
+    mayListItem: places.length > 0,
   };
 };
 

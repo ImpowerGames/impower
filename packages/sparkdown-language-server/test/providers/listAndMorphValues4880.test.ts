@@ -105,7 +105,7 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
       expect(control).toContainEqual(["red", "color.red"]);
       const found = inPlace(entry);
       expect(colorsFirst(found)).toEqual(control);
-      if (!entry.includes("@1ed") && !entry.startsWith("either")) expect(found.labels).toEqual(expect.arrayContaining(["weapon", "math"]));
+      if (!entry.includes("@1ed")) expect(found.labels).toEqual(expect.arrayContaining(["weapon", "math"]));
     });
 
     it("offers the definitions of the kind an entry holds", () => {
@@ -114,7 +114,14 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
     });
 
     it("offers the names of the other type beside the values", () => {
-      expect(inPlace("either = { @1 }").labels).toEqual(expect.arrayContaining(["red", "power", "tint"]));
+      for (const entry of ["either = { @1 }", "either = { p@1 }", "either = { color.blue, @1 }"]) {
+        const { labels } = inPlace(entry);
+        expect(labels[0], entry).toBe("red");
+        expect(labels, entry).toEqual(expect.arrayContaining(["power", "tint", "weapon", "math"]));
+      }
+      const { labels } = inPlace("either = { p@1 = 3 }");
+      expect(labels).toEqual(expect.arrayContaining(["power", "tint"]));
+      expect(labels).not.toContain("red");
     });
 
     it.each([
@@ -162,6 +169,15 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
   it("offers the values where the type is written", () => {
     const text = (cursor: string) => `define crown {\n  jewels: { color } = { ${cursor} }\n}\n`;
     expect(complete(text("@1"), { program: compileProject(text("")), config }).labels[0]).toBe("red");
+  });
+
+  it("offers a local name in a list that may also be a definition", async () => {
+    const body = (cursor: string) => `define weapon {\n  power = 3\n  either: { color } | weapon\n}\nscene main\n  & local favorite = color.red\n  & local made = new weapon({ either = { ${cursor} } })\nend\n`;
+    for (const cursor of ["@1", "f@1"]) {
+      const { labels } = await (await typedDocument(body(cursor))).at("1");
+      expect(labels[0], cursor).toBe("red");
+      expect(labels, cursor).toEqual(expect.arrayContaining(["power", "favorite", "math"]));
+    }
   });
 
   it("keeps the values first beside the type checker's answer", async () => {

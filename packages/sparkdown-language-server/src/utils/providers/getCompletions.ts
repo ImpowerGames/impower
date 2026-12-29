@@ -2254,10 +2254,8 @@ const completionsAt = (
   }
 
   const newProperties = newPropertyCompletions(document, tree, scripts, program, config, position);
-  if (newProperties) {
-    const { names, listed } = newProperties;
-    if (listed) addPropertyValues(listed);
-    addMissing(names);
+  if (newProperties && !newProperties.mayListItem) {
+    addMissing(newProperties.names);
     return buildCompletions();
   }
 
@@ -3304,6 +3302,7 @@ const completionsAt = (
     const { value, keywords } = newValue;
     for (const item of keywords) completions.set(item.label, item);
     addPropertyValues(newValue);
+    addMissing(newProperties?.names ?? []);
     if (value.quote && completions.size > 0) return buildCompletions();
     if (!value.quote && !luauPosition) {
       const typed = read(value.typedFrom, documentCursorOffset);
@@ -3311,6 +3310,9 @@ const completionsAt = (
       addLibraryGlobals(typed, typed.length);
       return buildCompletions();
     }
+  } else if (newProperties) {
+    addMissing(newProperties.names);
+    return buildCompletions();
   }
   if (luauPosition) {
     const { typed } = luauPosition;
