@@ -55,6 +55,8 @@ import {
   type SliceSourceGeometry,
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
+import { ToldStart } from "./ToldStart";
+import { Holders } from "./Holders";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
 import { browserSvgLayerRasterizer, fittedDraw, readSvgLayer, svgContentRect, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
@@ -242,40 +244,6 @@ export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
   const image = await decodeImage(doc, url);
   return { url, image, release: () => urls.revokeObjectURL(url) };
 };
-
-export interface Hold {
-  readonly ahead: boolean;
-  release(): boolean;
-}
-
-export class Holders {
-  protected shownHolds = 0;
-  protected aheadHolds = 0;
-
-  hold(ahead: boolean): Hold {
-    if (ahead) this.aheadHolds += 1;
-    else this.shownHolds += 1;
-    let held = true;
-    return {
-      ahead,
-      release: () => {
-        if (!held) return false;
-        held = false;
-        if (ahead) this.aheadHolds -= 1;
-        else this.shownHolds -= 1;
-        return true;
-      },
-    };
-  }
-
-  get idle(): boolean {
-    return this.shownHolds === 0 && this.aheadHolds === 0;
-  }
-
-  get shown(): boolean {
-    return this.shownHolds > 0;
-  }
-}
 
 interface Outline {
   key: string;
@@ -1420,17 +1388,22 @@ export class MorphPlayback {
     if (!unpainted && seconds === 0) return;
     this.render();
     if (unpainted) this.startUnpainted();
+    else if (!this.told.early) this.told.set(undefined);
     this.wakeWaiters();
   }
 
   protected gated = false;
 
+  readonly told = new ToldStart();
+
   gate() {
     this.gated = true;
+    this.told.set(undefined);
   }
 
-  open(advanced: boolean) {
+  open(advanced: boolean, lateness?: () => number) {
     this.gated = false;
+    this.told.set(lateness);
     if (!advanced || this.paused || !this.holdUnpainted()) return;
     this.render();
     this.startUnpainted();
@@ -1438,15 +1411,17 @@ export class MorphPlayback {
 
   protected startUnpainted() {
     this.holdWaiters();
-    if (this.gated) return;
+    if (this.gated || this.told.early) return;
     for (const layer of this.layers) layer.paintedChanges();
+    this.told.set(undefined);
   }
 
   protected holdUnpainted(): boolean {
+    const { late } = this.told;
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
-      occurrence.start = this.time;
+      occurrence.start = this.time - late;
       held = true;
     }
     return held;
@@ -1473,10 +1448,11 @@ export class MorphPlayback {
 
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
+    const { late } = this.told;
     const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {
-      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds;
+      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;
     }
   }
 

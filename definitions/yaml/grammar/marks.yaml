@@ -334,11 +334,6 @@ repository:
   Escape:
     match: '{{#EscapeMark}}(?<#EscapedText>[^\r\n])'
 
-  EscapeMark:
-    tag: definition(escape)
-    name: constant.character.escape.sd
-    match: '[\\]'
-
   EscapedText:
     tag: content
     name: markup.raw.text.sd

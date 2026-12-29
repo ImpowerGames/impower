@@ -91,6 +91,7 @@ export const PREFERENCES_SCHEMA = {
   suggestAutocompletions: setting(true),
   previewMode: choice("game", PREVIEW_MODES),
   previewFollowsCursor: setting(true),
+  previewFollowsPlayed: setting(true),
   previewAutoPlayBeats: setting(false),
   previewPlayAudio: setting(false),
   previewPlayInspectorAudio: setting(true),

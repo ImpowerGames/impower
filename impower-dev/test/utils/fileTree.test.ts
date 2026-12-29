@@ -160,23 +160,23 @@ describe("foldersWithoutFiles", () => {
 describe("computeLayoutMigration", () => {
   const subtreeFor = layoutSubtreeFor;
 
-  it("files a .luau script under scripts/ and leaves one already there in place", () => {
+  it("files a .sdm script under scripts/ and leaves one already there in place", () => {
     expect(
       computeLayoutMigration(
         [
-          "util.luau",
-          "lib/math.luau",
-          "assets/stray.luau",
-          "scripts/ready.luau",
-          "main.luau",
+          "util.sdm",
+          "lib/math.sdm",
+          "assets/stray.sdm",
+          "scripts/ready.sdm",
+          "main.sdm",
         ],
         subtreeFor,
       ),
     ).toEqual([
-      { from: "util.luau", to: "scripts/util.luau" },
-      { from: "lib/math.luau", to: "scripts/lib/math.luau" },
-      { from: "assets/stray.luau", to: "scripts/stray.luau" },
-      { from: "main.luau", to: "scripts/main.luau" },
+      { from: "util.sdm", to: "scripts/util.sdm" },
+      { from: "lib/math.sdm", to: "scripts/lib/math.sdm" },
+      { from: "assets/stray.sdm", to: "scripts/stray.sdm" },
+      { from: "main.sdm", to: "scripts/main.sdm" },
     ]);
   });
 
@@ -251,7 +251,7 @@ describe("computeLayoutMigration", () => {
       "main.sd",
       "forest.svg",
       "other/main.sd",
-      "other/lib.luau",
+      "other/lib.sdm",
       "other/assets/forest.svg",
       "other/song.url",
     ];
@@ -260,14 +260,14 @@ describe("computeLayoutMigration", () => {
       "main.sd",
       "assets/forest.svg",
       "scripts/other/main.sd",
-      "scripts/other/lib.luau",
+      "scripts/other/lib.sdm",
       "scripts/other/assets/forest.svg",
       "scripts/other/song.url",
     ]);
     expect(projectOf(migrated, "scripts/other/assets/forest.svg")).toBe(
       "scripts/other/",
     );
-    expect(projectOf(migrated, "scripts/other/lib.luau")).toBe(
+    expect(projectOf(migrated, "scripts/other/lib.sdm")).toBe(
       "scripts/other/",
     );
     expect(projectOf(migrated, "assets/forest.svg")).toBe("");
@@ -279,7 +279,7 @@ describe("computeLayoutMigration", () => {
       "main.sd",
       "assets/forest.svg",
       "scripts/other/main.sd",
-      "scripts/other/lib.luau",
+      "scripts/other/lib.sdm",
       "assets/other/assets/forest.svg",
       "assets/urls/other/song.url",
       "assets/elsewhere/hero.png",

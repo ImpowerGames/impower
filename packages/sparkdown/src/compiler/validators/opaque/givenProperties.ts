@@ -482,7 +482,7 @@ class GivenToNew {
     if (!levels.some(isDescribed)) return;
     for (const field of fields) {
       if (field.kind === "pending") continue;
-      if (field.kind === "field" && !levels.some((level) => namesKey(level, field.key))) {
+      if (field.kind === "field" && !levels.some((level) => namesKey(level, field))) {
         if (!levels.some(takesAnyKey)) this.unknownName(levels, field.key, rangeOf(field));
         continue;
       }

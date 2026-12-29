@@ -39,7 +39,7 @@ export const configCursorAt = (tree: Tree, offset: number, read: Read): ConfigBo
 export const plainDefineCursorAt = (define: SyntaxNode, offset: number, read: Read): DefineCursor | null =>
   configDefineCursor(readDefine(define, read), offset, read);
 
-const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
+export const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
 
 export const textAfterCursor = (cursor: DefineCursor, offset: number, read: Read): string => {
   const end = cursor.entry ? Math.max(cursor.entry.line.to, offset) : cursor.container.close;

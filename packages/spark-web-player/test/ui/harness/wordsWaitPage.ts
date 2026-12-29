@@ -29,6 +29,7 @@ export interface Fault {
   behind?: number;
   stall?: number;
   overdue?: number;
+  gap?: { before: number; after: number; timersFirst?: boolean };
   keep?: boolean;
 }
 
@@ -110,6 +111,36 @@ const spend = (ms: number) => {
   while (performance.now() < until);
 };
 
+const timers = new Map<unknown, { due: number; run: () => void }>();
+
+const setTimer = window.setTimeout.bind(window) as (run: () => void, ms?: number) => number;
+
+const clearTimer = window.clearTimeout.bind(window);
+
+window.setTimeout = ((run: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) => {
+  const id = setTimer(() => {
+    timers.delete(id);
+    run(...args);
+  }, ms);
+  timers.set(id, { due: performance.now() + ms, run: () => run(...args) });
+  return id;
+}) as unknown as typeof window.setTimeout;
+
+window.clearTimeout = ((id?: number) => {
+  timers.delete(id);
+  clearTimer(id);
+}) as typeof window.clearTimeout;
+
+const runDueTimers = () => {
+  const due = [...timers].filter(([, timer]) => timer.due <= performance.now()).sort(([, a], [, b]) => a.due - b.due);
+  for (const [id, { run }] of due) {
+    if (timers.has(id)) {
+      window.clearTimeout(id as number);
+      run();
+    }
+  }
+};
+
 let lateStarts = 0;
 
 let framesBehind = 0;
@@ -130,7 +161,10 @@ const holdFrames = (time: number) => {
     framesBehind += 1;
     spend(heard + fault.behind! - performance.now());
   }
-  if (fault.late && player().ui?._unfired) {
+  if (fault.gap && player().ui?.batchWaiting && !told.some(({ method }) => method === "answer")) {
+    spend(fault.gap.before);
+  }
+  if (fault.late && player().ui?._unfired.pending) {
     lateStarts += 1;
     spend(fault.late);
   }
@@ -195,6 +229,15 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
     booting.connection.receive = (message: any) => {
       if (message?.method === "ui/start-words") {
         told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
+        if (fault.gap) {
+          const { after, timersFirst } = fault.gap;
+          queueMicrotask(() => {
+            spend(after);
+            if (timersFirst) {
+              runDueTimers();
+            }
+          });
+        }
       }
       if (message?.method !== "ui/start-words" || !("result" in message)) {
         receive(message);

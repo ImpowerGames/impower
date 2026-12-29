@@ -28,7 +28,7 @@ function visibilityOf() {
       } as never,
       tree,
       elements: { updateElement: set("update"), updateElementUncounted: set("uncounted") },
-      showing: { noteHidden: (el, hidden) => void log.push(["hidden", el.id, hidden]) },
+      showing: { noteDisplay: () => {}, noteHidden: (el, hidden) => void log.push(["hidden", el.id, hidden]) },
       timeline: {
         isRoot: (el: Element) => now.roots.has(el),
         canMove: () => now.canMove,

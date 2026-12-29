@@ -1,0 +1,40 @@
+# Clean up when a pull request merges
+
+A stand-alone resolve-issue session ends while its pull request is open, so it leaves a small background program that removes the ticket's files once the pull request has merged. A coordinated writer starts none: its coordinator cleans up after each confirmed merge. The program refuses a ticket that a coordinated run on this machine holds.
+
+## Start it
+
+Right after the pull request opens, from the root of the ticket's worktree:
+
+```sh
+node .agents/skills/clean-worktrees/after-merge.mjs start --pr <P> --artifacts <absolute artifactDir>
+```
+
+`artifactDir` is the private writer directory; its `owner.json` names the ticket. The command prints the program's pid and record, and the ignored paths that go with the worktree. Nobody looks at those again before the removal, so move out any worth keeping, such as a local settings file, before the session ends. Starting it again for the same pull request changes nothing. Name the program and its record in the handoff.
+
+## What it does
+
+The program looks at the pull request every 5 minutes. What it finds decides what happens:
+
+- **Merged.** It fetches `origin/main`, then removes that one worktree with `--apply --remove`, the same guards included, with its branch, driver directory and `pr-<N>` review job directory. Then it removes the session's `writer-<N>-*` directories of that ticket by the [session scratch rules](locations.md#writer-artifact-directories), and its own record, log and lock. It never runs `--apply` without `--remove`.
+- **Something stays.** A guard, a failed fetch or a held lock keeps things. It also keeps a worktree with another branch checked out, or with a commit that is neither the head that merged nor on `origin/main`, and any other directory that stands at the worktree's path. It checks this again under the cleanup lock, right before the removal. It tries again every 10 minutes for 24 hours, then ends with the reason in its record.
+- **Closed without merging.** It removes nothing and ends. The work stays for a person.
+- **Still open after 14 days.** It ends, and the next preflight starts it again.
+
+Before the removal it stops, through the driver's `down`, a server the worktree's own driver state records, when the record's `owners` name only the session that started the program and no browser or other program is connected. A server that names a person, another session, an owner that cannot be checked or no port keeps the worktree, with that reason.
+
+After a merge it also checks once for what [killed review launchers](locations.md#killed-review-launchers) left, whether or not the worktree could go.
+
+## Where it runs from
+
+Each program has one directory, `<main checkout>/.git/after-merge/pr-<P>/`, with `record.json`, `program.log`, a `lock` that names its pid and start time, and a copy of the scripts it runs. The copy comes from `origin/main`, or from the main checkout when `origin/main` has no such script; the main checkout may be far behind, and the worktree is what gets removed. When neither has the script, the record says so and the next preflight tries again. The program's working directory is the main checkout and its command line names only its record, so it never holds the worktree itself.
+
+## Pick up what a program left
+
+The clean-worktrees dry run lists every record with its state and reason. A stand-alone session's preflight then runs, from the main checkout:
+
+```sh
+node .agents/skills/clean-worktrees/after-merge.mjs resume
+```
+
+It leaves a running program alone. For a record whose program has ended or died, after a computer restart say, it finishes the cleanup when the pull request has merged and starts the program again while it is open. Each `kept` row names what stays and why; report it in the handoff and never force it. The record of a pull request closed without merging goes once a person has removed its worktree and branch.

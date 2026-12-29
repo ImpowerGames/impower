@@ -1,8 +1,8 @@
 export { collectLayerNames } from "./collectLayerNames";
 export { finishedProgramView } from "./programView";
 export { getExpectedSelectorTypes } from "./getExpectedSelectorTypes";
+export { hasFixedFields } from "../syntax/fixedFields";
 export {
-  hasFixedFields,
   isRecursiveType,
   definedValue,
   knownDefinitionProperties,
@@ -23,6 +23,7 @@ export {
   kindSetByNew,
   newPropertyKeyAt,
   newPropertyPlaceAt,
+  newPropertyValueAt,
   type NewPropertyKey,
   type NewPropertyPlace,
   type ProgramScript,

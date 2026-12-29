@@ -35,7 +35,7 @@ export interface ScreenElementParts {
   readonly composer: Pick<BeatComposer, "enqueue" | "noteUpdated">;
   readonly timeline: Pick<PresenceTimeline, "dropExits" | "noteLayoutStyle">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "elementsGone" | "refreshing">;
-  readonly showing: Pick<ShowingClaims, "noteContent" | "noteElementShowing">;
+  readonly showing: Pick<ShowingClaims, "noteContent" | "noteDisplay" | "noteElementShowing">;
   readonly displayTargets: Pick<DisplayTargetMarks, "noteChanged">;
 }
 
@@ -74,6 +74,7 @@ export class ScreenElements {
     const marked = Boolean(name) && styleImages.markStyleImage(el);
     const attributes = marked ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" } : state?.attributes;
     showing.noteElementShowing(el, state);
+    showing.noteDisplay(el, style);
     tree.screenEdits += 1;
     displayTargets.noteChanged(el);
     const isRootElement = !parent;
@@ -208,8 +209,13 @@ export class ScreenElements {
   ): void {
     const restated = this._parts.tree.takeEntryUpdates(element, style, attributes);
     if (restated) {
-      this.updateElement(element, restated);
+      this.restyleElement(element, restated);
     }
+  }
+
+  restyleElement(element: Element, state: ElementState): void {
+    this._parts.showing.noteDisplay(element, state.style);
+    this.updateElement(element, state);
   }
 
   updateElement(element: Element, state?: ElementState): void {

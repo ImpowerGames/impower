@@ -18,6 +18,7 @@ export interface BendSample {
   wide: number;
   presence: string | null;
   opacity: number;
+  pictured: number;
   letters: number;
   leaving: boolean;
   unfitted: number;
@@ -124,7 +125,7 @@ let lateStarts = 0;
 
 function holdStartingFrames() {
   requestAnimationFrame(holdStartingFrames);
-  if (lateBy > 0 && booted.ui._unfired) {
+  if (lateBy > 0 && booted.ui._unfired.pending) {
     lateStarts += 1;
     const until = performance.now() + lateBy;
     while (performance.now() < until);
@@ -175,6 +176,7 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   wide: wideness(box),
   presence: box.closest("[data-presence]")?.getAttribute("data-presence") ?? null,
   opacity: Number(getComputedStyle(sized).opacity),
+  pictured: Number(spanOf(box) ? getComputedStyle(spanOf(box)!).opacity : 0),
   letters: visibleLetters(),
   leaving: box.closest("[data-leaving]") != null,
   unfitted: (booted.ui as unknown as { _adopted: unknown[] })._adopted.length,

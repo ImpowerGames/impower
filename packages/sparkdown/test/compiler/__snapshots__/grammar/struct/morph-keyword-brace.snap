@@ -365,7 +365,7 @@ sparkdown [0..288]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [193..194]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [193..194]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [194..206]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [194..206]: "eyelash-left"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [194..206]: "eyelash_left"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [206..207]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [206..207]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [206..207]: "\""
@@ -405,7 +405,7 @@ sparkdown [0..288]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [221..222]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [221..222]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [222..240]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [222..240]: "eyeball-white-left"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [222..240]: "eyeball_white_left"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [240..241]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [240..241]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [240..241]: "\""
@@ -420,7 +420,7 @@ sparkdown [0..288]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [243..244]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [243..244]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [244..254]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [244..254]: "pupil-left"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [244..254]: "pupil_left"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [254..255]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [254..255]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [254..255]: "\""

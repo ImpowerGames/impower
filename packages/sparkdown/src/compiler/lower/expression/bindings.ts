@@ -24,6 +24,7 @@ export function makeGlobalFunctionCall(
   }
   const builtin = new Identifier(resolved);
   builtin.debugMetadata = name.debugMetadata;
+  builtin.place = name.place;
   const call = new FunctionCall(builtin, args);
   call.builtinPath = [resolved];
   call.mayReadLocal = mayReadLocal;

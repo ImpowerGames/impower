@@ -4,7 +4,7 @@ import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const PROPS = "#advance=auto #pause=0.2s #stack=bottom #carry=1";
+const PROPS = "#advance=auto #pause=0.2s #stack=bottom #carry=1 #swap=wait";
 
 const fixture = ({ double = false, departure = true, hide = true, continuation = false } = {}) => `
 define character.ADA {
@@ -109,7 +109,7 @@ function complete(h: Harness, request: any) {
   h.game.connection.receive({ jsonrpc: "2.0", id: request.id, method: request.method, result: "" } as never);
 }
 
-describe("the order of a clear's leave in a stream with `#stack=bottom` (I-3169)", () => {
+describe("the order of a clear's leave in a stream with `#stack=bottom` and `#swap=wait` (I-3169)", () => {
 test.each([false, true])("two streams on the cleared layout swap together, and the next line waits for both hides (abandon=%s)", async (abandon) => {
   const h = await start(fixture({ double: true }));
   const [first] = roots(h);

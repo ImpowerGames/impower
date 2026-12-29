@@ -412,32 +412,30 @@ const settleLine = async (h: UIHarness) => {
 };
 
 describe("what a line does while things move (#2739)", () => {
-  test("a picture-only line does not continue until its arrival ends", async () => {
+  test("a picture-only line continues while its picture arrives", async () => {
     const h = await beside();
     h.jumpToFlow("picture");
     const coordinator = new Coordinator(h.game, h.nextBeat()!);
     await tick(coordinator);
     expect(h.heldPresence().length).toBeGreaterThan(0);
-    expect(coordinator.shouldContinue()).toBe(0);
-    h.releasePresence();
-    await flushMicrotasks(40);
-    await tick(coordinator, 1);
     expect(coordinator.shouldContinue()).toBe(1);
   });
 
-  test("one click during a picture-only line's arrival finishes it and moves on", async () => {
+  test("one click on the line after a picture-only line finishes that picture's arrival", async () => {
     const h = await beside();
     h.jumpToFlow("picture");
+    await tick(new Coordinator(h.game, h.nextBeat()!));
+    const [portrait] = h.game.module.ui.findIds("portrait");
+    h.jumpToFlow("words");
     const coordinator = new Coordinator(h.game, h.nextBeat()!);
     await tick(coordinator);
-    const [portrait] = h.game.module.ui.findIds("portrait");
     expect(presenceOf(h, portrait!)).toBe("initial");
     coordinator.onMessage({
       jsonrpc: "2.0",
       method: "event",
       params: { type: "pointerdown", button: 0 },
     } as any);
-    expect(coordinator.shouldContinue()).toBe(1);
+    expect(coordinator.shouldContinue()).toBe(0);
     await flushMicrotasks(40);
     expect(presenceOf(h, portrait!)).toBeNull();
   });
@@ -590,7 +588,7 @@ describe("every kind of line waits behind one gate (#2739)", () => {
         h.reset();
         sounds.length = 0;
       }
-      const closing = c.prior ? { layout: [{ control: "close", name: "menu" }] } : {};
+      const closing = c.prior ? { layout: [{ control: "close", name: "menu", wait: true, holdsWords: true }] } : {};
       const coordinator = new Coordinator(h.game, { end: 0, ...c.beat(), ...closing } as any);
       await tick(coordinator);
       expect(h.heldPresence().length + h.heldWords().length).toBeGreaterThan(0);
@@ -653,7 +651,7 @@ define style.bubble {
     ...extra,
   });
 
-  test("types from the moment the entry arrives, once the thread has made room for it", async () => {
+  test("starts with its line and types from then on, while the thread makes room for it", async () => {
     const h = createHarness(PHONE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -682,11 +680,8 @@ define style.bubble {
     const bubbles = () => motions(h).filter((m: any) => m.presence === "show" && m.element.includes("bubble"));
     const typing = () => h.startedTexts().filter(({ target }) => target.includes("bubble"));
     await play(h, said("doors locked"));
-    expect(bubbles()).toEqual([]);
-    expect(typing()).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(40);
     expect(bubbles()).toHaveLength(1);
+    expect(typing()).toEqual([]);
     h.releaseWords();
     expect(typing().map(({ text }) => text)).toEqual(["doors locked"]);
   });

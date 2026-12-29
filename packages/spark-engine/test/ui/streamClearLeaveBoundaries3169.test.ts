@@ -24,7 +24,7 @@ component incoming {
 }
 
 layout phone {
-  stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} { template.dialogue { incoming } }
+  stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} #swap=wait { template.dialogue { incoming } }
 }
 
 define style.bubble {
@@ -112,7 +112,7 @@ const page = (h: Harness) => {
   }));
 };
 
-describe("a clear in a stream with `#stack=bottom` while its leaving entries are on screen (I-3169)", () => {
+describe("a clear in a stream with `#stack=bottom` and `#swap=wait` while its leaving entries are on screen (I-3169)", () => {
 for (const [name, input, next, text] of [
   ["same variant", extension, "kept and more", "kept and more"],
   ["new variant", extension.replace("BUNNY: ..", "BUNNY [quiet]: .."), "kept and more", "kept and more"],

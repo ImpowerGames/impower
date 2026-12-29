@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
-import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
+import { liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
+import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
@@ -649,6 +650,18 @@ export function closeContainer(file, { coordinator, expectRevision, ticket, evid
 const OPEN_STATES = new Set(["intent", "uncertain"]);
 const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel)); };
 
+export function leftInScratch(file, deps = liveDeps) {
+  const folder = path.dirname(path.resolve(file));
+  const parent = path.dirname(folder);
+  const scratch = [parent, path.dirname(parent)].find((dir) => path.basename(dir) === "scratchpad") ?? parent;
+  const next = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
+  try {
+    if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("the record folder is not in a session's scratch directory");
+    const folders = unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(folder, dir) && !within(dir, folder));
+    return { scratch, folders, ...(folders.length && { next }) };
+  } catch (error) { return { scratch, folders: null, reason: `the run's scratch directory could not be checked: ${error.message}; list it by hand` }; }
+}
+
 export function retireBlockers(record, snapshot) {
   const blockers = [];
   for (const [n, t] of Object.entries(record.tickets ?? {})) {
@@ -903,12 +916,12 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       const mainSha = git.main();
       const { record: next, output } = updateRecord(file(), { expectRevision: int(o.expectRevision, "expect-revision"), coordinator: o.coordinator }, (r) => verifyIssue(r, { snapshot, evidence, mainSha }));
       if (o.out) fs.writeFileSync(abs(o.out, "out"), `${output.report}\n`);
-      return { revision: next.revision, id: output.id, verdict: output.verdict, ...(o.out && { report: o.out }), ...checkpointAfter(`issue verification ${output.id} (${output.verdict})`) };
+      return { revision: next.revision, id: output.id, verdict: output.verdict, ...(o.out && { report: o.out }), leftInScratch: leftInScratch(file()), ...checkpointAfter(`issue verification ${output.id} (${output.verdict})`) };
     }
     case "close-issue": {
-      const { client, git, snapshotNow, scopeNow } = context();
+      const { client, git, snapshotNow, scopeNow } = context(), left = leftInScratch(file());
       const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
-      const closed = { ...result, ...checkpointAfter(`closing the parent issue (${result.state})`) };
+      const closed = { ...result, leftInScratch: left, ...checkpointAfter(`closing the parent issue (${result.state})`) };
       if (!result.closed || closed.checkpoint?.saved === false) return closed;
       try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave }) }; }
       catch (error) { return { ...closed, retire: { retired: false, reason: error.message } }; }
@@ -919,8 +932,8 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       return { ...result, ...checkpointAfter(`closing container #${ticket} (${result.state ?? result.verdict})`) };
     }
     case "retire": {
-      const { snapshotNow } = context();
-      return retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave });
+      const { snapshotNow } = context(), left = leftInScratch(file());
+      return { ...retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave }), leftInScratch: left };
     }
     default: throw new Error("Usage: integration.mjs gate|merge|criteria|close-container|verify-issue|close-issue|retire --option value ...");
   }

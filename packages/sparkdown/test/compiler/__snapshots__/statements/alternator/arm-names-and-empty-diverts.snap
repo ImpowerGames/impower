@@ -4,11 +4,9 @@ LuauSparkdownConditionalAlternatorBlock 12-137
 Newline 137-138
 LuauSparkdownSequentialAlternatorBlock 138-188
 Newline 188-189
-LuauSparkdownSequentialAlternatorBlock 189-247
-Newline 247-248
-ImplicitAction 248-278
-Newline 278-279
-ImplicitAction 279-361
-Newline 361-362
-LuauEndKeyword 362-365
-Newline 365-366
+ImplicitAction 189-219
+Newline 219-220
+ImplicitAction 220-302
+Newline 302-303
+LuauEndKeyword 303-306
+Newline 306-307

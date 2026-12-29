@@ -34,6 +34,8 @@ variables:
     - state
     - theme
     - showing
+
+  SELECTOR_LINE_FUNCTION_NAMES:
     - variant
     - speaker
 
@@ -52,8 +54,8 @@ repository:
     patterns: [
       ParenPropertyIdentifierString, BracketPropertyIdentifierString, SelectorOperator, SelectorScopeAtRule,
       SelectorSupportsAtRule, SelectorAtRule, SelectorSizeAtRule, RecursiveSelectorFunction, NthSelectorFunction,
-      SelectorValueFunction, SimpleSelectorFunction, StyleAttribute, SelectorAttribute, SelectorPseudoClass, Separator,
-      EqualOperator, SelectorBraceOpen, PunctuationBraceClose
+      SelectorValueFunction, SelectorLineFunction, SimpleSelectorFunction, StyleAttribute, SelectorAttribute,
+      SelectorPseudoClass, Separator, EqualOperator, SelectorBraceOpen, PunctuationBraceClose
     ]
 
   SelectorListPart:
@@ -341,6 +343,14 @@ repository:
       - $
       - (?<=[)])
 
+  SelectorLineArgument:
+    patterns: [SelectorNoneParameters, SelectorValueParameters]
+
+  SelectorNoLineLabel:
+    tag: keyword
+    name: keyword.other.selector.none.sd
+    match: none
+
   SimpleSelectorFunction:
     # lookaround: as for `RecursiveSelectorFunction`, a state name with no `(`
     # after it stays `SelectorAttribute`'s, and
@@ -412,6 +422,26 @@ repository:
     stopBefore: $
 
 variants:
+  SelectorLine:
+    from: SelectorValue
+    node: $original
+    of: [SelectorValueFunction]
+    with:
+      SELECTOR_VALUE_FUNCTION_NAMES: '{{SELECTOR_LINE_FUNCTION_NAMES}}'
+    replace:
+      SelectorValueParameters: SelectorLineArgument
+
+  SelectorNone:
+    # lookaround: the rival is `SelectorValueParameters`, which reads every
+    # other argument as a name. Only `none` as the whole argument means no
+    # variant or no speaker (`@variant(none x)` does not), so this rule opens
+    # only where `none` and the `)` follow.
+    from: SelectorValue
+    node: $original
+    of: [SelectorValueParameters]
+    begin: '{{$original}}(?=none{{WS}}*[)])'
+    patterns: [SelectorNoLineLabel]
+
   SelectorKey:
     from: Selector
     node: $original

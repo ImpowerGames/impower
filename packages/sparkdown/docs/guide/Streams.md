@@ -22,8 +22,7 @@ scene start
   RAFFLES: slight problem
   RAFFLES: doors locked
   BUNNY: Anything you can do about it?
-  [[clear phone]]
-  RAFFLES: maybe
+  [[clear phone]] RAFFLES: maybe
   [[close phone]]
 end
 ```
@@ -147,11 +146,12 @@ end
 | `#replace` | `run` | the stream adds to what it holds | Each new run replaces the entries of the runs before it. |
 | `#carry` | a count | `0` | How many of the newest entries stay through a replace and through `[[clear NAME]]`. |
 | `#stack` | `top`, `bottom` | `top` | With `bottom`, each line arrives at the bottom of the stream and the entries before it move up. |
+| `#swap` | `together`, `wait` | `together` | With `wait`, a new page starts once the entries that leave are gone, instead of while they leave. |
 | `#clear` | written with no value, or a live `true` or `false` | the stream keeps its entries | The stream empties when the story shows a line it has no template for. |
 
-The props belong to the stream they are written on, so two streams in one layout can differ. `#clear` works on [every element](./Structure.md#clear-content-that-lasts-one-line). The rest work only on a stream, and on any other element the editor warns "`#advance` only applies to a `stream`." A value a prop does not take gets a warning that says what it takes.
+The props belong to the stream they are written on, so two streams in one layout can differ. `#clear` works on [every element](./Structure.md#clear-content-that-lasts-one-line), and `#swap` on [every element whose contents trade places](./StyleProps.md#one-after-the-other-with-swapwait). The rest work only on a stream, and on any other element the editor warns "`#advance` only applies to a `stream`." A value a prop does not take gets a warning that says what it takes.
 
-A stream that advances by itself starts each line `#pause` after the one before it finishes typing. It waits for a click at the last line before the story leaves the layout's streams, where the next line goes elsewhere, a menu comes up or the story ends, and at any line that ends with `>`, the mark that already means "wait for a click". A click before a wait shows every line up to that wait at once. A line that ends with `>>` is followed at once by the next one, with no `#pause` (see [Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)).
+A stream that advances by itself starts each line `#pause` after the one before it finishes typing. The words start with their entry, while the entries above it may still be moving, so a motion longer than the typing and the `#pause` is still running when the next line starts. It waits for a click at the last line before the story leaves the layout's streams, where the next line goes elsewhere, a menu comes up or the story ends, and at any line that ends with `>`, the mark that already means "wait for a click". A click before a wait shows every line up to that wait at once. A line that ends with `>>` is followed at once by the next one, with no `#pause` (see [Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)).
 
 When more than one stream takes the same line, the line follows on by itself only when every stream that shows and takes it has `#advance=auto`, and it waits the longest of their pauses. If any of them waits for a click, the line waits. A stream that is hidden, such as one inside an `if` that is not true, keeps collecting its lines and does not set the pace. When none of the streams that take a line shows, all of them set the pace.
 
@@ -207,12 +207,29 @@ scene start
 end
 ```
 
-When `RAFFLES: maybe` starts, the first two messages fade over 220ms, BUNNY's question rises to the top over 380ms with the look of a carried entry, and then the next messages arrive. The fades need `opacity` in the transition's properties: a transition that names only `layout` moves the entries but lets their `@initial` and `@hide` looks change at once.
+When `RAFFLES: maybe` starts, three things happen at once: the first two messages fade over 220ms, BUNNY's question rises to the top over 380ms with the look of a carried entry, and "maybe" arrives under it. The next message follows 0.6s after "maybe" is typed. The fades need `opacity` in the transition's properties: a transition that names only `layout` moves the entries but lets their `@initial` and `@hide` looks change at once.
 
-The order of a replace is fixed, and `[[clear NAME]]` keeps the same order. The leaving entries play their `@hide` and are removed, the carried entries then move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and then the next line starts. No separate transition exists for a replace or a clear: `@hide` on the entries is it.
+Everything in a page turn starts together, in the frame the line starts, and `[[clear NAME]]` written on that line turns the page the same way. On a line of its own, `[[clear NAME]]` empties the stream first, and the line after it starts on the emptied page. The leaving entries play their `@hide` where they stand, drawn under the new page. The carried entries move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and the line's own entry arrives. No separate transition exists for a replace or a clear: `@hide` on the entries is it.
 
-The stream's box changes size once as the page turns. It keeps the leaving page's size while those entries leave, then takes the new page's size while the carried entries move, so a box that fits its stream never holds both pages at once. The next run's entries join the stream at that moment, and `@carried` and `@latest` move to their new entries with them, so a style on those states, or one that counts entries such as `@last`, changes as the page turns, not while the old page leaves. A line that continues the carried entry adds to it at that moment too, and the entry moves to its new place as any carried entry does; a continuation that changes the entry's speaker or variant is built anew from its template at its new place instead, since the template reads those labels. The entries' own `@hide` and `@initial` looks still apply: a look that changes an entry's size, such as a padding in `@hide`, changes the box with it while that entry leaves or arrives.
+With `#swap=wait` on the stream, the new page comes once the old one is gone. In this thread the old messages are gone before the next page starts:
 
+```sparkdown
+layout phone {
+  thread {
+    stream #advance=auto #pause=0.6s #replace=run #carry=1 #swap=wait {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+```
+
+The leaving entries play their `@hide` first, and nothing else in the stream changes until they are removed. Then the carried entries move and the line's entry arrives, together, and its words start as they do in any entry. The rest of the line, such as a portrait it changes, does not wait and starts with the line. After a line of text that ends with `>>`, the next line does not start before the old entries are gone. A `[[clear NAME]]` on a line of its own holds nothing: the next line starts at once, and only what it puts into the stream comes after the old entries. `[[clear NAME wait]]` holds the story until the old entries are gone, with or without `#swap=wait`. `#swap=wait` changes nothing on a line where no entry leaves, and an entry whose `@hide` plays nothing makes nothing wait.
+
+The stream's box changes size once as the page turns, in the frame the new page starts, so a box that fits its stream never makes room for both pages at once. The leaving entries give up their room in that frame, and a stream that scrolls shows the new page's end while they keep their place on the screen, cut off at the stream's edges. The room for the run's later lines is there from that frame too. `@carried` and `@latest` move to their new entries with it, so a style on those states, or one that counts entries such as `@last`, changes as the new page starts, while an entry on its way out keeps the look it had. A line that continues the carried entry adds to it at that moment too, and the entry moves to its new place as any carried entry does; a continuation that changes the entry's speaker or variant is built anew from its template at its new place instead, since the template reads those labels. The entries' own `@hide` and `@initial` looks still apply: a look that changes an entry's size, such as a padding in `@initial`, changes the box with it while that entry arrives.
+
+With `#swap=wait`, the leaving entries keep their room, and the box and every look stay as they are until the old page is gone. A padding in `@hide` changes the box while its entry leaves.
+
+- One click while the page turns finishes the turn, with either `#swap`, and shows the page the run ends on.
 - A line that goes elsewhere leaves the old page up. The page turns when the next line that a stream of the layout takes starts.
 - In a layout with more than one stream, each stream with `#replace=run` turns its page when the first line of a new run starts, whichever of the streams takes that line. A line between two waits turns no page.
 - `[[clear NAME]]` empties every stream of the layout, and each stream keeps the newest entries its own `#carry` names, with or without `#replace`. `[[close NAME]]` empties them whatever `#carry` says.
@@ -253,7 +270,7 @@ This is the rule `#clear` has on any element (see [`#clear`: content that lasts 
 - A beat with no words, such as a wait or a picture shown by itself, empties it, unless an `#add=after` entry joins at that beat.
 - A beat that carries on in the same box after a `>` break, and a picture shown while that box waits, leave the entries alone. So does a directive that only opens, closes or clears a layout.
 - A menu shown by itself leaves the entries alone, unless its choices are in the stream's own layout.
-- Every entry leaves by its `@hide`, and the stream's box changes size once, as at a `[[clear NAME]]`. `#carry` keeps none of them.
+- Every entry leaves by its `@hide`, and the stream's box changes size once, as at a `[[clear NAME]]`: as they start to leave, or with `#swap=wait` once they are gone. `#carry` keeps none of them.
 - In a layout with more than one stream, a line only one of them takes empties the others that are marked `#clear`.
 - A picture or name a cast shows with `#clear` leaves with the entry of its line.
 
@@ -295,19 +312,19 @@ scene start
 end
 ```
 
-The thread has the height of all three bubbles from the start. "slight problem" lands at the bottom, "doors locked" lands under it as it moves up, and "any ideas" lands under both.
+The thread has the height of all three bubbles from the start. "slight problem" lands at the bottom, "doors locked" lands under it as it moves up, and "any ideas" lands under both. Each new bubble starts to arrive in the frame its line starts, together with the ones that move up. It is drawn over the last one, which still stands there when they start.
 
 - A gathered run still makes room for every line before the first one shows. The room for the lines that have not started sits above every shown entry, including the entries of earlier runs when no `#replace` takes them away, so the shown entries are together at the bottom.
-- A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up by their `layout` transition when they have one, and jump when they have none.
+- A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up at the same time, by their `layout` transition when they have one, and jump when they have none. When the next line starts while they still move, they go on from where they are.
 - The entries stay in line order, so a style that counts them, such as `@nth_child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `(@nth_child(2)) { order = -1 }` puts the second line above the first once it shows.
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify_content = "flex-start"`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
-- At a replace (see [Replacing at each run](#replacing-at-each-run)), the first line of the new run holds its room at the bottom while the carried entries move, and the carried entries go straight to the place just above that room, in line order, in one move. The first line then arrives without moving them, and each later line pushes them up, so they are at the top of the page once the run's last line has landed. The preview on a line inside the run, a step back and a loaded save show the carried entries and the run's lines up to that line at the bottom, with the room for the later lines above them.
+- At a replace (see [Replacing at each run](#replacing-at-each-run)), the first line of the new run arrives at the bottom, and the carried entries go straight to the place just above it, in line order, in one move. Each later line pushes them up, so they are at the top of the page once the run's last line has landed. The preview on a line inside the run, a step back and a loaded save show the carried entries and the run's lines up to that line at the bottom, with the room for the later lines above them.
 - A click during a run shows the remaining lines at once, settled.
 - The built-in `exchange` layout fills from the top.
 
 ### Live values
 
-`#advance`, `#pause`, `#replace`, `#carry` and `#stack` take a live value written with `{ }`, as any prop does:
+`#advance`, `#pause`, `#replace`, `#carry`, `#stack` and `#swap` take a live value written with `{ }`, as any prop does:
 
 ```sparkdown
 store message_pause = "0.6s"
@@ -334,6 +351,7 @@ A stream reads its settings when a line starts, so a change applies from the nex
 
 - `#advance` and `#pause` decide how that line moves on to the one after it.
 - `#replace` decides whether the next run turns the page, and `#carry` how many entries stay when it does.
+- `#swap` is read when the page turns.
 - `[[clear NAME]]` reads `#carry` when it runs.
 - `#stack` stacks the whole stream the new way when that line starts.
 
@@ -390,7 +408,7 @@ scene start
 end
 ```
 
-SAM's question types in the draft, and the thread holds nothing for it. A click on it empties the draft, fades the two messages, and the question's bubble arrives at the place above the bottom slot, where "maybe" then arrives.
+SAM's question types in the draft, and the thread holds nothing for it. A click on it empties the draft and fades the two messages while the question's bubble arrives at the place above the bottom slot, where "maybe" then arrives.
 
 A line ends when the story moves on from it: when the next beat starts, whether that beat is another line, a directive such as `[[close phone]]`, or the end of the scene. A line that has finished typing and waits at a `>` has not ended.
 
@@ -398,7 +416,8 @@ A line ends when the story moves on from it: when the next beat starts, whether 
 - The entry takes its place in line order and belongs to the run in which it joins. With `#replace=run` it joins the new page as its first entry, the page's box is sized with it included, and it leaves at the replace after that unless `#carry` keeps it. Without `#replace` it joins after the entries already shown.
 - A run holds no room for the line it ends on, since that line's entry joins the next run. When the line is followed by more lines of the same run, as when it does not end with `>` in a stream that advances by itself, the entry joins part-way through the run, and the run's box holds room for it from the start.
 - It arrives at its own place by `@initial` and `@show`, as any entry does, whether or not its transition names `layout`.
-- At a replace or a `[[clear NAME]]`, the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry arrives, together; then the next line starts. Otherwise the entry arrives and then the next line starts.
+- It arrives first, and the next line's own entry follows once it is in place, so a sent reply is in the thread before the answer to it. Only that entry and its words wait. The rest of the next line, such as a portrait it changes, starts at once.
+- At a replace or a `[[clear NAME]]`, the entry arrives with the new page: while the leaving entries play `@hide`, the box takes its new size and the carried entries move. With `#swap=wait` on the stream, all of that starts once the leaving entries are gone, so the old page, the reply and the answer come one after the other.
 - It is `@latest` only while no newer entry exists, and `@carried` when a replace or a `[[clear NAME]]` keeps it, as any entry is.
 
 The join comes before whatever takes the stream away. When the next beat closes the stream's layout, or the story ends, the entry joins at once and complete, with no `@initial` or `@show` of its own, and the draft is emptied with it: a reply written `SAM [send]: Got it. >` and followed by `[[close phone]]` shows the click, the bubble in the thread and the strip empty, and then the phone closing by its own exit. A join at a close or at the end of the story never turns the page, whatever the stream's `#replace` and `#carry`: the entry joins after the entries already shown, and the whole thread stays, at a close until the layout's exit takes it. When the next beat clears the stream with `[[clear phone]]`, the entry joins the fresh page as at a replace.
@@ -495,7 +514,7 @@ scene start
 end
 ```
 
-A click on the first reply empties the draft, fades the two messages, and the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
+A click on the first reply empties the draft and fades the two messages while the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
 
 The word names an element by its name or by one of its classes, as a `define style.NAME { … }` does (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first one written in the stream's own layout that carries the word; the entry itself does not count.
 
@@ -505,7 +524,7 @@ The word names an element by its name or by one of its classes, as a `define sty
 - The entry's `@initial` and `@show` play as any entry's do.
 - When the element was not on screen just before the entry arrived, the entry arrives as any entry does.
 
-With `#add=after` the entry moves when it is added, which is when its line ends. At a replace or a `[[clear NAME]]`, the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry travels from the named element, together; then the next line starts. A close of the stream's layout starts after the move ends, so `SAM [send]: Got it. >` followed by `[[close phone]]` shows the bubble rise into the thread before the phone closes.
+With `#add=after` the entry moves when it is added, which is when its line ends. At a replace or a `[[clear NAME]]`, it travels while the leaving entries play `@hide`, the box takes its new size and the carried entries move, or with `#swap=wait` on the stream, once the leaving entries are gone. The next line's own entry follows when it is in place. A close of the stream's layout starts after the move ends, so `SAM [send]: Got it. >` followed by `[[close phone]]` shows the bubble rise into the thread before the phone closes.
 
 A template without `#add=after` moves its entry when its line starts. In a gathered run the room kept for the entry stays at the entry's place, and the entry travels to it. Here each of SAM's lines types in a status bar at the top of the screen and drops from it into the log:
 
@@ -642,7 +661,7 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 - With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up. It leaves when `[[clear NAME]]`, or a `#replace` or `#clear` on the stream, removes that entry.
 - If the next line shows a picture of the same character, the picture is replaced, not emptied, so the entry stays and only its `#variant` changes.
 
-When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream take turns: at a replace or a clear, the old ones are gone before the next line starts (see [Replacing at each run](#replacing-at-each-run)).
+When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream trade places by the same rule (see [Replacing at each run](#replacing-at-each-run)).
 
 With `#swap=wait` on the cast, the new entry arrives once the old one is gone, and the old one keeps its room until then:
 

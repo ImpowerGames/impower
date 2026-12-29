@@ -93,7 +93,7 @@ async function harness(stored: Record<string, string>) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await import("../../../packages/opfs-workspace/src/opfs-workspace");
-  const settings = { scriptFiles: "*.{sd,luau}", imageFiles: "*.{png,jpg}", audioFiles: "*.mp3", videoFiles: "*.mp4", fontFiles: "*.ttf" };
+  const settings = { scriptFiles: "*.{sd,sdm}", imageFiles: "*.{png,jpg}", audioFiles: "*.mp3", videoFiles: "*.mp4", fontFiles: "*.ttf" };
   await (globalThis as any).onmessage({ data: {
     jsonrpc: "2.0", method: "workspace/didChangeConfiguration", params: { settings },
   } });

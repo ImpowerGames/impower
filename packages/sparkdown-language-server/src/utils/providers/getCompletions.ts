@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -141,16 +141,20 @@ import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPosit
 import { isAfterSpace, staysClosedAt } from "./unaskedCompletions";
 import {
   addDeclaredPropertyCompletions,
+  type DefinitionPlace,
+  definitionPlacesAt,
   isInDefineMethod,
   isNamingNewProperty,
   openMarkCompletions,
   typedOpenMark,
   writtenKeysAt,
+  writtenKindsAt,
 } from "./declaredPropertyHelp";
 import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { amendTargetCompletions } from "./amendTargetHelp";
-import { newPropertyCompletions } from "./newPropertyHelp";
+import { newPropertyCompletions, newPropertyValueAtCursor } from "./newPropertyHelp";
 import { asTableEntry } from "./structPropertyCompletion";
+import { asPropertyValue } from "./typedCompletions";
 import { addStructPropertyNameCompletions, KEYFRAME_POSITION_KEYWORDS, traverse } from "./structPropertyNames";
 import {
   ALTERNATOR_KEYWORDS,
@@ -177,6 +181,7 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
+import { selectorCombinatorCompletions, typedCombinator } from "./selectorCombinatorHelp";
 import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
@@ -374,7 +379,7 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+|(?<=(?:^|[\r\n])\s*)(?:>{1,2}|[+]))$/u;
 
 const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
 
@@ -1644,10 +1649,12 @@ const addConfigValueCompletions = (
   context: CompletionContext | undefined,
   listed: ReadonlySet<string>,
   spacing: string,
+  kinds: readonly string[] = [],
 ) => {
   const quoted = quote !== "none";
   const options = new Map<string, CompletionItem>();
   addStructPropertyValueCompletions(options, program, config, "", type, name, path, "", 0, context);
+  addStructReferenceCompletions(options, program, kinds.flatMap(typedImageTypes));
   for (const [label, item] of options) {
     const reference = item.kind === CompletionItemKind.Constructor ? item.labelDetails?.description : undefined;
     if (reference && type !== "style") {
@@ -1689,17 +1696,19 @@ const addPlainValueCompletions = (
   range: Range,
   context: CompletionContext | undefined,
   spacing: string,
+  edited: { type: string; name: string } | undefined,
+  kinds: readonly string[],
 ) => {
   const options = new Map<string, CompletionItem>();
-  addConfigValueCompletions(options, program, config, type, name, path, "none", '"', range, context, new Set(), spacing);
+  addConfigValueCompletions(options, program, config, type, name, path, "none", '"', range, context, new Set(), spacing, kinds);
   for (const [label, item] of options) {
-    if (item.kind !== CompletionItemKind.Constructor) {
+    if (item.kind !== CompletionItemKind.Constructor || STYLING_DEFINE_TYPES.includes(type)) {
       completions.set(label, item);
       continue;
     }
     if (!REFERENCE_NAME.test(label)) continue;
     const offered = item.labelDetails?.description ?? "";
-    const written = label === name ? type : undefined;
+    const written = label === edited?.name ? edited.type : undefined;
     if (!IMAGE_TYPES.includes(offered)) {
       if (offered !== written) completions.set(label, item);
       continue;
@@ -2349,6 +2358,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }
@@ -3329,11 +3343,69 @@ const completionsAt = (
     return declared.has(name);
   };
 
+  const addFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt) => {
+    const { key, quote, closed, typedFrom, restTo } = value;
+    const typed = read(typedFrom, documentCursorOffset);
+    for (const place of places) {
+      const { type, name, path } = place;
+      const comma = quote && STYLING_DEFINE_TYPES.includes(type) ? typed.lastIndexOf(",") : -1;
+      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
+      addConfigValueCompletions(
+        completions,
+        program,
+        config,
+        type,
+        name,
+        "." + [...path, key].join("."),
+        quote ? (closed ? "closed" : "open") : "none",
+        quote ?? '"',
+        document.range(entryFrom, restTo),
+        context,
+        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
+        valueSpacing(value, entryFrom, read),
+        writtenKindsAt(program, config, place, key),
+      );
+    }
+  };
+
+  const addPlainFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt, edited?: { type: string; name: string }) => {
+    for (const place of places) {
+      const { type, name, path } = place;
+      addPlainValueCompletions(
+        completions,
+        program,
+        config,
+        type,
+        name,
+        "." + [...path, value.key].join("."),
+        document.range(value.typedFrom, value.restTo),
+        context,
+        valueSpacing(value, value.typedFrom, read),
+        edited,
+        writtenKindsAt(program, config, place, value.key),
+      );
+    }
+  };
+
   const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
   const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
   const luauPosition = members
     ? undefined
     : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
+  const newValue = members ? null : newPropertyValueAtCursor(document, tree, scripts, program, config, documentCursorOffset);
+  if (newValue) {
+    const { places, value } = newValue;
+    if (value.quote) addFieldValues(places, value);
+    else addPlainFieldValues(places, value);
+    for (const [index, [label, item]] of [...completions].entries()) completions.set(label, asPropertyValue(item, index));
+    if (value.quote && completions.size > 0) return buildCompletions();
+    if (!value.quote && !luauPosition) {
+      const typed = read(value.typedFrom, documentCursorOffset);
+      addNames(typed, typed.length);
+      addLibraryGlobals(typed, typed.length);
+      return buildCompletions();
+    }
+  }
   if (luauPosition) {
     const { typed } = luauPosition;
     const { names, keywords } = (isAfterSpace(context) && luauPosition.continuing) || luauPosition;
@@ -3506,6 +3578,19 @@ const completionsAt = (
       }
       return buildCompletions();
     }
+    const combinator = typedCombinator(keyBefore);
+    if (keying && bodyCursor && braceDefine.type === "style" && combinator && fieldStart?.form !== "table") {
+      const after = lineText.slice(position.character).trimEnd();
+      const combinatorRest = /^>*/.exec(after)![0].length;
+      const range = document.range(
+        documentCursorOffset - combinator.length,
+        documentCursorOffset + combinatorRest,
+      );
+      for (const item of selectorCombinatorCompletions(after.slice(combinatorRest), !!parenKey, range)) {
+        completions.set(item.label, item);
+      }
+      return buildCompletions();
+    }
     const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(keyBefore);
     if (
       bodyCursor &&
@@ -3650,44 +3735,14 @@ const completionsAt = (
       const mayListItem = plainDefine && braceDefine.type !== "config" && fieldStart?.form === "table";
       if (!mayListItem || completions.size > 0) return buildCompletions();
     }
-    const addFieldValues = (cursor: DefineCursor, value: ConfigDefineValueAt) => {
-      const { key, quote, closed, typedFrom, restTo } = value;
-      const typed = read(typedFrom, documentCursorOffset);
-      const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
-      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
-      addConfigValueCompletions(
-        completions,
-        program,
-        config,
-        braceDefine.type,
-        braceDefine.name,
-        "." + [...cursor.path, key].join("."),
-        quote ? (closed ? "closed" : "open") : "none",
-        quote ?? '"',
-        document.range(entryFrom, restTo),
-        context,
-        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-        valueSpacing(value, entryFrom, read),
-      );
-    };
     const plainValue = bodyCursor ? null : entryCursor?.value;
     if (entryCursor && plainValue?.key && !plainValuePart) {
       const typed = read(plainValue.typedFrom, documentCursorOffset);
       if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
         if (plainValue.quote) {
-          addFieldValues(entryCursor, plainValue);
+          addFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue);
         } else {
-          addPlainValueCompletions(
-            completions,
-            program,
-            config,
-            braceDefine.type,
-            braceDefine.name,
-            "." + [...entryCursor.path, plainValue.key].join("."),
-            document.range(plainValue.typedFrom, plainValue.restTo),
-            context,
-            valueSpacing(plainValue, plainValue.typedFrom, read),
-          );
+          addPlainFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue, braceDefine);
           addNames(typed, typed.length);
           addLibraryGlobals(typed, typed.length);
         }
@@ -3711,22 +3766,24 @@ const completionsAt = (
         addStructAccessPathCompletions(completions, program, typed, typed.length);
         return buildCompletions();
       }
-      if (!valuePart) addFieldValues(bodyCursor, valueTyping);
+      if (!valuePart) addFieldValues(definitionPlacesAt(program, config, braceDefine, bodyCursor.path), valueTyping);
       if (!quote) {
         addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
-        addDefineNumberCompletions(
-          completions,
-          program,
-          config,
-          document,
-          tree,
-          documentCursorOffset,
-          braceDefine.type,
-          braceDefine.name,
-          [...bodyCursor.path, key],
-          valueTyping,
-          !!defineNode && !!configKindOf(defineNode, read),
-        );
+        for (const { type, name, path } of definitionPlacesAt(program, config, braceDefine, bodyCursor.path)) {
+          addDefineNumberCompletions(
+            completions,
+            program,
+            config,
+            document,
+            tree,
+            documentCursorOffset,
+            type,
+            name,
+            [...path, key],
+            valueTyping,
+            !!defineNode && !!configKindOf(defineNode, read),
+          );
+        }
       }
       return buildCompletions();
     }

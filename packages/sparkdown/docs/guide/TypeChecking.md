@@ -75,7 +75,7 @@ override item.sword {
 The editor underlines `"very"` and `"slow"`, each with the warning "Expected this to be 'number', but got 'string'". The values of a `define`, an `override` and a `replace` are all checked in this way.
 
 - A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
-- A property whose first value is another definition, such as `equipped = weapon.axe`, takes any definition, of any kind. To let it take only a `weapon`, write its type: `equipped: weapon = weapon.axe`.
+- A property whose first value is another definition, such as `equipped = weapon.axe`, takes the definitions of that kind: here a `weapon`. `equipped = hero.ann` in another definition warns "Expected this to be 'weapon', but got 'hero'". To let the property hold more than one kind, [write its type](#types-in-a-definition): `equipped: weapon | hero = weapon.axe`. An `image`, a `layeredimage` and a `filteredimage` can always take each other's place, and so can an `audio`, a `layeredaudio` and a `synth`.
 - A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
 - Some numbers of the built-in kinds have a range, and one outside it is underlined: `volume = 1.5` in a `synth` warns "`volume` is 1.5, outside its range of 0 to 1." These are the numbers of a `synth` and a `typewriter`, the `font_weight` of a `font`, and the opacities in a `graphic`, a `shadow` and a `gradient`. The numbers of the other kinds, `style` among them, have no range.
 - A property that you add with `declare` has the type of the value you add it with, in every other block that gives it a value.
@@ -125,7 +125,7 @@ An `override` or `replace` block takes types in the same way. A definition insid
 
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 
-`= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, and in an `override`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
+`= nil` works for a whole kind. In `define hero { … }` it gives the property no value to start with. In `override hero { … }` it [clears the property](./AnimationTheme.md#changing-an-existing-definition), and the editor underlines it if the type does not allow `nil`, as it does for `number`. In `override hero.ann { … }` it removes Ann's own value, so she has the value she inherits again. In `define hero.ann` and `replace hero.ann` it has nothing to remove, and the editor says so. The kinds `animation`, `framing`, `morph`, `style`, `texteffect` and `theme` take no `nil` at all.
 
 A type does nothing in a `style`, and the editor says so if you write one there.
 
@@ -245,6 +245,8 @@ end
 ```
 
 Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name. A block whose property has a type, such as `timing: Timing = { duration = 1 }`, also has the names of that type.
+
+A property that holds another definition is followed. When `define soldier` starts with `equipped = weapon.axe`, or writes `equipped: weapon`, `{soldier.kim.equipped.powr}` gets the warning "Key `powr` not found in table `weapon`. Did you mean `power`?". A property that only one weapon adds, such as a `blade` that `weapon.axe` declares, gets no warning there, since `equipped` may hold that weapon.
 
 The name of the definition is checked too. Misspell it, `{character.heor.name}`, and the editor says "Key `heor` not found in table `character`. Did you mean `hero`?", with the same quick fix. A name is known when a definition has it, or when a script of the project gives it to any table, as `character.guest = new character()` does. A kind takes every name once a script writes a computed key to it, as in `character[key] = …`. Names of images, sounds, videos, fonts, layers and styles are not checked here, so `image.lgoo` gets no warning in a script: files and layouts can give those names.
 

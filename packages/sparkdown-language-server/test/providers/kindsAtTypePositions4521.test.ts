@@ -73,12 +73,12 @@ describe("completion where a type is written offers the kinds (I-4521)", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  test("a `.luau` file that a script runs", async () => {
+  test("a `.sdm` file that a script runs", async () => {
     const { at } = await typedDocument("local x: @1\n", LUAU_FILE, { [SCRIPT]: `run "main"\n\n${DEFINITIONS}` });
     expect((await at("1")).labels).toEqual(expect.arrayContaining(["item", "character", "number"]));
   });
 
-  test("a `.luau` file on its own has the built-in kinds", async () => {
+  test("a `.sdm` file on its own has the built-in kinds", async () => {
     const { labels } = await (await typedDocument("local x: @1\n", LUAU_FILE)).at("1");
     expect(labels).toEqual(expect.arrayContaining(["character", "number"]));
     expect(labels).not.toContain("item");

@@ -7,9 +7,13 @@ import type { PreviewRouteDecision } from "@impower/spark-engine/src/game/core/t
 import { expandLineRanges } from "@impower/spark-engine/src/game/core/utils/executedLineRanges";
 import {
   choiceSentence,
+  forgetChange,
   isPinned,
+  isPlayed,
+  isTaken,
   ordinal,
   pinChange,
+  routeDecisionsOf,
   stopIsPinned,
   unpinChange,
 } from "@impower/spark-web-player/src/route/routeView";
@@ -22,7 +26,7 @@ const NO_MARKS: SetEditorRouteMarksParams = { choices: [], forced: [] };
 
 const choicesOf = (view: HostedRouteView): PreviewRouteDecision[] => {
   const seen = new Set<string>();
-  return (view.route?.decisions ?? []).filter((decision) => {
+  return routeDecisionsOf(view).filter((decision) => {
     if (!decision.options) {
       return false;
     }
@@ -42,6 +46,9 @@ const choiceTitle = (decision: PreviewRouteDecision) => {
     : line;
 };
 
+const markIcon = ({ kind }: PreviewRouteDecision): EditorChoiceMark["icon"] =>
+  kind === "pinned" || kind === "played" ? kind : "auto";
+
 export const routeMarks = (
   view: HostedRouteView | null,
 ): SetEditorRouteMarksParams => {
@@ -52,15 +59,14 @@ export const routeMarks = (
   const choices: EditorChoiceMark[] = choicesOf(view).map((decision) => ({
     uri: decision.location.uri,
     line: decision.location.range.start.line,
-    icon: decision.kind === "pinned" ? "pinned" : "auto",
+    icon: markIcon(decision),
     title: choiceTitle(decision),
-    text: choiceSentence(decision, route.target),
+    text: choiceSentence(decision, route.target, view),
     options: (decision.options ?? []).map((option) => ({
       text: option.text,
-      taken:
-        option.location.uri === decision.location.uri &&
-        option.location.range.start.line === decision.location.range.start.line,
+      taken: isTaken(decision, option),
       pinned: isPinned(view.pins, option),
+      played: isPlayed(view, option),
     })),
     unpin: stopIsPinned(view.pins, decision),
     ...(view.pinNote ? { note: view.pinNote } : {}),
@@ -91,6 +97,10 @@ export const choiceMarkAction = (
   }
   if (action.kind === "unpin") {
     return { kind: "changePins", change: unpinChange(view.pins, decision) };
+  }
+  if (action.kind === "forget") {
+    const change = forgetChange(view, decision);
+    return change && { kind: "changePins", change };
   }
   const option = decision.options?.[action.option];
   return option

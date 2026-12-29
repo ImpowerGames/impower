@@ -308,10 +308,10 @@ describe("a syntax error's message names the document's lines", () => {
   });
 });
 
-describe("a .luau file's errors are the official parser's", () => {
+describe("a .sdm file's errors are the official parser's", () => {
   const errorsIn = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.file === "snippet.luau" && d.severity === DiagnosticSeverity.Error)
+      .filter((d) => d.file === "snippet.sdm" && d.severity === DiagnosticSeverity.Error)
       .map(({ range, message }) => `${range!.start.line}:${range!.start.character}-${range!.end.line}:${range!.end.character} ${message}`)
       .sort();
   for (const snippet of [
@@ -331,14 +331,14 @@ describe("a .luau file's errors are the official parser's", () => {
     test(JSON.stringify(snippet), () => {
       const official = officialErrorList(snippet, { luauFile: true }).sort();
       expect(official.length).toBeGreaterThan(0);
-      expect(errorsIn({ "snippet.luau": snippet }), "read on its own").toEqual(official);
-      expect(errorsIn({ "main.sd": 'run "snippet"\n', "snippet.luau": snippet }), "through a `run`").toEqual(official);
+      expect(errorsIn({ "snippet.sdm": snippet }), "read on its own").toEqual(official);
+      expect(errorsIn({ "main.sd": 'run "snippet"\n', "snippet.sdm": snippet }), "through a `run`").toEqual(official);
     });
   }
 
   test("text after an end is Luau's statement, not story text", () => {
-    const messages = diagnoseFilesDetailed({ "snippet.luau": "function f()\nend x\n" })
-      .filter((d) => d.file === "snippet.luau")
+    const messages = diagnoseFilesDetailed({ "snippet.sdm": "function f()\nend x\n" })
+      .filter((d) => d.file === "snippet.sdm")
       .map((d) => d.message);
     expect(messages).toContain("Incomplete statement: expected assignment or a function call");
     expect(messages.filter((m) => m.includes("read as a line of story text"))).toEqual([]);

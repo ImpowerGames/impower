@@ -50,7 +50,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"The opening, 1.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"The opening, 1."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"gives-a-route-into-another-scene-the-file-s-globals","marks":{"area":"start-scene-1750","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/startScene1750.test.ts","test":"a top-level run > gives a route into another scene the file's globals"}}}
-{"file":"helpers.luau","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
+{"file":"helpers.sdm","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
 {"file":"main.sd","text":"store base = 10\nrun helpers\nscene start\n  Loaded {loads} with {derived}.\n  -> forest\nend\nscene forest\n  {greet()} from the forest.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"start","target":{"kind":"flow","name":"forest"}},"expected":{"op":"start","ok":true}}
@@ -65,7 +65,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Outer 2.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Outer 2."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:8:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:8:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"reads-the-file-s-locals","marks":{"area":"start-scene-1750","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/startScene1750.test.ts","test":"a const function at the top level of a Luau file a top-level run loads > reads the file's locals"}}}
-{"file":"helpers.luau","text":"local n = 7\nconst function f() return n end\nresult = f()\n"}
+{"file":"helpers.sdm","text":"local n = 7\nconst function f() return n end\nresult = f()\n"}
 {"file":"main.sd","text":"run \"helpers\"\nscene start\n  Result {result}.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}}
@@ -73,7 +73,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"runs-a-run-inside-a-scene-where-its-line-stands","marks":{"area":"start-scene-1750","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/startScene1750.test.ts","test":"a top-level run > runs a run inside a scene where its line stands"}}}
 {"file":"main.sd","text":"store n = 0\nscene start\n  Before {n}.\n  run step\n  After {n}.\n  run step\n  Last {n}.\nend\n"}
-{"file":"step.luau","text":"n = n + 1\n"}
+{"file":"step.sdm","text":"n = n + 1\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Before 0.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Before 0."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:3","previous":"main.sd:3:1","restsAfter":"main.sd:3:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
@@ -81,7 +81,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Last 2.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Last 2."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:8:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:8:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"runs-its-file-once-after-the-script-s-stores-and-before-start-s-fb93acf0","marks":{"area":"start-scene-1750","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/startScene1750.test.ts","test":"a top-level run > runs its file once, after the script's stores and before start's first line"}}}
-{"file":"helpers.luau","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
+{"file":"helpers.sdm","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
 {"file":"main.sd","text":"store base = 10\nrun helpers\nscene start\n  Loaded {loads} with {derived}.\n  -> forest\nend\nscene forest\n  {greet()} from the forest.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
@@ -89,7 +89,7 @@
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Hi from the forest.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hi from the forest."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:9:1","previous":"main.sd:8:1","restsAfter":"main.sd:8:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"runs-its-file-once-again-for-each-fresh-start-of-the-story","marks":{"area":"start-scene-1750","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/startScene1750.test.ts","test":"a top-level run > runs its file once again for each fresh start of the story"}}}
-{"file":"helpers.luau","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
+{"file":"helpers.sdm","text":"loads = (loads or 0) + 1\nderived = base + 1\nfunction greet() return \"Hi\" end\n"}
 {"file":"main.sd","text":"store base = 10\nrun helpers\nscene start\n  Loaded {loads} with {derived}.\n  -> forest\nend\nscene forest\n  {greet()} from the forest.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}

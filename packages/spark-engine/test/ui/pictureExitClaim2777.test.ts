@@ -84,7 +84,7 @@ const live = (game: Game) => {
 async function tick(coordinator: Coordinator<Game>, times = 10) {
   for (let i = 0; i < times; i += 1) {
     await flushMicrotasks(20);
-    coordinator.onUpdate({ deltaMS: 100 } as Clock);
+    (coordinator as any)._onTick?.(100);
   }
   await flushMicrotasks(30);
 }

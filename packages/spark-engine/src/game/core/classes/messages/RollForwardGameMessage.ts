@@ -1,7 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
-import type { RollResult, RollTarget } from "../../types/RunHistory";
+import type { RollTarget, SkipResult } from "../../types/RunHistory";
 
 export type RollForwardGameMethod = typeof RollForwardGameMessage.method;
 
@@ -10,7 +10,7 @@ export interface RollForwardGameParams {
   hold?: boolean;
 }
 
-export type RollForwardGameResult = RollResult & {
+export type RollForwardGameResult = SkipResult & {
   run?: number | null;
   held?: boolean;
 };

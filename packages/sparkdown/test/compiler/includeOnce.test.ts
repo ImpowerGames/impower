@@ -161,10 +161,10 @@ describe("a script of a project of three scripts", () => {
 
 describe("a Luau file that main runs twice", () => {
   const luau = (name: string, text: string): File => ({
-    uri: `file://proj/${name}.luau`,
+    uri: `file://proj/${name}.sdm`,
     type: "script",
     name,
-    ext: "luau",
+    ext: "sdm",
     text,
     version: 1,
     languageId: "luau",

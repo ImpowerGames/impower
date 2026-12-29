@@ -1,3 +1,4 @@
+import { authoredPath } from "./localPlaces";
 import {
   createSceneAssetCapture,
   type SceneAssetCapture,
@@ -99,7 +100,7 @@ const declaredDirectives = (root: ProgramRoot, uris: Iterable<string>): Map<stri
         if (!name) continue;
         const entry = own.get(name) ?? { directives: [], reads: [] };
         entry.directives.push(...store.directives);
-        entry.reads.push(...store.reads.flatMap((read) => (strings[read] ? [strings[read]!] : [])));
+        entry.reads.push(...store.reads.flatMap((read) => (strings[read] ? [authoredPath(strings[read]!)] : [])));
         own.set(name, entry);
       }
     }
@@ -414,8 +415,9 @@ export const captureProgramAssets = (
           break;
         }
         case Op.GetVar: {
-          const declared = declaredByName.get(strings[arg] ?? "");
-          stores.set(strings[arg] ?? "", declared);
+          const read = authoredPath(strings[arg] ?? "");
+          const declared = declaredByName.get(read);
+          stores.set(read, declared);
           if (declared) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             for (const directive of declared) {
@@ -444,7 +446,7 @@ export const captureProgramAssets = (
           break;
         }
         case Op.CallVar: {
-          const variable = strings[arg] ?? "";
+          const variable = authoredPath(strings[arg] ?? "");
           if (flagsOf(word0) & CALL_TUNNEL) {
             capture.dynamic = true;
           } else if (variable && !variable.startsWith("$")) {

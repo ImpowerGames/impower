@@ -27,6 +27,14 @@ test("the formatter's own rewrites are no token change", () => {
   expect(tokenChange(fn("  local x = 1   -- note   "), fn("  local x = 1 -- note"))).toBeUndefined();
 });
 
+test("a block's lines written apart are no token change, and a line of text is", () => {
+  const scene = (...lines: string[]) => `scene main\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
+  expect(tokenChange(scene("match n", "  | 1 => One.", "    Two.", "end"), scene("match n", "  | 1 =>", "    One.", "    Two.", "end"))).toBeUndefined();
+  expect(tokenChange(scene("if x then", "  & n = 1 end"), scene("if x then", "  & n = 1", "end"))).toBeUndefined();
+  expect(tokenChange("layout hud { row {\n  text \"A\" } }\n", "layout hud {\n  row {\n    text \"A\"\n  }\n}\n")).toBeUndefined();
+  expect(tokenChange(scene("match n", "  | 1 => One. Two.", "end"), scene("match n", "  | 1 => One.", "    Two.", "end"))).toMatch(/broken/);
+});
+
 test("re-indenting a comment's later lines is no token change", () => {
   expect(tokenChange(fn("  local x = 1 --[[a\nb]]"), fn("  local x = 1 --[[a\n  b]]"))).toBeUndefined();
 });

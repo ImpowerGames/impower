@@ -214,14 +214,13 @@ describe("a comment after a closing `end` is not story text", () => {
         "Values {m()}.",
       ),
     ],
-    ["an if block", statement("if true then x = 1 end", "Values {x}.")],
-    ["a do block", statement("do x = 1 end", "Values {x}.")],
+    ["an if block", statement("& if true then x = 1 end", "Values {x}.")],
     [
       "a while block",
-      statement("while x < 1 do x = x + 1 end", "Values {x}."),
+      statement("& while x < 1 do x = x + 1 end", "Values {x}."),
     ],
-    ["a for block", statement("for i = 1, 1 do x = i end", "Values {x}.")],
-    ["an `&` do line", statement("& do x = 1 end", "Values {x}.")],
+    ["a for block", statement("& for i = 1, 1 do x = i end", "Values {x}.")],
+    ["a do block", statement("& do x = 1 end", "Values {x}.")],
     [
       "a multi-line function",
       declaration("function m()\n  return 1\nend", "Values {m()}."),

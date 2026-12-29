@@ -47,6 +47,7 @@ import { ALIAS_FORM } from "./syntax/aliasForm";
 import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
+import { CHARACTER_NAMED_NONE } from "./syntax/characterNamedNone";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
@@ -81,6 +82,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   AMEND_HEADER_FORM,
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
+  CHARACTER_NAMED_NONE,
   CUE_VARIANTS,
   DIRECTIVE_ILLEGAL_CHAR,
   DIRECTIVE_SYNTAX,
