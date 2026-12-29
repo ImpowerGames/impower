@@ -50,8 +50,8 @@ describe("a define body offers a field exactly where the compiler reads one (I-4
     ["a stray value, then a sum", "KEY = 1 2\n3 + 4\n", true, true],
     ["a stray value, then a sum over two lines", "KEY = 1 2\n3 +\n4\n", true, true],
     ["a table with an open call", "KEY = { f( }\n", true, true],
-    ["an operator and a comment line", "KEY = 1 +\n-- note\n", true, true],
-    ["a stray value, an operator and a comment line", "KEY = 1 2\n3 +\n-- note\n", true, true],
+    ["an operator and a comment line", "KEY = 1 +\n-- note\n", false, false],
+    ["a stray value, an operator and a comment line", "KEY = 1 2\n3 +\n-- note\n", false, false],
     ["an operator", "KEY = 1 +\n", false, false],
     ["a finished value", "KEY = 1\n", true, true],
   ];

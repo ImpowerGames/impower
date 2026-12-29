@@ -28,11 +28,11 @@ const EYEBALL = "M-5,50 C-5,20 105,20 105,50 C105,80 -5,80 -5,50Z";
 
 const art = (width: number, stroke = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 100">
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="eyelash-left" d="${UPPER}" fill="#111"${stroke}/>
-<path data-name="eyelash-left" d="${LOWER}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="eyelash_left" d="${UPPER}" fill="#111"${stroke}/>
+<path data-name="eyelash_left" d="${LOWER}" fill="#111"/>
 </g>
-<g data-name="eyes.closed"><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/></g>
+<g data-name="eyes.closed"><path data-name="eyelash_left" d="${CLOSED}" fill="#111"/></g>
 <g data-name="mouth.shut default"><path data-name="lip" d="M0,80L50,90L100,80Z"/></g>
 <g data-name="mouth.wide"><path data-name="lip" d="M0,80L50,99L100,80Z"/></g>
 </svg>`;

@@ -125,6 +125,7 @@ describe("a local or parameter that shares a store's name", () => {
       ),
     ).toEqual([
       "L2:8 Duplicate identifier `health`. A local named `health` already exists",
+      `L2:2 ${coded("store-inside-function")}`,
     ]);
   });
 

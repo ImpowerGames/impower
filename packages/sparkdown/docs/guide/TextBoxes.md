@@ -93,7 +93,7 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 
 ## 22.5 A layout for each kind of text
 
-A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself, inside `textbox` when the box lists it, and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). The body of `textbox` holds the elements those layouts share, and its `slot` lists the layouts that take turns there ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
+A line goes to every open layout that holds its kind, in an element named after the kind or a [`content`](./Layouts.md#where-a-lines-text-goes-content) that takes it, and when none does, the layout named after the kind opens by itself, inside `textbox` when the box lists it, and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). The body of `textbox` holds the elements those layouts share, and its `slot` lists the layouts that take turns there ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
 
 ```sparkdown
 replace layout textbox {
@@ -127,7 +127,7 @@ To keep the box on screen through beats with no text, write `[[open textbox]]`. 
 A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` ([Variants](./Variants.md)). `[<]` is short for `[left]` and `[>]` for `[right]`.
 
 - In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
-- A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
+- A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)). A layout of your own takes the line even while the story holds the text box open ([A layout of your own for a variant](./Variants.md#a-layout-of-your-own-for-a-variant)).
 - In a style, `(#variant=left) { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
 
@@ -334,7 +334,7 @@ end
 - The `[earlier]` messages are already there when the thread opens. Their variant has a typewriter with `letter_pause = 0`, its template has no typing dots, and its `@initial` is its settled look, so each one is on screen the moment it starts, and `>>` moves straight on to the next.
 - Sam's reply types out and waits for a click, because it ends with `>`.
 - Each received message shows its typing dots, then its text. A message after a line that waits, such as `slight problem` after `Why not? >`, starts when the reader clicks. A message after a line that ends with `>>` starts the moment that line finishes. Any other message starts `#pause` after the line before it finishes, so `doors locked` follows `slight problem` 0.6s later.
-- At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
+- At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms while Sam's last question, which is carried, moves to the top by its `layout` transition and the dots for `maybe` appear under it.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
 The thread fills from the top, as a stream does without `#stack`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `#stack=bottom` to the stream ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
@@ -421,7 +421,7 @@ layout phone {
       }
       header_rule
     }
-    stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
+    stream.thread #advance=auto #pause=0.4s #replace=run #swap=wait #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive {
         dots "• • •"
         text
@@ -447,7 +447,7 @@ layout phone {
 
 ### Pages and stacking
 
-The props on `stream.thread` pace the conversation. With `#advance=auto` the messages follow each other `#pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `#replace=run` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Replacing at each run](./Streams.md#replacing-at-each-run)). With `#stack=bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `#carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
+The props on `stream.thread` pace the conversation. With `#advance=auto` the messages follow each other `#pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `#replace=run` turns to a fresh page at each run, so each page holds the messages from one reply to the next, and with `#swap=wait` a page starts once the one before it has faded out ([Replacing at each run](./Streams.md#replacing-at-each-run)). With `#stack=bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `#carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
 
 ### A handset sized to each page
 
@@ -620,7 +620,7 @@ override style.continuemark {
 
 ### The send
 
-A click on a finished reply sends it. The draft empties and fades with its rule, the page's messages fade out over 220ms, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
+A click on a finished reply sends it. The draft empties and fades with its rule while the page's messages fade out over 220ms. The stream's `#swap=wait` keeps the next page back until they are gone, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
 
 ```sparkdown
 define style.outgoing {
@@ -631,7 +631,7 @@ define style.outgoing {
 }
 ```
 
-The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
+The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page arrives below it once it is in place, and each later one pushes it up.
 
 ### The ends of pages
 

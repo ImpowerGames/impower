@@ -12,7 +12,7 @@ import { holdsWords } from "../utils/streamTemplate";
 export interface SavedContentParts {
   readonly store: Pick<UIStateStore, "state">;
   readonly catalog: Pick<LayoutCatalog, "contentSlots">;
-  readonly tree: Pick<ElementTree, "admits" | "isSlotElement" | "limited" | "lineTargets" | "textElements">;
+  readonly tree: Pick<ElementTree, "admits" | "isSlotElement" | "limited" | "lineTargets" | "passedBy" | "textElements">;
   readonly clears: Pick<LiveClears, "emptied" | "emptiedIn" | "keysOf" | "live" | "names" | "written">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
 }
@@ -24,24 +24,29 @@ export class SavedContent {
     const { store, tree, clears } = this._parts;
     const { state } = store;
     if (!tree.limited(element)) {
-      return ownEntry(state.text, target);
+      return this.passed(target, element) ? undefined : ownEntry(state.text, target);
     }
     const current = state.line;
     return (ownEntry(state.lineText, target) ?? []).findLast(
       (written) =>
-        tree.admits(element, written) &&
+        tree.admits(element, written, target) &&
         (!clears.written(element) || sameLabels(written, current)) &&
         !clears.emptied(element, written) &&
         tree.lineTargets(target, written).includes(element),
     )?.text;
   }
 
+  protected passed(target: string, element: Element): boolean {
+    const { store, tree } = this._parts;
+    return !tree.limited(element) && tree.passedBy(element, target, ownEntry(store.state.textPassed, target));
+  }
+
   emptyClear(target: string, el: Element): boolean {
-    const { store, tree, clears } = this._parts;
+    const { clears } = this._parts;
     if (!clears.written(el)) {
       return false;
     }
-    const saved = tree.limited(el) ? this.textFor(target, el) : ownEntry(store.state.text, target);
+    const saved = this.textFor(target, el);
     return saved !== undefined && !holdsWords(saved);
   }
 
@@ -52,7 +57,9 @@ export class SavedContent {
     const saved = [...new Set([...Object.keys(texts), ...Object.keys(state.lineText ?? {})])];
     const written = state.textWritten ?? {};
     const cleared = state.textCleared ?? {};
-    const elementsOf = new Map(saved.map((target) => [target, tree.textElements(target)]));
+    const elementsOf = new Map(
+      saved.map((target) => [target, tree.textElements(target).filter((el) => !this.passed(target, el))]),
+    );
     const newest = new Map<Element, number>();
     for (const target of saved) {
       for (const el of elementsOf.get(target)!) {

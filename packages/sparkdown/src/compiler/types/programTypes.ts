@@ -265,6 +265,7 @@ export interface SparkProgram {
   storeTypes?: {
     [name: string]: string;
   };
+  typeNames?: readonly string[];
   sceneAssets?: { [flowName: string]: SceneAssets };
   imageThings?: { [imageName: string]: string };
   styleImages?: { [elementName: string]: StyleImageConditions };

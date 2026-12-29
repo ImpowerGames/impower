@@ -6,7 +6,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { configKindAt, CONTENT_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import {
   CompletionItemKind,
@@ -16,11 +16,12 @@ import {
   type Hover,
   type Position,
 } from "vscode-languageserver";
+import { CONTENT_ELEMENT_DESCRIPTION } from "./contentHelp";
 
 export const STREAM_ELEMENT = "stream";
 
 export const STREAM_ELEMENT_DESCRIPTION =
-  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear LAYOUT]]` or `[[close LAYOUT]]`, the newest is `@latest`, and the stream scrolls to keep it in view. Its props set how it behaves: `#advance` and `#pause` pace its lines, `#replace` and `#carry` say which entries stay when a new run starts, `#stack` says where each line arrives, and `#clear` empties it when the story shows a line it has no template for.";
+  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear LAYOUT]]` or `[[close LAYOUT]]`, the newest is `@latest`, and the stream scrolls to keep it in view. Its props set how it behaves: `#advance` and `#pause` pace its lines, `#replace` and `#carry` say which entries stay when a new run starts, `#swap` says whether the new page waits for the old one to leave, `#stack` says where each line arrives, and `#clear` empties it when the story shows a line it has no template for.";
 
 export const CAST_ELEMENT = "cast";
 
@@ -30,7 +31,7 @@ export const CAST_ELEMENT_DESCRIPTION =
 export const TEMPLATE_ELEMENT = "template";
 
 export const TEMPLATE_ELEMENT_DESCRIPTION =
-  "The pattern a `stream` or a `cast` copies for each entry, written directly inside it. In a stream, a template takes lines of every kind it carries as a class, as in `template.dialogue.bubble { text }`, and of every kind named by an element inside it, as in `template.bubble { framed { dialogue { text } } }`. `#variant=` and `#speaker=` limit it, and a line uses the template that matches both, then one that matches its `#variant`, then its `#speaker`, then one with neither. In a cast, a template with `#speaker=mia` makes Mia's entry and one without `#speaker` makes every other character's. Outside a stream or a cast, a template is ignored.";
+  "The pattern a `stream` or a `cast` copies for each entry, written directly inside it. In a stream, a template takes lines of every kind it carries as a class, as in `template.dialogue.bubble { text }`, and of every kind named by an element inside it, as in `template.bubble { framed { dialogue { text } } }`. `#kind=dialogue` names its kind without a class, for it and for a `content` inside it. `#variant=` and `#speaker=` limit it, and a line uses the template that matches both, then one that matches its `#variant`, then its `#speaker`, then one with neither. In a cast, a template with `#speaker=mia` makes Mia's entry and one without `#speaker` makes every other character's. Outside a stream or a cast, a template is ignored.";
 
 export const AVATAR_ELEMENT = "avatar";
 
@@ -56,6 +57,7 @@ const DESCRIBED_ELEMENTS: ReadonlyMap<string, string> = new Map([
   ...TEMPLATED_ELEMENTS,
   [TEMPLATE_ELEMENT, TEMPLATE_ELEMENT_DESCRIPTION],
   [AVATAR_ELEMENT, AVATAR_ELEMENT_DESCRIPTION],
+  [CONTENT_TAG, CONTENT_ELEMENT_DESCRIPTION],
 ]);
 
 const TEMPLATE_PLACEHOLDERS: Readonly<Record<string, string>> = {

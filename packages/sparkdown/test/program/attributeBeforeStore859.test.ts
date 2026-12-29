@@ -33,6 +33,7 @@ const followed = (at: string, got: string) =>
   `${at} Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${got} instead`;
 
 const MISPLACED_STORE = coded("store-inside-flow");
+const MISPLACED_IN_FUNCTION = coded("store-inside-function");
 
 describe("an attribute before a store declaration is reported in both compile tiers (#859)", () => {
   test.each<[string, string[]]>([
@@ -55,9 +56,12 @@ describe("an attribute before a store declaration is reported in both compile ti
   });
 
   test.each<[string, string[]]>([
-    ["@native store z = 3", [declared("1:16-1:17", "'z'")]],
-    ["@Hello store z = 3", [declared("1:15-1:16", "'z'"), "1:2-1:8 Invalid attribute '@Hello'"]],
-    ["if true then @native store z = 3 end", [declared("1:29-1:30", "'z'")]],
+    ["@native store z = 3", [`1:10-1:21 ${MISPLACED_IN_FUNCTION}`, declared("1:16-1:17", "'z'")]],
+    [
+      "@Hello store z = 3",
+      [declared("1:15-1:16", "'z'"), "1:2-1:8 Invalid attribute '@Hello'", `1:9-1:20 ${MISPLACED_IN_FUNCTION}`],
+    ],
+    ["if true then @native store z = 3 end", [`1:23-1:34 ${MISPLACED_IN_FUNCTION}`, declared("1:29-1:30", "'z'")]],
   ])("in a function body: %j", (line, errors) => {
     expect(reported(`function f()\n  ${line}\n  return z\nend${START}`)).toEqual(errors);
   });

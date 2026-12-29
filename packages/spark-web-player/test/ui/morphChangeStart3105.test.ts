@@ -200,6 +200,29 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
+  test("a change let go outside a frame starts at the time the words were told, whether its next frame is late or early (I-4732)", async () => {
+    for (const [first, poses] of [
+      [FRAME, [70, 100, 100, 100]],
+      [-FRAME, [40, 40, 70, 100]],
+    ] as const) {
+      const { h, playback, edge, ready } = await changed();
+      playback.attachClock(h);
+      await h.display(h.nextBeat()!, false);
+      await flushMicrotasks(10);
+      await until(ready, "the change morph's view");
+      playback.gate();
+      playback.advance(FRAME);
+      let late = first - FRAME;
+      playback.open(false, () => late);
+      expect(
+        samples(() => {
+          late += FRAME;
+          playback.advance(FRAME);
+        }, edge),
+      ).toEqual(poses);
+    }
+  });
+
   test("a change drawn behind a hidden beat starts at the first frame after the beat is shown", async () => {
     const { h, playback, edge, ready, portrait } = await changed();
     playback.attachClock(h);

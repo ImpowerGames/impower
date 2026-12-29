@@ -85,9 +85,10 @@ impl Story {
         self.line.clear();
     }
 
-    /// Takes the story off its program: it stands nowhere, and nothing runs until it is placed.
+    /// Takes the story off its program: it stands nowhere, its stack holds nothing, and nothing runs until it is placed.
     pub(super) fn stop(&mut self) {
         self.position = None;
+        self.stack.clear();
     }
 
     /// Whether the story stands nowhere.
@@ -168,6 +169,7 @@ mod tests {
 
     use spark_program::{Address, Program};
 
+    use crate::heap::Table;
     use crate::host::{Host, LogLevel};
     use crate::native::{Library, NativeContext};
     use crate::vm::Vm;
@@ -206,7 +208,7 @@ mod tests {
         library.define("display", shows_nothing);
         let program = Arc::new(Program::from_bytes(&plain_line).unwrap());
         let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
-        let table = vm.story.heap.table([]);
+        let table = vm.story.heap.new_table(Table::new());
         vm.story.line.show(table, &vm.story.heap);
         vm.story.line.end();
 

@@ -30,6 +30,8 @@ export interface RoutePlan {
   choices: RouteChoice[];
   fallback?: true;
   pins?: string;
+  played?: string;
+  playedCut?: true;
 }
 
 export interface RouteChoice {
@@ -57,6 +59,7 @@ export interface SearchNode {
   overrides: RouteOverride[];
   forced: number;
   left: number;
+  playedLeft: number;
   metPins: readonly string[];
   gatedPins: readonly string[];
   passedPins: readonly string[];
@@ -92,6 +95,7 @@ export interface RouteResumePoint {
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
   charge?: RouteCharge;
+  costless?: true;
 }
 
 export interface ConditionOverride {
@@ -120,6 +124,7 @@ export interface SearchOptions {
   searchTimeout?: number;
   stayWithinKnot?: boolean;
   pins?: PinnedOptions;
+  played?: PinnedOptions;
   callerResetsStory?: boolean;
   resumeFrom?: RouteResumePoint;
   start?: RouteStart;

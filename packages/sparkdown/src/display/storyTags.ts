@@ -3,6 +3,7 @@ import { TEXT_COMMAND_CONTENT } from "../../language/sparkdown.text-command";
 export const DELIVERY_TAGS: readonly string[] = [
   "speed",
   "pitch",
+  "pitch*",
   "p",
   "wait",
   "w",
@@ -49,6 +50,7 @@ export interface StoryTagHelp {
   does: string;
   argument?: StoryTagArgument;
   closes: boolean;
+  closedBy?: string;
 }
 
 const COLOR: StoryTagArgument = {
@@ -76,14 +78,28 @@ const SLOWNESS: StoryTagArgument = {
   takes: "The text types `N` times as slowly: a number greater than 0. Without it `N` is 1.",
 };
 
+const INNER_PITCH = "A pitch tag inside it takes over until that tag closes.";
+
 const PITCH: StoryTagHelp = {
-  does: "Sets the pitch of the typing voice for the text after it, until the line ends or another pitch tag changes it.",
+  does: `Sets the pitch of the typing voice for the text up to its closing tag, or to the end of the line. ${INNER_PITCH}`,
   argument: {
     form: "N",
     required: true,
     takes: "`N` is a number of semitones above the voice's usual pitch, or below it when negative.",
   },
-  closes: false,
+  closes: true,
+};
+
+const PITCH_MULTIPLIER: StoryTagHelp = {
+  does: `Multiplies the pitch of a speaking character's typing voice for the text up to \`</pitch>\`, or to the end of the line: the rise and fall of the sentence, and what marks and capital letters add. ${INNER_PITCH}`,
+  argument: {
+    form: "N",
+    required: true,
+    takes:
+      "`N` is any number: `2` doubles the rise or fall, `1` changes nothing, `0` holds the voice's usual pitch and a negative number turns a rise into a fall.",
+  },
+  closes: true,
+  closedBy: "pitch",
 };
 
 const WAIT: StoryTagHelp = {
@@ -96,16 +112,17 @@ const UPPERCASE: StoryTagHelp = { does: "Shows the text in capital letters.", cl
 
 export const STORY_TAG_HELP: Readonly<Record<string, StoryTagHelp>> = {
   speed: {
-    does: "Sets how fast the text after it types, until the line ends or another `<speed>` changes it.",
+    does: "Sets how fast the text types up to its closing tag, or to the end of the line. A `<speed>` inside it takes over until that tag closes.",
     argument: {
       form: "N",
       required: true,
       takes:
         "`N` multiplies the typewriter's own pace: `0.5` is half speed, `2` is twice the speed and `0` shows the text at once.",
     },
-    closes: false,
+    closes: true,
   },
   pitch: PITCH,
+  "pitch*": PITCH_MULTIPLIER,
   p: PITCH,
   wait: WAIT,
   w: WAIT,
@@ -262,7 +279,7 @@ export function readStoryTag(content: string, effectNames?: EffectNameLookup): S
   const closed = written.startsWith("/")
     ? knownName(written.slice(1), effectNames, allowEffect)
     : undefined;
-  if (closed) {
+  if (closed && !STORY_TAG_HELP[closed.name]?.closedBy) {
     return {
       name: closed.name,
       known: true,
