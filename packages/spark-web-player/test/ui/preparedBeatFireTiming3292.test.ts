@@ -241,6 +241,41 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(animation.startTime).toBe(starts);
   });
 
+  test.each([
+    ["comes before the pause", true, 1005],
+    ["comes during the pause", false, 960],
+  ])("what has a time of its own and %s leaves out a pause shorter than a frame (I-4816)", (_, before, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(before ? 1000 : 1005, before ? 0 : 50);
+    if (before) void hold.add(animation, true);
+    if (before) animation.startTime = null;
+    hold.pause(1005);
+    if (!before) void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1010);
+    hold.open(before ? 1000 : 1005);
+    expect(animation.startTime).toBe(starts);
+  });
+
+  test.each([
+    ["with no pause", undefined, 950],
+    ["with a pause", [1000, 1500], 1450],
+  ])("what waits while the page is busy goes on from where the last frame showed it, %s (I-4816)", (_, pause, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(700, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    if (pause) hold.pause(pause[0]);
+    animation.timeline = { currentTime: pause ? 1300 : 1000 } as never;
+    if (pause) hold.resume(pause[1]);
+    hold.open(pause ? 1600 : undefined);
+    expect(animation.startTime).toBe(starts);
+  });
+
   test("what has a time of its own and comes after a pause keeps it where its batch starts before the page draws again (I-4816)", () => {
     const hold = new AnimationHold();
     hold.pause(1000);

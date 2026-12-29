@@ -153,7 +153,7 @@ export default class AnimationHold {
       animation.currentTime = Number(time) + ran * animation.playbackRate;
       return from;
     }
-    if (start > now && (keepsTime || this.endsBy(animation, Number(time)))) {
+    if (start >= now && (keepsTime || this.endsBy(animation, Number(time)))) {
       return from;
     }
     animation.currentTime = Number(time) + (now - start) * animation.playbackRate;

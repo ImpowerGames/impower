@@ -100,11 +100,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content.said #kind=dialogue #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content.told #kind=action #clear { text }
 }
 
 define style.box {
@@ -125,7 +125,7 @@ define style.shape {
   (@showing(dialogue)) { image = "ui_box:shape.action" }
 }
 
-define style.dialogue {
+define style.said {
   position = "static"
   width = "280px"
   height = "40px"
@@ -151,7 +151,7 @@ end
     ["starts right after the page was busy for 300 ms", { busyBefore: 300 }],
     ["ends right after the page was busy for 300 ms", { busyAfter: 300 }],
   ] as [string, Partial<Pause>][])("where the pause %s", async (_, busy) => {
-    const { seen, held } = await follow(SOURCE_OF_BENDS, 0, ".dialogue", { at: 250, ms: 300, ...busy }, { ui_box: UI_BOX });
+    const { seen, held } = await follow(SOURCE_OF_BENDS, 0, ".said", { at: 250, ms: 300, ...busy }, { ui_box: UI_BOX });
     const [from, to] = held as [number, number];
     const whole = seen.at(-1)!.places[0]!.width;
     const apart = (after: number, before: number) =>
