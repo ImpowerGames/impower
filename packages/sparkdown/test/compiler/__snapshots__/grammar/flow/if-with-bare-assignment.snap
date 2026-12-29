@@ -69,6 +69,7 @@ sparkdown [0..47]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 36
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 36
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 36
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 36
  │   │   │   │   └─ Newline [36..37]: "\n"
  │   │   │   └─ LuauSparkdownIfBlock_end [37..42]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [37..39]

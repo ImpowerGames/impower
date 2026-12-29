@@ -74,6 +74,7 @@ sparkdown [0..79]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 41
  │   │       └─ LuauSparkdownVariableAssignment_end 41
  │   └─ LuauSparkdownVariableDefinition_end 41
+ │       └─ LuauSparkdownVariableDefinition_end_c1 41
  ├─ Newline [41..42]: "\n"
  ├─ Newline [42..43]: "\n"
  ├─ LuauFunctionAttributes [43..77]

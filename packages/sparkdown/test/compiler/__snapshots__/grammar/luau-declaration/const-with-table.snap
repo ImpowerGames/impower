@@ -103,3 +103,4 @@ sparkdown [0..51]
      │       │       └─ LuauSparkdownAssignmentOperation_end 51
      │       └─ LuauSparkdownVariableAssignment_end 51
      └─ LuauSparkdownVariableDefinition_end 51
+         └─ LuauSparkdownVariableDefinition_end_c1 51

@@ -77,6 +77,12 @@ describe("a misspelt name in a block written over a property that holds a defini
     });
   });
 
+  test("a written type with no value names the kind as well (I-4825)", async () => {
+    const kinds = WEAPON + soldier("equipped: weapon");
+    const unset = "severity 1 equipped: weapon: Nothing is set here. Write `equipped: weapon = …` to give it a value, or `equipped = weapon` if `weapon` is the value.";
+    await inBothModes(kinds + kim("equipped { powr = 2; power = 2 }") + END, [unset, unknown("powr", "weapon", "power")]);
+  });
+
   test("a property inside a block, and one of the held definition that holds another", async () => {
     const gem = lines("define gem {", "  hue = 1", "}", "define gem.ruby {}", "define ring {", "  stone = gem.ruby", "}", "define ring.gold {}");
     const text = WEAPON + gem + soldier("gear {", "  main = weapon.axe", "}", "worn = ring.gold");
