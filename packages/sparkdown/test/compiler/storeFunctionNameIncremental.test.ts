@@ -310,4 +310,21 @@ describe("a store's line that names a store reads as a cold compile after edits 
       expect(incremental).toEqual(fresh);
     }
   });
+
+  test.each([
+    ["a store", "store b = a()"],
+    ["a table in a store", "store b = { v = a() }"],
+    ["a define the store names", "define note { page = a() }\nstore b = note.page"],
+  ])("lines written above and below a call in %s, then deleted", (_name, call) => {
+    const intro = lines("scene intro", "  First.", "end");
+    const above: Edit = { file: "main", find: "First.", replace: "First.\n  Second." };
+    const below: Edit = { file: "main", find: "{b}.", replace: "{b}.\n  Last." };
+    const undone = ({ file, find, replace }: Edit): Edit => ({ file, find: replace, replace: find });
+    const project = { main: `${intro}\n${call}\nstore a = function() return 3 end\n\n${SHOWS}` };
+    const steps = afterEdits(project, [above, below, undone(above), undone(below)]);
+    expect(steps.map(({ fresh }) => refusals(fresh))).toEqual([1, 1, 1, 1, 1]);
+    for (const { incremental, fresh } of steps) {
+      expect(incremental).toEqual(fresh);
+    }
+  });
 });

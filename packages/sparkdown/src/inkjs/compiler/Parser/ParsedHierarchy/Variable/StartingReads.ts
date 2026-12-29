@@ -49,6 +49,7 @@ function pathReadBy(object: ParsedObject): StartingRead | null {
 function calleeOf(call: FunctionCall): VariableReference | null {
   if (!call.identifier || FunctionCall.IsBuiltIn(call.name)) return null;
   const callee = new VariableReference([call.identifier]);
+  callee.identifier = call.identifier;
   callee.parent = call;
   return callee;
 }
