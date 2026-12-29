@@ -15,7 +15,7 @@ import { SparkleDomRenderer } from "../../src/game/modules/ui/reactive/SparkleDo
 import { VmBindingRuntime } from "../../src/game/modules/ui/reactive/VmBindingRuntime";
 import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
 import type { ElementState } from "../../src/game/modules/ui/types/ElementState";
-import type { OwnedMotion } from "../../src/game/modules/ui/types/OwnedMotion";
+import type { OwnedMotion, PageTurn } from "../../src/game/modules/ui/types/OwnedMotion";
 import type { StreamEntry, StreamState } from "../../src/game/modules/ui/types/StreamState";
 
 const hero = { kind: "binding", binding: { exprId: "hero", source: "hero", params: [], span: { line: 0, from: 0, to: 0 } } };
@@ -58,10 +58,6 @@ const says = (text: string) => [{ control: "show", text }] as TextInstruction[];
 
 const entryOf = (id: number, words: string, more: Partial<StreamEntry> = {}): StreamEntry => ({ id, template: 0, text: { dialogue: says(words) }, ...more });
 
-const settled = async () => {
-  for (let i = 0; i < 10; i += 1) await Promise.resolve();
-};
-
 function streamOf(state: StreamState = { entries: [], current: 0 }) {
   const story = countingStory();
   const bindings = new VmBindingRuntime({
@@ -84,7 +80,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     ended: false,
     bottom: false,
     beat: undefined as object | undefined,
-    leaves: undefined as Promise<void> | undefined,
+    waits: false,
     stacks: [] as StreamStackWrite[],
     joined: [] as [string, StreamState][],
     closing: [] as [string, StreamState][],
@@ -92,6 +88,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   };
   const log: unknown[][] = [];
   const owned: OwnedMotion[] = [];
+  const turns: PageTurn[] = [];
   const sent: (() => void)[] = [];
   const leaving: Element[] = [];
   const tree = new ElementTree({ nodePath: () => undefined, isSlotPath: () => false, isMarked: () => false }, { marks: () => false }, () => false);
@@ -165,7 +162,6 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   } as unknown as StreamRecorder;
   const composer = {
     composingBeat: () => now.beat as never,
-    adopt: (beat: unknown) => void log.push(["adopt", beat === now.beat]),
     composeDisplay: (work: () => void) => void work(),
     afterSent: (work: () => void) => void sent.push(work),
   };
@@ -173,7 +169,8 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     own: (_beat: unknown, motion: OwnedMotion) => void owned.push(motion),
     stage: () => {},
     afterLeave: (work: () => void) => work(),
-    leavesEnded: () => now.leaves,
+    onTurn: (_beat: unknown, _words: boolean, turn: PageTurn) => void turns.push(turn),
+    leadTime: () => 0,
     moveLayout: () => {
       log.push(["move layout"]);
       return Promise.resolve();
@@ -211,6 +208,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       timeline: timeline as never,
       motions,
       composer: composer as never,
+      swaps: { pagesWait: () => now.waits },
       clears: { end: () => void log.push(["end clears"]), targets: () => now.clears } as never,
       settings: { stackAtMount: () => (now.bottom ? "bottom" : "top") } as never,
       text: {
@@ -255,7 +253,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       motion.finish();
     }
   };
-  return { channel, views, streams, state, set, clearTo, now, tree, layout, draft, mount, took, wrote, sets, leaving, leave, owned, run, sent, held: story.held };
+  return { channel, views, streams, state, set, clearTo, now, tree, layout, draft, mount, took, wrote, sets, leaving, leave, owned, turns, run, sent, held: story.held };
 }
 
 const carry = (entry: StreamEntry): StreamEntry => ({ ...entry, carried: true });
@@ -300,7 +298,7 @@ describe("an entry that leaves its stream", () => {
     expect(t.held()).toBe(0);
   });
 
-  test("the entries that enter hold their own while the ones that leave still hold theirs", async () => {
+  test("the entries that enter hold their own while the ones that leave still hold theirs",  () => {
     const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
     t.mount();
     t.channel.show(false);
@@ -309,8 +307,6 @@ describe("an entry that leaves its stream", () => {
     t.now.beat = {};
     t.clearTo([entryOf(2, "three")]);
     t.channel.show(false);
-    expect(t.held()).toBe(2);
-    await t.run();
     expect(t.held()).toBe(3);
     t.leave();
     expect(t.held()).toBe(1);
@@ -375,7 +371,7 @@ describe("what a stream draws", () => {
     expect(shown).toContainEqual(["set", two!.id, { visibility: null }]);
     expect(shown).toContainEqual(["set", two!.id, { "data-typing": "" }]);
     expect(shown.filter(([kind]) => kind === "avatar")).toEqual([]);
-    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,,false", 0]]);
+    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,0,false", 0]]);
   });
 
   test("the beat's stack marks the stream and the entries it holds for lines ahead", () => {
@@ -520,7 +516,26 @@ describe("a stream that empties and goes on", () => {
     expect(t.wrote()).toEqual(["two and more yet: timed"]);
   });
 
-  test("its new entries wait until the old ones have left, and enter with the beat they were shown on", async () => {
+  test("its new entries go in with the ones that leave, and its marks with them", () => {
+    const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
+    const mount = t.mount();
+    t.channel.show(false);
+    t.now.moving = true;
+    t.now.shows = true;
+    t.now.hides = true;
+    t.now.beat = {};
+    const [one, kept] = mount.element.children as [Element, Element];
+    t.took();
+    t.clearTo([carry(entryOf(1, "two")), entryOf(2, "three")]);
+    t.channel.show(false, 8);
+    expect([t.leaving, t.turns, mount.awaitingLeave]).toEqual([[one], [], undefined]);
+    expect(t.owned.map(({ phase, together }) => [phase, together])).toEqual([["arrive", true]]);
+    const log = t.took();
+    expect(log).toContainEqual(["set", kept.id, { "data-carried": "" }]);
+    expect(log.filter(([kind]) => kind === "text").map(([, , words]) => words)).toEqual(["three"]);
+  });
+
+  test("where its page waits, its new entries are held until the page turns, and are shown as the latest line has them", () => {
     const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
     const mount = t.mount();
     t.channel.show(false);
@@ -528,46 +543,57 @@ describe("a stream that empties and goes on", () => {
     t.now.hides = true;
     t.now.beat = {};
     const kept = mount.element.children[1]!;
-    let ended = () => {};
-    t.now.leaves = new Promise((resolve) => (ended = resolve));
+    t.now.waits = true;
     t.took();
     t.clearTo([carry(entryOf(1, "two")), entryOf(2, "three", { from: "draft" })]);
     t.channel.show(false, 8);
     expect(t.wrote()).toEqual([]);
     expect(mount.awaitingLeave).toBe(true);
-    const running = t.run();
-    await settled();
-    expect(mount.awaitingLeave).toBe(true);
     t.channel.show(false, 9);
-    ended();
-    await running;
+    expect(mount.awaitingLeave).toBe(true);
+    expect(t.turns).toHaveLength(1);
+    t.turns[0]!(false);
     expect(mount.awaitingLeave).toBe(false);
     const log = t.took();
-    expect(log).toContainEqual(["adopt", true]);
     expect(log).toContainEqual(["set", kept.id, { "data-carried": "" }]);
     expect(log.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "three", "timed", "9,0,true", 0]]);
   });
 
-  test("a cut wait enters whole and once, and a stream that is gone by then stays gone", async () => {
+  test("a page settled before it turns is shown whole, and a stream that is gone by then stays gone", () => {
     const t = streamOf({ entries: [entryOf(0, "one")], current: 0 });
     const mount = t.mount();
     t.channel.show(false);
     t.now.moving = true;
     t.now.hides = true;
+    t.now.waits = true;
     t.now.beat = {};
     t.took();
     t.clearTo([entryOf(1, "two")]);
     t.channel.show(false);
-    const [wait] = t.owned.splice(0);
-    wait!.settle();
+    t.turns.splice(0)[0]!(true);
     expect(t.wrote()).toEqual(["two: whole"]);
-    wait!.finish();
-    expect(t.took("text", "adopt")).toEqual([]);
     t.clearTo([entryOf(2, "three")]);
     t.channel.show(false);
     mount.element.remove();
-    t.owned.splice(0).forEach((motion) => motion.finish());
-    expect(t.took("text", "adopt")).toEqual([]);
+    t.turns.splice(0)[0]!(false);
+    expect(t.took("text")).toEqual([]);
+  });
+
+  test.each(["there", "gone"])("a page that waits marks the element its new entry comes from until the page turns, with its stream still %s", (stream) => {
+    const t = streamOf({ entries: [entryOf(0, "one")], current: 0 });
+    const mount = t.mount();
+    t.channel.show(false);
+    Object.assign(t.now, { moving: true, hides: true, shows: true, waits: true, beat: {} });
+    t.took();
+    t.clearTo([entryOf(1, "two", { from: "draft" })]);
+    t.channel.show(false);
+    expect(t.sets("data-stream-origin")).toEqual([[t.draft.id, ""]]);
+    if (stream === "gone") {
+      mount.element.remove();
+    }
+    t.turns.splice(0)[0]!(false);
+    t.sent.splice(0).forEach((work) => work());
+    expect(t.sets("data-stream-origin")).toEqual([[t.draft.id, null]]);
   });
 });
 

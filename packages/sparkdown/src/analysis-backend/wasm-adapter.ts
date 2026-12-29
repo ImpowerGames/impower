@@ -27,6 +27,7 @@ function metadata(d: { source: string }) {
   return info;
 }
 const DEFAULT_HEAP = 16 * 1024 * 1024;
+const MAX_DEADLINE_MS = 60_000;
 function validateConfiguration(c: AnalysisConfiguration) {
   if (c.mode !== "strict" && c.mode !== "nonstrict" && c.mode !== "nocheck") throw Error("Unsupported analysis mode");
   const heap = c.typeFunctionHeapBytes ?? DEFAULT_HEAP;
@@ -79,7 +80,7 @@ class WasmProject implements AnalysisProject {
   private checked = new Set<string>();
   private closing: Promise<void> = Promise.resolve();
   private terminationError?: string;
-  constructor(private configuration: AnalysisConfiguration, private createTransport: () => AnalysisTransport) { validateConfiguration(configuration); }
+  constructor(private configuration: AnalysisConfiguration, private createTransport: () => AnalysisTransport, private startDeadlineMs: number) { validateConfiguration(configuration); }
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.serial.then(operation);
     this.serial = next.catch(() => {});
@@ -114,8 +115,8 @@ class WasmProject implements AnalysisProject {
   }
   private async request(operation: string, payload: unknown, options: AnalysisRequest = {}): Promise<NativeResult> {
     if (options.signal?.aborted) { await this.stop("cancelled"); return { status: "cancelled", timings: emptyTiming() }; }
-    const deadline = options.deadlineMs ?? (operation === "initialize" ? 10000 : 2000);
-    if (!Number.isFinite(deadline) || deadline <= 0 || deadline > 60000) throw Error("Deadline must be greater than zero and at most 60 seconds");
+    const deadline = options.deadlineMs ?? (operation === "initialize" ? this.startDeadlineMs : 2000);
+    if (!Number.isFinite(deadline) || deadline <= 0 || deadline > MAX_DEADLINE_MS) throw Error("Deadline must be greater than zero and at most 60 seconds");
     if (!this.transport) throw Error("Transport is not initialized");
     return new Promise(resolve => {
       const id = ++this.id;
@@ -307,9 +308,9 @@ class WasmProject implements AnalysisProject {
     if (this.terminationError) throw Error(`Worker termination failed: ${this.terminationError}`);
   }
 }
-export function createWasmAnalysisBackend(createTransport: () => AnalysisTransport): AnalysisBackend {
+export function createWasmAnalysisBackend(createTransport: () => AnalysisTransport, startDeadlineMs = MAX_DEADLINE_MS): AnalysisBackend {
   return { async createProject(configuration, request) {
-    const project = new WasmProject({ ...configuration }, createTransport);
+    const project = new WasmProject({ ...configuration }, createTransport, startDeadlineMs);
     const r = await project.initialize(request);
     if (r.status !== "ok") { await project.dispose(); throw Error(`Analysis initialization failed (${r.status}): ${r.message ?? ""}`); }
     return project;

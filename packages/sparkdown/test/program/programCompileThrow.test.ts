@@ -144,7 +144,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
         `function holder()\n  store b = 1\n  store a = ${value}\n  return 0\nend\nscene start\n  Hello.\nend\n`,
       );
       expect(program.chunks, value).toBeDefined();
-      expect(errorsOf(program).map(([line]) => line), value).toEqual([2]);
+      expect(errorsOf(program).map(([line]) => line), value).toEqual([1, 2]);
     }
   });
 
@@ -158,29 +158,29 @@ describe("a compile whose declaration raises an error when it runs", () => {
 
   it("reports a store whose called function assigns its global at that store", () => {
     const { program } = compileScript(
-      'function fail()\n  a = 1\n  error("bad")\n  return 0\nend\nfunction holder()\n  store a = fail()\n  store b = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
+      'function fail()\n  a = 1\n  error("bad")\n  return 0\nend\nstore a = fail()\nstore b = 2\n\nscene start\n  Hello.\nend\n',
     );
     expect(program.chunks).toBeDefined();
-    expect(errorsOf(program).map(([line]) => line)).toEqual([6]);
+    expect(errorsOf(program).map(([line]) => line)).toEqual([5]);
   });
 
   it("reports a store whose call gives the names after it values at that store", () => {
     const { program } = compileScript(
-      'function fail()\n  error("bad")\n  return 1, 2\nend\nfunction holder()\n  store c = 1\n  store a, b = fail()\n  store d = 2\n  return 0\nend\nscene start\n  Hello.\nend\n',
+      'function fail()\n  error("bad")\n  return 1, 2\nend\nstore c = 1\nstore a, b = fail()\nstore d = 2\n\nscene start\n  Hello.\nend\n',
     );
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([6]);
+    expect(errors.map(([line]) => line)).toEqual([5]);
     expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*bad/);
   });
 
   it("reports a store after such a store at its own line", () => {
     const { program } = compileScript(
-      "function pair()\n  return 3, 4\nend\nfunction holder()\n  store a, b = pair()\n  store c = 1 // nil\n  return 0\nend\nscene start\n  Hello.\nend\n",
+      "function pair()\n  return 3, 4\nend\nstore a, b = pair()\nstore c = 1 // nil\n\nscene start\n  Hello.\nend\n",
     );
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
-    expect(errors.map(([line]) => line)).toEqual([5]);
+    expect(errors.map(([line]) => line)).toEqual([4]);
     expect(errors[0]![1]).toMatch(
       /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
     );

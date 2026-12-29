@@ -15,6 +15,12 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import {
+  closeDeliveryTag,
+  noDeliveryTags,
+  openDeliveryTag,
+  type OpenDeliveryTags,
+} from "./openDeliveryTags";
+import {
   cellsOf,
   isDash,
   isSpace,
@@ -95,8 +101,7 @@ interface LineScanState {
   inPrefix: boolean;
   spanRaw: boolean;
   alignModifier: string;
-  speedModifier: number;
-  pitchModifier: number | undefined;
+  delivery: OpenDeliveryTags;
   readonly looks: ActiveLook[];
   readonly effects: ActiveEffect[];
   classes: string[] | undefined;
@@ -156,8 +161,7 @@ const resetLineTags = (state: LineScanState): void => {
   state.classes = computed.classes;
   state.look = computed.look;
   state.alignModifier = "";
-  state.speedModifier = 1;
-  state.pitchModifier = undefined;
+  state.delivery = noDeliveryTags();
   state.hidden = false;
 };
 
@@ -307,8 +311,7 @@ export class StoryLineParser {
       inPrefix: false,
       spanRaw: false,
       alignModifier: "",
-      speedModifier: 1,
-      pitchModifier: undefined,
+      delivery: noDeliveryTags(),
       looks,
       effects,
       classes: computed.classes,
@@ -356,7 +359,7 @@ export class StoryLineParser {
   protected currentSpeed(state: LineScanState): number {
     const activeWavy = state.effects.findLast((entry) => entry.tag === "wavy");
     const activeShaky = state.effects.findLast((entry) => entry.tag === "shaky");
-    return state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
+    return (state.delivery.speeds.at(-1) ?? 1) / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
   }
 
   protected appendLineBreak(
@@ -619,6 +622,7 @@ export class StoryLineParser {
   }
 
   protected closeTag(state: LineScanState, name: string): void {
+    closeDeliveryTag(state.delivery, name);
     const lookIndex = state.looks.findLastIndex((entry) => entry.name === name);
     if (lookIndex >= 0) {
       state.looks.splice(lookIndex, 1);
@@ -635,14 +639,7 @@ export class StoryLineParser {
     index: number,
   ): boolean {
     const { name } = tag;
-    if (name === "speed") {
-      state.speedModifier = tag.value ?? 1;
-      return true;
-    }
-    if (name === "pitch" || name === "p") {
-      state.pitchModifier = tag.value ?? 0;
-      return true;
-    }
+    if (openDeliveryTag(state.delivery, tag)) return true;
     if (name === "wait" || name === "w") {
       const waitChunk: Chunk = {
         duration: tag.value ?? 0,
@@ -834,7 +831,7 @@ export class StoryLineParser {
       struck,
       ...(effects ? { effects } : {}),
       tilde,
-      pitch: state.pitchModifier,
+      ...state.delivery.pitches.at(-1),
       ...(state.classes?.length ? { classes: state.classes } : {}),
       ...(state.look ? { look: state.look } : {}),
     };

@@ -8,8 +8,8 @@ const shape = (id: string, label: string, d: string): LabelledShape => ({ id, la
 describe("pairShapes", () => {
   test("pairs shapes with the same nonempty label and never pairs empty labels", () => {
     const r = pairShapes(
-      [shape("a", "eyelash-left", upperOpen), shape("x", "", upperOpen)],
-      [shape("b", "eyelash-left", closedLash), shape("y", "", closedLash)],
+      [shape("a", "eyelash_left", upperOpen), shape("x", "", upperOpen)],
+      [shape("b", "eyelash_left", closedLash), shape("y", "", closedLash)],
     );
     expect(r.pairs.map((p) => [p.from.id, p.to.id, p.shared])).toEqual([["a", "b", false]]);
     expect(r.unpaired.map((u) => [u.side, u.shape.id, u.reason])).toEqual([
@@ -21,8 +21,8 @@ describe("pairShapes", () => {
 
   test("pairs one to many when one side is single, keeping each track's identity", () => {
     const r = pairShapes(
-      [shape("upper", "eyelash-left", upperOpen), shape("lower", "eyelash-left", lowerOpen)],
-      [shape("closed", "eyelash-left", closedLash)],
+      [shape("upper", "eyelash_left", upperOpen), shape("lower", "eyelash_left", lowerOpen)],
+      [shape("closed", "eyelash_left", closedLash)],
     );
     expect(r.pairs.map((p) => [p.trackId, p.shared])).toEqual([
       ["closed<>upper", true],

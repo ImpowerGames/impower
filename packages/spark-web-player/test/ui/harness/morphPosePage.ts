@@ -25,7 +25,7 @@ const BLINK = [
     eyes: { state: "closed" },
     brows: { translate: "0 -3%", rotate: "4deg" },
     accessories: { opacity: 0.4, scale: "1.05" },
-    "hair-front": { transform: "translate(40px) scale(1.06)" },
+    hair_front: { transform: "translate(40px) scale(1.06)" },
     neck: { transform: "matrix(0, 1, -1, 0, 0, 0)" },
   },
   { offset: 1, eyes: { state: "open" } },

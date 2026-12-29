@@ -26,7 +26,7 @@ const contains = (element: Element, node: string): boolean =>
   element.attributes["data-morph"] === node ||
   element.children.some((child) => !!child && typeof child === "object" && contains(child as Element, node));
 
-const CLIP = { between: ["eyelash-left"], targets: ["eyeball-white-left", "eyeball-shadow-left", "pupil-left"] };
+const CLIP = { between: ["eyelash_left"], targets: ["eyeball_white_left", "eyeball_shadow_left", "pupil_left"] };
 
 const partnerBlink = (
   partner: unknown,
@@ -36,7 +36,7 @@ const partnerBlink = (
     blend: "morph",
     method: "bend",
     fallback: "fade",
-    layers: { "eyeball-shadow-left": { ...(partner === undefined ? {} : { partner }), ...layer } },
+    layers: { "eyeball_shadow_left": { ...(partner === undefined ? {} : { partner }), ...layer } },
     keyframes: states.map((state, i) => ({ offset: i / (states.length - 1), eyes: { state } })),
     clips,
     ...rest,
@@ -82,12 +82,12 @@ const box = (values: number[], lines: boolean | undefined) => {
 };
 
 describe("a label's `partner` lends it another label's drawing where its own pose draws none", () => {
-  test("an open-only shadow with `partner = eyelash-left` morphs into the closed lash on its own node, with no paint record", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"]));
+  test("an open-only shadow with `partner = eyelash_left` morphs into the closed lash on its own node, with no paint record", () => {
+    const artifact = bake(partnerBlink(["eyelash_left"]));
     expect(artifact.status).toBe("live");
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const lash = leafOf(artifact, "closed", "eyelash-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const lash = leafOf(artifact, "closed", "eyelash_left");
     const tracks = tracksOf(artifact, 0, shadow);
     expect(tracks).toHaveLength(1);
     const track = tracks[0]!;
@@ -104,9 +104,9 @@ describe("a label's `partner` lends it another label's drawing where its own pos
   });
 
   test("the shadow is carried in the lash's shape at the closed pose and moves back out of it", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"]));
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const lash = leafOf(artifact, "closed", "eyelash-left");
+    const artifact = bake(partnerBlink(["eyelash_left"]));
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const lash = leafOf(artifact, "closed", "eyelash_left");
     const [closing, opening] = artifact.segments as [MorphSegment, MorphSegment];
     expect(Object.keys(closing.carry?.to ?? {})).toEqual([shadow]);
     expect(closing.carry?.from).toBeUndefined();
@@ -116,43 +116,43 @@ describe("a label's `partner` lends it another label's drawing where its own pos
   });
 
   test("with the shadow's own name first, a closed shadow pairs by name and a closed eye without one moves the shadow to the lash", () => {
-    const recipe = partnerBlink(["eyeball-shadow-left", "eyelash-left"]);
+    const recipe = partnerBlink(["eyeball_shadow_left", "eyelash_left"]);
     const withShadow = bake(recipe, { closedShadow: true });
     expect(withShadow.diagnostics).toEqual([]);
-    const own = leafOf(withShadow, "open", "eyeball-shadow-left");
-    const closedShadow = leafOf(withShadow, "closed", "eyeball-shadow-left");
+    const own = leafOf(withShadow, "open", "eyeball_shadow_left");
+    const closedShadow = leafOf(withShadow, "closed", "eyeball_shadow_left");
     expect(tracksOf(withShadow, 0, own)).toEqual([expect.objectContaining({ kind: "morph", from: own, to: closedShadow })]);
     expect(tracksOf(withShadow, 0, own)[0]).not.toHaveProperty("partner");
     expect(withShadow.segments[0]!.carry).toBeUndefined();
     const without = bake(recipe);
-    const shadow = leafOf(without, "open", "eyeball-shadow-left");
-    expect(tracksOf(without, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: leafOf(without, "closed", "eyelash-left"), partner: true })]);
+    const shadow = leafOf(without, "open", "eyeball_shadow_left");
+    expect(tracksOf(without, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: leafOf(without, "closed", "eyelash_left"), partner: true })]);
   });
 
-  test("without its own name, `partner = eyelash-left` moves the shadow to the lash even where a closed shadow is drawn", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"]), { closedShadow: true });
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const lash = leafOf(artifact, "closed", "eyelash-left");
+  test("without its own name, `partner = eyelash_left` moves the shadow to the lash even where a closed shadow is drawn", () => {
+    const artifact = bake(partnerBlink(["eyelash_left"]), { closedShadow: true });
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const lash = leafOf(artifact, "closed", "eyelash_left");
     expect(tracksOf(artifact, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: lash, partner: true })]);
   });
 
   test("of two listed labels a closed eye draws, the first listed decides, nearer or not", () => {
-    const closed = `<path data-name="eyelash-top-left" d="${CLOSED}" fill="#111"/><path data-name="eyelash-bottom-left" d="${shiftPath(CLOSED, 0, 20)}" fill="#111"/>`;
+    const closed = `<path data-name="eyelash_top_left" d="${CLOSED}" fill="#111"/><path data-name="eyelash_bottom_left" d="${shiftPath(CLOSED, 0, 20)}" fill="#111"/>`;
     const moveOf = (list: string[]) => {
       const artifact = bake(partnerBlink(list, { clips: [] }), { closed });
-      const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
+      const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
       const track = tracksOf(artifact, 0, shadow)[0]!;
       return namesOf(artifact).get((track as { to: string }).to);
     };
-    expect(moveOf(["eyeball-shadow-left", "eyelash-left", "eyelash-bottom-left", "eyelash-top-left"])).toBe("eyelash-bottom-left");
-    expect(moveOf(["eyeball-shadow-left", "eyelash-left", "eyelash-top-left", "eyelash-bottom-left"])).toBe("eyelash-top-left");
+    expect(moveOf(["eyeball_shadow_left", "eyelash_left", "eyelash_bottom_left", "eyelash_top_left"])).toBe("eyelash_bottom_left");
+    expect(moveOf(["eyeball_shadow_left", "eyelash_left", "eyelash_top_left", "eyelash_bottom_left"])).toBe("eyelash_top_left");
   });
 
   test("of two closed drawings of the deciding label, the shadow takes the one whose box centre is nearest its own", () => {
-    const closed = `<path data-name="eyelash-left" d="${shiftPath(CLOSED, 0, 20)}" fill="#111"/><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>`;
-    const artifact = bake(partnerBlink(["eyelash-left"], { clips: [] }), { closed });
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const upper = leafOf(artifact, "closed", "eyelash-left", 1);
+    const closed = `<path data-name="eyelash_left" d="${shiftPath(CLOSED, 0, 20)}" fill="#111"/><path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>`;
+    const artifact = bake(partnerBlink(["eyelash_left"], { clips: [] }), { closed });
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const upper = leafOf(artifact, "closed", "eyelash_left", 1);
     expect(tracksOf(artifact, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: upper })]);
   });
 
@@ -161,9 +161,9 @@ describe("a label's `partner` lends it another label's drawing where its own pos
     ["cut", "cut"],
     ["scale", "scale"],
   ])("`blend = %s` reaches the arrival frame, on a carrier where both shapes show", (blend) => {
-    const artifact = bake(partnerBlink(["eyelash-left"], { layer: { blend } }));
+    const artifact = bake(partnerBlink(["eyelash_left"], { layer: { blend } }));
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
     const closing = artifact.segments[0]!;
     const [arrival, d] = Object.entries(closing.carry?.to ?? {})[0]!;
     expect(d).toBe(Object.values(artifact.segments[1]!.carry?.from ?? {})[0]);
@@ -186,12 +186,12 @@ describe("a label's `partner` lends it another label's drawing where its own pos
   });
 
   test("a three-pose morph carries the shadow from one lash onto the next, and leaves by its fallback from the carried shape toward a pose drawing neither", () => {
-    const half = `<path data-name="eyelash-left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#111"/>`;
+    const half = `<path data-name="eyelash_left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#111"/>`;
     const gone = `<path data-name="patch" d="M40,40H60V60H40Z" fill="#000"/>`;
-    const artifact = bake(partnerBlink(["eyelash-left"], { clips: [], states: ["open", "half", "closed", "gone", "open"] }), { more: { half, gone } });
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const halfLash = leafOf(artifact, "half", "eyelash-left");
-    const closedLash = leafOf(artifact, "closed", "eyelash-left");
+    const artifact = bake(partnerBlink(["eyelash_left"], { clips: [], states: ["open", "half", "closed", "gone", "open"] }), { more: { half, gone } });
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const halfLash = leafOf(artifact, "half", "eyelash_left");
+    const closedLash = leafOf(artifact, "closed", "eyelash_left");
     const [toHalf, toClosed, toGone, toOpen] = artifact.segments as [MorphSegment, MorphSegment, MorphSegment, MorphSegment];
     expect(tracksOf(artifact, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: halfLash, draw: shadow })]);
     expect(toClosed.transitions).toContainEqual(expect.objectContaining({ kind: "morph", from: halfLash, to: closedLash, draw: shadow, partner: true }));
@@ -204,16 +204,16 @@ describe("a label's `partner` lends it another label's drawing where its own pos
     expect(toGone.transitions).toContainEqual({ kind: "fade", from: carrier });
     expect(toGone.carry?.to).toBeUndefined();
     expect(toOpen.carry).toBeUndefined();
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "partner-missing", severity: "warning", layer: "eyeball-shadow-left", variant: "partner" })]);
+    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "partner-missing", severity: "warning", layer: "eyeball_shadow_left", variant: "partner" })]);
   });
 
   test("a shadow carried at the closed pose pairs by name with a shadow the next pose draws, from the shape it carries", () => {
-    const half = `<path data-name="eyelash-left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#111"/><path data-name="eyeball-shadow-left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#999"/>`;
-    const artifact = bake(partnerBlink(["eyeball-shadow-left", "eyelash-left"], { clips: [], states: ["open", "closed", "half", "open"] }), { more: { half } });
+    const half = `<path data-name="eyelash_left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#111"/><path data-name="eyeball_shadow_left" d="M0,50 C30,25 70,25 100,50 C70,40 30,40 0,50Z" fill="#999"/>`;
+    const artifact = bake(partnerBlink(["eyeball_shadow_left", "eyelash_left"], { clips: [], states: ["open", "closed", "half", "open"] }), { more: { half } });
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const closedLash = leafOf(artifact, "closed", "eyelash-left");
-    const halfShadow = leafOf(artifact, "half", "eyeball-shadow-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const closedLash = leafOf(artifact, "closed", "eyelash_left");
+    const halfShadow = leafOf(artifact, "half", "eyeball_shadow_left");
     const [toClosed, toHalf] = artifact.segments as [MorphSegment, MorphSegment];
     expect(Object.keys(toClosed.carry?.to ?? {})).toEqual([shadow]);
     const track = toHalf.transitions.find((t) => t.kind === "morph" && t.to === halfShadow);
@@ -224,11 +224,11 @@ describe("a label's `partner` lends it another label's drawing where its own pos
   });
 
   test("a morph resting at the partner's pose carries nothing at rest", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"], { states: ["closed", "open", "closed"] }), {}, { eyes: "closed" });
+    const artifact = bake(partnerBlink(["eyelash_left"], { states: ["closed", "open", "closed"] }), {}, { eyes: "closed" });
     expect(artifact.status).toBe("live");
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
-    const lash = leafOf(artifact, "closed", "eyelash-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
+    const lash = leafOf(artifact, "closed", "eyelash_left");
     expect(artifact.segments.map((s) => s.carry)).toEqual([undefined, undefined]);
     expect(tracksOf(artifact, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: lash, to: shadow, draw: shadow, partner: true })]);
     expect(tracksOf(artifact, 1, shadow)).toEqual([expect.objectContaining({ kind: "morph", from: shadow, to: lash, draw: shadow, partner: true })]);
@@ -236,7 +236,7 @@ describe("a label's `partner` lends it another label's drawing where its own pos
 
   test("a shadow inside a clip target follows its partner inside its target's masked wrapper, on its own node and on a carrier", () => {
     for (const blend of ["morph", "fade"]) {
-      const artifact = bake(partnerBlink(["eyelash-left"], { layer: { blend } }));
+      const artifact = bake(partnerBlink(["eyelash_left"], { layer: { blend } }));
       const nodes = [...Object.keys(artifact.segments[0]!.carry?.to ?? {}), ...Object.keys(artifact.segments[0]!.shapes ?? {})];
       expect(nodes.length, blend).toBeGreaterThan(0);
       for (const part of artifact.parts.filter((p) => p.kind === "live")) {
@@ -250,24 +250,24 @@ describe("a label's `partner` lends it another label's drawing where its own pos
   });
 
   test("a `depth` on the shadow's label changes nothing", () => {
-    const plain = bake(partnerBlink(["eyelash-left"]));
-    const deep = bake(partnerBlink(["eyelash-left"], { layer: { depth: "eyes.closed" } }));
+    const plain = bake(partnerBlink(["eyelash_left"]));
+    const deep = bake(partnerBlink(["eyelash_left"], { layer: { depth: "eyes.closed" } }));
     expect(JSON.stringify(deep.segments)).toBe(JSON.stringify(plain.segments));
     expect(deep.parts).toEqual(plain.parts);
     expect(deep.diagnostics).toEqual(plain.diagnostics);
   });
 
   test("`partner-missing` is reported once per bake with a message every variant shares", () => {
-    const recipe = partnerBlink(["eyelash-middle"]);
+    const recipe = partnerBlink(["eyelash_middle"]);
     const messages = ["one", "two"].map((variant) => {
       const artifact = bakeMorphArtifact({ source: partnerPortrait(), selection: {}, recipes: [recipe], key: variant, variant, uri: "file:///partner.svg" });
       const missing = artifact.diagnostics.filter((d) => d.code === "partner-missing");
       expect(missing, variant).toHaveLength(1);
-      expect(missing[0]).toMatchObject({ severity: "warning", layer: "eyeball-shadow-left", variant });
+      expect(missing[0]).toMatchObject({ severity: "warning", layer: "eyeball_shadow_left", variant });
       return missing[0]!.message;
     });
     expect(messages[0]).toBe(messages[1]);
-    expect(messages[0]).toContain('"eyelash-middle"');
+    expect(messages[0]).toContain('"eyelash_middle"');
   });
 });
 
@@ -275,9 +275,9 @@ describe("a drawing carried in its partner's shape takes its label's `spread`", 
   const states = ["open", "closed", "closed", "open"];
 
   test("a shrinking shadow is masked while it moves onto the lash, at the segment's end and while the pose holds, and not at the open pose", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"], { layer: { spread: "-1px" }, states }));
+    const artifact = bake(partnerBlink(["eyelash_left"], { layer: { spread: "-1px" }, states }));
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
     const closing = artifact.segments[0]!;
     expect(tracksOf(artifact, 0, shadow)).toEqual([expect.objectContaining({ kind: "morph", draw: shadow, partner: true, spread: -1 })]);
     expect(closing.spread).toEqual({ [shadow]: -1 });
@@ -298,7 +298,7 @@ describe("a drawing carried in its partner's shape takes its label's `spread`", 
   });
 
   test("a shadow fading onto the lash takes its spread on the carrier that arrives there", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"], { layer: { spread: "-1px", blend: "fade" }, states }));
+    const artifact = bake(partnerBlink(["eyelash_left"], { layer: { spread: "-1px", blend: "fade" }, states }));
     expect(artifact.diagnostics).toEqual([]);
     const [arrival] = Object.keys(artifact.segments[0]!.carry!.to!);
     const mask = artifact.spreads![arrival!]!.mask!;
@@ -307,9 +307,9 @@ describe("a drawing carried in its partner's shape takes its label's `spread`", 
   });
 
   test("a morph resting at the partner's pose carries nothing at rest, and spreads only between poses", () => {
-    const artifact = bake(partnerBlink(["eyelash-left"], { layer: { spread: "-1px" }, states: ["closed", "open", "closed"] }), {}, { eyes: "closed" });
+    const artifact = bake(partnerBlink(["eyelash_left"], { layer: { spread: "-1px" }, states: ["closed", "open", "closed"] }), {}, { eyes: "closed" });
     expect(artifact.diagnostics).toEqual([]);
-    const shadow = leafOf(artifact, "open", "eyeball-shadow-left");
+    const shadow = leafOf(artifact, "open", "eyeball_shadow_left");
     expect(artifact.segments.map((s) => s.spread)).toEqual([undefined, undefined]);
     for (const pose of [{ segment: 0, progress: 0 }, { segment: 0, progress: 1 }, { segment: 1, progress: 1 }]) {
       expect(morphFrameState(artifact, { eyes: pose }).masks.size, JSON.stringify(pose)).toBe(0);

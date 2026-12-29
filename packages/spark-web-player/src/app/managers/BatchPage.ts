@@ -1,6 +1,7 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ColorScheme, ColorSchemeSetting } from "../../../../spark-engine/src/game/core/classes/messages/SetSimulatedColorSchemeMessage";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BeginReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { CreateElementMessage, type CreateElementParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
@@ -38,6 +39,7 @@ export interface BatchPageHost {
   applyAttributes?: (el: Element, attributes: Record<string, string | null>) => void;
   updateStyle?: (el: HTMLElement, style: Record<string, unknown> | null | undefined) => void;
   markShowing?: (overlay: HTMLElement, params: ShowingParams) => void;
+  schemeOf?: (setting: ColorSchemeSetting) => ColorScheme;
   applyScale?: (root: HTMLElement, params: SetThemeParams) => void;
   writeContent?: (el: HTMLElement, content: NonNullable<CreateElementParams["content"]>, breakpoints: Record<string, number>) => void;
 }
@@ -306,8 +308,9 @@ export class BatchPage {
     if (SetThemeMessage.type.isRequest(msg)) {
       copy.themeKey = this.host.themeKeyOf(msg.params.variables);
       if (this.styled) {
-        if (msg.params.color_scheme === "light" || msg.params.color_scheme === "dark") {
-          copy.root.setAttribute(COLOR_SCHEME_ATTRIBUTE, msg.params.color_scheme);
+        const scheme = this.host.schemeOf?.(msg.params.color_scheme ?? "system");
+        if (scheme) {
+          copy.root.setAttribute(COLOR_SCHEME_ATTRIBUTE, scheme);
         }
         this.host.applyScale?.(copy.root, msg.params);
       }

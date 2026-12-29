@@ -26,7 +26,7 @@ const NO_TEETH = `<svg xmlns="http://www.w3.org/2000/svg">
 </svg>`;
 
 const WIDE = `<svg xmlns="http://www.w3.org/2000/svg">
-<g data-name="lids eyes.open-wide default" id="wide"/>
+<g data-name="lids eyes.open_wide default" id="wide"/>
 <g data-name="lids eyes.open" id="open"/>
 <g data-name="lids eyes.closed" id="closed"/>
 </svg>`;
@@ -510,15 +510,15 @@ describe("the override warning", () => {
 <g data-name="lids eyes.open default" id="open"/>
 <g data-name="lids eyes.closed" id="closed"/>
 <g data-name="lips mouth.open default" id="m-open"/>
-<g data-name="lips mouth.mostly-closed" id="m-mostly"/>
+<g data-name="lips mouth.mostly_closed" id="m-mostly"/>
 </svg>`;
     const text = `${blink()}
 scene start
-  [[bunny:closed:mouth.mostly-closed]]
+  [[bunny:closed:mouth.mostly_closed]]
 end
 `;
     const found = diagnosticsOf(text, [{ name: "bunny", svg: portrait }]).filter((d) => d.message.includes("so `eyes.closed` does not show"));
-    const line = withStart(text).split("\n").findIndex((l) => l.includes("[[bunny:closed:mouth.mostly-closed]]"));
+    const line = withStart(text).split("\n").findIndex((l) => l.includes("[[bunny:closed:mouth.mostly_closed]]"));
     expect(found).toEqual([expect.objectContaining({ line, character: 10, text: "closed", severity: 2 })]);
   });
 

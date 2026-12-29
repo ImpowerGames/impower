@@ -13,14 +13,14 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.teeth" id="m-teeth"/>
 <g data-name="visor mask.on" id="visor-on"/>
 <g data-name="visor mask.off default" id="visor-off"/>
-<g data-name="eyelash-left" id="lash-l"/>
-<g data-name="eyelash-right" id="lash-r"/>
-<g data-name="eyelash-top-right" id="lash-tr"/>
-<g data-name="eyeball-shadow-right" id="shadow-r"/>
-<g data-name="eyeball-shadow-left" id="shadow-l"/>
+<g data-name="eyelash_left" id="lash-l"/>
+<g data-name="eyelash_right" id="lash-r"/>
+<g data-name="eyelash_top_right" id="lash-tr"/>
+<g data-name="eyeball_shadow_right" id="shadow-r"/>
+<g data-name="eyeball_shadow_left" id="shadow-l"/>
 <g data-name="creases" id="creases"/>
-<g data-name="lid eye-lids.open default" id="lid-open"/>
-<g data-name="lid eye-lids.closed" id="lid-closed"/>
+<g data-name="lid end.open default" id="lid-open"/>
+<g data-name="lid end.closed" id="lid-closed"/>
 </svg>`;
 
 const EYES = `  keyframes {
@@ -40,7 +40,7 @@ const posed = (pose: string) =>
   morph("", `  keyframes {\n    (from) { eyes { state = "open" } }\n    (to) { eyes { state = "closed" }, ${pose} }\n  }`);
 const mouthPose = (fields: string) =>
   morph("", `  keyframes {\n    (from) { mouth { state = "closed" } }\n    (to) { mouth { ${fields} } }\n  }`);
-const entry = (fields: string) => morph(`paints { { targets { "eyelash-left" }, ${fields} } }`);
+const entry = (fields: string) => morph(`paints { { targets { "eyelash_left" }, ${fields} } }`);
 
 interface Compiled {
   text: string;
@@ -98,8 +98,8 @@ const value = (field: string) => (e: string) => (e.startsWith('"') ? `${field} =
 const CASES: Case[] = [
   { name: "a depth written without its group", source: morph('depth = "closed"'), message: /names a state with its group/, host: (e) => morph(e), examples: ['depth = "eyes.closed"'] },
   { name: "a depth the keyframes never show", source: morph('depth = "eyes.squint"'), message: /never shows/, host: (e) => morph(value("depth")(e)), echo: ['"eyes.squint"', '"squint"'], examples: ['"rest"', '"eyes.open"', '"eyes.closed"'] },
-  { name: "an empty partner", source: morph('layers { (eyeball-shadow-right) { partner = "" } }'), message: /`partner`/, host: (e) => morph(`layers { (eyeball-shadow-right) { ${e} } }`), examples: ['partner = "eyelash-left"', 'partner { "eyeball-shadow-left", "eyelash-left" }'] },
-  { name: "a paints entry that is not an entry", source: morph("paints { 5 }"), message: /`paints`/, host: (e) => morph(`paints { ${e} }`), examples: ['{ targets { "eyelash-left" }, state = "eyes.closed", fill = "#c9c9c9" }'] },
+  { name: "an empty partner", source: morph('layers { eyeball_shadow_right { partner = "" } }'), message: /`partner`/, host: (e) => morph(`layers { eyeball_shadow_right { ${e} } }`), examples: ['partner = "eyelash_left"', 'partner { "eyeball_shadow_left", "eyelash_left" }'] },
+  { name: "a paints entry that is not an entry", source: morph("paints { 5 }"), message: /`paints`/, host: (e) => morph(`paints { ${e} }`), examples: ['{ targets { "eyelash_left" }, state = "eyes.closed", fill = "#c9c9c9" }'] },
   { name: "a paints state without its group", source: entry('state = "closed", fill = "#c9c9c9"'), message: /names a state with its group/, host: (e) => entry(`${e}, fill = "#c9c9c9"`), examples: ['state = "eyes.closed"'] },
   { name: "a paints state the keyframes never show", source: entry('state = "eyes.squint", fill = "#c9c9c9"'), message: /never shows/, host: (e) => entry(`state = ${e}, fill = "#c9c9c9"`), echo: ['"eyes.squint"', '"squint"'], examples: ['"eyes.closed"'] },
   { name: "a paints entry with no colour", source: entry('state = "eyes.closed"'), message: /needs a `fill`/, host: (e) => entry(`state = "eyes.closed", ${e}`), examples: ['fill = "#c9c9c9"', "opacity = 0"] },
@@ -139,13 +139,13 @@ const CASES: Case[] = [
   { name: "a transform origin that is not a position", source: posed('creases { transform_origin = "middle" }'), message: /`transform_origin`/, host: (e) => posed(`creases { transform_origin = ${e} }`), examples: ['"left"', '"center"', '"right"', '"top"', '"bottom"'] },
   { name: "a transform origin with three values", source: posed('creases { transform_origin = "left top 0" }'), message: /`transform_origin`/, host: (e) => posed(`creases { transform_origin = ${e} }`), examples: ['"left top"', '"50% 0"'] },
   { name: "a transform that is not a list", source: posed('creases { transform = "spin" }'), message: /transform list/, host: (e) => posed(`creases { transform = ${e} }`), echo: ['"spin"'], examples: ['"rotate(2deg) translate(1px, 2px)"'] },
-  { name: "a change pose written as a value", source: changeMorph('(from) { "eye-lids.closed" }\n    (to) { eye_lids_never { state = "open" } }'), message: /is not a pose/, host: (e) => changeMorph(`(from) { ${e} }`), echo: ['"eye-lids.closed"'], examples: ['(eye-lids) { state = "closed" }'] },
+  { name: "a change pose written as a value", source: changeMorph('(from) { "end.closed" }\n    (to) { eye_lids_never { state = "open" } }'), message: /is not a pose/, host: (e) => changeMorph(`(from) { ${e} }`), echo: ['"end.closed"'], examples: ['(end) { state = "closed" }'] },
   { name: "a framing field it does not take", source: "define framing.sofa { w = 1 }\n", message: /not a framing field/, host: (e) => `${e}\n`, examples: ['define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }'] },
 ];
 
 test("a diagnostic that sends a state to a group whose name is not a plain name parenthesises it", () => {
-  const found = compile(mouthTo('state = "eye-lids.closed"')).diagnostics;
-  expect(found.find((d) => d.code === "pose-state-of-other-group")?.values).toMatchObject({ group_named: "eye-lids", container: "(eye-lids)" });
+  const found = compile(mouthTo('state = "end.closed"')).diagnostics;
+  expect(found.find((d) => d.code === "pose-state-of-other-group")?.values).toMatchObject({ group_named: "end", container: "(end)" });
 });
 
 describe("every example a morph or framing diagnostic gives compiles in a define body with no diagnostic about it (#3305)", () => {

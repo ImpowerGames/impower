@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MODES, outputMismatch, parseEngineBenchArgs, programMismatch } from "../../../scripts/bench/engine-bench.mjs";
-import { buildBeatsFixture, buildChunksFixture } from "../../../scripts/bench/preview-fixture.mjs";
+import { buildBeatsFixture, buildChunksFixture, buildPreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
 import { parseShareArgs, profileShares, summarizeShares } from "../../../scripts/bench/profile-shares.mjs";
 
 const HERE = fileURLToPath(new URL("../../../scripts/bench", import.meta.url));
@@ -34,6 +34,14 @@ await check("arguments: a project needs a line, modes are checked, all means eve
   for (const mode of ["kinds", "step", "proto", "chunks", "emit", "ready", "images"]) assert.throws(() => parseEngineBenchArgs(["--fixture", "--mode", mode]), /--mode is any of/);
   assert.throws(() => parseEngineBenchArgs(["--fixture", "--project", "p", "--line", "1"]), /exclusive/);
   assert.throws(() => parseEngineBenchArgs([]), /--project <dir> or --fixture/);
+});
+
+await check("arguments: --pins and --played name options by line and time offered, and only the search mode reads them", () => {
+  const { pins, played } = parseEngineBenchArgs(["--fixture", "--mode", "search", "--pins", "1305", "--played", "1308,1305:2"]);
+  assert.deepEqual(pins, [{ line: 1305, offer: 1 }]);
+  assert.deepEqual(played, [{ line: 1308, offer: 1 }, { line: 1305, offer: 2 }]);
+  for (const text of ["0", "1305:0", "1305:", "a", "1305,"]) assert.throws(() => parseEngineBenchArgs(["--fixture", "--played", text]), /--played is <line>\[:<time offered>\]/);
+  assert.throws(() => parseEngineBenchArgs(["--fixture", "--mode", "program", "--played", "1305"]), /read by the search mode alone/);
 });
 
 await check("the program engine comparison fails on a different output, or a display beat that ran twice", () => {
@@ -168,6 +176,18 @@ if (!esbuildInstalled) {
     assert.match(run.stdout, /snapshots: the 2 candidates produced identical lines \([0-9]{3,} lines\) through [0-9]{3,} search nodes; a node costs [0-9.]+ microseconds on a snapshot against [0-9.]+ on the JSON round trip/);
     assert.match(run.stdout, /mode search: a full route search from the top of MAIN to main\.sd line [0-9]+ \(address [0-9]+\)/);
     assert.match(run.stdout, /search: a full route search to line [0-9]+ costs [0-9.]+ ms on the program engine \([0-9]{3,} steps\)/);
+  });
+
+  await check("the search mode follows the played choice it was given, and reports what the search for it spent", () => {
+    const { files } = buildPreviewFixture();
+    const optionLine = (text) => files.get("main.sd").split("\n").findIndex((line) => line.includes(text)) + 1;
+    const search = (...args) => {
+      const run = spawnSync(process.execPath, [path.join(HERE, "engine-bench.mjs"), "--fixture", "--mode", "search", "--samples", "1", "--warmup", "0", ...args], { encoding: "utf8", timeout: 240_000, windowsHide: true });
+      return run.stdout + run.stderr;
+    };
+    assert.match(search("--played", String(optionLine("[Success!]"))), /choices: Success! played; the search for the played choices did not run/);
+    assert.match(search("--played", String(optionLine("[Fail...]"))), /choices: Fail\.\.\. played; the search for the played choices took [0-9]{3,} of the story advances/);
+    assert.match(search("--played", "1"), /no option of a menu stands on line 1 of main\.sd/);
   });
 }
 

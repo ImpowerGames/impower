@@ -34,6 +34,12 @@ impl Writer {
         self.bytes.extend(value.to_le_bytes());
     }
 
+    /// Writes a number as the eight bytes of its double, where every NaN is written as the one quiet NaN.
+    pub(crate) fn f64(&mut self, value: f64) {
+        let number = if value.is_nan() { f64::NAN } else { value };
+        self.bytes.extend(number.to_bits().to_le_bytes());
+    }
+
     pub(crate) fn address(&mut self, address: Address) {
         self.bytes.extend(address.to_number().to_le_bytes());
     }
@@ -81,6 +87,27 @@ mod tests {
             [
                 7, 1, 0x78, 0x56, 0x34, 0x12, 8, 7, 6, 5, 4, 3, 2, 1, 12, 0, 0x20, 0, 0, 0, 0, 0
             ]
+        );
+    }
+
+    #[test]
+    fn a_number_is_the_bytes_of_its_double_and_every_nan_is_written_alike() {
+        let mut writer = Writer::default();
+
+        writer.f64(1.5);
+        writer.f64(-0.0);
+        writer.f64(f64::NAN);
+        writer.f64(-f64::NAN);
+
+        assert_eq!(
+            writer.finish(),
+            [
+                [0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+                [0, 0, 0, 0, 0, 0, 0, 0x80],
+                [0, 0, 0, 0, 0, 0, 0xf8, 0x7f],
+                [0, 0, 0, 0, 0, 0, 0xf8, 0x7f]
+            ]
+            .concat()
         );
     }
 
