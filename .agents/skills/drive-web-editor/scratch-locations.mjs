@@ -12,8 +12,9 @@ export const CHECKOUT_SCRATCH_NAME = new RegExp(`${SCRATCH_NAME.source}|^playwri
 export const scratchPrefix = (name) => path.join(worktreeTempDir(), `impower-${name}-`);
 export const scratchDir = (name) => fs.mkdtempSync(scratchPrefix(name));
 
-// workaround(chromium): CacheStorage fails once a profile path nears the Windows path limit, which a profile under a worktree's .tmp does, so profiles sit in the short system temp folder
-export const profileDir = () => fs.mkdtempSync(path.join(systemTemp(), "impower-profile-"));
+// workaround(chromium): CacheStorage and a VS Code profile's logs fail once their path nears the Windows path limit, which a profile under a worktree's .tmp does, so profiles sit in the short system temp folder
+export const shortPrefix = (name) => path.join(systemTemp(), `impower-${name}-`);
+export const profileDir = () => fs.mkdtempSync(shortPrefix("profile"));
 
 export function browserScratch(name) {
   const dir = scratchDir(name);

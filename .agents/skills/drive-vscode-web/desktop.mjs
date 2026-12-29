@@ -8,7 +8,7 @@ import { spawnOwned } from "./owned-process.mjs";
 import { checkBuild, liveDeps, parseFlags, buildRule } from "./driver.mjs";
 import { connectCDP } from "./cdp.mjs";
 import { processStartedMs, pidAlive, stopLinuxTree, treeStopped, windowsProcessTable } from "../drive-web-editor/driver.mjs";
-import { scratchPrefix } from "../drive-web-editor/scratch-locations.mjs";
+import { shortPrefix } from "../drive-web-editor/scratch-locations.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
@@ -243,7 +243,7 @@ export async function desktop(args) {
   validateScenario(spec);
   if (!fs.statSync(project).isDirectory() || !fs.statSync(path.resolve(project, spec.file)).isFile()) throw new Error("Project or scenario script is missing");
   const requestedEvidence = opts["--out"] ? path.resolve(opts["--out"]) : null;
-  const tempPrefix = scratchPrefix("desktop");
+  const tempPrefix = shortPrefix("desktop");
   const projectedEvidence = requestedEvidence ?? `${tempPrefix}XXXXXX`;
   if (process.platform === "win32" && path.join(projectedEvidence, languageServerLog).length > windowsProfileLogBudget) {
     throw new Error(`Windows desktop profile logs need room under the ${windowsMaxPath}-character path limit. Use a shorter --out (at most ${windowsProfileLogBudget - languageServerLog.length - 1} characters after resolution): ${projectedEvidence}`);

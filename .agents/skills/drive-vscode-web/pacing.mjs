@@ -9,7 +9,7 @@ import { connectCDP } from "./cdp.mjs";
 import { command, ensurePreviewVisible, freePort, pollUntil, previewRead, stopDesktop } from "./desktop.mjs";
 import { processStartedMs } from "../drive-web-editor/driver.mjs";
 import { PACING_DEFAULTS, playLines, readFixture } from "../drive-web-editor/pacing-run.mjs";
-import { scratchDir } from "../drive-web-editor/scratch-locations.mjs";
+import { profileDir, scratchDir } from "../drive-web-editor/scratch-locations.mjs";
 import { QUIET_LIMIT_PERCENT, formatReport, repeatability } from "../drive-web-editor/pacing-analysis.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,10 +95,10 @@ const SETTINGS = {
   "git.enabled": false,
 };
 
-async function runOnce(options, plan, evidence) {
+export async function runOnce(options, plan, evidence) {
   fs.mkdirSync(evidence, { recursive: true });
   const run = { evidence, failed: [] };
-  const profile = path.join(evidence, "profile");
+  const profile = profileDir();
   const extensions = path.join(evidence, "extensions");
   fs.mkdirSync(path.join(profile, "User"), { recursive: true });
   fs.mkdirSync(extensions, { recursive: true });
