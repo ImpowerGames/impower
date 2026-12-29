@@ -3198,3 +3198,1297 @@ not nil = true
 not true = false
 not false = true
 not t:1 = false
+add m:a1 m:a1 = s:A.add | A.add(m:a1,m:a1)
+add m:a1 m:b1 = s:A.add | A.add(m:a1,m:b1)
+add m:a1 m:e1 = s:A.add | A.add(m:a1,m:e1)
+add m:a1 m:n1 = s:A.add | A.add(m:a1,m:n1)
+add m:a1 m:k1 = s:A.add | A.add(m:a1,m:k1)
+add m:a1 m:ua1 = s:A.add | A.add(m:a1,m:ua1)
+add m:a1 m:ue1 = s:A.add | A.add(m:a1,m:ue1)
+add m:a1 1 = s:A.add | A.add(m:a1,1)
+add m:a1 s:10 = s:A.add | A.add(m:a1,s:10)
+add m:a1 nil = s:A.add | A.add(m:a1,nil)
+add m:a1 t:1 = s:A.add | A.add(m:a1,t:1)
+add m:b1 m:a1 = false | B.add(m:b1,m:a1)
+add m:b1 m:b1 = false | B.add(m:b1,m:b1)
+add m:b1 m:e1 = false | B.add(m:b1,m:e1)
+add m:b1 m:n1 = false | B.add(m:b1,m:n1)
+add m:b1 m:k1 = false | B.add(m:b1,m:k1)
+add m:b1 m:ua1 = false | B.add(m:b1,m:ua1)
+add m:b1 m:ue1 = false | B.add(m:b1,m:ue1)
+add m:b1 1 = false | B.add(m:b1,1)
+add m:b1 s:10 = false | B.add(m:b1,s:10)
+add m:b1 nil = false | B.add(m:b1,nil)
+add m:b1 t:1 = false | B.add(m:b1,t:1)
+add m:e1 m:a1 = s:A.add | A.add(m:e1,m:a1)
+add m:e1 m:b1 = false | B.add(m:e1,m:b1)
+add m:e1 m:e1 ! attempt to perform arithmetic (add) on table
+add m:e1 m:n1 ! attempt to call a number value
+add m:e1 m:k1 = 7 | K.call(m:kh,m:e1,m:k1)
+add m:e1 m:ua1 = s:A.add | A.add(m:e1,m:ua1)
+add m:e1 m:ue1 ! attempt to perform arithmetic (add) on table and userdata
+add m:e1 1 ! attempt to perform arithmetic (add) on table and number
+add m:e1 s:10 ! attempt to perform arithmetic (add) on table and string
+add m:e1 nil ! attempt to perform arithmetic (add) on table and nil
+add m:e1 t:1 ! attempt to perform arithmetic (add) on table
+add m:n1 m:a1 ! attempt to call a number value
+add m:n1 m:b1 ! attempt to call a number value
+add m:n1 m:e1 ! attempt to call a number value
+add m:n1 m:n1 ! attempt to call a number value
+add m:n1 m:k1 ! attempt to call a number value
+add m:n1 m:ua1 ! attempt to call a number value
+add m:n1 m:ue1 ! attempt to call a number value
+add m:n1 1 ! attempt to call a number value
+add m:n1 s:10 ! attempt to call a number value
+add m:n1 nil ! attempt to call a number value
+add m:n1 t:1 ! attempt to call a number value
+add m:k1 m:a1 = 7 | K.call(m:kh,m:k1,m:a1)
+add m:k1 m:b1 = 7 | K.call(m:kh,m:k1,m:b1)
+add m:k1 m:e1 = 7 | K.call(m:kh,m:k1,m:e1)
+add m:k1 m:n1 = 7 | K.call(m:kh,m:k1,m:n1)
+add m:k1 m:k1 = 7 | K.call(m:kh,m:k1,m:k1)
+add m:k1 m:ua1 = 7 | K.call(m:kh,m:k1,m:ua1)
+add m:k1 m:ue1 = 7 | K.call(m:kh,m:k1,m:ue1)
+add m:k1 1 = 7 | K.call(m:kh,m:k1,1)
+add m:k1 s:10 = 7 | K.call(m:kh,m:k1,s:10)
+add m:k1 nil = 7 | K.call(m:kh,m:k1,nil)
+add m:k1 t:1 = 7 | K.call(m:kh,m:k1,t:1)
+add m:ua1 m:a1 = s:A.add | A.add(m:ua1,m:a1)
+add m:ua1 m:b1 = s:A.add | A.add(m:ua1,m:b1)
+add m:ua1 m:e1 = s:A.add | A.add(m:ua1,m:e1)
+add m:ua1 m:n1 = s:A.add | A.add(m:ua1,m:n1)
+add m:ua1 m:k1 = s:A.add | A.add(m:ua1,m:k1)
+add m:ua1 m:ua1 = s:A.add | A.add(m:ua1,m:ua1)
+add m:ua1 m:ue1 = s:A.add | A.add(m:ua1,m:ue1)
+add m:ua1 1 = s:A.add | A.add(m:ua1,1)
+add m:ua1 s:10 = s:A.add | A.add(m:ua1,s:10)
+add m:ua1 nil = s:A.add | A.add(m:ua1,nil)
+add m:ua1 t:1 = s:A.add | A.add(m:ua1,t:1)
+add m:ue1 m:a1 = s:A.add | A.add(m:ue1,m:a1)
+add m:ue1 m:b1 = false | B.add(m:ue1,m:b1)
+add m:ue1 m:e1 ! attempt to perform arithmetic (add) on userdata and table
+add m:ue1 m:n1 ! attempt to call a number value
+add m:ue1 m:k1 = 7 | K.call(m:kh,m:ue1,m:k1)
+add m:ue1 m:ua1 = s:A.add | A.add(m:ue1,m:ua1)
+add m:ue1 m:ue1 ! attempt to perform arithmetic (add) on userdata
+add m:ue1 1 ! attempt to perform arithmetic (add) on userdata and number
+add m:ue1 s:10 ! attempt to perform arithmetic (add) on userdata and string
+add m:ue1 nil ! attempt to perform arithmetic (add) on userdata and nil
+add m:ue1 t:1 ! attempt to perform arithmetic (add) on userdata and table
+add 1 m:a1 = s:A.add | A.add(1,m:a1)
+add 1 m:b1 = false | B.add(1,m:b1)
+add 1 m:e1 ! attempt to perform arithmetic (add) on number and table
+add 1 m:n1 ! attempt to call a number value
+add 1 m:k1 = 7 | K.call(m:kh,1,m:k1)
+add 1 m:ua1 = s:A.add | A.add(1,m:ua1)
+add 1 m:ue1 ! attempt to perform arithmetic (add) on number and userdata
+add s:10 m:a1 = s:A.add | A.add(s:10,m:a1)
+add s:10 m:b1 = false | B.add(s:10,m:b1)
+add s:10 m:e1 ! attempt to perform arithmetic (add) on string and table
+add s:10 m:n1 ! attempt to call a number value
+add s:10 m:k1 = 7 | K.call(m:kh,s:10,m:k1)
+add s:10 m:ua1 = s:A.add | A.add(s:10,m:ua1)
+add s:10 m:ue1 ! attempt to perform arithmetic (add) on string and userdata
+add nil m:a1 = s:A.add | A.add(nil,m:a1)
+add nil m:b1 = false | B.add(nil,m:b1)
+add nil m:e1 ! attempt to perform arithmetic (add) on nil and table
+add nil m:n1 ! attempt to call a number value
+add nil m:k1 = 7 | K.call(m:kh,nil,m:k1)
+add nil m:ua1 = s:A.add | A.add(nil,m:ua1)
+add nil m:ue1 ! attempt to perform arithmetic (add) on nil and userdata
+add t:1 m:a1 = s:A.add | A.add(t:1,m:a1)
+add t:1 m:b1 = false | B.add(t:1,m:b1)
+add t:1 m:e1 ! attempt to perform arithmetic (add) on table
+add t:1 m:n1 ! attempt to call a number value
+add t:1 m:k1 = 7 | K.call(m:kh,t:1,m:k1)
+add t:1 m:ua1 = s:A.add | A.add(t:1,m:ua1)
+add t:1 m:ue1 ! attempt to perform arithmetic (add) on table and userdata
+concat m:a1 m:a1 = s:A.concat | A.concat(m:a1,m:a1)
+concat m:a1 m:b1 = s:A.concat | A.concat(m:a1,m:b1)
+concat m:a1 m:e1 = s:A.concat | A.concat(m:a1,m:e1)
+concat m:a1 m:n1 = s:A.concat | A.concat(m:a1,m:n1)
+concat m:a1 m:k1 = s:A.concat | A.concat(m:a1,m:k1)
+concat m:a1 m:ua1 = s:A.concat | A.concat(m:a1,m:ua1)
+concat m:a1 m:ue1 = s:A.concat | A.concat(m:a1,m:ue1)
+concat m:a1 1 = s:A.concat | A.concat(m:a1,1)
+concat m:a1 s:10 = s:A.concat | A.concat(m:a1,s:10)
+concat m:a1 nil = s:A.concat | A.concat(m:a1,nil)
+concat m:a1 t:1 = s:A.concat | A.concat(m:a1,t:1)
+concat m:b1 m:a1 = false | B.concat(m:b1,m:a1)
+concat m:b1 m:b1 = false | B.concat(m:b1,m:b1)
+concat m:b1 m:e1 = false | B.concat(m:b1,m:e1)
+concat m:b1 m:n1 = false | B.concat(m:b1,m:n1)
+concat m:b1 m:k1 = false | B.concat(m:b1,m:k1)
+concat m:b1 m:ua1 = false | B.concat(m:b1,m:ua1)
+concat m:b1 m:ue1 = false | B.concat(m:b1,m:ue1)
+concat m:b1 1 = false | B.concat(m:b1,1)
+concat m:b1 s:10 = false | B.concat(m:b1,s:10)
+concat m:b1 nil = false | B.concat(m:b1,nil)
+concat m:b1 t:1 = false | B.concat(m:b1,t:1)
+concat m:e1 m:a1 = s:A.concat | A.concat(m:e1,m:a1)
+concat m:e1 m:b1 = false | B.concat(m:e1,m:b1)
+concat m:e1 m:e1 ! attempt to concatenate table with table
+concat m:e1 m:n1 ! attempt to call a number value
+concat m:e1 m:k1 = 7 | K.call(m:kh,m:e1,m:k1)
+concat m:e1 m:ua1 = s:A.concat | A.concat(m:e1,m:ua1)
+concat m:e1 m:ue1 ! attempt to concatenate table with userdata
+concat m:e1 1 ! attempt to concatenate table with number
+concat m:e1 s:10 ! attempt to concatenate table with string
+concat m:e1 nil ! attempt to concatenate table with nil
+concat m:e1 t:1 ! attempt to concatenate table with table
+concat m:n1 m:a1 ! attempt to call a number value
+concat m:n1 m:b1 ! attempt to call a number value
+concat m:n1 m:e1 ! attempt to call a number value
+concat m:n1 m:n1 ! attempt to call a number value
+concat m:n1 m:k1 ! attempt to call a number value
+concat m:n1 m:ua1 ! attempt to call a number value
+concat m:n1 m:ue1 ! attempt to call a number value
+concat m:n1 1 ! attempt to call a number value
+concat m:n1 s:10 ! attempt to call a number value
+concat m:n1 nil ! attempt to call a number value
+concat m:n1 t:1 ! attempt to call a number value
+concat m:k1 m:a1 = 7 | K.call(m:kh,m:k1,m:a1)
+concat m:k1 m:b1 = 7 | K.call(m:kh,m:k1,m:b1)
+concat m:k1 m:e1 = 7 | K.call(m:kh,m:k1,m:e1)
+concat m:k1 m:n1 = 7 | K.call(m:kh,m:k1,m:n1)
+concat m:k1 m:k1 = 7 | K.call(m:kh,m:k1,m:k1)
+concat m:k1 m:ua1 = 7 | K.call(m:kh,m:k1,m:ua1)
+concat m:k1 m:ue1 = 7 | K.call(m:kh,m:k1,m:ue1)
+concat m:k1 1 = 7 | K.call(m:kh,m:k1,1)
+concat m:k1 s:10 = 7 | K.call(m:kh,m:k1,s:10)
+concat m:k1 nil = 7 | K.call(m:kh,m:k1,nil)
+concat m:k1 t:1 = 7 | K.call(m:kh,m:k1,t:1)
+concat m:ua1 m:a1 = s:A.concat | A.concat(m:ua1,m:a1)
+concat m:ua1 m:b1 = s:A.concat | A.concat(m:ua1,m:b1)
+concat m:ua1 m:e1 = s:A.concat | A.concat(m:ua1,m:e1)
+concat m:ua1 m:n1 = s:A.concat | A.concat(m:ua1,m:n1)
+concat m:ua1 m:k1 = s:A.concat | A.concat(m:ua1,m:k1)
+concat m:ua1 m:ua1 = s:A.concat | A.concat(m:ua1,m:ua1)
+concat m:ua1 m:ue1 = s:A.concat | A.concat(m:ua1,m:ue1)
+concat m:ua1 1 = s:A.concat | A.concat(m:ua1,1)
+concat m:ua1 s:10 = s:A.concat | A.concat(m:ua1,s:10)
+concat m:ua1 nil = s:A.concat | A.concat(m:ua1,nil)
+concat m:ua1 t:1 = s:A.concat | A.concat(m:ua1,t:1)
+concat m:ue1 m:a1 = s:A.concat | A.concat(m:ue1,m:a1)
+concat m:ue1 m:b1 = false | B.concat(m:ue1,m:b1)
+concat m:ue1 m:e1 ! attempt to concatenate userdata with table
+concat m:ue1 m:n1 ! attempt to call a number value
+concat m:ue1 m:k1 = 7 | K.call(m:kh,m:ue1,m:k1)
+concat m:ue1 m:ua1 = s:A.concat | A.concat(m:ue1,m:ua1)
+concat m:ue1 m:ue1 ! attempt to concatenate userdata with userdata
+concat m:ue1 1 ! attempt to concatenate userdata with number
+concat m:ue1 s:10 ! attempt to concatenate userdata with string
+concat m:ue1 nil ! attempt to concatenate userdata with nil
+concat m:ue1 t:1 ! attempt to concatenate userdata with table
+concat 1 m:a1 = s:A.concat | A.concat(1,m:a1)
+concat 1 m:b1 = false | B.concat(1,m:b1)
+concat 1 m:e1 ! attempt to concatenate number with table
+concat 1 m:n1 ! attempt to call a number value
+concat 1 m:k1 = 7 | K.call(m:kh,1,m:k1)
+concat 1 m:ua1 = s:A.concat | A.concat(1,m:ua1)
+concat 1 m:ue1 ! attempt to concatenate number with userdata
+concat s:10 m:a1 = s:A.concat | A.concat(s:10,m:a1)
+concat s:10 m:b1 = false | B.concat(s:10,m:b1)
+concat s:10 m:e1 ! attempt to concatenate string with table
+concat s:10 m:n1 ! attempt to call a number value
+concat s:10 m:k1 = 7 | K.call(m:kh,s:10,m:k1)
+concat s:10 m:ua1 = s:A.concat | A.concat(s:10,m:ua1)
+concat s:10 m:ue1 ! attempt to concatenate string with userdata
+concat nil m:a1 = s:A.concat | A.concat(nil,m:a1)
+concat nil m:b1 = false | B.concat(nil,m:b1)
+concat nil m:e1 ! attempt to concatenate nil with table
+concat nil m:n1 ! attempt to call a number value
+concat nil m:k1 = 7 | K.call(m:kh,nil,m:k1)
+concat nil m:ua1 = s:A.concat | A.concat(nil,m:ua1)
+concat nil m:ue1 ! attempt to concatenate nil with userdata
+concat t:1 m:a1 = s:A.concat | A.concat(t:1,m:a1)
+concat t:1 m:b1 = false | B.concat(t:1,m:b1)
+concat t:1 m:e1 ! attempt to concatenate table with table
+concat t:1 m:n1 ! attempt to call a number value
+concat t:1 m:k1 = 7 | K.call(m:kh,t:1,m:k1)
+concat t:1 m:ua1 = s:A.concat | A.concat(t:1,m:ua1)
+concat t:1 m:ue1 ! attempt to concatenate table with userdata
+sub m:a1 m:a1 = s:A.sub | A.sub(m:a1,m:a1)
+sub m:a1 m:b1 = s:A.sub | A.sub(m:a1,m:b1)
+sub m:a1 m:ua1 = s:A.sub | A.sub(m:a1,m:ua1)
+sub m:a1 1 = s:A.sub | A.sub(m:a1,1)
+sub m:a1 s:10 = s:A.sub | A.sub(m:a1,s:10)
+sub m:b1 m:a1 = false | B.sub(m:b1,m:a1)
+sub m:b1 m:b1 = false | B.sub(m:b1,m:b1)
+sub m:b1 m:ua1 = false | B.sub(m:b1,m:ua1)
+sub m:b1 1 = false | B.sub(m:b1,1)
+sub m:b1 s:10 = false | B.sub(m:b1,s:10)
+sub m:ua1 m:a1 = s:A.sub | A.sub(m:ua1,m:a1)
+sub m:ua1 m:b1 = s:A.sub | A.sub(m:ua1,m:b1)
+sub m:ua1 m:ua1 = s:A.sub | A.sub(m:ua1,m:ua1)
+sub m:ua1 1 = s:A.sub | A.sub(m:ua1,1)
+sub m:ua1 s:10 = s:A.sub | A.sub(m:ua1,s:10)
+sub 1 m:a1 = s:A.sub | A.sub(1,m:a1)
+sub 1 m:b1 = false | B.sub(1,m:b1)
+sub 1 m:ua1 = s:A.sub | A.sub(1,m:ua1)
+sub s:10 m:a1 = s:A.sub | A.sub(s:10,m:a1)
+sub s:10 m:b1 = false | B.sub(s:10,m:b1)
+sub s:10 m:ua1 = s:A.sub | A.sub(s:10,m:ua1)
+mul m:a1 m:a1 = s:A.mul | A.mul(m:a1,m:a1)
+mul m:a1 m:b1 = s:A.mul | A.mul(m:a1,m:b1)
+mul m:a1 m:ua1 = s:A.mul | A.mul(m:a1,m:ua1)
+mul m:a1 1 = s:A.mul | A.mul(m:a1,1)
+mul m:a1 s:10 = s:A.mul | A.mul(m:a1,s:10)
+mul m:b1 m:a1 = false | B.mul(m:b1,m:a1)
+mul m:b1 m:b1 = false | B.mul(m:b1,m:b1)
+mul m:b1 m:ua1 = false | B.mul(m:b1,m:ua1)
+mul m:b1 1 = false | B.mul(m:b1,1)
+mul m:b1 s:10 = false | B.mul(m:b1,s:10)
+mul m:ua1 m:a1 = s:A.mul | A.mul(m:ua1,m:a1)
+mul m:ua1 m:b1 = s:A.mul | A.mul(m:ua1,m:b1)
+mul m:ua1 m:ua1 = s:A.mul | A.mul(m:ua1,m:ua1)
+mul m:ua1 1 = s:A.mul | A.mul(m:ua1,1)
+mul m:ua1 s:10 = s:A.mul | A.mul(m:ua1,s:10)
+mul 1 m:a1 = s:A.mul | A.mul(1,m:a1)
+mul 1 m:b1 = false | B.mul(1,m:b1)
+mul 1 m:ua1 = s:A.mul | A.mul(1,m:ua1)
+mul s:10 m:a1 = s:A.mul | A.mul(s:10,m:a1)
+mul s:10 m:b1 = false | B.mul(s:10,m:b1)
+mul s:10 m:ua1 = s:A.mul | A.mul(s:10,m:ua1)
+div m:a1 m:a1 = s:A.div | A.div(m:a1,m:a1)
+div m:a1 m:b1 = s:A.div | A.div(m:a1,m:b1)
+div m:a1 m:ua1 = s:A.div | A.div(m:a1,m:ua1)
+div m:a1 1 = s:A.div | A.div(m:a1,1)
+div m:a1 s:10 = s:A.div | A.div(m:a1,s:10)
+div m:b1 m:a1 = false | B.div(m:b1,m:a1)
+div m:b1 m:b1 = false | B.div(m:b1,m:b1)
+div m:b1 m:ua1 = false | B.div(m:b1,m:ua1)
+div m:b1 1 = false | B.div(m:b1,1)
+div m:b1 s:10 = false | B.div(m:b1,s:10)
+div m:ua1 m:a1 = s:A.div | A.div(m:ua1,m:a1)
+div m:ua1 m:b1 = s:A.div | A.div(m:ua1,m:b1)
+div m:ua1 m:ua1 = s:A.div | A.div(m:ua1,m:ua1)
+div m:ua1 1 = s:A.div | A.div(m:ua1,1)
+div m:ua1 s:10 = s:A.div | A.div(m:ua1,s:10)
+div 1 m:a1 = s:A.div | A.div(1,m:a1)
+div 1 m:b1 = false | B.div(1,m:b1)
+div 1 m:ua1 = s:A.div | A.div(1,m:ua1)
+div s:10 m:a1 = s:A.div | A.div(s:10,m:a1)
+div s:10 m:b1 = false | B.div(s:10,m:b1)
+div s:10 m:ua1 = s:A.div | A.div(s:10,m:ua1)
+idiv m:a1 m:a1 = s:A.idiv | A.idiv(m:a1,m:a1)
+idiv m:a1 m:b1 = s:A.idiv | A.idiv(m:a1,m:b1)
+idiv m:a1 m:ua1 = s:A.idiv | A.idiv(m:a1,m:ua1)
+idiv m:a1 1 = s:A.idiv | A.idiv(m:a1,1)
+idiv m:a1 s:10 = s:A.idiv | A.idiv(m:a1,s:10)
+idiv m:b1 m:a1 = false | B.idiv(m:b1,m:a1)
+idiv m:b1 m:b1 = false | B.idiv(m:b1,m:b1)
+idiv m:b1 m:ua1 = false | B.idiv(m:b1,m:ua1)
+idiv m:b1 1 = false | B.idiv(m:b1,1)
+idiv m:b1 s:10 = false | B.idiv(m:b1,s:10)
+idiv m:ua1 m:a1 = s:A.idiv | A.idiv(m:ua1,m:a1)
+idiv m:ua1 m:b1 = s:A.idiv | A.idiv(m:ua1,m:b1)
+idiv m:ua1 m:ua1 = s:A.idiv | A.idiv(m:ua1,m:ua1)
+idiv m:ua1 1 = s:A.idiv | A.idiv(m:ua1,1)
+idiv m:ua1 s:10 = s:A.idiv | A.idiv(m:ua1,s:10)
+idiv 1 m:a1 = s:A.idiv | A.idiv(1,m:a1)
+idiv 1 m:b1 = false | B.idiv(1,m:b1)
+idiv 1 m:ua1 = s:A.idiv | A.idiv(1,m:ua1)
+idiv s:10 m:a1 = s:A.idiv | A.idiv(s:10,m:a1)
+idiv s:10 m:b1 = false | B.idiv(s:10,m:b1)
+idiv s:10 m:ua1 = s:A.idiv | A.idiv(s:10,m:ua1)
+mod m:a1 m:a1 = s:A.mod | A.mod(m:a1,m:a1)
+mod m:a1 m:b1 = s:A.mod | A.mod(m:a1,m:b1)
+mod m:a1 m:ua1 = s:A.mod | A.mod(m:a1,m:ua1)
+mod m:a1 1 = s:A.mod | A.mod(m:a1,1)
+mod m:a1 s:10 = s:A.mod | A.mod(m:a1,s:10)
+mod m:b1 m:a1 = false | B.mod(m:b1,m:a1)
+mod m:b1 m:b1 = false | B.mod(m:b1,m:b1)
+mod m:b1 m:ua1 = false | B.mod(m:b1,m:ua1)
+mod m:b1 1 = false | B.mod(m:b1,1)
+mod m:b1 s:10 = false | B.mod(m:b1,s:10)
+mod m:ua1 m:a1 = s:A.mod | A.mod(m:ua1,m:a1)
+mod m:ua1 m:b1 = s:A.mod | A.mod(m:ua1,m:b1)
+mod m:ua1 m:ua1 = s:A.mod | A.mod(m:ua1,m:ua1)
+mod m:ua1 1 = s:A.mod | A.mod(m:ua1,1)
+mod m:ua1 s:10 = s:A.mod | A.mod(m:ua1,s:10)
+mod 1 m:a1 = s:A.mod | A.mod(1,m:a1)
+mod 1 m:b1 = false | B.mod(1,m:b1)
+mod 1 m:ua1 = s:A.mod | A.mod(1,m:ua1)
+mod s:10 m:a1 = s:A.mod | A.mod(s:10,m:a1)
+mod s:10 m:b1 = false | B.mod(s:10,m:b1)
+mod s:10 m:ua1 = s:A.mod | A.mod(s:10,m:ua1)
+pow m:a1 m:a1 = s:A.pow | A.pow(m:a1,m:a1)
+pow m:a1 m:b1 = s:A.pow | A.pow(m:a1,m:b1)
+pow m:a1 m:ua1 = s:A.pow | A.pow(m:a1,m:ua1)
+pow m:a1 1 = s:A.pow | A.pow(m:a1,1)
+pow m:a1 s:10 = s:A.pow | A.pow(m:a1,s:10)
+pow m:b1 m:a1 = false | B.pow(m:b1,m:a1)
+pow m:b1 m:b1 = false | B.pow(m:b1,m:b1)
+pow m:b1 m:ua1 = false | B.pow(m:b1,m:ua1)
+pow m:b1 1 = false | B.pow(m:b1,1)
+pow m:b1 s:10 = false | B.pow(m:b1,s:10)
+pow m:ua1 m:a1 = s:A.pow | A.pow(m:ua1,m:a1)
+pow m:ua1 m:b1 = s:A.pow | A.pow(m:ua1,m:b1)
+pow m:ua1 m:ua1 = s:A.pow | A.pow(m:ua1,m:ua1)
+pow m:ua1 1 = s:A.pow | A.pow(m:ua1,1)
+pow m:ua1 s:10 = s:A.pow | A.pow(m:ua1,s:10)
+pow 1 m:a1 = s:A.pow | A.pow(1,m:a1)
+pow 1 m:b1 = false | B.pow(1,m:b1)
+pow 1 m:ua1 = s:A.pow | A.pow(1,m:ua1)
+pow s:10 m:a1 = s:A.pow | A.pow(s:10,m:a1)
+pow s:10 m:b1 = false | B.pow(s:10,m:b1)
+pow s:10 m:ua1 = s:A.pow | A.pow(s:10,m:ua1)
+eq m:a1 m:a1 = true | A.eq(m:a1,m:a1)
+eq m:a1 m:a2 = true | A.eq(m:a1,m:a2)
+eq m:a1 m:b1 = false
+eq m:a1 m:c1 = true | A.eq(m:a1,m:c1)
+eq m:a1 m:d1 = false
+eq m:a1 m:d2 = false
+eq m:a1 m:e1 = false
+eq m:a1 m:n1 = false
+eq m:a1 m:k1 = false
+eq m:a1 m:ua1 = false
+eq m:a1 m:ua2 = false
+eq m:a1 m:ub1 = false
+eq m:a1 m:ue1 = false
+eq m:a1 1 = false
+eq m:a1 t:1 = false
+eq m:a2 m:a1 = true | A.eq(m:a2,m:a1)
+eq m:a2 m:a2 = true | A.eq(m:a2,m:a2)
+eq m:a2 m:b1 = false
+eq m:a2 m:c1 = true | A.eq(m:a2,m:c1)
+eq m:a2 m:d1 = false
+eq m:a2 m:d2 = false
+eq m:a2 m:e1 = false
+eq m:a2 m:n1 = false
+eq m:a2 m:k1 = false
+eq m:a2 m:ua1 = false
+eq m:a2 m:ua2 = false
+eq m:a2 m:ub1 = false
+eq m:a2 m:ue1 = false
+eq m:a2 1 = false
+eq m:a2 t:1 = false
+eq m:b1 m:a1 = false
+eq m:b1 m:a2 = false
+eq m:b1 m:b1 = false | B.eq(m:b1,m:b1)
+eq m:b1 m:c1 = false
+eq m:b1 m:d1 = false
+eq m:b1 m:d2 = false
+eq m:b1 m:e1 = false
+eq m:b1 m:n1 = false
+eq m:b1 m:k1 = false
+eq m:b1 m:ua1 = false
+eq m:b1 m:ua2 = false
+eq m:b1 m:ub1 = false
+eq m:b1 m:ue1 = false
+eq m:b1 1 = false
+eq m:b1 t:1 = false
+eq m:c1 m:a1 = true | A.eq(m:c1,m:a1)
+eq m:c1 m:a2 = true | A.eq(m:c1,m:a2)
+eq m:c1 m:b1 = false
+eq m:c1 m:c1 = true | A.eq(m:c1,m:c1)
+eq m:c1 m:d1 = false
+eq m:c1 m:d2 = false
+eq m:c1 m:e1 = false
+eq m:c1 m:n1 = false
+eq m:c1 m:k1 = false
+eq m:c1 m:ua1 = false
+eq m:c1 m:ua2 = false
+eq m:c1 m:ub1 = false
+eq m:c1 m:ue1 = false
+eq m:c1 1 = false
+eq m:c1 t:1 = false
+eq m:d1 m:a1 = false
+eq m:d1 m:a2 = false
+eq m:d1 m:b1 = false
+eq m:d1 m:c1 = false
+eq m:d1 m:d1 = true
+eq m:d1 m:d2 = false
+eq m:d1 m:e1 = false
+eq m:d1 m:n1 = false
+eq m:d1 m:k1 = false
+eq m:d1 m:ua1 = false
+eq m:d1 m:ua2 = false
+eq m:d1 m:ub1 = false
+eq m:d1 m:ue1 = false
+eq m:d1 1 = false
+eq m:d1 t:1 = false
+eq m:d2 m:a1 = false
+eq m:d2 m:a2 = false
+eq m:d2 m:b1 = false
+eq m:d2 m:c1 = false
+eq m:d2 m:d1 = false
+eq m:d2 m:d2 = true
+eq m:d2 m:e1 = false
+eq m:d2 m:n1 = false
+eq m:d2 m:k1 = false
+eq m:d2 m:ua1 = false
+eq m:d2 m:ua2 = false
+eq m:d2 m:ub1 = false
+eq m:d2 m:ue1 = false
+eq m:d2 1 = false
+eq m:d2 t:1 = false
+eq m:e1 m:a1 = false
+eq m:e1 m:a2 = false
+eq m:e1 m:b1 = false
+eq m:e1 m:c1 = false
+eq m:e1 m:d1 = false
+eq m:e1 m:d2 = false
+eq m:e1 m:e1 = true
+eq m:e1 m:n1 = false
+eq m:e1 m:k1 = false
+eq m:e1 m:ua1 = false
+eq m:e1 m:ua2 = false
+eq m:e1 m:ub1 = false
+eq m:e1 m:ue1 = false
+eq m:e1 1 = false
+eq m:e1 t:1 = false
+eq m:n1 m:a1 = false
+eq m:n1 m:a2 = false
+eq m:n1 m:b1 = false
+eq m:n1 m:c1 = false
+eq m:n1 m:d1 = false
+eq m:n1 m:d2 = false
+eq m:n1 m:e1 = false
+eq m:n1 m:n1 ! attempt to call a number value
+eq m:n1 m:k1 = false
+eq m:n1 m:ua1 = false
+eq m:n1 m:ua2 = false
+eq m:n1 m:ub1 = false
+eq m:n1 m:ue1 = false
+eq m:n1 1 = false
+eq m:n1 t:1 = false
+eq m:k1 m:a1 = false
+eq m:k1 m:a2 = false
+eq m:k1 m:b1 = false
+eq m:k1 m:c1 = false
+eq m:k1 m:d1 = false
+eq m:k1 m:d2 = false
+eq m:k1 m:e1 = false
+eq m:k1 m:n1 = false
+eq m:k1 m:k1 = true | K.call(m:kh,m:k1,m:k1)
+eq m:k1 m:ua1 = false
+eq m:k1 m:ua2 = false
+eq m:k1 m:ub1 = false
+eq m:k1 m:ue1 = false
+eq m:k1 1 = false
+eq m:k1 t:1 = false
+eq m:ua1 m:a1 = false
+eq m:ua1 m:a2 = false
+eq m:ua1 m:b1 = false
+eq m:ua1 m:c1 = false
+eq m:ua1 m:d1 = false
+eq m:ua1 m:d2 = false
+eq m:ua1 m:e1 = false
+eq m:ua1 m:n1 = false
+eq m:ua1 m:k1 = false
+eq m:ua1 m:ua1 = true | A.eq(m:ua1,m:ua1)
+eq m:ua1 m:ua2 = true | A.eq(m:ua1,m:ua2)
+eq m:ua1 m:ub1 = false
+eq m:ua1 m:ue1 = false
+eq m:ua1 1 = false
+eq m:ua1 t:1 = false
+eq m:ua2 m:a1 = false
+eq m:ua2 m:a2 = false
+eq m:ua2 m:b1 = false
+eq m:ua2 m:c1 = false
+eq m:ua2 m:d1 = false
+eq m:ua2 m:d2 = false
+eq m:ua2 m:e1 = false
+eq m:ua2 m:n1 = false
+eq m:ua2 m:k1 = false
+eq m:ua2 m:ua1 = true | A.eq(m:ua2,m:ua1)
+eq m:ua2 m:ua2 = true | A.eq(m:ua2,m:ua2)
+eq m:ua2 m:ub1 = false
+eq m:ua2 m:ue1 = false
+eq m:ua2 1 = false
+eq m:ua2 t:1 = false
+eq m:ub1 m:a1 = false
+eq m:ub1 m:a2 = false
+eq m:ub1 m:b1 = false
+eq m:ub1 m:c1 = false
+eq m:ub1 m:d1 = false
+eq m:ub1 m:d2 = false
+eq m:ub1 m:e1 = false
+eq m:ub1 m:n1 = false
+eq m:ub1 m:k1 = false
+eq m:ub1 m:ua1 = false
+eq m:ub1 m:ua2 = false
+eq m:ub1 m:ub1 = false | B.eq(m:ub1,m:ub1)
+eq m:ub1 m:ue1 = false
+eq m:ub1 1 = false
+eq m:ub1 t:1 = false
+eq m:ue1 m:a1 = false
+eq m:ue1 m:a2 = false
+eq m:ue1 m:b1 = false
+eq m:ue1 m:c1 = false
+eq m:ue1 m:d1 = false
+eq m:ue1 m:d2 = false
+eq m:ue1 m:e1 = false
+eq m:ue1 m:n1 = false
+eq m:ue1 m:k1 = false
+eq m:ue1 m:ua1 = false
+eq m:ue1 m:ua2 = false
+eq m:ue1 m:ub1 = false
+eq m:ue1 m:ue1 = true
+eq m:ue1 1 = false
+eq m:ue1 t:1 = false
+eq 1 m:a1 = false
+eq 1 m:a2 = false
+eq 1 m:b1 = false
+eq 1 m:c1 = false
+eq 1 m:d1 = false
+eq 1 m:d2 = false
+eq 1 m:e1 = false
+eq 1 m:n1 = false
+eq 1 m:k1 = false
+eq 1 m:ua1 = false
+eq 1 m:ua2 = false
+eq 1 m:ub1 = false
+eq 1 m:ue1 = false
+eq t:1 m:a1 = false
+eq t:1 m:a2 = false
+eq t:1 m:b1 = false
+eq t:1 m:c1 = false
+eq t:1 m:d1 = false
+eq t:1 m:d2 = false
+eq t:1 m:e1 = false
+eq t:1 m:n1 = false
+eq t:1 m:k1 = false
+eq t:1 m:ua1 = false
+eq t:1 m:ua2 = false
+eq t:1 m:ub1 = false
+eq t:1 m:ue1 = false
+lt m:a1 m:a1 = true | A.lt(m:a1,m:a1)
+lt m:a1 m:a2 = true | A.lt(m:a1,m:a2)
+lt m:a1 m:b1 ! attempt to compare table < table
+lt m:a1 m:c1 = true | A.lt(m:a1,m:c1)
+lt m:a1 m:d1 ! attempt to compare table < table
+lt m:a1 m:d2 ! attempt to compare table < table
+lt m:a1 m:e1 ! attempt to compare table < table
+lt m:a1 m:n1 ! attempt to compare table < table
+lt m:a1 m:k1 ! attempt to compare table < table
+lt m:a1 m:ua1 ! attempt to compare table < userdata
+lt m:a1 m:ua2 ! attempt to compare table < userdata
+lt m:a1 m:ub1 ! attempt to compare table < userdata
+lt m:a1 m:ue1 ! attempt to compare table < userdata
+lt m:a1 1 ! attempt to compare table < number
+lt m:a1 t:1 ! attempt to compare table < table
+lt m:a2 m:a1 = true | A.lt(m:a2,m:a1)
+lt m:a2 m:a2 = true | A.lt(m:a2,m:a2)
+lt m:a2 m:b1 ! attempt to compare table < table
+lt m:a2 m:c1 = true | A.lt(m:a2,m:c1)
+lt m:a2 m:d1 ! attempt to compare table < table
+lt m:a2 m:d2 ! attempt to compare table < table
+lt m:a2 m:e1 ! attempt to compare table < table
+lt m:a2 m:n1 ! attempt to compare table < table
+lt m:a2 m:k1 ! attempt to compare table < table
+lt m:a2 m:ua1 ! attempt to compare table < userdata
+lt m:a2 m:ua2 ! attempt to compare table < userdata
+lt m:a2 m:ub1 ! attempt to compare table < userdata
+lt m:a2 m:ue1 ! attempt to compare table < userdata
+lt m:a2 1 ! attempt to compare table < number
+lt m:a2 t:1 ! attempt to compare table < table
+lt m:b1 m:a1 ! attempt to compare table < table
+lt m:b1 m:a2 ! attempt to compare table < table
+lt m:b1 m:b1 = false | B.lt(m:b1,m:b1)
+lt m:b1 m:c1 ! attempt to compare table < table
+lt m:b1 m:d1 ! attempt to compare table < table
+lt m:b1 m:d2 ! attempt to compare table < table
+lt m:b1 m:e1 ! attempt to compare table < table
+lt m:b1 m:n1 ! attempt to compare table < table
+lt m:b1 m:k1 ! attempt to compare table < table
+lt m:b1 m:ua1 ! attempt to compare table < userdata
+lt m:b1 m:ua2 ! attempt to compare table < userdata
+lt m:b1 m:ub1 ! attempt to compare table < userdata
+lt m:b1 m:ue1 ! attempt to compare table < userdata
+lt m:b1 1 ! attempt to compare table < number
+lt m:b1 t:1 ! attempt to compare table < table
+lt m:c1 m:a1 = true | A.lt(m:c1,m:a1)
+lt m:c1 m:a2 = true | A.lt(m:c1,m:a2)
+lt m:c1 m:b1 ! attempt to compare table < table
+lt m:c1 m:c1 = true | A.lt(m:c1,m:c1)
+lt m:c1 m:d1 ! attempt to compare table < table
+lt m:c1 m:d2 ! attempt to compare table < table
+lt m:c1 m:e1 ! attempt to compare table < table
+lt m:c1 m:n1 ! attempt to compare table < table
+lt m:c1 m:k1 ! attempt to compare table < table
+lt m:c1 m:ua1 ! attempt to compare table < userdata
+lt m:c1 m:ua2 ! attempt to compare table < userdata
+lt m:c1 m:ub1 ! attempt to compare table < userdata
+lt m:c1 m:ue1 ! attempt to compare table < userdata
+lt m:c1 1 ! attempt to compare table < number
+lt m:c1 t:1 ! attempt to compare table < table
+lt m:d1 m:a1 ! attempt to compare table < table
+lt m:d1 m:a2 ! attempt to compare table < table
+lt m:d1 m:b1 ! attempt to compare table < table
+lt m:d1 m:c1 ! attempt to compare table < table
+lt m:d1 m:d1 = false | D.lt(m:d1,m:d1)
+lt m:d1 m:d2 = false | D.lt(m:d1,m:d2)
+lt m:d1 m:e1 ! attempt to compare table < table
+lt m:d1 m:n1 ! attempt to compare table < table
+lt m:d1 m:k1 ! attempt to compare table < table
+lt m:d1 m:ua1 ! attempt to compare table < userdata
+lt m:d1 m:ua2 ! attempt to compare table < userdata
+lt m:d1 m:ub1 ! attempt to compare table < userdata
+lt m:d1 m:ue1 ! attempt to compare table < userdata
+lt m:d1 1 ! attempt to compare table < number
+lt m:d1 t:1 ! attempt to compare table < table
+lt m:d2 m:a1 ! attempt to compare table < table
+lt m:d2 m:a2 ! attempt to compare table < table
+lt m:d2 m:b1 ! attempt to compare table < table
+lt m:d2 m:c1 ! attempt to compare table < table
+lt m:d2 m:d1 = false | D.lt(m:d2,m:d1)
+lt m:d2 m:d2 = false | D.lt(m:d2,m:d2)
+lt m:d2 m:e1 ! attempt to compare table < table
+lt m:d2 m:n1 ! attempt to compare table < table
+lt m:d2 m:k1 ! attempt to compare table < table
+lt m:d2 m:ua1 ! attempt to compare table < userdata
+lt m:d2 m:ua2 ! attempt to compare table < userdata
+lt m:d2 m:ub1 ! attempt to compare table < userdata
+lt m:d2 m:ue1 ! attempt to compare table < userdata
+lt m:d2 1 ! attempt to compare table < number
+lt m:d2 t:1 ! attempt to compare table < table
+lt m:e1 m:a1 ! attempt to compare table < table
+lt m:e1 m:a2 ! attempt to compare table < table
+lt m:e1 m:b1 ! attempt to compare table < table
+lt m:e1 m:c1 ! attempt to compare table < table
+lt m:e1 m:d1 ! attempt to compare table < table
+lt m:e1 m:d2 ! attempt to compare table < table
+lt m:e1 m:e1 ! attempt to compare table < table
+lt m:e1 m:n1 ! attempt to compare table < table
+lt m:e1 m:k1 ! attempt to compare table < table
+lt m:e1 m:ua1 ! attempt to compare table < userdata
+lt m:e1 m:ua2 ! attempt to compare table < userdata
+lt m:e1 m:ub1 ! attempt to compare table < userdata
+lt m:e1 m:ue1 ! attempt to compare table < userdata
+lt m:e1 1 ! attempt to compare table < number
+lt m:e1 t:1 ! attempt to compare table < table
+lt m:n1 m:a1 ! attempt to compare table < table
+lt m:n1 m:a2 ! attempt to compare table < table
+lt m:n1 m:b1 ! attempt to compare table < table
+lt m:n1 m:c1 ! attempt to compare table < table
+lt m:n1 m:d1 ! attempt to compare table < table
+lt m:n1 m:d2 ! attempt to compare table < table
+lt m:n1 m:e1 ! attempt to compare table < table
+lt m:n1 m:n1 ! attempt to call a number value
+lt m:n1 m:k1 ! attempt to compare table < table
+lt m:n1 m:ua1 ! attempt to compare table < userdata
+lt m:n1 m:ua2 ! attempt to compare table < userdata
+lt m:n1 m:ub1 ! attempt to compare table < userdata
+lt m:n1 m:ue1 ! attempt to compare table < userdata
+lt m:n1 1 ! attempt to compare table < number
+lt m:n1 t:1 ! attempt to compare table < table
+lt m:k1 m:a1 ! attempt to compare table < table
+lt m:k1 m:a2 ! attempt to compare table < table
+lt m:k1 m:b1 ! attempt to compare table < table
+lt m:k1 m:c1 ! attempt to compare table < table
+lt m:k1 m:d1 ! attempt to compare table < table
+lt m:k1 m:d2 ! attempt to compare table < table
+lt m:k1 m:e1 ! attempt to compare table < table
+lt m:k1 m:n1 ! attempt to compare table < table
+lt m:k1 m:k1 = true | K.call(m:kh,m:k1,m:k1)
+lt m:k1 m:ua1 ! attempt to compare table < userdata
+lt m:k1 m:ua2 ! attempt to compare table < userdata
+lt m:k1 m:ub1 ! attempt to compare table < userdata
+lt m:k1 m:ue1 ! attempt to compare table < userdata
+lt m:k1 1 ! attempt to compare table < number
+lt m:k1 t:1 ! attempt to compare table < table
+lt m:ua1 m:a1 ! attempt to compare userdata < table
+lt m:ua1 m:a2 ! attempt to compare userdata < table
+lt m:ua1 m:b1 ! attempt to compare userdata < table
+lt m:ua1 m:c1 ! attempt to compare userdata < table
+lt m:ua1 m:d1 ! attempt to compare userdata < table
+lt m:ua1 m:d2 ! attempt to compare userdata < table
+lt m:ua1 m:e1 ! attempt to compare userdata < table
+lt m:ua1 m:n1 ! attempt to compare userdata < table
+lt m:ua1 m:k1 ! attempt to compare userdata < table
+lt m:ua1 m:ua1 = true | A.lt(m:ua1,m:ua1)
+lt m:ua1 m:ua2 = true | A.lt(m:ua1,m:ua2)
+lt m:ua1 m:ub1 ! attempt to compare userdata < userdata
+lt m:ua1 m:ue1 ! attempt to compare userdata < userdata
+lt m:ua1 1 ! attempt to compare userdata < number
+lt m:ua1 t:1 ! attempt to compare userdata < table
+lt m:ua2 m:a1 ! attempt to compare userdata < table
+lt m:ua2 m:a2 ! attempt to compare userdata < table
+lt m:ua2 m:b1 ! attempt to compare userdata < table
+lt m:ua2 m:c1 ! attempt to compare userdata < table
+lt m:ua2 m:d1 ! attempt to compare userdata < table
+lt m:ua2 m:d2 ! attempt to compare userdata < table
+lt m:ua2 m:e1 ! attempt to compare userdata < table
+lt m:ua2 m:n1 ! attempt to compare userdata < table
+lt m:ua2 m:k1 ! attempt to compare userdata < table
+lt m:ua2 m:ua1 = true | A.lt(m:ua2,m:ua1)
+lt m:ua2 m:ua2 = true | A.lt(m:ua2,m:ua2)
+lt m:ua2 m:ub1 ! attempt to compare userdata < userdata
+lt m:ua2 m:ue1 ! attempt to compare userdata < userdata
+lt m:ua2 1 ! attempt to compare userdata < number
+lt m:ua2 t:1 ! attempt to compare userdata < table
+lt m:ub1 m:a1 ! attempt to compare userdata < table
+lt m:ub1 m:a2 ! attempt to compare userdata < table
+lt m:ub1 m:b1 ! attempt to compare userdata < table
+lt m:ub1 m:c1 ! attempt to compare userdata < table
+lt m:ub1 m:d1 ! attempt to compare userdata < table
+lt m:ub1 m:d2 ! attempt to compare userdata < table
+lt m:ub1 m:e1 ! attempt to compare userdata < table
+lt m:ub1 m:n1 ! attempt to compare userdata < table
+lt m:ub1 m:k1 ! attempt to compare userdata < table
+lt m:ub1 m:ua1 ! attempt to compare userdata < userdata
+lt m:ub1 m:ua2 ! attempt to compare userdata < userdata
+lt m:ub1 m:ub1 = false | B.lt(m:ub1,m:ub1)
+lt m:ub1 m:ue1 ! attempt to compare userdata < userdata
+lt m:ub1 1 ! attempt to compare userdata < number
+lt m:ub1 t:1 ! attempt to compare userdata < table
+lt m:ue1 m:a1 ! attempt to compare userdata < table
+lt m:ue1 m:a2 ! attempt to compare userdata < table
+lt m:ue1 m:b1 ! attempt to compare userdata < table
+lt m:ue1 m:c1 ! attempt to compare userdata < table
+lt m:ue1 m:d1 ! attempt to compare userdata < table
+lt m:ue1 m:d2 ! attempt to compare userdata < table
+lt m:ue1 m:e1 ! attempt to compare userdata < table
+lt m:ue1 m:n1 ! attempt to compare userdata < table
+lt m:ue1 m:k1 ! attempt to compare userdata < table
+lt m:ue1 m:ua1 ! attempt to compare userdata < userdata
+lt m:ue1 m:ua2 ! attempt to compare userdata < userdata
+lt m:ue1 m:ub1 ! attempt to compare userdata < userdata
+lt m:ue1 m:ue1 ! attempt to compare userdata < userdata
+lt m:ue1 1 ! attempt to compare userdata < number
+lt m:ue1 t:1 ! attempt to compare userdata < table
+lt 1 m:a1 ! attempt to compare number < table
+lt 1 m:a2 ! attempt to compare number < table
+lt 1 m:b1 ! attempt to compare number < table
+lt 1 m:c1 ! attempt to compare number < table
+lt 1 m:d1 ! attempt to compare number < table
+lt 1 m:d2 ! attempt to compare number < table
+lt 1 m:e1 ! attempt to compare number < table
+lt 1 m:n1 ! attempt to compare number < table
+lt 1 m:k1 ! attempt to compare number < table
+lt 1 m:ua1 ! attempt to compare number < userdata
+lt 1 m:ua2 ! attempt to compare number < userdata
+lt 1 m:ub1 ! attempt to compare number < userdata
+lt 1 m:ue1 ! attempt to compare number < userdata
+lt t:1 m:a1 ! attempt to compare table < table
+lt t:1 m:a2 ! attempt to compare table < table
+lt t:1 m:b1 ! attempt to compare table < table
+lt t:1 m:c1 ! attempt to compare table < table
+lt t:1 m:d1 ! attempt to compare table < table
+lt t:1 m:d2 ! attempt to compare table < table
+lt t:1 m:e1 ! attempt to compare table < table
+lt t:1 m:n1 ! attempt to compare table < table
+lt t:1 m:k1 ! attempt to compare table < table
+lt t:1 m:ua1 ! attempt to compare table < userdata
+lt t:1 m:ua2 ! attempt to compare table < userdata
+lt t:1 m:ub1 ! attempt to compare table < userdata
+lt t:1 m:ue1 ! attempt to compare table < userdata
+le m:a1 m:a1 = true | A.le(m:a1,m:a1)
+le m:a1 m:a2 = true | A.le(m:a1,m:a2)
+le m:a1 m:b1 ! attempt to compare table <= table
+le m:a1 m:c1 = true | A.le(m:a1,m:c1)
+le m:a1 m:d1 ! attempt to compare table <= table
+le m:a1 m:d2 ! attempt to compare table <= table
+le m:a1 m:e1 ! attempt to compare table <= table
+le m:a1 m:n1 ! attempt to compare table <= table
+le m:a1 m:k1 ! attempt to compare table <= table
+le m:a1 m:ua1 ! attempt to compare table <= userdata
+le m:a1 m:ua2 ! attempt to compare table <= userdata
+le m:a1 m:ub1 ! attempt to compare table <= userdata
+le m:a1 m:ue1 ! attempt to compare table <= userdata
+le m:a1 1 ! attempt to compare table <= number
+le m:a1 t:1 ! attempt to compare table <= table
+le m:a2 m:a1 = true | A.le(m:a2,m:a1)
+le m:a2 m:a2 = true | A.le(m:a2,m:a2)
+le m:a2 m:b1 ! attempt to compare table <= table
+le m:a2 m:c1 = true | A.le(m:a2,m:c1)
+le m:a2 m:d1 ! attempt to compare table <= table
+le m:a2 m:d2 ! attempt to compare table <= table
+le m:a2 m:e1 ! attempt to compare table <= table
+le m:a2 m:n1 ! attempt to compare table <= table
+le m:a2 m:k1 ! attempt to compare table <= table
+le m:a2 m:ua1 ! attempt to compare table <= userdata
+le m:a2 m:ua2 ! attempt to compare table <= userdata
+le m:a2 m:ub1 ! attempt to compare table <= userdata
+le m:a2 m:ue1 ! attempt to compare table <= userdata
+le m:a2 1 ! attempt to compare table <= number
+le m:a2 t:1 ! attempt to compare table <= table
+le m:b1 m:a1 ! attempt to compare table <= table
+le m:b1 m:a2 ! attempt to compare table <= table
+le m:b1 m:b1 = false | B.le(m:b1,m:b1)
+le m:b1 m:c1 ! attempt to compare table <= table
+le m:b1 m:d1 ! attempt to compare table <= table
+le m:b1 m:d2 ! attempt to compare table <= table
+le m:b1 m:e1 ! attempt to compare table <= table
+le m:b1 m:n1 ! attempt to compare table <= table
+le m:b1 m:k1 ! attempt to compare table <= table
+le m:b1 m:ua1 ! attempt to compare table <= userdata
+le m:b1 m:ua2 ! attempt to compare table <= userdata
+le m:b1 m:ub1 ! attempt to compare table <= userdata
+le m:b1 m:ue1 ! attempt to compare table <= userdata
+le m:b1 1 ! attempt to compare table <= number
+le m:b1 t:1 ! attempt to compare table <= table
+le m:c1 m:a1 = true | A.le(m:c1,m:a1)
+le m:c1 m:a2 = true | A.le(m:c1,m:a2)
+le m:c1 m:b1 ! attempt to compare table <= table
+le m:c1 m:c1 = true | A.le(m:c1,m:c1)
+le m:c1 m:d1 ! attempt to compare table <= table
+le m:c1 m:d2 ! attempt to compare table <= table
+le m:c1 m:e1 ! attempt to compare table <= table
+le m:c1 m:n1 ! attempt to compare table <= table
+le m:c1 m:k1 ! attempt to compare table <= table
+le m:c1 m:ua1 ! attempt to compare table <= userdata
+le m:c1 m:ua2 ! attempt to compare table <= userdata
+le m:c1 m:ub1 ! attempt to compare table <= userdata
+le m:c1 m:ue1 ! attempt to compare table <= userdata
+le m:c1 1 ! attempt to compare table <= number
+le m:c1 t:1 ! attempt to compare table <= table
+le m:d1 m:a1 ! attempt to compare table <= table
+le m:d1 m:a2 ! attempt to compare table <= table
+le m:d1 m:b1 ! attempt to compare table <= table
+le m:d1 m:c1 ! attempt to compare table <= table
+le m:d1 m:d1 = true | D.lt(m:d1,m:d1)
+le m:d1 m:d2 = true | D.lt(m:d2,m:d1)
+le m:d1 m:e1 ! attempt to compare table <= table
+le m:d1 m:n1 ! attempt to compare table <= table
+le m:d1 m:k1 ! attempt to compare table <= table
+le m:d1 m:ua1 ! attempt to compare table <= userdata
+le m:d1 m:ua2 ! attempt to compare table <= userdata
+le m:d1 m:ub1 ! attempt to compare table <= userdata
+le m:d1 m:ue1 ! attempt to compare table <= userdata
+le m:d1 1 ! attempt to compare table <= number
+le m:d1 t:1 ! attempt to compare table <= table
+le m:d2 m:a1 ! attempt to compare table <= table
+le m:d2 m:a2 ! attempt to compare table <= table
+le m:d2 m:b1 ! attempt to compare table <= table
+le m:d2 m:c1 ! attempt to compare table <= table
+le m:d2 m:d1 = true | D.lt(m:d1,m:d2)
+le m:d2 m:d2 = true | D.lt(m:d2,m:d2)
+le m:d2 m:e1 ! attempt to compare table <= table
+le m:d2 m:n1 ! attempt to compare table <= table
+le m:d2 m:k1 ! attempt to compare table <= table
+le m:d2 m:ua1 ! attempt to compare table <= userdata
+le m:d2 m:ua2 ! attempt to compare table <= userdata
+le m:d2 m:ub1 ! attempt to compare table <= userdata
+le m:d2 m:ue1 ! attempt to compare table <= userdata
+le m:d2 1 ! attempt to compare table <= number
+le m:d2 t:1 ! attempt to compare table <= table
+le m:e1 m:a1 ! attempt to compare table <= table
+le m:e1 m:a2 ! attempt to compare table <= table
+le m:e1 m:b1 ! attempt to compare table <= table
+le m:e1 m:c1 ! attempt to compare table <= table
+le m:e1 m:d1 ! attempt to compare table <= table
+le m:e1 m:d2 ! attempt to compare table <= table
+le m:e1 m:e1 ! attempt to compare table <= table
+le m:e1 m:n1 ! attempt to compare table <= table
+le m:e1 m:k1 ! attempt to compare table <= table
+le m:e1 m:ua1 ! attempt to compare table <= userdata
+le m:e1 m:ua2 ! attempt to compare table <= userdata
+le m:e1 m:ub1 ! attempt to compare table <= userdata
+le m:e1 m:ue1 ! attempt to compare table <= userdata
+le m:e1 1 ! attempt to compare table <= number
+le m:e1 t:1 ! attempt to compare table <= table
+le m:n1 m:a1 ! attempt to compare table <= table
+le m:n1 m:a2 ! attempt to compare table <= table
+le m:n1 m:b1 ! attempt to compare table <= table
+le m:n1 m:c1 ! attempt to compare table <= table
+le m:n1 m:d1 ! attempt to compare table <= table
+le m:n1 m:d2 ! attempt to compare table <= table
+le m:n1 m:e1 ! attempt to compare table <= table
+le m:n1 m:n1 ! attempt to call a number value
+le m:n1 m:k1 ! attempt to compare table <= table
+le m:n1 m:ua1 ! attempt to compare table <= userdata
+le m:n1 m:ua2 ! attempt to compare table <= userdata
+le m:n1 m:ub1 ! attempt to compare table <= userdata
+le m:n1 m:ue1 ! attempt to compare table <= userdata
+le m:n1 1 ! attempt to compare table <= number
+le m:n1 t:1 ! attempt to compare table <= table
+le m:k1 m:a1 ! attempt to compare table <= table
+le m:k1 m:a2 ! attempt to compare table <= table
+le m:k1 m:b1 ! attempt to compare table <= table
+le m:k1 m:c1 ! attempt to compare table <= table
+le m:k1 m:d1 ! attempt to compare table <= table
+le m:k1 m:d2 ! attempt to compare table <= table
+le m:k1 m:e1 ! attempt to compare table <= table
+le m:k1 m:n1 ! attempt to compare table <= table
+le m:k1 m:k1 = true | K.call(m:kh,m:k1,m:k1)
+le m:k1 m:ua1 ! attempt to compare table <= userdata
+le m:k1 m:ua2 ! attempt to compare table <= userdata
+le m:k1 m:ub1 ! attempt to compare table <= userdata
+le m:k1 m:ue1 ! attempt to compare table <= userdata
+le m:k1 1 ! attempt to compare table <= number
+le m:k1 t:1 ! attempt to compare table <= table
+le m:ua1 m:a1 ! attempt to compare userdata <= table
+le m:ua1 m:a2 ! attempt to compare userdata <= table
+le m:ua1 m:b1 ! attempt to compare userdata <= table
+le m:ua1 m:c1 ! attempt to compare userdata <= table
+le m:ua1 m:d1 ! attempt to compare userdata <= table
+le m:ua1 m:d2 ! attempt to compare userdata <= table
+le m:ua1 m:e1 ! attempt to compare userdata <= table
+le m:ua1 m:n1 ! attempt to compare userdata <= table
+le m:ua1 m:k1 ! attempt to compare userdata <= table
+le m:ua1 m:ua1 = true | A.le(m:ua1,m:ua1)
+le m:ua1 m:ua2 = true | A.le(m:ua1,m:ua2)
+le m:ua1 m:ub1 ! attempt to compare userdata <= userdata
+le m:ua1 m:ue1 ! attempt to compare userdata <= userdata
+le m:ua1 1 ! attempt to compare userdata <= number
+le m:ua1 t:1 ! attempt to compare userdata <= table
+le m:ua2 m:a1 ! attempt to compare userdata <= table
+le m:ua2 m:a2 ! attempt to compare userdata <= table
+le m:ua2 m:b1 ! attempt to compare userdata <= table
+le m:ua2 m:c1 ! attempt to compare userdata <= table
+le m:ua2 m:d1 ! attempt to compare userdata <= table
+le m:ua2 m:d2 ! attempt to compare userdata <= table
+le m:ua2 m:e1 ! attempt to compare userdata <= table
+le m:ua2 m:n1 ! attempt to compare userdata <= table
+le m:ua2 m:k1 ! attempt to compare userdata <= table
+le m:ua2 m:ua1 = true | A.le(m:ua2,m:ua1)
+le m:ua2 m:ua2 = true | A.le(m:ua2,m:ua2)
+le m:ua2 m:ub1 ! attempt to compare userdata <= userdata
+le m:ua2 m:ue1 ! attempt to compare userdata <= userdata
+le m:ua2 1 ! attempt to compare userdata <= number
+le m:ua2 t:1 ! attempt to compare userdata <= table
+le m:ub1 m:a1 ! attempt to compare userdata <= table
+le m:ub1 m:a2 ! attempt to compare userdata <= table
+le m:ub1 m:b1 ! attempt to compare userdata <= table
+le m:ub1 m:c1 ! attempt to compare userdata <= table
+le m:ub1 m:d1 ! attempt to compare userdata <= table
+le m:ub1 m:d2 ! attempt to compare userdata <= table
+le m:ub1 m:e1 ! attempt to compare userdata <= table
+le m:ub1 m:n1 ! attempt to compare userdata <= table
+le m:ub1 m:k1 ! attempt to compare userdata <= table
+le m:ub1 m:ua1 ! attempt to compare userdata <= userdata
+le m:ub1 m:ua2 ! attempt to compare userdata <= userdata
+le m:ub1 m:ub1 = false | B.le(m:ub1,m:ub1)
+le m:ub1 m:ue1 ! attempt to compare userdata <= userdata
+le m:ub1 1 ! attempt to compare userdata <= number
+le m:ub1 t:1 ! attempt to compare userdata <= table
+le m:ue1 m:a1 ! attempt to compare userdata <= table
+le m:ue1 m:a2 ! attempt to compare userdata <= table
+le m:ue1 m:b1 ! attempt to compare userdata <= table
+le m:ue1 m:c1 ! attempt to compare userdata <= table
+le m:ue1 m:d1 ! attempt to compare userdata <= table
+le m:ue1 m:d2 ! attempt to compare userdata <= table
+le m:ue1 m:e1 ! attempt to compare userdata <= table
+le m:ue1 m:n1 ! attempt to compare userdata <= table
+le m:ue1 m:k1 ! attempt to compare userdata <= table
+le m:ue1 m:ua1 ! attempt to compare userdata <= userdata
+le m:ue1 m:ua2 ! attempt to compare userdata <= userdata
+le m:ue1 m:ub1 ! attempt to compare userdata <= userdata
+le m:ue1 m:ue1 ! attempt to compare userdata <= userdata
+le m:ue1 1 ! attempt to compare userdata <= number
+le m:ue1 t:1 ! attempt to compare userdata <= table
+le 1 m:a1 ! attempt to compare number <= table
+le 1 m:a2 ! attempt to compare number <= table
+le 1 m:b1 ! attempt to compare number <= table
+le 1 m:c1 ! attempt to compare number <= table
+le 1 m:d1 ! attempt to compare number <= table
+le 1 m:d2 ! attempt to compare number <= table
+le 1 m:e1 ! attempt to compare number <= table
+le 1 m:n1 ! attempt to compare number <= table
+le 1 m:k1 ! attempt to compare number <= table
+le 1 m:ua1 ! attempt to compare number <= userdata
+le 1 m:ua2 ! attempt to compare number <= userdata
+le 1 m:ub1 ! attempt to compare number <= userdata
+le 1 m:ue1 ! attempt to compare number <= userdata
+le t:1 m:a1 ! attempt to compare table <= table
+le t:1 m:a2 ! attempt to compare table <= table
+le t:1 m:b1 ! attempt to compare table <= table
+le t:1 m:c1 ! attempt to compare table <= table
+le t:1 m:d1 ! attempt to compare table <= table
+le t:1 m:d2 ! attempt to compare table <= table
+le t:1 m:e1 ! attempt to compare table <= table
+le t:1 m:n1 ! attempt to compare table <= table
+le t:1 m:k1 ! attempt to compare table <= table
+le t:1 m:ua1 ! attempt to compare table <= userdata
+le t:1 m:ua2 ! attempt to compare table <= userdata
+le t:1 m:ub1 ! attempt to compare table <= userdata
+le t:1 m:ue1 ! attempt to compare table <= userdata
+ne m:a1 m:a1 = false | A.eq(m:a1,m:a1)
+ne m:a1 m:a2 = false | A.eq(m:a1,m:a2)
+ne m:a1 m:b1 = true
+ne m:a1 m:d1 = true
+ne m:a1 m:d2 = true
+ne m:a1 m:ua1 = true
+ne m:a1 1 = true
+ne m:a2 m:a1 = false | A.eq(m:a2,m:a1)
+ne m:a2 m:a2 = false | A.eq(m:a2,m:a2)
+ne m:a2 m:b1 = true
+ne m:a2 m:d1 = true
+ne m:a2 m:d2 = true
+ne m:a2 m:ua1 = true
+ne m:a2 1 = true
+ne m:b1 m:a1 = true
+ne m:b1 m:a2 = true
+ne m:b1 m:b1 = true | B.eq(m:b1,m:b1)
+ne m:b1 m:d1 = true
+ne m:b1 m:d2 = true
+ne m:b1 m:ua1 = true
+ne m:b1 1 = true
+ne m:d1 m:a1 = true
+ne m:d1 m:a2 = true
+ne m:d1 m:b1 = true
+ne m:d1 m:d1 = false
+ne m:d1 m:d2 = true
+ne m:d1 m:ua1 = true
+ne m:d1 1 = true
+ne m:d2 m:a1 = true
+ne m:d2 m:a2 = true
+ne m:d2 m:b1 = true
+ne m:d2 m:d1 = true
+ne m:d2 m:d2 = false
+ne m:d2 m:ua1 = true
+ne m:d2 1 = true
+ne m:ua1 m:a1 = true
+ne m:ua1 m:a2 = true
+ne m:ua1 m:b1 = true
+ne m:ua1 m:d1 = true
+ne m:ua1 m:d2 = true
+ne m:ua1 m:ua1 = false | A.eq(m:ua1,m:ua1)
+ne m:ua1 1 = true
+ne 1 m:a1 = true
+ne 1 m:a2 = true
+ne 1 m:b1 = true
+ne 1 m:d1 = true
+ne 1 m:d2 = true
+ne 1 m:ua1 = true
+gt m:a1 m:a1 = true | A.lt(m:a1,m:a1)
+gt m:a1 m:a2 = true | A.lt(m:a2,m:a1)
+gt m:a1 m:b1 ! attempt to compare table < table
+gt m:a1 m:d1 ! attempt to compare table < table
+gt m:a1 m:d2 ! attempt to compare table < table
+gt m:a1 m:ua1 ! attempt to compare userdata < table
+gt m:a1 1 ! attempt to compare number < table
+gt m:a2 m:a1 = true | A.lt(m:a1,m:a2)
+gt m:a2 m:a2 = true | A.lt(m:a2,m:a2)
+gt m:a2 m:b1 ! attempt to compare table < table
+gt m:a2 m:d1 ! attempt to compare table < table
+gt m:a2 m:d2 ! attempt to compare table < table
+gt m:a2 m:ua1 ! attempt to compare userdata < table
+gt m:a2 1 ! attempt to compare number < table
+gt m:b1 m:a1 ! attempt to compare table < table
+gt m:b1 m:a2 ! attempt to compare table < table
+gt m:b1 m:b1 = false | B.lt(m:b1,m:b1)
+gt m:b1 m:d1 ! attempt to compare table < table
+gt m:b1 m:d2 ! attempt to compare table < table
+gt m:b1 m:ua1 ! attempt to compare userdata < table
+gt m:b1 1 ! attempt to compare number < table
+gt m:d1 m:a1 ! attempt to compare table < table
+gt m:d1 m:a2 ! attempt to compare table < table
+gt m:d1 m:b1 ! attempt to compare table < table
+gt m:d1 m:d1 = false | D.lt(m:d1,m:d1)
+gt m:d1 m:d2 = false | D.lt(m:d2,m:d1)
+gt m:d1 m:ua1 ! attempt to compare userdata < table
+gt m:d1 1 ! attempt to compare number < table
+gt m:d2 m:a1 ! attempt to compare table < table
+gt m:d2 m:a2 ! attempt to compare table < table
+gt m:d2 m:b1 ! attempt to compare table < table
+gt m:d2 m:d1 = false | D.lt(m:d1,m:d2)
+gt m:d2 m:d2 = false | D.lt(m:d2,m:d2)
+gt m:d2 m:ua1 ! attempt to compare userdata < table
+gt m:d2 1 ! attempt to compare number < table
+gt m:ua1 m:a1 ! attempt to compare table < userdata
+gt m:ua1 m:a2 ! attempt to compare table < userdata
+gt m:ua1 m:b1 ! attempt to compare table < userdata
+gt m:ua1 m:d1 ! attempt to compare table < userdata
+gt m:ua1 m:d2 ! attempt to compare table < userdata
+gt m:ua1 m:ua1 = true | A.lt(m:ua1,m:ua1)
+gt m:ua1 1 ! attempt to compare number < userdata
+gt 1 m:a1 ! attempt to compare table < number
+gt 1 m:a2 ! attempt to compare table < number
+gt 1 m:b1 ! attempt to compare table < number
+gt 1 m:d1 ! attempt to compare table < number
+gt 1 m:d2 ! attempt to compare table < number
+gt 1 m:ua1 ! attempt to compare userdata < number
+ge m:a1 m:a1 = true | A.le(m:a1,m:a1)
+ge m:a1 m:a2 = true | A.le(m:a2,m:a1)
+ge m:a1 m:b1 ! attempt to compare table <= table
+ge m:a1 m:d1 ! attempt to compare table <= table
+ge m:a1 m:d2 ! attempt to compare table <= table
+ge m:a1 m:ua1 ! attempt to compare userdata <= table
+ge m:a1 1 ! attempt to compare number <= table
+ge m:a2 m:a1 = true | A.le(m:a1,m:a2)
+ge m:a2 m:a2 = true | A.le(m:a2,m:a2)
+ge m:a2 m:b1 ! attempt to compare table <= table
+ge m:a2 m:d1 ! attempt to compare table <= table
+ge m:a2 m:d2 ! attempt to compare table <= table
+ge m:a2 m:ua1 ! attempt to compare userdata <= table
+ge m:a2 1 ! attempt to compare number <= table
+ge m:b1 m:a1 ! attempt to compare table <= table
+ge m:b1 m:a2 ! attempt to compare table <= table
+ge m:b1 m:b1 = false | B.le(m:b1,m:b1)
+ge m:b1 m:d1 ! attempt to compare table <= table
+ge m:b1 m:d2 ! attempt to compare table <= table
+ge m:b1 m:ua1 ! attempt to compare userdata <= table
+ge m:b1 1 ! attempt to compare number <= table
+ge m:d1 m:a1 ! attempt to compare table <= table
+ge m:d1 m:a2 ! attempt to compare table <= table
+ge m:d1 m:b1 ! attempt to compare table <= table
+ge m:d1 m:d1 = true | D.lt(m:d1,m:d1)
+ge m:d1 m:d2 = true | D.lt(m:d1,m:d2)
+ge m:d1 m:ua1 ! attempt to compare userdata <= table
+ge m:d1 1 ! attempt to compare number <= table
+ge m:d2 m:a1 ! attempt to compare table <= table
+ge m:d2 m:a2 ! attempt to compare table <= table
+ge m:d2 m:b1 ! attempt to compare table <= table
+ge m:d2 m:d1 = true | D.lt(m:d2,m:d1)
+ge m:d2 m:d2 = true | D.lt(m:d2,m:d2)
+ge m:d2 m:ua1 ! attempt to compare userdata <= table
+ge m:d2 1 ! attempt to compare number <= table
+ge m:ua1 m:a1 ! attempt to compare table <= userdata
+ge m:ua1 m:a2 ! attempt to compare table <= userdata
+ge m:ua1 m:b1 ! attempt to compare table <= userdata
+ge m:ua1 m:d1 ! attempt to compare table <= userdata
+ge m:ua1 m:d2 ! attempt to compare table <= userdata
+ge m:ua1 m:ua1 = true | A.le(m:ua1,m:ua1)
+ge m:ua1 1 ! attempt to compare number <= userdata
+ge 1 m:a1 ! attempt to compare table <= number
+ge 1 m:a2 ! attempt to compare table <= number
+ge 1 m:b1 ! attempt to compare table <= number
+ge 1 m:d1 ! attempt to compare table <= number
+ge 1 m:d2 ! attempt to compare table <= number
+ge 1 m:ua1 ! attempt to compare userdata <= number
+unm m:a1 = s:A.unm | A.unm(m:a1,m:a1)
+unm m:a2 = s:A.unm | A.unm(m:a2,m:a2)
+unm m:b1 = false | B.unm(m:b1,m:b1)
+unm m:c1 = s:A.unm | A.unm(m:c1,m:c1)
+unm m:d1 ! attempt to perform arithmetic (unm) on table
+unm m:d2 ! attempt to perform arithmetic (unm) on table
+unm m:e1 ! attempt to perform arithmetic (unm) on table
+unm m:n1 ! attempt to call a number value
+unm m:k1 = 7 | K.call(m:kh,m:k1,m:k1)
+unm m:ua1 = s:A.unm | A.unm(m:ua1,m:ua1)
+unm m:ua2 = s:A.unm | A.unm(m:ua2,m:ua2)
+unm m:ub1 = false | B.unm(m:ub1,m:ub1)
+unm m:ue1 ! attempt to perform arithmetic (unm) on userdata
+unm m:un1 ! attempt to call a number value
+unm m:uk1 = 7 | K.call(m:kh,m:uk1,m:uk1)
+len m:a1 = 42 | A.len(m:a1,nil)
+len m:a2 = 42 | A.len(m:a2,nil)
+len m:b1 ! '__len' must return a number | B.len(m:b1,nil)
+len m:c1 = 42 | A.len(m:c1,nil)
+len m:d1 = 0
+len m:d2 = 0
+len m:e1 = 0
+len m:n1 ! attempt to call a number value
+len m:k1 = 7 | K.call(m:kh,m:k1,nil)
+len m:ua1 = 42 | A.len(m:ua1,nil)
+len m:ua2 = 42 | A.len(m:ua2,nil)
+len m:ub1 ! '__len' must return a number | B.len(m:ub1,nil)
+len m:ue1 ! attempt to get length of a userdata value
+len m:un1 ! attempt to call a number value
+len m:uk1 = 7 | K.call(m:kh,m:uk1,nil)
+not m:a1 = false
+not m:a2 = false
+not m:b1 = false
+not m:c1 = false
+not m:d1 = false
+not m:d2 = false
+not m:e1 = false
+not m:n1 = false
+not m:k1 = false
+not m:ua1 = false
+not m:ua2 = false
+not m:ub1 = false
+not m:ue1 = false
+not m:un1 = false
+not m:uk1 = false
+index m:a1 s:x = f:A.method | A.index(m:a1,s:x)
+index m:a1 1 = f:A.method | A.index(m:a1,1)
+index m:b1 s:x = nil | B.index(m:b1,s:x)
+index m:b1 1 = nil | B.index(m:b1,1)
+index m:e1 s:x = nil
+index m:e1 1 = nil
+index m:n1 s:x ! attempt to index number with 'x'
+index m:n1 1 ! attempt to index number with number
+index m:k1 s:x = nil
+index m:k1 1 = nil
+index m:ua1 s:x = f:A.method | A.index(m:ua1,s:x)
+index m:ua1 1 = f:A.method | A.index(m:ua1,1)
+index m:ub1 s:x = nil | B.index(m:ub1,s:x)
+index m:ub1 1 = nil | B.index(m:ub1,1)
+index m:ue1 s:x ! attempt to index userdata with 'x'
+index m:ue1 1 ! attempt to index userdata with number
+index m:ui1 s:x = f:A.method | A.index(m:ui1,s:x)
+index m:ui1 1 = f:A.method | A.index(m:ui1,1)
+index m:uj1 s:x = nil | B.index(m:uj1,s:x)
+index m:uj1 1 = nil | B.index(m:uj1,1)
+index m:um1 s:x ! attempt to index userdata with 'x'
+index m:um1 1 ! attempt to index userdata with number
+index m:un1 s:x ! attempt to index number with 'x'
+index m:un1 1 ! attempt to index number with number
+index m:uk1 s:x = nil
+index m:uk1 1 = nil
+index 1 s:x ! attempt to index number with 'x'
+index 1 1 ! attempt to index number with number
+index nil s:x ! attempt to index nil with 'x'
+index nil 1 ! attempt to index nil with number
+index true s:x ! attempt to index boolean with 'x'
+index true 1 ! attempt to index boolean with number
+index s:abc s:x = nil
+index s:abc 1 = nil
+index t:1 s:x = nil
+index t:1 1 = nil
+newindex m:a1 s:x = nil | A.newindex(m:a1,s:x,true)
+newindex m:b1 s:x = nil | B.newindex(m:b1,s:x,true)
+newindex m:e1 s:x = nil
+newindex m:n1 s:x ! attempt to index number with 'x'
+newindex m:k1 s:x = nil
+newindex m:ua1 s:x = nil | A.newindex(m:ua1,s:x,true)
+newindex m:ub1 s:x = nil | B.newindex(m:ub1,s:x,true)
+newindex m:ue1 s:x ! attempt to index userdata with 'x'
+newindex m:ui1 s:x ! attempt to index userdata with 'x'
+newindex m:uj1 s:x ! attempt to index userdata with 'x'
+newindex m:um1 s:x ! attempt to index userdata with 'x'
+newindex m:un1 s:x ! attempt to index number with 'x'
+newindex m:uk1 s:x = nil
+newindex 1 s:x ! attempt to index number with 'x'
+newindex nil s:x ! attempt to index nil with 'x'
+newindex true s:x ! attempt to index boolean with 'x'
+newindex s:abc s:x ! attempt to index string with 'x'
+newindex t:1 s:x = nil
+newindex m:a1 nil = nil | A.newindex(m:a1,nil,true)
+newindex m:a1 nan = nil | A.newindex(m:a1,nan,true)
+newindex m:e1 nil ! table index is nil
+newindex m:e1 nan ! table index is NaN
+newindex t:1 nil ! table index is nil
+newindex t:1 nan ! table index is NaN
+call m:a1 1 = s:A.call | A.call(m:a1,1)
+call m:b1 1 = false | B.call(m:b1,1)
+call m:e1 1 ! attempt to call a table value
+call m:n1 1 ! attempt to call a table value
+call m:k1 1 ! attempt to call a table value
+call m:ua1 1 = s:A.call | A.call(m:ua1,1)
+call m:ub1 1 = false | B.call(m:ub1,1)
+call m:ue1 1 ! attempt to call a userdata value
+call m:ui1 1 ! attempt to call a userdata value
+call m:uj1 1 ! attempt to call a userdata value
+call m:um1 1 ! attempt to call a userdata value
+call m:un1 1 ! attempt to call a userdata value
+call m:uk1 1 ! attempt to call a userdata value
+call 1 1 ! attempt to call a number value
+call nil 1 ! attempt to call a nil value
+call true 1 ! attempt to call a boolean value
+call s:abc 1 ! attempt to call a string value
+call t:1 1 ! attempt to call a table value
+method m:a1 1 = s:A.method | A.index(m:a1,s:foo) A.method(m:a1,1)
+method m:b1 1 ! attempt to call missing method 'foo' of table | B.index(m:b1,s:foo)
+method m:e1 1 ! attempt to call missing method 'foo' of table
+method m:n1 1 ! attempt to index number with 'foo'
+method m:k1 1 ! attempt to call missing method 'foo' of table
+method m:ua1 1 = s:A.namecall | A.namecall(m:ua1,1)
+method m:ub1 1 = false | B.namecall(m:ub1,1)
+method m:ue1 1 ! attempt to index userdata with 'foo'
+method m:ui1 1 = s:A.method | A.index(m:ui1,s:foo) A.method(m:ui1,1)
+method m:uj1 1 ! attempt to call missing method 'foo' of userdata | B.index(m:uj1,s:foo)
+method m:um1 1 = s:A.namecall | A.namecall(m:um1,1)
+method m:un1 1 ! attempt to call a number value
+method m:uk1 1 = 7 | K.call(m:kh,m:uk1,1)
+method 1 1 ! attempt to index number with 'foo'
+method nil 1 ! attempt to index nil with 'foo'
+method true 1 ! attempt to index boolean with 'foo'
+method s:abc 1 ! attempt to call missing method 'foo' of string
+method t:1 1 ! attempt to call missing method 'foo' of table
+gsub m:a1 1 = s:A.method | A.index(m:a1,s:gsub) A.method(m:a1,1)
+gsub m:n1 1 ! attempt to index number with 'gsub'
+gsub m:ua1 1 = s:A.namecall | A.namecall(m:ua1,1)
+gsub m:ub1 1 = false | B.namecall(m:ub1,1)
+gsub m:ue1 1 ! attempt to index userdata with 'gsub'
+gsub m:ui1 1 = s:A.method | A.index(m:ui1,s:gsub) A.method(m:ui1,1)
+gsub m:uj1 1 ! attempt to call missing method 'gsub' of userdata | B.index(m:uj1,s:gsub)
+gsub m:um1 1 = s:A.namecall | A.namecall(m:um1,1)
+gsub m:un1 1 ! attempt to call a number value
+gsub m:uk1 1 = 7 | K.call(m:kh,m:uk1,1)

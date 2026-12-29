@@ -33,6 +33,7 @@ export interface OperatorCase {
 const NUMBER = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/;
 const STRING = /^s:[A-Za-z0-9_.+-]*$/;
 const TABLE_KEY = /^t:[1-4]$/;
+const HELD = /^m:[a-z]+[0-9]?$/;
 
 const PRELUDE = `
 local T = {{}, {}, {}, {}}
@@ -64,6 +65,7 @@ const luauValue = (token: string): string => {
   if (token === "-inf") return "(-1/0)";
   if (STRING.test(token)) return JSON.stringify(token.slice(2));
   if (TABLE_KEY.test(token)) return `T[${token.slice(2)}]`;
+  if (HELD.test(token)) return `M.${token.slice(2)}`;
   if (NUMBER.test(token)) return `(${token})`;
   throw new Error(`The value ${JSON.stringify(token)} is none a table rule case writes.`);
 };
@@ -148,6 +150,78 @@ export const readNumbers = (vm: LuauVm, texts: readonly string[]): string[] => {
   return read;
 };
 
+const FAMILY = `
+local EVENTS = { "add", "sub", "mul", "div", "idiv", "mod", "pow", "unm", "concat", "len", "eq", "lt", "le", "index", "newindex", "call", "namecall" }
+local calls, names, M
+local function shown(v)
+  return names[v] or fmt(v)
+end
+local function note(tag, ...)
+  local parts = table.pack(...)
+  for i = 1, parts.n do parts[i] = shown(parts[i]) end
+  calls[#calls + 1] = tag .. "(" .. table.concat(parts, ",", 1, parts.n) .. ")"
+end
+local function answer(set, event, method)
+  if event == "eq" or event == "lt" or event == "le" then
+    if set == "A" then return 1 end
+    if set == "D" then return false end
+    return
+  elseif event == "len" then
+    if set == "A" then return 42 end
+    return "long"
+  elseif event == "index" then
+    if set == "A" then return method end
+    return
+  elseif event == "newindex" then
+    return
+  elseif set == "A" then
+    return set .. "." .. event, 99
+  end
+  return false
+end
+local function handlers(set, method)
+  local held = {}
+  for _, event in EVENTS do
+    held["__" .. event] = function(...)
+      note(set .. "." .. event, ...)
+      return answer(set, event, method)
+    end
+  end
+  return held
+end
+local function copy(held)
+  local made = {}
+  for k, v in held do made[k] = v end
+  return made
+end
+local function proxy(held)
+  local made = newproxy(true)
+  local meta = getmetatable(made)
+  for k, v in held do meta[k] = v end
+  return made
+end
+local function fresh()
+  calls, names = {}, {}
+  T = {{}, {}, {}, {}}
+  local method = function(...) note("A.method", ...) return "A.method" end
+  local A, B = handlers("A", method), handlers("B")
+  local D = { __lt = handlers("D").__lt }
+  local kh = setmetatable({}, { __call = function(...) note("K.call", ...) return 7 end })
+  local K, N = {}, {}
+  for _, event in EVENTS do K["__" .. event] = kh; N["__" .. event] = 5 end
+  local family = {
+    a1 = setmetatable({}, A), a2 = setmetatable({}, A), b1 = setmetatable({}, B), c1 = setmetatable({}, copy(A)),
+    d1 = setmetatable({}, D), d2 = setmetatable({}, D), e1 = setmetatable({}, {}), n1 = setmetatable({}, N),
+    k1 = setmetatable({}, K), kh = kh,
+    ua1 = proxy(A), ua2 = proxy(A), ub1 = proxy(B), ue1 = proxy({}), ui1 = proxy({ __index = A.__index }),
+    uj1 = proxy({ __index = B.__index }), um1 = proxy({ __namecall = A.__namecall }), un1 = proxy(N), uk1 = proxy(K),
+  }
+  for name, member in family do names[member] = "m:" .. name end
+  names[method] = "f:A.method"
+  return family
+end
+`;
+
 const OPERATORS = `
 local ops = {
   add = function(a, b) return a + b end,
@@ -167,6 +241,11 @@ local ops = {
   concat = function(a, b) return a .. b end,
   len = function(a) return #a end,
   ["not"] = function(a) return not a end,
+  index = function(a, b) return a[b] end,
+  newindex = function(a, b) a[b] = true return nil end,
+  call = function(a, b) return a(b) end,
+  method = function(a, b) return a:foo(b) end,
+  gsub = function(a, b) return a:gsub(b) end,
 }
 local written = {
   [2] = function(a) return a ^ 2 end,
@@ -177,7 +256,8 @@ local function run(name, a, b)
   local op = ops[name]
   if name == "pow" and type(b) == "number" and written[b] then op = written[b] end
   local ok, result = pcall(op, a, b)
-  if ok then print("= " .. fmt(result)) else print("! " .. (string.gsub(result, "^.-:%d+: ", ""))) end
+  local trace = #calls > 0 and (" | " .. table.concat(calls, " ")) or ""
+  if ok then print("= " .. shown(result) .. trace) else print("! " .. (string.gsub(result, "^.-:%d+: ", "")) .. trace) end
 end
 `;
 
@@ -186,8 +266,8 @@ export const playedOperators = (vm: LuauVm, cases: readonly Pick<OperatorCase, "
   for (let from = 0; from < cases.length; from += 256) {
     const lines = cases
       .slice(from, from + 256)
-      .map(({ op, operands }) => `run(${[JSON.stringify(op), ...operands.map(luauValue)].join(", ")})`);
-    const run = vm([PRELUDE, OPERATORS, ...lines].join("\n"));
+      .map(({ op, operands }) => `M = fresh() run(${[JSON.stringify(op), ...operands.map(luauValue)].join(", ")})`);
+    const run = vm([PRELUDE, FAMILY, OPERATORS, ...lines].join("\n"));
     if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for an operator.`);
     results.push(...run.prints);
   }
@@ -466,6 +546,41 @@ const STRINGS = ["s:a", "s:b", "s:10", "s:9", "s:", "s:abc"];
 const UNLIKE = ["1", "s:1", "nil", "true", "false", "t:1", "t:2"];
 const JOINED = ["1", "1.5", "-0", "9007199254740992", "inf", "nan", "s:a", "s:", "nil", "true", "t:1"];
 const SINGLE = [...NUMBERS, "s:10", "s:-5", "s:0x10", "s:1e2", "s:abc", "s:", "nil", "true", "false", "t:1"];
+const HELD_ANSWERING = ["m:a1", "m:b1", "m:e1", "m:n1", "m:k1", "m:ua1", "m:ue1"];
+const HELD_BESIDE = ["1", "s:10", "nil", "t:1"];
+const HELD_ORDERED = [
+  "m:a1", "m:a2", "m:b1", "m:c1", "m:d1", "m:d2", "m:e1", "m:n1", "m:k1", "m:ua1", "m:ua2", "m:ub1", "m:ue1",
+];
+const HELD_SINGLE = [...HELD_ORDERED, "m:un1", "m:uk1"];
+const HELD_READ = [
+  "m:a1", "m:b1", "m:e1", "m:n1", "m:k1", "m:ua1", "m:ub1", "m:ue1", "m:ui1", "m:uj1", "m:um1", "m:un1", "m:uk1",
+  "1", "nil", "true", "s:abc", "t:1",
+];
+const HELD_NAMED = ["m:a1", "m:n1", "m:ua1", "m:ub1", "m:ue1", "m:ui1", "m:uj1", "m:um1", "m:un1", "m:uk1"];
+
+const heldOperators = (): Pick<OperatorCase, "op" | "operands">[] => {
+  const beside = (ops: readonly string[], held: readonly string[], plain: readonly string[]) => {
+    const all = [...held, ...plain];
+    return ops.flatMap((op) =>
+      all.flatMap((a) => all.filter((b) => held.includes(a) || held.includes(b)).map((b) => ({ op, operands: [a, b] }))),
+    );
+  };
+  const each = (op: string, held: readonly string[], second: readonly string[]) =>
+    held.flatMap((a) => second.map((b) => ({ op, operands: [a, b] })));
+  return [
+    ...beside(["add", "concat"], HELD_ANSWERING, HELD_BESIDE),
+    ...beside(["sub", "mul", "div", "idiv", "mod", "pow"], ["m:a1", "m:b1", "m:ua1"], ["1", "s:10"]),
+    ...beside(["eq", "lt", "le"], HELD_ORDERED, ["1", "t:1"]),
+    ...beside(["ne", "gt", "ge"], ["m:a1", "m:a2", "m:b1", "m:d1", "m:d2", "m:ua1"], ["1"]),
+    ...["unm", "len", "not"].flatMap((op) => HELD_SINGLE.map((a) => ({ op, operands: [a] }))),
+    ...each("index", HELD_READ, ["s:x", "1"]),
+    ...each("newindex", HELD_READ, ["s:x"]),
+    ...each("newindex", ["m:a1", "m:e1", "t:1"], ["nil", "nan"]),
+    ...each("call", HELD_READ, ["1"]),
+    ...each("method", HELD_READ, ["1"]),
+    ...each("gsub", HELD_NAMED, ["1"]),
+  ];
+};
 
 export const operatorsToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
   const pairs = (ops: readonly string[], left: readonly string[], right: readonly string[]) =>
@@ -479,5 +594,6 @@ export const operatorsToRecord = (): Pick<OperatorCase, "op" | "operands">[] => 
     ...pairs(COMPARISONS, UNLIKE, UNLIKE),
     ...pairs(["concat"], JOINED, JOINED),
     ...["unm", "len", "not"].flatMap((op) => SINGLE.map((a) => ({ op, operands: [a] }))),
+    ...heldOperators(),
   ];
 };

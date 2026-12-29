@@ -74,7 +74,7 @@ describe("the cases the Rust VM's tables, number text and operators are held to,
   test("the operator rule cases are the operators and operands the recorder draws", () => {
     const held = heldOperatorCases();
 
-    expect(held.length).toBeGreaterThan(3000);
+    expect(held.length).toBeGreaterThan(4400);
     expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(operatorsToRecord());
   });
 });
