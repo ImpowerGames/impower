@@ -496,6 +496,9 @@ const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner
   return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
+const optionalFields = (type: string, path: readonly string[], known: readonly KnownProperty[]): string[] =>
+  (fixedFieldsIn(type, path)?.names ?? []).filter((name) => !known.some(({ key }) => key === name));
+
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
   const open = openTypeOf(types, type, openMarks, path);
@@ -519,7 +522,7 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (nested) writeShape(lines, types, inner, type, name, at);
     if (changes.length > 0) writeFields(lines, changes);
   }
-  for (const key of fixedFieldsIn(type, path)?.names ?? []) if (!properties.some((property) => property.key === key)) lines.push(`P${key}`);
+  lines.push(...optionalFields(type, path, properties).map((key) => `P${key}`));
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
     lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");
