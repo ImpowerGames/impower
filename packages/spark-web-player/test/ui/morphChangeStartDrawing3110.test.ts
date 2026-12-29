@@ -111,7 +111,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function changed(before: string, after: string, files: SvgFile[], morphs: string, options: { stack?: boolean; decoding?: boolean; elapsed?: number } = {}) {
+async function changed(before: string, after: string, files: SvgFile[], morphs: string, options: { stack?: boolean; decoding?: boolean; elapsed?: number; plainStart?: boolean } = {}) {
   const story = `${morphs}
 
 scene start
@@ -159,7 +159,7 @@ end`;
   await h.ready;
   h.jumpTo("start");
   await h.display(h.nextBeat()!, false);
-  await vi.waitFor(() => expect(shown().length).toBeGreaterThan(0), { timeout: 4000 });
+  await vi.waitFor(() => expect(options.plainStart ? !!span() : shown().length > 0).toBe(true), { timeout: 4000 });
   playback.attachClock(h);
   if (options.elapsed) {
     await vi.waitFor(() => expect(layer()?.drawn).toBe(true), { timeout: 4000 });
@@ -391,7 +391,7 @@ define filteredimage.high_panel {
     { name: "one file left at the end", layers: [["shade rim.low", "shade"], ["rim.low", "low"], ["rim.high", "high"]], start: [SHADE, LOW] },
     { name: "one file swapped for another", layers: [["rim.low", "low"], ["rim.high", "high"]], start: [LOW] },
   ] as { name: string; layers: [string, string][]; start: unknown[] }[])("a layered image of raster files with $name shows its start layers while its files decode (#3119)", async ({ layers, start }) => {
-    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine, shade].map(asRaster), `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine, shade].map(asRaster), `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true, plainStart: start.length === 1 });
     await p.advance();
     const waiting = p.paths();
     p.release();
