@@ -6,6 +6,7 @@ import { endSparing, spareReplaced } from "../../../../spark-dom/src/utils/keepA
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
+import type { ReplacedPictures } from "./ReplacedPictures";
 import type { LineAnimation, WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 
 type Played = Element & { getAnimations?: () => globalThis.Animation[] };
@@ -33,6 +34,7 @@ export interface LayerWrite {
   arrivals: WriteImageInstruction["arrivals"];
   written: LayerStep;
   settle: (animation: globalThis.Animation) => void;
+  replaced?: Pick<ReplacedPictures, "leaveFrom">;
 }
 
 const heldSteps = new WeakMap<Element, HeldStep[]>();
@@ -238,6 +240,9 @@ const playShow = (
   const at = startOf(show, write);
   const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
   const start = () => {
+    const changesOpacity = arrival != null || earlier.some(setsOpacity);
+    const drawnAt = () => (write.replaced && changesOpacity ? Number(opacityOf(layer) || 1) : 1);
+    const seen = drawnAt();
     for (const animation of earlier) {
       if (!unstarted.has(animation) && animation.replaceState !== "removed") {
         animation.currentTime ??= 0;
@@ -265,6 +270,8 @@ const playShow = (
       arrivals.set(layer, { at, played });
       void played.then(() => over.forEach(giveOpacity));
     }
+    const shows = drawnAt();
+    write.replaced?.leaveFrom(shows > 0 ? Math.min(1, seen / shows) : 0);
     shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
   };
   if (startsLater(show, write)) {
