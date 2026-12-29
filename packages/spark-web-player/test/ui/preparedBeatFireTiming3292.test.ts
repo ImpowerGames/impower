@@ -260,9 +260,10 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
-    ["with no pause", undefined, 950],
-    ["with a pause", [1000, 1500], 1450],
-  ])("what waits while the page is busy goes on from where the last frame showed it, %s (I-4816)", (_, pause, starts) => {
+    ["with no pause", undefined, false, 950],
+    ["with a pause", [1000, 1500], false, 1450],
+    ["with a pause its batch starts in", [1000, 1500], true, 1450],
+  ])("what waits while the page is busy goes on from where the last frame showed it, %s (I-4816)", (_, pause, during, starts) => {
     const hold = new AnimationHold();
     hold.gate();
     const animation = waiting(700, 50);
@@ -271,8 +272,10 @@ describe("an animation started while a batch is prepared waits for the batch to 
     animation.playState = "paused";
     if (pause) hold.pause(pause[0]);
     animation.timeline = { currentTime: pause ? 1300 : 1000 } as never;
+    if (during) hold.open(1300);
     if (pause) hold.resume(pause[1]);
-    hold.open(pause ? 1600 : undefined);
+    if (during) hold.release();
+    else hold.open(pause ? 1600 : undefined);
     expect(animation.startTime).toBe(starts);
   });
 
