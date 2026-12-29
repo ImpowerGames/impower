@@ -1459,8 +1459,14 @@ mod tests {
             assert_eq!(alone(code.clone()), short(1, 0), "{code:?}");
         }
         assert_eq!(reaching(&[Code::Return]), short(1, 0));
+        let below_several = {
+            let inner = Function::named("inner").body(&[Code::Pack(0), Code::Return]);
+            let several = [Code::Int(10), Code::Int(20), Code::Pack(2)];
+            let outer = [&several[..], &[Code::call("inner", 0), Code::Return]].concat();
+            evaluate_beside(&[inner], &outer)
+        };
         assert_eq!(
-            reaching(&[Code::Pack(0), Code::Return]),
+            below_several,
             gives(&[]),
             "a pack of no value spreads nothing of the caller's"
         );
