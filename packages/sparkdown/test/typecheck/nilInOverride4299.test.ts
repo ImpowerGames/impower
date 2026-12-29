@@ -1,9 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
 import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
-import { nilReport, unknownProperty } from "../missingNames";
+import { nilReport } from "../missingNames";
 
 vi.setConfig({ testTimeout: 240_000 });
+
+const nilReportsIn = (found: readonly string[]): string[] =>
+  found.flatMap((report) => {
+    const [, code, values] = /^nil: (nil-(?:changes-nothing|outside-override))\S*(?: (.*))?$/.exec(report) ?? [];
+    return code ? [`${code} ${values ? JSON.parse(values).property : ""}`.trim()] : [];
+  });
 
 const HERO = lines(
   "define hero {",
@@ -58,7 +64,7 @@ describe.each([
       ["nte", "stats = { nte = (nil) }"],
       ["stat", "stat { note = nil }"],
     ] as const) {
-      expect(await reports(head + HERO + override(body) + SCENE)).toEqual([`${name}: ${unknownProperty(name, "hero", name)}`]);
+      expect(await reports(head + HERO + override(body) + SCENE)).toEqual([expect.stringMatching(new RegExp(`^${name}: unknown-property\\S* .*"owner":"hero"`))]);
     }
     expect(await reports(head + HERO + lines("override heroo {", "  nickname = nil", "}") + SCENE)).toEqual([expect.stringMatching(/^heroo: /)]);
   });
@@ -129,16 +135,16 @@ describe.each([
     const declared = lines("define hero.bob {", "  declare bag { gold = nil }", "}", "override hero.bob {", "  bag = nil", "}");
     expect(await reports(head + HERO + declared + SCENE)).toEqual([wrong("nil", "hero.bag", "nil")]);
     const twice = declared.replace("override hero.bob {", "override hero.bob {\n  bag { gold = nil }\n}\noverride hero.bob {");
-    expect((await reports(head + HERO + twice + SCENE)).filter((report) => report.includes("nil-changes-nothing"))).toEqual([]);
+    expect(nilReportsIn(await reports(head + HERO + twice + SCENE))).toEqual(["nil-changes-nothing bag.gold"]);
   });
 
   test.each(["stats { weight = nil }", "stats { weight = nil, deep = nil }"])("in one definition keeps an empty table its own value after `%s`", async (inner) => {
     const empty = lines("define hero.bob {", "  stats = {}", "}", "override hero.bob {", `  ${inner}`, "}", "override hero.bob {", "  stats = nil", "}");
     const found = await reports(head + HERO + empty + SCENE);
-    expect(found.filter((report) => report.includes("has no `stats` of its own"))).toEqual([]);
-    expect(found.some((report) => report.includes("has no `stats.weight` of its own"))).toBe(true);
+    const cleared = [...inner.matchAll(/(\w+) = nil/g)].map(([, key]) => `nil-changes-nothing stats.${key}`);
+    expect(nilReportsIn(found)).toEqual(cleared);
     const again = empty.replace("  stats = {}", "  stats { weight = 3 }").replace("override hero.bob {\n  stats = nil", "override hero.bob {\n  stats = {}\n}\ndefine hero.cat as bob {\n}\noverride hero.cat {\n  stats = nil");
-    expect((await reports(head + HERO + again + SCENE)).at(-1)).toContain("inherits from hero `bob`");
+    expect((await reports(head + HERO + again + SCENE)).at(-1)).toBe(`nil: ${nilReport("nil-changes-nothing", "hero `cat`", "stats", { source: "hero `bob`" })}`);
   });
 
   test("is no warning in what a property holds, whether the definition has the property or inherits it", async () => {
