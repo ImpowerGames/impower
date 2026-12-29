@@ -795,6 +795,7 @@ sparkdown [0..308]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 295
  │   │       └─ LuauSparkdownVariableAssignment_end 295
  │   └─ LuauSparkdownVariableDefinition_end 295
+ │       └─ LuauSparkdownVariableDefinition_end_c1 295
  ├─ Newline [295..296]: "\n"
  ├─ LuauSparkdownVariableDefinition [296..307]
  │   ├─ LuauSparkdownVariableDefinition_begin [296..302]
@@ -829,4 +830,5 @@ sparkdown [0..308]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 307
  │   │       └─ LuauSparkdownVariableAssignment_end 307
  │   └─ LuauSparkdownVariableDefinition_end 307
+ │       └─ LuauSparkdownVariableDefinition_end_c1 307
  └─ Newline [307..308]: "\n"

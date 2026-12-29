@@ -1,0 +1,176 @@
+variables:
+  LUAU_LONG_COMMENT_CLOSE: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])
+
+  LUAU_LONG_COMMENT_METHOD_REST:
+    - '{{WS}}'
+    - '{{LUAU_COMMENT_START}}'
+    - '{{LUAU_KEYWORD_ON_COLON_LINE_AHEAD}}'
+
+  LUAU_CODE_AFTER_UNCALLABLE_VALUE:
+    - '{{LUAU_STATEMENT_CODE_AHEAD}}'
+    - '[(]'
+
+  # lookaround: LuauThenKeyword and the other keywords that end every rule around
+  # a value are not a statement's, so the comment before one reads its own
+  # brackets. LuauTypeTrailingBlockCommentClose is read by a body, and a condition
+  # or a clause is none.
+  LUAU_STATEMENT_AFTER_CLOSE_AHEAD: (?!{{LUAU_GLUED_KEYWORD}}){{LUAU_STATEMENT_CODE_AHEAD}}
+
+  LUAU_STATEMENT_AFTER_UNCALLABLE_VALUE_AHEAD:
+    - '{{LUAU_STATEMENT_AFTER_CLOSE_AHEAD}}'
+    - '[(]'
+
+  # lookaround: the statement rules, LuauFunctionCall among them, read the code
+  # after a comment that follows a value, and the whitespace before that code, so
+  # the comment's closer takes the whitespace only where no such code follows it.
+  LUAU_SPACE_AFTER_UNCALLABLE_VALUE_COMMENT:
+    - '{{WS}}*(?!{{WS}})(?!{{LUAU_CODE_AFTER_UNCALLABLE_VALUE}})'
+    - ''
+
+  # lookaround: as LUAU_SPACE_AFTER_UNCALLABLE_VALUE_COMMENT, without the `(` of
+  # LuauFunctionCall, which calls the value.
+  LUAU_SPACE_AFTER_CALLABLE_VALUE_COMMENT:
+    - '{{WS}}*(?!{{WS}})(?!{{LUAU_STATEMENT_CODE_AHEAD}})'
+    - ''
+
+repository:
+  # lookaround: the end's lookahead is the header's own keyword, which the condition's `end:` reads (GRAMMAR.md §10.1, the end carrying the load); the begin's lookahead keeps the rule to a `:` that the path ended before, which only the trivia after it shows. Tried before `LuauLoopHeaderMethodColon` and the expression.
+  LuauLoopHeaderLongCommentMethodColon:
+    begin: (?!{{LUAU_SHARED_FOR_BINDING_BEHIND}}){{#ExtraWhitespace}}?(?<#LuauAccessorOperator>[:](?![:]))(?={{LUAU_METHOD_TRIVIA_TO_LONG_COMMENT}})
+    patterns: [LuauComment, ExtraWhitespace, LuauKeywordMethodName]
+    end:
+      - (?<=[a-z])
+      - (?!{{LUAU_LONG_COMMENT_METHOD_REST}})
+    stopBefore:
+      - do{{LUAU_NAME_END}}
+      - $
+
+  # lookaround: as `LuauLoopHeaderLongCommentMethodColon`'s, for `then`.
+  LuauIfHeaderLongCommentMethodColon:
+    begin: (?!{{LUAU_SHARED_FOR_BINDING_BEHIND}}){{#ExtraWhitespace}}?(?<#LuauAccessorOperator>[:](?![:]))(?={{LUAU_METHOD_TRIVIA_TO_LONG_COMMENT}})
+    patterns: [LuauComment, ExtraWhitespace, LuauKeywordMethodName]
+    end:
+      - (?<=[a-z])
+      - (?!{{LUAU_LONG_COMMENT_METHOD_REST}})
+    stopBefore:
+      - then{{LUAU_NAME_END}}
+      - $
+
+  LuauShebang:
+    match: '{{#LuauShebangPunctuation}}{{#LuauShebangContent}}$'
+
+  LuauShebangPunctuation:
+    tag: punctuation
+    name: punctuation.definition.comment.luau
+    match: '[#][!]'
+
+  LuauShebangContent:
+    tag: lineComment
+    name: comment.line.shebang.luau
+    match: .*
+
+  LuauComment:
+    patterns: [LuauBlockComment, LuauDocLineComment, LuauLineComment]
+
+  LuauBlockComment:
+    tag: blockComment
+    name: comment.block.luau
+    begin: '{{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
+    patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{LUAU_LONG_COMMENT_CLOSE}}{{#OptionalWhitespace}}'
+
+  LuauBlockCommentContent:
+    tag: definition(blockComment)
+    name: punctuation.definition.comment.content.sd
+    match: .
+
+  LuauCommentMark:
+    tag: comment
+    name: comment.luau
+    match: .+
+
+  LuauDocLineComment:
+    tag: docComment
+    name: comment.line.double-dash.documentation.luau
+    begin: '{{#Whitespace}}?(?<#LuauCommentMark>---)'
+    patterns: [LuauDocCommentTags, LuauLineCommentContent]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+
+  LuauLineComment:
+    tag: lineComment
+    name: comment.line.double-dash.luau
+    begin: '{{#Whitespace}}?(?<#LuauCommentMark>--)'
+    patterns: [LuauLineCommentContent]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+
+  LuauLineCommentContent:
+    tag: definition(lineComment)
+    name: punctuation.definition.comment.content.sd
+    match: .+?$
+
+  LuauDocCommentTags:
+    patterns: [LuauDocTagModifier, LuauDocParamModifier]
+
+  LuauDocTagModifier:
+    tag: annotation
+    name: storage.type.class.luadoc.luau
+    match: '@\w+'
+
+  # lookaround: LuauBlockCommentContent and LuauLineCommentContent read a
+  # `\param` inside a word, so the tag begins only after whitespace, a `*`, a `!`
+  # or a `/`. The character before it is theirs too, so the match cannot take it.
+  LuauDocParamModifier:
+    match: (?<=[\s*!/])(?<#LuauDocTagAnnotation>[\\@]param){{#Whitespace}}{{LUAU_NAME_START}}(?<#LuauDocParamName>\w+(@\w+)*){{LUAU_NAME_END}}
+
+  LuauDocTagAnnotation:
+    tag: annotation
+    name: storage.type.class.luadoc.luau
+    match: .+
+
+  LuauDocParamName:
+    tag: variableName
+    name: variable.parameter.luau
+    match: .+
+
+  LuauValueTrailingBlockComment:
+    patterns: [LuauUncallableValueTrailingBlockComment, LuauCallableValueTrailingBlockComment]
+
+  # lookaround: LuauBlockComment reads a comment that ends on its line, so this
+  # one begins only where none does. Its closer refuses the code that the
+  # statement rules and LuauFunctionCall read after it: the comment gives up
+  # before its `]]` there, which the rules around the value read as that value's end.
+  # Before a keyword that LuauThenKeyword and its like read, it takes the `]]`.
+  LuauUncallableValueTrailingBlockComment:
+    tag: blockComment
+    name: comment.block.luau
+    begin: '{{AFTER_LUAU_UNCALLABLE_VALUE}}(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
+    patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{LUAU_LONG_COMMENT_CLOSE}}(?!{{LUAU_STATEMENT_AFTER_UNCALLABLE_VALUE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_UNCALLABLE_VALUE_COMMENT}})'
+    stopBefore: \]\k<level>\]{{LUAU_STATEMENT_AFTER_UNCALLABLE_VALUE_AHEAD}}
+
+  # lookaround: as LuauUncallableValueTrailingBlockComment, after a value that a
+  # `(` on the comment's last line calls (LuauFunctionCall), so a `(` does not
+  # make this comment give up.
+  LuauCallableValueTrailingBlockComment:
+    tag: blockComment
+    name: comment.block.luau
+    begin: '{{AFTER_LUAU_VALUE}}(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
+    patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{LUAU_LONG_COMMENT_CLOSE}}(?!{{LUAU_STATEMENT_AFTER_CLOSE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_CALLABLE_VALUE_COMMENT}})'
+    stopBefore: \]\k<level>\]{{LUAU_STATEMENT_AFTER_CLOSE_AHEAD}}
+
+  # lookaround: LuauBlockComment owns a `--` that a long bracket's opening
+  # follows (`--[[c]]`), which LuauComment then reads; LuauDocLineComment
+  # and LuauLineComment own the comment itself, so the begin takes nothing.
+  LuauAttributeLineComment:
+    begin: (?={{WS}}*{{LUAU_LINE_COMMENT_START}})
+    patterns: [LuauDocLineComment, LuauLineComment]
+    end: '{{#Newline}}'
+    stopBefore: '{{BEAT}}'

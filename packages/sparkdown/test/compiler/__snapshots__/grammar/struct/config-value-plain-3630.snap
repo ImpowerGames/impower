@@ -339,4 +339,5 @@ sparkdown [0..214]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 213
  │   │       └─ LuauSparkdownVariableAssignment_end 213
  │   └─ LuauSparkdownVariableDefinition_end 213
+ │       └─ LuauSparkdownVariableDefinition_end_c1 213
  └─ Newline [213..214]: "\n"

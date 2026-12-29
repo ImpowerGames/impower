@@ -1,4 +1,4 @@
-import type { ImageInstruction, IInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, IInstruction, LayoutInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 
@@ -40,6 +40,65 @@ export const holdOpenings = ({ text }: Instructions): void => {
       }
     });
   }
+};
+
+const holdTexts = (lists: Record<string, TextInstruction[]> | undefined, holds: (event: TextInstruction) => boolean): void =>
+  mapLists(lists, (event) => (holds(event) ? { ...event, afterWait: true as const } : event));
+
+export const holdTextsAfter = (
+  { text }: Instructions,
+  targets: ReadonlySet<string>,
+  shown: WeakSet<TextInstruction>,
+): void => {
+  for (const target of targets) {
+    holdTexts({ [target]: ownList(text ?? {}, target) }, (event) => !shown.has(event));
+  }
+};
+
+const startsSomething = ({ text, writes, image, audio }: Instructions): boolean =>
+  Boolean(image || audio) ||
+  [...Object.values(text ?? {}), ...Object.values(writes ?? {})].some((events) => events.some((event) => event.text.trim().length > 0));
+
+const releaseWords = ({ text, layout }: Instructions): void => {
+  mapLists(text, ({ afterWait: _afterWait, ...event }) => event);
+  mapList(layout ?? [], ({ holdsWords: _holdsWords, ...event }) => event);
+};
+
+export const joinLayoutWaits = ({ layout, text, choices = [] }: Instructions, second: Instructions): void => {
+  const waits = (layout ?? []).filter((event) => event.wait);
+  const wordsBefore = second.choices && Object.keys(text ?? {}).some((target) => !choices.includes(target));
+  if (wordsBefore && !waits.some((event) => event.holdsWords)) {
+    releaseWords(second);
+    return;
+  }
+  if (waits.length === 0 || !startsSomething(second)) {
+    return;
+  }
+  for (const event of waits) {
+    event.holdsWords = true;
+  }
+  holdTexts(second.text, () => true);
+};
+
+export const holdForLayouts = (instructions: Instructions, endOf: (event: LayoutInstruction) => number): void => {
+  const layout = instructions.layout ?? [];
+  if (!layout.some((event) => event.wait)) {
+    return;
+  }
+  const end = Math.max(...layout.map(endOf));
+  const held = instructions.wordsAfter ?? 0;
+  const seconds = end - held;
+  if (seconds > 0) {
+    instructions.timed = true;
+    if (layout.some((event) => event.holdsWords)) {
+      instructions.wordsAfter = end;
+      mapLists(instructions.text, (event) => (event.afterWait ? laterText(event, seconds) : event));
+      mapLists(instructions.writes, (event) => (event.reached ? laterText(event, seconds) : event));
+    } else {
+      instructions.end = Math.max(instructions.end, seconds);
+    }
+  }
+  releaseWords(instructions);
 };
 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {

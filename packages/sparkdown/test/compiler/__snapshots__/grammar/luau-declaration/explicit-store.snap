@@ -41,5 +41,6 @@ sparkdown [0..14]
  │   │       │       │       └─ LuauSparkdownAssignmentOperation_end 13
  │   │       │       └─ LuauSparkdownVariableAssignment_end 13
  │   │       └─ LuauSparkdownVariableDefinition_end 13
+ │   │           └─ LuauSparkdownVariableDefinition_end_c1 13
  │   └─ LuauSparkdownExplicitStatement_end 13
  └─ Newline [13..14]: "\n"

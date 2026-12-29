@@ -6,7 +6,7 @@ import { programContent } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 
 const MAIN = "inmemory:///main.sd";
-const HELPER = "inmemory:///helper.luau";
+const HELPER = "inmemory:///helper.sdm";
 
 const LUAU = `local x: string = 1\nmissing()\n`;
 const NONSTRICT = ["UnknownSymbol"];
@@ -30,7 +30,7 @@ async function compile(project: Project): Promise<SparkProgram> {
     { uri: MAIN, type: "script", name: "main", ext: "sd", text: lines.join("\n") + "\n", version: 1, languageId: "sparkdown" },
   ];
   if (project.luau !== undefined) {
-    files.push({ uri: HELPER, type: "script", name: "helper", ext: "luau", text: project.luau, version: 1, languageId: "sparkdown" });
+    files.push({ uri: HELPER, type: "script", name: "helper", ext: "sdm", text: project.luau, version: 1, languageId: "sparkdown" });
   }
   const compiler = new SparkdownCompiler();
   compiler.configure({ files });
@@ -53,7 +53,7 @@ function modeWarnings(program: SparkProgram): { at: string; message: string }[] 
 }
 
 describe("type checking modes", () => {
-  test("non-strict is the default, for a .sd file and for a .luau file", async () => {
+  test("non-strict is the default, for a .sd file and for a .sdm file", async () => {
     const program = await compile({});
     expect(typeWarnings(program, MAIN)).toEqual(NONSTRICT);
     expect(typeWarnings(await compile({ luau: LUAU }), HELPER)).toEqual(NONSTRICT);
@@ -120,7 +120,7 @@ describe("type checking modes", () => {
     expect(typeWarnings(unknown, MAIN)).toEqual(STRICT);
   });
 
-  test("a .luau file's first line selects strict and no-check", async () => {
+  test("a .sdm file's first line selects strict and no-check", async () => {
     expect(typeWarnings(await compile({ luau: `--!strict\n${LUAU}` }), HELPER)).toEqual(STRICT);
     expect(typeWarnings(await compile({ luau: `--!nocheck\n${LUAU}` }), HELPER)).toEqual(NOCHECK);
     expect(typeWarnings(await compile({ luau: `--!nonstrict\n${LUAU}` }), HELPER)).toEqual(NONSTRICT);
@@ -151,7 +151,7 @@ describe("type checking modes", () => {
     expect(typeWarnings(fronted, MAIN)).toEqual(STRICT);
   });
 
-  test("a .luau file's directive Luau would not read is warned about as Luau's linter warns, and the project's mode applies", async () => {
+  test("a .sdm file's directive Luau would not read is warned about as Luau's linter warns, and the project's mode applies", async () => {
     const directives = (program: SparkProgram) =>
       (program.diagnostics?.[HELPER] ?? [])
         .filter((d) => d.code === "CommentDirective")

@@ -1176,7 +1176,7 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     const { s, from, to } = moveDown(1 + tried.to - tried.from);
     expect(to).toBe(from);
     sameAsCold(s, others);
-    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
+    expectKeptReadersResolvedByName(s, name, Object.keys(others).length);
   });
 
   it.each(readers)("up past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared, others = {}) => {
@@ -1196,7 +1196,7 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     const { s, from, to } = moveUp(1 + tried.from - tried.to);
     expect(to).toBe(from);
     sameAsCold(s, others);
-    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
+    expectKeptReadersResolvedByName(s, name, Object.keys(others).length);
   });
 
   it("by a story that places the kept declaration on the other side of the kept reader is reported and read again, in both directions", () => {

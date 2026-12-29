@@ -23,6 +23,7 @@ export {
   kindSetByNew,
   newPropertyKeyAt,
   newPropertyPlaceAt,
+  newPropertyValueAt,
   type NewPropertyKey,
   type NewPropertyPlace,
   type ProgramScript,

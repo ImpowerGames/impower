@@ -6,10 +6,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { desktop, diagnosticFailures, lspHealth, validateScenario, previewRead, settledText, classifyRuntimeErrors, hostCrashes, pollUntil, scriptProvenance, stopDesktop, stopWindowsTree, ensurePreviewVisible } from "../../../skills/drive-vscode-web/desktop.mjs";
 import { serverRows, serversFrom } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
 import { partitionConsole } from "../../../skills/drive-web-editor/driver.mjs";
+import { runOnce } from "../../../skills/drive-vscode-web/pacing.mjs";
+import { SCRATCH_NAME } from "../../../skills/drive-web-editor/scratch-locations.mjs";
+import { SYSTEM_TEMP_VARIABLE, checkoutRoot, systemTemp } from "../../../skills/drive-web-editor/worktree-temp.mjs";
 import {
   DEFAULT_SETTLE_S,
   LOOPBACKS,
@@ -320,25 +324,57 @@ if (process.platform === "win32") {
     );
     assert.equal(fs.existsSync(out), false);
   });
-  await check("desktop refuses an oversized Windows temporary default before allocating evidence", async () => {
+  await check("desktop refuses an oversized Windows system temp folder before allocating evidence", async () => {
     const temp = path.join(scratch, "default-".padEnd(125 - scratch.length - 1, "a"));
     fs.mkdirSync(temp);
-    const originalTemp = process.env.TEMP;
+    const original = process.env[SYSTEM_TEMP_VARIABLE];
     try {
-      process.env.TEMP = temp;
+      process.env[SYSTEM_TEMP_VARIABLE] = temp;
       await assert.rejects(
         desktop(["--mode", "full", "--code", "unused.exe", "--timeout", "0"]),
         /Windows.*260.*shorter --out.*122 characters/,
       );
       assert.deepEqual(fs.readdirSync(temp), []);
     } finally {
-      if (originalTemp === undefined) delete process.env.TEMP;
-      else process.env.TEMP = originalTemp;
+      if (original === undefined) delete process.env[SYSTEM_TEMP_VARIABLE];
+      else process.env[SYSTEM_TEMP_VARIABLE] = original;
     }
   });
 } else {
   console.log("SKIP: desktop Windows evidence path limit requires Windows");
 }
+
+await check("desktop without --out runs from a checkout too long to hold its profile", () => {
+  const short = fs.mkdtempSync(path.join(systemTemp(), "desktop-default-"));
+  try {
+    const checkout = path.join(short, "c".repeat(Math.max(1, 110 - short.length - 1)));
+    const temp = path.join(short, "t");
+    fs.mkdirSync(temp);
+    for (const dir of [".agents/skills/drive-vscode-web", ".agents/skills/drive-web-editor", ".agents/scripts", "scripts"]) fs.cpSync(path.join(checkoutRoot, dir), path.join(checkout, dir), { recursive: true });
+    fs.copyFileSync(path.join(checkoutRoot, "package.json"), path.join(checkout, "package.json"));
+    const run = spawnSync(process.execPath, [path.join(checkout, ".agents/skills/drive-vscode-web/driver.mjs"), "desktop", "--mode", "full", "--code", "unused.exe", "--timeout", "0"], { cwd: checkout, env: { ...process.env, [SYSTEM_TEMP_VARIABLE]: temp }, encoding: "utf8", windowsHide: true, timeout: 60_000 });
+    assert.match(run.stderr, /--timeout must be/, run.stderr);
+    assert.equal(fs.readdirSync(temp).filter((name) => SCRATCH_NAME.test(name) && name.startsWith("impower-desktop-")).length, 1, "the evidence folder is not in the system temp folder under a name clean-worktrees expires");
+    assert.deepEqual(fs.readdirSync(path.join(checkout, ".tmp")).filter((name) => name.startsWith("impower-")), []);
+  } finally {
+    fs.rmSync(short, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+await check("a pacing run keeps its VS Code profile in the system temp folder, however long the report folder is, and removes it", async () => {
+  const project = path.join(scratch, "pacing-project");
+  const evidence = path.join(scratch, "report".padEnd(40, "r"), "run-1");
+  fs.mkdirSync(project, { recursive: true });
+  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({ type: "commonjs" }));
+  fs.writeFileSync(path.join(project, "index.js"), 'require("node:fs").writeFileSync(require("node:path").join(__dirname, "args.json"), JSON.stringify(process.argv)); setTimeout(() => {}, 60_000);');
+  const run = await runOnce({ code: process.execPath, timeout: 3000 }, { project, file: "main.sd", line: 1 }, evidence);
+  const args = JSON.parse(fs.readFileSync(path.join(project, "args.json"), "utf8"));
+  const profile = args[args.indexOf("--user-data-dir") + 1];
+  assert.equal(path.dirname(profile), path.resolve(systemTemp()));
+  assert.ok(SCRATCH_NAME.test(path.basename(profile)), profile);
+  assert.ok(!fs.existsSync(profile), `${profile} is still there`);
+  assert.equal(run.stopped, true, run.failed.join("; "));
+});
 
 await check("desktop rejects unexpected diagnostics but accepts the exact expected message and source", () => {
   const diagnostic = { file: path.join(repo, "project/main.sd"), message: "Unknown asset", severity: "warning", source: "sparkdown", line: 4 };

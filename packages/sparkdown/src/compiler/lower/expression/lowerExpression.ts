@@ -78,7 +78,7 @@ import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, placeReports, stampDebugMetadata } from "../weave/debugMetadata";
-import { bindingName, syntheticId } from "../luau/functionBindings";
+import { syntheticId } from "../luau/functionBindings";
 import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
@@ -93,7 +93,8 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { reportValueInVain } from "../luau/lineContinuation";
-import { listsLocal } from "../luau/bodyLocalReads";
+import { listsLocal, placedAt } from "../luau/bodyLocalReads";
+import { astIdentifier, pathNames, readIdentifier, readIdentifiers, type PathName } from "./pathNames";
 import { readsOwnLocal } from "../luau/statementReading";
 import {
   pathsHidingStdLib,
@@ -448,41 +449,6 @@ export function callsNoMethod(expr: AstExpr): boolean {
   );
 }
 
-export interface PathName {
-  name: string;
-  location: Location;
-  local?: AstLocal;
-}
-
-export function pathNames(expr: AstExpr): PathName[] | null {
-  const names: PathName[] = [];
-  let current = expr;
-  while (current instanceof AstExprIndexName && current.op === ".") {
-    if (current.index !== ERROR_NAME) {
-      names.unshift({ name: current.index, location: current.indexLocation });
-    }
-    current = current.expr;
-  }
-  if (current instanceof AstExprGlobal) {
-    names.unshift({ name: current.name, location: current.location });
-  } else if (current instanceof AstExprLocal) {
-    names.unshift({ name: current.local.name, location: current.location, local: current.local });
-  } else {
-    return null;
-  }
-  return names;
-}
-
-export function astIdentifier(
-  name: PathName,
-  ctx: LowerContext,
-): Identifier {
-  const identifier = new Identifier(bindingName(name.name));
-  const range = rangeOf(name.location, ctx);
-  identifier.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
-  return identifier;
-}
-
 export function lowerPlacedExpression(
   expr: AstExpr,
   source: LuauSource,
@@ -517,14 +483,19 @@ export function lowerNamePath(
   location: Location,
   ctx: LowerContext,
 ): Expression {
-  const identifiers = names.map((name) => astIdentifier(name, ctx));
+  const identifiers = readIdentifiers(names, ctx);
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
   if (constVal !== undefined) {
     const hidingPaths = pathsHidingPath(names, ctx);
     if (hidingPaths !== "every") {
       const constant = lowerStdLibConstant(constVal);
-      constant.library = new LibraryConstant(names.map((name) => name.name), hidingPaths === "some");
+      constant.library = new LibraryConstant(
+        names.map((name) => name.name),
+        hidingPaths === "some",
+        [],
+        identifiers[0]!.place,
+      );
       return constant;
     }
   }
@@ -543,7 +514,7 @@ function lowerChainBase(
 ): Expression | null {
   const names = pathNames(expr);
   if (names) {
-    return new VariableReference(names.map((name) => astIdentifier(name, ctx)));
+    return new VariableReference(readIdentifiers(names, ctx));
   }
   return lowerExpression(expr, source, ctx);
 }
@@ -590,14 +561,11 @@ function lowerCall(
     const callee = lowerExpression(func, source, ctx);
     return callee ? new CallValueExpression(callee, args) : null;
   }
-  const callPaths = pathsCallingLocal(name, offsetAt(call.location.begin, ctx), ctx, func instanceof AstExprLocal ? func.local : undefined);
-  if (callPaths === "every") {
-    return new CallValueExpression(
-      new VariableReference([new Identifier(name)]),
-      args,
-    );
-  }
-  const called = new Identifier(name);
+  const local = func instanceof AstExprLocal ? func.local : undefined;
+  const calledAt = offsetAt(call.location.begin, ctx);
+  const callPaths = pathsCallingLocal(name, calledAt, ctx, local);
+  const called = placedAt(new Identifier(name), calledAt, ctx, local);
+  if (callPaths === "every") return new CallValueExpression(new VariableReference([called]), args);
   const { from, to } = rangeOf(func.location, ctx);
   called.debugMetadata = buildDebugMetadata(from, to, ctx);
   const functionCall = makeGlobalFunctionCall(
@@ -668,7 +636,9 @@ function resolveStdlibMethodCall(
   }
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
-    const builtinCall = new FunctionCall(astIdentifier({ name: builtin, location: func.location }, ctx), args);
+    const called = astIdentifier({ name: builtin, location: func.location }, ctx);
+    called.place = readIdentifier(receiverNames![0]!, ctx).place;
+    const builtinCall = new FunctionCall(called, args);
     builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
     builtinCall.mayReadLocal = hidingPaths === "some";
     builtinCall.isColonCall = isColonForm;
@@ -681,7 +651,7 @@ function resolveStdlibMethodCall(
     return {
       lowered: new CallValueExpression(
         new VariableReference([
-          ...receiverNames!.map((name) => astIdentifier(name, ctx)),
+          ...readIdentifiers(receiverNames!, ctx),
           astIdentifier(method, ctx),
         ]),
         args,
@@ -768,7 +738,7 @@ function lowerNew(
   const args = callArguments(expr.args, source, ctx);
   const [given] = args;
   return new FunctionCall(new Identifier("__new"), [
-    new VariableReference(names.map((name) => astIdentifier(name, ctx))),
+    new VariableReference(readIdentifiers(names, ctx)),
     ...(given instanceof ObjectExpression ? [given.withTablesInPlace(), ...args.slice(1)] : args),
   ]);
 }
@@ -792,7 +762,7 @@ function coerceFunctionCallShorthand(
       const callPaths = pathsCallingLocal(nameStr, range.from, ctx);
       if (callPaths === "every") {
         return new CallValueExpression(
-          new VariableReference([new Identifier(nameStr)]),
+          new VariableReference([path[0]]),
           [],
         );
       }

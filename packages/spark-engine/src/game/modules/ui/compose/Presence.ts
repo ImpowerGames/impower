@@ -21,7 +21,7 @@ export interface Leave {
 export type RetirementHolder = "presence" | "beside" | "inside";
 
 export interface Departure {
-  gone?: (() => void)[];
+  gone?: ((cut?: boolean) => void)[];
 }
 
 export interface Retirement extends Departure {
@@ -37,7 +37,7 @@ export interface Retirement extends Departure {
   turn?: SwapTurn;
 }
 
-export interface PictureExit {
+export interface PictureExit extends Departure {
   elements: Element[];
   epoch: number;
 }

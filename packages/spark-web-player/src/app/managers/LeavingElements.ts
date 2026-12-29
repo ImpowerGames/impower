@@ -108,6 +108,10 @@ export class LeavingElements {
     return this._leaving.has(el as HTMLElement);
   }
 
+  still(el: Element): boolean {
+    return Boolean(this._leaving.get(el as HTMLElement)?.still);
+  }
+
   get removed(): HTMLElement[] {
     return [...this._leaving.keys()].filter((el) => el.getAttribute(LEAVING_ATTRIBUTE) === REMOVED);
   }

@@ -7,6 +7,7 @@ export type SetEditorRoutePinsMethod = typeof SetEditorRoutePinsMessage.method;
 
 export interface SetEditorRoutePinsParams {
   pins: RoutePin[];
+  played?: RoutePin[];
 }
 
 export interface SetEditorRoutePinsResult {}

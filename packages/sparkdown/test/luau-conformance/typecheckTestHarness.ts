@@ -282,7 +282,7 @@ export class NotImplemented extends Error {
 
 const SNIPPET_NAME = "snippet";
 const MAIN_URI = "inmemory:///main.sd";
-const SNIPPET_URI = `inmemory:///${SNIPPET_NAME}.luau`;
+const SNIPPET_URI = `inmemory:///${SNIPPET_NAME}.sdm`;
 const MAIN_MODULE_NAME = "MainModule";
 
 export function compileSource(source: string) {
@@ -302,7 +302,7 @@ export function compileSource(source: string) {
         uri: SNIPPET_URI,
         type: "script",
         name: SNIPPET_NAME,
-        ext: "luau",
+        ext: "sdm",
         text: source,
         version: 1,
         languageId: "sparkdown",

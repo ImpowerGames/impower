@@ -428,7 +428,7 @@ describe("the syntax tree holds the whole function", () => {
     }
   });
 
-  it("#1370 and #1382 read a .luau file's types with no syntax error", () => {
+  it("#1370 and #1382 read a .sdm file's types with no syntax error", () => {
     for (const source of [
       "type Box<T> = {value: T}\nlocal x: {Box<number>}\n",
       "type T = typeof(1\n)\n",

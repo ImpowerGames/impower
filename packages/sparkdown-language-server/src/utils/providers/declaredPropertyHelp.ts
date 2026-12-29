@@ -5,6 +5,7 @@ import {
   finishedProgramView,
   hasFixedFields,
   isRecursiveType,
+  knownDefinitionProperties,
   type Level,
   levelsAt,
   takesAnyKey,
@@ -58,6 +59,29 @@ export const isInDefineMethod = (stack: readonly { name: string }[]): boolean =>
 const takesMarks = (type: string): boolean => !hasFixedFields(type) && !OWN_KEYWORD_KINDS.has(type);
 
 const isHeldKeyframes = ({ isHeld, type, path }: Level): boolean => isHeld && holdsKeyframes(type, path);
+
+export type DefinitionPlace = Pick<Level, "type" | "name" | "path" | "amends">;
+
+export const definitionPlacesAt = (
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  { type, name, amends = false }: { type: string; name: string; amends?: boolean },
+  path: readonly string[],
+): readonly DefinitionPlace[] => {
+  if (path.length === 0) return [{ type, name, path, amends }];
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  return isRecursiveType(view, type) ? [{ type, name, path, amends }] : levelsAt(view, type, name, path, amends);
+};
+
+export const writtenKindsAt = (
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  { type, name, path, amends }: DefinitionPlace,
+  key: string,
+): readonly string[] => {
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  return isRecursiveType(view, type) ? [] : (knownDefinitionProperties(view, type, name, [...path, key], amends).written?.kinds ?? []);
+};
 
 const TYPED_DOTS =/^\s*([.]{1,3})$/;
 

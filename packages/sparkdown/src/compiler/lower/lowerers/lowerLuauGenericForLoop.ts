@@ -17,7 +17,8 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatForIn } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
+import { declaredIdentifier } from "../expression/pathNames";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
@@ -92,8 +93,7 @@ export function lowerLuauGenericForLoop(
   const ctrlName = `__forIn_${id}_ctrl`;
   const loopLabel = `__forIn_${id}_loop`;
   const breakLabel = `__forIn_${id}_break`;
-  const variables = stat.vars.map((v) => astIdentifier(v, ctx));
-  const firstVarName = variables[0]!.name;
+  const variables = stat.vars.map((v) => declaredIdentifier(v, ctx));
 
   const [initTuple, adjustTuple] = buildGenericForInit(
     iterName,
@@ -135,7 +135,7 @@ export function lowerLuauGenericForLoop(
   const toBreak = new Divert([new Identifier(breakLabel)]);
   const breakBranch = new ConditionalSingleBranch([toBreak]);
   breakBranch.ownExpression = new BinaryExpression(
-    new VariableReference([new Identifier(firstVarName)]),
+    new VariableReference([variables[0]!]),
     new NullExpression(),
     "==",
   );
@@ -143,7 +143,7 @@ export function lowerLuauGenericForLoop(
 
   const ctrlUpdate = new VariableAssignment({
     variableIdentifier: new Identifier(ctrlName),
-    assignedExpression: new VariableReference([new Identifier(firstVarName)]),
+    assignedExpression: new VariableReference([variables[0]!]),
   });
   const tailDivert = new Divert([new Identifier(loopLabel)]);
 

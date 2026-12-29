@@ -19,6 +19,7 @@ import { VariableAssignment } from "./VariableAssignment";
 export interface MemoAssignment {
   readonly kind: "assignment";
   readonly name: string;
+  readonly place: string;
   /** Whether it declares a local (`local x = 1`), which the flow around it
    *  holds for the statements after it. */
   readonly local: boolean;
@@ -31,6 +32,15 @@ export interface MemoAssignment {
  *  declares for the whole program (a global, a property, a constant's
  *  global, or a `define`'s). A local declaration it stands for:
  *  its stand-in declares the local again. */
+export const placedIdentifier = (name: string, place: string): Identifier => {
+  const identifier = new Identifier(name);
+  identifier.place = place;
+  return identifier;
+};
+
+export const placedIdentifiers = ({ names, places }: MemoMultiAssignment): Identifier[] =>
+  names.map((name, i) => placedIdentifier(name, places[i]!));
+
 export const memoAssignmentOf = (assignment: VariableAssignment): MemoAssignment | null => {
   if (
     assignment.isGlobalDeclaration ||
@@ -45,6 +55,7 @@ export const memoAssignmentOf = (assignment: VariableAssignment): MemoAssignment
   return {
     kind: "assignment",
     name: assignment.variableName,
+    place: assignment.place,
     local: assignment.isNewTemporaryDeclaration,
     at: namePosition(assignment),
   };
@@ -64,6 +75,7 @@ export const memoAssignmentOf = (assignment: VariableAssignment): MemoAssignment
 export interface MemoMultiAssignment {
   readonly kind: "multi";
   readonly names: readonly string[];
+  readonly places: readonly string[];
   readonly local: boolean;
   readonly at: readonly (MemoPosition | null)[];
 }
@@ -83,6 +95,7 @@ export const memoMultiOf = (assignment: MultiVariableAssignment): MemoMultiAssig
   return {
     kind: "multi",
     names: targets.map((target) => target.variableName),
+    places: targets.map((target) => target.place),
     local,
     at: targets.map((target) => {
       const name = target.identifier?.debugMetadata;
@@ -111,7 +124,7 @@ export class MemoizedMultiAssignment extends MultiVariableAssignment {
     recorded: MemoMultiAssignment,
   ) {
     super(
-      recorded.names.map((name) => new Identifier(name)),
+      placedIdentifiers(recorded),
       [],
       recorded.local,
     );
@@ -139,7 +152,7 @@ export class MemoizedAssignment extends VariableAssignment {
     recorded: MemoAssignment,
   ) {
     super({
-      variableIdentifier: new Identifier(recorded.name),
+      variableIdentifier: placedIdentifier(recorded.name, recorded.place),
       isTemporaryNewDeclaration: recorded.local,
     });
     markMemoized(this, memo);

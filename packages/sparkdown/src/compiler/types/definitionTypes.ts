@@ -14,6 +14,7 @@ export interface DefinitionShape {
   precedesOpenMark?: true;
   keys?: { [key: string]: DefinitionShape };
   items?: DefinitionShape;
+  keyed?: true;
   written?: WrittenNames;
   openWritten?: WrittenNames;
 }

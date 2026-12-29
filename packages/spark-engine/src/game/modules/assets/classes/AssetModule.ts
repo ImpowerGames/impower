@@ -85,6 +85,7 @@ export class AssetModule extends Module<
       get destroyed() { return self._destroyed; },
       get silent() { return self.silent; },
       get previewing() { return self.previewing; },
+      get skipping() { return Boolean(self.context.system.skipping); },
       get timed() { return self.timed; },
       get media() { return self.media; },
       get sceneAssets() { return self._game.program.sceneAssets; },
