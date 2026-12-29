@@ -19,7 +19,7 @@ import {
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { setStructField } from "../../../program/StructDefinition";
-import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { amendKeywordNode, amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { UNREAD_VALUE } from "../../syntax/contextEntries";
 import { writtenKeyNode } from "../../syntax/declarations";
 import {
@@ -35,7 +35,6 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { UnreadLines } from "../../syntax/unreadLines";
-import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
@@ -72,6 +71,7 @@ import {
   skipSiblingThrough,
   withoutReadsOf,
 } from "../define/defineScalars";
+import { ownValuesOf, withoutNilProperties } from "../define/nilProperties";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
@@ -393,7 +393,6 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
 function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
-  acceptsNil: boolean,
   ctx: LowerContext,
 ): void {
   const seen = new Set<string>();
@@ -402,7 +401,7 @@ function reportInitialValues(
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
     if (seen.has(name)) return;
     seen.add(name);
-    if (acceptsNil && value?.expr instanceof AstExprConstantNil) return;
+    if (definition.expression instanceof NullExpression) return;
     definition.GetValue((message) => {
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
@@ -420,7 +419,7 @@ function propertyDefinitions(
     return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
   });
   const amends = !!amendKeywordNode(node);
-  if (!kind || amends) reportInitialValues(definitions, named, !amends, ctx);
+  if (!kind || amends) reportInitialValues(definitions, named, ctx);
   return definitions;
 }
 
@@ -455,14 +454,16 @@ export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const { properties, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
+  const { properties: written, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
   if (!nameNode) return {};
-  reportRepeatedKeys(properties, ctx);
-  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
+  reportRepeatedKeys(written, ctx);
+  validateWholeKindDefine(nodeRef.node, nameNode, [...written, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);
   const kindIdentifier = kindNode ? identifierAt(kindNode, ctx) : null;
+  const clearsProperties = !kindNode || amendModeOf(nodeRef.node, (from, to) => ctx.read(from, to)) === "override";
+  const properties = clearsProperties ? written : withoutNilProperties(written);
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;
@@ -516,5 +517,7 @@ export function lowerLuauDefine(
     return store;
   });
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
-  return Object.assign(block, buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx));
+  const { context, writtenValues } = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
+  const own = ownValuesOf(written, methodNodes);
+  return Object.assign(block, context && { context }, writtenValues && { writtenValues: { ...writtenValues, own } });
 }

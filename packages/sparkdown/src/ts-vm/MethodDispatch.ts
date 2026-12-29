@@ -11,6 +11,7 @@ import {
 } from "./Value";
 import { Void } from "./Void";
 import { StoryException } from "./StoryException";
+import { asTableFields, entriesOf, keysOf, numberedItems, sizeOf, type TableFields } from "./tableEntries";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { blockFields, heldIn } from "./definitionBlocks";
 import { shownText } from "./shownText";
@@ -40,19 +41,17 @@ function asString(
   return v.value ?? "";
 }
 
-type Fields = ReadonlyMap<string, AbstractValue>;
-
 function asTable(
   v: InkObject | undefined,
   method: string,
   position: string,
-): Fields {
+): TableFields {
   if (!(v instanceof ObjectValue)) {
     throw new StoryException(
       `:${method} expected ${position} to be a table`,
     );
   }
-  return blockFields(v);
+  return asTableFields(blockFields(v));
 }
 
 export function checkNumberArg(
@@ -90,16 +89,6 @@ export function checkNumberArg(
   return n;
 }
 
-function arrayPortion(t: Fields): AbstractValue[] {
-  const arr: AbstractValue[] = [];
-  for (let i = 1; ; i++) {
-    const v = t.get(String(i));
-    if (v == null) break;
-    arr.push(v);
-  }
-  return arr;
-}
-
 function arrayToObject(arr: AbstractValue[]): ObjectValue {
   const map = new Map<string, AbstractValue>();
   for (let i = 0; i < arr.length; i++) {
@@ -110,13 +99,13 @@ function arrayToObject(arr: AbstractValue[]): ObjectValue {
 
 function rebuildTable(
   arr: AbstractValue[],
-  original: Fields,
+  original: ReadonlyMap<string, AbstractValue> | TableFields,
 ): ObjectValue {
   const next = new Map<string, AbstractValue>();
   for (let i = 0; i < arr.length; i++) {
     next.set(String(i + 1), arr[i]!);
   }
-  for (const [k, v] of original.entries()) {
+  for (const [k, v] of entriesOf(original)) {
     if (!/^\d+$/.test(k)) {
       next.set(k, v);
     }
@@ -270,7 +259,7 @@ function methodSplit(params: InkObject[]): InkObject {
 function methodLen(params: InkObject[]): InkObject {
   const r = params[0];
   if (r instanceof StringValue) return new IntValue((r.value ?? "").length);
-  if (r instanceof ObjectValue) return new IntValue(blockFields(r).size);
+  if (r instanceof ObjectValue) return new IntValue(sizeOf(blockFields(r)));
   throw new StoryException(":len called on non-string non-table");
 }
 
@@ -280,7 +269,7 @@ function methodReverse(params: InkObject[]): InkObject {
     return new StringValue((r.value ?? "").split("").reverse().join(""));
   }
   if (r instanceof ObjectValue) {
-    const arr = arrayPortion(blockFields(r));
+    const arr = numberedItems(blockFields(r));
     arr.reverse();
     return rebuildTable(arr, blockFields(r));
   }
@@ -297,7 +286,7 @@ function methodAt(params: InkObject[]): InkObject {
     return new StringValue(s[idx]!);
   }
   if (r instanceof ObjectValue) {
-    const arr = arrayPortion(blockFields(r));
+    const arr = numberedItems(blockFields(r));
     const idx = i < 0 ? arr.length + i : i - 1;
     if (idx < 0 || idx >= arr.length) return NIL();
     return arr[idx]!;
@@ -315,7 +304,7 @@ function methodSub(params: InkObject[]): InkObject {
     return new StringValue(s.substring(start, end));
   }
   if (r instanceof ObjectValue) {
-    const arr = arrayPortion(blockFields(r));
+    const arr = numberedItems(blockFields(r));
     const [start, end] = normalizeRange(i, j, arr.length);
     return arrayToObject(arr.slice(start, end));
   }
@@ -371,7 +360,7 @@ function methodFind(params: InkObject[]): InkObject {
     ]);
   }
   if (r instanceof ObjectValue) {
-    const arr = arrayPortion(blockFields(r));
+    const arr = numberedItems(blockFields(r));
     const needle = params[1] as AbstractValue;
     for (let i = 0; i < arr.length; i++) {
       if (valuesEqual(arr[i]!, needle)) return new IntValue(i + 1);
@@ -384,13 +373,13 @@ function methodFind(params: InkObject[]): InkObject {
 function methodClone(params: InkObject[]): InkObject {
   const t = asTable(params[0], "clone", "receiver");
   const next = new Map<string, AbstractValue>();
-  for (const [k, v] of t.entries()) next.set(k, v);
+  for (const [k, v] of entriesOf(t)) next.set(k, v);
   return new ObjectValue(next);
 }
 
 function methodInsert(params: InkObject[]): InkObject {
   const t = asTable(params[0], "insert", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   if (params.length === 2) {
     arr.push(params[1] as AbstractValue);
   } else if (params.length === 3) {
@@ -406,10 +395,10 @@ function methodInsert(params: InkObject[]): InkObject {
 
 function methodRemove(params: InkObject[]): InkObject {
   const t = asTable(params[0], "remove", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   const given = checkNumberArg(params[1], 1, "remove", true);
   if (arr.length === 0) {
-    return new ObjectValue(new Map(t));
+    return new ObjectValue(new Map(entriesOf(t)));
   }
   const pos = given ?? arr.length;
   if (pos < 1 || pos > arr.length) {
@@ -421,7 +410,7 @@ function methodRemove(params: InkObject[]): InkObject {
 
 function methodConcat(params: InkObject[]): InkObject {
   const t = asTable(params[0], "concat", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   const given = params[1];
   const sep =
     given instanceof StringValue
@@ -449,7 +438,7 @@ function methodConcat(params: InkObject[]): InkObject {
 
 function methodSort(params: InkObject[]): InkObject {
   const t = asTable(params[0], "sort", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   const sorted = arr.slice().sort((a, b) => compareValues(a, b, "sort"));
   return rebuildTable(sorted, t);
 }
@@ -457,14 +446,14 @@ function methodSort(params: InkObject[]): InkObject {
 function methodSortby(params: InkObject[]): InkObject {
   const t = asTable(params[0], "sortby", "receiver");
   const key = asString(params[1], "sortby", "key");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   const sorted = arr.slice().sort((a, b) => {
     if (!(a instanceof ObjectValue) || !(b instanceof ObjectValue)) {
       throw new StoryException(":sortby requires an array of records");
     }
     const av = heldIn(a, key);
     const bv = heldIn(b, key);
-    if (av == null || bv == null) {
+    if (av == null || bv == null || av instanceof NullValue || bv instanceof NullValue) {
       throw new StoryException(`:sortby missing key '${key}' on a record`);
     }
     return compareValues(av, bv, "sortby");
@@ -496,7 +485,7 @@ function compareValues(
 
 function methodMin(params: InkObject[]): InkObject {
   const t = asTable(params[0], "min", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   if (arr.length === 0) return NIL();
   let best = arr[0]!;
   for (let i = 1; i < arr.length; i++) {
@@ -507,7 +496,7 @@ function methodMin(params: InkObject[]): InkObject {
 
 function methodMax(params: InkObject[]): InkObject {
   const t = asTable(params[0], "max", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   if (arr.length === 0) return NIL();
   let best = arr[0]!;
   for (let i = 1; i < arr.length; i++) {
@@ -521,7 +510,7 @@ function methodRandom(
   draw: (() => number) | null = null,
 ): InkObject {
   const t = asTable(params[0], "random", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   if (arr.length === 0) return NIL();
   if (!draw) {
     throw new StoryException("random draws from the story's generator, which this call was not given");
@@ -532,8 +521,8 @@ function methodRandom(
 function methodSome(params: InkObject[]): InkObject {
   const t = asTable(params[0], "some", "receiver");
   const other = asTable(params[1], "some", "other");
-  const myArr = arrayPortion(t);
-  const otherArr = arrayPortion(other);
+  const myArr = numberedItems(t);
+  const otherArr = numberedItems(other);
   for (const v of otherArr) {
     if (myArr.some((m) => valuesEqual(m, v))) return new BoolValue(true);
   }
@@ -543,8 +532,8 @@ function methodSome(params: InkObject[]): InkObject {
 function methodEvery(params: InkObject[]): InkObject {
   const t = asTable(params[0], "every", "receiver");
   const other = asTable(params[1], "every", "other");
-  const myArr = arrayPortion(t);
-  const otherArr = arrayPortion(other);
+  const myArr = numberedItems(t);
+  const otherArr = numberedItems(other);
   for (const v of otherArr) {
     if (!myArr.some((m) => valuesEqual(m, v))) return new BoolValue(false);
   }
@@ -552,8 +541,8 @@ function methodEvery(params: InkObject[]): InkObject {
 }
 
 function methodUnion(params: InkObject[]): InkObject {
-  const a = arrayPortion(asTable(params[0], "union", "receiver"));
-  const b = arrayPortion(asTable(params[1], "union", "other"));
+  const a = numberedItems(asTable(params[0], "union", "receiver"));
+  const b = numberedItems(asTable(params[1], "union", "other"));
   const out: AbstractValue[] = [];
   for (const v of a) {
     if (!out.some((r) => valuesEqual(r, v))) out.push(v);
@@ -565,8 +554,8 @@ function methodUnion(params: InkObject[]): InkObject {
 }
 
 function methodIntersection(params: InkObject[]): InkObject {
-  const a = arrayPortion(asTable(params[0], "intersection", "receiver"));
-  const b = arrayPortion(asTable(params[1], "intersection", "other"));
+  const a = numberedItems(asTable(params[0], "intersection", "receiver"));
+  const b = numberedItems(asTable(params[1], "intersection", "other"));
   const out: AbstractValue[] = [];
   for (const v of a) {
     if (
@@ -580,8 +569,8 @@ function methodIntersection(params: InkObject[]): InkObject {
 }
 
 function methodDifference(params: InkObject[]): InkObject {
-  const a = arrayPortion(asTable(params[0], "difference", "receiver"));
-  const b = arrayPortion(asTable(params[1], "difference", "other"));
+  const a = numberedItems(asTable(params[0], "difference", "receiver"));
+  const b = numberedItems(asTable(params[1], "difference", "other"));
   const out: AbstractValue[] = [];
   for (const v of a) {
     if (
@@ -597,21 +586,21 @@ function methodDifference(params: InkObject[]): InkObject {
 function methodKeys(params: InkObject[]): InkObject {
   const t = asTable(params[0], "keys", "receiver");
   const out: AbstractValue[] = [];
-  for (const k of t.keys()) out.push(keyToValue(k));
+  for (const k of keysOf(t)) out.push(keyToValue(k));
   return arrayToObject(out);
 }
 
 function methodValues(params: InkObject[]): InkObject {
   const t = asTable(params[0], "values", "receiver");
   const out: AbstractValue[] = [];
-  for (const v of t.values()) out.push(v);
+  for (const [, v] of entriesOf(t)) out.push(v);
   return arrayToObject(out);
 }
 
 function methodPairs(params: InkObject[]): InkObject {
   const t = asTable(params[0], "pairs", "receiver");
   const out: AbstractValue[] = [];
-  for (const [k, v] of t.entries()) {
+  for (const [k, v] of entriesOf(t)) {
     out.push(
       new ObjectValue(
         new Map<string, AbstractValue>([
@@ -626,7 +615,7 @@ function methodPairs(params: InkObject[]): InkObject {
 
 function methodIpairs(params: InkObject[]): InkObject {
   const t = asTable(params[0], "ipairs", "receiver");
-  const arr = arrayPortion(t);
+  const arr = numberedItems(t);
   const out: AbstractValue[] = [];
   for (let i = 0; i < arr.length; i++) {
     out.push(
@@ -697,7 +686,7 @@ function tablesReadBy(methodName: string, params: InkObject[]): ObjectValue[] {
     tables.push(other);
   }
   if (methodName === "sortby") {
-    for (const row of arrayPortion(blockFields(receiver))) {
+    for (const row of numberedItems(blockFields(receiver))) {
       if (row instanceof ObjectValue) tables.push(row);
     }
   }

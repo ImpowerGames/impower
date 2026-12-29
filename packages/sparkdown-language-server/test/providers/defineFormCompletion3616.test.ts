@@ -154,8 +154,8 @@ describe("other values completed straight after `=` in a define body (I-3616)", 
 
 describe("a morph `=` typed without a space in a define body (I-3616)", () => {
   const BUNNY = `<svg xmlns="http://www.w3.org/2000/svg">
-<g data-name="eyelash-left eyes.open default" id="la"/>
-<g data-name="eyelash-left eyes.closed" id="lc"/>
+<g data-name="eyelash_left eyes.open default" id="la"/>
+<g data-name="eyelash_left eyes.closed" id="lc"/>
 </svg>`;
   const program = {
     context: {
@@ -167,12 +167,12 @@ describe("a morph `=` typed without a space in a define body (I-3616)", () => {
   } as any;
 
   test("gets a space before the value", () => {
-    const [item] = completeAt(`define morph.blink {\n  layers { (eyelash-left) { method =| } }\n}\n`, program, "=");
+    const [item] = completeAt(`define morph.blink {\n  layers { eyelash_left { method =| } }\n}\n`, program, "=");
     expect((item!.textEdit as any).newText).toBe(' "match"');
   });
 
   test("after a `;` still gets one", () => {
-    const [item] = completeAt(`define morph.blink {\n  layers { (eyelash-left) { blend = "morph"; method =| } }\n}\n`, program, "=");
+    const [item] = completeAt(`define morph.blink {\n  layers { eyelash_left { blend = "morph"; method =| } }\n}\n`, program, "=");
     expect((item!.textEdit as any).newText).toBe(' "match"');
   });
 });

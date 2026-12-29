@@ -13,9 +13,9 @@ import { compileProject } from "./completionHarness";
 import { getHover } from "../../src/utils/providers/getHover";
 
 const BUNNY = `<svg xmlns="http://www.w3.org/2000/svg">
-<g data-name="eyelash-left eyes.open default" id="la"/>
-<g data-name="eyelash-left eyes.closed" id="lc"/>
-<g data-name="pupil-left eyes.open" id="pl"/>
+<g data-name="eyelash_left eyes.open default" id="la"/>
+<g data-name="eyelash_left eyes.closed" id="lc"/>
+<g data-name="pupil_left eyes.open" id="pl"/>
 <g data-name="creases" id="cr"/>
 </svg>`;
 
@@ -182,7 +182,7 @@ describe("morph completion in brace bodies", () => {
     expect(
       labelsAt(`define morph.blink {
   layers {
-    (eyelash-left) {
+    eyelash_left {
       fallback = "|"
     }
   }
@@ -191,14 +191,14 @@ describe("morph completion in brace bodies", () => {
     ).toEqual(["fade", "cut", "scale"]);
     expect(
       labelsAt(`define morph.blink {
-  layers { (eyelash-left) { fallback = "|" } }
+  layers { eyelash_left { fallback = "|" } }
 }
 `),
     ).toEqual(["fade", "cut", "scale"]);
     expect(
       labelsAt(`define morph.blink {
   layers {
-    (eyelash-left) {
+    eyelash_left {
       |
     }
   }
@@ -209,25 +209,25 @@ describe("morph completion in brace bodies", () => {
 
   test("`partner` under a label offers the candidate artwork's labels in its value", () => {
     const keyframes = '  keyframes {\n    (from) { eyes { state = "open" } }\n  }\n';
-    for (const value of ['partner = "|"', 'partner = { "eye|" }', 'partner { "eye|" }', 'partner {\n        "pupil-left"\n        "eye|"\n      }']) {
+    for (const value of ['partner = "|"', 'partner = { "eye|" }', 'partner { "eye|" }', 'partner {\n        "pupil_left"\n        "eye|"\n      }']) {
       const labels = labelsAt(`define morph.blink {
   layers {
-    (pupil-left) {
+    pupil_left {
       ${value}
     }
   }
 ${keyframes}}
 `);
-      expect(labels, value).toEqual(expect.arrayContaining(["eyelash-left", "pupil-left", "creases"]));
+      expect(labels, value).toEqual(expect.arrayContaining(["eyelash_left", "pupil_left", "creases"]));
       expect(labels, value).not.toContain("leaves");
     }
     const item = itemAt(`define morph.blink {
-  layers { (pupil-left) { partner = "|" } }
+  layers { pupil_left { partner = "|" } }
 ${keyframes}}
-`, "eyelash-left");
-    expect(insertedText(item)).toBe("eyelash-left");
+`, "eyelash_left");
+    expect(insertedText(item)).toBe("eyelash_left");
     expect(itemAt(`define morph.blink {
-  layers { (pupil-left) { | } }
+  layers { pupil_left { | } }
 }
 `, "partner").documentation).toEqual(expect.objectContaining({ value: expect.stringContaining("priority order") }));
   });
@@ -235,7 +235,7 @@ ${keyframes}}
   test("a `=` typed without a space gets one before the value", () => {
     const [item] = completeAt(
       `define morph.blink {
-  layers { (eyelash-left) { method =| } }
+  layers { eyelash_left { method =| } }
 }
 `,
       program,
@@ -257,9 +257,9 @@ ${keyframes}}
 }
 `;
     const labels = labelsAt(source);
-    expect(labels).toEqual(expect.arrayContaining(["eyelash-left", "pupil-left", "creases", "lids"]));
+    expect(labels).toEqual(expect.arrayContaining(["eyelash_left", "pupil_left", "creases", "lids"]));
     expect(labels).not.toContain("leaves");
-    expectBlockInserted(source, "eyelash-left", "(eyelash-left)");
+    expectBlockInserted(source, "eyelash_left", "eyelash_left");
   });
 
   test("states after `state =`, with partial coverage", () => {
@@ -303,7 +303,7 @@ ${line}|" }
       |
     }`);
     const containers = labelsAt(containersSource);
-    expect(containers).toEqual(expect.arrayContaining(["eyes", "mouth", "eyelash-left", "creases"]));
+    expect(containers).toEqual(expect.arrayContaining(["eyes", "mouth", "eyelash_left", "creases"]));
     expect(containers).not.toContain("season");
     expect(containers).not.toContain("offset");
     expectBlockInserted(containersSource, "eyes");
@@ -342,11 +342,11 @@ ${line}|" }
     }
   }
   clips {
-    { between { "eyelash-left" }, targets { "pup|" } }
+    { between { "eyelash_left" }, targets { "pup|" } }
   }
 }
 `);
-    expect(labels).toEqual(expect.arrayContaining(["pupil-left", "eyelash-left"]));
+    expect(labels).toEqual(expect.arrayContaining(["pupil_left", "eyelash_left"]));
   });
 
   test("a child that inherits its keyframes completes from its parent's candidate images", () => {
@@ -373,7 +373,7 @@ ${line}|" }
 `,
       inherited,
     ).map((item) => String(item.label));
-    expect(labels).toEqual(expect.arrayContaining(["eyelash-left", "lids"]));
+    expect(labels).toEqual(expect.arrayContaining(["eyelash_left", "lids"]));
     expect(labels).not.toContain("leaves");
   });
 
@@ -389,7 +389,7 @@ ${line}|" }
   test("a `=` typed without a space after a `;` still gets one", () => {
     const [item] = completeAt(
       `define morph.blink {
-  layers { (eyelash-left) { blend = "morph", method =| } }
+  layers { eyelash_left { blend = "morph", method =| } }
 }
 `,
       program,
@@ -415,7 +415,7 @@ ${line}|" }
   test("`depth` after `=` offers `rest` and each `group.state` the keyframes name", () => {
     const raise = (layer: string, root = "") => `define morph.blink {
   method = "bend"
-${root}  layers { (eyelash-left) { ${layer} } }
+${root}  layers { eyelash_left { ${layer} } }
   keyframes {
     (from) { eyes { state = "open" } }
     (50%) { eyes { state = "eyes.closed" } }
@@ -497,7 +497,7 @@ define morph.child as middle {
     ).toEqual(["rest"]);
     expect(
       depthAt(`define morph.child as middle {
-  layers { (eyelash-left) { depth = "|" } }
+  layers { eyelash_left { depth = "|" } }
 }
 `),
     ).toEqual(["rest", "eyes.open", "eyes.squint"]);
@@ -506,8 +506,8 @@ define morph.child as middle {
 
 describe("`paints` completion", () => {
   const MASKED = `<svg xmlns="http://www.w3.org/2000/svg">
-<g data-name="eyelash-left eyes.open default" id="la"/>
-<g data-name="eyelash-left eyes.closed" id="lc"/>
+<g data-name="eyelash_left eyes.open default" id="la"/>
+<g data-name="eyelash_left eyes.closed" id="lc"/>
 <g data-name="darkness mask.on" id="dk"/>
 <g data-name="face.plain default" id="fp"/>
 <g data-name="face.masked" id="fm"/>
@@ -549,12 +549,12 @@ ${root}  paints {
 
   test("`targets` offers the candidate artwork's labels", () => {
     const found = labels(PAINTED('targets { "|" }'));
-    expect(found).toEqual(expect.arrayContaining(["eyelash-left", "darkness"]));
+    expect(found).toEqual(expect.arrayContaining(["eyelash_left", "darkness"]));
     expect(found).not.toContain("leaves");
   });
 
   test("`state =` offers the keyframes' `group.state` poses other than the one the first keyframe starts each group from", () => {
-    const compiled = compileProject(PAINTED('targets { "eyelash-left" }, state = "eyes.closed", fill = "red"'));
+    const compiled = compileProject(PAINTED('targets { "eyelash_left" }, state = "eyes.closed", fill = "red"'));
     const stateAt = (source: string) => completeAt(source, compiled);
     expect(stateAt(PAINTED('state = "|"')).map((i) => String(i.label))).toEqual(["eyes.closed"]);
     const items = stateAt(PAINTED('state = "eyes.cl|"'));
@@ -572,7 +572,7 @@ ${root}  paints {
   }
 }
 `;
-    const late = compileProject(omitted('targets { "eyelash-left" }, state = "eyes.closed", fill = "red"'));
+    const late = compileProject(omitted('targets { "eyelash_left" }, state = "eyes.closed", fill = "red"'));
     expect(completeAt(omitted('state = "|"'), late).map((i) => String(i.label))).toEqual(["mouth.closed", "eyes.closed", "eyes.open"]);
   }, 60_000);
 
@@ -609,7 +609,7 @@ describe("a drawing's `spread` in brace bodies", () => {
 `;
     const label = `define morph.blink {
   layers {
-    (eyeball-shadow-left) { | }
+    eyeball_shadow_left { | }
   }
 }
 `;

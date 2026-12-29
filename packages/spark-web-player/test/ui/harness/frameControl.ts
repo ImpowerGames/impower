@@ -21,19 +21,19 @@ export async function frameControlledPage(browser: Browser, context: BrowserCont
 export async function driveFrames(context: BrowserContext, page: Page) {
   const cdp = await context.newCDPSession(page);
   let frameTime = Date.now();
-  let interval = FRAME_MS;
+  let nextInterval = async () => FRAME_MS;
   let driving = true;
   const drive = async () => {
     while (driving) {
-      frameTime += interval;
+      frameTime += await nextInterval();
       await cdp.send("HeadlessExperimental.beginFrame", { frameTimeTicks: frameTime, interval: FRAME_MS });
     }
   };
   const driven = drive();
   driven.catch(() => undefined);
   return {
-    space: (ms: number) => {
-      interval = ms;
+    spaceBy: (next: () => Promise<number>) => {
+      nextInterval = next;
     },
     stop: async () => {
       driving = false;
