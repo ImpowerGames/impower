@@ -155,6 +155,9 @@ describe("a statement after such a comment on a scene's line (I-1605)", () => {
     ["local x = 1 --[[a\n]]; local y = 3 pr(y)", "3;"],
     ["local x = 1 --[[a\n]]+ 1 pr(x)", "2;"],
     ["local x = m --[[a\n]]and 2 pr(x)", "2;"],
+    ["local x = m :: number --[[a\n]]+ 1 pr(x)", "6;"],
+    ["local x = m :: number --[[a\n]]- 1 pr(x)", "4;"],
+    ["local x = m :: number --[[a\n]]and 2 pr(x)", "2;"],
     ["local x = 1 --[[a]] --[[b\n]] pr(3)", "3;"],
     ["local x = 1 --[[a\n]](pr)(2)", "2;"],
   ];
@@ -181,6 +184,11 @@ describe("a statement after such a comment on a scene's line (I-1605)", () => {
     expect(play(SCENE(line), context)).toEqual({ errors: [], output: `Log ${logged} n 0.\n` });
   });
 
+  test("both editors read the same scopes there", async () => {
+    const result = await compareEnginesFull(`scene start\n${[...LINES, ...UNFINISHED].map(([line]) => `  ${line}`).join("\n")}\n  Done.\nend\n`);
+    expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
+  });
+
   test("story text that begins with closing brackets stays text", (context) => {
     const texts = ["]]pr(2)", "Hi.\n]]pr(2)", "& n = 1\n]]pr(2)", "local x = 1\n]]pr(2)", "local x = 1 --[[a]]\n]]pr(2)", "local x = 1 --[[a\n]]\n]]pr(2)", '& local x = "--[["\n]]pr(2)', "& local x = `--[[`\n]]pr(2)", "& n = 1 -- [[\n]]pr(2)"];
     for (const text of texts) expect(shapeOf(SCENE(text)), text).toMatch(/\(ImplicitAction .*\(ImplicitAction /);
@@ -192,6 +200,10 @@ const CLAUSES: [code: (comment: string) => string, output: string][] = [
   [(comment) => `if m == 5${comment}then pr(2) end`, "2;"],
   [(comment) => `if m :: any${comment}then pr(2) end`, "2;"],
   [(comment) => `if m == 1 then pr(1) elseif m == 5 and m${comment}then pr(2) end`, "2;"],
+  [(comment) => `if m :: number${comment}+ 1 == 6 then pr(2) end`, "2;"],
+  [(comment) => `if m :: any${comment}and m then pr(2) end`, "2;"],
+  [(comment) => `pr(if m == 5 then m :: number${comment}* 2 else 3)`, "10;"],
+  [(comment) => `local f = function() return m :: number${comment}~= 5 end if not f() then pr(2) end`, "2;"],
   [(comment) => `if m == 5 then local x = 1${comment}else pr(3) end`, ""],
   [(comment) => `if m == 1 then local x = 1${comment}elseif m == 5 then pr(3) end`, "3;"],
   [(comment) => `do local x = m + 1${comment}end pr(4)`, "4;"],
