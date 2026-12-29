@@ -200,11 +200,9 @@ const namesWrittenInside = (layers: readonly Layer[], names: WrittenNames | unde
   const marks = layers.filter(({ shape }) => shape.open);
   const mark = marks.findIndex(({ shape }) => shape.openWritten);
   const marked = !property || (property.openMarks ?? 0) > mark ? marks[mark]?.shape.openWritten : undefined;
-  const written = property && (writtenInside(layers, property) ?? marked);
-  if (written) return written;
+  const written = (property && writtenInside(layers, property)) ?? marked;
   const named = names?.keys && Object.hasOwn(names.keys, segment) ? names.keys[segment] : undefined;
-  const item = isIndex(segment) ? names?.items : undefined;
-  return joinNames(marked, named ?? (segment === ITEM && item ? item : joinNames(item, names?.open)));
+  return joinNames(written, named ?? joinNames(isIndex(segment) ? names?.items : undefined, names?.open));
 };
 
 const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefined => {

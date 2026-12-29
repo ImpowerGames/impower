@@ -52,7 +52,7 @@ describe("a misspelt name under a new key of a typed map (I-4870)", { timeout: L
     ["a map of maps", "points: { [string]: { [string]: Point } } = {}", "points { b = { c = { x = 1, y = 2 }, d = { yy = 2 } } }", ["yy"]],
     ["a map of lists", "points: { [string]: { Point } } = {}", "points { b = { { x = 1, y = 2 }, { x = 1, yy = 2 } } }", ["yy"]],
     ["a list of maps", "points: { { [string]: Point } } = {}", "points = { { b = { x = 1, yy = 2 } } }", ["yy"]],
-    ["an item of a list beside a map", "points: { Point } | { [string]: any } = {}", "points = { { x = 1, yy = 2 } }", ["yy"]],
+    ["an item of a list beside a map", "points: { Point } | { [string]: Home } = {}", "points = { { x = 1, yy = 2 } }", ["yy"]],
     ["a table inside the entry", "points: { [string]: { inner: Point } } = {}", "points { b { inner { x = 1, yy = 2 } } }", ["yy"]],
     ["a key in brackets", "points: { [string]: Point } = {}", 'points { ["b c"] = { yy = 2 }, [""] = { yy = 2 } }', ["yy", "yy"]],
     ["a name in brackets", "points: { [string]: Point } = {}", 'points { b = { x = 1, ["y y"] = 2 } }', ['"y y"']],
@@ -95,7 +95,8 @@ describe("a name under a new key that may be right is not reported (I-4870)", { 
     ["a field of the table that is an entry of the map", "points: { at: Home } | { [string]: Point } = {}", "points { at = { x = 1, y = 2 } }"],
     ["a field of the table that is an entry of the map before it", "points: { [string]: Point } | { at: Home } | { up: Home } = {}", "points { at = { x = 1, y = 2 }, up = { x = 1, y = 2 } }"],
     ["a field of the table", "points: { at: Home } | { [string]: Point } = {}", 'points { at = { town = "a", zip = 2 } }'],
-    ["a number as text beside a list", "points: { Point } | { [string]: Home } = {}", 'points { ["1"] = { town = "a", zip = 2 } }'],
+    ["a number as text beside a list", "points: { Point } | { [string]: Home } = {}", 'points { ["0"] = { town = "a", zip = 2 }, ["1"] = { town = "a", zip = 2 } }'],
+    ["a number as text in a map of any values beside a list", "points: { Point } | { [string]: any } = {}", 'points { ["0"] = { yy = 2 } }'],
     ["a map of maps", "points: { [string]: { [string]: number } } = {}", "points { b = { c = 1, dd = 2 } }"],
     ["an entry that takes other names", "points: { [string]: { x: number, [string]: number } } = {}", "points { b = { x = 1, dd = 2 } }"],
     ["any value", "points: { [string]: any } = {}", "points { b = { c = 1, dd = { e = 2 } } }"],
@@ -108,6 +109,16 @@ describe("a name under a new key that may be right is not reported (I-4870)", { 
     ["an open block without a type", "points { ... }", "points { b { declare x = 1, yy = 2 } }"],
   ])("%s", async (_, declared, given) => {
     expect(await inBothModes(holding(declared, given))).toEqual([]);
+  });
+
+  test.each([
+    ["the type of a mark of its own", ["...: Home", 'declare a = { town = "a" }']],
+    ["a type of its own", ['declare a: Home = { town = "a" }']],
+  ])("the names of the map's type for a property that a definition declares under %s", async (_, declared) => {
+    const bob = TYPES + lines("define hero {", "  points: { [string]: Point } = {}", "}", "define hero.bob {", "  points {", ...declared.map((line) => `    ${line}`), "  }", "}");
+    const names = async (given: string) => (await inBothModes(bob + lines("define hero.kim as bob {", `  points { a = ${given} }`, "}") + SCENE)).filter((report) => report !== "Home");
+    expect(await names("{ x = 1, y = 2 }")).toEqual([]);
+    expect(await names('{ town = "a", zz = 1 }')).toEqual(["zz"]);
   });
 
   test("the names that the held definition or an open definition of the kind has", async () => {
