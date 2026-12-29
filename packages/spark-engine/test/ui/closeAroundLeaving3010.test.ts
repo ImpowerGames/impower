@@ -178,7 +178,7 @@ describe("closing a layout around one that is still leaving (I-3010)", () => {
     expect(destroyed(h)).toEqual([pause, ...outer]);
   });
 
-  test("opens the same layout again beside the one that leaves", async () => {
+  test("opens the same layout again in the place of the one that leaves, which ends with all that is in it", async () => {
     const h = await showing(open("menu", "pause"));
     const before = ["menu", "menu/pause"].map((key) => elementOf(h, key).id);
     await apply(h, open("menu", "settings"));
@@ -186,9 +186,9 @@ describe("closing a layout around one that is still leaving (I-3010)", () => {
     await apply(h, open("menu", "pause"));
     const again = elementOf(h, "menu").id;
     expect(before).not.toContain(again);
-    expect(destroyed(h)).toEqual([]);
+    expect(destroyed(h)).toEqual(before);
     await finish(h);
-    expect(destroyed(h)).toEqual([before[1], before[0]]);
+    expect(destroyed(h)).toEqual(before);
     expect(keys(h)).toEqual(["menu", "menu/pause"]);
     expect(elementOf(h, "menu").id).toBe(again);
   });

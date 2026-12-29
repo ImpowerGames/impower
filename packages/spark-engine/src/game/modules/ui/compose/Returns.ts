@@ -1,4 +1,5 @@
 import type { Element } from "../classes/helpers/Element";
+import { isWithin } from "../tree/ElementTree";
 import type { Retirement, StandingPlace } from "./Presence";
 import type { PresenceComposer } from "./PresencePort";
 import type { SwapGroups } from "./SwapGroups";
@@ -80,9 +81,15 @@ export class Returns {
     const retirement = this._continued.get(element);
     this._continued.delete(element);
     if (retirement && this._port.leaving().includes(retirement)) {
-      retirement.turn?.taken();
-      delete retirement.turn;
-      this._port.end(retirement);
+      this.endWithin(retirement);
     }
+  }
+
+  protected endWithin(retirement: Retirement): void {
+    const inside = this._port.leaving().filter(({ element: { parent } }) => parent !== null && isWithin(parent, retirement.element));
+    retirement.turn?.taken();
+    delete retirement.turn;
+    this._port.end(retirement);
+    inside.forEach((inner) => this.endWithin(inner));
   }
 }

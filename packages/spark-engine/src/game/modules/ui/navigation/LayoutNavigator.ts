@@ -676,14 +676,14 @@ export class LayoutNavigator {
     { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "clauses">> & Pick<LayoutMove, "clauses">,
   ): Promise<void> {
     const { timeline, composer, motions } = this._stage;
-    const { element, key } = mounted[0]!;
+    const { element, key, path: opened } = mounted[0]!;
     const restored = Promise.all(this._port.restoreIn(element));
     const styled = this.movesByStyle("enter", mounted, clauses, instant);
     if (!instant) {
       timeline.arrivesInGroup([element]);
     }
     timeline.comesBack(this.placeOf(key), [element], styled);
-    [...this._leaving].filter(({ path }) => pathKey(path) === key).forEach((layout) => this.gone(layout));
+    [...this._leaving].filter(({ path }) => pathStartsWith(path, opened)).forEach((layout) => this.gone(layout));
     const enter = routed ? [] : layoutAnimations(this._port.context(), "enter", clauses, instant, styled);
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;

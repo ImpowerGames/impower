@@ -577,6 +577,34 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
     expect(counts()).toEqual([1, 1, 0]);
   });
 
+  test("what still leaves inside a layout that is taken over ends with it, at every depth", async () => {
+    const leaving = (h: UIHarness) => [...(h.game.module.ui as any).parts.timeline.retiring].map(({ element }: any) => element.id);
+    for (const swap of ["", "#swap=wait"]) {
+      const h = await openStage(NESTED.replace("#swap=wait", swap) + fades("menu"));
+      const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "menu", to }));
+      await goTo("One.", "home", "second");
+      await settle(h);
+      const olds = ["menu", "home", "second", "badge"].map((name) => ids(h, name)[0]!);
+      const [menu] = olds;
+      setGlobal(h.game.vm, "shown", false);
+      await goTo("Two.", "home", "first");
+      await goTo("Three.", "settings");
+      await play(h, layouts("Four.", { control: "close", name: "menu" }));
+      expect(leaving(h)).toEqual(expect.arrayContaining(olds));
+      h.reset();
+      await goTo(LONG, "settings");
+      expect(shows(h).map(({ continues }) => continues)).toContain(menu);
+      expect(leaving(h)).toEqual([]);
+      h.reset();
+      await goTo("Six.", "home", "second");
+      expect(shows(h).filter(({ continues }) => olds.includes(continues!))).toEqual([]);
+      expect(destroyed(h.messages).filter((id) => olds.includes(id))).toEqual([]);
+      await settle(h);
+      expect(atRest(h)).toEqual([]);
+      expect(["menu", "home", "second", "settings"].map((name) => ids(h, name).length)).toEqual([1, 1, 1, 0]);
+    }
+  });
+
   test("a close and an open on lines of their own overlap, and a close that waits does not", async () => {
     for (const [wait, overlaps] of [["", true], ["wait", false]] as const) {
       const h = await openGame(menuStory(wait));
@@ -622,6 +650,27 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
     expect(ids(h, "menu")).not.toContain(old);
     await settle(h);
     expect(ids(h, "menu")).toHaveLength(1);
+    expect(atRest(h)).toEqual([]);
+  });
+
+  test("a layout that the game's own `using` takes out ends with the layout around it when that comes back", async () => {
+    const h = await openStage(slotSource("").replace(fades("home", "settings"), fades("menu")), { holdAnimations: true });
+    await one(h);
+    await settle(h);
+    const { navigator } = (h.game.module.ui as any).parts;
+    const leaving = () => [...navigator._leaving].map(({ element }: any) => element.id);
+    const [home] = ids(h, "home");
+    const to = (using?: string) => navigator.applyLayoutInstructions([{ control: "open", name: "menu", to: ["settings"], using }], false);
+    void to("fade");
+    await flushMicrotasks(40);
+    void navigator.closeLayout("menu", { instant: false });
+    await flushMicrotasks(40);
+    expect(leaving()).toEqual([home]);
+    void to();
+    await flushMicrotasks(80);
+    expect(leaving()).toEqual([]);
+    await settle(h);
+    expect(["menu", "home", "settings"].map((name) => ids(h, name).length)).toEqual([1, 0, 1]);
     expect(atRest(h)).toEqual([]);
   });
 

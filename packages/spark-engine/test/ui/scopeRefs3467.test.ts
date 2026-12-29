@@ -225,7 +225,7 @@ describe("everything written between a component's braces stops while its slot i
     expect(refs.count()).toBe(4);
     await run("other_items");
     await run("show");
-    expect(refs.count()).toBe(4 + 5);
+    expect(refs.count()).toBe(6);
     await run("other_hero");
     h.releasePresence();
     await flushMicrotasks(10);
