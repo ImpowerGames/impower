@@ -63,9 +63,11 @@ const stillOptions = (
   mapMarks(
     marks.filter((mark) => {
       const from = tr.changes.mapPos(mark.from, 1);
+      const line = tr.newDoc.lineAt(from);
       return (
         !OPTION_LINE.test(tr.startState.doc.lineAt(mark.from).text) ||
-        OPTION_LINE.test(tr.newDoc.lineAt(from).text)
+        (OPTION_LINE.test(line.text) &&
+          line.text.slice(0, from - line.from).trim() === "")
       );
     }),
     tr,

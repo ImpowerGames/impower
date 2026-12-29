@@ -89,6 +89,25 @@ describe("played choices kept on their options' lines", () => {
     expect(pins).toHaveLength(2);
   });
 
+  const MENU = ["choose", "    * [Tell the truth.]", "    * [Lie.]", "", "    * [Wait.]", "end"].join("\n");
+  const joined = (line: number, played: number[]) => {
+    const state = EditorState.create({
+      doc: MENU,
+      extensions: [playedChoices(played.map((at) => ({ line: at, offer: 1 })))],
+    });
+    const from = state.doc.line(line).from;
+    return getPlayedChoices(state.update({ changes: { from: from - 1, to: from } }).state);
+  };
+
+  it("never pass to another option that their line joins", () => {
+    expect(joined(3, [2])).toEqual([]);
+    expect(joined(3, [1, 2])).toEqual([{ line: 1, offer: 1 }]);
+  });
+
+  it("stay when an empty line above their option is removed", () => {
+    expect(joined(5, [4])).toEqual([{ line: 3, offer: 1 }]);
+  });
+
   it("are replaced by the host's list without touching the pins", () => {
     const next = played().update({
       effects: setPlayedChoicesEffect.of([{ line: 4, offer: 1 }]),

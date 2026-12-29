@@ -91,6 +91,13 @@ export const pinOf = (option: PreviewRouteOption): RoutePin => ({
   offer: option.offer,
 });
 
+export const isTaken = (
+  decision: PreviewRouteDecision,
+  option: PreviewRouteOption,
+) =>
+  option.location.uri === decision.location.uri &&
+  option.location.range.start.line === decision.location.range.start.line;
+
 export const isPinned = (pins: RoutePin[], option: PreviewRouteOption) =>
   pins.some((pin) => samePin(pin, pinOf(option)));
 
@@ -211,7 +218,9 @@ const playedSentence = (
   if (decision.kind === "played") {
     return "The preview takes the option you last played here. It is not pinned; pin it to make the preview take it every time.";
   }
-  const option = decision.options?.find((o) => o.played);
+  const option = decision.options?.find(
+    (o) => o.played && !isTaken(decision, o),
+  );
   if (!decision.playedNotFollowed || !option) {
     return undefined;
   }

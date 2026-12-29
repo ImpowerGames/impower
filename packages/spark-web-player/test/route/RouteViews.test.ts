@@ -476,6 +476,18 @@ describe("played choices in the route list", () => {
     );
   });
 
+  it("names the other option when the option taken was played too", () => {
+    const both = menu(
+      { kind: "pinned", location: at(8), text: "Tell the truth.", playedNotFollowed: "pin" },
+      8,
+      8,
+    );
+    both.options![2]!.played = true;
+    expect(sentenceOf(both, { pins: [TELL], played: [TELL, LIE] })).toBe(
+      'You last played "Lie." here. Your pin on "Tell the truth." takes priority.',
+    );
+  });
+
   it("gives a pin's own sentence first where a pin was not followed either", () => {
     const pin =
       "Previewing line 21, which can't be reached through your pin, so the preview took another option here. The pin still holds for other lines.";

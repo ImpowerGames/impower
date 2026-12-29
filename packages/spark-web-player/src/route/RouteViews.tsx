@@ -22,6 +22,7 @@ import {
   forgetChange,
   isPinned,
   isPlayed,
+  isTaken,
   kindCounts,
   lastRunText,
   pinChange,
@@ -130,9 +131,7 @@ function PinControl({
 }) {
   const { pins } = state;
   const forget = forgetChange(state, decision);
-  const taken = (option: PreviewRouteOption) =>
-    option.location.uri === decision.location.uri &&
-    option.location.range.start.line === decision.location.range.start.line;
+  const taken = (option: PreviewRouteOption) => isTaken(decision, option);
   return (
     <div class="route-pin-control mt-0 mr-0 mb-1 ml-[calc(3em+16px+3*var(--swp-toolbar-button-gap))] border-l border-solid border-edge py-1 pr-0 pl-(--swp-toolbar-button-gap)">
       <p class="route-pin-sentence mx-0 mt-0 mb-1 whitespace-normal text-muted">
