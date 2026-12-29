@@ -6,11 +6,10 @@ import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierar
 import { ConfigConstant, ConfigVariable, type DefineProperty, propertyContextValue } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
 import { ContextVariable, UNREAD_VALUE } from "../../syntax/contextEntries";
+import { FRAMING_FIELDS } from "../../syntax/fixedFields";
 import { isStartAfterValue, START_AFTER } from "../../syntax/startAfter";
 import { rangeOf } from "../luau/luauAst";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
-
-const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
 
 // value-level: the shape of one framing field's already-read value
 const PERCENTAGE = /^-?(?:\d+(?:[.]\d*)?|[.]\d+)%$/;

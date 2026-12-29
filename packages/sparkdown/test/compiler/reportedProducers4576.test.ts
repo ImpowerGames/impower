@@ -74,6 +74,7 @@ describe("a report reaches the program from producers that have no table (I-4576
       documents: [{ uri: URI, text }],
       unresolved: new Map(),
       counted: new Map(),
+      definitionCalls: new Map(),
       kindValues: new Map(),
       given: new Map(),
       assignedGlobals: new Set(),

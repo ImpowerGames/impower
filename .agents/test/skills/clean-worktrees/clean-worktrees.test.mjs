@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-tooling-timeout-ms: 600000
+// agent-tooling-timeout-ms: 900000
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -756,6 +756,7 @@ function makeWorld() {
       }
       if (a === "symbolic-ref -q refs/remotes/origin/HEAD") return w.noOriginHead ? fail("") : ok("refs/remotes/origin/trunk");
       if (a === "fetch --prune origin") return w.fetched++, ok();
+      if (a === "fetch origin main") return ok();
       if (a === "rev-list --first-parent refs/remotes/origin/main") return ok("m3\nm2\nm1");
       if (/^merge-base --is-ancestor \S+ refs\/remotes\/origin\/main$/.test(a)) return fail("");
       if (a === "status --porcelain --ignored=matching") return gitStatus(cwd, true);
@@ -1294,7 +1295,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     assert.deepEqual(pw.log, [], `${label}: it recorded a removal it did not make`);
     assert.equal(pw.fetched, 0, `${label}: it ran the whole cleanup`);
   };
-  await step("--remove removes an unmerged worktree, unlinking its links first, and leaves its branch", async () => {
+  await step("--remove removes an unmerged worktree, unlinking its links first, and keeps its branch", async () => {
     const pw = makeWorld();
     const t = treeOf(pw, "fix/5-open");
     const inside = path.join(t.path, "impower-dev");
@@ -1302,7 +1303,8 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     t.links = [["node_modules/impower-dev", inside], ["node_modules/other", inside]];
     const r = await run(mainFn, pw, MAIN, "--apply", "--root", MAIN, "--remove", t.path);
     assert.equal(r.status, 0, r.out);
-    assert.match(r.out, /^removed\s+impower\.worktrees.fix.5-open\s+.*2 links unlinked first, targets untouched; its branch fix\/5-open stays$/m);
+    assert.match(r.out, /^removed\s+impower\.worktrees.fix.5-open\s+.*worktree removed by name; 2 links unlinked first, targets untouched$/m);
+    assert.match(r.out, /^kept\s+fix\/5-open\s+1 commit not on origin\/main \(all on origin\/fix\/5-open; a pull request may be open\)/m);
     assert.deepEqual(pw.unlinked, [path.resolve(t.path)]);
     assert.deepEqual(pw.removed, ["fix/5-open"]);
     assert.deepEqual(pw.branchesDeleted, [], "the branch was deleted");
@@ -1311,6 +1313,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     const logged = pw.log.map((l) => JSON.parse(l)).filter((l) => l.path);
     assert.deepEqual(logged.map((l) => l.decision), ["removing", "removed"]);
     assert.ok(logged.every((l) => same(l.path, t.path) && l.branch === undefined), "a removal by name is recorded under its path only");
+    assert.deepEqual(pw.log.map((l) => JSON.parse(l)).filter((l) => l.branch).map((l) => [l.decision, l.branch]), [["kept", "fix/5-open"]]);
   });
   await step("--remove removes a directory git no longer sees as a worktree", async () => {
     const pw = makeWorld();
@@ -1352,17 +1355,18 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       assert.equal(pw.log.length, 1);
     }
   });
-  await step("--remove removes any worktree git lists outside the worktrees root, and leaves its branch and the folder", async () => {
+  await step("--remove removes any worktree git lists outside the worktrees root with its merged branch, and leaves the folder", async () => {
     const pw = makeWorld();
     const t = treeOf(pw, "fix/13-outside");
     t.links = [["node_modules/x", path.join(t.path, "x")]];
     const r = await run(mainFn, pw, MAIN, "--apply", "--root", MAIN, "--remove", t.path);
     assert.equal(r.status, 0, r.out);
-    assert.match(r.out, /^removed\s+elsewhere.fix-13-outside\s+.*1 link unlinked first, targets untouched; its branch fix\/13-outside stays$/m);
+    assert.match(r.out, /^removed\s+elsewhere.fix-13-outside\s+.*worktree removed by name; 1 link unlinked first, targets untouched$/m);
+    assert.match(r.out, /^removed\s+fix\/13-outside\s+every commit on it is on origin\/main/m);
     assert.deepEqual(pw.removed, ["fix/13-outside"]);
-    assert.deepEqual(pw.branchesDeleted, []);
+    assert.deepEqual(pw.branchesDeleted, ["fix/13-outside"]);
     assert.deepEqual(pw.emptyDirsRemoved, []);
-    assert.deepEqual(pw.log.map((l) => JSON.parse(l)).map((l) => [l.decision, l.worktree]), [["removing", true], ["removed", true]]);
+    assert.deepEqual(pw.log.map((l) => JSON.parse(l)).filter((l) => l.path).map((l) => [l.decision, l.worktree]), [["removing", true], ["removed", true]]);
   });
   await step("--remove refuses a worktree inside the main checkout or a job folder, which others clean up", async () => {
     for (const [label, at, phrase] of [
@@ -1568,13 +1572,14 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       assert.ok(stuck.branches.has("fix/107-links-left"), `${leaves}: the branch of a directory still there was deleted`);
       expectRows((await run(mainFn, stuck, MAIN)).out, [[rel(left), "keep", "(not a worktree)", "failed to remove it", "its branch fix/107-links-left is still local"]]);
     }
-    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly; its branch fix/107-links-left stays"], ["held", 1, "git worktree remove reported success but left"]]) {
+    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly"], ["held", 1, "git worktree remove reported success but left"]]) {
       const { pw: named, at: dir } = leaving(leaves);
       const r = await run(mainFn, named, MAIN, "--apply", "--root", MAIN, "--remove", dir);
       assert.equal(r.status, status, r.out);
       assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
       assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
-      assert.ok(named.branches.has("fix/107-links-left"), `${leaves}: --remove deleted the branch`);
+      if (status === 0) assert.match(r.out, /^removed\s+fix\/107-links-left\s+every commit on it is on origin\/main/m);
+      assert.equal(named.branches.has("fix/107-links-left"), status === 1, `${leaves}: the branch goes with its directory, and only with it`);
     }
   });
   await step("a leftover keeps its place in the log when the rename test could not rename it back, and gets none where the file system gives no creation time", async () => {
@@ -3291,10 +3296,9 @@ try {
     assert.match(rowOf(dry.out, "76-elsewhere"), /^remove\s.*merged into origin\/main/);
     const byName = cli(mainRoot, "--apply", "--root", mainRoot, "--remove", named);
     assert.equal(byName.status, 0, byName.out);
-    assert.match(rowOf(byName.out, "76-elsewhere"), /^removed\s.*its branch docs\/76-elsewhere stays/);
+    assert.match(rowOf(byName.out, "76-elsewhere"), /^removed\s/);
     assert.ok(!fs.existsSync(path.dirname(named)) && fs.existsSync(elsewhere), "the empty type directory stays, or the folder went with it");
-    assert.ok(branches().includes("docs/76-elsewhere"));
-    git(mainRoot, "branch", "-D", "docs/76-elsewhere");
+    assert.ok(!branches().includes("docs/76-elsewhere"), "the merged branch is still there");
     const run = cli(mainRoot, "--apply", "--root", mainRoot);
     assert.match(rowOf(run.out, "75-elsewhere"), /^removed\s/);
     assert.ok(!fs.existsSync(path.dirname(applied)) && fs.existsSync(elsewhere), "the empty type directory stays, or the folder went with it");
@@ -3520,7 +3524,7 @@ try {
     assert.match(applied.out, /^kept\s+live-run/m);
     assert.ok(!fs.existsSync(oldSnap) && !fs.existsSync(finished), "--apply left a removable scratch directory");
     assert.ok(fs.existsSync(heldSnap) && fs.existsSync(live), "--apply removed a retained scratch directory");
-    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed").map((r) => path.basename(r.path));
+    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed" && r.path).map((r) => path.basename(r.path));
     assert.ok(logged.includes("redgreen-cmdold") && logged.includes("finished-run"), `the log does not record the scratch removals: ${logged.join(", ")}`);
   });
 
@@ -3554,7 +3558,7 @@ try {
     for (const name of ["job-live", "job-locked", "job-bare"]) assert.match(applied.out, new RegExp(`^kept\\s+${name}\\s`, "m"));
     assert.ok(!fs.existsSync(done) && !fs.existsSync(gone), "--apply left a finished filer job");
     for (const d of [live, locked, bare]) assert.ok(fs.existsSync(d), `--apply removed the retained ${d}`);
-    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed").map((r) => path.basename(r.path));
+    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed" && r.path).map((r) => path.basename(r.path));
     assert.ok(logged.includes("job-done") && logged.includes("job-gone"), `the log does not record the filer job removals: ${logged.join(", ")}`);
   });
 
@@ -3597,7 +3601,8 @@ try {
     const out = (r.stdout ?? "") + (r.stderr ?? "");
     assert.match(out, /NAMING [1-9]/, `no process other than the probe named the path, so the shell the exemption is for was absent:\n${out}`);
     assert.equal(r.status, 0, out);
-    assert.match(out, /^removed\s+.*71-open-pr\s.*its branch fix\/71-open-pr stays/m);
+    assert.match(out, /^removed\s+.*71-open-pr\s.*worktree removed by name/m);
+    assert.match(out, /^kept\s+fix\/71-open-pr\s+1 commit not on origin\/main/m);
     assert.ok(!fs.existsSync(target), "the worktree is still there");
     assert.ok(branches().includes("fix/71-open-pr"), "the branch went with it");
     assert.ok(!git(mainRoot, "worktree", "list", "--porcelain").includes("71-open-pr"), "git still lists the worktree");

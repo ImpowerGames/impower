@@ -77,8 +77,10 @@ sparkdown [0..119]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [50..51]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [51..55]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [51..55]
- │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [51..54]: "0.3"
- │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [54..55]: "s"
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [51..54]
+ │   │       │   │   │       │       │   │   │       │       │       │       │   └─ UnitAmount [51..54]: "0.3"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [54..55]
+ │   │       │   │   │       │       │   │   │       │       │       │           └─ UnitName [54..55]: "s"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [55..56]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [55..56]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [55..56]: "\""
@@ -159,8 +161,10 @@ sparkdown [0..119]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [94..95]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [95..99]
  │   │       │   │   │       │       │       │   └─ UnitValue [95..99]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [95..97]: "12"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [97..99]: "px"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [95..97]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [95..97]: "12"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [97..99]
+ │   │       │   │   │       │       │       │           └─ UnitName [97..99]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [99..100]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [99..100]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [99..100]: "\""
@@ -198,8 +202,10 @@ sparkdown [0..119]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [111..112]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [112..115]
  │   │       │   │   │       │       │       │   └─ UnitValue [112..115]
- │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [112..114]: "50"
- │   │       │   │   │       │       │       │       └─ UnitValue_c2 [114..115]: "%"
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [112..114]
+ │   │       │   │   │       │       │       │       │   └─ UnitAmount [112..114]: "50"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [114..115]
+ │   │       │   │   │       │       │       │           └─ UnitName [114..115]: "%"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [115..116]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [115..116]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [115..116]: "\""
