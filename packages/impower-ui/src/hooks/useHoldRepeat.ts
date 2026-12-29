@@ -12,7 +12,10 @@ export interface HoldRepeatHandlers {
   onClick: (e: MouseEvent) => void;
 }
 
-export function useHoldRepeat(action: () => void): HoldRepeatHandlers {
+export function useHoldRepeat(
+  action: () => void,
+  refused = false,
+): HoldRepeatHandlers {
   const [pressed, setPressed] = useState(false);
   const timer = useRef(0);
   const repeated = useRef(false);
@@ -33,6 +36,12 @@ export function useHoldRepeat(action: () => void): HoldRepeatHandlers {
     setPressed(false);
   };
 
+  useEffect(() => {
+    if (refused) {
+      release();
+    }
+  }, [refused]);
+
   return {
     pressed,
     onPointerDown: (e: PointerEvent) => {
@@ -41,6 +50,9 @@ export function useHoldRepeat(action: () => void): HoldRepeatHandlers {
       }
       clear();
       repeated.current = false;
+      if (refused) {
+        return;
+      }
       setPressed(true);
       const repeat = () => {
         repeated.current = true;

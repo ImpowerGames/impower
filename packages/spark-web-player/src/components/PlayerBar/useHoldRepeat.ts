@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 const HOLD_REPEAT_DELAY_MS = 400;
 const HOLD_REPEAT_INTERVAL_MS = 100;
 
-export const useHoldRepeat = (action: () => void) => {
+export const useHoldRepeat = (action: () => void, refused = false) => {
   const [pressed, setPressed] = useState(false);
   const timer = useRef(0);
   const latest = useRef(action);
@@ -23,11 +23,17 @@ export const useHoldRepeat = (action: () => void) => {
     setPressed(false);
   };
 
+  useEffect(() => {
+    if (refused) {
+      release();
+    }
+  }, [refused]);
+
   return {
     pressed,
     onPointerDown: (e: PointerEvent) => {
       e.stopPropagation();
-      if (e.button !== 0) {
+      if (e.button !== 0 || refused) {
         return;
       }
       clear();

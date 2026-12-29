@@ -3236,6 +3236,7 @@ describe("The preview's top bar", () => {
     canStepOut: false,
     rollBackRefusal: null,
     rollForwardRefusal: null,
+    skipForwardRefusal: null,
     stepRefusal: "Make the choice, or skip to the latest beat, to step on.",
     stepOutRefusal: "Nothing is calling, so there is nothing to step out of.",
     ...change,
@@ -3261,7 +3262,7 @@ describe("The preview's top bar", () => {
     expect(rollForward.mock.calls).toEqual([["beat"], ["choice"]]);
   });
 
-  it("disables Skip back at the run's first beat and Skip forward at its latest, with their reasons", async () => {
+  it("disables Skip back at the run's first beat and Skip forward at a choice, with their reasons", async () => {
     const rollBack = vi.spyOn(win.debug, "rollBack").mockResolvedValue(true);
     const rollForward = vi.spyOn(win.debug, "rollForward").mockResolvedValue(true);
     holding({
@@ -3270,15 +3271,14 @@ describe("The preview's top bar", () => {
       behindLatest: false,
       rollBackRefusal: "Nothing to go back to.",
       rollForwardRefusal: "No later played beat. Continue the story to play more.",
+      skipForwardRefusal: "Make a choice to skip on.",
       stepRefusal: null,
     });
     show({ running: true });
     expect(control("Skip back")?.getAttribute("aria-disabled")).toBe("true");
     expect(control("Skip back")?.title).toBe("Nothing to go back to.");
     expect(control("Skip forward")?.getAttribute("aria-disabled")).toBe("true");
-    expect(control("Skip forward")?.title).toBe(
-      "No later played beat. Continue the story to play more.",
-    );
+    expect(control("Skip forward")?.title).toBe("Make a choice to skip on.");
     const skipBeat = vi.spyOn(win, "skipBeat");
     control("Skip back")!.click();
     await vi.waitFor(() => expect(skipBeat).toHaveBeenCalledTimes(1));

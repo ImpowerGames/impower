@@ -103,7 +103,10 @@ import {
 import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
 import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
-import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
+import {
+  SkipBeatMessage,
+  type SkipBeatResult,
+} from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
 import {
   clearPlayerBarExecution,
   initialPlayerBarState,
@@ -124,8 +127,8 @@ import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/c
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
 import { SetGameVariableMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameVariableMessage";
 import { SetGameFunctionBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameFunctionBreakpointsMessage";
-import { RollBackGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
-import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
+import { RollBackGameMessage, type RollBackGameResult } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
+import { RollForwardGameMessage, type RollForwardGameResult } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
 import { StepGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
@@ -2896,13 +2899,17 @@ export class GamePlayerController {
   protected handleRollForwardGame = (message: RollForwardGameMessage.Request) =>
     this.rollGame(RollForwardGameMessage.type, message);
 
-  protected async rollGame(
-    type: typeof RollBackGameMessage.type | typeof RollForwardGameMessage.type,
-    message: RollBackGameMessage.Request | RollForwardGameMessage.Request,
+  protected async rollGame<
+    M extends string,
+    P,
+    R extends RollBackGameResult | RollForwardGameResult,
+  >(
+    type: MessageProtocolRequestType<M, P, R>,
+    message: { id: number | string; params: P },
   ) {
     const play = this._workerPlay;
     const run = play?.run ?? null;
-    let answer: RollBackGameMessage.Response["result"] | undefined;
+    let answer: R | undefined;
     try {
       answer = await this.askWorkerGame(type, message.params);
     } catch (e) {
@@ -2940,7 +2947,16 @@ export class GamePlayerController {
     return this.handleStepGame(StepGameMessage.type.request({ traversal }));
   }
 
-  skipBeat(direction: -1 | 1) {
+  async skipBeat(direction: -1 | 1): Promise<SkipBeatResult> {
+    if (this._workerPlay) {
+      const params = { to: "beat", hold: true } as const;
+      const response = await (direction < 0
+        ? this.handleRollBackGame(RollBackGameMessage.type.request(params))
+        : this.handleRollForwardGame(
+            RollForwardGameMessage.type.request(params),
+          ));
+      return { moved: "result" in response && !!response.result?.moved };
+    }
     return this.requestHost(SkipBeatMessage.type, { direction }).catch(
       (e: unknown) => {
         console.error(e);

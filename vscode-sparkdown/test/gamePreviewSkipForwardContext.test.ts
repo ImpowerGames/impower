@@ -60,6 +60,7 @@ const history = (canRollForward: boolean) => ({
   canRollBack: true,
   canRollForward,
   behindLatest: canRollForward,
+  skipForwardRefusal: canRollForward ? null : "Make a choice to skip on.",
 });
 
 const open = async () => {

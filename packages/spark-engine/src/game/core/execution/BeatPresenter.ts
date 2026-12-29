@@ -435,7 +435,10 @@ export class BeatPresenter {
     };
     this._host.announceStop();
     this.ui.setWaitingIndicator("continuemark", "hidden", true);
-    closeMenuAtEnd(this._host.stage, this.ui.still);
+    closeMenuAtEnd(
+      this._host.stage,
+      this.ui.still || Boolean(this._host.stage.context.system.skipping),
+    );
     this.ui.streams.end();
     this.showEndingOnPage(kind);
     if (kind === "fin") {
