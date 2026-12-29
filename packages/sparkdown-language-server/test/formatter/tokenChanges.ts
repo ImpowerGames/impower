@@ -326,6 +326,17 @@ function joins(prev: string, next: string): boolean {
   return JOINING_PAIRS.has(prev + next);
 }
 
+const HEADER_ENDS = ["then", "else", "do"];
+const CLOSING_WORDS = ["end", "until", "else", "elseif"];
+
+function dividesBlockLines(list: Unit[], i: number): boolean {
+  const [before, last] = [list[i - 2], list[i - 1]!];
+  if (list[i]!.literal ? false : list[i]!.text === "}" || CLOSING_WORDS.some((word) => wordAt(list, i, word))) return true;
+  if (last.literal) return false;
+  if (last.text === "{" || (last.text === ">" && before?.text === "=" && !last.spaced)) return true;
+  return HEADER_ENDS.some((word) => wordAt(list, i - word.length, word));
+}
+
 export function tokenChange(before: string, after: string): string | undefined {
   const source = units(before);
   const a = withoutTrailingCommas(source.list);
@@ -383,7 +394,7 @@ function compare(
         wordAt(a, i - 4, "else");
       if (fold) {
         folds.push(foldable.get(x.from)!);
-      } else if (x.broken !== y.broken) {
+      } else if (x.broken !== y.broken && !(y.broken && dividesBlockLines(a, i))) {
         const code = luauCode(tree, prev.from);
         if (code < 0 || code !== luauCode(tree, x.from)) {
           return changed(

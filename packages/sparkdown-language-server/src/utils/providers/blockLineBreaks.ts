@@ -381,7 +381,7 @@ const LAID_OUT: ReadonlySet<string> = new Set([
   "LuauSparkdownSequentialAlternatorBlock",
 ]);
 
-export interface LaidOut {
+interface LaidOut {
   text: string;
   tree: Tree;
   changes: ChangeSet;
@@ -399,13 +399,19 @@ function breaksIn(document: SparkdownDocument, tree: Tree, within?: Span): LineB
   return [...byPlace.values()].sort((a, b) => a.from - b.from);
 }
 
-export function withBlockLines(
+export const hasLinesToMove = (
   document: SparkdownDocument,
   tree: Tree,
   within: Span | undefined,
   isWanted: (line: Span) => boolean,
+): boolean => breaksIn(document, tree, within).some(isWanted);
+
+export function withBlockLines(
+  document: SparkdownDocument,
+  tree: Tree,
+  isWanted: (line: Span) => boolean,
 ): LaidOut | null {
-  let breaks = breaksIn(document, tree, within).filter(isWanted);
+  let breaks = breaksIn(document, tree).filter(isWanted);
   while (breaks.length > 0) {
     const changes = ChangeSet.of(
       breaks.map(({ from, to, indent }) => ({ from, to, insert: `\n${indent}` })),

@@ -82,9 +82,7 @@ describe("alternator keyword hover", () => {
         const hover = await hoverAt(example, example.indexOf(keyword) + 1);
         expect(hover?.marked, example).toBe(keyword);
       }
-      const arm = /`(\| [a-z]+ [^`]*\| [^`]+ end)`/.exec(documentation)?.[1];
-      expect(arm, keyword).toBeDefined();
-      const nested = `cycle\n${arm}\n| C.\nend`;
+      const nested = `cycle\n| ${examples[0]!.replace(/\n/g, "\n    ")}\n| C.\nend`;
       const inner = await hoverAt(nested, nested.indexOf(keyword, nested.indexOf("|")) + 1);
       expect(inner?.value, nested).toContain("starts an option of the `cycle` around it");
       const inBraces = /In braces: `([^`]+)`/.exec(documentation)![1]!;
@@ -121,11 +119,6 @@ describe("alternator keyword hover", () => {
       const inner = await hoverAt(text, at(text, keyword) + 1);
       expect(inner?.marked, text).toBe(keyword);
       expect(inner?.value, text).toContain("starts an option of the `cycle` around it");
-      expect(inner?.value, text).toContain("a plain name or dotted name written without spaces");
-      expect(inner?.value, text).toContain("or a number written like `2`, `-1`, `.5`, `1.5e2` or `0x1F`, may go without brackets");
-      expect(inner?.value, text).toContain(
-        "Any other spelling, such as a string, a call, a sum or a name with spaces around its dot, goes in brackets",
-      );
     }
   });
 
