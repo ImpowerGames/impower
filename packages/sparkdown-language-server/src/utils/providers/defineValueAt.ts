@@ -3,6 +3,7 @@ import { type ConfigField } from "@impower/sparkdown/src/compiler/lower";
 import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph";
 import { type AstExpr } from "@impower/sparkdown/src/compiler/typecheck";
+import { ITEM } from "@impower/sparkdown/src/compiler/validators";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 
@@ -120,6 +121,25 @@ export const readDefineValue = (tree: Tree, offset: number, value: ConfigDefineV
 
 const readsLiteral = (kind: string, field: ConfigField, containerKey: string) =>
   kind === "morph" && (field.kind === "item" ? MORPH_LITERAL_LIST_KEYS.has(containerKey) : field.kind === "field" && MORPH_LITERAL_KEYS.has(field.key));
+
+export const listEntryValue = ({ from, to }: { from: number; to: number }): ConfigDefineValueAt => ({
+  key: ITEM,
+  from,
+  to,
+  quote: null,
+  closed: false,
+  compound: false,
+  typedFrom: from,
+  restTo: to,
+});
+
+const SETS_KEY = /^[ \t]*=/;
+
+export const listEntryAt = (offset: number, read: Read): ConfigDefineValueAt | null => {
+  const from = offset - NAME_BEFORE.exec(read(Math.max(0, offset - 256), offset))![0].length;
+  const to = offset + NAME_AFTER.exec(read(offset, offset + 256))![0].length;
+  return SETS_KEY.test(read(to, to + 256)) ? null : listEntryValue({ from, to });
+};
 
 export interface DefineScalarAt {
   expr: AstExpr;

@@ -2,6 +2,7 @@ import { type SparkdownAnnotations, type SparkdownDocument } from "@impower/spar
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   type DefinedTarget,
+  ITEM,
   kindSetByNew,
   newPropertyKeyAt,
   newPropertyPlaceAt,
@@ -17,9 +18,10 @@ import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import { WORD_AFTER } from "./configCursor";
 import { addConfigSettingsAt, configSettingText } from "./configSettingHelp";
 import { customPropertyText, getCustomPropertyCompletions } from "./customPropertyHelp";
-import { addDeclaredPropertyCompletions, type DefinitionPlace, definitionPlacesAt } from "./declaredPropertyHelp";
+import { addDeclaredPropertyCompletions, type DefinitionPlace, definitionPlacesAt, listedPlacesIn } from "./declaredPropertyHelp";
 import { LIST_ITEM } from "./defineFieldPath";
-import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
+import { defineMorphItems, morphValueEntry } from "./defineMorphEntry";
+import { holdsCode, listEntryValue, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { getMorphCompletions } from "./getMorphCompletions";
 import { morphFieldText } from "./morphFieldText";
 import { asTableEntry } from "./structPropertyCompletion";
@@ -48,36 +50,42 @@ const kindAt = (
   return kindSetByNew(program, config?.definitions, written, uri, place);
 };
 
-const withListItems = (path: readonly string[]): string[] => path.map((segment) => (segment === "0" ? LIST_ITEM : segment));
+const withListItems = (path: readonly string[]): string[] => path.map((segment) => (segment === ITEM ? LIST_ITEM : segment));
 
-const morphProperties = (
+const MORPH_LIST_ITEM = "-";
+
+const morphSegment = (segment: string): string => (segment === ITEM ? MORPH_LIST_ITEM : segment);
+
+const morphCompletions = (
   document: SparkdownDocument,
   name: string,
-  { path, written, from }: NewPropertyPlace,
+  { path, written }: NewPropertyPlace,
+  entry: string,
   program: SparkProgram | undefined,
   position: Position,
 ): CompletionItem[] => {
   const trigger = written.find(({ path }) => path.join(".") === "timing.trigger")?.text;
   const states = written.flatMap(({ path, text }) => {
     const container = path.at(-2);
-    return path.at(-1) === "state" && container && text ? [{ container: container === "0" ? LIST_ITEM : container, state: text }] : [];
+    return path.at(-1) === "state" && container && text ? [{ container: morphSegment(container), state: text }] : [];
   });
-  const items = getMorphCompletions(
+  return getMorphCompletions(
     (line) => document.getLineText(line),
     { startLine: position.line - 1, endLine: position.line + 1, name },
     program,
     position,
     {
-      path: withListItems(path),
-      entry: document.read(from, document.offsetAt(position)),
+      path: path.map(morphSegment),
+      entry,
       states,
       keyframes: written.some(({ path }) => path[0] === "keyframes"),
       parent: name === KIND_DEFAULTS ? null : name,
       ...(trigger === undefined ? {} : { trigger }),
     },
-  );
-  return (items ?? []).filter(({ textEdit }) => textEdit && SETS_PROPERTY.test(textEdit.newText)).map(asTableEntry);
+  ) ?? [];
 };
+
+const setsProperty = ({ textEdit }: CompletionItem): boolean => textEdit !== undefined && SETS_PROPERTY.test(textEdit.newText);
 
 const keyframePosition = (position: string): CompletionItem => ({
   label: position,
@@ -96,7 +104,10 @@ const declaredProperties = (
   position: Position,
 ): CompletionItem[] => {
   const { path } = place;
-  if (type === "morph") return morphProperties(document, name, place, program, position);
+  if (type === "morph") {
+    const entry = document.read(place.from, document.offsetAt(position));
+    return morphCompletions(document, name, place, entry, program, position).filter(setsProperty).map(asTableEntry);
+  }
   if (holdsKeyframes(type, path)) return KEYFRAME_POSITION_KEYWORDS.map(keyframePosition);
   const line = document.getLineText(position.line);
   const before = line.slice(0, position.character);
@@ -114,6 +125,16 @@ const declaredProperties = (
   return [...completions.values()].map(asTableEntry);
 };
 
+export interface PropertyValueAt {
+  places: readonly DefinitionPlace[];
+  value: ConfigDefineValueAt;
+}
+
+export interface NewPropertyNames {
+  names: CompletionItem[];
+  listed: PropertyValueAt | null;
+}
+
 export const newPropertyCompletions = (
   document: SparkdownDocument,
   tree: Tree,
@@ -121,15 +142,20 @@ export const newPropertyCompletions = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
   position: Position,
-): CompletionItem[] | null => {
+): NewPropertyNames | null => {
   const place = program && newPropertyPlaceAt(tree, document.offsetAt(position), document.read(0, document.length), document.uri);
   const kind = place && kindAt(place, document.uri, scripts, program, config);
   if (!kind) return null;
   const { path, siblings } = place;
   const synthFields = kind.type === "synth" ? synthFieldsAt(withListItems(path), siblings, program, config) : null;
-  if (synthFields) return synthFields;
+  if (synthFields) return { names: synthFields, listed: null };
   const declared = declaredProperties(document, kind, place, program, config, position);
-  return declared.length > 0 ? declared.filter(({ label }) => !siblings.includes(label)) : null;
+  if (declared.length === 0) return null;
+  const places = listedPlacesIn(program, config, definitionPlacesAt(program, config, { ...kind, amends: true }, path));
+  return {
+    names: declared.filter(({ label }) => !siblings.includes(label)),
+    listed: places.length > 0 ? { places, value: listEntryValue(place) } : null,
+  };
 };
 
 const NAME_LENGTH_READ = 256;
@@ -159,6 +185,19 @@ const valueWrittenAt = (document: SparkdownDocument, tree: Tree, offset: number)
   };
 };
 
+const morphKeywords = (
+  document: SparkdownDocument,
+  name: string,
+  place: NewPropertyPlace,
+  value: ConfigDefineValueAt,
+  program: SparkProgram | undefined,
+  offset: number,
+): CompletionItem[] => {
+  const written = morphValueEntry(value, offset, (from, to) => document.read(from, to));
+  const items = morphCompletions(document, name, place, written.entry, program, document.positionAt(offset));
+  return defineMorphItems(items.filter((item) => !setsProperty(item)), written, true);
+};
+
 export const newPropertyValueAtCursor = (
   document: SparkdownDocument,
   tree: Tree,
@@ -166,11 +205,21 @@ export const newPropertyValueAtCursor = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
   offset: number,
-): { places: readonly DefinitionPlace[]; value: ConfigDefineValueAt } | null => {
+): (PropertyValueAt & { keywords: CompletionItem[] }) | null => {
   const written = program && valueWrittenAt(document, tree, offset);
   const place = written && newPropertyValueAt(tree, written, document.read(0, document.length), document.uri);
   const kind = place && kindAt(place, document.uri, scripts, program, config);
-  return kind ? { places: definitionPlacesAt(program, config, { ...kind, amends: true }, place.path), value: { ...written, key: place.key } } : null;
+  if (!kind) return null;
+  const isListed = place.key === ITEM;
+  const value = { ...written, key: place.key };
+  if (kind.type === "morph") {
+    const keywords = morphKeywords(document, kind.name, place, isListed ? { ...value, key: "" } : value, program, offset);
+    return isListed && keywords.length === 0 ? null : { places: [], value, keywords };
+  }
+  const places = definitionPlacesAt(program, config, { ...kind, amends: true }, place.path);
+  if (!isListed) return { places, value, keywords: [] };
+  const listed = listedPlacesIn(program, config, places);
+  return listed.length > 0 ? { places: listed, value, keywords: [] } : null;
 };
 
 const propertyText = (

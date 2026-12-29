@@ -5,6 +5,7 @@ import {
   finishedProgramView,
   hasFixedFields,
   isRecursiveType,
+  ITEM,
   knownDefinitionProperties,
   type Level,
   levelsAt,
@@ -82,6 +83,12 @@ export const writtenKindsAt = (
   const view = finishedProgramView(program, { definitions: config?.definitions });
   return isRecursiveType(view, type) ? [] : (knownDefinitionProperties(view, type, name, [...path, key], amends).written?.kinds ?? []);
 };
+
+export const listedPlacesIn = (
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  places: readonly DefinitionPlace[],
+): readonly DefinitionPlace[] => places.filter((place) => writtenKindsAt(program, config, place, ITEM).length > 0);
 
 const TYPED_DOTS =/^\s*([.]{1,3})$/;
 

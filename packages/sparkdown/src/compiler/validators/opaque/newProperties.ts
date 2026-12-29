@@ -198,8 +198,9 @@ export function newPropertyValueAt(tree: Tree, { from, to }: { from: number; to:
   return parsePlaced(tree, from, to, placedValue(to, text), text, uri, (placed, placedText) => {
     const given = givenTableAround(placed, from, placedText);
     const entry = given && entryIn(given.table, ({ value }) => value instanceof AstExprGlobal && value.name === PLACED_VALUE);
-    const key = entry ? nameOf(entry.item) : undefined;
-    return entry && key !== undefined ? { ...placeOf(given, entry, from, to), key } : null;
+    if (!entry || (entry.item.kind === TableItemKind.List && !isSeparated(entry, from, placedText))) return null;
+    const key = segmentOf(entry.item);
+    return key === undefined ? null : { ...placeOf(given, entry, from, to), key };
   });
 }
 
