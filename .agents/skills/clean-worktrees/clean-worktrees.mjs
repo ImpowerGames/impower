@@ -1180,7 +1180,7 @@ function typeFolders(entries, root, listDirs) {
 }
 
 function emptiedTypeFolders(entries, log, ctx, deps) {
-  const removed = parseLog(log).rows.filter((r) => r.decision === "removed" && r.worktree && r.path).map((r) => path.resolve(r.path));
+  const removed = parseLog(log).rows.filter((r) => r.path && r.decision === "removed" && r.worktree).map((r) => path.resolve(r.path));
   const worktrees = ownWorktreesOf(entries, log);
   const readEntries = deps.readEntries ?? liveDeps.readEntries;
   return deps.listDirs(ctx.root).map((name) => path.join(ctx.root, name)).filter((p) => {
