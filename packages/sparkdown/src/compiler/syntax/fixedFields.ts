@@ -68,13 +68,11 @@ export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
 
 export const fixedFieldPlaces = (type: string): readonly Path[] => FIXED_KINDS.get(type)?.places ?? [];
 
-const isLeaf = ({ keys, items }: DefinitionShape): boolean => !keys && !items;
-
 const besideDeclared = (fixed: DefinitionShape, declared: DefinitionShape): DefinitionShape => {
   if (!fixed.keys) return fixed;
   const keys = Object.entries(fixed.keys).map(([key, inner]): [string, DefinitionShape] => {
     const own = declared.keys && Object.hasOwn(declared.keys, key) ? declared.keys[key]! : undefined;
-    return [key, !own ? inner : isLeaf(own) ? { declares: "own" } : besideDeclared(inner, own)];
+    return [key, !own ? inner : own.written ? { declares: "own" } : besideDeclared(inner, own)];
   });
   return { ...fixed, keys: Object.fromEntries(keys) };
 };
