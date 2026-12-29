@@ -364,8 +364,8 @@ describe("WorkspaceWindow store transitions", () => {
     expect(win.getPanelType("scripts/intro.sd")).toBe("scripts");
     expect(win.getPaneType("assets/hero.png")).toBeNull();
     expect(win.getPanelType("assets/hero.png")).toBeNull();
-    expect(win.getPaneType("assets/luau")).toBeNull();
-    expect(win.getPanelType("assets/luau")).toBeNull();
+    expect(win.getPaneType("assets/sdm")).toBeNull();
+    expect(win.getPanelType("assets/sdm")).toBeNull();
   });
 
   it("openFileEditor opens a .sdm file in the logic/scripts editor", () => {

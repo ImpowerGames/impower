@@ -66,7 +66,7 @@ async function open(texts: Record<string, string>, opened: string = MAIN) {
   });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   (workspace as any).markProjectLoaded();
-  Object.assign(workspace as any, { _scriptFilePattern: /\.(sd|luau)$/ });
+  Object.assign(workspace as any, { _scriptFilePattern: /\.(sd|sdm)$/ });
   for (const file of files) (workspace as any)._watchedFiles.set(file.uri, file);
   const { languageId, text } = files.find(({ uri }) => uri === opened)!;
   await quietly(() => workspace.openTextDocument({ textDocument: { uri: opened, languageId, version: 1, text } }));

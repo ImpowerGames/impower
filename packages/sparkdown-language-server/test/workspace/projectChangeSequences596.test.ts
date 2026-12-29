@@ -206,7 +206,7 @@ class SequenceWorkspace extends TestWorkspace {
         const question = this.question.getStore();
         if (question) question.looked = uri;
       }),
-      _scriptFilePattern: /\.(sd|luau)$/,
+      _scriptFilePattern: /\.(sd|sdm)$/,
     });
   }
 
