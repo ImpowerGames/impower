@@ -8,6 +8,7 @@ import { liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/cle
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
+import { emptyRecordFolder, recordFolderProblem, within } from "../clean-worktrees/record-folder.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch, archiveRun, RETIRING } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, collectPriorFailedSuiteAttempts, countedChecks, foreignReason, priorAttemptBlockers, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
@@ -680,7 +681,6 @@ export function closeContainer(file, { coordinator, expectRevision, ticket, evid
 }
 
 const OPEN_STATES = new Set(["intent", "uncertain"]);
-const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel)); };
 
 export function leftInScratch(file, deps = liveDeps) {
   const folder = path.dirname(path.resolve(file));
@@ -724,10 +724,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   const blockers = retireBlockers(record, snapshot);
   if (blockers.length) throw new Error(`Issue #${record.issue}'s run cannot retire: ${blockers.join("; ")}; nothing was changed`);
   const dir = path.dirname(path.resolve(file));
-  let owner = null;
-  try { owner = readJson(path.join(dir, "owner.json")); } catch { owner = null; }
-  if (owner?.issue !== record.issue) throw new Error(`${dir} holds no owner.json naming #${record.issue}, so it is not the coordinator's private record folder; nothing was changed`);
-  if (within(record.checkout, dir) || within(dir, record.checkout)) throw new Error(`${dir} overlaps the checkout ${record.checkout}; nothing was changed`);
+  const problem = recordFolderProblem(file, record);
+  if (problem) throw new Error(`${problem}; nothing was changed`);
   const pointer = pointerFile(record.checkout, repositoriesOf(record).tickets, record.issue);
   let named = null;
   try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
@@ -763,14 +761,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
     } finally { release(); }
   }
   let removed = true, reason = null;
-  try {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "owner.json") continue;
-      const target = path.join(dir, entry.name);
-      if (entry.isDirectory() && !entry.isSymbolicLink()) removeDir(target);
-      else fs.unlinkSync(target);
-    }
-  } catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
+  try { emptyRecordFolder(dir, removeDir); }
+  catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
   return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
 }
 
