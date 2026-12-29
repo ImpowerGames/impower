@@ -128,7 +128,7 @@ export const listEntryAt = (offset: number, read: Read): ConfigDefineValueAt | n
   const from = offset - NAME_BEFORE.exec(read(Math.max(0, offset - 256), offset))![0].length;
   const to = offset + NAME_AFTER.exec(read(offset, offset + 256))![0].length;
   if (SETS_KEY.test(read(to, to + 256))) return null;
-  return { key: ITEM, from, to, quote: null, closed: false, compound: false, typedFrom: from, restTo: to };
+  return { key: ITEM, isItem: true, from, to, quote: null, closed: false, compound: false, typedFrom: from, restTo: to };
 };
 
 export interface DefineScalarAt {

@@ -109,6 +109,7 @@ export interface ConfigDefineContainer {
 
 export interface ConfigDefineValueAt {
   key: string;
+  isItem?: true;
   from: number;
   quote: '"' | "'" | null;
   closed: boolean;
@@ -170,7 +171,9 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   // value-level: the text between a read key and the cursor
   if (offset <= keyTo || !read(typeTo ?? keyTo, offset).includes("=")) return null;
   const value = writtenValue(field, read);
-  return !value || offset < value.span.from || lacksValueAt(value, offset, read) ? emptyValueAt(key, offset) : scalarAt(key, value, offset, read);
+  const isEmpty = !value || offset < value.span.from || lacksValueAt(value, offset, read);
+  const at = isEmpty ? emptyValueAt(key, offset) : scalarAt(key, value, offset, read);
+  return at && field.kind === "item" ? { ...at, isItem: true } : at;
 }
 
 const emptyValueAt = (key: string, offset: number): ConfigDefineValueAt => ({

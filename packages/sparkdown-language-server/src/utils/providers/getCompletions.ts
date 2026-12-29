@@ -20,7 +20,7 @@ import {
 import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
-import { finishedProgramView, ITEM } from "@impower/sparkdown/src/compiler/validators";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { isLuauFile, nodeNameSet, propertyValueCandidates } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
@@ -2219,7 +2219,7 @@ const completionsAt = (
         context,
         new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
         valueSpacing(value, entryFrom, read),
-        writtenKindsAt(program, config, place, key),
+        writtenKindsAt(program, config, place, value),
       );
     }
   };
@@ -2238,7 +2238,7 @@ const completionsAt = (
         context,
         valueSpacing(value, value.typedFrom, read),
         edited,
-        writtenKindsAt(program, config, place, value.key),
+        writtenKindsAt(program, config, place, value),
       );
     }
   };
@@ -3660,7 +3660,7 @@ const completionsAt = (
       const typed = read(plainValue.typedFrom, documentCursorOffset);
       if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
         const around = definitionPlacesAt(program, config, braceDefine, entryCursor.path);
-        const places = plainValue.key === ITEM ? listedPlacesIn(program, config, around) : around;
+        const places = plainValue.isItem ? listedPlacesIn(program, config, around) : around;
         if (plainValue.quote) {
           addFieldValues(places, plainValue);
         } else {

@@ -117,6 +117,10 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
       'named = { ["a"] = @1 }',
       'named = { ["a"] = r@1 }',
       'named = { ["a b"] = @1 }',
+      'named = { ["0"] = @1 }',
+      'named = { ["0"] = r@1 }',
+      'named = { ["1"] = @1 }',
+      'sized = { ["0"] = @1 }',
       "named = {\n    a = @1\n  }",
       "named = {\n    a = color.blue,\n    b = r@1\n  }",
       "named = { a = @1, b = color.blue }",
@@ -183,6 +187,7 @@ describe("entries of a list with a written type (I-4878)", { timeout: 60000 }, (
       "named = { a = pick(@1) }",
       "named = { a = color.@1 }",
       "named = { [1] = @1 }",
+      "named = { [0] = @1 }",
       "sized = { size = @1 }",
       "notes = { a = @1 }",
     ])("offers no colors by their names for `%s`", (entry) => {

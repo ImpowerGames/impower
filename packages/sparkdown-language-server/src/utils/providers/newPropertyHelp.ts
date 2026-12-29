@@ -210,14 +210,14 @@ export const newPropertyValueAtCursor = (
   const place = written && newPropertyValueAt(tree, written, document.read(0, document.length), document.uri);
   const kind = place && kindAt(place, document.uri, scripts, program, config);
   if (!kind) return null;
-  const isListed = place.key === ITEM;
-  const value = { ...written, key: place.key };
+  const { key, isItem } = place;
+  const value: ConfigDefineValueAt = { ...written, key, ...(isItem ? { isItem } : {}) };
   if (kind.type === "morph") {
-    const keywords = morphKeywords(document, kind.name, place, isListed ? { ...value, key: "" } : value, program, offset);
-    return isListed && keywords.length === 0 ? null : { places: [], value, keywords };
+    const keywords = morphKeywords(document, kind.name, place, isItem ? { ...value, key: "" } : value, program, offset);
+    return isItem && keywords.length === 0 ? null : { places: [], value, keywords };
   }
   const places = definitionPlacesAt(program, config, { ...kind, amends: true }, place.path);
-  if (!isListed) return { places, value, keywords: [] };
+  if (!isItem) return { places, value, keywords: [] };
   const listed = listedPlacesIn(program, config, places);
   return listed.length > 0 ? { places: listed, value, keywords: [] } : null;
 };
