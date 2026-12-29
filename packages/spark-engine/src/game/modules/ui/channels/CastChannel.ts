@@ -22,7 +22,7 @@ export interface CastParts {
   readonly recorder: CastRecorder;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "exitsWithin" | "moving" | "styled">;
+  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "dropExits" | "exitsWithin" | "moving" | "styled">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -40,7 +40,7 @@ export class CastChannel {
 
   protected _pending = new Map<string, CastWrite>();
 
-  protected _hiddenAtOnce = new Set<string>();
+  protected _hides = new Map<string, ImageInstruction[]>();
 
   constructor(
     protected readonly _parts: CastParts,
@@ -110,8 +110,9 @@ export class CastChannel {
       return;
     }
     for (const [target, events] of Object.entries(instructions.image ?? {})) {
-      if (events.some((e) => this.hides([e]) === "plain")) {
-        this._hiddenAtOnce.add(target);
+      const hides = events.filter((e) => this.hides([e]));
+      if (hides.length > 0) {
+        this._hides.set(target, [...(this._hides.get(target) ?? []), ...hides]);
       }
     }
     for (const write of writes) {
@@ -129,14 +130,14 @@ export class CastChannel {
   }
 
   show(instant: boolean, time?: number): void {
-    const hidden = new Set(this._hiddenAtOnce);
+    const hides = new Map(this._hides);
     const pending = this.takePending();
     if (this._port.simulating()) {
       return;
     }
     for (const mount of this.live()) {
       if (!instant) {
-        this.renderLeaving(mount, pending, hidden, time);
+        this.renderLeaving(mount, pending, hides, time);
       }
       this.render(mount, instant, time, pending);
     }
@@ -188,7 +189,7 @@ export class CastChannel {
 
   protected dropPending(): void {
     this._pending.clear();
-    this._hiddenAtOnce.clear();
+    this._hides.clear();
   }
 
   protected live(): MountedCast[] {
@@ -205,7 +206,12 @@ export class CastChannel {
     return all;
   }
 
-  protected renderLeaving(mount: MountedCast, pending: CastWrite[], hidden: ReadonlySet<string>, time?: number): void {
+  protected renderLeaving(
+    mount: MountedCast,
+    pending: CastWrite[],
+    hides: ReadonlyMap<string, ImageInstruction[]>,
+    time?: number,
+  ): void {
     const cast = this._parts.recorder.cast(mount.key);
     const entries = cast?.entries ?? [];
     const own = pending.filter((write) => write.key === mount.key && !entries.some(({ id }) => id === write.id));
@@ -217,16 +223,17 @@ export class CastChannel {
         continue;
       }
       const running = mount.views.get(id);
-      const entry = dropped.get(id) ?? running?.entry;
-      if (!entry || !(timed.has(id) || (running && this.stillLeaving(running, entry, hidden)))) {
-        delete running?.leaving;
-        continue;
-      }
-      if (running && !timed.has(id) && drawn.has(entry.speaker)) {
+      const last = dropped.get(id) ?? running?.entry;
+      if (last && running?.leaving && !timed.has(id) && drawn.has(last.speaker)) {
         this.remove(mount, id, running, true);
         continue;
       }
       const writes = own.filter((write) => write.id === id);
+      const entry = timed.has(id) ? last : running && last && this.stillLeaving(running, last, writes, hides, time);
+      if (!entry) {
+        delete running?.leaving;
+        continue;
+      }
       this.leave(mount, id, this.draw(mount, entry, cast, writes, false, time), entry);
     }
   }
@@ -272,7 +279,8 @@ export class CastChannel {
       }
     }
     view.entry = entry;
-    for (const write of writes.filter(({ kind }) => kind === "image")) {
+    const sent = instant ? writes : writes.map((write) => this.hidingAgain(view, write));
+    for (const write of sent.filter(({ kind }) => kind === "image")) {
       if (this.hidesInTime(write)) {
         view.timed.add(write.target);
       } else {
@@ -280,7 +288,7 @@ export class CastChannel {
       }
     }
     this.mark(view, entry, cast);
-    this.sync(view, entry, writes, instant, time, rewrite);
+    this.sync(view, entry, sent, instant, time, rewrite);
     if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
       timeline.arrive(collectNodes(view.group));
     }
@@ -295,16 +303,48 @@ export class CastChannel {
     return pictureHide(events, (e) => this._port.timedPicture(e));
   }
 
-  protected stillLeaving(view: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
-    const cut = [...view.timed].filter((target) => hidden.has(entry.speaker) || hidden.has(target));
-    if (cut.length === view.timed.size || !this._parts.timeline.exitsWithin(collectNodes(view.group))) {
-      return false;
+  protected hidingAgain(view: CastEntryView, write: CastWrite): CastWrite {
+    const { timeline, tree } = this._parts;
+    if (write.exits || !write.image || this.hides(write.image) !== "timed" || !view.timed.has(write.target)) {
+      return write;
     }
-    for (const target of cut) {
+    const elements = tree.entryTargets(collectNodes(view.group), write.target, "all");
+    if (!timeline.exitsWithin(elements)) {
+      return write;
+    }
+    timeline.dropExits((el) => elements.includes(el));
+    return { ...write, exits: true };
+  }
+
+  protected stillLeaving(
+    view: CastEntryView,
+    entry: CastEntry,
+    writes: readonly CastWrite[],
+    hides: ReadonlyMap<string, ImageInstruction[]>,
+    time?: number,
+  ): CastEntry | undefined {
+    const { timeline } = this._parts;
+    const roots = collectNodes(view.group);
+    const later = [...view.timed].map((target) => ({
+      target,
+      image: [...(hides.get(entry.speaker) ?? []), ...(hides.get(target) ?? [])],
+    }));
+    const cut = later.filter(({ image }) => image.some((e) => this.hides([e]) === "plain"));
+    if (cut.length === later.length || !timeline.exitsWithin(roots)) {
+      return undefined;
+    }
+    for (const { target } of cut) {
       view.timed.delete(target);
       this.apply(view, entry, { id: entry.id, kind: "image", target, image: null }, true);
     }
-    return true;
+    const again = later.filter((hide) => hide.image.length > 0 && !cut.includes(hide));
+    for (const { target, image } of again) {
+      if (!writes.some((write) => write.kind === "image" && write.target === target)) {
+        const write: CastWrite = { key: "", id: entry.id, kind: "image", target, image, view: { picture: true } };
+        this.apply(view, entry, this.hidingAgain(view, write), false, time);
+      }
+    }
+    return again.length > 0 ? { ...entry } : entry;
   }
 
   protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {

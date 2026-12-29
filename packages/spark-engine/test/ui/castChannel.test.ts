@@ -109,6 +109,7 @@ function castOf(entries: CastEntry[] = []) {
     arrive: (elements: Element[]) => void log.push(["arrive", ...elements.map(({ id }) => id)]),
     arrivesInGroup: () => {},
     dropHeldBack: () => false,
+    dropExits: () => void exits.splice(0).forEach((work) => queueMicrotask(() => work(true))),
     leavesAtOnce: () => false,
     retireElement: (el: Element) => {
       el.remove();
@@ -370,6 +371,47 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       expect(t.took("text")).toEqual(stays ? [["text", true, "dialogue2", null, false, undefined, 0]] : []);
       t.endExits();
       expect([...mount.views.keys()]).toEqual([1]);
+    }
+  });
+
+  test("takes a later line's hide in time in place of the one that is running", async () => {
+    for (const target of ["portrait", "mia"]) {
+      const { t, shown } = hiding();
+      t.took();
+      t.record({ [target]: hides({ over: 1 }) });
+      t.channel.show(false, 50);
+      expect(t.took("image")).toEqual([["image", "portrait", "portrait0,portrait1", "", false, 50, { picture: true }, true]]);
+      await Promise.resolve();
+      expect(shown()).toEqual([0, 1]);
+      t.endExits();
+      expect(shown()).toEqual([1]);
+    }
+  });
+
+  test("is given a second hide in time once when its words kept it, and holds for it whether the line keeps or drops it", () => {
+    for (const drops of [true, false]) {
+      const mia = cardOf(0, "mia", { text: { dialogue: says("Goodbye.") } });
+      const t = castOf([mia]);
+      const mount = t.mount();
+      mia.image = { portrait: hides({}) };
+      t.queue({ image: hides({ over: 4 }), exits: true });
+      t.now.exiting = true;
+      t.channel.show(false);
+      t.took();
+      if (drops) {
+        t.state.entries.shift();
+      }
+      t.queue({ image: hides({ over: 1 }), exits: false, ...(drops ? { dropped: mia } : {}) });
+      t.record({ portrait: hides({ over: 1 }) });
+      t.channel.show(false);
+      expect(t.took("image").map((write) => write.at(-1))).toEqual([true]);
+      if (!drops) {
+        t.state.entries.shift();
+        t.channel.show(false);
+      }
+      expect([...mount.views.keys()]).toEqual([0]);
+      t.endExits();
+      expect([...mount.views.keys()]).toEqual([]);
     }
   });
 

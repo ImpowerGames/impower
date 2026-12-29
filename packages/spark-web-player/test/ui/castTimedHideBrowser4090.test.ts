@@ -171,6 +171,16 @@ describe.each([
     });
   }, 120_000);
 
+  test.each(["after 0.3s", "over 0.3s"])("a second hide %s, on the next line, takes the place of the first", async (clause) => {
+    await open(story(portrait, [SHOWING, "[[hide portrait over 4s]] Quietly.", `[[hide portrait ${clause}]] Next.`]), async (page) => {
+      await call(page, "advance", ".portrait", 200);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+      expect(Math.min(...drawnBetween(frames, 0, 80)), tell(frames)).toBeGreaterThan(0.4);
+      expect(new Set(drawnBetween(frames, 520, 900)), tell(frames)).toEqual(new Set([0]));
+      expect(await page.evaluate(() => document.querySelectorAll("#game-ui .portrait").length), tell(frames)).toBe(portrait === CAST ? 0 : 1);
+    });
+  }, 120_000);
+
   test("a hide with no time removes the portrait as the line starts", async () => {
     await open(story(portrait, [SHOWING, "[[hide portrait]] Quietly."]), async (page) => {
       const frames = await call<Frame[]>(page, "advance", ".portrait", 600);
@@ -210,14 +220,19 @@ describe("in Chromium, a cast's card during and after a timed hide (I-4090)", ()
     });
   }, 120_000);
 
-  test("a character who comes back during a hide has one card, even with a style that fades it out", async () => {
-    await open(story(CAST, [SHOWING, "[[hide portrait over 4s]] Quietly.", "MIA: [[show portrait mia]] Back."], FADES), async (page) => {
-      await call(page, "advance", ".portrait", 200);
-      const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
-      expect(Math.max(...frames.filter(({ at }) => at > 60).map(({ looks }) => looks.length)), tell(frames)).toBe(1);
-      expect(drawnOf(frames.at(-1)!.looks, "mia"), tell(frames)).toBe(1);
-    });
-  }, 120_000);
+  test.each(["", "[[hide portrait]] ", "[[hide mia]] "])(
+    "a character who comes back during a hide has one card, even with a style that fades it out: `%s[[show portrait mia]]`",
+    async (hide) => {
+      const lines = [SHOWING, "[[hide portrait over 4s]] Quietly.", `MIA: ${hide}[[show portrait mia]] Back.`];
+      await open(story(CAST, lines, FADES), async (page) => {
+        await call(page, "advance", ".portrait", 200);
+        const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+        expect(Math.max(...frames.filter(({ at }) => at > 60).map(({ looks }) => looks.length)), tell(frames)).toBe(1);
+        expect(drawnOf(frames.at(-1)!.looks, "mia"), tell(frames)).toBe(1);
+      });
+    },
+    120_000,
+  );
 
   test("a hide with no time ends a running hide when the same line then shows another character", async () => {
     await open(story(CAST, [SHOWING, "[[hide portrait over 4s]] Quietly.", "[[hide portrait]] [[show portrait leo]] Leo is here."]), async (page) => {
@@ -254,6 +269,19 @@ describe("in Chromium, a cast's card during and after a timed hide (I-4090)", ()
           }
         });
       }
+    },
+    120_000,
+  );
+
+  test.each(["[[hide portrait over 0.3s]] Next.", "MIA: [[hide portrait over 0.3s]] Next."])(
+    "a card kept by its words takes the second hide of `%s`",
+    async (line) => {
+      await open(story(TALKING_CAST, [SHOWING, "MIA: [[hide portrait over 4s]] Goodbye.", line]), async (page) => {
+        await call(page, "advance", ".portrait", 200);
+        const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+        expect(Math.min(...drawnBetween(frames, 0, 80)), tell(frames)).toBeGreaterThan(0.4);
+        expect(new Set(drawnBetween(frames, 520, 900)), tell(frames)).toEqual(new Set([0]));
+      });
     },
     120_000,
   );
