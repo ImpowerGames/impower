@@ -425,8 +425,8 @@ function runsAfterMove(command, tokens, move, start) {
     return text;
   };
   const before = flow(0, move.start), between = flow(move.end, start);
-  if (before === null || between === null) return false;
-  if (!between.replaceAll("&&", "").trim() && !/[\r\n]/.test(between)) return !before.includes("||");
+  if (!move.leads || before === null || between === null) return false;
+  if (!between.replaceAll("&&", "").trim() && !/[\r\n]/.test(between)) return !before.includes("|");
   return !between.replaceAll("&&", "").replaceAll(";", "").trim() && !before.replaceAll(";", "").trim();
 }
 function operations(command, shell, cwd, depth = 0, locationState = null) {
@@ -524,7 +524,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         if (target && !locationError) {
           const prior = [...possibleCwds];
           if (["pushd", "push-location"].includes(name)) locationStack.push(prior);
-          move = { start: token.start, end: tokens.at(-1).end, to: [...new Set(cwdsAt(token.start).map(from => path.resolve(from, target)))] };
+          move = { leads: i === 0, start: token.start, end: tokens.at(-1).end, to: [...new Set(cwdsAt(token.start).map(from => path.resolve(from, target)))] };
           for (const possible of prior) {
             const next = absoluteLiteral(possible, target);
             try {
