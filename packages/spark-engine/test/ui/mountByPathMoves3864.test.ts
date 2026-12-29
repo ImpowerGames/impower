@@ -17,7 +17,7 @@ define style.headed {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   backdrop { image }
 }
 

@@ -25,12 +25,10 @@ define character.sam {
 }
 `;
 
-const castLayout = (portrait: string) => `layout main {
-  stage {
-    cast {
-      template.actor {
-        ${portrait} { image }
-      }
+const castLayout = (portrait: string) => `replace layout stage {
+  cast {
+    template.actor {
+      ${portrait} { image }
     }
   }
 }

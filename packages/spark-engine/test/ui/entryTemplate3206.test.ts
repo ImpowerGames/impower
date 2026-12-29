@@ -198,11 +198,9 @@ layout phone {`,
 
 describe("a cast's entries come from its template elements (#3206)", () => {
   const story = (templates: string) => `${CHARACTERS}
-layout main {
-  stage {
-    cast {
+replace layout stage {
+  cast {
 ${templates}
-    }
   }
 }
 
@@ -250,11 +248,9 @@ end
 
 describe("a saved cast entry follows its character's template (#3206)", () => {
   const story = (templates: string[]) => `${CHARACTERS}
-layout main {
-  stage {
-    cast {
-      ${templates.join("\n      ")}
-    }
+replace layout stage {
+  cast {
+    ${templates.join("\n      ")}
   }
 }
 
@@ -349,7 +345,7 @@ end
       `${CHARACTERS}
 store selected = "mia"
 
-layout main {
+replace layout stage {
   cast {
     template.other { fallback { image } }
     template.special #speaker={selected} { portrait { image } }

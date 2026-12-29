@@ -341,12 +341,14 @@ end
   src = "https://example.com/red.png"
 }
 
+replace layout stage {
+  portrait #clear {
+    image
+  }
+}
 layout main {
   content #kind=action #clear {
     text
-  }
-  portrait #clear {
-    image
   }
 }
 

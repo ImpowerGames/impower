@@ -26,7 +26,7 @@ const story = (phone: string, lines: string, log = "#advance=auto #pause=0s") =>
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 

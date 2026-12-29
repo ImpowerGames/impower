@@ -506,7 +506,7 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 
@@ -559,7 +559,7 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 

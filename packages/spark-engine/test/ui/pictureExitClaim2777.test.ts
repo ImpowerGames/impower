@@ -10,12 +10,12 @@ const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -258,7 +258,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout stage {
   left {
     portrait #clear {
       image

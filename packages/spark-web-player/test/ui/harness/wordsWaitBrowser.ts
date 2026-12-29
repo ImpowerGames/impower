@@ -27,8 +27,10 @@ export const LAYOUTS = `layout page {
   margin { slot { main } }
 }
 
-layout main {
+replace layout stage {
   portrait #clear { image }
+}
+layout main {
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }

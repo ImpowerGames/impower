@@ -27,12 +27,10 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }

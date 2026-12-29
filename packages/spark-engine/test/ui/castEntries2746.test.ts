@@ -27,12 +27,10 @@ define character.sam {
 }
 `;
 
-const castLayout = (portrait: string) => `layout main {
-  stage {
-    cast {
-      template.actor {
-        ${portrait} { image }
-      }
+const castLayout = (portrait: string) => `replace layout stage {
+  cast {
+    template.actor {
+      ${portrait} { image }
     }
   }
 }
@@ -576,13 +574,11 @@ end
 
   test("an entry copies every element written in the cast's template, so a name beside the picture goes to the speaker's entry", async () => {
     const source = `${CHARACTERS}
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-        speakername { text }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
+      speakername { text }
     }
   }
 }
@@ -614,13 +610,11 @@ end
 
   test("a name inside a cast leaves the built-in dialogue box to show the line", async () => {
     const { h, ui } = await playThrough(`${CHARACTERS}
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-        speakername { text }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
+      speakername { text }
     }
   }
 }
@@ -779,10 +773,8 @@ component actor_template {
   end
 }
 
-layout main {
-  stage {
-    cast { template.entry { actor_template } }
-  }
+replace layout stage {
+  cast { template.entry { actor_template } }
 }
 
 scene start

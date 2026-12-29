@@ -650,11 +650,9 @@ define character.toby {
   name = "TOBY"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor { portrait${clear} { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait${clear} { image } }
   }
 }
 
@@ -711,21 +709,17 @@ end
   const layouts: Record<string, { layout: string; again: string; open?: string }> = {
     "in the second cast of a layout": {
       again: "toby",
-      layout: `layout main {
-  stage {
-    cast { template.left #speaker=iris { portrait { image } } }
-    cast { template.right #speaker=toby { portrait { image } } }
-  }
-}`,
+      layout: `replace layout stage {
+        cast { template.left #speaker=iris { portrait { image } } }
+  cast { template.right #speaker=toby { portrait { image } } }
+      }`,
     },
     "in the cast of a second layout": {
       again: "toby",
       open: "  [[open side]]\n",
-      layout: `layout main {
-  stage {
-    cast { template.left #speaker=iris { portrait { image } } }
-  }
-}
+      layout: `replace layout stage {
+        cast { template.left #speaker=iris { portrait { image } } }
+      }
 
 layout side {
   stage {
@@ -735,12 +729,10 @@ layout side {
     },
     "in a cast and in an element of the same name beside it": {
       again: "iris",
-      layout: `layout main {
-  stage {
-    portrait { image }
-    cast { template.actor { portrait { image } } }
-  }
-}`,
+      layout: `replace layout stage {
+        portrait { image }
+  cast { template.actor { portrait { image } } }
+      }`,
     },
   };
   for (const [place, { layout, again, open = "" }] of Object.entries(layouts)) {

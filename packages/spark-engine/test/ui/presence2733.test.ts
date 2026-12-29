@@ -277,7 +277,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
@@ -325,7 +325,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }

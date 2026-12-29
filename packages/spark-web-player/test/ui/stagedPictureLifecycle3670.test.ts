@@ -11,18 +11,16 @@ import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness"
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `layout main {
-  stage {
-    sigil {
-      image
-    }
-    badge {
-      image
-    }
-    portrait {
-      image
-      mask
-    }
+const SOURCE = `replace layout stage {
+  sigil {
+    image
+  }
+  badge {
+    image
+  }
+  portrait {
+    image
+    mask
   }
 }
 

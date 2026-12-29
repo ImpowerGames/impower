@@ -460,9 +460,11 @@ const OUTLASTING: { name: string; text: string; beats: string[] }[] = [
 layout other {
   portrait #clear { image }
 }
+replace layout stage {
+  portrait { image }
+}
 layout main {
-  stage { portrait { image } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -552,9 +554,11 @@ end
   {
     name: "a picture shown over an element's own picture and then hidden",
     text: `${IMAGES}
+replace layout stage {
+  illustration { image "MAP" }
+}
 layout main {
-  stage { illustration { image "MAP" } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -618,9 +622,11 @@ end
     text: `layout other {
   portrait #clear { image }
 }
+replace layout stage {
+  portrait { image }
+}
 layout main {
-  stage { portrait { image } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -692,8 +698,10 @@ end
   {
     name: "empty content elements with a style of their own",
     text: `${IMAGES}
+replace layout stage {
+  portrait #clear { image #opacity="0.9" }
+}
 layout main {
-  stage { portrait #clear { image #opacity="0.9" } }
   textbox { content #kind=dialogue #clear { text #color="white" } }
 }
 scene start

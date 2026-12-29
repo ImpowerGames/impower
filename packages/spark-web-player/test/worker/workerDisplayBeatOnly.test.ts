@@ -298,12 +298,12 @@ const SWAPPED = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
 
-layout main {
-  stage {
-    backdrop.portrait #clear {
-      image
-    }
+replace layout stage {
+  backdrop.portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

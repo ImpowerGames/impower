@@ -101,13 +101,11 @@ define animation.bob {
 }
 `;
 
-const castLayout = (portrait: string) => `layout main {
+const castLayout = (portrait: string) => `replace layout stage {
   backdrop { image }
-  stage {
-    cast {
-      template.actor {
-        ${portrait} { image }
-      }
+  cast {
+    template.actor {
+      ${portrait} { image }
     }
   }
 }

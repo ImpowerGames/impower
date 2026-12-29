@@ -21,7 +21,7 @@ const says = (text: string): TextInstruction[] => [{ control: "show", text }] as
 
 const sparkleOf = (layouts: string) => compileProgram(layouts).sparkle;
 
-const cast = (portrait: string) => `layout main {
+const cast = (portrait: string) => `replace layout stage {
   cast {
     template.actor {
       ${portrait} { image }
@@ -163,12 +163,12 @@ describe("who a cast holds", () => {
 });
 
 describe("which card a character gets", () => {
-  const TEMPLATES = `layout main {
-  cast {
+  const TEMPLATES = `replace layout stage {
+    cast {
     template.actor { portrait { image } }
     template.actor.tall #speaker=mia { portrait { image }; backdrop { image } }
   }
-}
+  }
 `;
 
   test("the template that names the character is chosen, and only its elements take pictures", () => {

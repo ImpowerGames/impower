@@ -30,10 +30,12 @@ define style.told {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -325,10 +327,12 @@ define style.told {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content.told #kind=action #clear {
     text
   }

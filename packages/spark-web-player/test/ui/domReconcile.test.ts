@@ -3,15 +3,15 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const V1 = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const V1 = `replace layout stage {
+  backdrop #clear {
+    image
   }
+  portrait #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -22,12 +22,12 @@ const V1 = `layout main {
 
 const PLACED = V1.replace("stage {", 'stage #position="absolute" #display="flex" {');
 
-const V2 = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
+const V2 = `replace layout stage {
+  backdrop #clear {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

@@ -9,8 +9,10 @@ define image.DUSK {
   src = "https://example.com/dusk.png"
 }
 
-layout main {
+replace layout stage {
   backdrop { image "BG" }
+}
+layout main {
   textbox { content #kind=dialogue { text } }
 }
 

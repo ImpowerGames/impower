@@ -20,11 +20,9 @@ define animation.slow_pan {
   }
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
   }
 }
 `;
