@@ -49,11 +49,12 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - test-suite runs under its `.git/test-suites/`
 - unrecognised folders in session scratch, listed but never removed
 - the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes
+- finished runs' [coordinator pointers](references/locations.md#coordinator-pointers), with their run records
 - expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots
 - killed review launchers' `impower-codex-home-*` login copies
 
-A directory holding a run record that a coordinator pointer under `.git/orchestrate-issues/` names stays, with the pointer on its row, until `integration.mjs retire` retires that run.
+A directory whose run record a pointer names stays, with the pointer on its row. `--remove` touches no pointer.
 
 Before interpreting a row for one of these, read [other locations](references/locations.md).
 

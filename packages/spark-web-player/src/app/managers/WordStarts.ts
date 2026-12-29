@@ -12,6 +12,7 @@ import { STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src
 import type { MorphLayer } from "../morph/MorphPlayback";
 import { animationsOf, endAfter } from "../utils/remainingMs";
 import { movesLetters } from "../utils/letterMotion";
+import { nextFire } from "./PreparedStart";
 
 const FRAME_MS = 1000 / 60;
 
@@ -27,6 +28,9 @@ export interface WordStartsHost {
   displayTime(time: number): number | undefined;
   clockTime(shown: number): number;
   waits(animation: globalThis.Animation): boolean;
+  restartsAt(animation: globalThis.Animation): number | undefined;
+  firesAt(): number | undefined;
+  bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
@@ -101,16 +105,16 @@ export class WordStarts {
   }
 
   resume(): number | undefined {
-    return this.answerAsked(false);
+    return this.answerAsked(false, this._host.firesAt());
   }
 
-  protected answerAsked(fired: boolean): number | undefined {
+  protected answerAsked(fired: boolean, firesAt?: number): number | undefined {
     if (this._asked.length === 0 || this._host.paused()) {
       return undefined;
     }
     const now = this._host.now();
-    const missed = (this._host.preciseNow(now) - now) / FRAME_MS;
-    const fires = now + FRAME_MS * (fired ? Math.floor(missed) : Math.ceil(missed + 1));
+    const precise = this._host.preciseNow(now);
+    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
       answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
@@ -177,7 +181,7 @@ export class WordStarts {
         ...this._host
           .layersIn(end)
           .filter(({ span }) => waits === "motion" || (span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null && span.closest(`[${LEAVING_ATTRIBUTE}]`) === null))
-          .map((layer) => ({ from: layer.holdsChange() ? fires : now, left: layer.changeLeft() }))
+          .map((layer) => ({ from: layer.holdsChange() ? fires : Math.max(now, this._host.bendsFrom() ?? now), left: layer.changeLeft() }))
           .map(({ from, left }) => (left > 0 ? from + left : 0)),
       ]),
     );
@@ -206,6 +210,10 @@ export class WordStarts {
 
   protected end(animation: globalThis.Animation, now: number, fires: number): number {
     const waits = this._host.waits(animation);
+    const restarts = this._host.restartsAt(animation);
+    if (restarts !== undefined) {
+      return endAfter(animation, now, restarts, true);
+    }
     return endAfter(animation, now, waits ? fires : now + FRAME_MS, waits);
   }
 }
