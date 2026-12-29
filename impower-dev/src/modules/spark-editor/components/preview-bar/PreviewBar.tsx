@@ -7,6 +7,7 @@ import {
   DropdownTrigger,
   ExpandIcon,
   PinFillIcon,
+  PinPlayedIcon,
   ScissorsIcon,
   SettingsIcon,
   ShrinkIcon,
@@ -96,6 +97,7 @@ const READOUT_ICONS = {
   forced: <DetourIcon data-icon="detour" class="text-warning" />,
   clipped: <ScissorsIcon data-icon="scissors" class="text-warning" />,
   pinned: <PinFillIcon data-icon="pin-fill" class="text-accent" />,
+  played: <PinPlayedIcon data-icon="pin-played" class="text-accent" />,
   failure: <WarningIcon data-icon="warning" class="text-error" />,
   stopped: <StopSignIcon data-icon="stop-sign" class="text-warning" />,
 };

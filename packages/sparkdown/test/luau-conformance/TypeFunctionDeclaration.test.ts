@@ -73,7 +73,7 @@ describe("type function declaration", () => {
     const { errors, warnings, recorded } = run([
       { uri: "inmemory:///main.sd", text: `external harness_record(v)\n\nscene start\n  run "helpers"\n  done\nend\n` },
       {
-        uri: "inmemory:///helpers.luau",
+        uri: "inmemory:///helpers.sdm",
         text: `local a = 5\nharness_record(a)\ntype function F(t)\n    return t\nend\nharness_record(a)\n`,
       },
     ], context);

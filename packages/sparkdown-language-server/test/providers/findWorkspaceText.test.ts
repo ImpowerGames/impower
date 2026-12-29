@@ -174,7 +174,7 @@ describe("workspace/findText over three documents", () => {
     documents.add({
       textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: "scene start\nend" },
     });
-    const helpers = "file:///proj/lib/helpers.luau";
+    const helpers = "file:///proj/lib/helpers.sdm";
     const workspace = Object.create(SparkdownLanguageServerWorkspace.prototype) as SparkdownLanguageServerWorkspace;
     Object.assign(workspace, {
       _documents: documents,

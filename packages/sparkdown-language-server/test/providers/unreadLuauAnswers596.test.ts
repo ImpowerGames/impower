@@ -10,7 +10,7 @@ import { getSynthFields } from "../../src/utils/providers/getSynthFields";
 vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "file:///project/main.sd";
-const TOOLS = "file:///project/tools.luau";
+const TOOLS = "file:///project/tools.sdm";
 const MAIN_TEXT = `define color.brand = "#ff8800"
 
 define synth.beep {
@@ -56,7 +56,7 @@ describe("what the editor asks about a Luau file that no script reads", () => {
   ])("is answered the same with main.sd's program and with none: %s", async (_title, text, colors) => {
     const files = [
       { uri: MAIN, type: "script", name: "main", ext: "sd", text: MAIN_TEXT, version: 1, languageId: "sparkdown" },
-      { uri: TOOLS, type: "script", name: "tools", ext: "luau", text, version: 1, languageId: "sparkdown-luau" },
+      { uri: TOOLS, type: "script", name: "tools", ext: "sdm", text, version: 1, languageId: "sparkdown-luau" },
     ];
     const compiler = new SparkdownCompiler();
     compiler.configure({ files } as never);

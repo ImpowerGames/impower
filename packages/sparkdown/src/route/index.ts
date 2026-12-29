@@ -18,6 +18,7 @@ export {
   type RoutePin,
 } from "./routePins";
 export {
+  costsNothing,
   extendSeq,
   routeChargeAt,
   stepsBeforeDeparture,

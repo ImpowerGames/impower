@@ -18,6 +18,8 @@ export const TRIM_MARGIN = 2;
 
 export const TRIM_IDLE_MS = 1000;
 
+const TRIM_ANSWER_MS = 5000;
+
 export function paintedBox(alpha: ArrayLike<number>, width: number, height: number, margin: number): PaintedBox | undefined {
   let top = -1;
   for (let y = 0; y < height && top < 0; y++) {
@@ -103,7 +105,7 @@ export function workerTrimmer(view: Window & typeof globalThis): LayerTrimmer | 
   let broken = false;
   let next = 0;
   let idle: number | undefined;
-  const pending = new Map<number, (layer: TrimmedLayer | undefined) => void>();
+  const pending = new Map<number, { settle: (layer: TrimmedLayer | undefined) => void; deadline: number }>();
   const stop = () => {
     if (idle !== undefined) view.clearTimeout(idle);
     idle = undefined;
@@ -113,28 +115,37 @@ export function workerTrimmer(view: Window & typeof globalThis): LayerTrimmer | 
   const fail = () => {
     broken = true;
     stop();
-    for (const settle of pending.values()) settle(undefined);
+    const waiting = [...pending.values()];
     pending.clear();
+    for (const request of waiting) {
+      view.clearTimeout(request.deadline);
+      request.settle(undefined);
+    }
   };
   const start = (): Worker | undefined => {
     if (worker || broken) return worker;
+    let url: string | undefined;
     try {
       const source = `const findBox = ${paintedBox.toString()};\n(${trimWorker.toString()})(self, findBox, ${TRIM_MARGIN});\n`;
-      const url = view.URL.createObjectURL(new view.Blob([source], { type: "text/javascript" }));
+      url = view.URL.createObjectURL(new view.Blob([source], { type: "text/javascript" }));
       worker = new view.Worker(url);
-      view.URL.revokeObjectURL(url);
     } catch {
       fail();
       return undefined;
+    } finally {
+      if (url !== undefined) view.URL.revokeObjectURL(url);
     }
     worker.onerror = fail;
+    worker.onmessageerror = fail;
     worker.onmessage = (event: MessageEvent) => {
       const { id, image, box, width, height } = event.data as { id: number; image?: ImageBitmap; box?: PaintedBox; width?: number; height?: number };
-      const settle = pending.get(id);
+      const request = pending.get(id);
       pending.delete(id);
       const layer = image && box && width && height ? { image, box, width, height } : undefined;
-      if (settle) settle(layer);
-      else image?.close();
+      if (request) {
+        view.clearTimeout(request.deadline);
+        request.settle(layer);
+      } else image?.close();
       if (pending.size === 0) idle = view.setTimeout(stop, TRIM_IDLE_MS);
     };
     return worker;
@@ -146,12 +157,14 @@ export function workerTrimmer(view: Window & typeof globalThis): LayerTrimmer | 
     if (!target) return Promise.resolve(undefined);
     const id = ++next;
     return new Promise((resolve) => {
-      pending.set(id, resolve);
+      const deadline = view.setTimeout(fail, TRIM_ANSWER_MS);
+      pending.set(id, { settle: resolve, deadline });
       const copy = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
       try {
         target.postMessage({ id, bytes: copy, type }, [copy as ArrayBuffer]);
       } catch {
         pending.delete(id);
+        view.clearTimeout(deadline);
         if (pending.size === 0) idle = view.setTimeout(stop, TRIM_IDLE_MS);
         resolve(undefined);
       }

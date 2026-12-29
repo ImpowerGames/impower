@@ -8,12 +8,13 @@ import { WriteTextMessage } from "../classes/messages/WriteTextMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
-import type { LineText, UIState, UIStateStore } from "../state/UIStateStore";
+import { lineAt, sameLabels, type LineText, type UIState, type UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
-import { clockOf, openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
+import { sameValue } from "../utils/changedRecords";
+import { clockOf, openingHold, placeText, typesOverTime, wordsWait, writesOnReached, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
 import { holdsWords } from "../utils/streamTemplate";
@@ -68,7 +69,7 @@ export class TextChannel {
     protected readonly _store: UIStateStore,
     protected readonly _tree: Pick<
       ElementTree,
-      "admits" | "clearReach" | "forgetSlots" | "limited" | "lineTargets" | "noteSlots" | "textElements"
+      "admits" | "clearReach" | "forgetSlots" | "limited" | "lineTargets" | "noteSlots" | "passedBy" | "textElements"
     >,
     protected readonly _clears: Pick<LiveClears, "empty" | "fully" | "livePaths" | "marks" | "paths">,
     protected readonly _timeline: Pick<
@@ -84,7 +85,7 @@ export class TextChannel {
       | "settleMark"
     >,
     protected readonly _motions: Pick<BeatMotions, "replayTime">,
-    protected readonly _composer: Pick<BeatComposer, "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
+    protected readonly _composer: Pick<BeatComposer, "entersLater" | "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
     protected readonly _port: TextPort,
   ) {}
 
@@ -168,7 +169,10 @@ export class TextChannel {
           } else {
             delete this._state.lineText?.[target];
           }
-          delete this._state.textWritten?.[target];
+          delete this._state.textPassed?.[target];
+          if (!ownEntry(this._state.lineText, target)) {
+            delete this._state.textWritten?.[target];
+          }
           this.#presented.delete(target);
         }
         if (rule.reach === "line" || rule.reach === "marked") {
@@ -188,8 +192,18 @@ export class TextChannel {
     delete this._state.text?.[target];
     delete this._state.writtenTexts?.[target];
     delete this._state.lineText?.[target];
+    delete this._state.textPassed?.[target];
     delete this._state.textWritten?.[target];
     this.#presented.delete(target);
+  }
+
+  #notePassed(target: string): void {
+    const passed = lineAt(this._state.line, target)?.passed;
+    if (passed) {
+      setOwnEntry((this._state.textPassed ??= {}), target, [...passed]);
+    } else {
+      delete this._state.textPassed?.[target];
+    }
   }
 
   #append(state: TextState[], sequence: TextInstruction[]) {
@@ -244,7 +258,7 @@ export class TextChannel {
       complete: instant,
       current: sequence,
       currentShown: shown,
-      line: this._state.line,
+      line: lineAt(this._state.line, target),
     });
   }
 
@@ -259,7 +273,7 @@ export class TextChannel {
   }
 
   #typedFor(target: string, el: Element, presented: PresentedText): TextInstruction[] | undefined {
-    if (!this._tree.admits(el, presented.line)) {
+    if (!this._tree.admits(el, presented.line, target)) {
       return undefined;
     }
     const states = (this._port.textFor(target, el) ?? []).map((s) => ({ ...s }));
@@ -281,12 +295,13 @@ export class TextChannel {
   #save(target: string, sequence: TextInstruction[]) {
     this._state.text ??= {};
     this.#append(ownList(this._state.text, target), sequence);
-    const line = this._state.line;
+    this.#notePassed(target);
+    const line = lineAt(this._state.line, target);
     if (line) {
       this._state.lineText ??= {};
       const written = ownList(this._state.lineText, target);
       const last = written.at(-1);
-      if (last && last.variant === line.variant && last.speaker === line.speaker) {
+      if (last && sameLabels(last, line) && sameValue(last.passed, line.passed)) {
         this.#append(last.text, sequence);
         if (holdsWords(sequence)) {
           delete last.emptied;
@@ -346,7 +361,9 @@ export class TextChannel {
     await this.restoreOnto(target, this._tree.textElements(target));
   }
 
-  async restoreOnto(target: string, written: Element[]) {
+  async restoreOnto(target: string, within: Element[]) {
+    const passed = ownEntry(this._state.textPassed, target);
+    const written = within.filter((el) => this._tree.limited(el) || !this._tree.passedBy(el, target, passed));
     const silent = written.filter((el) => this._port.emptyClear(target, el));
     if (silent.length > 0) {
       await this.writeElements(target, silent, null, true);
@@ -414,7 +431,7 @@ export class TextChannel {
     const staying = (el: Element) => !sequence || !this._timeline.insideLeavingRoot(el);
     const elements = this._tree.textElements(target).filter(staying);
     const admitted = sequence
-      ? this._tree.lineTargets(target, this._state.line).filter(
+      ? this._tree.lineTargets(target, lineAt(this._state.line, target)).filter(
           (el) =>
             staying(el) &&
             (holdsWords(sequence) ||
@@ -550,7 +567,10 @@ export class TextChannel {
   ): Promise<unknown> {
     const textEffects = this._port.textEffectsFor(emittedSequence);
     const words = instant ? [] : emittedSequence.slice(shown);
-    const waits = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
+    const chosen = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
+    const waiting = !clock && !held;
+    const entersLater = !chosen && waiting && typesOverTime(words) && this._composer.entersLater(writing);
+    const waits = entersLater ? "resize" : chosen;
     const placed =
       clock && !instant && time != null
         ? placeText(emittedSequence, clockOf(clock, writing.map(({ id }) => id)), waits, time, shown)
@@ -567,17 +587,16 @@ export class TextChannel {
         ? { elements: writing.map((el) => el.id) }
         : {}),
     });
-    const waiting = !clock && !held;
     if (waiting && waits) {
       const hold = openingHold(words);
       this._composer.noteWaiting(write, writing, {
         waits,
-        until: [...new Set(writing.map((el) => this._timeline.boxEnd(el).id))],
+        until: entersLater ? [] : [...new Set(writing.map((el) => this._timeline.boxEnd(el).id))],
         ...(hold > 0 ? { hold } : {}),
       });
     }
     return this._port.emitSettled(
-      this._composer.onBeat(write, waiting && (waits !== undefined || words.some((event) => event.reached))),
+      this._composer.onBeat(write, waiting && (waits !== undefined || writesOnReached(words))),
     );
   }
 

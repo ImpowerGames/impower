@@ -407,8 +407,8 @@ describe("an internal error of the type checker (I-4191)", () => {
     ]);
   }, LIMIT);
 
-  it("in a .luau file is shown on its first line", async () => {
-    const uri = "inmemory:///main.luau";
+  it("in a .sdm file is shown on its first line", async () => {
+    const uri = "inmemory:///main.sdm";
     const { checks } = start([]);
     const compiler = newCompiler({ [uri]: ["--!strict", "local a = 1", TOO_DEEP, ""].join("\n") });
     expect(shown(await check(checks, compiler, uri))).toEqual([

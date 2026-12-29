@@ -58,14 +58,19 @@ export class MountedLayouts {
     return [showing, ...this.children(showing).flatMap((child) => this.within(child))];
   }
 
-  around(element: Element): MountedLayout | undefined {
+  holding(element: Element): MountedLayout | undefined {
     for (let at: Element | null = element; at; at = at.parent) {
       const showing = this._roots.get(at);
       if (showing) {
-        return this._showings.get(showing.key) === showing ? showing : undefined;
+        return showing;
       }
     }
     return undefined;
+  }
+
+  around(element: Element): MountedLayout | undefined {
+    const showing = this.holding(element);
+    return showing && this._showings.get(showing.key) === showing ? showing : undefined;
   }
 
   set(showing: MountedLayout): void {

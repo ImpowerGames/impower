@@ -27,11 +27,12 @@ export interface Chunk {
   with?: WithInstruction[];
 
   shown?: boolean;
-  inPrefix?: true;
+  inPair?: true;
   voicedSyllable?: boolean;
   punctuatedSyllable?: boolean;
   timingContinues?: boolean;
   pitch?: number;
+  pitchMultiplier?: number;
 
   speed: number;
 

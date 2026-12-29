@@ -3817,9 +3817,20 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   ">> *": {
                     "display": "inline",
                   },
+                  "@supports(anchor-name: none)": {
+                    "&:has(+ .text):not(:has(~ .stroke))": {
+                      "bottom": "anchor(bottom)",
+                      "left": "anchor(left)",
+                      "padding": "0",
+                      "position_anchor": "--outlined-text",
+                      "right": "anchor(right)",
+                      "top": "anchor(top)",
+                    },
+                  },
                   "color": "black",
                   "display": "block",
                   "inset": "0",
+                  "padding": "inherit",
                   "position": "absolute",
                   "text_stroke": "1",
                   "text_wrap": "wrap",
@@ -3935,6 +3946,9 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                 "text": {
                   "$name": "text",
                   "$type": "style",
+                  ".stroke + &": {
+                    "anchor_name": "--outlined-text",
+                  },
                   ">> *": {
                     "display": "inline",
                   },

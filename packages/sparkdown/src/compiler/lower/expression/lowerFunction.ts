@@ -1,3 +1,4 @@
+import { GLOBAL_PLACE } from "../../../program/localPlaces";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 
 import { type SyntaxNode } from "@lezer/common";
@@ -52,11 +53,12 @@ import {
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
-import { NilAdmission } from "../luau/nilAdmission";
+import { NilAdmission, recordedDeclarations } from "../luau/nilAdmission";
 import {
   bodyDeclarationAnswer,
   bodyLocalAnswer,
   listsLocal,
+  localPlace,
   mayAnswerDeclaration,
 } from "../luau/bodyLocalReads";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
@@ -221,7 +223,7 @@ export function reportReadingErrors(
 }
 
 export function functionArguments(func: AstExprFunction, ctx: LowerContext): Argument[] {
-  const nil = new NilAdmission(ctx, offsetAt(func.location.begin, ctx), func.generics);
+  const nil = new NilAdmission(recordedDeclarations(ctx, offsetAt(func.location.begin, ctx)), func.generics);
   const args = func.args.map(({ name, annotation }) => {
     const arg = new Argument(new Identifier(bindingName(name)), false, false);
     arg.admitsNil = nil.admitsNil(annotation);
@@ -354,7 +356,7 @@ function recordFreeReadAt(
     if (!readsLocal && !shadowed && !state.bodyLocalsSeen.has(name)) {
       state.bodyLocalsSeen.add(name);
       const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
-      state.bodyLocalReads?.push({ name, answer });
+      state.bodyLocalReads?.push({ name, answer, place: localPlace(name, at, state.ctx) });
       takenByLocal = !state.outsideFunction && mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
@@ -638,7 +640,7 @@ export function buildClosureExpression(
   synthName: string,
   upvals: string[],
   userArity: number,
-  globals?: ReadonlySet<string>,
+  localPlaces?: ReadonlyMap<string, string>,
   places?: CapturePlaces,
 ): Expression {
   const fnDivert = new DivertTarget(
@@ -647,7 +649,7 @@ export function buildClosureExpression(
   );
   return new ClosureExpression(
     fnDivert,
-    upvals.map((name) => new VariablePointerExpression(name, globals?.has(name), places?.get(name))),
+    upvals.map((name) => new VariablePointerExpression(name, localPlaces?.get(name), places?.get(name))),
     userArity,
   );
 }
@@ -655,18 +657,21 @@ export function buildClosureExpression(
 export interface BodyLocalRead {
   name: string;
   answer: string;
+  place?: string;
   unlisted?: true;
 }
 
 export const unlistedNames = (reads: readonly BodyLocalRead[]): string[] =>
   reads.filter(({ unlisted }) => unlisted).map(({ name }) => name);
 
-export function capturedGlobals(
+export function capturedPlaces(
   reads: readonly BodyLocalRead[],
   ctx: LowerContext,
-): Set<string> | undefined {
+): Map<string, string> | undefined {
   if (ctx.functionScopeStack?.length) return undefined;
-  return new Set(reads.filter(({ answer }) => answer === LOCAL_OUT_OF_SCOPE).map(({ name }) => name));
+  return new Map(
+    reads.map(({ name, answer, place = "" }) => [name, answer === LOCAL_OUT_OF_SCOPE ? GLOBAL_PLACE : place]),
+  );
 }
 
 export function lowerFunctionBody(
@@ -862,7 +867,7 @@ export function lowerFunctionExpression(
     synthName,
     upvals,
     userArity,
-    capturedGlobals(bodyLocalReads, ctx),
+    capturedPlaces(bodyLocalReads, ctx),
     places,
   );
 }

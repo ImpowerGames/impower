@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // agent-tooling-timeout-ms: 600000
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -53,6 +54,7 @@ const deps = {
   processes: () => ({ ok: true, list: [...processes] }),
   driverHome: () => path.join(scratch, "driver"),
   tmpdir: () => scratch,
+  reviewerSlotRoot: () => path.join(scratch, "slots"),
   log: (...a) => lines.push(a.join(" ")),
 };
 const run = async (argv, over = {}) => {
@@ -62,6 +64,14 @@ const run = async (argv, over = {}) => {
 };
 const apply = (over) => run(["--apply", "--root", mainRoot], over);
 
+const duringRemoval = (issue, act) => {
+  let acted = 0;
+  const listing = () => {
+    const extra = fs.existsSync(`${pointerOf(issue)}.lock`) && ++acted ? act() || [] : [];
+    return { ok: true, list: [...processes, ...extra] };
+  };
+  return { processes: listing, acted: () => acted };
+};
 const pointerOf = (issue) => path.join(pointers, `acme_tickets-${issue}.json`);
 const rowOf = (out, issue) => out.split("\n").find((l) => new RegExp(`^\\w+\\s+acme/tickets#${issue}\\s`).test(l)) ?? `(no row for #${issue} in:\n${out})`;
 const writePointer = (issue, record, { hours = 48, host = "OTHERHOST", coordinator = `local_${issue}` } = {}) => {
@@ -130,6 +140,7 @@ try {
     125: [makeRun(125, { parent: open, dir: path.join(shared, "live") }), /its parent issue is open/],
     126: [makeRun(126, { parent: closed(48) }), /its record is of acme\/tickets#999, another run/],
     127: [makeRun(127, { parent: closed(48), tickets: { 900: { owner: { handle: { kind: "session", host: "OTHERHOST", id: "x" }, resuming: { launchDir: path.join(scratch, "resume-900-y") } } } } }), /its writer of #900 may still run: .*pid 4127 \(node\.exe\)/],
+    137: [makeRun(137, { parent: closed(48), tickets: { 900: { owner: { handle: { kind: "session", host: "OTHERHOST", id: "x" }, unconfirmedResume: { id: "r", launchDir: path.join(scratch, "resume-900-z") } } } } }), /its writer of #900 may still run: .*pid 4137 \(node\.exe\)/],
     128: [makeRun(128, { parent: closed(48) }), /Process \d+ holds .*acme_tickets-128\.json\.lock/],
     129: [makeRun(129, { parent: closed(48) }), /recovery of .*run\.json\.lock is in progress or was interrupted/],
     106: [makeRun(106, { parent: open }), /its parent issue is open; its record shows no published handoff/],
@@ -152,6 +163,7 @@ try {
   fs.writeFileSync(`${kept[129][0].record}.lock.recovery`, "{}");
   processes.push(
     { pid: 4127, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "resume-900-y")}"` },
+    { pid: 4137, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "resume-900-z")}"` },
     { pid: 4110, ppid: 1, name: "tail.exe", cmd: `tail -f "${path.join(kept[110][0].dir, "logs", "big.log")}"` },
     { pid: 4115, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "launch-900-x")}"` },
     { pid: 4119, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "launch-900-abc")}"` },
@@ -219,12 +231,9 @@ try {
 
   await check("a pointer a new coordinator replaces while it is being removed stays, with the record it named", async () => {
     const { dir, record } = makeRun(130, { parent: closed(48) });
-    let listed = 0;
-    const r = await apply({ processes: () => {
-      if (++listed === 2) writePointer(130, path.join(scratch, "successor", "run.json"), { hours: 0, coordinator: "local_new" });
-      return { ok: true, list: [...processes] };
-    } });
-    assert.equal(listed, 2, "the processes were not listed again before the removal");
+    const during = duringRemoval(130, () => writePointer(130, path.join(scratch, "successor", "run.json"), { hours: 0, coordinator: "local_new" }));
+    const r = await apply({ processes: during.processes });
+    assert.equal(during.acted(), 1, "the processes were not listed again before the removal");
     assert.equal(r.status, 0, r.out);
     assert.match(rowOf(r.out, 130), /^kept\s.*was replaced during cleanup and now names .*successor.* \(coordinator local_new\)/);
     assert.equal(JSON.parse(fs.readFileSync(pointerOf(130), "utf8")).coordinator, "local_new");
@@ -233,8 +242,9 @@ try {
 
   await check("a process that starts using the record after the run is judged keeps its pointer and record", async () => {
     const { dir, record } = makeRun(132, { parent: closed(48) });
-    let listed = 0;
-    const r = await apply({ processes: () => ({ ok: true, list: ++listed === 1 ? [...processes] : [...processes, { pid: 4132, ppid: 1, name: "node.exe", cmd: `node "${record}"` }] }) });
+    const during = duringRemoval(132, () => [{ pid: 4132, ppid: 1, name: "node.exe", cmd: `node "${record}"` }]);
+    const r = await apply({ processes: during.processes });
+    assert.equal(during.acted(), 1, "the processes were not listed again before the removal");
     assert.match(rowOf(r.out, 132), /^kept\s.*pid 4132 \(node\.exe\)/);
     assert.ok(fs.existsSync(pointerOf(132)) && fs.existsSync(record) && fs.existsSync(path.join(dir, "logs", "big.log")));
     fs.unlinkSync(pointerOf(132));
@@ -266,20 +276,14 @@ try {
 
   await check("a record that goes or comes back while its pointer is being removed keeps the pointer, without a failure", async () => {
     const going = makeRun(136, { parent: closed(48) });
-    let listed = 0;
-    const r = await apply({ processes: () => {
-      if (++listed === 2) fs.unlinkSync(going.record);
-      return { ok: true, list: [...processes] };
-    } });
-    assert.deepEqual([r.status, listed], [0, 2], r.out);
+    const leaves = duringRemoval(136, () => fs.unlinkSync(going.record));
+    const r = await apply({ processes: leaves.processes });
+    assert.deepEqual([r.status, leaves.acted()], [0, 1], r.out);
     assert.match(rowOf(r.out, 136), /^kept\s.*its record changed during cleanup/);
     const text = JSON.stringify({ version: 2 });
-    listed = 0;
-    const back = await apply({ processes: () => {
-      if (++listed === 2) fs.writeFileSync(going.record, text);
-      return { ok: true, list: [...processes] };
-    } });
-    assert.deepEqual([back.status, listed], [0, 2], back.out);
+    const returns = duringRemoval(136, () => fs.writeFileSync(going.record, text));
+    const back = await apply({ processes: returns.processes });
+    assert.deepEqual([back.status, returns.acted()], [0, 1], back.out);
     assert.match(rowOf(back.out, 136), /^kept\s/);
     assert.equal(fs.readFileSync(going.record, "utf8"), text);
     fs.unlinkSync(pointerOf(136));

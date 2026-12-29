@@ -4,10 +4,10 @@ import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
+import { namesLeading, type StartingRead, startingReadsOf } from "./StartingReads";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
 import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
-import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
 import { resolutionTap } from "../ResolutionTap";
@@ -18,6 +18,28 @@ import {
   SET_DECLARE,
   SET_INITIALIZE,
 } from "../../../../../program/ProgramInstructions";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import diagnostics from "./startingValues.diagnostics.ts";
+
+export type StartingValueRefusal =
+  | "starting-value-not-found"
+  | "starting-value-not-defined"
+  | "starting-value-builtin"
+  | "starting-value-place"
+  | "starting-value-style"
+  | "starting-value-running";
+
+export interface StartingValue {
+  readonly name: string;
+  readonly declarations: readonly VariableAssignment[];
+}
+
+export interface HeldRead extends StartingRead {
+  readonly holder: VariableAssignment;
+  readonly name: string;
+}
+
+type SetBefore = (source: VariableAssignment, reader: VariableAssignment) => boolean;
 
 export class VariableAssignment extends ParsedObject {
   // Whether preparation made the assignment a statement that runs (not a
@@ -28,6 +50,14 @@ export class VariableAssignment extends ParsedObject {
   get variableName(): string {
     return this.identifier?.name!;
   }
+  get place(): string {
+    return this.identifier?.place ?? "";
+  }
+
+  get placedName(): string {
+    return `${this.variableName}${this.place}`;
+  }
+
   public readonly expression: Expression | null = null;
   public readonly structDefinition: StructDefinition | null = null;
   public readonly isGlobalDeclaration: boolean;
@@ -99,12 +129,11 @@ export class VariableAssignment extends ParsedObject {
   }
 
   get isRefusedStore(): boolean {
-    return (
-      this.isRefusedAsDuplicate &&
-      this.typeName === "var" &&
-      !this.isDefineDeclaration &&
-      !this.isPropertyDeclaration
-    );
+    return this.isRefusedAsDuplicate && this.isStore;
+  }
+
+  get isStore(): boolean {
+    return this.typeName === "var" && !this.isDefineDeclaration && !this.isPropertyDeclaration;
   }
 
   override get typeName() {
@@ -244,7 +273,7 @@ export class VariableAssignment extends ParsedObject {
     emitter.emitObject(this.expression!);
     emitter.emit(
       Op.SetVar,
-      emitter.variable(this.variableName),
+      emitter.variable(this.placedName),
       0,
       (this.isNewTemporaryDeclaration ? SET_DECLARE : 0) |
         (this.isDeclarationInitializer ? SET_INITIALIZE : 0),
@@ -261,7 +290,7 @@ export class VariableAssignment extends ParsedObject {
   get resolutionKey(): string {
     const name = NUMBERED_SYNTHETIC_NAME.test(this.variableName)
       ? "__synth"
-      : this.variableName;
+      : this.placedName;
     return `set:${name}:${this.isNewTemporaryDeclaration ? "local" : "assign"}`;
   }
 
@@ -330,22 +359,6 @@ export class VariableAssignment extends ParsedObject {
       );
     }
 
-    // Initial var x = [intialValue] declaration, not re-assignment
-    if (this.isGlobalDeclaration) {
-      const variableReference = asOrNull(this.expression, VariableReference);
-      if (
-        variableReference &&
-        !variableReference.isConstantReference &&
-        !variableReference.readsVarargs &&
-        !variableReference.NamesFunction(context)
-      ) {
-        this.Error(
-          "A variable must be initialized to a number, string, boolean, constant, or divert target.",
-          variableReference.diagnosticSource,
-        );
-      }
-    }
-
     // Constants are immutable. This has to be checked OUTSIDE the
     // "unresolved name" branch below: constants are now registered in
     // `variableDeclarations`, so `ResolveVariableWithName` finds them and
@@ -374,6 +387,7 @@ export class VariableAssignment extends ParsedObject {
       const resolvedVarAssignment = context.ResolveVariableWithName(
         this.variableName,
         this,
+        this.place,
       );
 
       if (!resolvedVarAssignment.found) {
@@ -400,6 +414,69 @@ export class VariableAssignment extends ParsedObject {
           } else {
             this.RegisterAutoGlobal();
           }
+        }
+      }
+    }
+  }
+
+  public CheckStartingValue(context: Story, isSetBefore: SetBefore): void {
+    if (!this.isStore) return;
+    const isAlone = this.expression instanceof VariableReference;
+    for (const read of this.expression ? startingReadsOf(this.expression) : []) {
+      this.CheckStartingRead(read, isAlone, context, isSetBefore);
+    }
+    for (const read of this.discarded.flatMap(startingReadsOf)) {
+      this.CheckStartingRead(read, false, context, isSetBefore);
+    }
+  }
+
+  private CheckStartingRead(read: StartingRead, isAlone: boolean, context: Story, isSetBefore: SetBefore): void {
+    const { reference, path } = read;
+    if (reference.isConstantReference || reference.readsVarargs || reference.NamesFunction(context)) return;
+    const source = context.StartingValueNamedBy(reference, namesLeading(path));
+    const store = this.variableName;
+    if (source === null) {
+      if (!isAlone) return;
+      const refusal = diagnostics[context.StartingValueRefusal(reference)];
+      this.Report(report(refusal, { name: reference.name, store }), reference.diagnosticSource);
+      return;
+    }
+    const { name, declarations } = source;
+    if (declarations.includes(this)) {
+      this.Report(report(diagnostics["starting-value-of-itself"], { name }), reference.diagnosticSource);
+      return;
+    }
+    const isLate = (declaration: VariableAssignment) =>
+      (this.statementGlobals.includes(declaration) || !isSetBefore(declaration, this)) &&
+      (isAlone || context.GivesFirstValue(declaration));
+    const late = declarations.find(isLate);
+    if (late) {
+      const refusal = diagnostics[late.isDefineDeclaration ? "starting-value-built-later" : "starting-value-set-later"];
+      this.Report(report(refusal, { name, store }), reference.diagnosticSource);
+      return;
+    }
+    this.CheckFieldsRead(read, context, isSetBefore);
+  }
+
+  private CheckFieldsRead(read: StartingRead, context: Story, isSetBefore: SetBefore): void {
+    const paths = [read.path];
+    const seen = new Set<string>();
+    for (const path of paths) {
+      const key = JSON.stringify(path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const { holder, name: store, reference, path: held } of context.FieldsReadAt(path)) {
+        const source = context.StartingValueNamedBy(reference, namesLeading(held));
+        if (!source) continue;
+        const late = source.declarations.find((declaration) => !isSetBefore(declaration, holder));
+        if (!late) {
+          paths.push(held);
+        } else if (late === this) {
+          const refusal = report(diagnostics["starting-value-of-itself"], { name: source.name });
+          this.Report(refusal, read.reference.diagnosticSource);
+        } else if (late.isStore) {
+          const refusal = report(diagnostics["starting-value-set-later"], { name: source.name, store });
+          this.Report(refusal, reference.diagnosticSource);
         }
       }
     }

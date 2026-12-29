@@ -5,21 +5,25 @@ import {
   kindSetByNew,
   newPropertyKeyAt,
   newPropertyPlaceAt,
+  newPropertyValueAt,
   type NewPropertyPlace,
   type ProgramScript,
 } from "@impower/sparkdown/src/compiler/validators";
+import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower";
 import { KIND_DEFAULTS } from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, InsertTextFormat, MarkupKind, type Position } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
+import { WORD_AFTER } from "./configCursor";
 import { addConfigSettingsAt, configSettingText } from "./configSettingHelp";
 import { customPropertyText, getCustomPropertyCompletions } from "./customPropertyHelp";
-import { addDeclaredPropertyCompletions } from "./declaredPropertyHelp";
+import { addDeclaredPropertyCompletions, type DefinitionPlace, definitionPlacesAt } from "./declaredPropertyHelp";
 import { LIST_ITEM } from "./defineFieldPath";
+import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { getMorphCompletions } from "./getMorphCompletions";
 import { morphFieldText } from "./morphFieldText";
 import { asTableEntry } from "./structPropertyCompletion";
-import { addStructPropertyNameCompletions, KEYFRAME_POSITION_KEYWORDS } from "./structPropertyNames";
+import { addStructPropertyNameCompletions, holdsKeyframes, KEYFRAME_POSITION_KEYWORDS } from "./structPropertyNames";
 import { defineStyleImageText } from "./styleImageHelp";
 import { synthFieldsAt, synthFieldText } from "./synthFieldHelp";
 
@@ -28,8 +32,6 @@ type Scripts = ReadonlyMap<string, AnnotatedScript>;
 const TEXT_BEFORE_COMMENT = /^(?:(?!--)[^\r\n])*/;
 
 const CUSTOM_PROPERTY_BEFORE = /_[\p{L}\p{N}_]*$/u;
-
-const KEYFRAME_KINDS: ReadonlySet<string> = new Set(["animation", "texteffect"]);
 
 const SETS_PROPERTY = / (?:= |\{ \$0 \})$/;
 
@@ -95,7 +97,7 @@ const declaredProperties = (
 ): CompletionItem[] => {
   const { path } = place;
   if (type === "morph") return morphProperties(document, name, place, program, position);
-  if (KEYFRAME_KINDS.has(type) && path.length === 1 && path[0] === "keyframes") return KEYFRAME_POSITION_KEYWORDS.map(keyframePosition);
+  if (holdsKeyframes(type, path)) return KEYFRAME_POSITION_KEYWORDS.map(keyframePosition);
   const line = document.getLineText(position.line);
   const before = line.slice(0, position.character);
   const after = TEXT_BEFORE_COMMENT.exec(line.slice(position.character))![0];
@@ -107,7 +109,7 @@ const declaredProperties = (
   const completions = new Map<string, CompletionItem>();
   const at = path.map((segment) => `.${segment}`).join("");
   addStructPropertyNameCompletions(completions, program, config, "", type, name, at, " = ", true, before + after, position, []);
-  addDeclaredPropertyCompletions(completions, program, config, { type, name, amends: true }, path, after, false);
+  addDeclaredPropertyCompletions(completions, program, config, { type, name, amends: true }, path, before + after, position, false);
   if (type === "config") addConfigSettingsAt(completions, config, name, path, after);
   return [...completions.values()].map(asTableEntry);
 };
@@ -128,6 +130,47 @@ export const newPropertyCompletions = (
   if (synthFields) return synthFields;
   const declared = declaredProperties(document, kind, place, program, config, position);
   return declared.length > 0 ? declared.filter(({ label }) => !siblings.includes(label)) : null;
+};
+
+const NAME_LENGTH_READ = 256;
+
+const STARTS_WITH_DIGIT = /^\p{N}/u;
+
+const valueWrittenAt = (document: SparkdownDocument, tree: Tree, offset: number): Omit<ConfigDefineValueAt, "key"> | null => {
+  const read = (from: number, to: number) => document.read(from, to);
+  const string = stringPartNodeAt(tree, offset);
+  if (string?.part !== "text") {
+    const from = offset - NAME_BEFORE.exec(read(Math.max(0, offset - NAME_LENGTH_READ), offset))![0].length;
+    const to = offset + NAME_AFTER.exec(read(offset, offset + NAME_LENGTH_READ))![0].length;
+    if (STARTS_WITH_DIGIT.test(read(from, to))) return null;
+    return { from, to, quote: null, closed: false, compound: false, typedFrom: from, restTo: to };
+  }
+  const text = quotedTextAt(string.node, offset, read);
+  if (!text || (text.open !== '"' && text.open !== "'") || holdsCode(string.node)) return null;
+  const closed = read(text.to, text.to + 1) === text.open;
+  return {
+    from: string.node.from,
+    to: closed ? text.to + 1 : text.to,
+    quote: text.open,
+    closed,
+    compound: false,
+    typedFrom: text.from,
+    restTo: offset + WORD_AFTER.exec(read(offset, text.to))![0].length,
+  };
+};
+
+export const newPropertyValueAtCursor = (
+  document: SparkdownDocument,
+  tree: Tree,
+  scripts: Scripts,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  offset: number,
+): { places: readonly DefinitionPlace[]; value: ConfigDefineValueAt } | null => {
+  const written = program && valueWrittenAt(document, tree, offset);
+  const place = written && newPropertyValueAt(tree, written, document.read(0, document.length), document.uri);
+  const kind = place && kindAt(place, document.uri, scripts, program, config);
+  return kind ? { places: definitionPlacesAt(program, config, { ...kind, amends: true }, place.path), value: { ...written, key: place.key } } : null;
 };
 
 const propertyText = (

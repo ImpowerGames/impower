@@ -1,3 +1,4 @@
+import "./own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +10,7 @@ import { testShell } from "../../../skills/drive-web-editor/redgreen.mjs";
 
 export async function verifyRemoval(selected = "all") {
   const { create, remove, ownShellUsers } = filer;
-  const scratch = fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "filer-removal-"));
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "filer-removal-")));
   const root = path.join(scratch, "repo");
   fs.mkdirSync(root);
   console.log(`Scratch repository: ${root}`);
@@ -104,6 +105,50 @@ export async function verifyRemoval(selected = "all") {
     assert.match(fs.readFileSync(saved.leftovers[0].patch, "utf8"), /long untracked probe/);
     assert.equal(git(["config", "core.longpaths"]), "false");
     console.log("PASS: long paths, untracked patch, owned branch removal and external sentinels");
+  }
+  if (["all", "part-way"].includes(selected)) {
+    const owner = "part-way-filer", record = await create({ root, owner, toolingOnly: true });
+    const kept = path.join(record.tree, "ignored", "probe.txt");
+    fs.mkdirSync(path.dirname(kept));
+    fs.writeFileSync(kept, "ignored probe\n");
+    const preload = path.join(scratch, "part-way-preload.mjs");
+    fs.writeFileSync(preload, `import cp from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { syncBuiltinESMExports } from "node:module";
+const actual = cp.spawnSync;
+cp.spawnSync = function (file, args, options) {
+  const at = file === "git" ? args.indexOf("worktree") : -1;
+  if (at < 0 || args[at + 1] !== "remove") return actual(file, args, options);
+  const tree = args.at(-1);
+  const record = /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(tree, ".git"), "utf8"))[1].trim();
+  fs.rmSync(record, { recursive: true });
+  fs.unlinkSync(path.join(tree, "tracked.txt"));
+  return { status: 255, signal: null, stdout: "", stderr: "error: failed to delete '" + tree + "': Filename too long" };
+};
+syncBuiltinESMExports();
+`);
+    const earlier = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = `${earlier ? `${earlier} ` : ""}--import=${pathToFileURL(preload).href}`;
+    const helper = fileURLToPath(new URL("../../../scripts/filer-worktree.mjs", import.meta.url));
+    let stopped;
+    try { stopped = spawnSync(process.execPath, [helper, "remove", "--record", record.record, "--owner", owner], { cwd: root, windowsHide: true, encoding: "utf8" }); }
+    finally {
+      if (earlier === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = earlier;
+    }
+    assert.equal(stopped.status, 1, stopped.stdout + stopped.stderr);
+    assert.match(stopped.stderr, /stopped part-way .*Filename too long.* remain there and nothing more was removed/);
+    for (const named of [record.tree, record.record, `clean-worktrees.mjs --apply --root "${root}" --remove "${record.tree}"`]) assert.ok(stopped.stderr.includes(named), `the failure does not name ${named}:\n${stopped.stderr}`);
+    assert.equal(fs.readFileSync(kept, "utf8"), "ignored probe\n", "more was deleted after git stopped part-way");
+    assert.equal(JSON.parse(fs.readFileSync(record.record)).state, "active");
+    assert.ok(fs.existsSync(record.artifacts) && git(["branch", "--list", record.branch]), "the artifacts or the branch went");
+    const guard = fileURLToPath(new URL("../../../skills/clean-worktrees/clean-worktrees.mjs", import.meta.url));
+    const finished = spawnSync(process.execPath, [guard, "--apply", "--root", root, "--remove", record.tree], { cwd: root, windowsHide: true, encoding: "utf8" });
+    assert.equal(finished.status, 0, finished.stdout + finished.stderr);
+    assert.ok(!fs.existsSync(record.tree));
+    preserved();
+    console.log("PASS: a removal git stops part-way fails, keeps the rest of the tree, the record, the artifacts and the branch, and names the guarded command, which finishes it");
   }
   if (["all", "own-shells"].includes(selected)) {
     const owner = "own-shell-filer", record = await create({ root, owner, toolingOnly: true });

@@ -33,6 +33,8 @@ import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
+import { scrollEnd } from "../utils/scrollEnd";
+import { streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
 import {
@@ -58,6 +60,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PREPARED_FRAME_MS, PreparedStart } from "./PreparedStart";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
@@ -376,10 +379,6 @@ function singleFileSlicePicture(
 const COMMIT_WAIT_LIMIT_MS = 1_000;
 
 const HELD_REVEAL_MS = 3_600_000;
-
-const PREPARED_FRAME_MS = 1000 / 60;
-
-const PREPARED_FIRE_LIMIT_MS = 100;
 
 const LATE_GRACE_MS = 100;
 
@@ -1388,7 +1387,7 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false);
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this._wordStarts.resume();
+    this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
   }
 
@@ -1432,7 +1431,7 @@ export default class UIManager extends Manager {
     this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
     this._leaveCut = false;
-    this._unfired?.drop();
+    this._unfired.drop();
     this._hold.release();
     this.morphs?.open(false);
     for (const id of Object.keys(this._listeners)) {
@@ -1537,14 +1536,18 @@ export default class UIManager extends Manager {
       toward: 0,
       seen: el.scrollTop,
       hold: () => {
-        if (holdsBottom()) {
+        const turning = this._leaving.turnsPageIn(el);
+        if (holdsBottom() || turning) {
           hold(observer?.takeRecords() ?? []);
+        }
+        if (turning && el.scrollTop > endOf()) {
+          jump(endOf());
         }
       },
     };
     (el as any).__sdFollow = follow;
-    const atEnd = () =>
-      el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)));
+    const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
     const now = () => view?.performance.now() ?? Date.now();
     const settle = () => {
@@ -1556,16 +1559,17 @@ export default class UIManager extends Manager {
     const placed = (node: Element) =>
       Array.from(node.children).filter(
         (child): child is HTMLElement =>
-          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child),
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child) && !this._leaving.has(child),
       );
     const entries = () =>
       el.matches(BOTTOM_STREAM)
         ? placed(el)
         : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const inner = () => streamEntries(el).filter((entry) => !this.staged(entry) && !this._leaving.has(entry));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
-    const jump = (top: number) => {
+    const jump = (top: number, behavior: ScrollBehavior = "instant") => {
       if (typeof el.scrollTo === "function") {
-        el.scrollTo({ top, behavior: "instant" });
+        el.scrollTo({ top, behavior });
       } else {
         el.scrollTop = top;
       }
@@ -1595,6 +1599,7 @@ export default class UIManager extends Manager {
       node !== el &&
       el.contains(node) &&
       !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE) &&
+      !this._leaving.has(node) &&
       laidOut(node);
     const hold = (records: MutationRecord[]) => {
       if (!holdsBottom()) {
@@ -1612,7 +1617,7 @@ export default class UIManager extends Manager {
           return;
         }
         follow.moving = false;
-        jump(el.scrollHeight - el.clientHeight);
+        jump(endOf());
         return;
       }
       follow.anchors = follow.anchors.filter((anchor) => holding(anchor.node));
@@ -1636,12 +1641,8 @@ export default class UIManager extends Manager {
       }
     };
     const toEnd = () => {
-      follow.moving = true;
-      if (typeof el.scrollTo === "function") {
-        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-      } else {
-        el.scrollTop = el.scrollHeight;
-      }
+      follow.moving = !this._leaving.turnsPageIn(el);
+      jump(endOf(), follow.moving ? "smooth" : "instant");
       if (atEnd()) {
         follow.moving = false;
       }
@@ -1732,7 +1733,11 @@ export default class UIManager extends Manager {
     );
     const Observer = el.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      observer = new Observer(hold);
+      observer = new Observer((records) => {
+        if (records.some(({ target }) => !this._leaving.has(target as Element))) {
+          hold(records);
+        }
+      });
       observer.observe(el, {
         childList: true,
         subtree: true,
@@ -1792,7 +1797,7 @@ export default class UIManager extends Manager {
     return (
       this._waitingBatches.length > 0 ||
       this._applying > 0 ||
-      !!this._unfired ||
+      this._unfired.pending ||
       !!this._veil ||
       !!(this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch
     );
@@ -1813,10 +1818,10 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending() && !this.followsWords()) {
+      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsPending()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
-        if (this._unfired || this.drawingPending()) {
+        if (this._unfired.pending || this.drawingPending()) {
           this._waitingBatches.unshift(next);
           break;
         }
@@ -1825,7 +1830,7 @@ export default class UIManager extends Manager {
           continue;
         }
         if (next.waitsForSwap) {
-          const follower = this._waitingBatches[0];
+          const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
           if (!follower && this.awaitSwap(next)) {
             this._waitingBatches.unshift(next);
             break;
@@ -1842,10 +1847,26 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected followsWords(): boolean {
-    const [next] = this._waitingBatches;
+  protected followsPending(): boolean {
     const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch?.params;
-    return !!pending && !next!.direct && next!.beat === pending.beat && this._wordStarts.foresaw(pending);
+    if (!pending) {
+      return false;
+    }
+    const next = this._waitingBatches.find(({ follows }) => follows === undefined || follows !== pending.beat);
+    return !next || (!next.direct && next.beat === pending.beat && this._wordStarts.foresaw(pending));
+  }
+
+  protected holdsFollower(follows: number | undefined): boolean {
+    if (follows === undefined || this._applying > 0 || this._runningDirect) {
+      return false;
+    }
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    return (pending?.owner === this && pending.params.beat === follows) || this._waitingBatches.some(({ beat }) => beat === follows);
+  }
+
+  protected queueFollower(msg: NotificationMessage, follows: number): void {
+    const last = this._waitingBatches.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
+    this._waitingBatches.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
   }
 
   protected awaitSwap(batch: Waiting): boolean {
@@ -2679,12 +2700,13 @@ export default class UIManager extends Manager {
   protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
     const overlay = this.app.overlay;
     const view = overlay?.ownerDocument.defaultView;
-    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
-    const waiting = () =>
+    const named = () =>
       after.flatMap((id) => {
         const el = this.peekElement(id);
-        return el && el.isConnected && !this._presenceRequests.hidden.has(el) ? [el] : [];
+        return el?.isConnected ? [el] : [];
       });
+    const waiting = () => named().filter((el) => !this._presenceRequests.hidden.has(el));
+    const layout = () => named().flatMap((el) => this._layoutMotion.moving(el));
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
@@ -2832,6 +2854,7 @@ export default class UIManager extends Manager {
               applyAttributes,
               updateStyle: (el, style) => this.updateStyle(el, style),
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              schemeOf: (setting) => ColorSchemeHost.for(overlay).schemeOf(setting),
               applyScale: (root, params) =>
                 this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
@@ -3453,7 +3476,7 @@ export default class UIManager extends Manager {
 
   protected flushPendingBatch(force = false) {
     if (force) {
-      this._unfired?.fire();
+      this._unfired.fire();
     }
     this.applyPendingBatch(force);
     if (!force || this._applying > 0) {
@@ -3592,7 +3615,7 @@ export default class UIManager extends Manager {
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.some((origin) => origin && el.contains(origin))),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !this._leaving.still(el) && !origins.some((origin) => origin && el.contains(origin))),
       this.layoutChangesOf(params, ops, incoming),
     );
   }
@@ -3724,7 +3747,7 @@ export default class UIManager extends Manager {
     veil = false,
     now = false,
   ) {
-    this._unfired?.fire();
+    this._unfired.fire();
     const overlay = this.app.overlay;
     const staged = this.stagedSwap?.params === params;
     const before =
@@ -3749,7 +3772,7 @@ export default class UIManager extends Manager {
     } finally {
       this._applying -= 1;
       if (gated) {
-        this.armFire(params, now || !moves);
+        this._unfired.arm(params, now || !moves);
       } else if (!before) {
         this._batchMarks.fired(params);
       }
@@ -3757,60 +3780,22 @@ export default class UIManager extends Manager {
     if (before) {
       this.veilMade(params, before);
     }
-    this._wordStarts.start(params, !this._unfired);
+    this._unfired.tell(this._wordStarts.start(params, !this._unfired.pending));
   }
 
-  protected _unfired?: { fire: () => void; drop: () => void };
-
-  protected armFire(params: BatchElementsParams, now: boolean) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const settled = () => {
-      if (this._unfired !== unfired) {
-        return false;
-      }
-      this._unfired = undefined;
-      clearTimeout(timer);
-      return true;
-    };
-    const drop = () => {
-      if (settled()) {
-        this._batchMarks.dropped(params);
-      }
-    };
-    const fire = () => {
-      if (settled()) {
-        this._batchMarks.fired(params);
-        this._hold.open();
-        this.morphs?.open(this._inFrame);
-      }
-    };
-    const unfired = { fire, drop };
-    this._unfired = unfired;
-    const view = this.app.overlay?.ownerDocument.defaultView;
-    if (now || !view?.requestAnimationFrame) {
-      fire();
-      return;
-    }
-    const fireThenDrain = () => {
-      if (this._unfired === unfired) {
-        fire();
-        setTimeout(() => this.drainWaiting(), 0);
-      }
-    };
-    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
-    const frame = (time: number) => {
-      if (this._unfired !== unfired) {
-        return;
-      }
-      if (time < due) {
-        view.requestAnimationFrame(frame);
-        return;
-      }
-      this.inFrame(fireThenDrain);
-    };
-    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
-    view.requestAnimationFrame(frame);
-  }
+  protected _unfired = new PreparedStart<BatchElementsParams>({
+    hold: this._hold,
+    morphs: () => this.morphs,
+    view: () => this.app.overlay?.ownerDocument.defaultView,
+    now: () => this.documentNow(),
+    preciseNow: (now) => this.preciseNow(now),
+    lag: (now) => this.lag(now),
+    framed: () => this._inFrame,
+    inFrame: (run) => this.inFrame(run),
+    fired: (params) => this._batchMarks.fired(params),
+    dropped: (params) => this._batchMarks.dropped(params),
+    drain: () => this.drainWaiting(),
+  });
 
   protected _batchOps: readonly IMessage[] = [];
 
@@ -5012,8 +4997,17 @@ export default class UIManager extends Manager {
       this.endLeave();
       return;
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
-      this._waitingBatches.push({ messages: [], direct: { msg } });
+    const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
+      if (follows === undefined) {
+        this._waitingBatches.push({ messages: [], direct: { msg } });
+      } else {
+        this.queueFollower(msg, follows);
+      }
+      return;
+    }
+    if (follows !== undefined && !this._runningDirect) {
+      this.runDirect({ msg });
       return;
     }
     if (msg.method.startsWith("ui/")) {
@@ -6368,6 +6362,7 @@ export default class UIManager extends Manager {
       }
     }
 
+    const timed = startTime != null;
     if (targetPlayers.some((player) => player.endTimeUndelayed > 0)) {
       startTime ??= Number(document.timeline.currentTime);
     }
@@ -6380,7 +6375,7 @@ export default class UIManager extends Manager {
       }
     };
     const targetsPlayed = new Map(
-      targetPlayers.map((player) => [player, player.play(startTime, onExitEnd)]),
+      targetPlayers.map((player) => [player, player.play(startTime, onExitEnd, timed)]),
     );
     for (const { video, after } of newMovies) {
       void targetsPlayed.get(after)?.then(() => this.startMovie(video));
@@ -6409,6 +6404,7 @@ export default class UIManager extends Manager {
             ? undefined
             : startTime + (after?.endTimeUndelayed ?? 0),
           onEnd,
+          timed,
         ),
       );
     };

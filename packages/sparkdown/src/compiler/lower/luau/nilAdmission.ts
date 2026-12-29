@@ -59,6 +59,16 @@ const either = (first: Admission, second: Admission): Admission => {
 
 const NO_ARGUMENTS: TypeArguments = new Map();
 
+export type DeclarationReader = (kind: DeclarationKind, name: string) => FileDeclaration | undefined;
+
+export const recordedDeclarations =
+  (ctx: LowerContext, from: number): DeclarationReader =>
+  (kind, name) => {
+    const declaration = rawContext(ctx).fileDeclarations?.find(kind, name);
+    ctx.recordRead?.({ kind, value: `${name}=${declaration?.text ?? ""}`, node: name, from });
+    return declaration;
+  };
+
 export class NilAdmission {
   protected readonly _found = new Map<string, FileDeclaration | undefined>();
   protected readonly _decided = new Map<string, Admission>();
@@ -67,8 +77,7 @@ export class NilAdmission {
   protected readonly _own: TypeArguments;
 
   constructor(
-    protected readonly ctx: LowerContext,
-    protected readonly at: number,
+    protected readonly declarationOf: DeclarationReader,
     generics: readonly AstGenericType[] = [],
   ) {
     this._own = new Map(generics.map(({ name }) => [name, "refuses"]));
@@ -182,9 +191,8 @@ export class NilAdmission {
   protected find(kind: DeclarationKind, name: string): FileDeclaration | undefined {
     const key = `${kind} ${name}`;
     if (this._found.has(key)) return this._found.get(key);
-    const declaration = rawContext(this.ctx).fileDeclarations?.find(kind, name);
+    const declaration = this.declarationOf(kind, name);
     this._found.set(key, declaration);
-    this.ctx.recordRead?.({ kind, value: `${name}=${declaration?.text ?? ""}`, node: name, from: this.at });
     return declaration;
   }
 }

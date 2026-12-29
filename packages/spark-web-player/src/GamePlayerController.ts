@@ -103,7 +103,10 @@ import {
 import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
 import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
-import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
+import {
+  SkipBeatMessage,
+  type SkipBeatResult,
+} from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
 import {
   clearPlayerBarExecution,
   initialPlayerBarState,
@@ -124,8 +127,8 @@ import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/c
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
 import { SetGameVariableMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameVariableMessage";
 import { SetGameFunctionBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameFunctionBreakpointsMessage";
-import { RollBackGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
-import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
+import { RollBackGameMessage, type RollBackGameResult } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
+import { RollForwardGameMessage, type RollForwardGameResult } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
 import { StepGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
@@ -151,8 +154,6 @@ import { NO_BEAT_REFUSAL, PlayMessage } from "./main/workers/messages/PlayMessag
 import { startRefusalAt } from "./main/utils/startRefusal";
 import { StartPlayMessage } from "./main/workers/messages/StartPlayMessage";
 import { StopPlayMessage } from "./main/workers/messages/StopPlayMessage";
-import { LastRunMessage } from "./main/workers/messages/LastRunMessage";
-import type { RunMeeting } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import { conflate } from "./utils/conflate";
 import { describeSimulationFailure } from "./utils/describeSimulationFailure";
 import { programIdentity, type IdentifiableProgram } from "./utils/programIdentity";
@@ -165,22 +166,14 @@ import {
   type HostedValuesEvent,
 } from "./route/routeViewMessages";
 import {
-  changedPins,
-  LAST_RUN_CHANGED,
-  lastRunChange,
   DEFAULT_ROUTE_TOGGLES,
-  PIN_NOT_SAVED,
   routeTogglesFrom,
   type RouteKind,
-  type RoutePinChange,
   type RouteViewState,
 } from "./route/routeView";
+import { RouteChoicesController } from "./route/RouteChoicesController";
 import { SetRouteTogglesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRouteTogglesMessage";
-import {
-  SetRoutePinsMessage,
-  type RoutePin,
-} from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
-import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
+import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { DidChangeRouteTogglesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DidChangeRouteTogglesMessage";
 import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/window/ShowDocumentMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
@@ -384,6 +377,15 @@ export class GamePlayerController {
     tab: "route",
     pins: [],
   };
+  protected _routeChoices = new RouteChoicesController({
+    requestHost: (type, params) => this.requestHost(type, params),
+    askWorker: (type, params) => this.askWorkerGame(type, params),
+    show: (state) => {
+      this._routeState = { ...this._routeState, ...state };
+      this.renderRoute();
+    },
+    previewAgain: () => this.previewSteered(),
+  });
   protected _valueFields: StartingValuesFields = emptyFields();
 
   protected _valuesShownStart?: string;
@@ -1075,8 +1077,8 @@ export class GamePlayerController {
             },
           }
         : undefined,
-      onChangePins: this.handleRouteChangePins,
-      onPinLastRun: this.handleRoutePinLastRun,
+      onChangePins: this._routeChoices.change,
+      onPinLastRun: this._routeChoices.pinLastRun,
     });
     if (this._hosted) {
       sendProtocolMessage(
@@ -1113,10 +1115,10 @@ export class GamePlayerController {
         this.handleRouteToggle(action.routeKind, action.shown);
         return;
       case "changePins":
-        void this.handleRouteChangePins(action.change);
+        void this._routeChoices.change(action.change);
         return;
       case "pinLastRun":
-        void this.handleRoutePinLastRun();
+        void this._routeChoices.pinLastRun();
         return;
       case "tab":
         this.handleRouteTab(action.tab);
@@ -2682,30 +2684,11 @@ export class GamePlayerController {
   }
 
   protected handleSetRoutePins = async (message: SetRoutePinsMessage.Request) => {
-    await this.applyRoutePins(message.params.pins);
+    await this._routeChoices.take(message.params);
     return SetRoutePinsMessage.type.response(message.id, {});
   };
 
-  protected async applyRoutePins(pins: RoutePin[]) {
-    this._savedRoutePins = pins;
-    this.showRoutePins();
-    this.renderRoute();
-    const held = this._options?.routePins ?? [];
-    if (JSON.stringify(pins) === JSON.stringify(held)) {
-      return;
-    }
-    this._options ??= {};
-    this._options.routePins = pins;
-    const link = workspace?.gameLink;
-    if (!link) {
-      return;
-    }
-    try {
-      await link.request(SetRoutePinsMessage.type, { pins });
-    } catch (e) {
-      reportUnlessRestarted(e);
-      return;
-    }
+  protected async previewSteered() {
     if (this.playing) {
       return;
     }
@@ -2717,75 +2700,13 @@ export class GamePlayerController {
       }
       return;
     }
-    const startFrom = this._options.startFrom;
+    const startFrom = this._options?.startFrom;
     if (this._program && startFrom && startFrom.file in this._program.scripts) {
       await this.updatePreview(this._program, startFrom.file, startFrom.line);
     }
   }
 
   static readonly PIN_SAVE_TIMEOUT_MS = 5_000;
-
-  protected _savedRoutePins: RoutePin[] = [];
-
-  protected _pendingPinChanges: RoutePinChange[] = [];
-
-  protected showRoutePins() {
-    this._routeState = {
-      ...this._routeState,
-      pins: this._pendingPinChanges.reduce(changedPins, this._savedRoutePins),
-    };
-  }
-
-  protected handleRoutePinLastRun = async () => {
-    let run: RunMeeting[] | null = null;
-    try {
-      run =
-        (await workspace?.gameLink?.request(LastRunMessage.type, {}))?.run ??
-        null;
-    } catch (e) {
-      reportUnlessRestarted(e);
-    }
-    if (!run) {
-      this._routeState = {
-        ...this._routeState,
-        lastRun: undefined,
-        pinNote: LAST_RUN_CHANGED,
-      };
-      this.renderRoute();
-      return;
-    }
-    const change = lastRunChange(
-      this._pendingPinChanges.reduce(changedPins, this._savedRoutePins),
-      run,
-    );
-    if (change) {
-      await this.handleRouteChangePins(change);
-    }
-  };
-
-  protected handleRouteChangePins = async (change: RoutePinChange) => {
-    this._pendingPinChanges = [...this._pendingPinChanges, change];
-    this._routeState = { ...this._routeState, pinNote: undefined };
-    this.showRoutePins();
-    this.renderRoute();
-    let saved: RoutePin[] | undefined;
-    try {
-      saved = (await this.requestHost(ChangeRoutePinsMessage.type, change))
-        .pins;
-    } catch {
-      saved = undefined;
-    }
-    this._pendingPinChanges = this._pendingPinChanges.filter(
-      (pending) => pending !== change,
-    );
-    if (saved) {
-      await this.applyRoutePins(saved);
-      return;
-    }
-    this._routeState = { ...this._routeState, pinNote: PIN_NOT_SAVED };
-    this.showRoutePins();
-    this.renderRoute();
-  };
 
   protected requestHost<M extends string, P, R>(
     type: MessageProtocolRequestType<M, P, R>,
@@ -2896,13 +2817,17 @@ export class GamePlayerController {
   protected handleRollForwardGame = (message: RollForwardGameMessage.Request) =>
     this.rollGame(RollForwardGameMessage.type, message);
 
-  protected async rollGame(
-    type: typeof RollBackGameMessage.type | typeof RollForwardGameMessage.type,
-    message: RollBackGameMessage.Request | RollForwardGameMessage.Request,
+  protected async rollGame<
+    M extends string,
+    P,
+    R extends RollBackGameResult | RollForwardGameResult,
+  >(
+    type: MessageProtocolRequestType<M, P, R>,
+    message: { id: number | string; params: P },
   ) {
     const play = this._workerPlay;
     const run = play?.run ?? null;
-    let answer: RollBackGameMessage.Response["result"] | undefined;
+    let answer: R | undefined;
     try {
       answer = await this.askWorkerGame(type, message.params);
     } catch (e) {
@@ -2940,7 +2865,17 @@ export class GamePlayerController {
     return this.handleStepGame(StepGameMessage.type.request({ traversal }));
   }
 
-  skipBeat(direction: -1 | 1) {
+  async skipBeat(direction: -1 | 1): Promise<SkipBeatResult> {
+    if (this._workerPlay) {
+      const hold = this._launchState === "pause";
+      const params = { to: "beat", hold } as const;
+      const response = await (direction < 0
+        ? this.handleRollBackGame(RollBackGameMessage.type.request(params))
+        : this.handleRollForwardGame(
+            RollForwardGameMessage.type.request(params),
+          ));
+      return { moved: "result" in response && !!response.result?.moved };
+    }
     return this.requestHost(SkipBeatMessage.type, { direction }).catch(
       (e: unknown) => {
         console.error(e);
@@ -3325,6 +3260,7 @@ export class GamePlayerController {
       if (play.run != null) {
         link
           .request(StopPlayMessage.type, { run: play.run })
+          .then((stopped) => this._routeChoices.runEnded(stopped))
           .catch((e) => reportUnlessRestarted(e));
       }
       return false;
@@ -3345,6 +3281,7 @@ export class GamePlayerController {
         ...(save !== undefined ? { save } : {}),
       });
       play.run = built.run;
+      void this._routeChoices.runEnded(built);
       if (built.refusal) {
         if (current()) {
           this._workerPlay = undefined;
@@ -3483,7 +3420,9 @@ export class GamePlayerController {
       });
       if (stopped?.choices && !this._workerPlay) {
         this._routeState = { ...this._routeState, lastRun: stopped.choices };
-        this.renderRoute();
+      }
+      if (stopped) {
+        void this._routeChoices.runEnded(stopped);
       }
       return stopped?.location ?? null;
     } catch (e) {
@@ -4259,7 +4198,12 @@ export class GamePlayerController {
       }
     }
     if (this._workerAppFresh) {
-      restoreWorkerDebugger(link, this._playAudio, this._options);
+      restoreWorkerDebugger(
+        link,
+        this._playAudio,
+        this._options,
+        this._routeChoices.told,
+      );
     }
     if (intent !== this._previewOutputIntent) return false;
     const displayedApp = this._previewOutputApp;

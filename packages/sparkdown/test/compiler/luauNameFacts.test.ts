@@ -5,6 +5,7 @@ import { AstExprFunction, AstExprLocal, AstStatFor, AstStatForIn, AstStatLocal, 
 import { readDocumentUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { getParser } from "./grammarSnapshot";
 import { testCompiler } from "../engineUnderTest";
+import { coded } from "../reportText";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { lintGlobalNames, type GlobalNameLintsHost } from "../../src/compiler/validators/opaque/globalNameLints";
@@ -106,7 +107,7 @@ describe("shared AST name facts", () => {
   });
   test("embedded stores publish explicit global writes", () => {
     const source = "define character.hero {\n callback = function() store saved = 1; return saved end\n}\nscene start\n  Hi.\nend\n";
-    expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
+    expect(diagnoseDetailed(source).filter(d => d.severity === 1).map(d => d.code)).toEqual(["store-inside-function"]);
     const value = script(source);
     const facts = names(value);
     expect(facts.globals.map((d: any) => [d.name, d.kind])).toEqual([["saved", "store"]]); // not a node name
@@ -120,7 +121,7 @@ describe("shared AST name facts", () => {
 
   test("embedded function-valued stores retain explicit kind and function identity", () => {
     const source = "define character.hero {\n callback = function() store storedCallback = function() return 1 end; return storedCallback end\n}\nscene start\n  Hi.\nend\n";
-    expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
+    expect(diagnoseDetailed(source).filter(d => d.severity === 1).map(d => d.code)).toEqual(["store-inside-function"]);
     const value = script(source);
     const facts = names(value);
     const stored = facts.globals.find((d: any) => d.name === "storedCallback"); // not a node name
@@ -154,8 +155,10 @@ describe("shared AST name facts", () => {
   test("a rejected store/local collision still identifies the explicit global target", (context) => {
     const source = "scene start\n  Value {inspect()} {saved}.\nend\nfunction inspect() local saved = 7; store saved = 1; return saved end\n";
     const runtime = makeRuntimeStoryFromSource(source, context);
-    expect(runtime.errorMessages).toHaveLength(1);
-    expect(runtime.errorMessages[0]).toContain("Duplicate identifier `saved`");
+    expect(runtime.errorMessages).toEqual([
+      expect.stringContaining("Duplicate identifier `saved`"),
+      coded("store-inside-function"),
+    ]);
     const facts = names(script(source));
     const local = facts.declarations.find((d: any) => d.name === "saved"); // not a node name
     expect(facts.globals.filter((d: any) => d.name === "saved").map((d: any) => d.kind)).toEqual(["store"]); // not a node name

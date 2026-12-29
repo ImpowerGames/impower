@@ -583,8 +583,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.motions.settleBeatPictures();
   }
 
-  endLeave(): boolean {
-    return this.motions.endLeave();
+  get turning(): boolean {
+    return this.motions.turning;
+  }
+
+  get holding(): boolean {
+    return this.composer.holds.holding;
   }
 
   protected attached(element: Element): boolean {
@@ -887,7 +891,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     animation: Animation,
     animationMap: Map<Element, Animation[]>,
   ) {
-    enqueueAnimation(element, animation, animationMap, (within, selector) => this.searchForAll(within, selector));
+    enqueueAnimation(
+      element,
+      animation,
+      animationMap,
+      (within, selector) => this.searchForAll(within, selector),
+      (el, selector) => this.elementTree.answersTo(el, selector),
+    );
   }
 
   observe<T extends keyof EventMap>(

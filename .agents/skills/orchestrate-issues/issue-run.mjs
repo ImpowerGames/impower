@@ -13,6 +13,7 @@ import { modelId, readReviewerDefaults, routeVendor, writerEfforts } from "../..
 import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/native-reviewer.mjs";
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { githubCacheDir } from "../drive-web-editor/scratch-locations.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
 import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
@@ -22,7 +23,7 @@ import { assertLiveWatch, samePath, startWatch } from "./watch-liveness.mjs";
 
 const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
-import { RECORD_VERSION, acquire, launchDirOf, pointerName } from "./record-folder.mjs";
+import { RECORD_VERSION, acquire, launchDirOf, pointerName } from "../clean-worktrees/record-folder.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
@@ -593,8 +594,7 @@ export function parseWorktrees(text) {
 
 export const fieldOptions = (values) => { const option = (name) => values.find((v) => v.issue_field_name === name)?.single_select_option?.name ?? null; return { effort: option("Effort"), priority: option("Priority") }; };
 
-export const CONDITIONAL_CACHE_DIR = path.join(os.tmpdir(), "impower-gh-conditional");
-export function conditionalCache(dir = CONDITIONAL_CACHE_DIR) {
+export function conditionalCache(dir = githubCacheDir()) {
   const fileOf = (key) => path.join(dir, `${createHash("sha256").update(key).digest("hex")}.json`);
   return {
     get: (key) => {
@@ -1381,7 +1381,7 @@ function externalFlakeOwner(record, number, machine) {
 
 export const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
-export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine }) {
+export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine, artifactScanMs = ARTIFACT_SCAN_MS }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
   snapshot = withDeliveries(record, snapshot);
   const routes = routeOptions(record.writer.model, defaults);
@@ -1712,8 +1712,9 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     else entry.continueWith = startWith(choice);
   }
   const capacityNow = Math.max(0, Math.min(room - active, shared?.room ?? Infinity));
+  const diskFull = Math.floor(free / WRITER_DISK) <= active;
   const full = capacityNow > 0 ? null
-    : Math.floor(free / WRITER_DISK) <= active ? "free disk does not admit another writer; the coordinator may run the bounded disk recovery"
+    : diskFull ? "free disk does not admit another writer; the plan's disk entry sizes the run's artifact parents, and the coordinator may run the bounded disk recovery"
     : room <= active ? `${active} distinct writer places are held against a limit of ${record.concurrency.limit}`
     : shared.reason;
   for (const t of eligible) {
@@ -1781,7 +1782,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) }, ...(diskFull && { disk: { free, artifacts: artifactUsage(record, artifactScanMs) } }),
     routes, tickets, ...(flakes.length ? { flakes } : {}), filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -2295,11 +2296,71 @@ export function filedActions(record) {
   return out.sort((a, b) => a.number - b.number);
 }
 
-export function cleanArtifacts(record, { ticket: number, processes = liveDeps.processes, remove = removeJobDir }) {
+const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
+const artifactParentsOf = (owns) => owns.flatMap((own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)]).map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)).reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);
+const isArtifactDir = (entry) => entry.isDirectory() && !entry.isSymbolicLink() && ARTIFACT_DIR.test(entry.name);
+
+const ARTIFACT_SCAN_MS = 60000;
+const sizeNotes = ({ unread, partial }) => ({ ...(unread && { unread }), ...(partial && { partial }) });
+
+function treeSize(root, until) {
+  let bytes = 0, unread = 0;
+  const queue = [root];
+  while (queue.length) {
+    if (Date.now() >= until) return { bytes, unread, partial: true };
+    const at = queue.pop();
+    try {
+      const stat = fs.lstatSync(at);
+      if (stat.isDirectory()) for (const name of fs.readdirSync(at)) queue.push(path.join(at, name));
+      else if (stat.isFile()) bytes += stat.size;
+    } catch (error) { if (error.code !== "ENOENT") unread++; }
+  }
+  return { bytes, unread, partial: false };
+}
+
+function artifactUsage(record, scanMs) {
+  const until = Date.now() + scanMs;
+  const usage = [];
+  for (const parent of artifactParentsOf(Object.values(record.tickets ?? {}))) {
+    let entries;
+    try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
+    catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
+    let bytes = 0, unread = 0, partial = false;
+    const perTicket = new Map();
+    for (const entry of entries) {
+      const size = treeSize(path.join(parent, entry.name), until);
+      partial ||= size.partial;
+      bytes += size.bytes;
+      unread += size.unread;
+      const number = isArtifactDir(entry) ? Number(ARTIFACT_DIR.exec(entry.name)[2]) : null;
+      if (record.tickets[number]) perTicket.set(number, (perTicket.get(number) ?? 0) + size.bytes);
+    }
+    const tickets = [...perTicket].map(([number, size]) => ({ ticket: number, bytes: size, held: Boolean(record.tickets[number].owner || record.tickets[number].pending) })).sort((a, b) => b.bytes - a.bytes);
+    usage.push({ parent, bytes, ...sizeNotes({ unread, partial }), tickets });
+  }
+  return usage;
+}
+
+function streamed(pending, number) {
+  if (!pending?.artifactParent) return false;
+  try { return fs.statSync(path.join(launchDirOf(pending, number), "out.jsonl")).size > 0; } catch (error) { return error.code !== "ENOENT"; }
+}
+
+function unreportedWriter(ticket, number) {
+  const starts = (ticket.history ?? []).flatMap(({ owner, pending }) => (owner
+    ? [latestWriterStart(owner), Date.parse(owner.unconfirmedResume?.time)].map((time) => ({ time, id: owner.launchId ?? "adopted" }))
+    : streamed(pending, number) ? [{ time: Date.parse(pending.time), id: pending.launchId }] : []));
+  const last = starts.filter((s) => !Number.isNaN(s.time)).reduce((a, b) => (a && a.time > b.time ? a : b), null);
+  return !last || (ticket.results ?? []).some((r) => Date.parse(r.time) >= last.time) ? null : last.id;
+}
+
+export function cleanArtifacts(record, { ticket: number, evidence, processes = liveDeps.processes, remove = removeJobDir }) {
   const ticket = ticketOf(record, number);
   if (ticket.owner) throw new Error(`#${number} still has a writer; release it before its artifacts go`);
   if (ticket.pending) throw new Error(`#${number} has a pending start; settle it before its artifacts go`);
-  const parents = new Set((ticket.history ?? []).map((h) => h.owner?.artifactParent ?? h.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)));
+  const unreported = unreportedWriter(ticket, number);
+  if (unreported && !evidence?.trim()) throw new Error(`#${number}'s last writer (${unreported}) has no report recorded since it started, and its artifacts may hold the only copy; record the report with result, or pass --evidence saying where its outcome is kept`);
+  const parents = artifactParentsOf([ticket]);
   const listing = processes();
   const removed = [], kept = [];
   for (const parent of parents) {
@@ -2307,9 +2368,9 @@ export function cleanArtifacts(record, { ticket: number, processes = liveDeps.pr
     try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-      const kind = /^(writer|launch|resume)-(\d+)-/.exec(entry.name);
-      if (!kind || Number(kind[2]) !== number) continue;
+      if (!isArtifactDir(entry)) continue;
+      const kind = ARTIFACT_DIR.exec(entry.name);
+      if (Number(kind[2]) !== number) continue;
       const dir = path.join(parent, entry.name);
       if (kind[1] === "writer") {
         let owner;
@@ -2324,7 +2385,9 @@ export function cleanArtifacts(record, { ticket: number, processes = liveDeps.pr
       catch (error) { kept.push({ dir, reason: `removal failed (${error.code ?? error.message}); the directory is ${fs.existsSync(dir) ? "still there" : "gone"}` }); }
     }
   }
-  log(record, "artifacts-cleaned", { ticket: number, removed, kept });
+  const until = Date.now() + ARTIFACT_SCAN_MS;
+  for (const k of kept) if (fs.existsSync(k.dir)) { const size = treeSize(k.dir, until); Object.assign(k, { bytes: size.bytes, ...sizeNotes(size) }); }
+  log(record, "artifacts-cleaned", { ticket: number, removed, kept, ...(unreported && { unreported, evidence }) });
   return { removed, kept };
 }
 
@@ -2711,7 +2774,7 @@ export function reconcile(record, { ticket: number, host = os.hostname(), census
 }
 
 function reconcileResume(record, owner, number, { host, census, identify }) {
-  const { id, launchDir, contactTo } = owner.resuming;
+  const { id, launchDir, contactTo, time } = owner.resuming;
   if (owner.handle.host && owner.handle.host !== host) throw new Error(`Resume ${id} ran on ${owner.handle.host}; reconcile it on that host`);
   const processes = census();
   if (!Array.isArray(processes)) throw new Error("The process census failed; the resume stays unsettled");
@@ -2738,6 +2801,7 @@ function reconcileResume(record, owner, number, { host, census, identify }) {
       log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
       return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
     }
+    if (stream.outcome === "unconfirmed") owner.unconfirmedResume = { id, time, launchDir };
     log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
     return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
   }
@@ -2959,7 +3023,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "release": return mutate((r) => release(r, { ticket: number(), observations: readOptional(o.observations) ?? {}, evidence: o.evidence, clientFor }));
     case "result": return mutate((r) => result(r, { ticket: number(), report: absolute(o.report, "report") }));
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
-    case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
+    case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number(), evidence: o.evidence }));
     case "flake": return mutate((r) => registerFlake(r, { ticket: number(), source: o.source ?? "ci", runId: o.run === undefined ? null : integer(o.run, "run"), pr: o.pr === undefined ? null : integer(o.pr, "pr") }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
     case "external-delivery": {

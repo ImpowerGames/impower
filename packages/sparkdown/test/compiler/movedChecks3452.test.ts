@@ -268,7 +268,10 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
     const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No layout element")).map(({ at }) => at);
+    const missing = (program: SparkProgram) =>
+      (program.diagnostics?.[MAIN] ?? [])
+        .filter(({ code }) => code === "undeclared-line-target")
+        .map(({ range }) => `${range.start.line}:${range.start.character}`);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);

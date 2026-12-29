@@ -23,8 +23,10 @@ import {
   type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
+import { inferredKindsDocument } from "./annotationTypes";
 import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
+import { INFERRED_KINDS_URI } from "./inferredKinds";
 import { withoutErrorTypes } from "./errorTypeText";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { trimmedRange } from "./luauLexUtils";
@@ -110,7 +112,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
-function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
   if (unit.kind === "definition" || unit.kind === "definitionValue") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
@@ -197,6 +199,8 @@ export class SparkdownAnalysis {
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
+    const inferredKinds = inferredKindsDocument(shapes);
+    if (inferredKinds) read.push(readDocument(inferredKinds));
     const readMs = performance.now() - reading;
     return this.enqueue(async () => {
       const superseded = () => ticket !== this.requested;
@@ -218,7 +222,7 @@ export class SparkdownAnalysis {
       const failed = await this.checkUnits(stats, request);
       if (failed) return failed;
       if (superseded()) return { status: "superseded", documents: [], stats };
-      return { status: "ok", documents: [...this.documents.values()].map((document) => this.publish(document)), stats };
+      return { status: "ok", documents: [...this.documents.values()].filter(({ uri }) => uri !== INFERRED_KINDS_URI).map((document) => this.publish(document)), stats };
     });
   }
 
@@ -333,9 +337,9 @@ export class SparkdownAnalysis {
           ...(missed === undefined ? {} : { missed }),
         });
       }
-      for (const { range, kind, type, path, added, key } of undeclared) {
+      for (const { range, kind, type, path, added, kinds, key } of undeclared) {
         if (isUnfinished(range)) continue;
-        published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }) } });
+        published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

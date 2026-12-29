@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -172,6 +173,7 @@ try {
     pull: (pr) => { if (gh.readFail > 0) { gh.readFail--; throw new Error("HTTP 502 while reading the PR"); } const p = structuredClone(gh.pulls.get(pr)); return { ...p, checks: p.checks.map((c) => (c.workflow === "Test Suite" && !("runHead" in c) ? { runPath: ".github/workflows/test-suite.yml", ...c, runHead: p.head, runPrs: [pr] } : c)), approver: APPROVER, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
     approval: (pr) => { if (gh.approvalFail) { const message = gh.approvalFail; gh.approvalFail = null; throw new Error(message); } const p = gh.pulls.get(pr); return { state: p.state, isDraft: p.isDraft, head: p.head, approved: p.approvedHead !== undefined && p.approvedHead === p.head }; },
     comments: (n) => { gh.onComments?.(n); return structuredClone(gh.comments.get(n) ?? []); },
+    openPullsUsing: () => [],
     protection: () => structuredClone(gh.protection),
     mainRuns: () => { if (gh.mainRunsFail) throw new Error(gh.mainRunsFail); return structuredClone(gh.mainRuns ?? []); },
     mainRunJobs: () => { if (gh.mainRunJobsFail) throw new Error(gh.mainRunJobsFail); return structuredClone(gh.mainRunJobs ?? []); },
@@ -187,6 +189,7 @@ try {
       if (gh.mode === "push-no-answer") { gh.mode = "ok"; p.head = gh.pushTo; return { ok: false, message: "unexpected EOF" }; }
       if (p.head !== head) return { ok: false, message: "GraphQL: Head branch was modified. Review and try the merge again." };
       githubMerge(pr);
+      gh.afterMerge?.();
       if (gh.mode === "merge-then-throw") { gh.readFail = 1; throw new Error("connection reset after the request was sent"); }
       return { ok: true, message: "" };
     },
@@ -267,6 +270,7 @@ try {
 
   const startBranch = (n) => { git(src, "worktree", "add", "-q", "-b", `feat/${n}-${slices[n]}`, worktrees[n] ?? (worktrees[n] = path.join(tmp, `wt-${n}`)), "origin/main"); };
   const push = (n) => { git(worktrees[n], "push", "-q", "-f", "origin", `feat/${n}-${slices[n]}`); return git(worktrees[n], "rev-parse", "HEAD"); };
+  const remoteTip = (n) => git(src, "ls-remote", "origin", `refs/heads/feat/${n}-${slices[n]}`).split("\t")[0] || null;
   const passing = () => [{ name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: at(), event: "pull_request" }, { name: "packages (sparkdown)", workflow: "Test Suite", state: "SKIPPED", startedAt: at(), event: "pull_request" }, { name: "hook-tests", workflow: "Hook Tests", state: "SUCCESS", startedAt: at() }];
   const openPr = (n, head) => { gh.pulls.set(100 + n, { number: 100 + n, state: "OPEN", isDraft: false, head, branch: `feat/${n}-${slices[n]}`, base: "main", mergeable: "MERGEABLE", mergeState: "CLEAN", mergeCommit: null, closes: [n], checks: passing(), approvedHead: head }); gh.comments.set(100 + n, gh.comments.get(100 + n) ?? []); };
   const setHead = (n, head, checks = passing(), approvedHead = head) => Object.assign(gh.pulls.get(100 + n), { head, checks, approvedHead });
@@ -395,7 +399,7 @@ try {
     }
     assert.deepEqual(one.closes, [41, 43, 41, 42], "with one repository closing references count by number, as before");
     assert.deepEqual(split.closes, [43], "with tickets apart only the tickets repository's references close a ticket: not the code repository's #41, another repository's, or a bare one");
-    const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`];
+    const pull = [`gh pr view 141 --repo ${REPO} --json state,isDraft,headRefOid,headRefName,isCrossRepository,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup`, `gh api --paginate --slurp repos/${REPO}/pulls/141/reviews?per_page=100`];
     const shared = [`gh api repos/${REPO}/branches/main/protection/required_status_checks`, `gh api --paginate --slurp repos/${REPO}/rules/branches/main`, `gh run list --repo ${REPO} --workflow test-suite.yml --branch main --event push --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url`, `gh ${ig.mergeArgs(REPO, 141, "h").join(" ")}`];
     const ticketsCalls = (t) => [`gh api repos/${t}/issues/${ISSUE}`, `gh api -X POST repos/${t}/issues/${ISSUE}/comments --input -`, `gh api repos/${t}/issues/comments/9`, `gh api -X PATCH repos/${t}/issues/${ISSUE} -f state=closed -f state_reason=completed`];
     assert.deepEqual(one.calls, [...pull, `gh api --paginate --slurp repos/${REPO}/issues/141/comments`, `gh api --paginate --slurp repos/${REPO}/issues/${ISSUE}/comments`, ...shared, ...ticketsCalls(REPO)], "with one repository every call is today's");
@@ -703,6 +707,8 @@ try {
   const op41 = record().operations.find((o) => o.id === merged41.operation);
   assert.deepEqual([op41.state, op41.expectHead, op41.gate.disposition, op41.mergeCommit], ["confirmed", h41n, "reviewed", gh.pulls.get(141).mergeCommit]);
   assert.deepEqual(gh.intentsSeen.at(-1), { pr: 141, head: h41n, saved: true }, "the public command saved the intent on the state branch before GitHub was called");
+  assert.deepEqual([merged41.headBranch.state, op41.headBranch, remoteTip(41)], ["deleted", merged41.headBranch, null], "a confirmed merge deletes its head branch on the remote and records it");
+  assert.equal(merged41.revision, record().revision, "the reported revision includes the deletion's record");
   p = plan();
   assert.deepEqual([actions(p)[41], actions(p)[42]], ["done", "dispatch"]);
   assert.deepEqual([actions(plan(run.readRecord(stopRecordFile)))[42]], ["dispatch"], "a dependent is released by the merge on main, whoever merged");
@@ -728,7 +734,12 @@ try {
   assert.deepEqual([split42.admitted, split42.disposition, split42.acceptance?.id], [true, "accepted-unreviewed", decided.id], split42.blockers.join(" | "));
   change((r) => run.release(r, { ticket: 42, observations: { sessions: { local_w42: { state: "archived" } } }, evidence: "the writer's session ended", host: SRC }));
   gh.mode = "main-moves";
+  gh.afterMerge = () => { commitIn(worktrees[42], "beta.txt", "pushed after the merge\n", "feat: late work"); push(42); };
   const merged42 = merge(42);
+  gh.afterMerge = null;
+  assert.equal(merged42.headBranch.state, "kept", JSON.stringify(merged42.headBranch));
+  assert.match(merged42.headBranch.reason, /is not the admitted head/);
+  assert.equal(remoteTip(42), git(worktrees[42], "rev-parse", "HEAD"), "a branch whose tip moved past the admitted head stays");
   assert.deepEqual([merged42.state, merged42.gate.disposition, merged42.baseMoved], ["confirmed", "accepted-unreviewed", true], merged42.evidence);
   assert.match(merged42.evidence, /landed on [0-9a-f]{40}, while its CI covered main [0-9a-f]{40}, so CI never ran on that combination before main's own run/);
 
@@ -756,6 +767,7 @@ try {
   assert.deepEqual([refused.merged, refused.state], [false, "failed"]);
   assert.match(refused.evidence, /was refused .*reads back OPEN at .*nothing was merged/);
   assert.equal(gh.pulls.get(143).state, "OPEN");
+  assert.deepEqual([refused.headBranch, remoteTip(43)], [undefined, h43c], "a failed merge leaves the head branch");
   for (const mode of ["throw", "no-answer"]) {
     gh.mode = mode;
     const unsure = merge(43);
@@ -781,6 +793,7 @@ try {
   trace("merge-43-interrupted", lost);
   assert.deepEqual([lost.merged, lost.state], [false, "uncertain"]);
   assert.match(lost.evidence, /was interrupted .*could not be read back/);
+  assert.deepEqual([lost.headBranch, remoteTip(43)], [undefined, h43c], "an uncertain merge leaves the head branch");
   gh.mode = "ok";
   const callsBefore = gh.mergeCalls.length;
   const again = merge(43);
@@ -976,7 +989,13 @@ try {
   const duringLookup = close(final.id, { afterIntent: () => { cp.ensureSaved(dstRecord, { coordinator: "local_dst", github: statusGithub, host: DST }); gh.onComments = () => { gh.onComments = null; advanceMain("during-lookup.txt", "lands during the report lookup\n", "feat: a PR merged during the report lookup"); }; } });
   assert.deepEqual([duringLookup.closed, duringLookup.state, gh.closeCalls ?? 0, gh.comments.get(ISSUE).length, gh.issues.get(ISSUE).state], [false, "failed", closeCallsBefore, reportsBeforeLookup, "open"], duringLookup.evidence);
   assert.match(duringLookup.evidence, /not run: origin\/main is [0-9a-f]{40}, not the verified/);
-  final = verify(doneEvidence);
+  const leftover = path.join(tmp, "compare-main");
+  fs.mkdirSync(leftover);
+  const evidenceFile = path.join(tmp, "done-evidence.json");
+  fs.writeFileSync(evidenceFile, JSON.stringify(doneEvidence));
+  const verified = ig.main(["verify-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--evidence", evidenceFile], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
+  assert.ok(verified.leftInScratch.folders?.includes(leftover), `the verification names each unrecognised folder left in the run's scratch: ${JSON.stringify(verified.leftInScratch)}`);
+  final = { ...final, id: verified.id };
   gh.closeFail = 1;
   gh.closeError = "HTTP 502 while closing";
   const lostClose = close(final.id, { afterIntent: () => cp.ensureSaved(dstRecord, { coordinator: "local_dst", github: statusGithub, host: DST }) });
@@ -1003,6 +1022,8 @@ try {
   };
   const closed = ig.main(["close-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--verification", final.id], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
   gh.beforeClose = null;
+  assert.ok(closed.leftInScratch.folders?.includes(leftover), `the closure names each unrecognised folder left in the run's scratch: ${JSON.stringify(closed.leftInScratch)}`);
+  assert.equal(closed.leftInScratch.folders.includes(dstPrivate), false, "the run's own folder is not one of them");
   assert.equal(gh.closeIntentSeen, true, "the public command saved the closure's intent on the state branch before the close call");
   assert.deepEqual([closed.closed, closed.state, closed.comment.reused, gh.issues.get(ISSUE).state, closed.checkpoint?.saved], [true, "confirmed", true, "closed", true]);
   assert.equal(gh.comments.get(ISSUE).filter((c) => c.body.includes(`final report: verification ${final.id}`)).length, 1, "every retried close reuses the posted report");
@@ -1010,6 +1031,8 @@ try {
   assert.deepEqual(fs.readdirSync(dstPrivate), ["owner.json"], "the coordinator's record folder keeps only its owner.json, for clean-worktrees to attribute the session");
   assert.throws(() => run.updateRecord(dstRecord, { expectRevision: 1, coordinator: "local_dst" }, () => {}), /no such file|ENOENT|retired/);
   assert.equal(fs.existsSync(run.pointerFile(dst, REPO, ISSUE)), false, "the coordinator pointer is gone");
+  assert.equal(git(dst, "ls-remote", "origin", `refs/heads/${cp.stateBranch(ISSUE)}`), "", "the retired run's state branch is gone");
+  assert.equal(closed.retire.archive.commit, closed.retire.checkpoint.commit, "and its tag holds the last checkpoint");
   const last = cp.fetchState(dst, "origin", REPO, ISSUE).checkpoint;
   assert.equal(last.transition, "retiring the run");
   assert.equal(last.retired?.evidence, closed.evidence, "the state branch's last checkpoint records the retirement");

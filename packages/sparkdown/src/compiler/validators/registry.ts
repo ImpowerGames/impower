@@ -31,7 +31,7 @@ import { INITIAL_LAYOUTS } from "./statement/initialLayouts";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
-import { COMPONENT_USES, ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, SWAP_PLACES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { COMPONENT_USES, ENTRY_TEMPLATES, KIND_PROPS, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, SWAP_PLACES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { OPEN_PATHS } from "./statement/openPaths";
 import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
@@ -47,6 +47,7 @@ import { ALIAS_FORM } from "./syntax/aliasForm";
 import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
+import { CHARACTER_NAMED_NONE } from "./syntax/characterNamedNone";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
@@ -63,8 +64,8 @@ import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
-import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_KINDS, LAYOUT_NAMED, REACHED_COMPONENTS, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 import {
   LAYOUT_LIST,
@@ -81,6 +82,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   AMEND_HEADER_FORM,
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
+  CHARACTER_NAMED_NONE,
   CUE_VARIANTS,
   DIRECTIVE_ILLEGAL_CHAR,
   DIRECTIVE_SYNTAX,
@@ -141,7 +143,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, SWAP_PLACES, UNREFERENCED_COLLISIONS];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, KIND_PROPS, SWAP_PLACES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS];
 
@@ -174,6 +176,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   LAYOUT_PATHS_TO,
   LAYOUT_VARIANT_CLAIMS,
   LAYOUT_VARIANT_LIMITS,
+  LAYOUT_KINDS,
   LAYOUT_NAMED,
   LAYOUTS_LISTING,
   LAYOUTS_REACHED,

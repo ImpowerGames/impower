@@ -33,7 +33,8 @@ sparkdown [0..360]
  │   │       │       │       │       └─ PunctuationStringBacktickQuoteOpen [15..16]: "`"
  │   │       │       │       ├─ LuauStoryTextLiteral_content [16..48]
  │   │       │       │       │   ├─ TextCommand [16..32]
- │   │       │       │       │   │   ├─ TextCommand_c1 [16..17]: "<"
+ │   │       │       │       │   │   ├─ TextCommand_c1 [16..17]
+ │   │       │       │       │   │   │   └─ TextCommandOpen [16..17]: "<"
  │   │       │       │       │   │   ├─ TextCommand_c2 [17..31]
  │   │       │       │       │   │   │   └─ TextCommandContent [17..31]
  │   │       │       │       │   │   │       ├─ TextCommandContent_c1 17
@@ -53,7 +54,8 @@ sparkdown [0..360]
  │   │       │       │       │   │   │       │               │   └─ TextCommandArgumentText [23..31]: "amber_60"
  │   │       │       │       │   │   │       │               └─ TextCommandArgument_c2 31
  │   │       │       │       │   │   │       └─ TextCommandContent_c7 31
- │   │       │       │       │   │   └─ TextCommand_c3 [31..32]: ">"
+ │   │       │       │       │   │   └─ TextCommand_c3 [31..32]
+ │   │       │       │       │   │       └─ TextCommandClose [31..32]: ">"
  │   │       │       │       │   ├─ StoryTextBold [32..40]
  │   │       │       │       │   │   ├─ StoryTextBold_begin [32..33]
  │   │       │       │       │   │   │   └─ StoryTextBold_begin_c1 [32..33]
@@ -68,7 +70,8 @@ sparkdown [0..360]
  │   │       │       │       │   │               └─ SpanCloseMark_c1 [39..40]
  │   │       │       │       │   │                   └─ SpanMarkText [39..40]: "*"
  │   │       │       │       │   └─ TextCommand [40..48]
- │   │       │       │       │       ├─ TextCommand_c1 [40..41]: "<"
+ │   │       │       │       │       ├─ TextCommand_c1 [40..41]
+ │   │       │       │       │       │   └─ TextCommandOpen [40..41]: "<"
  │   │       │       │       │       ├─ TextCommand_c2 [41..47]
  │   │       │       │       │       │   └─ TextCommandContent [41..47]
  │   │       │       │       │       │       ├─ TextCommandContent_c1 41
@@ -81,7 +84,8 @@ sparkdown [0..360]
  │   │       │       │       │       │       ├─ TextCommandContent_c5 47
  │   │       │       │       │       │       ├─ TextCommandContent_c6 47
  │   │       │       │       │       │       └─ TextCommandContent_c7 47
- │   │       │       │       │       └─ TextCommand_c3 [47..48]: ">"
+ │   │       │       │       │       └─ TextCommand_c3 [47..48]
+ │   │       │       │       │           └─ TextCommandClose [47..48]: ">"
  │   │       │       │       └─ LuauStoryTextLiteral_end [48..49]
  │   │       │       │           ├─ LuauStoryTextLiteral_end_c1 [48..49]
  │   │       │       │           │   └─ PunctuationStringBacktickQuoteClose [48..49]: "`"

@@ -17,6 +17,7 @@ export interface StyleChoiceImages {
 
 export interface StyleChoicePort {
   empty(element: Element): boolean;
+  keptHidden(element: Element): boolean;
   image(): Pick<StylePictureChannel, "shownIn" | "styleInstructions">;
   moving(): boolean;
 }
@@ -28,11 +29,17 @@ export class StyleChoices {
   ) {}
 
   line(element: Element, unreported: boolean): StylePictureChoice {
+    if (this._port.keptHidden(element)) {
+      return this.choice(element, []);
+    }
     const unknown = (unreported || !this._images.styleImageSeen(element)) && this._port.moving() && !this._images.heldRecord(element);
     return this.choice(element, [...this.next(element), ...(unknown ? this.bent(element, this._images.stylePicturesOf(element)) : [])]);
   }
 
   arrival(element: Element, returns: boolean): StylePictureChoice {
+    if (this._port.keptHidden(element)) {
+      return this.choice(element, []);
+    }
     const presence = this._images.presenceImages(element);
     const writes = this.next(element, presence.has("show") && !presence.has("initial"));
     const block = returns ? "hide" : "initial";
@@ -53,7 +60,7 @@ export class StyleChoices {
   }
 
   departure(element: Element, before: ImageState[] | undefined): StylePictureChoice {
-    if (!before) {
+    if (!before || this._port.keptHidden(element)) {
       return this.choice(element, []);
     }
     const shown = this._port.image().shownIn(before)?.assets.join(" ");

@@ -1,4 +1,4 @@
-text.source.sparkdown [0..175]
+text.source.sparkdown [0..143]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..10]: "main"
@@ -9,119 +9,112 @@ text.source.sparkdown [0..175]
  ├─ punctuation.whitespace.extra.sd [19..23]: "    "
  ├─ keyword.operator.alternator.luau [23..24]: "|"
  ├─ punctuation.whitespace.optional.sd [24..25]: " "
- ├─ keyword.control.luau [25..30]: "queue"
- ├─ punctuation.whitespace.optional.sd [30..31]: " "
- ├─ keyword.operator.alternator.luau [31..32]: "|"
- ├─ punctuation.whitespace.optional.sd [32..33]: " "
- ├─ meta.divert [33..44]
- │   ├─ keyword.control.divert.mark.sd [33..35]: "->"
- │   ├─ keyword.control.divert.path.sd [35..37]
- │   │   ├─ punctuation.whitespace.optional.sd [35..36]: " "
- │   │   └─ keyword.control.divert.path.sd [36..37]
- │   │       └─ keyword.control.divert.path.sd [36..37]: "A"
- │   └─ comment.line.sd [37..44]
- │       └─ entity.tag.sd [37..44]
- │           ├─ punctuation.whitespace.sd [37..38]: " "
- │           ├─ punctuation.definition.comment.sd [38..39]
- │           │   └─ comment.line.sd [38..39]
- │           │       └─ entity.tag.begin.sd [38..39]: "#"
- │           └─ punctuation.definition.comment.content.sd [39..44]: " tag "
- ├─ keyword.operator.alternator.luau [44..45]: "|"
- ├─ punctuation.whitespace.optional.sd [45..46]: " "
- ├─ markup.raw.text.sd [46..47]: "b"
- ├─ punctuation.whitespace.optional.sd [47..48]: " "
- ├─ keyword.control.end.luau [48..51]: "end"
- ├─ Newline [51..52]: "\n"
- ├─ punctuation.whitespace.optional.sd [52..54]: "  "
- ├─ keyword.control.end.luau [54..57]: "end"
- ├─ Newline [57..58]: "\n"
- ├─ punctuation.whitespace.optional.sd [58..60]: "  "
- ├─ string.display.text.chunk.sd [60..61]
- │   └─ markup.raw.text.sd [60..61]: "x"
- ├─ punctuation.whitespace.sd [61..62]: " "
- ├─ keyword.other.glue.sd [62..64]: ".."
- ├─ punctuation.whitespace.extra.sd [64..65]: " "
- ├─ keyword.control.luau [65..70]: "queue"
- ├─ keyword.operator.alternator.luau [70..71]: "|"
- ├─ meta.divert [71..81]
- │   ├─ keyword.control.divert.mark.sd [71..73]: "->"
- │   ├─ keyword.control.divert.path.sd [73..75]
- │   │   ├─ punctuation.whitespace.optional.sd [73..74]: " "
- │   │   └─ keyword.control.divert.path.sd [74..75]
- │   │       └─ keyword.control.divert.path.sd [74..75]: "A"
- │   └─ comment.line.sd [75..81]
- │       └─ entity.tag.sd [75..81]
- │           ├─ punctuation.whitespace.sd [75..76]: " "
- │           ├─ punctuation.definition.comment.sd [76..77]
- │           │   └─ comment.line.sd [76..77]
- │           │       └─ entity.tag.begin.sd [76..77]: "#"
- │           └─ punctuation.definition.comment.content.sd [77..81]: " tag"
- ├─ keyword.operator.alternator.luau [81..82]: "|"
- ├─ markup.raw.text.sd [82..83]: "b"
- ├─ punctuation.whitespace.extra.sd [83..84]: " "
- ├─ keyword.other.glue.sd [84..86]: ".."
- ├─ string.display.text.chunk.sd [86..88]
- │   ├─ markup.raw.space.sd [86..87]: " "
- │   └─ markup.raw.text.sd [87..88]: "z"
+ ├─ keyword.control.divert.mark.sd [25..27]: "->"
+ ├─ keyword.control.divert.path.sd [27..29]
+ │   ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │   └─ keyword.control.divert.path.sd [28..29]
+ │       └─ keyword.control.divert.path.sd [28..29]: "A"
+ ├─ comment.line.sd [29..35]
+ │   └─ entity.tag.sd [29..35]
+ │       ├─ punctuation.whitespace.required.sd [29..30]: " "
+ │       └─ comment.line.sd [30..35]
+ │           └─ entity.tag.sd [30..35]
+ │               ├─ punctuation.definition.comment.sd [30..31]
+ │               │   └─ comment.line.sd [30..31]
+ │               │       └─ entity.tag.begin.sd [30..31]: "#"
+ │               └─ punctuation.definition.comment.content.sd [31..35]
+ │                   └─ punctuation.definition.comment.content.sd [31..35]: " tag"
+ ├─ Newline [35..36]: "\n"
+ ├─ punctuation.whitespace.extra.sd [36..40]: "    "
+ ├─ keyword.operator.alternator.luau [40..41]: "|"
+ ├─ punctuation.whitespace.optional.sd [41..42]: " "
+ ├─ string.display.text.chunk.sd [42..43]
+ │   └─ markup.raw.text.sd [42..43]: "b"
+ ├─ Newline [43..44]: "\n"
+ ├─ punctuation.whitespace.optional.sd [44..46]: "  "
+ ├─ keyword.control.end.luau [46..49]: "end"
+ ├─ Newline [49..50]: "\n"
+ ├─ punctuation.whitespace.optional.sd [50..52]: "  "
+ ├─ string.display.text.chunk.sd [52..53]
+ │   └─ markup.raw.text.sd [52..53]: "x"
+ ├─ punctuation.whitespace.sd [53..54]: " "
+ ├─ keyword.other.glue.sd [54..56]: ".."
+ ├─ punctuation.whitespace.extra.sd [56..57]: " "
+ ├─ keyword.control.luau [57..62]: "queue"
+ ├─ keyword.operator.alternator.luau [62..63]: "|"
+ ├─ meta.divert [63..73]
+ │   ├─ keyword.control.divert.mark.sd [63..65]: "->"
+ │   ├─ keyword.control.divert.path.sd [65..67]
+ │   │   ├─ punctuation.whitespace.optional.sd [65..66]: " "
+ │   │   └─ keyword.control.divert.path.sd [66..67]
+ │   │       └─ keyword.control.divert.path.sd [66..67]: "A"
+ │   └─ comment.line.sd [67..73]
+ │       └─ entity.tag.sd [67..73]
+ │           ├─ punctuation.whitespace.sd [67..68]: " "
+ │           ├─ punctuation.definition.comment.sd [68..69]
+ │           │   └─ comment.line.sd [68..69]
+ │           │       └─ entity.tag.begin.sd [68..69]: "#"
+ │           └─ punctuation.definition.comment.content.sd [69..73]: " tag"
+ ├─ keyword.operator.alternator.luau [73..74]: "|"
+ ├─ markup.raw.text.sd [74..75]: "b"
+ ├─ punctuation.whitespace.extra.sd [75..76]: " "
+ ├─ keyword.other.glue.sd [76..78]: ".."
+ ├─ string.display.text.chunk.sd [78..80]
+ │   ├─ markup.raw.space.sd [78..79]: " "
+ │   └─ markup.raw.text.sd [79..80]: "z"
+ ├─ Newline [80..81]: "\n"
+ ├─ punctuation.whitespace.optional.sd [81..83]: "  "
+ ├─ keyword.control.luau [83..88]: "queue"
  ├─ Newline [88..89]: "\n"
- ├─ punctuation.whitespace.optional.sd [89..91]: "  "
- ├─ keyword.control.luau [91..96]: "queue"
- ├─ Newline [96..97]: "\n"
- ├─ punctuation.whitespace.extra.sd [97..101]: "    "
- ├─ keyword.operator.alternator.luau [101..102]: "|"
- ├─ punctuation.whitespace.optional.sd [102..103]: " "
- ├─ keyword.control.luau [103..108]: "queue"
- ├─ punctuation.whitespace.optional.sd [108..109]: " "
- ├─ keyword.operator.alternator.luau [109..110]: "|"
- ├─ punctuation.whitespace.optional.sd [110..111]: " "
- ├─ meta.divert [111..127]
- │   ├─ keyword.control.divert.mark.sd [111..113]: "->"
- │   ├─ keyword.control.divert.path.sd [113..115]
- │   │   ├─ punctuation.whitespace.optional.sd [113..114]: " "
- │   │   └─ keyword.control.divert.path.sd [114..115]
- │   │       └─ keyword.control.divert.path.sd [114..115]: "A"
- │   ├─ punctuation.whitespace.optional.sd [115..116]: " "
- │   ├─ keyword.control.divert.mark.sd [116..118]: "->"
- │   ├─ keyword.control.divert.path.sd [118..120]
- │   │   ├─ punctuation.whitespace.optional.sd [118..119]: " "
- │   │   └─ keyword.control.divert.path.sd [119..120]
- │   │       └─ keyword.control.divert.path.sd [119..120]: "B"
- │   └─ comment.line.sd [120..127]
- │       └─ entity.tag.sd [120..127]
- │           ├─ punctuation.whitespace.sd [120..121]: " "
- │           ├─ punctuation.definition.comment.sd [121..122]
- │           │   └─ comment.line.sd [121..122]
- │           │       └─ entity.tag.begin.sd [121..122]: "#"
- │           └─ punctuation.definition.comment.content.sd [122..127]: " tag "
- ├─ keyword.operator.alternator.luau [127..128]: "|"
- ├─ punctuation.whitespace.optional.sd [128..129]: " "
- ├─ markup.raw.text.sd [129..130]: "b"
+ ├─ punctuation.whitespace.extra.sd [89..93]: "    "
+ ├─ keyword.operator.alternator.luau [93..94]: "|"
+ ├─ punctuation.whitespace.optional.sd [94..95]: " "
+ ├─ keyword.control.divert.mark.sd [95..97]: "->"
+ ├─ keyword.control.divert.path.sd [97..99]
+ │   ├─ punctuation.whitespace.optional.sd [97..98]: " "
+ │   └─ keyword.control.divert.path.sd [98..99]
+ │       └─ keyword.control.divert.path.sd [98..99]: "A"
+ ├─ punctuation.whitespace.optional.sd [99..100]: " "
+ ├─ keyword.control.divert.mark.sd [100..102]: "->"
+ ├─ keyword.control.divert.path.sd [102..104]
+ │   ├─ punctuation.whitespace.optional.sd [102..103]: " "
+ │   └─ keyword.control.divert.path.sd [103..104]
+ │       └─ keyword.control.divert.path.sd [103..104]: "B"
+ ├─ comment.line.sd [104..110]
+ │   └─ entity.tag.sd [104..110]
+ │       ├─ punctuation.whitespace.required.sd [104..105]: " "
+ │       └─ comment.line.sd [105..110]
+ │           └─ entity.tag.sd [105..110]
+ │               ├─ punctuation.definition.comment.sd [105..106]
+ │               │   └─ comment.line.sd [105..106]
+ │               │       └─ entity.tag.begin.sd [105..106]: "#"
+ │               └─ punctuation.definition.comment.content.sd [106..110]
+ │                   └─ punctuation.definition.comment.content.sd [106..110]: " tag"
+ ├─ Newline [110..111]: "\n"
+ ├─ punctuation.whitespace.extra.sd [111..115]: "    "
+ ├─ keyword.operator.alternator.luau [115..116]: "|"
+ ├─ punctuation.whitespace.optional.sd [116..117]: " "
+ ├─ string.display.text.chunk.sd [117..118]
+ │   └─ markup.raw.text.sd [117..118]: "a"
+ ├─ comment.line.sd [118..124]
+ │   └─ entity.tag.sd [118..124]
+ │       ├─ punctuation.whitespace.required.sd [118..119]: " "
+ │       └─ comment.line.sd [119..124]
+ │           └─ entity.tag.sd [119..124]
+ │               ├─ punctuation.definition.comment.sd [119..120]
+ │               │   └─ comment.line.sd [119..120]
+ │               │       └─ entity.tag.begin.sd [119..120]: "#"
+ │               └─ punctuation.definition.comment.content.sd [120..124]
+ │                   └─ punctuation.definition.comment.content.sd [120..124]: " tag"
+ ├─ Newline [124..125]: "\n"
+ ├─ punctuation.whitespace.extra.sd [125..129]: "    "
+ ├─ keyword.operator.alternator.luau [129..130]: "|"
  ├─ punctuation.whitespace.optional.sd [130..131]: " "
- ├─ keyword.control.end.luau [131..134]: "end"
- ├─ Newline [134..135]: "\n"
- ├─ punctuation.whitespace.extra.sd [135..139]: "    "
- ├─ keyword.operator.alternator.luau [139..140]: "|"
- ├─ punctuation.whitespace.optional.sd [140..141]: " "
- ├─ keyword.control.luau [141..146]: "queue"
- ├─ punctuation.whitespace.optional.sd [146..147]: " "
- ├─ keyword.operator.alternator.luau [147..148]: "|"
- ├─ punctuation.whitespace.optional.sd [148..149]: " "
- ├─ markup.raw.text.sd [149..150]: "a"
- ├─ comment.line.sd [150..157]
- │   └─ entity.tag.sd [150..157]
- │       ├─ punctuation.whitespace.sd [150..151]: " "
- │       ├─ punctuation.definition.comment.sd [151..152]
- │       │   └─ comment.line.sd [151..152]
- │       │       └─ entity.tag.begin.sd [151..152]: "#"
- │       └─ punctuation.definition.comment.content.sd [152..157]: " tag "
- ├─ keyword.operator.alternator.luau [157..158]: "|"
- ├─ punctuation.whitespace.optional.sd [158..159]: " "
- ├─ markup.raw.text.sd [159..160]: "b"
- ├─ punctuation.whitespace.optional.sd [160..161]: " "
- ├─ keyword.control.end.luau [161..164]: "end"
- ├─ Newline [164..165]: "\n"
- ├─ punctuation.whitespace.optional.sd [165..167]: "  "
- ├─ keyword.control.end.luau [167..170]: "end"
- ├─ Newline [170..171]: "\n"
- ├─ keyword.control.end.luau [171..174]: "end"
- └─ Newline [174..175]: "\n"
+ ├─ string.display.text.chunk.sd [131..132]
+ │   └─ markup.raw.text.sd [131..132]: "b"
+ ├─ Newline [132..133]: "\n"
+ ├─ punctuation.whitespace.optional.sd [133..135]: "  "
+ ├─ keyword.control.end.luau [135..138]: "end"
+ ├─ Newline [138..139]: "\n"
+ ├─ keyword.control.end.luau [139..142]: "end"
+ └─ Newline [142..143]: "\n"

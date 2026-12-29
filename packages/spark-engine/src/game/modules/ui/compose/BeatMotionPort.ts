@@ -4,18 +4,19 @@ import type { Element } from "../classes/helpers/Element";
 import type { BatchElementsParams } from "../classes/messages/BatchElementsMessage";
 import type { WaitingText } from "../classes/messages/StartWordsMessage";
 import type { UIContext } from "../media/PictureResolver";
-import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { OwnedMotion } from "../types/OwnedMotion";
 import type { LineClock } from "../utils/lineClock";
 import type { MessageWire } from "./ComposePort";
-import type { BeatWait, CompositionKind } from "./Composition";
+import type { BeatWait } from "./Composition";
 import type { Retirement } from "./Presence";
+import type { WaitHolds } from "./WaitHolds";
 
 export interface BeatMotionComposer {
+  readonly turning: boolean;
   startBeat(): number;
   composingBeat(): BeatWait | undefined;
   startWithLine(beat: BeatWait, motion: OwnedMotion): boolean;
-  registerBends(beat: BeatWait, phase: MotionPhase, composed: boolean): boolean;
-  begin(kind: CompositionKind, number: number): boolean;
+  beginTurn(beat: BeatWait): boolean;
   whileRemoving(work: () => void): void;
   afterSent(work: () => void): void;
   end(options: { time: number; swap?: boolean; after?: string[] }): Promise<void>;
@@ -23,6 +24,7 @@ export interface BeatMotionComposer {
   askEntered(beat: BeatWait, line: number): void;
   flush(): void;
   leave(messages: readonly IMessage[]): void;
+  readonly holds: Pick<WaitHolds, "release">;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
 
@@ -33,7 +35,6 @@ export interface BeatMotionPort {
   settledStoryLag(): number;
   moving(): boolean;
   transitionsLayout(): boolean;
-  groupsEntered(): Promise<void> | undefined;
   retiring(): Iterable<Retirement>;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;

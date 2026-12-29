@@ -20,9 +20,9 @@ import {
   type Range,
 } from "vscode-languageserver";
 
-const TAG_BEFORE = /<([_\p{L}][_\p{L}\p{N}-]*|!|\/!?)?$/u;
+const TAG_BEFORE = /<([_\p{L}][_\p{L}\p{N}-]*\*?|\/[_\p{L}\p{N}-]*|!|\/!)?$/u;
 
-const ARGUMENT_AFTER = /^[_\p{L}\p{N}-]*[ \t]*=/u;
+const ARGUMENT_AFTER = /^[_\p{L}\p{N}-]*\*?[ \t]*=/u;
 
 const STORY_TEXT_CONTAINERS = new Set<SparkdownNodeName>([
   "TextChunk",
@@ -94,6 +94,17 @@ const describeTag = (name: string, help: StoryTagHelp): string => {
   return [forms, help.does, ...(argument ? [argument.takes] : [])].join("\n\n");
 };
 
+const describeClosingTag = (name: string, help?: StoryTagHelp): string => {
+  if (help && !help.closes) {
+    return `\`</${name}>\` does nothing: \`<${name}>\` needs no closing tag.`;
+  }
+  const ended = [
+    name,
+    ...Object.keys(STORY_TAG_HELP).filter((other) => STORY_TAG_HELP[other]?.closedBy === name),
+  ];
+  return `\`</${name}>\` ends ${ended.map((tag) => `\`<${tag}>\``).join(" or ")}.`;
+};
+
 export interface StoryTagHelpAt {
   text: string;
   range: Range;
@@ -124,11 +135,9 @@ export const getStoryTagHelp = (
   }
   const lead = shorthand
     ? [`\`${written}text${written}\` is short for \`<${shorthand.open}>text<${shorthand.close}>\`.`]
-    : !tag.closes
-      ? []
-      : help.closes
-        ? [`\`</${tag.name}>\` ends \`<${tag.name}>\`.`]
-        : [`\`</${tag.name}>\` does nothing: \`<${tag.name}>\` needs no closing tag.`];
+    : tag.closes
+      ? [describeClosingTag(tag.name, help)]
+      : [];
   return {
     text: [...lead, describeTag(tag.name, help)].join("\n\n"),
     range: document.range(node.from, node.to),
@@ -164,19 +173,39 @@ export const storyTagBeingTyped = (
   };
 };
 
+const TAG_NAMES: readonly string[] = [...LOOK_TAGS, ...DELIVERY_TAGS, ...EFFECT_TAGS];
+
+export const closingTagCompletion = (
+  { label: name, labelDetails, kind }: CompletionItem,
+  typed: StoryTagBeingTyped,
+): CompletionItem | undefined => {
+  const help = STORY_TAG_HELP[name];
+  if (help && (!help.closes || help.closedBy)) return undefined;
+  const label = `/${name}`;
+  return {
+    label,
+    labelDetails,
+    kind,
+    sortText: `~${label}`,
+    documentation: {
+      kind: MarkupKind.Markdown,
+      value: [describeClosingTag(name, help), ...(help ? [describeTag(name, help)] : [])].join("\n\n"),
+    },
+    textEdit: { range: typed.range, newText: label },
+  };
+};
+
 export const getStoryTagCompletions = (typed: StoryTagBeingTyped): CompletionItem[] =>
-  [...LOOK_TAGS, ...DELIVERY_TAGS, ...EFFECT_TAGS]
-    .filter((name) => !typed.closing || name.startsWith("/"))
-    .map((name) => {
-      const help = STORY_TAG_HELP[name];
-      const takesArgument = help?.argument?.required && !typed.hasArgument;
-      return {
-        label: name,
-        labelDetails: { description: EFFECT_TAGS.includes(name) ? "texteffect" : "tag" },
-        kind: CompletionItemKind.Keyword,
-        ...(help
-          ? { documentation: { kind: MarkupKind.Markdown, value: describeTag(name, help) } }
-          : {}),
-        textEdit: { range: typed.range, newText: takesArgument ? `${name}=` : name },
-      };
-    });
+  TAG_NAMES.map((name) => {
+    const help = STORY_TAG_HELP[name];
+    const takesArgument = help?.argument?.required && !typed.hasArgument;
+    return {
+      label: name,
+      labelDetails: { description: EFFECT_TAGS.includes(name) ? "texteffect" : "tag" },
+      kind: CompletionItemKind.Keyword,
+      ...(help
+        ? { documentation: { kind: MarkupKind.Markdown, value: describeTag(name, help) } }
+        : {}),
+      textEdit: { range: typed.range, newText: takesArgument ? `${name}=` : name },
+    };
+  });

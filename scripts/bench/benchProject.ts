@@ -2,6 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { RoutePlan } from "@impower/sparkdown/src/route";
+import type { Game } from "../../packages/spark-engine/src/game/core/classes/Game";
 import { ImageVocabularyCache, imageFileForCompiler } from "../../packages/sparkdown/src/workspace/utils/prepareImageFile";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
@@ -95,6 +97,35 @@ export const stats = (a: number[]) => {
   const s = [...a].sort((x, y) => x - y);
   return { min: s[0] ?? 0, median: s[Math.floor(s.length / 2)] ?? 0, max: s.at(-1) ?? 0 };
 };
+
+export interface OptionOffer {
+  line: number;
+  offer: number;
+}
+
+export interface RouteMarks {
+  pins?: OptionOffer[];
+  played?: OptionOffer[];
+}
+
+export function setRouteMarks(game: Game, { pins = [], played = [] }: RouteMarks) {
+  const inMain = (options: OptionOffer[]) => options.map(({ line, offer }) => ({ uri: MAIN_URI, line: line - 1, offer }));
+  game.setRoutePins(inMain(pins));
+  game.setPlayedChoices(inMain(played));
+  const unresolved = [...game.pinnedOptions.unresolved, ...game.playedOptions.unresolved];
+  if (unresolved.length) throw new Error(`no option of a menu stands on line ${unresolved.map(({ line }) => line + 1).join(", ")} of main.sd`);
+}
+
+export const routeChoices = (game: Game, route: RoutePlan | null | undefined) =>
+  route
+    ? game
+        .previewRouteOf(route)
+        .decisions.filter((decision) => decision.kind !== "forced" && decision.kind !== "clipped")
+        .map(({ kind, text, playedNotFollowed }) => ({ kind, text, ...(playedNotFollowed ? { playedNotFollowed } : {}) }))
+    : [];
+
+export const choicesLine = (choices: ReturnType<typeof routeChoices>) =>
+  choices.map(({ kind, text, playedNotFollowed }) => `${text} ${kind}${playedNotFollowed ? ` (played choice left: ${playedNotFollowed})` : ""}`).join(", ") || "none";
 
 export function silenceConsole() {
   const realLog = console.log;

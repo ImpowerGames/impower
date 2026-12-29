@@ -25,14 +25,13 @@ describe("a story match or plural read after its value", () => {
   });
 
   it("explains option-start nesting in an arm of a multi-line set", async () => {
-    const text = 'match "very happy"\n| happy => cycle | A. | B. end\n| other => C.\nend';
+    const text = 'match "very happy"\n| happy => cycle\n    | A.\n    | B.\n  end\n| other => C.\nend';
     expect(await hoverAt(text, text.indexOf("cycle") + 1)).toContain("starts an option of the `match` around it");
   });
 
   it.each([
     "scene start\n  match mood\n    | happy => A.\n    | other => B.\n  end\nend\n",
     'scene start\n  match "very happy"\n    | other => B.\n  end\nend\n',
-    "scene start\n  queue\n    | plural .5 | one => A. | other => B. end\n  end\nend\n",
     "scene start\n  match [[a | b]]\n    | other => B.\n  end\nend\n",
     "scene start\n  match mood -- a | b\n    | happy => A.\n  end\nend\n",
   ])("formats %j as written", (source) => {

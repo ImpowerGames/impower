@@ -19,7 +19,7 @@ import {
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { setStructField } from "../../../program/StructDefinition";
-import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { amendKeywordNode, amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { UNREAD_VALUE } from "../../syntax/contextEntries";
 import { writtenKeyNode } from "../../syntax/declarations";
 import {
@@ -35,7 +35,6 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { UnreadLines } from "../../syntax/unreadLines";
-import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
@@ -72,6 +71,7 @@ import {
   skipSiblingThrough,
   withoutReadsOf,
 } from "../define/defineScalars";
+import { ownValuesOf, withoutNilProperties } from "../define/nilProperties";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
@@ -258,6 +258,13 @@ function splitLineProperties(
   return { initial, onLine };
 }
 
+function publishedProperties(properties: readonly DefineProperty[]): DefineProperty[] {
+  const published = properties.filter(({ key, numberKey }) => !key || numberKey !== undefined);
+  const numbered = new Set(published.flatMap(({ key, name }) => (key ? [name] : [])));
+  const last = new Map(published.map((prop) => [prop.name, prop]));
+  return published.filter((prop) => !numbered.has(prop.name) || last.get(prop.name) === prop);
+}
+
 function buildDefineEntries(
   properties: DefineProperty[],
   written: DefineProperty[],
@@ -266,17 +273,16 @@ function buildDefineEntries(
   kindIdentifier: Identifier | null,
   nameIdentifier: Identifier,
   ctx: LowerContext,
-): { entries: ObjectExpressionEntry[]; cellBindings: DefineCellBinding[]; named: DefineProperty[] } {
+): { entries: ObjectExpressionEntry[]; cellBindings: DefineCellBinding[] } {
   const entries: ObjectExpressionEntry[] = [];
   for (const prop of properties) {
     entries.push(
       new ObjectExpressionEntry(
-        prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
+        prop.numberKey ?? prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
         prop.expr,
       ),
     );
   }
-  const named = properties.filter((p) => !p.key);
   const writtenNames = written.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
   for (const method of methodNodes) {
@@ -305,11 +311,11 @@ function buildDefineEntries(
   pushNameList("__storeProps", writtenNames.filter((p) => p.scope === "store"));
   pushNameList("__readProps", writtenNames.filter((p) => p.access === "read"));
   pushNameList("__writeProps", writtenNames.filter((p) => p.access === "write"));
-  return { entries, cellBindings, named };
+  return { entries, cellBindings };
 }
 
-const writtenValuesOf = (named: readonly DefineProperty[], ctx: LowerContext): WrittenValue[] =>
-  named.flatMap((prop) => {
+const writtenValuesOf = (published: readonly DefineProperty[], ctx: LowerContext): WrittenValue[] =>
+  published.flatMap((prop) => {
     const key = writtenKeyNode(prop.node);
     const written = assignedText(prop.node, ctx);
     if (!key) return [];
@@ -333,7 +339,7 @@ function buildDefineContext(
   kindIdentifier: Identifier | null,
   nameIdentifier: Identifier,
   parentIdentifier: Identifier | null,
-  named: DefineProperty[],
+  published: DefineProperty[],
   ctx: LowerContext,
 ): Pick<CompiledBlock, "context" | "writtenValues"> {
   if (kindIdentifier) {
@@ -346,16 +352,16 @@ function buildDefineContext(
       $name: name,
       ...(parent ? { $extends: parent } : {}),
     };
-    for (const prop of named) {
+    for (const prop of published) {
       const value = propertyContextValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
-    return { context: { [type]: { [name]: struct } }, writtenValues: { type, name, values: writtenValuesOf(named, ctx) } };
+    return { context: { [type]: { [name]: struct } }, writtenValues: { type, name, values: writtenValuesOf(published, ctx) } };
   }
   const type = nameIdentifier.name ?? "";
   if (!type) return {};
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
-  for (const prop of named) {
+  for (const prop of published) {
     const value = propertyContextValue(prop, ctx);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
@@ -364,7 +370,7 @@ function buildDefineContext(
   }
   return {
     context: { [type]: { $default: struct } },
-    writtenValues: { type, name: KIND_DEFAULTS, values: writtenValuesOf(named, ctx) },
+    writtenValues: { type, name: KIND_DEFAULTS, values: writtenValuesOf(published, ctx) },
   };
 }
 
@@ -392,17 +398,16 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
 
 function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
-  named: readonly DefineProperty[],
-  acceptsNil: boolean,
+  published: readonly DefineProperty[],
   ctx: LowerContext,
 ): void {
   const seen = new Set<string>();
   definitions.forEach((definition, index) => {
-    const { name, node, value } = named[index]!;
+    const { name, node, value } = published[index]!;
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
     if (seen.has(name)) return;
     seen.add(name);
-    if (acceptsNil && value?.expr instanceof AstExprConstantNil) return;
+    if (definition.expression instanceof NullExpression) return;
     definition.GetValue((message) => {
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
@@ -412,15 +417,15 @@ function reportInitialValues(
 function propertyDefinitions(
   node: SyntaxNode,
   kind: Identifier | null,
-  named: readonly DefineProperty[],
+  published: readonly DefineProperty[],
   ctx: LowerContext,
 ): StructPropertyDefinition[] {
-  const definitions = named.map(({ name, expr, value }) => {
+  const definitions = published.map(({ key, name, expr, value }) => {
     const readsVarargs = !!value && varargsIn(value.expr).length > 0;
-    return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
+    return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr, key !== undefined);
   });
   const amends = !!amendKeywordNode(node);
-  if (!kind || amends) reportInitialValues(definitions, named, !amends, ctx);
+  if (!kind || amends) reportInitialValues(definitions, published, ctx);
   return definitions;
 }
 
@@ -455,14 +460,16 @@ export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const { properties, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
+  const { properties: written, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
   if (!nameNode) return {};
-  reportRepeatedKeys(properties, ctx);
-  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
+  reportRepeatedKeys(written, ctx);
+  validateWholeKindDefine(nodeRef.node, nameNode, [...written, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);
   const kindIdentifier = kindNode ? identifierAt(kindNode, ctx) : null;
+  const clearsProperties = !kindNode || amendModeOf(nodeRef.node, (from, to) => ctx.read(from, to)) === "override";
+  const properties = clearsProperties ? written : withoutNilProperties(written);
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;
@@ -483,7 +490,7 @@ export function lowerLuauDefine(
   if (defineType === "typewriter") validateTypewriterBody(properties, ctx);
 
   const { initial, onLine } = splitLineProperties(properties, methodNodes, ctx);
-  const { entries, cellBindings, named } = buildDefineEntries(
+  const { entries, cellBindings } = buildDefineEntries(
     initial,
     properties,
     methodNodes,
@@ -499,7 +506,8 @@ export function lowerLuauDefine(
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
   ]);
 
-  const propertyDefs = propertyDefinitions(nodeRef.node, kindIdentifier, named, ctx);
+  const published = publishedProperties(initial);
+  const propertyDefs = propertyDefinitions(nodeRef.node, kindIdentifier, published, ctx);
   const structDef = structDefinition(propertyDefs, kindIdentifier, nameIdentifier, parentIdentifier);
 
   const declaration = new VariableAssignment({
@@ -516,5 +524,7 @@ export function lowerLuauDefine(
     return store;
   });
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
-  return Object.assign(block, buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx));
+  const { context, writtenValues } = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, published, ctx);
+  const own = ownValuesOf(properties, methodNodes);
+  return Object.assign(block, context && { context }, writtenValues && { writtenValues: { ...writtenValues, own } });
 }

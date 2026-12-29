@@ -1,14 +1,13 @@
 import {
   chooseCastTemplate,
   clearMarkOf,
-  componentBody,
   findTemplate,
   getContextEntry,
   getImageOwner,
   layoutCasts,
   templateSignature,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { BodyNode, ElementNode, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
+import type { ElementNode, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { collectLayerNames, finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { ImageInstruction, LayoutInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
@@ -21,7 +20,7 @@ import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
-import { bodyChildLists } from "../utils/bodyChildren";
+import { castTakers, type CastContent, type CastElement } from "../utils/castTakers";
 import { heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import { refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
 import { pictureShown, type PictureView } from "../utils/pictureSequence";
@@ -41,6 +40,7 @@ export interface CastWrite {
   view?: PictureView;
   exits?: boolean;
   shown?: number;
+  dropped?: CastEntry;
 }
 
 export interface CastRecorderPort {
@@ -51,6 +51,7 @@ export interface CastRecorderPort {
   showingsAfter(events: readonly LayoutInstruction[]): readonly string[];
   showingsClosedBy(events: readonly LayoutInstruction[]): ReadonlySet<string>;
 }
+
 
 type Looks<T> = Record<string, Record<string, T>>;
 
@@ -72,6 +73,8 @@ interface CastBeat {
   readonly pictures: Map<string, Map<CastEntry, ImageInstruction[]>>;
   readonly writes: CastWrite[];
 }
+
+type CastNow = Pick<CastBeat, "key" | "cast" | "node">;
 
 const showsAsset = (event: ImageInstruction): boolean => event.control === "show" && Boolean(event.assets?.length);
 
@@ -102,8 +105,8 @@ export class CastRecorder {
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
-    protected readonly _clears: Pick<LiveClears, "castPlaces" | "clearsCast" | "emptyCast">,
-    protected readonly _scopes: Pick<TemplatedScopes, "envOf" | "labelOf">,
+    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -227,8 +230,13 @@ export class CastRecorder {
     this.labelEntries(beat.cast);
   }
 
-  protected noteSpeaker({ cast, instructions, speaker, texts }: CastBeat): void {
-    if (texts.length === 0) {
+  protected passes({ key, instructions }: CastBeat): boolean {
+    return instructions.passedLayouts?.includes(streamAt(key).layout) ?? false;
+  }
+
+  protected noteSpeaker(beat: CastBeat): void {
+    const { cast, instructions, speaker, texts } = beat;
+    if (texts.length === 0 || this.passes(beat)) {
       return;
     }
     if (!speaker) {
@@ -244,15 +252,15 @@ export class CastRecorder {
   }
 
   protected collectPictures(beat: CastBeat): void {
-    const { cast, node, instructions, speaker, hidden, framings, poses } = beat;
+    const { key, cast, node, instructions, speaker, hidden, framings, poses } = beat;
     for (const [target, event] of picturesInOrder(instructions)) {
-      if (!node.templates.some((template) => this.holds(template, target))) {
+      if (!node.templates.some((template) => this.holds(template, target, key, "image"))) {
         this.collectForCharacter(beat, target, event);
         continue;
       }
       if (event.assets?.length) {
         const owner = this.ownerOf(event.assets[0]!);
-        if (this.holdsFor(beat, owner, target)) {
+        if (this.holdsFor(beat, owner, target, "image")) {
           this.collect(beat, target, this.entryOf(beat, owner), {
             ...event,
             speaker: speaker ?? "",
@@ -261,7 +269,7 @@ export class CastRecorder {
         continue;
       }
       for (const entry of cast.entries) {
-        if (!this.holdsFor(beat, entry.speaker, target)) {
+        if (!this.holdsFor(beat, entry.speaker, target, "image")) {
           continue;
         }
         this.collect(beat, target, entry, event);
@@ -389,14 +397,14 @@ export class CastRecorder {
 
   protected recordWords(beat: CastBeat): void {
     const { key, instructions, speaker, texts, writes } = beat;
-    if (!speaker) {
+    if (!speaker || this.passes(beat)) {
       return;
     }
     for (const [target, events] of texts) {
-      if (!this.holdsFor(beat, speaker, target)) {
+      if (!this.holdsFor(beat, speaker, target, "text")) {
         continue;
       }
-      if (!holdsWords(events) && this._clears.clearsCast(this.marks(this.templateFor(beat, speaker), key, target))) {
+      if (!holdsWords(events) && this._clears.clearsCast(this.marks(this.templateFor(beat, speaker), key, target, "text"))) {
         continue;
       }
       const entry = this.entryOf(beat, speaker);
@@ -438,7 +446,7 @@ export class CastRecorder {
     const emptied = this._clears.emptyCast(
       entry,
       `${kind}|${target}`,
-      this.marks(this.templateOf(node, entry, key), key, target),
+      this.marks(this.templateOf(node, entry, key), key, target, kind),
     );
     if (emptied === "all") {
       delete entry[kind]?.[target];
@@ -449,14 +457,21 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ cast, created, hidden, touched }: CastBeat): void {
+  protected dropEntries({ key, cast, created, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
-    cast.entries = cast.entries.filter((entry) =>
+    const before = cast.entries;
+    cast.entries = before.filter((entry) =>
       hidden.has(entry.id)
         ? this.showsPicture(entry) || spoke(entry)
         : !this.empty(entry) || created.size === 0 || created.has(entry.id),
     );
+    for (const write of writes) {
+      const dropped = before.find((entry) => write.key === key && entry.id === write.id && !cast.entries.includes(entry));
+      if (dropped) {
+        write.dropped = dropped;
+      }
+    }
   }
 
   protected labelEntries(cast: CastState): void {
@@ -526,7 +541,7 @@ export class CastRecorder {
     return saved ?? node.templates[this.chosen(node, entry.speaker, key)];
   }
 
-  protected templateFor({ key, cast, node }: CastBeat, owner: string): ElementNode | undefined {
+  protected templateFor({ key, cast, node }: CastNow, owner: string): ElementNode | undefined {
     return this.templateOf(node, cast.entries.find((e) => e.speaker === owner) ?? { speaker: owner }, key);
   }
 
@@ -591,44 +606,40 @@ export class CastRecorder {
     );
   }
 
-  protected holdsFor(beat: CastBeat, owner: string, target: string): boolean {
-    return this.holds(this.templateFor(beat, owner), target);
+  holdsPicture(key: string, owner: string, target: string): boolean {
+    const node = this.castAt(key);
+    const cast = this.cast(key) ?? { entries: [], next: 0 };
+    return node !== undefined && this.holdsFor({ key, cast, node }, owner, target, "image");
   }
 
-  holds(template: BodyNode | undefined, target: string): boolean {
-    return this.find(template, target, () => true);
+  protected castAt(key: string): StreamNode | undefined {
+    const { layout, index } = streamAt(key);
+    return layoutCasts(this._port.sparkle(), showingName(layout))[index];
   }
 
-  protected marks(template: ElementNode | undefined, key: string, target: string): CastMarks {
+  protected holdsFor(beat: CastNow, owner: string, target: string, content: CastContent): boolean {
+    return this.holds(this.templateFor(beat, owner), target, beat.key, content);
+  }
+
+  holds(template: ElementNode | undefined, target: string, key: string, content: CastContent): boolean {
+    return this.takers(template, target, key, content).length > 0;
+  }
+
+  protected marks(template: ElementNode | undefined, key: string, target: string, content: CastContent): CastMarks {
+    const takers = this.takers(template, target, key, content);
+    const marks = takers.map(({ node }) => clearMarkOf(node));
     return {
-      written: this.find(template, target, (node) => clearMarkOf(node) === true),
-      unmarked: this.find(template, target, (node) => clearMarkOf(node) === false),
-      live: this._clears.castPlaces(key, template, target),
+      written: marks.includes(true),
+      unmarked: marks.includes(false),
+      live: this._clears.placesOf(takers, streamAt(key).layout),
     };
   }
 
-  protected find(
-    node: BodyNode | undefined,
-    target: string,
-    accept: (node: ElementNode) => boolean,
-    calls: readonly string[] = [],
-  ): boolean {
-    if (!node) {
-      return false;
-    }
-    if (node.kind === "element") {
-      const component = ownEntry(this._port.sparkle()?.components, node.tag);
-      const names = [node.tag, ...node.classes];
-      const inside = component && !calls.includes(component.name) ? componentBody(component, node) : [];
-      if (
-        (!component && target.split(" ").every((word) => names.includes(word)) && accept(node)) ||
-        inside.some((child) => this.find(child, target, accept, [...calls, node.tag]))
-      ) {
-        return true;
-      }
-    }
-    return bodyChildLists(node).some(([, children]) =>
-      (children ?? []).some((child) => this.find(child, target, accept, calls)),
+  protected takers(template: ElementNode | undefined, target: string, key: string, content: CastContent): CastElement[] {
+    const { layout } = streamAt(key);
+    const among = { cast: this.castAt(key), template };
+    return castTakers(this._port.sparkle(), showingName(layout), among, target, content, (node) =>
+      this._scopes.drawnTimes(layout, node),
     );
   }
 }

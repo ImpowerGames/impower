@@ -39,6 +39,11 @@ const PROP_MEANINGS: ReadonlyMap<string, (written: string, value: string) => str
       `In a layout, \`#speaker=${written}\` limits an element to lines spoken by the character defined as \`${value}\`.`,
   ],
   [
+    "kind",
+    (written: string, value: string) =>
+      `In a layout, \`#kind=${written}\` marks the \`content\` and the \`template\` that take \`${value}\` lines. A \`content\` that takes its kind from its template or its layout carries no \`#kind\`, so this block does not select it.`,
+  ],
+  [
     "tooltip",
     (written: string) =>
       `\`#tooltip=${written}\` shows its text in a bubble while the pointer is over the element.`,

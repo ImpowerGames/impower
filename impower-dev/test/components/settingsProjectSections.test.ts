@@ -292,7 +292,7 @@ describe("File types", () => {
   it("shows each type's endings, keeps them as typed and saves the pattern as they change", async () => {
     await mount(h(FileTypesSection, { section: { id: "file-types", label: "File types", title: "File types" } }));
     expect(input("file-type-images").value).toBe("png, apng, jpeg, jpg, gif, bmp, svg, webp");
-    expect(input("file-type-scripts").value).toBe("sd, luau");
+    expect(input("file-type-scripts").value).toBe("sd, sdm, luau");
     await type("file-type-images", "png, apng, jpeg, jpg, gif, bmp, svg, webp, AVIF, ");
     expect(input("file-type-images").value).toBe("png, apng, jpeg, jpg, gif, bmp, svg, webp, AVIF, ");
     const pattern = "*.{png,apng,jpeg,jpg,gif,bmp,svg,webp,avif}";
@@ -310,7 +310,7 @@ describe("File types", () => {
     expect(assetType("assets/lighthouse.avif")).toBe("other");
     expect(isScriptPath("scripts/chapter.story")).toBe(false);
     await type("file-type-images", "png, avif");
-    await type("file-type-scripts", "sd, luau, story");
+    await type("file-type-scripts", "sd, sdm, story");
     expect(assetType("assets/lighthouse.avif")).toBe("image");
     expect(isScriptPath("scripts/chapter.story")).toBe(true);
     await act(async () => host!.querySelector<HTMLButtonElement>("[data-reset-all]")!.click());
@@ -346,6 +346,6 @@ describe("File types", () => {
     await act(async () => host!.querySelector<HTMLButtonElement>("[data-reset-all]")!.click());
     await settle();
     expect(projectSettingsJson(workspaceSettings.projectSettings.value, defaults)).toBeUndefined();
-    expect(input("file-type-scripts").value).toBe("sd, luau");
+    expect(input("file-type-scripts").value).toBe("sd, sdm, luau");
   });
 });

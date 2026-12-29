@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -888,7 +889,7 @@ try {
   assert.throws(() => mutate(rev, (r) => run.cleanArtifacts(r, { ticket: 104 })), /still has a writer/, "a ticket with a writer keeps its artifacts");
   assert.throws(() => mutate(rev, (r) => run.cleanArtifacts(r, { ticket: 101 })), /pending start/, "a ticket with a pending start keeps its artifacts");
   rev = mutate(rev, (r) => run.withdraw(r, { ticket: 101, evidence: "the brief's claim started no writer" }));
-  const cleaned = run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, (r) => run.cleanArtifacts(r, { ticket: 101, processes: () => ({ ok: true, list: [{ pid: 4242, name: "node.exe", cmd: `node probe.mjs "${busy101}"` }] }) }));
+  const cleaned = run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, (r) => run.cleanArtifacts(r, { ticket: 101, evidence: "its replacement was withdrawn", processes: () => ({ ok: true, list: [{ pid: 4242, name: "node.exe", cmd: `node probe.mjs "${busy101}"` }] }) }));
   rev = cleaned.record.revision;
   assert.ok(cleaned.output.removed.includes(gone101), JSON.stringify(cleaned.output));
   assert.ok(cleaned.output.removed.filter((d) => d !== gone101).every((d) => path.basename(d).startsWith("launch-101-")), "clean-artifacts removed more than the ticket's writer and launch directories");

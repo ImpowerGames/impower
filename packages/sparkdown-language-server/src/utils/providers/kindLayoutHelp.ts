@@ -3,11 +3,11 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { BodyNode, ElementNode } from "@impower/sparkdown/src/compiler/types";
-import { componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, OWN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { BUILT_IN_LAYOUTS, componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, OWN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
-import { listed, VARIANTS_GUIDE } from "./variantPropHelp";
+import { BOX_GIVES_WAY, listed, VARIANTS_GUIDE } from "./variantPropHelp";
 
 const LAYOUTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Layouts.md#61-the-main-layout";
@@ -50,7 +50,7 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
     return false;
   }
   const components = program.sparkle?.components ?? {};
-  return foldLayoutTree(program.sparkle, name, ({ node }) => lineNames(node).includes(name) && takesText(node, components), "some");
+  return foldLayoutTree(program.sparkle, name, ({ node, around }) => lineNames(node, around).includes(name) && takesText(node, components), "some");
 };
 
 const layoutAround = (program: SparkProgram | undefined, name: string): string | undefined => {
@@ -79,7 +79,7 @@ export const kindLayoutDocumentation = (name: string, around?: string): string =
   }
   const line = BUILT_IN_KINDS.get(name) ?? `A line written with \`@${name}:\``;
   return [
-    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds an element named \`${name}\` or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
+    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds an element named \`${name}\` or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)} A \`content\` that takes the kind counts as an element named \`${name}\`.`,
     closesAfterLine(name, around),
     `[Layouts](${LAYOUTS_GUIDE})`,
   ].join("\n\n");
@@ -106,7 +106,7 @@ const labelledLayoutDocumentation = (name: string, claims: readonly LabelledKind
   const spoken = claims.find(({ kind }) => kind === "dialogue")?.variants[0];
   const example = spoken ? `, as \`BUNNY [${spoken}]:\` writes a \`${spoken}\` line to \`dialogue\`` : "";
   return [
-    `\`${name}\` opens by itself for ${lines.join(" and for ")}${example}. The line goes to every layout you opened that holds an element for it or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
+    `\`${name}\` opens by itself for ${lines.join(" and for ")}${example}. The line goes to every layout you opened that holds an element for it or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}${BUILT_IN_LAYOUTS.has(name) ? "" : ` ${BOX_GIVES_WAY}`}`,
     closesAfterLine(name, around),
     `[Variants](${VARIANTS_GUIDE})`,
   ].join("\n\n");

@@ -152,10 +152,13 @@ async function settleHeld(h: Harness) {
 }
 
 describe("the order of a `#from` entry's move with a renderer that reports motion (I-3197)", () => {
-  test("at a clear the draft's place is kept at the click and the entry's travel from the draft goes to the player with the carried entries in the swap sent at the click; the next line starts after the move", async () => {
+  test.each([
+    ["the entry's travel from the draft goes to the player in the batch that empties the draft", "", false],
+    ["with `#swap=wait` the draft's place is kept at the click and the travel is in the swap sent with it", " #swap=wait", true],
+  ])("at a clear %s; the next line starts after the move", async (_name, swap, waits) => {
     const h = await startHeld(
       source(
-        "#replace=run #carry=1",
+        `#replace=run #carry=1${swap}`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -172,11 +175,11 @@ MIA [receive]: three >
       await tick(h, 0, 20);
     }
     expect(shown(h)).toBe("three");
-    expect(marks(h, ORIGIN).map((mark) => mark.element)).toEqual(draft);
+    expect(marks(h, ORIGIN).map((mark) => mark.element)).toEqual(waits ? draft : []);
     const arriving = rootIdsOf(h, "reply");
     expect(arriving).toHaveLength(1);
     expect(marks(h, FROM)).toEqual([{ element: arriving[0], value: draft[0] }]);
-    expect(swapped(h, FROM)).toEqual([arriving[0]]);
+    expect(swapped(h, FROM)).toEqual(waits ? [arriving[0]] : []);
     expect(h.heldPresence().length).toBeGreaterThan(0);
     expect(h.heldLayout().length).toBeGreaterThan(0);
     expect(liveWrites(h, "three")).toEqual([]);
@@ -405,14 +408,17 @@ MIA [receive]: two >
     expect(presenceOf(h, "show", arriving)).toHaveLength(1);
   });
 
-  test("a close with a styled exit starts its `@hide` after the move, and the next line waits for it", async () => {
+  test.each([
+    ["does not wait for it", "[[close phone]]", false],
+    ["waits for it when the close says `wait`", "[[close phone wait]]", true],
+  ])("a close with a styled exit starts its `@hide` after the move, and the next line %s", async (_, close, waits) => {
     const h = await startHeld(
       source(
         "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
-[[close phone]]
+${close}
 MIA: later
 `,
         PHONE_HIDE,
@@ -423,6 +429,8 @@ MIA: later
     await pressHeld(h);
     expect(marks(h, FROM)).toHaveLength(1);
     expect(presenceOf(h, "hide", [root])).toEqual([]);
+    await tick(h, 100, 20);
+    expect(liveWrites(h, "later").length > 0).toBe(!waits);
     h.releaseLayout();
     await flushMicrotasks(100);
     for (let i = 0; i < 10; i += 1) {
@@ -430,7 +438,8 @@ MIA: later
     }
     expect(presenceOf(h, "hide", [root])).toHaveLength(1);
     expect(destroyed(h, root)).toBe(false);
-    expect(liveWrites(h, "later")).toEqual([]);
+    expect(liveWrites(h, "later").length > 0).toBe(!waits);
+    h.game.context.system.now = () => 1000;
     await settleHeld(h);
     expect(destroyed(h, root)).toBe(true);
     expect(liveWrites(h, "later").length).toBeGreaterThan(0);
@@ -486,7 +495,7 @@ MIA: later
   test("a click while the old page leaves ends the leave in the player, keeps the line, and the draft's origin mark is lifted once the leave has played", async () => {
     const h = await startHeld(
       source(
-        "#replace=run",
+        "#replace=run #swap=wait",
         `
 MIA [receive]: one
 SAM [send]: reply >

@@ -54,6 +54,7 @@ export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownPr
 
 export interface KeywordLineData {
   headerLinesAbove?: number;
+  markWidth?: number;
   opensBlock?: boolean;
 }
 
@@ -177,6 +178,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
 const PROJECT_ORIGINS_FROM_TYPES = [
   "typecheck-mode",
   "definition-ranges",
+  "definition-calls",
   "types",
   "synth-fields",
   "unsupported-construct",

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as measureModule from "../../../skills/drive-web-editor/measure.mjs";
+import { systemTemp, worktreeTempDir } from "../../../skills/drive-web-editor/worktree-temp.mjs";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { LOADED_PERCENT, startLoad } from "../../../../scripts/bench/quiet-machine.mjs";
 import { acquire, acquireWaiting, slotFile } from "../../../../scripts/test-suite-process.mjs";
@@ -230,7 +232,7 @@ await check("an answer or an edit painted on another line is a failure naming bo
   assert.equal(summarize([moved, edit]).failures, 2);
 });
 
-const measureDirs = () => fs.readdirSync(os.tmpdir()).filter((d) => d.startsWith("impower-measure-"));
+const measureDirs = () => [worktreeTempDir(), systemTemp()].flatMap((dir) => fs.readdirSync(dir)).filter((d) => /^impower-(measure|profile)-/.test(d));
 function withPlayer(page, { controlled = [true, true], files = [] } = {}) {
   const readings = [...controlled];
   const inFrame = (fn) => {

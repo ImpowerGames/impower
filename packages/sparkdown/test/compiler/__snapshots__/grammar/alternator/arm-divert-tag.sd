@@ -1,10 +1,12 @@
 scene main
   queue
-    | queue | -> A # tag | b end
+    | -> A # tag
+    | b
   end
   x .. queue|-> A # tag|b .. z
   queue
-    | queue | -> A -> B # tag | b end
-    | queue | a # tag | b end
+    | -> A -> B # tag
+    | a # tag
+    | b
   end
 end

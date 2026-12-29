@@ -7,7 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
-import { linuxProcesses, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
+import { OWNER_EXIT_SECONDS, currentOwner, joinRecord, linuxProcesses, pidAlive, processStartedMs, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 export { linuxProcesses, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen.mjs";
 import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
@@ -15,6 +15,7 @@ import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, open
 import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
 import { isRefusedProjectDirectory } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
+import { useWorktreeTemp } from "./worktree-temp.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SKILL_DIR, "..", "..", "..");
@@ -144,16 +145,6 @@ export function foreignRecord(record, session = SESSION) {
   return (record.session ?? null) !== (session ?? null);
 }
 
-function pidAlive(pid, kill = process.kill) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err?.code === "EPERM";
-  }
-}
-
 const READY_WAIT_MS = 15 * 60_000;
 
 const IDLE_EXIT_SECONDS = 15 * 60;
@@ -181,25 +172,6 @@ const liveProbe = {
     }
   },
 };
-
-function processStartedMs(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(null);
-  const win = process.platform === "win32";
-  const [cmd, args] = win
-    ? ["powershell", ["-NoProfile", "-Command", `([DateTimeOffset](Get-Process -Id ${pid}).StartTime).ToUnixTimeMilliseconds()`]]
-    : ["ps", ["-o", "lstart=", "-p", String(pid)]];
-  return new Promise((resolve) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-    let out = "";
-    p.stdout.on("data", (d) => (out += d));
-    p.on("error", () => resolve(null));
-    p.on("close", (code) => {
-      const text = out.trim();
-      const ms = win ? Number(text) : Date.parse(text);
-      resolve(code === 0 && text !== "" && Number.isFinite(ms) ? ms : null);
-    });
-  });
-}
 
 const log = (...a) => console.log(...a);
 const die = (msg) => {
@@ -388,16 +360,22 @@ export function observeLauncherExit(child, report = log) {
   });
 }
 
+async function shareServers(record) {
+  if (record?.owners && stateFile() === STATE_FILE) await joinRecord(STATE_FILE, record, await currentOwner({ session: SESSION }));
+}
+
 export async function up(args) {
   if (stateUnreadable()) {
     die(`state file unreadable: ${stateFile()}; \`down\` removes it, and any servers it recorded keep running`);
   }
   const existing = readState();
   if (existing?.url && (await isUp(existing.url))) {
+    await shareServers(existing);
     log(`already up → ${existing.url}`);
     return;
   }
   if (await recordStands(existing)) {
+    await shareServers(existing);
     log(`servers pid ${existing.pid} are still starting → ${existing.url} (state: ${stateFile()})`);
     if (await waitReady(existing.url, existing.mode, () => pidAlive(existing.pid))) return;
     log(`servers pid ${existing.pid} have exited; launching`);
@@ -408,10 +386,11 @@ export async function up(args) {
   const idleExitSeconds = args.includes("--keep") ? null : IDLE_EXIT_SECONDS;
   const ports = await pickPorts();
   const url = `http://localhost:${ports.editor}`;
+  const owners = [await currentOwner({ session: SESSION })];
 
   const child = spawnDetached(
     process.execPath,
-    [path.join(REPO_ROOT, "scripts", "dev-preview.mjs"), "--mode", mode, ...(idleExitSeconds === null ? [] : ["--idle-exit-seconds", String(idleExitSeconds)])],
+    [path.join(REPO_ROOT, "scripts", "dev-preview.mjs"), "--mode", mode, "--owners-file", STATE_FILE, "--owners", JSON.stringify(owners), "--owner-exit-seconds", String(OWNER_EXIT_SECONDS), ...(idleExitSeconds === null ? [] : ["--idle-exit-seconds", String(idleExitSeconds)])],
     {
       cwd: REPO_ROOT,
       env: {
@@ -427,10 +406,11 @@ export async function up(args) {
   observeLauncherExit(child);
   child.unref();
 
-  writeState({ url, pid: child.pid, mode, ports, startedAt: Date.now(), session: SESSION, ...(idleExitSeconds === null ? {} : { idleExitSeconds }) });
+  writeState({ url, pid: child.pid, mode, ports, startedAt: Date.now(), session: SESSION, owners, ...(idleExitSeconds === null ? {} : { idleExitSeconds }) });
 
   log(`launching dev servers (${mode}) pid ${child.pid} → ${url}`);
-  if (idleExitSeconds !== null) log(`the servers stop themselves after ${idleExitSeconds / 60} min without a browser connection; \`up\` starts them again, and \`up --keep\` launches servers that keep running`);
+  if (idleExitSeconds !== null) log(`the servers stop themselves after ${idleExitSeconds / 60} min without a browser connection; \`up\` starts them again, and \`up --keep\` launches servers that keep running while this session does`);
+  else if (!owners[0].person) log(`the servers keep running while the session that uses them does, and stop ${OWNER_EXIT_SECONDS / 60} min after neither it nor a browser is connected`);
   await waitReady(url, mode);
 }
 
@@ -777,8 +757,9 @@ async function withEditor(fn, { headless = true, launch = launchEditorBrowser, d
   if (!(await probe(url)))
     die(
       `the recorded servers at ${url} (pid ${record.pid}) are not answering${record.idleExitSeconds ? `; they stop themselves after ${record.idleExitSeconds / 60} min without a browser connection` : ""}. ` +
-        "Run `up` to start them again (`up --keep` launches servers that keep running); `status` shows the record, and `down` removes one whose launcher has exited.",
+        "Run `up` to start them again (`up --keep` launches servers that keep running while this session does); `status` shows the record, and `down` removes one whose launcher has exited.",
     );
+  if (state === readState) await shareServers(record);
   const mode = record.mode ?? "same-origin";
   const session = device ? await launchDevice({ record }) : { ctx: await launch({ headless }), device: null, close: null };
   const { ctx } = session;
@@ -4308,6 +4289,7 @@ const runAsCli =
   fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 
 const [cmd, ...rest] = runAsCli ? process.argv.slice(2) : ["__imported__"];
+if (runAsCli) useWorktreeTemp();
 if (runAsCli && cmd === "audit" && hasDisplayFlags(DISPLAY)) {
   die("audit chooses its own viewports and themes; --viewport, --color-scheme and --theme do not apply to it (--device android does)");
 }
