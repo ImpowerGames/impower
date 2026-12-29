@@ -101,7 +101,7 @@ describe("a field written with `:`", () => {
     ["a method call with a level-four comment before its arguments in a `define`", "define config {\n  speed: go --[====[ note ]====] ()\n}\n"],
     ["a method call on a modifier-named receiver in a `define`", "define config {\n  store: go(1)\n  const: go \"s\"\n  read: go { 1 }\n}\n"],
     ["a name after the colon in a `define`, left to Luau's reading", "define items {\n  first = 2\n}\n\ndefine config {\n  typo: items[\"first\"]\n  other: bend\n}\n"],
-    ["a label with a colon in a `morph`", "define morph.m {\n  method = \"bend\"\n  keyframes {\n    (from) { eyes { state = \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n  clips {\n    {\n      between { \"eyelash-left:eyes\" }\n      targets { \"pupil-left\" }\n    }\n  }\n}\n"],
+    ["a label with a colon in a `morph`", "define morph.m {\n  method = \"bend\"\n  keyframes {\n    (from) { eyes { state = \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n  clips {\n    {\n      between { \"eyelash_left:eyes\" }\n      targets { \"pupil_left\" }\n    }\n  }\n}\n"],
     ["a URL value in a `theme`", "define theme.t {\n  link = \"http://example.com\"\n}\n"],
   ])("%s is no field colon", (_, text) => {
     expect(diagnosticsOf(text).filter((d) => d.message === FIELD_COLON)).toEqual([]);
