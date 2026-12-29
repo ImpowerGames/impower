@@ -48,6 +48,7 @@ function screenOf() {
       },
       showing: {
         noteContent: (el, holds) => void log.push(["content", el.id, holds]),
+        noteDisplay: () => {},
         noteElementShowing: (el, given) => void log.push(["showing", el.id, given?.content]),
       },
       displayTargets: { noteChanged: (el) => void log.push(["target", el.id]) },
