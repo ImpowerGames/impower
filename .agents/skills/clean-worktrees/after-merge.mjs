@@ -122,23 +122,31 @@ async function launch(mainRoot, dir, code, lock) {
     if (row?.doing === "wait") return { pid: row.pid };
     if (failure || !fs.existsSync(dir)) break;
   }
-  if (!fs.existsSync(dir)) return { finished: "and nothing of the ticket stays" };
-  const { ended } = readRecord(dir);
-  if (ended) return { finished: `because ${ended.why}` };
+  const record = readRecord(dir);
+  if (!record) return { finished: "and nothing of the ticket stays" };
+  if (record.ended) return { finished: `because ${record.ended.why}` };
   return { failure: failure ?? `it did not take its lock within ${LAUNCH_WAIT_MS / 1000} s` };
+}
+
+function save(dir, record) {
+  try {
+    writeRecord(dir, record);
+  } catch (err) {
+    if (err.code !== "ENOSPC") throw err;
+  }
 }
 
 const note = (dir, record, text) => {
   if (record.note?.text === text) return;
   record.note = { at: new Date().toISOString(), text };
-  writeRecord(dir, record);
+  save(dir, record);
   logLine(dir, text);
 };
 
 function end(dir, record, state, why) {
   record.ended = { at: new Date().toISOString(), state, why };
   record.note = null;
-  writeRecord(dir, record);
+  save(dir, record);
   logLine(dir, `ended: ${why}`);
 }
 
@@ -286,7 +294,7 @@ function runAttempt(record, dir, script) {
       for (const line of result.lines) logLine(dir, line);
       if (result.launchers && !record.launchersChecked) {
         record.launchersChecked = true;
-        writeRecord(dir, record);
+        save(dir, record);
       }
       resolve(result);
     });

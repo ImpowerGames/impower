@@ -52,8 +52,8 @@ export function readRecord(dir) {
 export function writeRecord(dir, record) {
   const file = recordFileOf(dir);
   const next = `${file}.${randomUUID()}`;
-  fs.writeFileSync(next, `${JSON.stringify(record, null, 2)}\n`);
   try {
+    fs.writeFileSync(next, `${JSON.stringify(record, null, 2)}\n`);
     whenFree(() => fs.renameSync(next, file));
   } catch (err) {
     fs.rmSync(next, { force: true });

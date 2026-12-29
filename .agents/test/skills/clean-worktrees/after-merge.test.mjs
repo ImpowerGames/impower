@@ -165,8 +165,9 @@ const holds = (text, part) => assert.ok(text.includes(part), `${JSON.stringify(p
 
 const AT_ONCE = 4;
 const cases = [];
-const check = (name, fn) => {
-  if (name.includes(wanted)) cases.push({ name, fn });
+const aloneCases = [];
+const check = (name, fn, { alone = false } = {}) => {
+  if (name.includes(wanted)) (alone ? aloneCases : cases).push({ name, fn });
 };
 let failures = 0;
 const runCase = async ({ name, fn }) => {
@@ -253,7 +254,7 @@ try {
     await stop(user);
     holds(await preflight(repo), "cleaned  #103");
     assert.deepEqual([t.standing(), fs.existsSync(t.dir)], [none, false]);
-  });
+  }, { alone: true });
 
   check("uncommitted changes, and a commit the merge did not carry, keep everything with the reason", async () => {
     const repo = repository();
@@ -548,6 +549,31 @@ try {
     await stop(holder);
   });
 
+  check("a full disk stops the log and the record, not the removal", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 18, 118);
+    const got = await t.start();
+    const record = readRecord(t.dir);
+    process.kill(got.pid, "SIGKILL");
+    t.settle("merged");
+    const full = () => { throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }); };
+    const { reason, launchers, lines } = await attempt(record, { appendLog: full });
+    assert.deepEqual([reason, launchers, t.standing()], [null, true, none], lines.join("\n"));
+    const dir = path.join(scratch, "full");
+    const lock = takeLock(dir, "wait");
+    writeRecord(dir, { pr: 18, mainRoot: scratch, startedAt: new Date().toISOString(), limits: { pollMs: 1, retryMs: 1, retryForMs: 0, maxAgeMs: 60_000 }, note: null, ended: null });
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...rest) => (String(file).startsWith(path.join(dir, "record.json.")) ? full() : write(file, ...rest));
+    let tries = 0;
+    try {
+      assert.equal(await watch(dir, lock, { pull: () => ({ state: tries ? "merged" : "open" }), tryCleanup: async () => ({ reason: null }), now: () => { tries++; return Date.now(); } }), "done");
+    } finally {
+      fs.writeFileSync = write;
+      lock.release();
+    }
+  });
+
+  for (const one of aloneCases) await runCase(one);
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (cases.length) await runCase(cases.shift());
   }));

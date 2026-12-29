@@ -3118,12 +3118,21 @@ export async function main(argv, deps = liveDeps) {
   }
 }
 
+const recorder = (logPath, ctx, deps) => (obj) => {
+  try {
+    deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
+  } catch (err) {
+    if (!ctx.logFailed) deps.log(`the run is not being recorded in ${logPath} (${err.code ?? err.message})`);
+    ctx.logFailed = true;
+  }
+};
+
 export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch = null, writer = null, launchers = false }, deps = liveDeps) {
   const lock = await deps.lockApply(mainRoot, "what a merged ticket left", deps.log, lockOptions(deps));
   if (lock.refused) return { failed: 1, refused: lock.refused };
   try {
     const logPath = path.join(mainRoot, ".git", LOG_NAME);
-    const record = (obj) => deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
+    const record = recorder(logPath, {}, deps);
     if (launchers) return await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, true, record, formatBytes);
     const entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], mainRoot));
     const originHead = deps.exec("git", ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], mainRoot);
@@ -3148,15 +3157,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const { mainRoot } = ctx;
   let mainEntry = entries[0];
   const logPath = path.join(mainRoot, ".git", LOG_NAME);
-  const record = (obj) => {
-    if (!apply) return;
-    try {
-      deps.appendLog(logPath, JSON.stringify({ at: deps.now(), ...obj }));
-    } catch (err) {
-      if (!ctx.logFailed) log(`the run is not being recorded in ${logPath} (${err.code ?? err.message})`);
-      ctx.logFailed = true;
-    }
-  };
+  const record = apply ? recorder(logPath, ctx, deps) : () => {};
 
   if (remove) {
     ctx.processes = deps.processes();
