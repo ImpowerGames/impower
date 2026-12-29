@@ -10,6 +10,8 @@ import type {
   PropValue,
 } from "../types/sparkleTypes";
 
+import { isContent, kindOf } from "./contentKinds";
+
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
 
 const CALLER_PREFIX = "^";
@@ -150,10 +152,18 @@ const writtenClasses = (node: ElementNode): string[] => {
 
 export const carriesComponentName = (node: ElementNode): boolean => Boolean(componentNames.get(node)?.size);
 
-export const writtenName = (node: ElementNode): string => [node.tag, ...writtenClasses(node)].join(" ");
+export const writtenName = (node: ElementNode, around?: string): string => {
+  const kind = kindOf(node, around);
+  return isContent(node) ? (kind ?? node.tag) : [node.tag, ...writtenClasses(node), ...(kind ? [kind] : [])].join(" ");
+};
 
-export const lineNames = (node: ElementNode): string[] =>
-  [node.tag, node.name, ...writtenClasses(node)].filter((name): name is string => Boolean(name));
+export const ownNames = (node: ElementNode): string[] =>
+  isContent(node) ? [] : [node.tag, node.name, ...writtenClasses(node)].filter((name): name is string => Boolean(name));
+
+export const lineNames = (node: ElementNode, around?: string): string[] => {
+  const kind = kindOf(node, around);
+  return kind ? [...ownNames(node), kind] : ownNames(node);
+};
 
 function dressedBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
   const applies = use !== undefined && shownAtOnce(component.children) === 1;

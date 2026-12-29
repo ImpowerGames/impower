@@ -31,7 +31,7 @@ export type EntryMark =
 export interface StreamEntryParts {
   readonly recorder: Pick<StreamRecorder, "avatarOf" | "originWord" | "resolvedTemplate" | "stream">;
   readonly layouts: Pick<MountedLayouts, "get">;
-  readonly tree: Pick<ElementTree, "attached" | "searchForAll">;
+  readonly tree: Pick<ElementTree, "answersTo" | "attached" | "searchForAll">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren">;
   readonly timeline: Pick<PresenceTimeline, "presenceMark" | "present">;
   readonly motions: Pick<BeatMotions, "afterLeave" | "own" | "stage">;
@@ -235,7 +235,7 @@ export class StreamEntryViews {
   protected matching(roots: readonly Element[], target: string): Element[] {
     const { tree } = this._parts;
     return roots.flatMap((root) =>
-      root.isMatch(target) ? [root, ...tree.searchForAll(root, target)] : tree.searchForAll(root, target),
+      tree.answersTo(root, target) ? [root, ...tree.searchForAll(root, target)] : tree.searchForAll(root, target),
     );
   }
 
