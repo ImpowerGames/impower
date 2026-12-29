@@ -67,6 +67,15 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(story + inScene("Got {item.sword.leader.bow}."), []);
     });
 
+    test("a function of the kind is called through it: a right call is silent, a wrong one is reported once", async () => {
+      const kinds = lines("define hero {", "  health = 3", "  function greet(name: string)", "    return name", "  end", "}", "define hero.ann {}", "define hero.bob {", "  function greet(name: string)", '    return "bob"', "  end", "}");
+      const story = kinds + item(leader);
+      await inBothModes(story + inScene("& local l = item.sword.leader", 'Got {item.sword.leader:greet("a")}, {l:greet("b")}, {l.greet(l, "c")}.'), []);
+      const text = story + inScene('One {item.sword.leader:gret("a")}.', 'Two {item.sword.leader:greet("a", "b")}.', "Three {item.sword.leader:greet(1)}.");
+      expect(await reports(text)).toEqual([missing("gret", "hero", "greet")]);
+      expect((await reports(STRICT + text)).sort()).toEqual([wrong("1", "string", "number"), missing("gret", "hero", "greet"), "item.sword.leader:greet: `greet` requires 1 argument, but this call gives 2."].sort());
+    });
+
     test("has the kind's properties in the list after it, and the kind as the type of what holds it", async () => {
       for (const mode of MODES) {
         const { context, entries } = await sparkdownCompletions(mode + story + inScene("Got {item.sword.leader.¦}."));
