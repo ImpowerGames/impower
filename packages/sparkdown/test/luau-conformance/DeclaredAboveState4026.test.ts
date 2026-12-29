@@ -194,6 +194,11 @@ describe("a jump past a local reads what is above it, not a local of the name el
       ["Got 1 1.", "Beside 5.", "Got 7 7."],
     ],
     [
+      "in a story alternator's arm, from the arm beside it",
+      [STORE, "scene start", COUNT, "  cycle", "  | One.", "    & local a = 1", "    Beside {a}.", "    -> past", "  | Two.", "    & local a = 3", ...skipped("past"), "  end", "end"],
+      ["One.", "Beside 1.", "Got 7 7."],
+    ],
+    [
       "from a branch beside it that declares the name",
       [STORE, "scene start", "  -> one", "  branch one", "    local a = 1", "    One {a}.", "    -> two.past", "  end", "  branch two", "    local a = 3", "    label past", "    Got {tostring(a)}.", "  end", "end"],
       ["One 1.", "Got 7."],

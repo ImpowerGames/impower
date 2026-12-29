@@ -22,13 +22,15 @@ interface Range {
   to: number;
 }
 
-type Place = "flow" | "block";
+interface Block {
+  readonly outer: Block | null;
+}
 
 interface Declaration {
   name: string;
   at: number;
   parameter: boolean;
-  place: Place;
+  block: Block | null;
   visibleFrom: number;
   to: number;
   throughCondition: boolean;
@@ -38,7 +40,7 @@ interface Declaration {
 }
 
 interface Reach {
-  place: Place;
+  block: Block | null;
   to: number;
   throughCondition: boolean;
   hidden: readonly Range[];
@@ -50,7 +52,7 @@ interface Reach {
 const EVERYWHERE = Number.POSITIVE_INFINITY;
 
 const FLOW_REACH: Reach = {
-  place: "flow",
+  block: null,
   to: EVERYWHERE,
   throughCondition: false,
   hidden: [],
@@ -225,7 +227,7 @@ export class BodyLocals {
       const declares = list.some(
         (declared) =>
           declared.flow === flow &&
-          declared.declaration.place === "flow" &&
+          declared.declaration.block === null &&
           !declared.declaration.parameter &&
           this.positionOf(declared) < before,
       );
@@ -253,15 +255,18 @@ export class BodyLocals {
     const depths = list.map(() => 0);
     const withParameter = new Set(list.filter(({ declaration }) => declaration.parameter).map(({ flow }) => this.sceneOf(flow)));
     const numbered = list
-      .map(({ flow, declaration }, i) => ({ i, flow, above: this.flowsAbove(flow), inBlock: declaration.place === "block" }))
+      .map(({ flow, declaration: { block } }, i) => ({ i, flow, above: this.flowsAbove(flow), blocks: blocksAround(block) }))
       .filter(({ i, flow }) => flow >= 0 && !list[i]!.declaration.parameter)
-      .sort((a, b) => a.above.length - b.above.length || Number(a.inBlock) - Number(b.inBlock) || a.i - b.i);
+      .sort((a, b) => a.above.length - b.above.length || a.blocks.length - b.blocks.length || a.i - b.i);
     const deepest = new Map<number, number>();
-    for (const { i, flow, above } of numbered) {
+    const deepestIn = new Map<number | Block, number>();
+    for (const { i, flow, above, blocks } of numbered) {
       const reserved = withParameter.has(this.sceneOf(flow)) ? 0 : -1;
-      const depth = Math.max(reserved, ...[flow, ...above].map((outer) => deepest.get(outer) ?? -1)) + 1;
+      const around = [flow, ...blocks].map((scope) => deepestIn.get(scope) ?? -1);
+      const depth = Math.max(reserved, ...above.map((outer) => deepest.get(outer) ?? -1), ...around) + 1;
       depths[i] = depth;
-      deepest.set(flow, depth);
+      deepestIn.set(blocks[0] ?? flow, depth);
+      deepest.set(flow, Math.max(depth, deepest.get(flow) ?? -1));
     }
     return depths;
   }
@@ -470,10 +475,16 @@ function declarationsOf(part: Part): readonly Declaration[] {
   return declarations;
 }
 
+function blocksAround(block: Block | null): Block[] {
+  const blocks: Block[] = [];
+  for (let at = block; at; at = at.outer) blocks.push(at);
+  return blocks;
+}
+
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo, boundTo }: Reach,
+  { block, to, throughCondition, hidden, certainTo, boundTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -481,7 +492,7 @@ function declare(
     name: local.name,
     at: origin + local.at,
     parameter,
-    place,
+    block,
     visibleFrom: origin + local.visibleFrom,
     to,
     throughCondition,
@@ -515,7 +526,7 @@ function collect(
       case "block": {
         const to = (entry.awaitsCondition ? conditionTo : undefined) ?? origin + entry.to;
         const throughCondition = entry.awaitsCondition && beforeNextSlot;
-        collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
+        collect(entry.entries, origin, { ...FLOW_REACH, block: { outer: reach.block }, to, throughCondition }, found, false);
         return;
       }
       case "choose":

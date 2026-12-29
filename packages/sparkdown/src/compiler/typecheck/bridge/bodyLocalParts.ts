@@ -5,7 +5,7 @@ import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readStatementScopes, readStoryArmScopes, type ArmFindings, type KnownRun, type PartWithOptions, type ScopeEntry, type SettledRun } from "./statementScopes";
+import { isAlternator, isDialogue, readStatementScopes, readStoryArmScopes, readTextScopes, type ArmFindings, type KnownRun, type PartWithOptions, type ScopeEntry, type SettledRun } from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -123,7 +123,7 @@ class PartReader {
       return depth < 0 ? null : { ...span, kind: "end", depth };
     }
     if (node.name === "LabelAnchor") return { ...span, kind: "label" };
-    if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node)) return null;
+    if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node) && !isDialogue(node)) return null;
     const part = this.part(node, before);
     return part.kind === "statement" && part.entries.length + part.settled.length + part.labels.length === 0 ? null : part;
   }
@@ -144,6 +144,7 @@ class PartReader {
       if (found.hasOption) span.holdsOptions = true;
       return { ...span, kind: "statement", entries, settled: [], labels: found.labels };
     }
+    if (isDialogue(node)) return { ...span, kind: "statement", entries: readTextScopes(node, node.from, this.text, partOf), settled: [], labels: [] };
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
     const { entries, settled, labels, hasOption } = readStatementScopes(node, this.text, this.index, partOf, known);
     if (hasOption && !keepsItsOptions(node)) span.holdsOptions = true;

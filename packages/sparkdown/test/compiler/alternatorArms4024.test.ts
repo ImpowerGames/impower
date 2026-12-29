@@ -6,13 +6,30 @@ import { play, textOf } from "../luau-conformance/flowBodies";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { parseSource } from "./grammarSnapshot";
 import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { reportText } from "../reportText";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
-describe("a local of an arm in braces, below the arm (I-4024)", () => {
+const unknownIn = async (body: readonly string[]) => {
+  const text = textOf(scene(body));
+  const { compiler } = programCompiler({ [MAIN_URI]: text });
+  const typed = await compileTyped(compiler, MAIN_URI);
+  const reported = ({ program }: { program: SparkProgram }) =>
+    (program.diagnostics?.[MAIN_URI] ?? [])
+      .map(({ range, code, data, message }) => `${range.start.line}:${range.start.character} ${reportText({ code, message, data })}`)
+      .filter((line) => /variable named|Unknown/.test(line));
+  return { plain: reported(compileScript(text)), typed: reported(typed) };
+};
+
+const unknownAt = (...places: string[]) => {
+  const reports = places.map((place) => `${place} Cannot find variable named \`a\``);
+  return { plain: reports, typed: reports };
+};
+
+describe("a local of an arm in braces, below the arm (I-4024, I-4807)", () => {
   test("is an unknown name to the editor's check, as an `if`'s is below the `if`", async () => {
     const unknown = async (...body: string[]) => {
       const { compiler } = programCompiler({ [MAIN_URI]: textOf(scene([...body, "& local below = a", "After {a} {below}."])) });
@@ -24,7 +41,80 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
     const places = ["1:18", "2:9"];
     expect(belowIf).toEqual(places.map((place) => `${place} Cannot find variable named \`a\``));
-    expect(await unknown("Shown {cycle | local a = 1 a | 2 end}.")).toEqual(places.map((place) => `${place} Unknown global 'a'; consider assigning to it first`));
+    expect(await unknown("Shown {cycle | local a = 1 a | 2 end}.")).toEqual(belowIf);
+  });
+
+  test.each<[string, string[], string[]]>([
+    ["a sequential alternator", ["Shown {queue | local a = 1 a | 2 end}.", "After {a}."], ["2:9"]],
+    ["a conditional alternator", ["Shown {match 1 | 1 => local a = 1 a | other => 2 end}.", "After {a}."], ["2:9"]],
+    ["the same line, between two alternators", ["Shown {cycle | local a = 1 a | 2 end} {a} {queue | local a = 3 a | 4 end}."], ["1:41"]],
+    ["an alternator in an arm", ["Shown {cycle | cycle | local a = 1 a | 2 end | 3 end}.", "After {a}."], ["2:9"]],
+    ["an alternator in a call", ["Shown {tostring(cycle | local a = 1 a | 2 end)}.", "After {a}."], ["2:9"]],
+    ["a line of an `if`", ["if true then", "  Shown {cycle | local a = 1 a | 2 end}.", "  In {a}.", "end", "After {a}."], ["3:8", "5:9"]],
+    ["a line of a story alternator's arm", ["cycle", "| Shown {cycle | local a = 1 a | 2 end}.", "  In {a}.", "end", "After {a}."], ["3:8", "5:9"]],
+    ["an option's text", ["choose", "  + Pick {cycle | local a = 1 a | 2 end}.", "    In {a}.", "end", "After {a}."], ["3:10", "5:9"]],
+    ["a branch below", ["Shown {cycle | local a = 1 a | 2 end}.", "branch b", "  In {a}.", "end"], ["3:8"]],
+  ])("is an unknown name past %s, with and without the type check", async (_name, body, places) => {
+    expect(await unknownIn(body)).toEqual(unknownAt(...places));
+  });
+});
+
+describe("a name in and around an alternator in braces (I-4807)", () => {
+  const ALTERNATORS: [string, string][] = [
+    ["sequential", "cycle | local a = a + 1 a | 2 end"],
+    ["conditional", "match 1 | 1 => local a = a + 1 a | other => 2 end"],
+  ];
+
+  test.for(ALTERNATORS)("reads the arm's local inside a %s one and the scene's outside it", ([, alternator], context) => {
+    const lines = scene(["local a = 5", `Shown {${alternator}} {a}.`, "Between {a}.", "local a = 8", "After {a}."]);
+    expect(play(lines, context)).toEqual({ texts: ["Shown 6 5.", "Between 5.", "After 8."], errors: [] });
+  });
+
+  test.for(ALTERNATORS)("reads the store above a scene's first local, past a %s one", ([, alternator], context) => {
+    const lines = ["store a = 2", ...scene([`Shown {${alternator}} {a}.`, "local a = 8", "After {a}."])];
+    expect(play(lines, context)).toEqual({ texts: ["Shown 3 2.", "After 8."], errors: [] });
+  });
+
+  test("numbers the scene's own locals before the arm's", () => {
+    const { program } = compileScript(textOf(scene(["local a = 5", "Shown {cycle | local a = 1 a | 2 end}.", "local a = 8", "After {a}."])));
+    const written = programListing(program.chunks!).flatMap((line) => line.match(/SetVar (a\S*)/)?.[1] ?? []);
+    expect(written).toEqual(["a", "a~2", "a~1"]);
+  });
+});
+
+describe("an edit of a local in braces (I-4807)", () => {
+  const text = textOf(
+    scene([
+      "First.",
+      "Shown {cycle | local a = 1 a | 2 end}.",
+      "if true then",
+      "  Inner {queue | local b = 1 b | 2 end} and {b}.",
+      "  Next {a}.",
+      "end",
+      "local a = 7",
+      "After {a} {b}.",
+      "Last {cycle | a | 3 end}.",
+    ]),
+  );
+  const reported = (program: SparkProgram) =>
+    (program.diagnostics?.[MAIN_URI] ?? []).map(({ range, message }) => `${range.start.line}:${range.start.character} ${message}`).sort();
+
+  test.each<[string, [string, string][]]>([
+    ["removed and written again", [["local a = 1 a", "1"], ["cycle | 1", "cycle | local a = 1 a"]]],
+    ["removed and written again in an `if`", [["local b = 1 b", "1"], ["queue | 1", "queue | local b = 1 b"]]],
+    ["renamed to one of the scene's", [["local b = 1 b", "local a = 1 a"]]],
+    ["added below the scene's own", [["cycle | a | 3", "cycle | local a = 4 a | 3"]]],
+    ["below a new local of the scene", [["First.", "First.\n  local a = 3"]]],
+    ["on a line whose text changes", [["Shown", "Shown so"], ["Inner", "Inner words"]]],
+    ["whose brace is unclosed and closed again", [["2 end}.\n  if", "2 end.\n  if"], ["2 end.\n  if", "2 end}.\n  if"]]],
+  ])("%s compiles as a cold compile does", (_name, edits) => {
+    const session = programSession(text);
+    for (const [before, after] of edits) {
+      const root = session.edit(before, after);
+      const cold = compileScript(session.text).program;
+      expect(programListing(root)).toEqual(programListing(cold.chunks!));
+      expect(reported(session.program)).toEqual(reported(cold));
+    }
   });
 });
 

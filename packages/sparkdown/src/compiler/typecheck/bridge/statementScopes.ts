@@ -77,8 +77,12 @@ interface OpenRun extends SettledRun {
   labels: Span[];
 }
 
+function isValueAlternator(node: SyntaxNodeLike): boolean {
+  return ALTERNATOR_CANDIDATES.has(node.name) && isSparkdownExpression(node);
+}
+
 export function isAlternator(node: SyntaxNodeLike): boolean {
-  return STORY_ALTERNATORS.has(node.name) || (ALTERNATOR_CANDIDATES.has(node.name) && isSparkdownExpression(node));
+  return STORY_ALTERNATORS.has(node.name) || isValueAlternator(node);
 }
 
 function firstWord(node: SyntaxNodeLike, text: string): string | undefined {
@@ -100,8 +104,34 @@ function holdsLabel(node: SyntaxNodeLike): boolean {
   return !!begin && !!findDescendant(begin, "LabelDeclarationName");
 }
 
-function isDialogue(node: SyntaxNodeLike): boolean {
+export function isDialogue(node: SyntaxNodeLike): boolean {
   return !node.name.startsWith("Luau") && !isErrorNode(node);
+}
+
+function textAlternators(line: SyntaxNodeLike, text: string): SyntaxNodeLike[] {
+  if (!text.slice(line.from, line.to).includes("{")) return [];
+  const found: SyntaxNodeLike[] = [];
+  const findWithin = (node: SyntaxNodeLike): void => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (isAlternator(child)) found.push(child);
+      else findWithin(child);
+    }
+  };
+  findWithin(line);
+  return found;
+}
+
+function heldParts<P>(nodes: readonly SyntaxNodeLike[], from: number, partOf: (node: SyntaxNodeLike) => P): ScopeEntry<P>[] {
+  return nodes.map((node) => ({ kind: "statement", at: node.from - from, part: partOf(node) }));
+}
+
+export function readTextScopes<P>(
+  line: SyntaxNodeLike,
+  from: number,
+  text: string,
+  partOf: (node: SyntaxNodeLike) => P,
+): ScopeEntry<P>[] {
+  return heldParts(textAlternators(line, text), from, partOf);
 }
 
 function readsNothing(node: SyntaxNodeLike, text: string): boolean {
@@ -114,6 +144,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
   protected run: OpenRun | undefined;
   protected knownAt = 0;
   readonly storyAlternators: SyntaxNodeLike[] = [];
+  readonly textAlternators: SyntaxNodeLike[] = [];
   declares = false;
   hasOption = false;
   protected started = false;
@@ -191,21 +222,33 @@ class StatementTokenizer<P> extends LuauTokenizer {
     this.push("statement", from, to, node);
   }
 
+  protected readText(node: SyntaxNodeLike, isLabeled: boolean): void {
+    const alternators = textAlternators(node, this.text);
+    if (alternators.length > 0) {
+      this.textAlternators.push(...alternators);
+      this.run = undefined;
+      return;
+    }
+    const run = this.settle(node);
+    if (isLabeled) run.labels.push({ from: node.from, to: node.to });
+  }
+
   protected readPart(node: SyntaxNodeLike): void {
     const isChoice = isExplicitRuleName(node.name, "Choice");
     const unread = node.from >= this.lexedTo;
     const isLabeled = this.functionDepth === 0 && holdsLabel(node);
     if (isLabeled) this.labels.push(node.from);
     if (this.started && unread && !isChoice && readsNothing(node, this.text)) {
-      const run = this.settle(node);
-      if (isLabeled) run.labels.push({ from: node.from, to: node.to });
+      this.readText(node, isLabeled);
       return;
     }
     if (!this.started) {
       this.started = true;
+      this.declares = isValueAlternator(node);
       super.read(node);
     } else if (unread && isChoice) {
       this.hasOption = true;
+      this.textAlternators.push(...textAlternators(node, this.text));
       this.push("choice", node.from, node.to, node);
     } else if (unread && this.functionDepth === 0 && STORY_ALTERNATORS.has(node.name)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
@@ -398,6 +441,7 @@ export function readStoryArmScopes<P extends PartWithOptions>(
       if (child.name === "LuauAlternatorSeparator") endArm(child.from);
       if (holdsLabel(child)) found.labels.push(child.from - from);
       if (isExplicitRuleName(child.name, "Choice")) openBody(child.from, true);
+      if (isDialogue(child)) entries.push(...readTextScopes(child, from, text, partOf));
       if (STORY_ALTERNATORS.has(child.name)) {
         const inner: ArmFindings = { labels: found.labels, hasOption: false };
         const held = readStoryArmScopes(child, from, text, partOf, inner);
@@ -428,7 +472,10 @@ export function readStatementScopes<P extends PartWithOptions>(
   tokenizer.read(statement);
   const { tokens } = tokenizer;
   const inArms: ArmFindings = { labels: [], hasOption: tokenizer.hasOption };
-  const arms = tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, inArms));
+  const arms: ScopeEntry<P>[] = [
+    ...tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, inArms)),
+    ...heldParts(tokenizer.textAlternators, statement.from, partOf),
+  ];
   const labels = () => [...labelsAt.map((at) => at - statement.from), ...inArms.labels];
   const within = (span: Span): Span => ({ from: span.from - statement.from, to: span.to - statement.from });
   const settled = tokenizer.runs
