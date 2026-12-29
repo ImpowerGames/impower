@@ -72,10 +72,10 @@ export async function create({ root, owner, toolingOnly = false, commit = "origi
   const artifacts = path.join(jobs(root), id), recordPath = path.join(artifacts, "owner.json");
   noLinks(tree); noLinks(artifacts);
   if (entries(root).some(e => same(e.path, tree) || under(tree, e.path) || under(e.path, tree))) throw new Error("Proposed filer tree overlaps a registered checkout");
-  fs.mkdirSync(artifacts, { recursive: true });
   git(root, ["worktree", "add", "-b", branch, tree, head]);
   const gitdir = absolute(git(tree, ["rev-parse", "--absolute-git-dir"]));
   const record = { version: 2, id, owner, root, tree, branch, gitdir, head: git(tree, ["rev-parse", "HEAD"]), state: "active", toolingOnly, installed: false };
+  fs.mkdirSync(artifacts, { recursive: true });
   fs.writeFileSync(recordPath, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
   fs.writeFileSync(marker(tree), JSON.stringify({ id, owner, record: recordPath }) + "\n", { flag: "wx" });
   if (!toolingOnly) {

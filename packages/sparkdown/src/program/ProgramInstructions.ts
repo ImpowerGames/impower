@@ -65,6 +65,7 @@ export const ConstValue = {
   Void: 1,
   True: 2,
   False: 3,
+  Cleared: 4,
 } as const;
 
 export const NUM_FLOAT = 1;
