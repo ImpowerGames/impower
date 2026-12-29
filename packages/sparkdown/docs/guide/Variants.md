@@ -34,13 +34,13 @@ replace layout main {
 }
 ```
 
-An element with both props takes only the lines that match both. An element with neither takes every line written to its name. Both props work the same way on a [`content`](./Layouts.md#where-a-lines-text-goes-content): `content #kind=dialogue #variant=left { text }` takes the `[left]` dialogue lines.
+An element with both props takes only the lines that match both. An element with neither takes every line of its kind. Both props work the same way on a [`content`](./Layouts.md#where-a-lines-text-goes-content): `content #kind=dialogue #variant=left { text }` takes the `[left]` dialogue lines.
 
 A limited element without `#clear` keeps what it shows until a line it takes replaces it, so a left name stays while the right side speaks. With `#clear`, as in the box above, it empties at the next line that does not write to it.
 
 ## A layout that opens for a variant
 
-A labelled line opens the layout that holds an element of its kind limited to its variant. The built-in `exchange` layout holds `#variant=left` and `#variant=right` dialogue, so `[left]` and `[right]` lines open it by themselves, with no `[[open exchange]]`:
+A labelled line opens the layout that holds a `content` or a `template` of its kind limited to its variant. The built-in `exchange` layout holds `#variant=left` and `#variant=right` dialogue, so `[left]` and `[right]` lines open it by themselves, with no `[[open exchange]]`:
 
 ```sparkdown
 define character.raffles {
@@ -63,7 +63,7 @@ end
 
 The four labelled lines are one exchange. It closes at the first line that belongs in a different layout, here the action line, and the plain dialogue line after it opens the ordinary dialogue box. A pair after the action line would start a fresh exchange. If no layout holds the variant, the line opens the layout named after its kind, and `@variant(name)` is true there, so `BUNNY [shout]:` stays in the ordinary box and only changes its style. Only variants pick a layout; speakers do not.
 
-If a layout you opened already holds the line's kind, the labelled line goes there and nothing else opens. A box you opened with `[[open textbox]]` lists `exchange`, so it turns to `exchange` for a `[left]` or `[right]` line. An open text box gives way only to a layout of your own ([below](#a-layout-of-your-own-for-a-variant)). A layout holds a labelled line when it has an element of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)).
+If a layout you opened already holds the line's kind, the labelled line goes there and nothing else opens. A box you opened with `[[open textbox]]` lists `exchange`, so it turns to `exchange` for a `[left]` or `[right]` line. An open text box gives way only to a layout of your own ([below](#a-layout-of-your-own-for-a-variant)). A layout holds a labelled line when it has a `content` or a `template` of the line's kind with no `#variant` or with the line's own, counted only where it is sure to be on screen ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)).
 
 The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so `replace layout exchange` puts your own in its place:
 
@@ -82,24 +82,24 @@ replace layout exchange {
 
 Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-that-advances-by-itself)), so the whole exchange is gathered and its box is sized once. Each name appears when its side's first line starts, because an element is on screen only while it has content, and both stay until the exchange closes. The screenplay prints the two sides side by side, while the game types them in turn, each line starting after the one before it has finished.
 
-To show each speaker's name above every line they say instead of in one row, put the name in the line's template, beside a `dialogue` element that holds the words:
+To show each speaker's name above every line they say instead of in one row, put the name in the line's template, beside a `content` that holds the words:
 
 ```sparkdown
 replace layout exchange {
   stream.exchangelines #advance=auto {
-    template.exchangeline #variant=left {
+    template.exchangeline #kind=dialogue #variant=left {
       speakername { stroke; text }
-      content #kind=dialogue { stroke; text }
+      content { stroke; text }
     }
-    template.exchangeline #variant=right {
+    template.exchangeline #kind=dialogue #variant=right {
       speakername { stroke; text }
-      content #kind=dialogue { stroke; text }
+      content { stroke; text }
     }
   }
 }
 ```
 
-The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchangeline` style lays the `dialogue` inside a line out at the line's own width and side.
+The words keep their own element so each outline stays on the text it belongs to.
 
 A message thread uses the same rules with other names:
 

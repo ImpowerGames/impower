@@ -129,7 +129,7 @@ and interaction states. A nested rule is a selector in parentheses followed by a
 block of properties, `(selector) { … }`:
 
 ```sparkdown
-override style.dialogue {
+define style.card {
   height = "100%"
   -- a direct child `text`
   (> text) {

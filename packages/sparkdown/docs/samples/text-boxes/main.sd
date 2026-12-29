@@ -159,9 +159,11 @@ define style.names {
 }
 
 override style.action {
-  display = "block"
-  text_align = "center"
-  font_style = "italic"
+  (> content) {
+    display = "block"
+    text_align = "center"
+    font_style = "italic"
+  }
 }
 
 override style.heading {

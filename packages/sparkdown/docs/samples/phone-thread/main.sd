@@ -152,8 +152,6 @@ define style.compose {
 }
 
 define style.draft {
-  width = "100%"
-  margin = 0
   display = "flex"
   flex_direction = "column"
   align_items = "flex-end"

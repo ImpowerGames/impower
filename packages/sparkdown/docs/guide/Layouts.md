@@ -27,15 +27,15 @@ The built-in `main` layout holds the stage. The text box is a layout of its own,
 
 You don't have to open the box: a line opens it by itself. Three rules decide where a line shows:
 
-1. A line goes to every open layout that holds its kind, which means a [`content`](#where-a-lines-text-goes-content) that takes the kind or an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
-2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind. A layout of your own limited to the variant takes the line even from a text box you opened ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
+1. A line goes to every open layout that holds its kind, which means a [`content`](#where-a-lines-text-goes-content) that takes the kind: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. A name of your own also goes to an element of that name. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
+2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds a `content` of its kind limited to that variant instead, unless a layout you opened holds its kind. A layout of your own limited to the variant takes the line even from a text box you opened ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
 3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. The box opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
 
-A layout holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts when the branch on screen holds it. Before the layout is on screen, or when two uses of a component or two turns of a loop are on different branches, the element counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind. While such a branch is on screen, the line then shows in both boxes. Which branch the line would meet is not settled until the layout is on screen, and sending the line to that layout alone would leave it with nowhere to show whenever the branch is empty. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
+A layout holds a kind only where the `content` is sure to be on screen when the line comes. A `content` given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. One inside an `if`, `match` or `for` counts when the branch on screen holds it. Before the layout is on screen, or when two uses of a component or two turns of a loop are on different branches, it counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind. While such a branch is on screen, the line then shows in both boxes. Which branch the line would meet is not settled until the layout is on screen, and sending the line to that layout alone would leave it with nowhere to show whenever the branch is empty. A `content` limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
 
-A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
+A line goes to the elements its variant and speaker let in. Among those that take an `@note:` line, an element named exactly `note` takes it ahead of one that only carries `note` as a class, such as `paper.note`, in every open layout. A layout whose element only carries the name as a class still counts as holding the line when another open layout has an element of exactly that name that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
 replace layout textbox {
@@ -56,13 +56,13 @@ replace layout action {
 }
 
 layout note {
-  paper { note { text } }
+  paper { content { text } }
 }
 ```
 
 With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens the box with `dialogue` inside the shared `frame`, and an action line after that turns the `slot` to `action` in the same `frame`, which stays on screen throughout. [The text box's shared elements](#the-text-boxs-shared-elements) says more about what the layouts share.
 
-A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
+A line's words go into a `text` directly inside the element that takes the line. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `content { framed { text } }` the `box` stands between `content` and `text`, and the line shows nowhere. To show the line inside a component or a container, put the `content` directly around the `text` there:
 
 ```sparkdown
 component framed {
@@ -72,15 +72,13 @@ component framed {
 }
 
 layout phone {
-  content #kind=dialogue {
-    framed {
-      content #kind=dialogue { text }
-    }
+  framed {
+    content #kind=dialogue { text }
   }
 }
 ```
 
-A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
+A [stream](./Streams.md) entry works the same way: in `stream { template.bubble #kind=dialogue { framed { content { text } } } }` dialogue lines make entries, and each line shows in that `content`, inside `framed`.
 
 #### Where a line's text goes: `content`
 
@@ -123,7 +121,9 @@ replace layout textbox {
 }
 ```
 
-Every `content` of the line's kind in an open layout takes the line, whatever classes it carries. A class on a `content` is only for its style: `content.dialogue` in `layout phone` takes no dialogue lines. The line's words go into the `text` directly inside the `content`; a `content` that holds no `text` shows and hides with the line and draws no words. `#variant`, `#speaker` and `#clear` work on a `content` as on an element named after a kind.
+Every `content` of the line's kind in an open layout takes the line, whatever classes it carries. A class on a `content` is only for its style: `content.dialogue` in `layout phone` takes no dialogue lines. The line's words go into the `text` directly inside the `content`; a `content` that holds no `text` shows and hides with the line and draws no words. `#variant`, `#speaker` and `#clear` work on a `content` as on any element that takes lines.
+
+An element named after a built-in kind, such as `dialogue { text }`, takes no lines. The editor reports it as an error with the `content` to write in its place: `content { text }` in `layout dialogue`, and `content #kind=dialogue { text }` in any other layout. `dialogue`, `action`, `title`, `heading` and `transitional` are names of layouts, not of elements.
 
 A layout's style reaches its `content` by name, and `(#kind=dialogue)` picks the ones written with that `#kind`:
 
@@ -202,7 +202,7 @@ A project whose own open layout holds the option buttons, such as its own `main`
 
 #### Text in a layout of your own
 
-A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens the built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
+A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens the built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` element or a `content` for dialogue) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
 
 Each part of the built-in box is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
@@ -218,7 +218,16 @@ replace layout main {
 
 #### How the box is styled and stacked
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `layouttextbox`, and `override style.textbox { … }` styles the box itself.
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `layouttextbox`, and `override style.textbox { … }` styles the box itself. `override style.dialogue { … }` styles the `dialogue` layout, and `(> content)` in it styles the layout's text:
+
+```sparkdown
+override style.dialogue {
+  background_color = "#1b2a41"
+  (> content) { text_align = "center" }
+}
+```
+
+That `content` rule reaches only the text of the `dialogue` layout. A `content #kind=dialogue` in another layout takes its look from that layout's own style.
 
 The box stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers it. The other layouts you open stack above them both.
 
@@ -714,7 +723,7 @@ The editor also reports a name after `to` that is not in the list ("`menu` does 
 - `[[open inventory]]` adds a layout that is in no list to what is showing, and `[[close inventory]]` takes it off again. Good for dialogs, HUD panels and popups.
 - `[[open menu to settings]]` changes which layout shows inside `menu`. Good for the pages of a menu.
 
-A layout's root element is named after the layout, so `override style.menu { … }` styles it, unless its body holds an element of that name, in which case the root is named `layoutmenu`. A layout named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle`, so `override style.title { … }` styles the title text and `override style.layouttitle { … }` styles the root. Checkpoints and saves restore an open layout with the layouts showing in it.
+A layout's root element is named after the layout, so `override style.menu { … }` styles it, unless its body holds an element of that name, in which case the root is named `layoutmenu`. Checkpoints and saves restore an open layout with the layouts showing in it.
 
 ### The text box's shared elements
 

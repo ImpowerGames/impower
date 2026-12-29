@@ -22,7 +22,7 @@ const heading = (level: number) =>
   `A level ${level} heading, from \`h1\`, the largest, to \`h6\`, the smallest: \`h${level} "Chapter"\`.`;
 
 const ELEMENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  text: 'Shows text: `text "HP {player.hp}"`. With no quoted text, it is where the story writes its lines, as in `dialogue { text }`.',
+  text: 'Shows text: `text "HP {player.hp}"`. With no quoted text, it is where the story writes its lines, as in `content { text }`.',
   stroke:
     'An outline for the text beside it, drawn over the same area. Write it before the `text`, with the same content: `stroke "Title"; text "Title"`.',
   span: 'A short run of text: `span "new"`.',

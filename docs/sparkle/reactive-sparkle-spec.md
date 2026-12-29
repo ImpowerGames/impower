@@ -339,7 +339,7 @@ layout sheet {
 A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
 
 ```
-override style.dialogue {
+define style.card {
   height = "100%"
   (@screen_size(sm)) { width = "100%" }
   (> text) {
@@ -489,8 +489,7 @@ templates. v1 builtins = the union the reactive layouts need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
 `portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
-`speakerinfo`/`speakername`/`speakerparen`, `title`, `heading`,
-`transitional`, `dialogue`, `action`, `continuemark`, `row`, `column`, `stack`,
+`speakerinfo`/`speakername`/`speakerparen`, `content`, `continuemark`, `row`, `column`, `stack`,
 `overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loadingbackdrop`/`loadingcontent`/`loadingbar`/`loadingfill`,
 `cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
 

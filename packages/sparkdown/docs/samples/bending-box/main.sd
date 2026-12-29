@@ -109,6 +109,11 @@ override style.speakername {
 define style.page {
   position = "relative"
   padding = "99px 16% 48px 11%"
+  (> content) {
+    margin = "0 auto"
+    width = "68%"
+    (@screen_size(sm)) { width = "80%" }
+  }
 }
 
 override style.exchangelines {
@@ -117,14 +122,16 @@ override style.exchangelines {
 }
 
 override style.action {
-  position = "absolute"
-  inset = 0
-  display = "flex"
-  align_items = "center"
-  justify_content = "center"
-  padding = "36px 12%"
-  text_align = "center"
-  font_style = "italic"
+  (> content) {
+    position = "absolute"
+    inset = 0
+    display = "flex"
+    align_items = "center"
+    justify_content = "center"
+    padding = "36px 12%"
+    text_align = "center"
+    font_style = "italic"
+  }
 }
 
 override style.stroke {
