@@ -210,7 +210,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
   if (!names) return undefined;
   const { unknown, kinds, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, ...(open?.kinds && !open.open ? { openKinds: open.kinds } : {}), listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, ...(kinds && open?.kinds ? { openKinds: open.kinds } : {}), listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {

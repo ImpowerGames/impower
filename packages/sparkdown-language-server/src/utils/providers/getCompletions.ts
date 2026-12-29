@@ -2241,7 +2241,7 @@ const completionsAt = (
         context,
         new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
         valueSpacing(value, entryFrom, read),
-        writtenKindsAt(program, config, place, value),
+        writtenKindsAt(program, config, place, value.key),
       );
     }
   };
@@ -2260,7 +2260,7 @@ const completionsAt = (
         context,
         valueSpacing(value, value.typedFrom, read),
         edited,
-        writtenKindsAt(program, config, place, value),
+        writtenKindsAt(program, config, place, value.key),
       );
     }
   };

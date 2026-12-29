@@ -1,4 +1,4 @@
-import { type ConfigDefineValueAt, readDefine } from "@impower/sparkdown/src/compiler/lower";
+import { readDefine } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   definedValue,
@@ -7,7 +7,6 @@ import {
   isRecursiveType,
   ITEM,
   knownDefinitionProperties,
-  knownProperty,
   type Level,
   levelsAt,
   takesAnyKey,
@@ -79,22 +78,26 @@ export const writtenKindsAt = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
   { type, name, path, amends }: DefinitionPlace,
-  { key, isItem }: Pick<ConfigDefineValueAt, "key" | "isItem">,
+  key: string,
 ): readonly string[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (isRecursiveType(view, type)) return [];
   const { kinds } = knownDefinitionProperties(view, type, name, [...path, key], amends).written ?? {};
-  if (kinds || isItem) return kinds ?? [];
-  const around = knownDefinitionProperties(view, type, name, path, amends);
-  const isNamed = knownProperty(around, type, key) !== undefined || around.written?.keys.includes(key);
-  return isNamed ? [] : (around.written?.openKinds ?? []);
+  const around = knownDefinitionProperties(view, type, name, path, amends).written;
+  return kinds ?? (around?.keys.includes(key) ? [] : (around?.openKinds ?? []));
 };
 
 export const listedPlacesIn = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
   places: readonly DefinitionPlace[],
-): readonly DefinitionPlace[] => places.filter((place) => writtenKindsAt(program, config, place, { key: ITEM, isItem: true }).length > 0);
+): readonly DefinitionPlace[] => {
+  const view = finishedProgramView(program, { definitions: config?.definitions });
+  return places.filter(
+    (place) =>
+      knownDefinitionProperties(view, place.type, place.name, place.path, place.amends).written?.listed && writtenKindsAt(program, config, place, ITEM).length > 0,
+  );
+};
 
 const TYPED_DOTS =/^\s*([.]{1,3})$/;
 
