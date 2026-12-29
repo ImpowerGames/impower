@@ -16,6 +16,10 @@ export const scratchDir = (name) => fs.mkdtempSync(scratchPrefix(name));
 export const shortPrefix = (name) => path.join(systemTemp(), `impower-${name}-`);
 export const profileDir = () => fs.mkdtempSync(shortPrefix("profile"));
 
+export const CHECK_SCRATCH_NAME = /^impower-check-([1-9]\d*)-[A-Za-z0-9]{6}$/;
+export const checkScratchDir = () => fs.realpathSync.native(fs.mkdtempSync(path.join(systemTemp(), `impower-check-${process.pid}-`)));
+export const checkScratchPid = (name) => Number(CHECK_SCRATCH_NAME.exec(name)[1]);
+
 export function browserScratch(name) {
   const dir = scratchDir(name);
   const profile = profileDir();

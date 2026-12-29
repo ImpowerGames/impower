@@ -2,7 +2,7 @@ import {
   ExportPDFMessage,
   type ExportPDFResult,
 } from "@impower/spark-editor-protocol/src/protocols/workspace/ExportPDFMessage";
-import { hasLuauExtension } from "@impower/sparkdown/src/program/luauExtensions";
+import { hasLuauExtension, hasUnreadLuauExtension } from "@impower/sparkdown/src/program/luauExtensions";
 import { loadFallbackFonts } from "@impower/sparkdown-screenplay-pdf/src/utils/loadFallbackFonts";
 import { unprintableNotice } from "@impower/sparkdown-screenplay-pdf/src/utils/unprintableNotice";
 import * as vscode from "vscode";
@@ -71,7 +71,7 @@ export const exportPdf = async (
           );
         if (workspaceScriptFileUris) {
           scriptFileUris = workspaceScriptFileUris.filter(
-            (fileUri) => !hasLuauExtension(fileUri.path),
+            ({ path }) => !hasLuauExtension(path) && !hasUnreadLuauExtension(path),
           );
         }
         if (workspaceFontFileUrls) {

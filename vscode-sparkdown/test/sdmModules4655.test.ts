@@ -63,18 +63,18 @@ beforeEach(() => {
 });
 
 describe("a .sdm file in the extension", () => {
-  it("opens with the language of a .luau file", () => {
-    const languages: { id: string; extensions: string[] }[] = manifest.contributes.languages;
+  it("opens as a Sparkdown Module, and a .luau file as no language of the extension", () => {
+    const languages: { id: string; aliases: string[]; extensions: string[] }[] = manifest.contributes.languages;
     const languageOf = (extension: string) =>
-      languages.filter(({ extensions }) => extensions.includes(extension)).map(({ id }) => id);
-    expect(languageOf(".sdm")).toEqual(["sparkdown-luau"]);
-    expect(languageOf(".luau")).toEqual(["sparkdown-luau"]);
+      languages.filter(({ extensions }) => extensions.includes(extension)).map(({ id, aliases }) => [id, ...aliases]);
+    expect(languageOf(".sdm")).toEqual([["sparkdown-luau", "Sparkdown Module"]]);
+    expect(languageOf(".luau")).toEqual([]);
   });
 
-  it("is a script by the default setting", () => {
+  it("is a script by the default setting, and a .luau file is none", () => {
     const settings = JSON.stringify(manifest.contributes.configuration);
     const pattern = globToRegex(/"sparkdown\.scriptFiles":\{"type":"string","default":"([^"]+)"/.exec(settings)![1]!);
-    expect(["main.sd", "helpers.sdm", "helpers.luau"].map((file) => pattern.test(FOLDER + file))).toEqual([true, true, true]);
+    expect(["main.sd", "helpers.sdm", "helpers.luau"].map((file) => pattern.test(FOLDER + file))).toEqual([true, true, false]);
   });
 
   it("is loaded as a module, whatever language its open document has", async () => {
@@ -83,7 +83,7 @@ describe("a .sdm file in the extension", () => {
     expect(file).toMatchObject({ name: "helpers", ext: "sdm", languageId: "luau", version: 4 });
   });
 
-  it("is left out of an exported screenplay", async () => {
+  it("is left out of an exported screenplay, and so is a .luau file a setting names", async () => {
     state.documents.set(`${FOLDER}main.sd`, { languageId: "sparkdown", version: 1 });
     const worker = {
       onmessage: undefined as ((event: unknown) => void) | undefined,

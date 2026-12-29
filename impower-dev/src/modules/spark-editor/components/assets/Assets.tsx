@@ -55,7 +55,7 @@ import {
 } from "../../utils/assetTypes";
 import { addMenuFolders, addMenuKindsOf } from "../../utils/addMenuFolders";
 import { neighborsOf, type InspectedAsset } from "../../utils/assetDetails";
-import { plural, rowLine } from "../../utils/fileListModel";
+import { plural, renameFieldParts, rowLine } from "../../utils/fileListModel";
 import type { DropItem } from "../../utils/fileDrops";
 import type { FileMove } from "../../utils/fileMoves";
 import { majorityShape } from "../../utils/imageSize";
@@ -193,11 +193,6 @@ const run = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
     showSnackbar({ message: e instanceof Error ? e.message : String(e) });
     return undefined;
   }
-};
-
-const stemAndExtension = (name: string) => {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
 };
 
 const leafOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -856,7 +851,7 @@ function AssetsBrowser() {
     const row = item;
     if (renaming === row.path) {
       const [stem, extension] =
-        row.kind === "folder" ? [row.name, ""] : row.paths ? [row.name, stemAndExtension(leafOf(row.path))[1]!] : stemAndExtension(leafOf(row.path));
+        row.kind === "folder" ? [row.name, ""] : row.paths ? [row.name, renameFieldParts(leafOf(row.path))[1]] : renameFieldParts(leafOf(row.path));
       const options: NameFieldOptions = {
         label: `Rename ${row.name}`,
         initial: stem,

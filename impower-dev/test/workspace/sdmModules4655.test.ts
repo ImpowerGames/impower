@@ -13,17 +13,22 @@ describe("a .sdm file in the web editor", () => {
   it("is a script by its path and by the default script endings", () => {
     expect(isScriptPath("scripts/helpers.sdm")).toBe(true);
     const pattern = globToRegex(SCRIPT_FILES_GLOB);
-    for (const file of ["main.sd", "helpers.sdm", "helpers.luau"]) {
+    for (const file of ["main.sd", "helpers.sdm"]) {
       expect(pattern.test(`file://proj/${file}`)).toBe(true);
     }
     expect(pattern.test("file://proj/helpers.sdmx")).toBe(false);
+  });
+
+  it("is a script where a .luau file is none", () => {
+    expect(isScriptPath("scripts/helpers.luau")).toBe(false);
+    expect(globToRegex(SCRIPT_FILES_GLOB).test("file://proj/helpers.luau")).toBe(false);
   });
 });
 
 describe("a .sdm file in storage", () => {
   afterEach(releaseStorageWorker);
 
-  it("is given the language a .luau file is given", async () => {
+  it("is given a module's language, and a .luau file is stored as plain text", async () => {
     const { fs, uri } = await storageWorkerHarness(
       { fs: undefined, window: undefined },
       { "main.sd": "", ".layout": "1", ".folders": "1" },
@@ -32,7 +37,7 @@ describe("a .sdm file in storage", () => {
       data: {
         jsonrpc: "2.0",
         method: "workspace/didChangeConfiguration",
-        params: { settings: { scriptFiles: SCRIPT_FILES_GLOB } },
+        params: { settings: { scriptFiles: "*.{sd,sdm,luau}" } },
       },
     });
     const paths = ["main.sd", "helpers.sdm", "helpers.luau"];
@@ -43,7 +48,7 @@ describe("a .sdm file in storage", () => {
     expect(paths.map((path) => [files[uri(path)]?.type, files[uri(path)]?.languageId])).toEqual([
       ["script", "sparkdown"],
       ["script", "luau"],
-      ["script", "luau"],
+      ["text", null],
     ]);
   });
 });
@@ -61,10 +66,10 @@ describe("the run paths of a project whose files move", () => {
     ).toBe("run \"scripts/a/h\"\nrun './scripts/a/h.sdm'\nrun \"a/h.luau\"\n");
   });
 
-  it("name the extension where the path alone would run a .sdm file beside it", () => {
+  it("leave a path that finds only a .luau file as the author wrote it", () => {
     expect(
       moving({ "main.sd": "main.sd", "a/h.luau": "lib/h.luau", "b/h.sdm": "lib/h.sdm" }, 'run "a/h"\nrun "b/h"\n'),
-    ).toBe('run "lib/h.luau"\nrun "lib/h"\n');
+    ).toBe('run "a/h"\nrun "lib/h"\n');
   });
 
   it("are planned for a project whose only module is a .sdm file, and never inside one", async () => {

@@ -6,7 +6,7 @@ import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { DidChangeDirectoriesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeDirectoriesMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { assetEndings, assetTypeOf, isLinkPath } from "../utils/assetTypes";
-import { availableName, NameError, plural, validName } from "../utils/fileListModel";
+import { availableName, extensionOf as extensionOfName, NameError, plural, renamedExtension, validName } from "../utils/fileListModel";
 import { IMAGE_HEADER_BYTES, imageSizeOf, type ImageSize } from "@impower/sparkdown/src/workspace/utils/imageSize";
 import { storageSegments } from "../utils/storageName";
 import { canMoveFolder } from "../utils/fileTree";
@@ -83,11 +83,7 @@ export interface DroppedFile {
   getBuffer: () => Promise<ArrayBuffer>;
 }
 
-const extensionOf = (path: string) => {
-  const name = nameOf(path);
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot) : "";
-};
+const extensionOf = (path: string) => extensionOfName(nameOf(path));
 
 const renameFailure = (error: unknown) => {
   const rollback = (error as { rollback?: WorkspaceEditRollback } | null)?.rollback;
@@ -329,6 +325,12 @@ export default class WorkspaceAssets {
       .map(nameOf);
   }
 
+  protected async storedNames(projectId: string, folder: string): Promise<string[]> {
+    const { fs } = this._workspace;
+    const paths = Object.keys(await fs.getFiles(projectId)).map((uri) => fs.getRelativePath(projectId, uri));
+    return [...paths, ...(await fs.getFolders(projectId))].filter((path) => parentOf(path) === folder).map(nameOf);
+  }
+
   async createFolder(parent: string, name: string): Promise<string> {
     const projectId = this.requireProject();
     const path = joinPath(parent, availableName(name, this.siblings(parent)));
@@ -399,10 +401,11 @@ export default class WorkspaceAssets {
       }
     }
     const folder = parentOf(path);
+    const extension = kind === "file" ? renamedExtension(nameOf(path), name) : "";
     const leaf = availableName(
       name,
-      this.siblings(folder),
-      kind === "file" ? extensionOf(path) : "",
+      extension === extensionOf(path) || kind === "folder" ? this.siblings(folder) : await this.storedNames(projectId, folder),
+      extension,
       nameOf(path),
     );
     const to = joinPath(folder, leaf);
