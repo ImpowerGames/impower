@@ -87,6 +87,9 @@ describe("store initialized from another variable", () => {
     ["a function of a library", "store a = math.floor\n", "builtin", "math.floor"],
     ["an image no script defines", "store a = image.hero\n", "not-defined", "image.hero"],
     ["a field that an override gives another definition", `${NOTES}override note.first {\n  declare line = 2\n}\nstore a = note.second.line\n`, "not-found", "note.second.line"],
+    ["a name nothing declares, by the globals table, beside a parameter of the name", "function g(nope)\n  store a = _G.nope\nend\n", "not-found", "_G.nope"],
+    ["a name nothing declares, by the globals table, beside a local of the name", "function g()\n  local nope = 1\n  store a = _G.nope\nend\n", "not-found", "_G.nope"],
+    ["a builtin kind, by the globals table, beside a parameter of the name", "function g(color)\n  store a = _G.color\nend\n", "builtin", "_G.color"],
     ["a parameter of a function's name", `${DOUBLE}function g(double)\n  store a = double\nend\n`, "running", "double"],
   ])("reports on a store initialized from %s", (_, source, problem, name) => {
     const found = initializerDiagnostics(source);
@@ -104,6 +107,7 @@ describe("store initialized from another variable", () => {
     ["a constant", "const c = 1\nstore a = c\n"],
     ["a field of a constant", "store a = c.x\nconst c = { x = 1 }\n"],
     ["a store that holds a function", `${DOUBLE}store x = double\nstore a = x\n`],
+    ["a store, by the globals table, beside a parameter of the name", "store x = 1\nfunction g(x)\n  store a = _G.x\nend\n"],
     ["a store of a function's name", `${DOUBLE}store double = 3\nstore a = double\n`],
   ])("does not report a store initialized from %s", (_, source) => {
     expect(initializerDiagnostics(source)).toHaveLength(0);
