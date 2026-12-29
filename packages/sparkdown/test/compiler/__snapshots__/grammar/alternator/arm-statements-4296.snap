@@ -757,6 +757,7 @@ sparkdown [0..471]
  │   │   │   │       │   │   │       │       └─ LuauNumericDecimal_c2 460
  │   │   │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 460
  │   │   │   │       │   │   └─ LuauSparkdownReassignment_end 460
+ │   │   │   │       │   │       └─ LuauSparkdownReassignment_end_c1 460
  │   │   │   │       │   └─ Newline [460..461]: "\n"
  │   │   │   │       └─ LuauSparkdownAlternatorArmLines_end 461
  │   │   │   └─ LuauSparkdownConditionalAlternatorBlock_end [461..466]

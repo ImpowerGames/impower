@@ -48,6 +48,7 @@ sparkdown [0..103]
  │   │   │   │       │       └─ LuauNumericDecimal_c2 24
  │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 24
  │   │   │   └─ LuauSparkdownReassignment_end 24
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 24
  │   │   ├─ LuauSparkdownStatementSeparator [24..25]
  │   │   │   └─ LuauSparkdownStatementSeparator_c1 [24..25]
  │   │   │       └─ LuauSemicolonSeparator [24..25]
@@ -127,6 +128,7 @@ sparkdown [0..103]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 73
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 73
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 73
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 73
  │   │   │   │   ├─ LuauSparkdownStatementSeparator [73..74]
  │   │   │   │   │   └─ LuauSparkdownStatementSeparator_c1 [73..74]
  │   │   │   │   │       └─ LuauSemicolonSeparator [73..74]

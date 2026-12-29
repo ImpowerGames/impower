@@ -139,6 +139,7 @@ sparkdown [0..179]
  │   │   │   │       │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 54
  │   │   │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 54
  │   │   │   │       │   │   └─ LuauSparkdownReassignment_end 54
+ │   │   │   │       │   │       └─ LuauSparkdownReassignment_end_c1 54
  │   │   │   │       │   └─ Newline [54..55]: "\n"
  │   │   │   │       └─ LuauSparkdownDoBlock_end [55..60]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 [55..57]

@@ -106,6 +106,7 @@ sparkdown [0..403]
  │   │   │   │       ├─ LuauNumericDecimal_c1 [339..340]: "3"
  │   │   │   │       └─ LuauNumericDecimal_c2 340
  │   │   │   └─ LuauSparkdownReassignment_end 340
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 340
  │   │   ├─ Newline [340..341]: "\n"
  │   │   ├─ LuauSparkdownDoBlock [341..361]
  │   │   │   ├─ LuauSparkdownDoBlock_begin [341..345]
@@ -154,6 +155,7 @@ sparkdown [0..403]
  │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 355
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 355
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 355
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 355
  │   │   │   │   └─ Newline [355..356]: "\n"
  │   │   │   └─ LuauSparkdownDoBlock_end [356..361]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c1 [356..358]
@@ -231,6 +233,7 @@ sparkdown [0..403]
  │   │   │   │   │   │       │       └─ LuauNil_c2 392
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 392
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 392
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 392
  │   │   │   │   └─ Newline [392..393]: "\n"
  │   │   │   └─ LuauSparkdownDoBlock_end [393..398]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c1 [393..395]

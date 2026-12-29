@@ -223,6 +223,7 @@ sparkdown [0..185]
          │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 118
          │   │   │   │       └─ LuauSparkdownVariableAssignment_end 118
          │   │   │   └─ LuauSparkdownVariableDefinition_end 118
+         │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 118
          │   │   └─ LuauSparkdownExplicitReturnStatement [118..125]
          │   │       ├─ LuauSparkdownExplicitReturnStatement_begin [118..125]
          │   │       │   ├─ LuauSparkdownExplicitReturnStatement_begin_c1 [118..119]
