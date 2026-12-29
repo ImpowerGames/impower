@@ -18,7 +18,7 @@ The surface contract is `docs/engine/vm-surface.md` (I-3012). The packed program
 | One kind of number, with canonical Luau number text in `spark-vm` | Luau has one number type. Keeping Luau number-to-text and text-to-number in `spark-vm` lets `Op::Out`, `..` and arithmetic coercions share it with `spark-stdlib` without reversing crate dependencies. |
 | A string is interned bytes (`StringId`) | Luau's strings are bytes; story text is UTF-8. Pre-hashing and interning strings gives `O(1)` table key comparisons and keeps `Value` `Copy`. |
 | Deterministic insertion-ordered open-addressed tables | Luau tables have an array part and a hash part, distinct numeric and string keys, and `O(1)` lookup; tombstones preserve `next(t, k)` when `k` is deleted mid-iteration, without `HashMap` randomness or `BTreeMap` `O(log N)` overhead. |
-| Generational arenas + Copy-On-Write `TableVersionId` pool + allocation-debt mark-and-sweep | External `TableId` and `FunctionId` identity survives in-place restores, capturing a snapshot bumps `u32` version refcounts without deep-cloning untouched tables or leaking `WeakRef`s (I-3186, I-3193), cycles are collected, and reactive `callTracked` loops waiting on a single beat still reclaim garbage. |
+| Generational arenas + Copy-On-Write `TableVersionId` pool + allocation-debt mark-and-sweep | A table and a function keep their identity through an in-place restore, so the `TableRefId` or `FunctionId` given for one before a restore still names it after, capturing a snapshot bumps `u32` version refcounts without deep-cloning untouched tables or leaking `WeakRef`s (I-3186, I-3193), cycles are collected, and reactive `callTracked` loops waiting on a single beat still reclaim garbage. |
 | Rooted stack-slot `NativeContext` with bounded re-entrancy | Library callbacks (`table.sort`, `string.gsub`, `pcall`, metamethods) never borrow `&[Value]` across VM calls, cannot blow the 1 MB wasm stack, and cannot catch `callback_steps` aborts inside `pcall`. |
 | Unconditional `spark-vm` with `step_loop<const INSTRUMENTED: bool>` | Avoids `2^3` `#[cfg(feature = ...)]` permutations while giving zero instrumentation cost on normal runs in both wasm and native builds. |
 | Keep the stack ISA; specialize at load and link time | Preserves 1-chunk incremental recompilation, intra-flow `-> label` jumps and durable save `layoutHash`es while decoding operators to `IntrinsicOp`, linking builtins to `BuiltinId(u16)`, mutating the `Vec<Value>` stack top in place, and storing locals/globals in flat `Vec<LocalSlot>` and `GlobalSlot` arrays with zero runtime string lookups. |
@@ -51,7 +51,7 @@ Dependencies point one way: `spark-program`, then `spark-vm`, then `spark-stdlib
 Modules hold one concept each:
 
 - `spark-program`: `address`, `instruction`, `intrinsic`, `decode`, `chunk`, `chunk_part`, `sequence`, `symbol`, `table`, `keyed`, `data`, `json`, `story_part`, `struct_definition`, `file`, `contents`, `program`, `location`, `reader`, `validate`, `update`, `error`
-- `spark-vm`: `value`, `literal`, `num`, `heap` (strings, COW tables, arenas, mark-and-sweep), `refs` (`ValueRef`, `hold_ref`, transient return roots), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
+- `spark-vm`: `value`, `literal`, `num`, `heap` with `arena` (generational slots), `index` (open addressing), `strings` (interning), `table` (a Luau table), `versions` (table identity, the version pool, the one way the story writes a table and the host's fields), `changes` (what was written, for the next snapshot, the write summary and the changed set), `objects` (closures, iterators, userdata), `collect` (roots, marking and the sweep) and `copy` (`SurfaceValue` out and in), `refs` (`ValueRef`, `Argument`, the ids the surface names tables and functions by, holds and what was handed out until the script next runs), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
 - `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`, and `library`, which gathers their functions under the names a program calls them by
 - `spark-wire`: `writer`, `result`, `failure`
 - `spark-vm-ffi`: `status`, `bytes`, `host`, `vm`
@@ -116,12 +116,14 @@ Each shape below is set by the file named beside it, and new code follows that f
 | A module's doc comment | The first line says the module's one concept. The paragraph after it names the type that holds the concept and states the invariants the module keeps, as what a caller may rely on | `crates/spark-vm/src/heap.rs`, `crates/spark-program/src/reader.rs` |
 | A unit test | In a `tests` module at the end of the file it tests. Its name is a sentence that says what holds. It builds the least input that shows the rule, acts once, and asserts on what a caller sees, with expected values written out | `crates/spark-program/src/chunk.rs`, `crates/spark-wire/src/result.rs` |
 | A doc example | On the item whose calls have an order or a precondition. It runs and ends in assertions. Where it needs a program, it takes one from a corpus case by name, through `spark-corpus` | `Vm` in `crates/spark-vm/src/vm.rs`, `Program::from_bytes` in `crates/spark-program/src/program.rs` |
+| A rule of Luau's that the Rust code implements for itself | A case under `packages/sparkdown/test/rust-vm/luau/`, recorded from the official Luau VM. A vitest file holds the cases to that VM, and a test under the crate's `tests/` holds the Rust code to the cases, so neither side needs the other's toolchain | `crates/spark-vm/tests/luau.rs`, `packages/sparkdown/test/rust-vm/luauOracle.test.ts` |
+| Code that follows a file of Luau's | The file begins with Luau's copyright lines and one line that names the file it follows and the licence, `crates/spark-vm/LICENSE-LUAU.txt` | `crates/spark-vm/src/heap/table.rs`, `crates/spark-vm/src/num.rs` |
 
 ### API shape
 
 Rules for the core:
 
-- Ids (`SnapshotId`, `TableId`, `FunctionId`) are generational newtypes (encoded into exact 53-bit-safe integers at the JS/C boundary), so a stale id is declined and never a misread.
+- Ids (`SnapshotId`, `TableRefId`, `FunctionId`) are generational newtypes, so a stale id is declined and never a misread. Each crosses the JS and C boundary as one whole number that a 64-bit float holds exactly, as [Ids](#ids) gives it, and 0 is the id of nothing.
 - A result that can take several forms is one enum whose variants carry their own data.
 - Function arguments are enums or option structs, not bare booleans.
 - A fallible call returns `Result` with its own domain failure enum (mapped to `{ ok: false, failure }` on the JS surface and `SparkStatus` + payload in C, never panicking or throwing).
@@ -151,14 +153,16 @@ Every block is a signature sketch aligned with `docs/engine/vm-surface.md` (I-30
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Address(i64);
 
+/// A slot of an arena and the generation the slot had when its object took it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SnapshotId { slot: u32, generation: u20_or_packed }
+pub struct SnapshotId { slot: u32, generation: u32 }
+
+/// The surface's table id, which `Refs` gives a table when it leaves the VM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TableRefId { slot: u32, generation: u32 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct TableId { slot: u32, generation: u20_or_packed }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FunctionId { slot: u32, generation: u20_or_packed }
+pub struct FunctionId { slot: u32, generation: u32 }
 
 /// A validated, immutable program. Cheap to share across VMs and threads via `Arc<Program>`.
 pub struct Program { /* private */ }
@@ -235,10 +239,109 @@ impl<H: Host> Vm<H> {
 - **External plain data (`SurfaceValue` vs `Literal`, `ValueRef` and `Argument`):**
   - `SurfaceValue` implements the exact table copy-out and copy-in rules of `docs/engine/vm-surface.md` (`1..=n` array detection, string-key precedence on key-text collision, own entries only, cycle/callable omission).
   - `Literal` preserves ordered `LiteralEntry` pairs, distinct numeric/boolean/table/string keys and `partial` truncation marks for `start` arguments, `save_values`, `apply_save_values`, `set_variable` and `set_entry`.
-  - `ValueRef` (`Scalar | Table(TableId) | Function(FunctionId)`) and `Argument` (`Value(SurfaceValue) | Table(TableId) | Function(FunctionId)`) back `call_tracked`, `entries`, `variables`, `hold_ref` and `release_ref`.
+  - `ValueRef` (`Scalar | Text | Table(TableRefId) | Function(FunctionId)`) and `Argument` (`Value(SurfaceValue) | Text | Table(TableRefId) | Function(FunctionId)`) back `call_tracked`, `entries`, `variables`, `hold_ref` and `release_ref`.
 - **Values group:** `global`, `set_global`, `set_host_field` (bypasses snapshot barriers, write tracking, `untouched` and frozen checks while recording reactive changes), `defines`, `define_of`, `entries`, `hold_ref`, `release_ref`.
 - **Snapshots & saves:** `capture`, `capture_beat`, `can_restore`, `restore` (`Translated | Exact`), `load_snapshot`, `release_snapshot`, `snapshot_needs`, `snapshots_size(&[SnapshotId])`, `history`, `to_save`, `to_save_at`, `can_save_at`, `Save::parse` (`parse_save`), `check_save`, `load_save`, `save_values`, `apply_save_values`, `load_save_values`, `saved_key`, `place_saved_key`, `saved_instruction`, `place_saved_instruction`, `saved_statement`, `place_saved_statement`.
 - **Debug, search, write-tracking & reactive groups:** `set_watches` (with captured-variable `watched` lineage across `to_save`/`load_save`), `threads`, `frames`, `variables`, `set_variable`, `set_entry`, `set_decisions`, `extend_decisions`, `decision_cursors`, `snapshot_digest` (distinguishing `-0.0` and `0.0`), `track_writes`, `take_write_summary`, `track_changes`, `call_tracked` (carrying `reads` on both `Ok` and `TrackedCallRaised`), `take_changes`, `restore_changes`.
+
+## Values and the heap
+
+`spark_vm::heap` holds every object of a story, and `spark_vm::refs` what code outside the VM holds of it. The module documentation of `crates/spark-vm/src/heap.rs` states what the heap, the version pool and the root set keep, and each of its modules states its own rule. This section records the choices the code makes where Luau or the surface leaves one, and the encodings that the save slice (I-3046) and the wasm layer (I-3053) implement.
+
+### Tables
+
+A table answers as Luau's does wherever Luau's answer follows from the operations the table was given: which keys are one key, what the array part holds and how the two parts are sized, which border `#` finds in a table with holes and which border the table keeps, that a cleared key keeps its place for `next` until the hash part is sized again, and what a nil key, a NaN key and an unknown key to `next` raise. `crates/spark-vm/src/heap/table.rs` follows `VM/src/ltable.cpp` of Luau for these.
+
+Where Luau's answer follows from how its hash part happens to be laid out, or from when its collector ran, a table gives an answer that follows from the operations alone, so that a story plays the same on every machine and in every run:
+
+| | The Rust VM | Luau |
+| --- | --- | --- |
+| The order `next` visits the hash part in | The order its keys arrived | The order of the places its hash function gave the keys |
+| When the hash part is sized again | When a key arrives and every place has held a key | When a key arrives whose own place is taken and no free place is left, so a key may take the place of a cleared one |
+| The border a table keeps from one `#` to the next | None while its hash part has a place | One, once its search for a free place has run through every place |
+| A cleared key that is a string nothing else holds | Keeps its place until the hash part is next sized, so the same bytes spelled again are the same key | Loses its place when the collector frees the string, so `next` then raises for the same bytes |
+
+After such a point the sizes of the two parts can differ from Luau's, and with them the border `#` finds in a table that has holes.
+
+A part can have 2^26 slots or places, as in Luau, and a value under the key one past an array part of that size raises `table overflow`, as it does in Luau.
+
+`Table::with_capacity` makes a table with the parts a constructor or `table.create` asks for, and `Table::resize_array` gives the array part the room a run of values from 1 needs, as Luau does before it writes one. `MakeTable` gives its table no parts before it writes its pairs, which holds the same entries in parts of other sizes than a constructor's. Sizing a constructor's table as Luau's compiler does, an array part for its list items and a hash part for its named entries, comes with the Luau core in I-3037.
+
+### Ids
+
+An object lives in a slot of its arena, and its id is the slot with the generation the slot had when the object took it. Freeing an object raises the slot's generation, so its id names nothing from then on. A generation goes up to 2^20 - 1, and a slot that has reached it takes no other object, so no id ever names two objects.
+
+Two kinds of id name a table. A `TableId` is the heap's: which table a table is, whatever version it holds, for as long as the table lives. A `Value` holds it, a restore that gives a table an earlier version back leaves it as it was, and it never leaves the VM. A `TableRefId` is the surface's table id, which `Refs` gives a table when the table first leaves the VM, as it gives a `FunctionId` to a closure, an iterator, a function of the program or a function of the library. `ValueRef` and `Argument` carry these two, and they cross a boundary through `to_bits` and `from_bits` as one whole number from 1 to 2^52 - 1: one more than the generation above the 32 bits of the slot. 0 is the id of nothing on both sides of a boundary.
+
+`Refs::ref_of` is where a table or a function leaves the VM. It gives what leaves an id, the same one each time while `Refs` holds its entry, and every operation that takes an id from outside finds the entry in `Refs`: `Refs::resolve`, `Refs::table`, `Refs::function`, `Refs::hold`, `Refs::release`, `Refs::entries` and `Refs::set_entry`. So an operation that tells code outside the VM of a table, as the write summary and the changed set do, gives it through `Refs::ref_of`, and one that takes an id from outside takes it through `Refs`. `Refs` keeps what `docs/engine/vm-surface.md` promises of an id: `Refs::ref_of` keeps what it hands out until `Refs::begin_run`, which every operation that runs the script calls after it has resolved its arguments, `Refs::hold` and `Refs::release` count a caller's holds, and an entry lasts until the heap frees what it names.
+
+Every id goes stale when the story's tables are replaced, and stays stale. The operation that replaces them calls `Refs::begin_story`, which ends every hold and forgets every entry, and no id is given twice. A table or a function made before that may live on, where a snapshot keeps it or the changed set still lists it, and whatever returns it afterwards gives it a new id, as the TypeScript VM does: the first operation to read it after a restore has put it back in the story, or the changed set when it is taken. An id the changed set gives that way is good until the script next runs, as any id an operation returns is, though nothing in the story reaches its table. The TypeScript VM lists such a table under a new id too, and then refuses that id as an argument and in `setEntry`, since its adapter finds a table to write only among those the story reaches.
+
+### Collection
+
+`Heap::collect` frees what no root reaches, and runs only where everything a story uses is in a root. `Story::collect_when_wanted` is called at each such place, which is after every instruction and before a run returns, whatever stopped the run and whether or not it executed anything: it collects once the heap has allocated as much as its last collection left alive, as much as its slots hold at 16 bytes each, since a collection looks through every slot the heap ever filled, and at least 64 KiB. An operation that calls into the script from outside collects the same way once its call has returned. The roots a story marks are in `Roots` in `crates/spark-vm/src/vm.rs`, and a slice that adds a place where values live, such as globals, call frames or the captured variables of a snapshot, adds it there in the same pull request. A story holds a line's tables until the run hands the line to its caller, and its stack until it stops.
+
+Two kinds of root are the heap's own, and no caller marks them. A snapshot keeps what a table held with `Heap::retain_version` and ends the hold with `Heap::release_version`, and a version held that way is kept with everything it refers to and with the table it is a version of, so a restore finds the table where it was. A table kept for an earlier version keeps what it holds now as well. A table that the write summary or the changed set is still to list is the other kind.
+
+Every write the story makes or could have made goes through `Heap::table_mut` for a table and `Heap::set_cell` for a captured variable: a frozen table declines it, a table whose version is retained is first given a version of its own, and the next snapshot, the write summary and the changed set hear of it.
+
+A field in which the host publishes its own state is no part of the story, and `Heap::set_host_field` is the one way it is written. It writes the field in every version of the table, the one it holds now and each one a snapshot retained, so every version agrees on it and a restore undoes nothing the host wrote. A frozen table takes the write, neither the next snapshot nor the write summary hears of it, and the changed set does. `Heap::host_keys` lists the keys the host wrote in a table, for the slices that write a table out, a save and a snapshot's digest, and have to leave the host's fields behind.
+
+Nothing a script or a caller can tell depends on when the heap collected. A table keeps the string of a cleared key while the key keeps its place. A table that the write summary or the changed set is still to list is kept until the list is taken, and a captured variable that was written is counted whether or not anything still reaches its cell. The list of what the next snapshot holds is the heap's own, and a collection takes what it freed off it.
+
+### Copies
+
+| Copy | Reads | Builds |
+| --- | --- | --- |
+| `SurfaceValue`, through `Heap::copy_out` and `Heap::copy_in` | 64 tables inside each other | 64 lists and maps inside each other |
+| `Literal`, through `Heap::literal_of` and `Heap::value_of_literal` | 8 tables inside each other | 64 tables inside each other |
+
+A table nested deeper has no plain form where it stands: it is nil as an element of a list, is left out of a map, and is left out of a literal table, which is then `partial`. The limits keep the depth of what a script nests from becoming the depth of a call stack, in the VM and in whatever reads the copy. 8 is the depth the TypeScript VM reads a literal to, and 64 the depth at which the reader of literal text in `packages/sparkdown/src/program/startingValueLiterals.ts` stops. The TypeScript VM copies a `Value` out to any depth.
+
+Story text is a value of its own kind, `Text`: parts that no script can change, with no entries, no metatable and no frozen mark. Two story-text values are the same value, and the same key of a table, when they are one object. It copies out as the list of its parts, crosses as `ValueRef::Text`, and its literal is a table whose one entry is the key `$parts`.
+
+A userdata and a reference to a variable have no form outside the VM, and several values held at once cross as the first of them. A define's copy and its literal, the maps of `$type` and `$name`, come with defines in I-3049.
+
+### Number text
+
+`spark_vm::num::number_text` writes a number as Luau's `tostring` does, following `VM/src/lnumprint.cpp`: the shortest decimal that reads back as the number, the nearer of two that are as short and the even one of two as near, written in full from 0.000001 up to 21 digits before the point, and otherwise with an exponent of at least two digits. It is the one place a number becomes text, which a table key copied out as a map's key already needs. Reading a number from text comes with the Luau core in I-3037.
+
+### Strings that are not UTF-8
+
+A string is bytes, and `SurfaceValue`, `Literal` and `ValueRef` carry a string's bytes as they are. A string becomes text in two places: a JavaScript string in the wasm layer, and JSON text in a save. In both, every byte that is part of a well-formed UTF-8 sequence, as Unicode defines one, is read as UTF-8, and every other byte `b`, which is 0x80 or more, becomes the lone low surrogate U+DC00 + `b`. A save writes that surrogate as the escape `\udcXX`. Going back, a lone surrogate from U+DC80 to U+DCFF becomes its one byte, so every string of bytes comes back as the bytes it was, and so does every well-formed JavaScript string. Any other lone surrogate stands for no byte and becomes U+FFFD, as `TextEncoder` writes it. This is the mapping Python calls `surrogateescape`.
+
+### Table keys in a save
+
+A save holds a table's entries as the members of the JSON object `obj`, in the order `next` visits them, and the name of a member says which key it is:
+
+| Key | Member name |
+| --- | --- |
+| A number | The text Luau writes for it: `1`, `-0`, `0.5`, `1e+21`, `inf` |
+| A boolean | `true` or `false` |
+| A string | The string itself. Where that is the name of a number or a boolean by the two rows above, or begins with `"`, a `"` followed by the string |
+
+So the number 1 is the member `1`, and the string `"1"` the member `"1`, which JSON text writes as `"\"1"`. Read back, a name that begins with `"` is the string after it, `true` and `false` are the booleans, a name that is exactly the text Luau writes for a number other than NaN, which is no key, is that number, and any other name is the string it is. A string that is not UTF-8 is a name by the mapping above. An entry whose key is a table, a function or another object has no name of its own, so it is no member of `obj`, and I-3046 gives such entries their place in a save.
+
+The TypeScript VM's tables hold text keys alone, so its saves write the number 1 and the string `"1"` as the one member `1`, which reads as the number, and it reads a member `"1` as a key of those two characters.
+
+### The Luau cases
+
+`packages/sparkdown/test/rust-vm/luau/tableRules.txt` holds cases of table operations with what the official Luau VM prints for them, and `numberText.txt` holds numbers by their bits with the text Luau writes for them. `node packages/sparkdown/scripts/recordLuauFixtures.ts` records both from the official VM under `packages/sparkdown/test/luau-conformance/upstream/vm/`, and with `--check` fails when a file is not what that VM records. `luauOracle.test.ts` holds the files to the official VM and to the cases the script draws, in the Test Suite workflow, and `crates/spark-vm/tests/luau.rs` holds the Rust tables and `number_text` to the files, in the Rust workflow.
+
+A case is a title after `case`, one operation on each line, and the lines Luau printed, each after `= `. A case written by hand is added as its title and operations, and the script writes what Luau prints under it. The cases whose titles begin with `random` are drawn from fixed seeds by `luauFixtures.ts`.
+
+| Operation | What it does |
+| --- | --- |
+| `new`, `create N`, `list V…` | Begins the case's table as `{}`, as `table.create(N)`, or as a constructor of the values |
+| `set K V`, `get K` | `rawset` and `rawget`. A write that fails prints `! ` and Luau's message, and a read prints the value |
+| `len` | Prints `#t` |
+| `next K` | Prints the key and the value that `next(t, K)` gives, `nil` at the end, or `! ` and Luau's message |
+| `push V`, `pop` | Writes `V` under `#t + 1`, and clears the key `#t` |
+| `sweep` | Goes through the table with `next`, clears each key as it reaches it, and prints how many it reached |
+| `keys` | Prints the keys that hold a value, sorted, since the order of the hash part is the Rust VM's own |
+| `freeze`, `clear` | `table.freeze` and `table.clear` |
+
+A value is `nil`, `true`, `false`, a number, `nan`, `inf`, `-inf`, `s:` before the text of a string, or `t:1` to `t:4`, four tables a case can use as keys and values.
 
 ## Boundary layer
 
@@ -307,6 +410,8 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 | Number to text and text to number, in `tostring`, `..`, `tonumber`, `string.format` and story text | Luau, implemented once in `spark_vm::num` |
 | `table.sort` | Luau's algorithm and its errors |
 | Table keys | Luau: a number key and a string key are different keys (I-3220) |
+| A table's two parts, their sizes and the border `#` finds | Luau, as [Tables](#tables) gives it |
+| The order `next` visits a table in | The array part by key, then the hash part in the order its keys arrived |
 | Runtime error wording | Luau |
 | `os.date` in local time | Luau's rules over the host's local offset |
 | `tostring(table)` and `tostring(function)` | Per-VM deterministic counters, counted in `ambient_reads` |
@@ -317,12 +422,10 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 
 Each is settled in the slice named and recorded in this document.
 
-- A table key in a save has to tell the number `1` from the string `"1"`, and a save from the TypeScript VM (including legacy `"__closure_*"` tables and `"3.0f"` floats) has to load. Settled in I-3036 and I-3046, confined strictly to `spark_vm::save`.
-- A Luau byte string that is not valid UTF-8 has to survive a JSON save and have a defined representation when copied out to a JavaScript `string` on the surface (`Value` / `Literal`). Settled in I-3036 and I-3046.
+- A save from the TypeScript VM (including legacy `"__closure_*"` tables, `"3.0f"` floats and text-only table keys) has to load, and a save has to say which VM wrote it, so that a string key of the TypeScript VM's that begins with `"` is read as it is and not by [the Rust VM's names](#table-keys-in-a-save). Where a save holds an entry whose key is a table, a function or another object is open too. Settled in I-3046, confined strictly to `spark_vm::save`.
 - Whether a build on Windows and a build in CI produce the same wasm bytes. Settled in I-3055; if they differ, CI is the only producer.
 - The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, and a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files. Each is checked and recorded when a slice first needs it.
-- Story text is a value of its own kind, `Text`, which copies out as the list of its parts. How it stands beside tables, which `type` says it is, is settled in I-3036 and I-3038.
-- A copy of a value reads 64 tables deep and leaves a table nested deeper out, so that no program can nest a copy past what a call stack holds. Where that limit falls for a `Value` and for a `Literal` is settled in I-3036.
+- A table copied out as a `Value` is read 64 tables deep, where the TypeScript VM reads to any depth, and no corpus case shows the difference: a case that nests a table deeper can pass only once the Rust VM runs the instructions that build one, which I-3037 adds.
 - When a host function throws, the wasm layer lets the VM's own call run to its end on a zero or no answer before it throws what the function threw, where the TypeScript VM's call is abandoned at the instruction. Both leave a VM that plays on. Whether the Rust VM should stop at the instruction is settled in I-3053, which completes the wasm layer.
 - The surface's `log` also gives the address of the instruction that printed and the warnings raised before the line, and the surface has a sixth host function, `toggleConsole`. `Host` carries neither, and the corpus runner's host keeps no printed line, so its records hold no `logged`. Settled in I-3044, which makes `print` and the console reach the host.
 

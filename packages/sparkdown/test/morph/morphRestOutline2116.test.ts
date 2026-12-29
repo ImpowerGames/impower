@@ -10,8 +10,8 @@ const EYES = { left: { x: 20 }, right: { x: 140 } } as const;
 type Eye = keyof typeof EYES;
 
 const at = (eye: Eye, path: string, dy = 10) => shiftPath(path, EYES[eye].x, dy);
-const lash = (eye: Eye, path: string, dy?: number) => `<path data-name="eyelash-${eye}" d="${at(eye, path, dy)}" fill="#111"/>`;
-const white = (eye: Eye) => `<path data-name="eyeball-white-${eye}" d="${at(eye, EYEBALL)}" fill="#fff"/>`;
+const lash = (eye: Eye, path: string, dy?: number) => `<path data-name="eyelash_${eye}" d="${at(eye, path, dy)}" fill="#111"/>`;
+const white = (eye: Eye) => `<path data-name="eyeball_white_${eye}" d="${at(eye, EYEBALL)}" fill="#fff"/>`;
 
 const drawn = (eye: Eye, layout: Layout): string => {
   switch (layout) {
@@ -26,18 +26,18 @@ const drawn = (eye: Eye, layout: Layout): string => {
     case "three":
       return white(eye) + lash(eye, UPPER_OPEN) + lash(eye, LOWER_OPEN) + lash(eye, CLOSED);
     case "percent":
-      return `<circle data-name="eyeball-white-${eye}" cx="50%" cy="50%" r="20%" fill="#fff"/>`;
+      return `<circle data-name="eyeball_white_${eye}" cx="50%" cy="50%" r="20%" fill="#fff"/>`;
     case "text":
-      return `<text data-name="eyeball-white-${eye}" x="${EYES[eye].x + 40}" y="60">o</text>`;
+      return `<text data-name="eyeball_white_${eye}" x="${EYES[eye].x + 40}" y="60">o</text>`;
     case "stroke":
-      return `<path data-name="sleep-mark-${eye}" d="${at(eye, "M20,20 L40,20 L20,40 L40,40", -20)}" fill="none" stroke="#111"/>`;
+      return `<path data-name="sleep_mark_${eye}" d="${at(eye, "M20,20 L40,20 L20,40 L40,40", -20)}" fill="none" stroke="#111"/>`;
   }
 };
 
 const OPEN_LAYOUTS: readonly Layout[] = ["pair", "pair-and-lone"];
 const TARGET_LAYOUTS: readonly Layout[] = ["none", "pair", "pair-and-lone", "three"];
 
-const SHARED = [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeball-white-left", "pupil-left", "eyeball-white-right", "pupil-right"] }];
+const SHARED = [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "pupil_left", "eyeball_white_right", "pupil_right"] }];
 
 interface Row {
   clips: "per eye" | "shared";
@@ -143,10 +143,10 @@ describe("the rest outline of a rest no keyframe names", () => {
     }
     expect(artifact.diagnostics).toEqual([]);
     expect(artifact.status).toBe("live");
-    const { masks, targets } = restTargets(artifact, (name) => name.startsWith("eyeball-white-"));
+    const { masks, targets } = restTargets(artifact, (name) => name.startsWith("eyeball_white_"));
     for (const eye of ["left", "right"] as const) {
       const layout = row.rest === "asleep" ? (eye === "left" ? row.left : row.right) : row.rest === "open" ? "pair" : "one";
-      const whites = targets.filter((target) => target.name === `eyeball-white-${eye}`);
+      const whites = targets.filter((target) => target.name === `eyeball_white_${eye}`);
       if (row.rest === "asleep" && !TARGET_LAYOUTS.includes(layout)) {
         expect(whites, `${eye} eye drawn ${layout} draws no target`).toEqual([]);
         continue;
@@ -171,7 +171,7 @@ describe("the rest outline of a rest no keyframe names", () => {
     bakeMorphArtifact({
       source: compound(lids),
       selection: {},
-      recipes: [blink({ rest: { eyes: { state: "asleep" } }, clips: [{ between: ["eyelash-left", "eyelash-right"], targets: ["eyeballs"] }] }, true)],
+      recipes: [blink({ rest: { eyes: { state: "asleep" } }, clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeballs"] }] }, true)],
       key: `compound-${lids.length}`,
     });
 

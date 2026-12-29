@@ -26,7 +26,7 @@ export const motionFlags = <E extends { id: string }>(
   new Map(
     elements.map((element) => {
       const motion = motions.get(element) ?? {};
-      const lifts = presence === "hide" && departsTogether(motion) && !keepsRoom(element);
+      const lifts = presence === "hide" && Boolean(motion.leave ?? motion.retiring) && !keepsRoom(element);
       return [element.id, { ...(lifts ? { lifts } : {}), ...(lifts && motion.retiring ? { removed: true } : {}), ...(lifts && (motion.leave?.stays || motion.retiring?.stays) ? { stays: true } : {}), ...(motion.returns ? { returns: true } : {}) }];
     }),
   );
@@ -43,15 +43,12 @@ export const grouped = <E>(elements: readonly E[], groupOf: (element: E) => unkn
 export const joined = async <E>(sets: readonly Promise<Set<E>>[]): Promise<Set<E>> =>
   new Set((await Promise.all(sets)).flatMap((set) => [...set]));
 
-export const leavesInTurn = (motion: OwnedMotion): boolean => motion.phase === "leave" && !motion.late;
+export const dropsPage = (motion: OwnedMotion): boolean => Boolean(motion.drops) && !motion.late;
 
-export const removesInTurn = (motion: OwnedMotion): boolean => Boolean(motion.removes) && !motion.late;
+export const startsWithLine = (motion: OwnedMotion): boolean => motion.phase === "leave" && !motion.late && !motion.drops;
 
 export const arrivesInTurn = (motion: OwnedMotion): boolean =>
   motion.phase === "arrive" && Boolean(motion.ahead) && !motion.started;
-
-export const swapsAfterLeave = (motions: readonly OwnedMotion[]): boolean =>
-  motions.some((m) => m.drops) && motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
 
 export const endingAlone = (motion: OwnedMotion): OwnedMotion => {
   let done = false;

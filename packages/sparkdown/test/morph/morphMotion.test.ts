@@ -20,19 +20,19 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" widt
 </defs>
 <path data-name="face" d="M0,0H200V160H0Z" fill="url(#skin)"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${EYEBALL}" fill="#fff"/>
-<path data-name="pupil-left" d="${PUPIL}" fill="#234"/>
-<path data-name="eyelash-left" d="${UPPER_OPEN}" fill="#111"/>
-<path data-name="eyelash-left" d="${LOWER_OPEN}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>
+<path data-name="pupil_left" d="${PUPIL}" fill="#234"/>
+<path data-name="eyelash_left" d="${UPPER_OPEN}" fill="#111"/>
+<path data-name="eyelash_left" d="${LOWER_OPEN}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>
+<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>
 </g>
 <path data-name="cheek" d="M10,90H40V100H10Z" fill="#f99"/>
 <g data-name="eyebrows" transform="translate(0 2)">
-<path data-name="brow-left brows.up default" d="M10,10H90V16H10Z" fill="url(#ink)"/>
-<path data-name="brow-left brows.up-high" d="M10,4H90V10H10Z" fill="url(#ink)"/>
-<path data-name="brow-left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>
+<path data-name="brow_left brows.up default" d="M10,10H90V16H10Z" fill="url(#ink)"/>
+<path data-name="brow_left brows.up_high" d="M10,4H90V10H10Z" fill="url(#ink)"/>
+<path data-name="brow_left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>
 </g>
 <path data-name="hair" d="M0,0H200V6H0Z" fill="#432"/>
 <path data-name="nose" d="M120,100L130,120L110,120Z" fill="#a76" transform="rotate(3 120 110)"/>
@@ -56,9 +56,9 @@ const recipeOf = (overrides: Record<string, unknown> = {}) =>
     blend: "morph",
     method: "bend",
     fallback: "fade",
-    layers: { "brow-left": { blend: "fade" } },
+    layers: { "brow_left": { blend: "fade" } },
     keyframes: KEYFRAMES,
-    clips: [{ between: ["eyelash-left"], targets: ["eyeball-white-left", "pupil-left"] }],
+    clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "pupil_left"] }],
     ...overrides,
   });
 
@@ -212,7 +212,7 @@ describe("baking secondary states and layer motion", () => {
     expect(Object.keys(artifact.visibility["brows"]!).sort()).toEqual(["down", "up"]);
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
     expect(artifact.parts.map((p) => p.kind)).toEqual(["static", "live", "static", "live", "static", "live", "static"]);
-    const original = drawnNames(FACE).filter((name) => name !== "brow-left brows.up-high");
+    const original = drawnNames(FACE).filter((name) => name !== "brow_left brows.up_high");
     const composed = artifact.parts.flatMap((p) => drawnNames(p.svg));
     expect(composed).toEqual(original);
     expect(artifact.parts.filter((p) => p.kind === "static").flatMap((p) => drawnNames(p.svg))).toEqual(["face", "cheek", "hair", "chin"]);
@@ -227,7 +227,7 @@ describe("baking secondary states and layer motion", () => {
     expect(elementsOf(wrapper!.el)).toHaveLength(1);
     expect(child!.attributes["data-name"]).toBe("eyebrows");
     expect(child!.attributes["transform"]).toBe("translate(0 2)");
-    const ink = withAttribute(browsPart, "data-name", "brow-left brows.up default")[0]!.el.attributes["fill"]!;
+    const ink = withAttribute(browsPart, "data-name", "brow_left brows.up default")[0]!.el.attributes["fill"]!;
     expect(ink).toMatch(/^url\(#_m[0-9a-f]+_ink\)$/);
     expect(withAttribute(browsPart, "id", ink.slice(5, -1))[0]?.el.tagName).toBe("linearGradient");
     const [nose] = withAttribute(artifact.parts[5]!.svg, "data-morph-motion", "nose");
@@ -242,25 +242,25 @@ describe("baking secondary states and layer motion", () => {
     const artifact = bake({}, { brows: "down" });
     expect(artifact.status).toBe("live");
     expect(artifact.schedules["brows"]!.map((e) => e.state)).toEqual(["up", "down", "up"]);
-    expect(drawnNames(artifact.rest)).toContain("brow-left brows.up default");
-    expect(drawnNames(artifact.rest)).not.toContain("brow-left brows.down");
+    expect(drawnNames(artifact.rest)).toContain("brow_left brows.up default");
+    expect(drawnNames(artifact.rest)).not.toContain("brow_left brows.down");
   });
 
-  test("a look's own choice the morph does not name gives way to its rest: brows chosen up-high rest up", () => {
-    const artifact = bake({}, { brows: "up-high" });
+  test("a look's own choice the morph does not name gives way to its rest: brows chosen up_high rest up", () => {
+    const artifact = bake({}, { brows: "up_high" });
     expect(artifact.status).toBe("live");
     expect(artifact.schedules["brows"]!.map((e) => e.state)).toEqual(["up", "down", "up"]);
     const shown = new Set(artifact.visibility["brows"]!["up"]);
     const part = artifact.parts[3]!.svg;
-    const up = withAttribute(part, "data-name", "brow-left brows.up default")[0]!.el.attributes["data-morph"]!;
-    const down = withAttribute(part, "data-name", "brow-left brows.down")[0]!.el.attributes["data-morph"]!;
+    const up = withAttribute(part, "data-name", "brow_left brows.up default")[0]!.el.attributes["data-morph"]!;
+    const down = withAttribute(part, "data-name", "brow_left brows.down")[0]!.el.attributes["data-morph"]!;
     expect(shown.has(up)).toBe(true);
     expect(shown.has(down)).toBe(false);
-    expect(withAttribute(part, "data-name", "brow-left brows.up-high")).toEqual([]);
+    expect(withAttribute(part, "data-name", "brow_left brows.up_high")).toEqual([]);
   });
 
   test("a group whose drawing folder lacks a state the morph names makes the whole morph inapplicable, not half of the face", () => {
-    const source = FACE.replace('<path data-name="brow-left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>', "");
+    const source = FACE.replace('<path data-name="brow_left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>', "");
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
     expect(artifact.diagnostics[0]).toMatchObject({ code: "inactive-variant" });
@@ -269,8 +269,8 @@ describe("baking secondary states and layer motion", () => {
 
   test("a layer two driven groups both switch is an overlapping claim and keeps the variant still", () => {
     const source = FACE.replace(
-      `<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>`,
-      `<path data-name="eyelash-left" d="${CLOSED}" fill="#111"/>\n<path data-name="lid brows.down" d="M0,0H5V5H0Z"/>`,
+      `<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>`,
+      `<path data-name="eyelash_left" d="${CLOSED}" fill="#111"/>\n<path data-name="lid brows.down" d="M0,0H5V5H0Z"/>`,
     );
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
@@ -286,10 +286,10 @@ describe("baking secondary states and layer motion", () => {
   });
 
   test("moving a clip's target or edge is refused for that layer: apertures do not follow layer motion", () => {
-    const keyframes = KEYFRAMES.map((k) => (k.offset === 0.333 ? { ...k, "pupil-left": { translate: "0 1px" } } : k));
+    const keyframes = KEYFRAMES.map((k) => (k.offset === 0.333 ? { ...k, "pupil_left": { translate: "0 1px" } } : k));
     const artifact = bake({ keyframes });
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "pupil-left" }));
+    expect(artifact.diagnostics).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "pupil_left" }));
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
   });
 

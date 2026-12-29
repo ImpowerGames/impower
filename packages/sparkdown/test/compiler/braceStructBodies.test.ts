@@ -714,7 +714,7 @@ describe("commas", () => {
     (from) { eyes { state = "open" } }
     (to) { eyes { state = "closed" } }
   }
-  clips { { between { "eyelash-right"${sep} "eyelash-top-right" }${sep} targets { "a"${sep} "b" } } }
+  clips { { between { "eyelash_right"${sep} "eyelash_top_right" }${sep} targets { "a"${sep} "b" } } }
   paints { { targets { "a" }${sep} state = "eyes.closed"${sep} fill = "red" }${sep} { targets { "b" }${sep} state = "eyes.closed"${sep} fill = "blue" } }
 }
 `;

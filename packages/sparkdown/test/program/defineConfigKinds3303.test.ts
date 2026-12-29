@@ -120,7 +120,7 @@ const PAIRS: Pair[] = [
       '    (to) { eyes { state = "eyes.closed" } }',
       "  }",
       "  timing { duration = 1, delay = 0.5 }",
-      '  clips { { between { "eyelash-right", "eyelash-top-right" }, targets { "a", "b" } } }',
+      '  clips { { between { "eyelash_right", "eyelash_top_right" }, targets { "a", "b" } } }',
       "}",
     ],
     lowered: {
@@ -132,7 +132,7 @@ const PAIRS: Pair[] = [
         { eyes: { state: "closed" }, offset: 1 },
       ],
       timing: { duration: 1, delay: 0.5 },
-      clips: [{ between: ["eyelash-right", "eyelash-top-right"], targets: ["a", "b"] }],
+      clips: [{ between: ["eyelash_right", "eyelash_top_right"], targets: ["a", "b"] }],
     },
   },
 ];

@@ -6,7 +6,7 @@ import { coded, reportText } from "../reportText";
 import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
-const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/><g data-name="look.far-left default" id="left"/></svg>`;
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/><g data-name="look.far_left default" id="left"/></svg>`;
 const compile = (text: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [
@@ -21,8 +21,8 @@ describe("image attributes in scripts", () => {
     expect(compile("[[mia]]").context?.["image"]?.["mia"]).toBeDefined();
   });
   it("preserves ordered attributes and clauses", () => {
-    const program = compile("[[mia:happy:hat:look.far-left with dissolve]]");
-    expect(program.context?.["filteredimage"]?.["mia:happy:hat:look.far-left"]?.attributes).toEqual(["happy", "hat", "look.far-left"]);
+    const program = compile("[[mia:happy:hat:look.far_left with dissolve]]");
+    expect(program.context?.["filteredimage"]?.["mia:happy:hat:look.far_left"]?.attributes).toEqual(["happy", "hat", "look.far_left"]);
   });
   it("canonicalizes the name without sorting competing choices", () => {
     expect(sortFilteredName("mia: sad :happy")).toBe("mia:sad:happy");
@@ -47,11 +47,11 @@ describe("image attributes in scripts", () => {
     expect(diagnostic?.range.start.line).toBe(0);
   });
   it("resolves dotted attribute names without hiding missing image warnings", () => {
-    const program = compile("[[mia:look.far-left]]\n[[missing:look.far-left]]");
+    const program = compile("[[mia:look.far_left]]\n[[missing:look.far_left]]");
     const missing = program.diagnostics?.[URI]?.map((diagnostic) =>
       reportText(diagnostic),
     ).filter((message) => isUnresolved(message, "image")) ?? [];
-    expect(missing.some((message) => message.includes("mia:look.far-left"))).toBe(false);
+    expect(missing.some((message) => message.includes("mia:look.far_left"))).toBe(false);
     expect(missing.some((message) => message.includes('"name":"missing"'))).toBe(true);
   });
   it("recomputes a look after its ordered attributes change", () => {

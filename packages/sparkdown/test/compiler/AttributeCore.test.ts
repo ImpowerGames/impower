@@ -27,8 +27,8 @@ const portrait = `<svg xmlns="http://www.w3.org/2000/svg">
   <g id="brows-neutral" data-name="eyebrows.neutral default"/>
   <g id="brows-happy" data-name="eyebrows.happy"/>
   <g id="brows-angry" data-name="eyebrows.angry"/>
-  <g id="hair-top" data-name="hair-top hat.off"/>
-  <g id="hair-flat" data-name="hair-under-brim hat.on"/>
+  <g id="hair-top" data-name="hair_top hat.off"/>
+  <g id="hair-flat" data-name="hair_under_brim hat.on"/>
   <g id="hat" data-name="hat.on"/>
 </svg>`;
 
@@ -46,8 +46,8 @@ describe("portrait layer naming", () => {
     ["body", "body", [], false],
     ["hat.on", "", [{ group: "hat", options: ["on"] }], false],
     [
-      "hair-top hat.off",
-      "hair-top",
+      "hair_top hat.off",
+      "hair_top",
       [{ group: "hat", options: ["off"] }],
       false,
     ],
@@ -67,9 +67,9 @@ describe("portrait layer naming", () => {
       false,
     ],
     [
-      "hand-right arms.down.phone-left",
-      "hand-right",
-      [{ group: "arms", options: ["down", "phone-left"] }],
+      "hand_right arms.down.phone_left",
+      "hand_right",
+      [{ group: "arms", options: ["down", "phone_left"] }],
       false,
     ],
     [
@@ -104,7 +104,7 @@ describe("portrait layer naming", () => {
     "hair top:hat.off",
     "face.happy default eyes.open",
     "face.happy:look.up",
-    "hair-top~hat.off",
+    "hair_top~hat.off",
     "_face.happy",
     "_face.happy_37",
     "_hat_",
@@ -250,23 +250,23 @@ describe("portrait attributes", () => {
   });
 
 
-  it("accepts a phone-left pose outside the sleeve folder and hides phone-only cheek detail", () => {
+  it("accepts a phone_left pose outside the sleeve folder and hides phone-only cheek detail", () => {
     const vocabulary = buildAttributeVocabulary([
-      { key: "sleeve", name: "sweater-left-sleeve" },
-      { key: "down-sleeve", parent: "sleeve", name: "sleeve arms.down.phone-right default" },
-      { key: "phone-arm", name: "arm arms.phone-left" },
+      { key: "sleeve", name: "sweater_left_sleeve" },
+      { key: "down-sleeve", parent: "sleeve", name: "sleeve arms.down.phone_right default" },
+      { key: "phone-arm", name: "arm arms.phone_left" },
       { key: "script-arm", name: "arm arms.script" },
       { key: "head", name: "head" },
       { key: "face", parent: "head", name: "face" },
       { key: "cheek", parent: "head", name: "cheek arms.phone" },
     ]);
-    for (const option of ["phone-left", "script"]) {
+    for (const option of ["phone_left", "script"]) {
       const resolved = resolveAttributes(vocabulary, ["arms." + option]);
       expect(resolved.diagnostics).toEqual([]);
       const result = evaluateAttributeVisibility(vocabulary, resolved.selection);
       expect(result.diagnostics).toEqual([]);
       expect(result.visible["down-sleeve"]).toBe(false);
-      expect(result.visible["phone-arm"]).toBe(option === "phone-left");
+      expect(result.visible["phone-arm"]).toBe(option === "phone_left");
       expect(result.visible["script-arm"]).toBe(option === "script");
       expect(result.visible["cheek"]).toBe(false);
       expect(result.visible["face"]).toBe(true);
@@ -291,17 +291,17 @@ describe("portrait attributes", () => {
 
   it("combines group conditions with AND, options with OR, and matches options exactly", () => {
     const vocabulary = buildAttributeVocabulary([
-      { key: "hand", name: "hand-right arms.down.phone-left" },
+      { key: "hand", name: "hand_right arms.down.phone_left" },
       { key: "phone", name: "arm arms.phone" },
-      { key: "sleeve", name: "sleeve arms.down.phone-left jacket.on" },
-      { key: "glove", name: "glove arms.down.phone-left gloves.on" },
+      { key: "sleeve", name: "sleeve arms.down.phone_left jacket.on" },
+      { key: "glove", name: "glove arms.down.phone_left gloves.on" },
     ]);
     const visible = (attrs: string[]) =>
       evaluateAttributeVisibility(
         vocabulary,
         resolveAttributes(vocabulary, attrs).selection,
       ).visible;
-    expect(visible(["arms.phone-left"])).toMatchObject({
+    expect(visible(["arms.phone_left"])).toMatchObject({
       hand: true,
       phone: false,
       sleeve: false,
@@ -313,13 +313,13 @@ describe("portrait attributes", () => {
       sleeve: false,
       glove: true,
     });
-    expect(visible(["arms.phone-left", "jacket"])["sleeve"]).toBe(true);
+    expect(visible(["arms.phone_left", "jacket"])["sleeve"]).toBe(true);
   });
 
   it("does not warn when an opposite-only switch folder intentionally hides", () => {
     const vocabulary = buildAttributeVocabulary([
       { key: "hair", name: "hair" },
-      { key: "top", name: "hair-top hat.off", parent: "hair" },
+      { key: "top", name: "hair_top hat.off", parent: "hair" },
       { key: "hat", name: "hat.on" },
     ]);
     const result = evaluateAttributeVisibility(vocabulary, { hat: "on" });
@@ -369,15 +369,15 @@ describe("portrait attributes", () => {
 
   it("uses the first OR option as the resting option without activating alternatives", () => {
     const vocabulary = buildAttributeVocabulary([
-      { key: "hand", name: "hand arms.down.phone-left default" },
-      { key: "phone", name: "phone arms.phone-left" },
+      { key: "hand", name: "hand arms.down.phone_left default" },
+      { key: "phone", name: "phone arms.phone_left" },
     ]);
     expect(evaluateAttributeVisibility(vocabulary, {}).visible).toEqual({
       hand: true,
       phone: false,
     });
     expect(
-      evaluateAttributeVisibility(vocabulary, { arms: "phone-left" }).visible,
+      evaluateAttributeVisibility(vocabulary, { arms: "phone_left" }).visible,
     ).toEqual({ hand: true, phone: true });
     expect(
       vocabulary.diagnostics.some((d) => d.code === "conflicting-defaults"),

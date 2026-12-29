@@ -12,7 +12,7 @@ export const STREAM_PROP_DOCS: Readonly<Record<StreamPropName | "clear", string>
   pause:
     "With `#advance=auto`, how long after a line finishes typing the next one starts, as a time such as `0.6s` or `600ms`. The built-in value is `0.4s`.",
   replace:
-    "With `#replace=run`, each new run replaces the entries of the runs before it: the leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts. Without `#replace`, the stream adds to what it holds. A run is every line the stream shows from one point where the story waits for the player to the next.",
+    "With `#replace=run`, each new run replaces the entries of the runs before it: the leaving entries play their `@hide` while the carried ones move to their new place and the next line's entry arrives. With `#swap=wait`, the new page comes once the old entries are gone. Without `#replace`, the stream adds to what it holds. A run is every line the stream shows from one point where the story waits for the player to the next.",
   carry:
     "How many of the newest entries stay through a replace and through `[[clear NAME]]`, as a count such as `1`. A kept entry is `@carried`. The built-in value is `0`.",
   stack:
@@ -27,7 +27,7 @@ export const STREAM_PROP_VALUE_DOCS: StreamPropValues = {
     auto: "Each line follows the one before it, and the stream waits for a click at the last line before the story leaves it and at any line that ends with `>`.",
   },
   replace: {
-    run: "Each new run replaces the entries of the runs before it: the leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts.",
+    run: "Each new run replaces the entries of the runs before it: the leaving entries play their `@hide` while the carried ones move to their new place and the next line's entry arrives. With `#swap=wait`, the new page comes once the old entries are gone.",
   },
   stack: {
     top: "Lines fill the stream from its top. The built-in value.",

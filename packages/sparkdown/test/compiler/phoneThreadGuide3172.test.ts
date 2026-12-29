@@ -71,7 +71,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
   test("the sample project compiles with no diagnostics and sets each part the section describes", () => {
     const program = compile(SAMPLE);
     expect(diagnosticsOf(program)).toEqual([]);
-    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.4s", replace: "run", stack: "bottom" });
+    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.4s", replace: "run", swap: "wait", stack: "bottom" });
     expect(program.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
     const style = program.context?.["style"] ?? {};
     expect(style["incoming"]).toMatchObject({
