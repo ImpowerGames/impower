@@ -110,6 +110,7 @@ pub(crate) struct Story {
     callback_limit: Option<u64>,
     callback_left: Option<u64>,
     waiting: Vec<usize>,
+    callees: Vec<Value>,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
 }
@@ -230,12 +231,13 @@ impl Story {
             callback_limit: None,
             callback_left: None,
             waiting: Vec::new(),
+            callees: Vec::new(),
             conditions: Vec::new(),
             declaring: None,
         }
     }
 
-    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition is listed yet, and no instruction is executing.
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition is listed yet, and no instruction is executing and no library function running.
     fn begin_operation(&mut self) {
         self.untouched = false;
         self.refs.begin_run();
@@ -243,6 +245,7 @@ impl Story {
         self.executing = None;
         self.running = None;
         self.aborted = None;
+        self.callees.clear();
     }
 
     /// Whether the statement at `position` is inside a function: in a function's own body, or in a block of one.
@@ -278,6 +281,7 @@ impl Story {
                 metanames: &self.metanames,
                 refs: &self.refs,
                 stack: &self.stack,
+                callees: &self.callees,
                 line: &self.line,
                 frames: &self.frames,
                 globals: &self.globals,
@@ -288,7 +292,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names it asks metatables by, what code outside the VM holds, its stack, the line it is writing, the local variables of its call frames and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -296,6 +300,7 @@ struct Roots<'story> {
     metanames: &'story Metanames,
     refs: &'story Refs,
     stack: &'story [Value],
+    callees: &'story [Value],
     line: &'story Line,
     frames: &'story Frames,
     globals: &'story Globals,
@@ -315,6 +320,7 @@ impl Trace for Roots<'_> {
         self.metanames.trace(marker);
         self.refs.trace(marker);
         self.stack.trace(marker);
+        self.callees.trace(marker);
         self.line.trace(marker);
         self.frames.trace(marker);
         self.globals.trace(marker);
@@ -648,6 +654,80 @@ mod tests {
         let returned = fixture::called(&mut fixture::vm(&fixture::story(&[inside, main])), "main");
 
         assert_eq!(returned, Ok(Vec::from([SurfaceValue::Bool(true)])));
+    }
+
+    /// `stepped(function)`: returns an iterator whose state is a table that holds a value under the key 1, and the function.
+    fn stepped(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(1, 0)?;
+        let held = context.push(Value::Table(table));
+        context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
+        let step = context.function("step");
+        let step = step.ok_or_else(|| context.error("the library holds no step"))?;
+        let iterator = context.new_iterator(step, &[context.value(held), context.value(0)]);
+        context.push(iterator.unwrap_or(Value::Nil));
+        Ok(1)
+    }
+
+    /// The step of the iterator `stepped` makes: calls the function its state holds, and returns whether its state still holds the table, and the value that was called to reach the step.
+    fn step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.push(context.state(1));
+        context.call(0)?;
+        let held = if let Value::Table(table) = context.state(0) {
+            context.raw_get(table, Value::Number(1.0))
+        } else {
+            Value::Bool(false)
+        };
+        context.push(held);
+        context.push(context.callee());
+        Ok(2)
+    }
+
+    #[test]
+    fn a_collection_inside_a_callback_keeps_the_iterator_whose_step_is_running() {
+        let inside = Function::named("inside").body(&[
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::Void,
+            Code::Return,
+        ]);
+        let once = [
+            Code::get("inside"),
+            Code::call_std("stepped", 1),
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::local("held"),
+            Code::call_std("type", 1),
+            Code::get("held"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let again = [
+            Code::get("inside"),
+            Code::call_std("stepped", 1),
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::Pop,
+            Code::call_value(0),
+            Code::Unpack(2),
+            Code::local("held"),
+            Code::Pop,
+            Code::get("held"),
+            Code::Return,
+        ];
+        let returned = |code: &[Code]| {
+            let mut library = fixture::library();
+            library.define("stepped", Builtin::new(stepped));
+            library.define("step", Builtin::new(step));
+            let story = fixture::story(&[inside.clone(), fixture::main(code)]);
+            fixture::called(&mut fixture::vm_with(&story, library), "main")
+        };
+
+        let kept = SurfaceValue::Bool(true);
+        assert_eq!(
+            returned(&once),
+            Ok(Vec::from([fixture::text("function"), kept.clone()]))
+        );
+        assert_eq!(returned(&again), Ok(Vec::from([kept])));
     }
 
     #[test]

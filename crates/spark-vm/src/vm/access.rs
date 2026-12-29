@@ -467,7 +467,7 @@ impl Story {
         Err(Raised::NewIndexChain.into())
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name, which is assigned what a reference to a variable holds and is never bound to the variable.
     pub(crate) fn raw_set(
         &mut self,
         table: TableId,
@@ -478,6 +478,7 @@ impl Story {
             && self.globals.is_table(table)
         {
             let slot = self.global_slot(None, name)?;
+            let value = self.plain(value);
             self.globals.set(slot, value, &mut self.heap);
             return Ok(());
         }

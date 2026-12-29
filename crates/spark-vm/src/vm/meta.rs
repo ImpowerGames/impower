@@ -147,6 +147,19 @@ impl Story {
         }
     }
 
+    /// `value` as a library function holds it, which is one value that a script can hold: no value at all is nil, several values held at once are the first of them, and a reference to a variable is what the variable holds.
+    pub(crate) fn plain(&self, value: Value) -> Value {
+        let Value::VarPtr(cell) = self.heap.single(value) else {
+            return self.heap.single(value);
+        };
+        let held = self.heap.single(self.heap.cell(cell).unwrap_or(Value::Nil));
+        if matches!(held, Value::VarPtr(_)) {
+            Value::Nil
+        } else {
+            held
+        }
+    }
+
     /// Whether `value` is a function: one of the script's, one of the library's, or an iterator a library function made.
     pub(super) const fn is_function(&self, value: Value) -> bool {
         matches!(

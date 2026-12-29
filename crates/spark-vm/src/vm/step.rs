@@ -304,7 +304,7 @@ impl Story {
     fn message_of(&self, error: &ScriptError) -> String {
         match error.payload() {
             Payload::Message(message) => message.clone(),
-            Payload::Value(value) => match self.heap.single(*value) {
+            Payload::Value(value) => match self.plain(*value) {
                 Value::String(string) => {
                     let bytes = self.heap.string(string).unwrap_or_default();
                     String::from_utf8_lossy(bytes).into_owned()

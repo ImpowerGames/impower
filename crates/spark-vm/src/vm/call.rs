@@ -355,7 +355,7 @@ impl Story {
         .into()
     }
 
-    /// Calls the library function `function` with the arguments that stand on the stack from `base` on, and leaves what it returned in their place as one value. `callee` is the value the script called to reach it.
+    /// Calls the library function `function` with the arguments that stand on the stack from `base` on, and leaves what it returned in their place as one value. `callee` is the value the script called to reach it, which the story holds for as long as the function runs: an iterator's state lives through whatever the function calls back, though the call took the iterator off the stack.
     fn call_builtin(
         &mut self,
         host: &mut dyn Host,
@@ -371,8 +371,11 @@ impl Story {
             arguments = usize::from(most);
             self.stack.truncate(base.saturating_add(arguments));
         }
+        self.callees.push(callee);
         let mut context = NativeContext::new(self, host, base, arguments, callee);
-        let returned = (builtin.function())(&mut context)?;
+        let returned = (builtin.function())(&mut context);
+        self.callees.pop();
+        let returned = returned?;
         let first = self.stack.len().saturating_sub(returned).max(base);
         let result = match self.stack.get(first..).unwrap_or_default() {
             [] => Value::Void,
@@ -661,7 +664,7 @@ impl Story {
     /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line it was raised at where an instruction of the script raised it or called the library function that did, as Luau writes the errors it raises.
     fn raised_value(&mut self, error: &ScriptError) -> Value {
         let message = match error.payload() {
-            Payload::Value(value) => return *value,
+            Payload::Value(value) => return self.plain(*value),
             Payload::Message(message) => message,
         };
         let address = error.address().filter(|_| !error.is_bare());

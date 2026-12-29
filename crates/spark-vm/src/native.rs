@@ -356,6 +356,8 @@ pub enum Protected {
 
 /// What a library function is given: the arguments of the call it answers, and the story it is called in.
 ///
+/// Every value the function reads or gives is one value that a script can hold. No value at all is nil, several values held at once are the first of them, and a reference to a variable is what the variable holds, in a slot the function reads or fills, in a table it reads or writes, in an iterator's state and in a value it raises. So the number of values a function returns is the number of slots it says, and each argument it passes on is one argument.
+///
 /// A function that calls back into the script keeps what it needs afterwards in its slots. This one calls the function it is given once for each of the numbers 1 to 3, and returns a table of what the calls returned:
 ///
 /// ```
@@ -459,7 +461,7 @@ impl<'vm> NativeContext<'vm> {
     pub fn value(&self, slot: usize) -> Value {
         let held = self.base.checked_add(slot);
         let held = held.and_then(|at| self.story.stack.get(at));
-        held.map_or(Value::Nil, |value| value.or_nil())
+        held.map_or(Value::Nil, |value| self.story.plain(*value))
     }
 
     /// The argument `index`, counted from 0, or `None` when the call passed fewer.
@@ -489,6 +491,7 @@ impl<'vm> NativeContext<'vm> {
     /// Puts `value` in the next slot, and gives the slot's number.
     pub fn push(&mut self, value: Value) -> usize {
         let slot = self.slots();
+        let value = self.story.plain(value);
         self.story.stack.push(value);
         slot
     }
@@ -498,11 +501,13 @@ impl<'vm> NativeContext<'vm> {
         if self.slots() == 0 {
             return Value::Nil;
         }
-        self.story.stack.pop().map_or(Value::Nil, Value::or_nil)
+        let taken = self.story.stack.pop();
+        taken.map_or(Value::Nil, |value| self.story.plain(value))
     }
 
     /// Puts `value` in `slot`, in place of what it held. A slot past the last is left alone.
     pub fn set(&mut self, slot: usize, value: Value) {
+        let value = self.story.plain(value);
         let held = self.base.checked_add(slot);
         if let Some(held) = held.and_then(|at| self.story.stack.get_mut(at)) {
             *held = value;
@@ -511,6 +516,7 @@ impl<'vm> NativeContext<'vm> {
 
     /// Puts `value` in `slot` and moves what stood there, and everything after it, one slot up. A slot past the last takes the value as the next slot.
     pub fn insert(&mut self, slot: usize, value: Value) {
+        let value = self.story.plain(value);
         let at = self.base.saturating_add(slot).min(self.story.stack.len());
         self.story.stack.insert(at, value);
     }
@@ -563,7 +569,8 @@ impl<'vm> NativeContext<'vm> {
     /// The value `table` holds under `key`, read from the table itself: its metatable is not asked.
     #[must_use]
     pub fn raw_get(&self, table: TableId, key: Value) -> Value {
-        self.story.own_entry(table, key)
+        let held = self.story.own_entry(table, self.story.plain(key));
+        self.story.plain(held)
     }
 
     /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
@@ -572,6 +579,7 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// A [`ScriptError`] with Luau's message when the table is frozen, when the key is nil or NaN, and when the table cannot grow to hold the key.
     pub fn raw_set(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
+        let (key, value) = (self.story.plain(key), self.story.plain(value));
         self.story.raw_set(table, key, value)
     }
 
@@ -611,11 +619,12 @@ impl<'vm> NativeContext<'vm> {
         let Value::Builtin(step) = step else {
             return None;
         };
-        let iterator = NativeIterator::new(step, state.to_vec());
+        let state = state.iter().map(|value| self.story.plain(*value));
+        let iterator = NativeIterator::new(step, state.collect());
         Some(Value::Iterator(self.story.heap.new_iterator(iterator)))
     }
 
-    /// The value `index` of the state of the iterator whose step this call is, counted from 0. Nil when the function was not reached through an iterator, or the iterator holds fewer values.
+    /// The value `index` of the state of the iterator whose step this call is, counted from 0. Nil when the function was not reached through an iterator, or the iterator holds fewer values. The story holds the iterator for as long as the function runs, so its state is there after the function has called the script back.
     #[must_use]
     pub fn state(&self, index: usize) -> Value {
         let Value::Iterator(iterator) = self.callee else {
@@ -705,7 +714,7 @@ mod tests {
 
     use super::{
         Builtin, Counted, Library, NativeContext, NativeFault, NativeFunction, Parameters,
-        Protected,
+        Protected, ScriptError,
     };
     use crate::error::CallError;
     use crate::fixture;
@@ -932,6 +941,100 @@ mod tests {
         assert_eq!(
             calling("overreaches", overreaches, &code),
             Err("The instruction takes 2 values off the stack, and the stack holds 1.".into())
+        );
+    }
+
+    fn counts(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let given = context.arguments();
+        context.push(Value::Number(given as f64));
+        Ok(1)
+    }
+
+    fn fills_with_no_value(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let first = context.push(Value::Void);
+        let second = context.push(Value::Number(2.0));
+        context.set(second, Value::Void);
+        context.insert(first, Value::Void);
+        Ok(3)
+    }
+
+    fn passes_no_value(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let counts = context.function("counts");
+        context.push(counts.unwrap_or(Value::Nil));
+        context.push(Value::Void);
+        context.call(1)
+    }
+
+    fn raises_no_value(_context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        Err(NativeFault::ScriptError(ScriptError::value(Value::Void)))
+    }
+
+    fn keeps_what_it_is_given(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let given = context.value(0);
+        let table = context.new_table(0, 1)?;
+        context.push(Value::Table(table));
+        let key = context.string(b"held");
+        context.raw_set(table, key, given)?;
+        let held = context.raw_get(table, key);
+        context.push(given);
+        context.push(held);
+        Ok(2)
+    }
+
+    /// What `main` returns when its body is `code` and the library holds the four functions above beside `counts`.
+    fn with_plain_values(code: &[Code]) -> Returned {
+        let mut library = fixture::library();
+        library.define("counts", Builtin::new(counts));
+        library.define("fills_with_no_value", Builtin::new(fills_with_no_value));
+        library.define("passes_no_value", Builtin::new(passes_no_value));
+        library.define("raises_no_value", Builtin::new(raises_no_value));
+        library.define(
+            "keeps_what_it_is_given",
+            Builtin::new(keeps_what_it_is_given),
+        );
+        let story = fixture::story(&[fixture::main(code)]);
+        fixture::called(&mut fixture::vm_with(&story, library), "main")
+    }
+
+    #[test]
+    fn no_value_at_all_is_nil_wherever_a_function_gives_a_value() {
+        let counted = |function: &str| {
+            [
+                Code::call_std(function, 0),
+                Code::call_std("counts", 1),
+                Code::Return,
+            ]
+        };
+        let caught = [
+            Code::get("raises_no_value"),
+            Code::call_std("pcall", 1),
+            Code::call_std("counts", 1),
+            Code::Return,
+        ];
+        let one = |count: f64| Ok(Vec::from([number(count)]));
+
+        assert_eq!(with_plain_values(&counted("fills_with_no_value")), one(3.0));
+        assert_eq!(with_plain_values(&counted("passes_no_value")), one(1.0));
+        assert_eq!(with_plain_values(&caught), one(2.0));
+        assert_eq!(
+            with_plain_values(&[Code::call_std("passes_no_value", 0), Code::Return]),
+            one(1.0)
+        );
+    }
+
+    #[test]
+    fn a_reference_to_a_variable_is_the_variable_s_value_to_a_function() {
+        let code = [
+            Code::Int(5),
+            Code::local("held"),
+            Code::var_ptr("held"),
+            Code::call_std("keeps_what_it_is_given", 1),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            with_plain_values(&code),
+            Ok(Vec::from([number(5.0), number(5.0)]))
         );
     }
 
