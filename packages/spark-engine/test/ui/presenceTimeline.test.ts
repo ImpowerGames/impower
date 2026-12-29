@@ -620,6 +620,28 @@ describe("an element that is removed", () => {
     expect(t.said()).toEqual(["[update box]"]);
   });
 
+  test("work that waits for the exits inside an element runs once, when the last of them ends or is cut short (I-4090)", async () => {
+    const t = timelineOf();
+    const [card, other] = [t.add("card"), t.add("other")];
+    const [portrait, badge] = [t.add("portrait", card), t.add("badge", card)];
+    const ran: unknown[] = [];
+    const wait = () => t.timeline.afterExits([card], (cut) => void ran.push(Boolean(cut)));
+    t.timeline.beginExit([other]);
+    expect(wait()).toBe(false);
+    const exits = [portrait, badge].map((element) => t.timeline.beginExit([element]));
+    expect(wait()).toBe(true);
+    t.timeline.endExit(exits[0]!);
+    expect(ran).toEqual([]);
+    t.timeline.endExit(exits[1]!);
+    expect(ran).toEqual([false]);
+    t.timeline.beginExit([portrait]);
+    expect(wait()).toBe(true);
+    t.timeline.dropExits((element) => element === portrait);
+    expect(ran).toEqual([false]);
+    await answered();
+    expect(ran).toEqual([false, true]);
+  });
+
   test("a picture's exit holds its element until the page reports the end", () => {
     const t = timelineOf();
     const portrait = t.add("portrait");
