@@ -125,17 +125,21 @@ export function drawPosesOnCanvases(
     return byName.get(leaf);
   };
   const textOfImage = new Map<unknown, string>();
+  const drawnOn = new Map<unknown, CanvasPoses["paints"][number]>();
   playback.configure({
     pictureCanvas: (canvas) => {
+      let own: CanvasPoses["paints"][number] | undefined;
       const context: PictureCanvasContext = {
         globalAlpha: 1,
         imageSmoothingEnabled: true,
         setTransform: () => {},
         clearRect: () => {
-          paints.push({ canvas, draws: [] });
+          own = { canvas, draws: [] };
+          paints.push(own);
+          drawnOn.set(canvas, own);
         },
         drawImage(image) {
-          paints.at(-1)?.draws.push(image as unknown as Painted);
+          own?.draws.push(...(drawnOn.get(image)?.draws ?? [image as unknown as Painted]));
         },
       };
       return context;
@@ -145,6 +149,11 @@ export function drawPosesOnCanvases(
       const text = textOf(src);
       if (text === undefined) return undefined;
       const natural = naturalSize(text);
+      if (natural && /\.png(?:[?#]|$)/.test(src)) {
+        const image = { src };
+        textOfImage.set(image, text);
+        return { image: image as never, ...natural };
+      }
       const verdict = readSvgLayer(text, new DOMParser(), natural ? { natural } : {});
       if (!natural) return { image: { src } as never, width: 0, height: 0, unsized: true };
       if ("reason" in verdict) {
