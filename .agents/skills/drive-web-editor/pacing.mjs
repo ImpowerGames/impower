@@ -4,6 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { privateLaunch } from "./measure.mjs";
+import { browserScratch, scratchDir } from "./scratch-locations.mjs";
 import { PACING_DEFAULTS, playLines, readFixture } from "./pacing-run.mjs";
 import { QUIET_LIMIT_PERCENT, formatReport, repeatability } from "./pacing-analysis.mjs";
 
@@ -19,7 +20,7 @@ export const PACING_USAGE = [
   "  --runs <n>             play this many times, each in a new browser, and compare the talking lines (default 1)",
   "  --rest <ms>            idle time before each click and after each line finishes typing (default 1500)",
   `  --quiet-limit <pct>    CPU load at or over which a run is marked not quiet (default ${QUIET_LIMIT_PERCENT})`,
-  "  --out <dir>            evidence directory (default: a new temporary directory)",
+  "  --out <dir>            evidence directory (default: a new directory in the checkout's .tmp/)",
   "  --keep-trace           keep each line's trace file",
   "  --headless             run headless; the default is a visible browser, whose frames reach a real display",
 ];
@@ -99,7 +100,7 @@ export function webglRenderer(w) {
 
 async function runOnce(options, plan, evidence, deps) {
   fs.mkdirSync(evidence, { recursive: true });
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-pacing-"));
+  const scratch = browserScratch("pacing");
   const run = { evidence, failed: [] };
   let pageConsole = [];
   try {
@@ -159,13 +160,13 @@ async function runOnce(options, plan, evidence, deps) {
         Object.assign(run, await playLines(surface, { ...options, out: evidence, fixture: plan.fixture, project: plan.project, log: deps.log }));
         await cdp.detach().catch(() => {});
       },
-      { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
+      { headless: !options.headed, launch: privateLaunch(deps, scratch.profile) },
     );
   } catch (error) {
     run.failed.push(String(error?.stack ?? error));
   } finally {
     run.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
-    fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    scratch.remove();
   }
   return run;
 }
@@ -184,7 +185,7 @@ export async function pacing(args, deps) {
     line: options.project ? options.line : fixture.start,
     fixture,
   };
-  const out = options.out ?? fs.mkdtempSync(path.join(os.tmpdir(), "impower-pacing-"));
+  const out = options.out ?? scratchDir("pacing");
   if (fs.existsSync(path.join(out, "report.json"))) return deps.die(`Evidence directory already used: ${out}`);
   fs.mkdirSync(out, { recursive: true });
   let commit = null;

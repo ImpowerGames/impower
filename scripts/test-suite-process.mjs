@@ -10,6 +10,8 @@ export { processIdentity };
 export const machineRoot = process.platform === "win32"
   ? path.join(process.env.ProgramData || "C:\\ProgramData", "Impower", "test-suite")
   : "/var/tmp/impower-test-suite";
+export const recoveredAgeMs = 7 * 24 * 60 * 60 * 1000;
+export const recoveredName = /^recovered-[A-Za-z0-9-]+\.json$/;
 export const admissionFloorMb = 3072;
 export const admissionReserveMb = 1024;
 export const admissionSlots = 6;
