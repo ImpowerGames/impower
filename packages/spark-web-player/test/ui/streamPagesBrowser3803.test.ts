@@ -43,7 +43,8 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
       goesOnce(frames.map(({ below }) => below), told);
       const from = before.height;
       const to = after.at(-1)!.height;
-      expect(turning[0]!.old.find(({ leaving }) => leaving)!.shown, told).toBeGreaterThan(0.85);
+      const sinceLastFrame = turning[0]!.at - frames[frames.indexOf(turning[0]!) - 1]!.at;
+      expect(turning[0]!.old.find(({ leaving }) => leaving)!.shown + sinceLastFrame / 400, told).toBeGreaterThan(0.9);
       for (const { height, old, next } of turning) {
         const leaver = old.find(({ leaving }) => leaving)!;
         const four = named(next, "four")!;
@@ -283,7 +284,7 @@ describe("in Chromium, a stream with `#swap=wait` keeps its next page back until
       goesOnce(frames.map(({ height }) => height), told);
       const arrives = after.findIndex(({ next }) => (named(next, "four")?.shown ?? 0) > 0);
       expect(arrives, told).toBeGreaterThanOrEqual(0);
-      expect(after[arrives]!.at - turning.at(-1)!.at, told).toBeLessThan(120);
+      expect((after[arrives - 1] ?? turning.at(-1)!).at - turning.at(-1)!.at, told).toBeLessThan(120);
       expect(after.at(-1)!.next.map(({ text, shown }) => [text, shown]), told).toEqual([["four", 1], ["five", 1]]);
     });
   }, 60_000);

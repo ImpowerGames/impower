@@ -20,6 +20,7 @@ export interface AssetTransportHost {
   readonly destroyed: boolean;
   readonly silent: boolean;
   readonly previewing: boolean;
+  readonly skipping: boolean;
   readonly timed: boolean;
   readonly media: PredictedMedia;
   readonly sceneAssets: Record<string, SceneAssets> | undefined;
@@ -658,7 +659,7 @@ export class AssetPinCoordinator {
       return id;
     }
     const plan = this.collectLoadPlan(loads);
-    if (this._host.previewing) {
+    if (this._host.previewing || this._host.skipping) {
       this._host.enableTrigger(id);
       return id;
     }

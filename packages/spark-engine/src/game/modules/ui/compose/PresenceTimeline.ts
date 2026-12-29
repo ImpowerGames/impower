@@ -962,7 +962,7 @@ export class PresenceTimeline {
     unowned = false,
   ): Promise<Set<Element>> {
     const later = motions.get(elements[0]!)?.arrival != null;
-    const joins = unowned && !later;
+    const joins = this._composer.grouping || (unowned && !later);
     if (!joins) {
       this._composer.flush();
     }

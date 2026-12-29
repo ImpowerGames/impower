@@ -410,8 +410,8 @@ end
     expect(work(nonstrict)).toEqual({ checked: 2, reused: 0, sent: 0 });
   });
 
-  test("a .luau file's directive sets its mode, and each file keeps its own names", async () => {
-    const file = "inmemory:///helpers.luau";
+  test("a .sdm file's directive sets its mode, and each file keeps its own names", async () => {
+    const file = "inmemory:///helpers.sdm";
     const session = await AnalysisSession.start({
       [URI]: strict("local shared: number = 1\n\nscene a\n  local x: string = shared\nend\n"),
       [file]: '--!strict\nlocal x: number = "a"\nlocal y = shared\nreturn x\n',
@@ -434,8 +434,8 @@ end
   });
 
   test("a file a script runs is one unit in its own lines, checked as today's checker checks it", async () => {
-    const wrapper = runWrapperFunctionName("inmemory:///tool.luau");
-    const file = runWrapperUri("inmemory:///tool.luau", wrapper);
+    const wrapper = runWrapperFunctionName("inmemory:///tool.sdm");
+    const file = runWrapperUri("inmemory:///tool.sdm", wrapper);
     const session = await AnalysisSession.start({
       [URI]: strict("scene a\n  local n: number = 1\nend\n"),
       [file]: runDeclarationText(wrapper, '--!strict\nlocal x: number = "a"\nlocal y = x\nreturn y'),

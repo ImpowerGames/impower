@@ -1,3 +1,4 @@
+import { placedAt } from "../luau/bodyLocalReads";
 import { type SyntaxNode } from "@lezer/common";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
@@ -66,7 +67,7 @@ export function lowerTagContent(
   for (const seg of segs) {
     if (seg.kind === "ref") {
       const { variable } = seg;
-      const ref = new VariableReference([identifierAt(variable, ctx)]);
+      const ref = new VariableReference([placedAt(identifierAt(variable, ctx), variable.from, ctx)]);
       placeReports([ref], variable.from, variable.to, ctx);
       ref.outputWhenComplete = true;
       out.push(ref);

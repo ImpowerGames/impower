@@ -130,7 +130,7 @@ const markedAt = (source: string, marker: string) =>
 
 const PLACES: [string, string, (text: string) => string][] = [
   ["a function of a script", "inmemory:///main.sd", (text) => `function run()\n${text}\nend\n`],
-  ["a .luau file", "inmemory:///main.luau", (text) => text],
+  ["a .sdm file", "inmemory:///main.sdm", (text) => text],
 ];
 
 describe.each(PLACES)("the completions of upstream's snippets in %s (I-4050)", (_place, uri, written) => {

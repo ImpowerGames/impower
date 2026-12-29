@@ -393,7 +393,7 @@ In the sample this gives:
 
 - The editor preview on a line, a step back and a loaded save show the settled picture at once, with no motion. On a line inside an exchange or a thread, the stream shows the entries up to that line, in a box already sized for the whole run.
 - Playing forward shows every motion, and one click during a line's motion or typing finishes both.
-- Skipping shows no motion and no pauses.
+- Skipping shows no motion and no pauses. The player skips by holding the Skip forward button, which goes through the lines already seen and then through new ones, and stops at a choice and at the end of the story. Holding Skip back goes back a line at a time.
 
 ## 22.12 How the sample differs from the prototype
 

@@ -1068,6 +1068,7 @@ describe("AssetPinCoordinator", () => {
       destroyed: false,
       silent: options.silent ?? false,
       previewing: options.previewing ?? false,
+      skipping: false,
       epoch: 1,
       now: 0,
     };
@@ -1081,6 +1082,9 @@ describe("AssetPinCoordinator", () => {
       },
       get previewing() {
         return state.previewing;
+      },
+      get skipping() {
+        return state.skipping;
       },
       get timed() {
         return !state.previewing;

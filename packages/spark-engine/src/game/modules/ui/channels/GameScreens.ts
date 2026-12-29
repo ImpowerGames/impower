@@ -54,7 +54,10 @@ export class GameScreens {
     navigator
       .openLayout("ending", {
         clauses: clausesOf(config?.ui?.ending_transition),
-        instant: Boolean(system.previewing) || !system.transitions,
+        instant:
+          Boolean(system.previewing) ||
+          Boolean(system.skipping) ||
+          !system.transitions,
       })
       .catch((e) => {
         bindings.reportError("Could not open the ending layout", e);

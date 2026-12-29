@@ -16,7 +16,7 @@ const keywordsAt = (source: string, at?: string) =>
 const sorted = (...keywords: string[]) => [...new Set(keywords)].sort();
 
 const labelsInLuauFile = (source: string): string[] => {
-  const uri = "file:///proj/helpers.luau";
+  const uri = "file:///proj/helpers.sdm";
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
   const text = source.replace("@1", "");
   documents.set({ textDocument: { uri, text, version: 1, languageId: "luau" } });

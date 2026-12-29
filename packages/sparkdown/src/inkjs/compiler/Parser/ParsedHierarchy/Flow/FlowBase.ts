@@ -27,6 +27,7 @@ import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
+import { GLOBAL_PLACE } from "../../../../../program/localPlaces";
 import { isLuauFile } from "../../../../../compiler/syntax/parser";
 
 // Where the enclosing code creates the value of `flow`, a function the
@@ -583,6 +584,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public ResolveVariableWithName = (
     varName: string,
     fromNode: ParsedObject,
+    place = "",
   ): VariableResolveResult => {
     // The flow's parameters answer too, and they are no table.
     recordRead(varName);
@@ -591,7 +593,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     // Search in the stitch / knot that owns the node first
     const ownerFlow = fromNode === null ? this : ClosestFlowBase(fromNode);
 
-    if (ownerFlow) {
+    if (ownerFlow && place !== GLOBAL_PLACE) {
       // Argument
       if (ownerFlow.args !== null) {
         for (const arg of ownerFlow.args) {

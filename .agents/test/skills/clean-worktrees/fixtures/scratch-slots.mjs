@@ -7,6 +7,7 @@ export const scratchSlots = (slotRoot, tempRoot, source = process.env) => ({
   NODE_OPTIONS: `${source.NODE_OPTIONS ?? ""} --import=${import.meta.url}`.trim(),
   [VARIABLE]: slotRoot,
   IMPOWER_SYSTEM_TMPDIR: tempRoot,
+  IMPOWER_CLEAN_SUITE_ROOT: `${slotRoot}-suite`,
 });
 
 const slotRoot = process.env[VARIABLE];

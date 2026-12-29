@@ -424,8 +424,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await nothingLeft(h, ["stayed"]);
   });
 
-  test("a choice made before the page of its line went out shows the next line, whole after a click", async () => {
-    const h = await playUntil(phone({ ...ACTION, stream: "#replace=run #swap=wait" }, `MIA [receive]: one >\nMIA [receive]: which\n${CHOICE}`), "one");
+  const chooseBeforeFirstBatch = (h: UIHarness) => {
     const { motions } = h.game.module.ui as any;
     const onTurn = motions.onTurn.bind(motions);
     let chosen = false;
@@ -439,6 +438,28 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
         });
       }
     };
+  };
+
+  test.each([
+    ["#replace=run #swap=wait", "", ["stayed"]],
+    ["#swap=wait", "[[clear phone]] ", ["which", "stayed"]],
+  ])("a choice made before the first batch of its line takes the old page away in the batch that shows the next one (%s)", async (stream, clear, entries) => {
+    const h = await playUntil(phone({ ...ACTION, stream }, `MIA [receive]: one >\n${clear}MIA [receive]: which\n${CHOICE}`), "one");
+    const old = entryIds(h, "one");
+    expect(old).toHaveLength(1);
+    chooseBeforeFirstBatch(h);
+    await clickOn(h);
+    expect(shown(h)).toBe("stayed");
+    const first = h.messages.findIndex((message) => writesOf([message], "stayed").length > 0);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(destroyed(h.messages.slice(0, first))).toEqual([]);
+    expect(destroyed([h.messages[first]])).toEqual(old);
+    await nothingLeft(h, entries);
+  });
+
+  test("a choice made before the page of its line went out shows the next line, whole after a click", async () => {
+    const h = await playUntil(phone({ ...ACTION, stream: "#replace=run #swap=wait" }, `MIA [receive]: one >\nMIA [receive]: which\n${CHOICE}`), "one");
+    chooseBeforeFirstBatch(h);
     await clickOn(h);
     await clickOn(h);
     expect(shown(h)).toBe("stayed");

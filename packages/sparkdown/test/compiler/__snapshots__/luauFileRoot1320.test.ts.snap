@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the .luau root's tree and scopes > the tree 1`] = `
+exports[`the .sdm root's tree and scopes > the tree 1`] = `
 "sparkdown [0..149]
  ├─ LuauLineComment [0..9]
  │   ├─ LuauLineComment_begin [0..2]

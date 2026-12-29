@@ -37,7 +37,8 @@ import {
   unaryOpToString,
 } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
+import { lowerNamePath } from "../expression/lowerExpression";
+import { type PathName, pathNames } from "../expression/pathNames";
 import { literalNumber } from "../expression/literalNumbers";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";

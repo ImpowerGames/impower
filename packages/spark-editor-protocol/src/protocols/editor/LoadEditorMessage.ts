@@ -17,6 +17,7 @@ export interface LoadEditorParams {
   highlightLines?: number[];
   startingValueLines?: number[];
   routePins?: EditorRoutePin[];
+  playedChoices?: EditorRoutePin[];
   languageServerInitializeParams: InitializeParams;
   languageServerInitializeResult: InitializeResult;
   preserveEditor?: boolean;

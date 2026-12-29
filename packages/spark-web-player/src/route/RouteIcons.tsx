@@ -1,9 +1,15 @@
-import { PinFillIcon, PinIcon } from "@impower/impower-ui/icons";
+import { PinFillIcon, PinIcon, PinPlayedIcon } from "@impower/impower-ui/icons";
 import type { RouteIcon, RouteKind } from "./routeView";
 
 const ROUTE_ICON_SIZE = "size-(--swp-toolbar-icon-size)";
 
 export const ROUTE_ICON_CLASS = `route-icon flex-none ${ROUTE_ICON_SIZE}`;
+
+const PINS = {
+  auto: PinIcon,
+  pinned: PinFillIcon,
+  played: PinPlayedIcon,
+};
 
 export function RouteIconSvg({
   icon,
@@ -15,8 +21,8 @@ export function RouteIconSvg({
   class?: string;
 }) {
   const classes = ["route-icon flex-none", size, className].filter(Boolean).join(" ");
-  if (icon === "auto" || icon === "pinned") {
-    const Pin = icon === "pinned" ? PinFillIcon : PinIcon;
+  if (icon === "auto" || icon === "pinned" || icon === "played") {
+    const Pin = PINS[icon];
     return <Pin class={classes} data-icon={icon} />;
   }
   return (
