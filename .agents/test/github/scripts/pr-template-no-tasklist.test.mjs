@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

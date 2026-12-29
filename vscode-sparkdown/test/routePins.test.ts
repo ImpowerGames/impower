@@ -34,6 +34,7 @@ const linesOf = (text: string): DocumentLines => {
       lineStart: starts[line]!,
       lineEnd: line + 1 < starts.length ? starts[line + 1]! - 1 : text.length,
     }),
+    lineText: (line) => text.split("\n")[line]!,
     lineAt: (offset) => {
       let line = 0;
       while (line + 1 < starts.length && starts[line + 1]! <= offset) {

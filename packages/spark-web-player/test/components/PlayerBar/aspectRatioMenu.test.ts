@@ -9,6 +9,7 @@ import { initialPlayerBarState } from "../../../src/components/PlayerBar/playerB
 
 const SETTINGS: PreviewSettings = {
   followsCursor: true,
+  followsPlayed: true,
   autoPlayBeats: false,
   playAudio: false,
   playInspectorAudio: true,

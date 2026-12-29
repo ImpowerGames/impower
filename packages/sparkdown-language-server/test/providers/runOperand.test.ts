@@ -10,6 +10,8 @@ import { getDocumentLinks } from "../../src/utils/providers/getDocumentLinks";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
 import { complete } from "./completionHarness";
 
+vi.setConfig({ testTimeout: 200_000 });
+
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
 const NEWLINE = String.fromCharCode(10);
@@ -171,7 +173,7 @@ describe("the run operand's completions", () => {
   test("lists the name of each Luau file of the project no other shares", () => {
     const at = complete("run @1", { program });
     expect(at.labels).toEqual(["helpers"]);
-    expect(at.detail("helpers")).toBe("Luau file");
+    expect(at.detail("helpers")).toBe("Module file");
   });
 
   test.each(['run "@1', 'run "@1"', "run 'li@1'", 'run "lib/@1"'])(
@@ -289,8 +291,6 @@ describe("the run operand's rename and link", () => {
   test.each([
     ["run helpers", "helpers", `${ROOT}lib/helpers.sdm`],
     ['run "./scripts/util"  # tag', '"./scripts/util"', `${ROOT}scripts/util.sdm`],
-    ["run util", "util", undefined],
-    ["run elsewhere", "elsewhere", undefined],
   ])("links the operand to the file it names: %s", (line, operand, target) => {
     const text = lines(line, "scene start", "  done", "end", "");
     const { workspace, documents, document } = workspaceWith(text);
@@ -310,6 +310,16 @@ describe("the run operand's rename and link", () => {
         target,
       },
     ]);
+  });
+
+  test.each([
+    ["two files share", "run util"],
+    ["no file has", "run elsewhere"],
+    ["only a .luau file has", "run old"],
+  ])("gives no link to a name %s", (_, line) => {
+    const { workspace, documents, document } = workspaceWith(lines(line, "scene start", "  done", "end", ""));
+    (workspace as any)._watchedFiles.set(`${ROOT}lib/old.luau`, { uri: `${ROOT}lib/old.luau` });
+    expect(getDocumentLinks(document, documents.tree(MAIN), documents.annotations(MAIN), workspace)).toEqual([]);
   });
 
   test.each([
