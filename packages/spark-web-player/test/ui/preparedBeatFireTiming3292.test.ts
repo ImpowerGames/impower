@@ -181,6 +181,66 @@ describe("an animation started while a batch is prepared waits for the batch to 
     expect(animation.startTime).toBe(from - 50);
   });
 
+  const waiting = (painted: number, time: number) => {
+    const animation = animated();
+    animation.timeline = { currentTime: painted } as never;
+    animation.startTime = painted - time;
+    return animation;
+  };
+
+  test.each([
+    ["the batch is prepared before the pause", true, 700],
+    ["the batch is prepared during the pause", false, 700],
+    ["the batch is prepared during the pause and a frame is painted in it", false, 1300],
+  ])("what has a time of its own and comes during a pause goes on from the pause's end, where %s (I-4816)", (_, before, painted) => {
+    const hold = new AnimationHold();
+    if (before) hold.gate();
+    hold.pause(1000);
+    hold.gate();
+    const animation = waiting(painted, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1500);
+    hold.open(1600);
+    expect(animation.startTime).toBe(1450);
+  });
+
+  test("what comes during the first of two pauses leaves out both (I-4816)", () => {
+    const hold = new AnimationHold();
+    hold.pause(1000);
+    hold.gate();
+    const animation = waiting(700, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1500);
+    hold.pause(1510);
+    hold.resume(2010);
+    hold.open(2100);
+    expect(animation.startTime).toBe(1950);
+  });
+
+  test.each([
+    ["comes before the pause has the time the page was busy before it", true, 1150],
+    ["comes during the pause goes on from its end", false, 1450],
+  ])("where the batch starts during a pause, what has a time of its own and %s (I-4816)", (_, before, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(700, 50);
+    if (before) void hold.add(animation, true);
+    if (before) animation.startTime = null;
+    animation.playState = "paused";
+    hold.pause(1000);
+    if (!before) void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.open(700);
+    hold.resume(1500);
+    hold.release();
+    expect(animation.startTime).toBe(starts);
+  });
+
   test("what has a time of its own and comes after a pause keeps it where its batch starts before the page draws again (I-4816)", () => {
     const hold = new AnimationHold();
     hold.pause(1000);

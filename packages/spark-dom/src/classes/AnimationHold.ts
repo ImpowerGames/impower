@@ -8,7 +8,7 @@ const RESTART_LIMIT_MS = 100;
 
 interface Pause {
   from: number;
-  to: number;
+  to?: number;
 }
 
 export default class AnimationHold {
@@ -54,7 +54,7 @@ export default class AnimationHold {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
     }
-    this._gated?.set(animation, this._gated.get(animation) ?? []);
+    this._gated?.set(animation, this._gated.get(animation) ?? (this._held ? [{ from: -Infinity }] : []));
     if (this._held || this._gated) {
       this.hold(animation, reached, this.position(animation));
     }
@@ -112,7 +112,12 @@ export default class AnimationHold {
     this._held = false;
     if (this._pausedAt !== undefined && at !== undefined) {
       for (const pauses of this._gated?.values() ?? []) {
-        pauses.push({ from: this._pausedAt, to: at });
+        const last = pauses.at(-1);
+        if (last && last.to === undefined) {
+          last.to = at;
+        } else {
+          pauses.push({ from: this._pausedAt, to: at });
+        }
       }
     }
     this.prune();
@@ -137,13 +142,21 @@ export default class AnimationHold {
   protected startFrom(animation: Animation, start: number | undefined, told: boolean, pauses: readonly Pause[]): number | undefined {
     const time = animation.currentTime;
     const now = this.paintedTime(animation);
-    if (start !== undefined && animation.playState === "paused" && time != null && now !== undefined) {
-      const keepsTime = !told && this._timed.has(animation);
-      if (start > now && (keepsTime || this.endsBy(animation, Number(time)))) {
-        return pauses.reduce((from, pause) => from + Math.max(0, pause.to - Math.max(pause.from, now)), now);
-      }
-      animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
+    if (start === undefined || animation.playState !== "paused" || time == null || now === undefined) {
+      return now;
     }
+    const keepsTime = !told && this._timed.has(animation);
+    const from = pauses.reduce((sum, pause) => sum + Math.max(0, (pause.to ?? now) - Math.max(pause.from, now)), now);
+    if (this._held && keepsTime) {
+      const standsAtPause = pauses.some((pause) => pause.to === undefined);
+      const ran = standsAtPause ? 0 : Math.max(0, (this._pausedAt ?? from) - from);
+      animation.currentTime = Number(time) + ran * animation.playbackRate;
+      return from;
+    }
+    if (start > now && (keepsTime || this.endsBy(animation, Number(time)))) {
+      return from;
+    }
+    animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
     return now;
   }
 
