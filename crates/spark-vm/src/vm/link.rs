@@ -1,16 +1,16 @@
 //! Linking: what a program's instructions name, resolved once when a VM is made of the program.
 //!
-//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, and the slot of the global of that name. It holds where each function is entered and how it takes its arguments, and which globals a story begins with slots for. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
+//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each function is entered and how it takes its arguments, and which globals a story begins with slots for. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
 
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
 use spark_program::{
-    Address, Constant, DoneForm, Instruction, Place, PointerScope, Program, StrForm, StringIndex,
-    SymbolId, SymbolKind, TableForm,
+    Address, Assignment, Constant, DoneForm, Instruction, Place, PointerScope, Program, StrForm,
+    StringIndex, SymbolId, SymbolKind, TableForm,
 };
 
 use super::flow::Position;
@@ -77,6 +77,10 @@ pub(crate) struct Name {
     pub(crate) story_text: bool,
     /// Whether the string is the name of the table of globals.
     pub(crate) globals_table: bool,
+    /// Whether the string is a dotted name, as `math.floor` is: a read of it reads the variable its first part names and indexes that by each part after it.
+    pub(crate) dotted: bool,
+    /// Whether a read of the name is the library's function of that name whatever the table of globals holds: the library holds one, no instruction of the program assigns a variable of the name's first part, and the script has no scene or function of that part's name or of the whole. Luau reads such a name once, when the script loads, and reads every other through the table of globals each time.
+    pub(crate) imported: bool,
 }
 
 /// Where a function is entered, and how many values its entry takes.
@@ -150,6 +154,7 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
         slots: BTreeMap::new(),
         namespaces: BTreeMap::new(),
         flows: flows_by_name(program),
+        assigned: BTreeSet::new(),
     };
     let code = program.chunks().flat_map(|chunk| {
         let addresses = (0..).map(|index| chunk.address(index));
@@ -159,11 +164,15 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
         linker.instruction(address, *instruction)?;
     }
     for (index, string) in program.strings().iter().enumerate() {
-        if string == GLOBALS_TABLE
-            && let Some(name) = linker.names.get_mut(index)
-        {
-            name.globals_table = true;
-        }
+        let Some(name) = linker.names.get_mut(index) else {
+            continue;
+        };
+        let first = string.split(|byte| *byte == b'.').next();
+        let first = first.unwrap_or_default();
+        let script = linker.assigned.contains(first) || linker.flows.contains_key(first);
+        name.globals_table = string == GLOBALS_TABLE;
+        name.dotted = string.contains(&b'.');
+        name.imported = name.function.is_some() && name.flow.is_none() && !script;
     }
     let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
     let targets = (0..symbols).map(|number| target_of(program, number));
@@ -231,6 +240,7 @@ struct Linker<'program> {
     slots: BTreeMap<&'program [u8], GlobalSlot>,
     namespaces: BTreeMap<&'program [u8], u8>,
     flows: BTreeMap<&'program [u8], SymbolId>,
+    assigned: BTreeSet<&'program [u8]>,
 }
 
 impl<'program> Linker<'program> {
@@ -245,12 +255,9 @@ impl<'program> Linker<'program> {
                     name.story_text = true;
                 }
             }
-            Instruction::GetVar(name) => {
-                self.variable(name);
-                self.fallbacks(name);
-            }
+            Instruction::GetVar(name) => self.read(name),
             Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
-                self.variable(name);
+                self.write(name, assignment);
             }
             Instruction::VarPtr {
                 name,
@@ -351,6 +358,22 @@ impl<'program> Linker<'program> {
         });
         self.slots.insert(name, slot);
         Some(slot)
+    }
+
+    /// Resolves the variable that an instruction reads by the string `name`: its global's slot, unless the name is dotted and so is no variable's own name, and what a read of it falls back to.
+    fn read(&mut self, name: StringIndex) {
+        if !self.bytes(name).contains(&b'.') {
+            self.variable(name);
+        }
+        self.fallbacks(name);
+    }
+
+    /// Resolves the variable that an instruction writes by the string `name`, and notes the name as one the program assigns unless the write declares a local.
+    fn write(&mut self, name: StringIndex, assignment: Assignment) {
+        self.variable(name);
+        if assignment.is_global() || !assignment.declares() {
+            self.assigned.insert(self.bytes(name));
+        }
     }
 
     /// Gives the variable that the string `name` names its global's slot.
@@ -502,6 +525,60 @@ mod tests {
                 ..super::Name::default()
             }
         );
+    }
+
+    #[test]
+    fn a_library_s_name_is_imported_unless_the_program_assigns_it_or_defines_a_function_of_it() {
+        let mut library = library();
+        library.define("math.floor", Builtin::new(type_of));
+        library.define("string.rep", Builtin::new(type_of));
+        let mut packed = Packed::of_scene(&[
+            Code::get("pcall"),
+            Code::get("select"),
+            Code::get("error"),
+            Code::get("assert"),
+            Code::get("type"),
+            Code::get("nowhere"),
+            Code::get("math.floor"),
+            Code::get("math.nope"),
+            Code::get("string.rep"),
+            Code::Nil,
+            Code::local("error"),
+            Code::Nil,
+            Code::global("assert"),
+            Code::Done,
+        ]);
+        let assigns = [
+            Code::Nil,
+            Code::set("select"),
+            Code::Nil,
+            Code::set("string"),
+            Code::Void,
+            Code::Return,
+        ];
+        packed.function(Function::named("never").body(&assigns));
+        packed.function(Function::named("type"));
+
+        let (program, linked) = linked(&packed, &library);
+        let linked = linked.unwrap();
+
+        let imported = |name: &str| named(&program, &linked, name).imported;
+        let dotted = |name: &str| named(&program, &linked, name).dotted;
+        assert!(imported("pcall"));
+        assert!(imported("error"), "a local of the name is no assignment");
+        assert!(imported("math.floor"));
+        assert!(!imported("select"), "an instruction assigns it");
+        assert!(!imported("assert"), "an instruction declares the global");
+        assert!(!imported("type"), "the script has a function of the name");
+        assert!(!imported("nowhere"), "the library holds none");
+        assert!(!imported("math.nope"), "the library holds none");
+        assert!(
+            !imported("string.rep"),
+            "an instruction assigns its first part"
+        );
+        assert!(dotted("math.floor") && dotted("math.nope") && dotted("string.rep"));
+        assert!(!dotted("pcall") && !dotted("nowhere"));
+        assert_eq!(named(&program, &linked, "math.floor").global, None);
     }
 
     #[test]

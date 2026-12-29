@@ -1,6 +1,6 @@
 //! Reading and writing variables and the entries of tables.
 //!
-//! A variable is read by its name: a local of the function that is running, then a global, and then what the name means where the story holds no variable of it, which is the scene or function of that name or the library function of that name. A global that holds nil hides the script's function of its name and leaves the library's in view. A write that declares nothing goes to the local of the name, or to the global where the function has no such local. A local or a global that holds a reference to a variable is read and written as that variable, which is how a closure and the function that made it share one.
+//! A variable is read by its name, as Luau reads one: a local of the function that is running, then the library's function of the name where no instruction of the program assigns the name and the script defines nothing under it, and otherwise what the table of globals gives, which is the global of the name, the scene or function of the script of that name, and what stands behind the table. A global that holds nil hides the script's function of its name. A write that declares nothing goes to the local of the name, or to the global where the function has no such local. A local or a global that holds a reference to a variable is read and written as that variable, which is how a closure and the function that made it share one.
 //!
 //! An entry of a table is read and written as Luau reads and writes it: the table's own entry first, and its metatable's `__index` or `__newindex` where the table has no entry under the key. A metamethod that is a function runs inside the instruction that reached it.
 
@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use spark_program::{Assignment, Instruction, PointerScope, StrForm, StringIndex, SymbolId};
 
 use super::Story;
-use super::link::{GLOBALS_TABLE, GlobalSlot};
+use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use crate::error::{Fault, KeyShown, Raised};
 use crate::heap::{StringId, Table, TableId, WriteError};
@@ -42,22 +42,17 @@ impl Story {
         Ok(name.ok_or(VmAbort::Unlinked)?)
     }
 
-    /// What the story holds under the name `name`, whose global has the slot `global`: the local of the function that is running, read through the reference it holds where it holds one, and otherwise the global. A local that refers to the global of its own name is the binding of a closure that captured that global, and the name then reads as the global does.
-    fn held(&self, name: StringId, global: Option<GlobalSlot>) -> Held {
-        if let Some(local) = self.frames.local(name) {
-            let Value::VarPtr(cell) = local.value else {
-                return Held::Value(local.value);
-            };
-            if !global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
-                let referred = self.heap.cell(cell).unwrap_or(Value::Nil);
-                return Held::Value(referred.or_nil());
-            }
+    /// What a local of the function that is running gives for the name `name`, whose global has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where the function has no local of the name, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
+    fn local_value(&self, name: StringId, global: Option<GlobalSlot>) -> Option<Value> {
+        let local = self.frames.local(name)?;
+        let Value::VarPtr(cell) = local.value else {
+            return Some(local.value);
+        };
+        if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
+            return None;
         }
-        match global.and_then(|slot| self.globals.get(slot, &self.heap)) {
-            Some(Value::Nil) => Held::Nil,
-            Some(value) => Held::Value(value),
-            None => Held::Nothing,
-        }
+        let referred = self.heap.cell(cell).unwrap_or(Value::Nil);
+        Some(referred.or_nil())
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
@@ -76,44 +71,51 @@ impl Story {
         Ok(())
     }
 
-    /// The value of the variable that `name` names: a local, a global, the table of globals for its name, the entry a dotted name leads to, the scene or function of that name, the library function of that name, or nil. A global that holds nil leaves the library function of its name in view, as Luau's globals leave its library, and hides a scene or function of the script, as an assignment of nil removes a function Luau's script defined.
+    /// The value of the variable that `name` names, as Luau reads a name. A local of the function that is running comes first. A name that linking found imported is the library's function of that name whatever the table of globals holds, as Luau reads a library's name once, when a script that never assigns it loads. Any other name is read through the table of globals: the global of the name where it holds a value, the table itself under its own name, the scene or function of the script of that name unless the global holds nil, as an assignment of nil removes a function a Luau script defined, and then what stands behind the table.
     fn read_variable(&mut self, host: &mut dyn Host, name: StringIndex) -> Result<Value, Fault> {
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
+        if link.dotted {
+            return self.read_dotted(host, link, string);
+        }
+        if let Some(value) = self.local_value(string, link.global) {
+            return Ok(value);
+        }
         let library = link
             .function
             .map_or(Value::Nil, |function| Value::Builtin(function.id));
-        match self.held(string, link.global) {
-            Held::Value(value) => return Ok(value),
-            Held::Nil if library.is_nil() => return self.asked_of_globals(host, string),
-            Held::Nil => return Ok(library),
-            Held::Nothing => {}
-        }
-        if link.globals_table {
-            return Ok(Value::Table(self.globals.table(&mut self.heap)));
-        }
-        let bytes = self.heap.string(string).unwrap_or_default();
-        let path: Vec<Vec<u8>> = if bytes.contains(&b'.') {
-            bytes.split(|byte| *byte == b'.').map(Vec::from).collect()
-        } else {
-            Vec::new()
-        };
-        if let Some(value) = self.read_path(host, &path)? {
-            return Ok(value);
-        }
-        if let Some(flow) = link.flow {
-            return Ok(self.flow_value(flow));
-        }
-        if link.function.is_some() {
+        if link.imported {
             return Ok(library);
         }
-        if path.is_empty() {
-            return self.asked_of_globals(host, string);
+        match link
+            .global
+            .and_then(|slot| self.globals.get(slot, &self.heap))
+        {
+            Some(Value::Nil) => self.behind_globals(host, string, library),
+            Some(value) => Ok(value),
+            None if link.globals_table => Ok(Value::Table(self.globals.table(&mut self.heap))),
+            None => match link.flow {
+                Some(flow) => Ok(self.flow_value(flow)),
+                None => self.behind_globals(host, string, library),
+            },
         }
-        self.read_named_path(host, &path)
     }
 
-    /// What the name `name` reads as where the story holds nothing under it: nil, or what the table of globals gives for it where a script gave that table a metatable, since Luau reads a global through the table.
+    /// What stands behind the table of globals for the name `name`, under which the table holds nothing of its own: the library's function of that name, which is `library`, until a script sets the table's metatable, and from then on what that metatable gives.
+    fn behind_globals(
+        &mut self,
+        host: &mut dyn Host,
+        name: StringId,
+        library: Value,
+    ) -> Result<Value, Fault> {
+        if self.globals.gives_library() {
+            Ok(library)
+        } else {
+            self.asked_of_globals(host, name)
+        }
+    }
+
+    /// What the table of globals gives for the name `name`, under which the story holds nothing: nil, or what indexing the table gives where a script froze it or gave it a metatable, since Luau reads a global through the table.
     fn asked_of_globals(&mut self, host: &mut dyn Host, name: StringId) -> Result<Value, Fault> {
         if !self.globals.is_guarded(&self.heap) {
             return Ok(Value::Nil);
@@ -122,28 +124,35 @@ impl Story {
         self.index_value(host, Value::Table(table), Value::String(name))
     }
 
-    /// The value a dotted name leads to: the variable its first part names, indexed by each part after it. `None` when the story holds no variable of the first part's name, so that the whole name may be that of a function. A global that holds nil is such a variable unless its name is that of a library function, which it leaves in view, or of a library's namespace, whose functions it leaves in view.
-    fn read_path(&mut self, host: &mut dyn Host, path: &[Vec<u8>]) -> Result<Option<Value>, Fault> {
+    /// The value the dotted name `string` leads to, as Luau reads `a.b.c`: what its first part names, indexed by each part after it. A local of the first part's name comes first. A whole name that linking found imported is the library's function, whatever the table of globals holds. Otherwise the first part is read through the table of globals: the global of that name where it holds a value, the table itself for its own name, and what the script and what stands behind the table give where the global holds nothing.
+    fn read_dotted(
+        &mut self,
+        host: &mut dyn Host,
+        link: Name,
+        string: StringId,
+    ) -> Result<Value, Fault> {
+        let bytes = self.heap.string(string).unwrap_or_default();
+        let path: Vec<Vec<u8>> = bytes.split(|byte| *byte == b'.').map(Vec::from).collect();
         let Some((first, rest)) = path.split_first() else {
-            return Ok(None);
+            return Ok(Value::Nil);
         };
-        let name = self.heap.intern(first);
-        let variable = match self.held(name, self.globals.slot_of(name)) {
-            Held::Value(value) => Some(value),
-            Held::Nil => match self.library.find(first) {
-                Some(function) => Some(Value::Builtin(function)),
-                None if self.library.has_namespace(first) => None,
-                None => Some(self.asked_of_globals(host, name)?),
-            },
-            Held::Nothing if first == GLOBALS_TABLE => {
-                Some(Value::Table(self.globals.table(&mut self.heap)))
+        let root = self.heap.intern(first);
+        let slot = self.globals.slot_of(root);
+        if let Some(value) = self.local_value(root, slot) {
+            return self.index_by_each(host, value, rest);
+        }
+        if let (Some(function), true) = (link.function, link.imported) {
+            return Ok(Value::Builtin(function.id));
+        }
+        match slot.and_then(|slot| self.globals.get(slot, &self.heap)) {
+            Some(Value::Nil) => self.read_behind(host, &path, Root::HoldsNil),
+            Some(value) => self.index_by_each(host, value, rest),
+            None if first == GLOBALS_TABLE => {
+                let table = Value::Table(self.globals.table(&mut self.heap));
+                self.index_by_each(host, table, rest)
             }
-            Held::Nothing => None,
-        };
-        let Some(value) = variable else {
-            return Ok(None);
-        };
-        self.index_by_each(host, value, rest).map(Some)
+            None => self.read_behind(host, &path, Root::Unheld),
+        }
     }
 
     /// `value` indexed by each part of `parts` in turn, as Luau reads `value.a.b`.
@@ -161,29 +170,40 @@ impl Story {
         Ok(value)
     }
 
-    /// The value a dotted name leads to where its first part names no variable and the whole name names nothing, as Luau reads it. The longest run of leading parts that names a scene, a function of the script or a library function is that function, indexed by each part after it, which raises Luau's error for indexing a function. Where no run names one, the parts that name a library's namespace lead to nil at the part after them: nil is what the name gives where it ends there, and the part after that raises Luau's error for indexing nil. A first part that names nothing at all is nil itself, and the part after it raises that error.
-    fn read_named_path(&mut self, host: &mut dyn Host, path: &[Vec<u8>]) -> Result<Value, Fault> {
-        for parts in (1..path.len()).rev() {
+    /// The value a dotted name leads to where the global of its first part holds no value, which `root` tells from one that holds nil. The longest run of leading parts that names a scene or a function of the script is that function, indexed by each part after it; a first part alone names none where its global holds nil. Then what stands behind the table of globals answers. Until a script sets the table's metatable that is the library: the longest run of leading parts that names a library function is that function, indexed by each part after it, which raises Luau's error for indexing a function; and where no run names one, the parts that name a library's namespace lead to nil at the part after them, so that the name gives nil where it ends there and the part after that raises Luau's error for indexing nil. Once a script set the metatable, and for a first part the library holds nothing under, the first part is what the table of globals gives for it, indexed by each part after it.
+    fn read_behind(
+        &mut self,
+        host: &mut dyn Host,
+        path: &[Vec<u8>],
+        root: Root,
+    ) -> Result<Value, Fault> {
+        let library = self.globals.gives_library();
+        let shortest = match root {
+            Root::Unheld => 1,
+            Root::HoldsNil => 2,
+        };
+        for parts in (1..=path.len()).rev() {
             let Some((named, rest)) = path.split_at_checked(parts) else {
                 continue;
             };
             let name = named.join(&b'.');
-            let flow = self.linked.function(&name);
+            let flow = self.linked.function(&name).filter(|_| parts >= shortest);
             let function = flow.map(|flow| self.flow_value(flow));
-            let function = function.or_else(|| self.library.find(&name).map(Value::Builtin));
+            let behind = self.library.find(&name).filter(|_| library);
+            let function = function.or(behind.map(Value::Builtin));
             if let Some(function) = function {
                 return self.index_by_each(host, function, rest);
             }
         }
         let namespaces = (1..=path.len()).take_while(|parts| {
             let name = path.get(..*parts).unwrap_or_default().join(&b'.');
-            self.library.has_namespace(&name)
+            library && self.library.has_namespace(&name)
         });
         let missing = namespaces.last().unwrap_or(0);
         if let (0, Some((first, rest))) = (missing, path.split_first()) {
             let first = self.heap.intern(first);
-            let root = self.asked_of_globals(host, first)?;
-            return self.index_by_each(host, root, rest);
+            let held = self.asked_of_globals(host, first)?;
+            return self.index_by_each(host, held, rest);
         }
         match path.get(missing.saturating_add(1)) {
             Some(part) => {
@@ -194,7 +214,7 @@ impl Story {
         }
     }
 
-    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, and a declaration of a global is refused by a frozen table.
+    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, whether the write names the global or a local that refers to it, and a declaration of a global is refused by a frozen table.
     pub(super) fn set_variable(
         &mut self,
         host: &mut dyn Host,
@@ -228,10 +248,10 @@ impl Story {
                     self.frames.set_local(string, value);
                     return Ok(());
                 };
-                let captured = link.global;
-                let captured = captured.is_some_and(|slot| self.globals.holds_cell(slot, cell));
-                if captured && self.globals.is_guarded(&self.heap) {
-                    return self.store_global(host, string, value);
+                if self.globals.is_guarded(&self.heap)
+                    && let Some(global) = self.globals.name_of_cell(cell)
+                {
+                    return self.store_global(host, global, value);
                 }
                 self.heap.set_cell(cell, value);
             }
@@ -562,15 +582,13 @@ impl Story {
     }
 }
 
-/// What a story holds under a name.
-#[derive(Clone, Copy, Debug)]
-enum Held {
-    /// The value of a local, or of a global that holds one.
-    Value(Value),
-    /// A global that holds nil, which hides a scene or function of the script of its name and leaves the library in view.
-    Nil,
-    /// No variable.
-    Nothing,
+/// What the global of a dotted name's first part holds, where it holds no value to index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Root {
+    /// Nothing: the global was never assigned.
+    Unheld,
+    /// Nil, which hides the scene or function of the script of the global's name.
+    HoldsNil,
 }
 
 /// What an index found where a table holds no entry of its own.
@@ -798,14 +816,50 @@ mod tests {
         Ok(1)
     }
 
-    /// What `main` returns when its body is `statements`, beside the function `helper`, which returns 7, with `rawget` and `rawset` in the library.
-    fn beside_helper(statements: &[Statement]) -> Returned {
+    /// What `main` returns when its body is `statements`, beside the function `helper`, which returns 7, and the functions `others`, with `rawget`, `rawset` and `math.floor` in the library.
+    fn beside(others: &[Function], statements: &[Statement]) -> Returned {
         let helper = Function::named("helper").body(&[Code::Int(7), Code::Return]);
         let main = Function::named("main").statements(statements);
+        let functions = [&[helper][..], others, &[main][..]].concat();
         let mut library = library();
         library.define("rawget", Builtin::new(rawget));
         library.define("rawset", Builtin::new(rawset));
-        called(&mut vm_with(&story(&[helper, main]), library), "main")
+        library.define("math.floor", Builtin::new(type_of));
+        called(&mut vm_with(&story(&functions), library), "main")
+    }
+
+    /// What `main` returns when its body is `statements`, beside the function `helper`.
+    fn beside_helper(statements: &[Statement]) -> Returned {
+        beside(&[], statements)
+    }
+
+    /// What `main` returns for `code` once the global `kept` holds 1 and `before` has run, beside the function `helper` and the functions `others`.
+    fn then(others: &[Function], before: &[Statement], code: &[Code]) -> Returned {
+        let mut statements = Vec::from([Statement::new(&[Code::Int(1), Code::set("kept")])]);
+        statements.extend_from_slice(before);
+        statements.push(Statement::new(code));
+        beside(others, &statements)
+    }
+
+    /// The code that reads the name `name` and returns what it gives.
+    fn read_of(name: &str) -> [Code; 2] {
+        [Code::get(name), Code::Return]
+    }
+
+    /// The code that reads the name `name` and returns what `type` calls it.
+    fn kind_of(name: &str) -> [Code; 3] {
+        [Code::get(name), Code::call_std("type", 1), Code::Return]
+    }
+
+    /// The statement that gives the table of globals the metatable that `metatable` pushes.
+    fn given(metatable: &[Code]) -> Statement {
+        let set = [Code::call_std("setmetatable", 2), Code::Pop];
+        Statement::new(&[&[Code::get("_G")][..], metatable, &set[..]].concat())
+    }
+
+    /// The statement that freezes the table of globals.
+    fn freezing() -> Statement {
+        Statement::new(&[Code::get("_G"), Code::call_std("freeze", 1), Code::Pop])
     }
 
     #[test]
@@ -837,14 +891,19 @@ mod tests {
         assert_eq!(frozen(&[]), gives(&[number(1.0)]));
     }
 
-    /// What `main` returns for `code` once the table of globals has a metatable whose `__index` answers `asked` and the key, and whose `__newindex` writes the value and 1 more to the global itself. The global `kept` holds 1 before that.
-    fn with_asking_globals(code: &[Code]) -> Returned {
+    /// The statement `local asked = function(held, key) return "asked " .. key end`.
+    fn asked_function() -> Statement {
         let asked = [
             Code::str("asked "),
             Code::get("key"),
             Code::Intrinsic(IntrinsicOp::Concat),
             Code::Return,
         ];
+        local_function("asked", "\0asked", &["held", "key"], &[], &asked)
+    }
+
+    /// The statements that give the table of globals a metatable whose `__index` answers `asked` and the key, and whose `__newindex` writes the value and 1 more to the global itself.
+    fn asking() -> [Statement; 3] {
         let took = [
             Code::get("held"),
             Code::get("key"),
@@ -856,22 +915,23 @@ mod tests {
             Code::Void,
             Code::Return,
         ];
-        beside_helper(&[
-            Statement::new(&[Code::Int(1), Code::set("kept")]),
-            local_function("asked", "\0asked", &["held", "key"], &[], &asked),
+        let handlers = [
+            Code::str("__index"),
+            Code::get("asked"),
+            Code::str("__newindex"),
+            Code::get("took"),
+            Code::MakeTable { pairs: 2 },
+        ];
+        [
+            asked_function(),
             local_function("took", "\0took", &["held", "key", "value"], &[], &took),
-            Statement::new(&[
-                Code::get("_G"),
-                Code::str("__index"),
-                Code::get("asked"),
-                Code::str("__newindex"),
-                Code::get("took"),
-                Code::MakeTable { pairs: 2 },
-                Code::call_std("setmetatable", 2),
-                Code::Pop,
-            ]),
-            Statement::new(code),
-        ])
+            given(&handlers),
+        ]
+    }
+
+    /// What `main` returns for `code` once the table of globals has the metatable of [`asking`]. The global `kept` holds 1 before that.
+    fn with_asking_globals(code: &[Code]) -> Returned {
+        then(&[], &asking(), code)
     }
 
     #[test]
@@ -921,11 +981,7 @@ mod tests {
 
     /// What `main` returns for `code` once `before` has run, beside the function `helper` and with the global `kept` holding 1.
     fn after(before: &[Code], code: &[Code]) -> Returned {
-        beside_helper(&[
-            Statement::new(&[Code::Int(1), Code::set("kept")]),
-            Statement::new(before),
-            Statement::new(code),
-        ])
+        then(&[], &[Statement::new(before)], code)
     }
 
     #[test]
@@ -1054,6 +1110,277 @@ mod tests {
                 3
             ),
             gives(&[text("shadow"), number(11.0), nil()])
+        );
+    }
+
+    #[test]
+    fn a_library_s_name_that_no_instruction_assigns_reads_the_library_whatever_the_table_holds() {
+        let through = |key: &str, value: &[Code]| {
+            let table = [Code::get("_G"), Code::str(key)];
+            [&table[..], value, &[Code::StoreIndex][..]].concat()
+        };
+        let replacement = [
+            Code::str("floor"),
+            Code::str("f"),
+            Code::str("custom"),
+            Code::Int(42),
+            Code::MakeTable { pairs: 2 },
+        ];
+        let by_table = [
+            through("pcall", &[Code::Int(5)]),
+            through("math", &replacement),
+            through("math.floor", &[Code::Int(6)]),
+        ];
+        let by_table = [Statement::new(&by_table.concat())];
+        let named = [Code::Int(5), Code::set("pcall")];
+        let by_name = [&named[..], &replacement[..], &[Code::set("math")][..]].concat();
+        let by_name = [Statement::new(&by_name)];
+        let raw = Code::call_std("rawget", 2);
+        let raw = [Code::get("_G"), Code::str("pcall"), raw, Code::Return];
+        let dotted_key = Code::str("math.floor");
+        let dotted_key = [Code::get("_G"), dotted_key, Code::Index, Code::Return];
+        let function = gives(&[text("function")]);
+        let custom = read_of("math.custom");
+
+        assert_eq!(then(&[], &by_table, &kind_of("pcall")), function);
+        assert_eq!(then(&[], &by_table, &raw), gives(&[number(5.0)]));
+        assert_eq!(then(&[], &by_table, &kind_of("math.floor")), function);
+        assert_eq!(then(&[], &by_table, &custom), gives(&[number(42.0)]));
+        assert_eq!(then(&[], &by_table, &dotted_key), gives(&[number(6.0)]));
+        assert_eq!(
+            then(&[], &by_name, &kind_of("pcall")),
+            gives(&[text("number")])
+        );
+        assert_eq!(
+            then(&[], &by_name, &kind_of("math.floor")),
+            gives(&[text("string")])
+        );
+        assert_eq!(then(&[], &by_name, &custom), gives(&[number(42.0)]));
+    }
+
+    #[test]
+    fn a_name_the_script_assigns_or_defines_is_read_through_the_table_of_globals() {
+        let five = [Statement::new(&[Code::Int(5), Code::set("math")])];
+        let own = [Function::named("pcall").body(&[Code::Int(1), Code::Return])];
+        let call = [Code::get("pcall"), Code::call_value(0), Code::Return];
+
+        assert_eq!(
+            then(&[], &five, &read_of("math.floor")),
+            raises("attempt to index number with 'floor'")
+        );
+        assert_eq!(
+            then(&own, &[], &kind_of("pcall")),
+            gives(&[text("function")])
+        );
+        assert_eq!(then(&own, &[], &call), gives(&[number(1.0)]));
+    }
+
+    #[test]
+    fn a_name_the_program_assigns_anywhere_is_read_through_the_table_of_globals_each_time() {
+        let assigns = [
+            Code::Nil,
+            Code::set("pcall"),
+            Code::Nil,
+            Code::set("math"),
+            Code::Void,
+            Code::Return,
+        ];
+        let never = [Function::named("never").body(&assigns)];
+        let asked = |others: &[Function], code: &[Code]| then(others, &asking(), code);
+        let (function, nil) = (gives(&[text("function")]), gives(&[SurfaceValue::Nil]));
+
+        assert_eq!(asked(&[], &kind_of("pcall")), function);
+        assert_eq!(asked(&[], &kind_of("math.floor")), function);
+        assert_eq!(asked(&[], &read_of("math.nope")), nil);
+        assert_eq!(asked(&[], &read_of("pcall.x")), nil);
+        assert_eq!(
+            asked(&[], &read_of("math.floor.x")),
+            raises("attempt to index nil with 'x'")
+        );
+        assert_eq!(asked(&[], &kind_of("helper")), function);
+        assert_eq!(
+            asked(&[], &read_of("helper.x")),
+            raises("attempt to index function with 'x'")
+        );
+        assert_eq!(
+            asked(&never, &read_of("pcall")),
+            gives(&[text("asked pcall")])
+        );
+        assert_eq!(asked(&never, &read_of("math.floor")), nil);
+        assert_eq!(asked(&never, &kind_of("math.floor")), gives(&[text("nil")]));
+        assert_eq!(asked(&never, &read_of("math.nope")), nil);
+    }
+
+    #[test]
+    fn a_name_is_read_through_the_metatable_a_script_gave_the_table_of_globals_or_through_none() {
+        let empty = [given(&[Code::MakeTable { pairs: 0 }])];
+        let none = [given(&[Code::Nil])];
+        let frozen = [freezing()];
+        let function = gives(&[text("function")]);
+        let of_nil = |key: &str| raises(&alloc::format!("attempt to index nil with '{key}'"));
+        let of_a_function = raises("attempt to index function with 'x'");
+        let read = |before: &[Statement], name: &str| then(&[], before, &read_of(name));
+        let kind = |before: &[Statement], name: &str| then(&[], before, &kind_of(name));
+
+        assert_eq!(kind(&empty, "pcall"), function);
+        assert_eq!(kind(&empty, "math.floor"), function);
+        assert_eq!(read(&empty, "nowhere"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read(&empty, "nowhere.x"), of_nil("x"));
+        assert_eq!(read(&empty, "math.nope"), of_nil("nope"));
+        assert_eq!(read(&empty, "math.nope.x"), of_nil("nope"));
+        assert_eq!(read(&empty, "pcall.x"), of_nil("x"));
+        assert_eq!(read(&empty, "math.floor.x"), of_nil("floor"));
+        assert_eq!(kind(&empty, "helper"), function);
+        assert_eq!(read(&empty, "helper.x"), of_a_function);
+        assert_eq!(kind(&none, "math.floor"), function);
+        assert_eq!(read(&none, "math.nope"), of_nil("nope"));
+        assert_eq!(read(&none, "math.floor.x"), of_nil("floor"));
+        assert_eq!(read(&none, "nowhere.x"), of_nil("x"));
+        assert_eq!(read(&frozen, "math.nope"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read(&frozen, "math.nope.x"), of_nil("x"));
+        assert_eq!(read(&frozen, "math.floor.x"), of_a_function);
+        assert_eq!(read(&frozen, "pcall.x"), of_a_function);
+    }
+
+    #[test]
+    fn a_name_the_library_holds_is_read_from_a_table_that_is_the_index_of_the_table_of_globals() {
+        let entry = |key: &str, field: &str, value: i32| {
+            let value = Code::Int(value);
+            [
+                Code::str(key),
+                Code::str(field),
+                value,
+                Code::MakeTable { pairs: 1 },
+            ]
+        };
+        let made = [Code::MakeTable { pairs: 2 }, Code::MakeTable { pairs: 1 }];
+        let answers = [
+            &[Code::str("__index")][..],
+            &entry("pcall", "x", 88),
+            &entry("math", "custom", 42),
+            &made,
+        ];
+        let behind = given(&answers.concat());
+        let through = |name: &str| {
+            [
+                Code::get("_G"),
+                Code::str(name),
+                Code::Nil,
+                Code::StoreIndex,
+            ]
+        };
+        let named = [Code::Nil, Code::set("pcall"), Code::Nil, Code::set("math")];
+        let untouched = [behind.clone()];
+        let by_name = [Statement::new(&named), behind.clone()];
+        let by_table = [through("pcall"), through("math")].concat();
+        let by_table = [Statement::new(&by_table), behind];
+        let read = |before: &[Statement], name: &str| then(&[], before, &read_of(name));
+        let kind = |before: &[Statement], name: &str| then(&[], before, &kind_of(name));
+        let function = gives(&[text("function")]);
+        let (x, custom) = (gives(&[number(88.0)]), gives(&[number(42.0)]));
+
+        assert_eq!(kind(&untouched, "pcall"), function);
+        assert_eq!(read(&untouched, "pcall.x"), x);
+        assert_eq!(read(&untouched, "math.custom"), custom);
+        assert_eq!(kind(&untouched, "math.floor"), function);
+        assert_eq!(
+            read(&untouched, "math.custom.x"),
+            raises("attempt to index number with 'x'")
+        );
+        assert_eq!(read(&untouched, "math.nope"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(
+            read(&untouched, "math.floor.x"),
+            raises("attempt to index nil with 'x'")
+        );
+        assert_eq!(kind(&by_name, "pcall"), gives(&[text("table")]));
+        assert_eq!(read(&by_name, "pcall.x"), x);
+        assert_eq!(read(&by_name, "math.custom"), custom);
+        assert_eq!(kind(&by_name, "math.floor"), gives(&[text("nil")]));
+        assert_eq!(kind(&by_table, "pcall"), function);
+        assert_eq!(read(&by_table, "pcall.x"), x);
+        assert_eq!(read(&by_table, "math.custom"), custom);
+        assert_eq!(kind(&by_table, "math.floor"), function);
+    }
+
+    #[test]
+    fn a_write_through_a_local_that_refers_to_a_global_is_a_write_of_the_global_to_a_guarded_table()
+    {
+        let alias = |global: &str| {
+            let reference = Code::GlobalPtr(global.into());
+            Statement::new(&[reference, Code::local("alias")])
+        };
+        let write = [Code::Int(5), Code::set("alias")];
+        let frozen = [alias("kept"), freezing()];
+        let kept = [&write[..], &read_of("kept")].concat();
+        let store = [Code::MakeTable { pairs: 0 }, Code::local("store")];
+        let handlers = [
+            Code::str("__newindex"),
+            Code::get("store"),
+            Code::MakeTable { pairs: 1 },
+        ];
+        let taking = [alias("fresh"), Statement::new(&store), given(&handlers)];
+        let taken = [
+            Code::get("store.fresh"),
+            Code::get("_G"),
+            Code::str("fresh"),
+            Code::call_std("rawget", 2),
+            Code::get("alias"),
+            Code::Pack(3),
+            Code::Return,
+        ];
+        let taken = [&write[..], &taken].concat();
+        let nil = || SurfaceValue::Nil;
+
+        assert_eq!(
+            then(&[], &frozen, &kept),
+            raises("attempt to modify a readonly table")
+        );
+        assert_eq!(
+            then(&[], &taking, &taken),
+            gives(&[number(5.0), nil(), nil()])
+        );
+    }
+
+    #[test]
+    fn a_closure_reads_and_writes_a_global_it_captured_through_the_metatable_of_the_table() {
+        let reads = [Code::get("g"), Code::Return];
+        let writes = [Code::get("v"), Code::set("g"), Code::Void, Code::Return];
+        let store = [Code::MakeTable { pairs: 0 }, Code::local("store")];
+        let handlers = [
+            Code::str("__index"),
+            Code::get("asked"),
+            Code::str("__newindex"),
+            Code::get("store"),
+            Code::MakeTable { pairs: 2 },
+        ];
+        let before = [
+            local_function("read_g", "\0read_g", &[], &["g"], &reads),
+            local_function("write_g", "\0write_g", &["v"], &["g"], &writes),
+            Statement::new(&store),
+            asked_function(),
+            given(&handlers),
+        ];
+        let read = [Code::get("read_g"), Code::call_value(0)];
+        let write = [
+            Code::get("write_g"),
+            Code::Int(55),
+            Code::call_value(1),
+            Code::Pop,
+        ];
+        let raw = [
+            Code::get("store.g"),
+            Code::get("_G"),
+            Code::str("g"),
+            Code::call_std("rawget", 2),
+            Code::Pack(4),
+            Code::Return,
+        ];
+        let code = [&read[..], &write, &read, &raw].concat();
+        let asked = || text("asked g");
+
+        assert_eq!(
+            then(&[], &before, &code),
+            gives(&[asked(), asked(), number(55.0), SurfaceValue::Nil])
         );
     }
 
@@ -1219,15 +1546,22 @@ mod tests {
             Code::Int(3),
             Code::set("alias"),
             Code::get("alias"),
+            Code::get("_G"),
+            Code::str("pcall"),
+            Code::Index,
             Code::get("pcall"),
-            Code::Pack(3),
+            Code::call_std("type", 1),
+            Code::Pack(4),
             Code::Return,
         ];
+        let held = [
+            SurfaceValue::Nil,
+            number(3.0),
+            number(3.0),
+            text("function"),
+        ];
 
-        assert_eq!(
-            evaluate(&code),
-            gives(&[SurfaceValue::Nil, number(3.0), number(3.0)])
-        );
+        assert_eq!(evaluate(&code), gives(&held));
     }
 
     #[test]

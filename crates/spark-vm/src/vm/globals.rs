@@ -120,6 +120,13 @@ impl Globals {
         global.is_some_and(|global| global.value == Value::VarPtr(cell))
     }
 
+    /// The name of the global whose cell is `cell`, or `None` where the cell is no global's: that of a local a closure captured. A local that refers to a variable holds the variable's cell, so this tells a reference to a global from any other.
+    pub(crate) fn name_of_cell(&self, cell: CellId) -> Option<StringId> {
+        let held = Value::VarPtr(cell);
+        let global = self.slots.iter().find(|global| global.value == held);
+        global.map(|global| global.name)
+    }
+
     /// Whether a global of the namespace with the bit `bit` was assigned or captured, so that it may hold a table that replaces the library's functions.
     pub(crate) const fn is_shadowing(&self, bit: u8) -> bool {
         self.shadowing & (1 << bit) != 0
