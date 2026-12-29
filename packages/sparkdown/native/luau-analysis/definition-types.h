@@ -86,6 +86,7 @@ struct DefinitionTables {
     std::shared_ptr<const HeldKinds> held;
     Luau::TypeId table = nullptr;
     std::optional<Luau::TypeId> made;
+    std::optional<Luau::TypeId> madeToRead;
     bool typed = false;
 };
 
@@ -138,6 +139,8 @@ private:
     std::map<std::size_t, std::weak_ptr<const DefinitionTables>> made;
 
     bool isDefinitionFunction(Luau::TypeId type) const;
+    std::pair<std::shared_ptr<const DefinitionTables>, std::size_t> holderOf(Luau::TypeId type) const;
+    std::optional<Luau::TypeId> madeToRead(Luau::TypeId type) const;
     KindVersion versionOf(const std::string& name, const AnnotationTypes& written) const;
     const ShapeLevel* shapeOf(const HeldDefinition& held) const;
     std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);

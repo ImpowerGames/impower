@@ -118,6 +118,17 @@ describe("a name read or written through a property that holds a definition (I-4
       expect(others).toEqual([]);
     });
 
+    test("a table given to it is held to the lists, the blocks and the held definitions of the kind as well", async () => {
+      const kinds = lines("define weapon {", '  name = "sword"', "}", "define weapon.axe {}", "define hero {", "  health = 3", "  items = { { name = \"a\" } }", "  arm = weapon.axe", "  spare: { weapon } = { weapon.axe }", "}", "define hero.ann {}");
+      const text = (name: string, arm: string, spare: string) => kinds + lines(`store mine = { health = 2, items = { { name = ${name} } }, arm = { name = ${arm} }, spare = { { name = ${spare} } } }`) + item(leader) + lines("define item.axe {", "  leader = mine", "}") + inScene("Got {item.axe.leader.health}.");
+      await inBothModes(text('"b"', '"c"', '"d"'), []);
+      for (const [place, given] of [["name", ["1", '"c"', '"d"']], ["arm", ['"b"', "1", '"d"']], ["spare", ['"b"', '"c"', "1"]]] as const) {
+        const [found, ...others] = await reports(text(given[0], given[1], given[2]));
+        expect(found, place).toMatch(/^mine: Expected this to be 'hero', but got '\{.*`string`, but got `number`/);
+        expect(others, place).toEqual([]);
+      }
+    });
+
     test("`nocheck` reports none", async () => {
       expect(await reports(lines("---", "typecheck: nocheck", "---") + story + inScene("Got {item.sword.leader.helth}."))).toEqual([]);
     });
@@ -213,6 +224,15 @@ describe("a name read or written through a property that holds a definition (I-4
         expect(await reports(other(value) + inScene("Got {item.sword.either.pet.zz}."))).toEqual([missing("zz", table)]);
       }
       expect(await reports(other("bag.big") + inScene("Got {item.sword.either.pet.size}, {item.sword.either.pet.zz}."))).toEqual([missing("zz", "weapon | bag")]);
+      expect(await reports(other('"cat"') + inScene("Got {item.sword.either.pet:upper()}, {item.sword.either.pet.len}, {item.sword.either.pet.power}."))).toEqual([]);
+      expect(await reports(other('"cat"') + inScene("Got {item.sword.either.pet.zz}."))).toEqual([missing("zz", "weapon")]);
+    });
+
+    test("a property that is a block in one part of a union and a text or a picture in the other", async () => {
+      const text = (value: string) => lines("define hero {", "  health = 1", "  pet { power = 1 }", "}", "define hero.ann {}", "define foe {", "  size = 1", `  pet = ${value}`, "}", "define foe.rat {}") + item("either: hero | foe = hero.ann");
+      expect(await reports(text('"cat"') + inScene("Got {item.sword.either.pet:upper()}, {item.sword.either.pet.len}, {item.sword.either.pet.power}."))).toEqual([]);
+      expect(await reports(text('"cat"') + inScene("Got {item.sword.either.pet.zz}."))).toEqual([missing("zz", "hero | foe")]);
+      expect(await reports(text("image.none") + inScene("Got {item.sword.either.pet.src}."))).toEqual([]);
     });
 
     test("a property of the kind that the parts of a union hold themselves", async () => {
