@@ -738,7 +738,9 @@
  },
  "variables/temp-not-found.sd": {
   "fallback": null,
-  "diagnostics": []
+  "diagnostics": [
+   "inmemory:///main.sd {\"code\":\"unresolved-variable\",\"data\":{\"unresolved\":\"x\",\"values\":{\"name\":\"x\"}},\"range\":{\"end\":{\"character\":4,\"line\":1},\"start\":{\"character\":3,\"line\":1}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":4,\"line\":1},\"start\":{\"character\":3,\"line\":1}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}"
+  ]
  },
  "variables/temporaries-at-global-scope.sd": {
   "fallback": null,

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { privateLaunch } from "./measure.mjs";
+import { browserScratch } from "./scratch-locations.mjs";
 import { buildInputFixture, buildMetronomeFixture, writeTimingFixture } from "./timing-fixture.mjs";
 
 export const TIMING_USAGE = [
@@ -454,7 +455,7 @@ export async function runMetronome(page, frame, workers, options) {
 
 async function runOnce(options, deps, scratch) {
   const fixture = options.kind === "input" ? buildInputFixture() : buildMetronomeFixture({ beats: (options.warmup + options.samples) * 2 + 20 });
-  const dir = path.join(scratch, "fixture");
+  const dir = path.join(scratch.dir, "fixture");
   writeTimingFixture(dir, fixture);
   const result = { phases: [] };
   let pageConsole = [];
@@ -522,7 +523,7 @@ async function runOnce(options, deps, scratch) {
           result.phases.push({ loadMs: load, summary, samples });
         }
       },
-      { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
+      { headless: !options.headed, launch: privateLaunch(deps, scratch.profile) },
     );
   } catch (error) {
     result.error = String(error?.message ?? error);
@@ -539,7 +540,7 @@ export async function timing(args, deps) {
   } catch (error) {
     return deps.die([error.message, "", ...TIMING_USAGE].join("\n"));
   }
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-timing-"));
+  const scratch = browserScratch("timing");
   const report = {
     kind: options.kind,
     samples: options.samples,
@@ -551,7 +552,7 @@ export async function timing(args, deps) {
   try {
     Object.assign(report, await runOnce(options, deps, scratch));
   } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
+    scratch.remove();
   }
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
   const printed = { ...report, phases: report.phases.map(({ samples, ...rest }) => rest) };

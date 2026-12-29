@@ -1482,7 +1482,7 @@ export const emitTargets = (
     emitter.recordResolution(target.resolutionKey);
     emitter.emit(
       Op.SetVar,
-      emitter.variable(target.variableName),
+      emitter.variable(target.placedName),
       0,
       target.isNewTemporaryDeclaration ? SET_DECLARE : 0,
     );

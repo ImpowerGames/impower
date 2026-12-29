@@ -684,7 +684,11 @@ describe("a hazard of reuse", () => {
     const before = s.root;
     const reader = chunkAt(before, text, "Count {knock}.");
     expect(describeRoot(before).some((l) => l.includes("GetCount"))).toBe(true);
-    const after = s.edit("  Last line.", "  Last line.\n  local knock = 5")!;
+    const below = s.edit("  Last line.", "  Last line.\n  local knock = 5")!;
+    expect(describeRoot(below).some((l) => l.includes("GetCount"))).toBe(true);
+    expect(describeRoot(below)).toEqual(describeRoot(cold({ [MAIN_URI]: s.text }).chunks!));
+    s.edit("  Last line.\n  local knock = 5", "  Last line.");
+    const after = s.edit("  label knock", "  label knock\n  local knock = 5")!;
     expect(chunkAt(after, s.text, "Count {knock}.")).not.toBe(reader);
     expect(describeRoot(after).some((l) => l.includes("GetCount"))).toBe(false);
     expect(describeRoot(after)).toEqual(describeRoot(cold({ [MAIN_URI]: s.text }).chunks!));

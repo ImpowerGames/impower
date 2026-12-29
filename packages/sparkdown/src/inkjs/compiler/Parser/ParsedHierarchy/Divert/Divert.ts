@@ -122,6 +122,14 @@ export class Divert extends ParsedObject {
     return this._isExternal;
   }
 
+  get variableDivertPlace(): string {
+    return this.pathIdentifiers?.[0]?.place ?? "";
+  }
+
+  get placedVariableDivertName(): string {
+    return `${this._variableDivertName ?? ""}${this.variableDivertPlace}`;
+  }
+
   protected setVariableDivertName(name: string | null): void {
     this._variableDivertName = name;
   }
@@ -248,7 +256,7 @@ export class Divert extends ParsedObject {
   ): void {
     this.args.forEach((arg, i) => {
       if (kinds[i] === PARAM_REFERENCE) {
-        const name = asOrNull(arg, VariableReference)?.name;
+        const name = asOrNull(arg, VariableReference)?.placedName;
         if (name == null) {
           emitter.unsupported("a by-reference argument that is no variable");
         }
@@ -276,9 +284,9 @@ export class Divert extends ParsedObject {
     const variable = this._variableDivertName;
     if (variable != null) {
       if (tunnelFlags >= 0) {
-        emitter.emit(Op.CallVar, emitter.string(variable), 0, tunnelFlags);
+        emitter.emit(Op.CallVar, emitter.string(this.placedVariableDivertName), 0, tunnelFlags);
       } else {
-        emitter.emit(Op.JumpVar, emitter.string(variable));
+        emitter.emit(Op.JumpVar, emitter.string(this.placedVariableDivertName));
       }
       return;
     }
@@ -320,7 +328,7 @@ export class Divert extends ParsedObject {
     }
     const variable = this._variableDivertName;
     if (variable != null) {
-      return `jump:${variable}:variable`;
+      return `jump:${this.placedVariableDivertName}:variable`;
     }
     const target = this.targetContent;
     if (target instanceof FlowBase && target.isFunction) {
@@ -352,7 +360,7 @@ export class Divert extends ParsedObject {
     }
     emitter.recordResolution(this.callResolutionKey);
     if (variable != null) {
-      const name = emitter.string(variable);
+      const name = emitter.string(this.placedVariableDivertName);
       emitter.emit(Op.GetVar, name);
       for (const arg of this.args) {
         emitter.emitObject(arg);
@@ -383,7 +391,7 @@ export class Divert extends ParsedObject {
     const name = this.target?.dotSeparatedComponents ?? "";
     const variable = this._variableDivertName;
     if (variable != null) {
-      return `call:${variable}:variable`;
+      return `call:${this.placedVariableDivertName}:variable`;
     }
     const flow = asOrNull(this.targetContent, FlowBase);
     if (!flow) {
@@ -609,6 +617,7 @@ export class Divert extends ParsedObject {
           const resolveResult = flowBaseScope.ResolveVariableWithName(
             variableTargetName,
             this,
+            this.variableDivertPlace,
           );
 
           if (

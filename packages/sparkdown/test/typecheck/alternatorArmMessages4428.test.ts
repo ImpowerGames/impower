@@ -31,6 +31,7 @@ const arms = (kind: Kind, first: readonly string[], second: readonly string[]): 
 const branches = (first: readonly string[], second: readonly string[]): string[] => ["if open then", ...indented(first), "else", ...indented(second), "end"];
 
 const unknown = (name: string) => `${name}: Unknown global '${name}'; consider assigning to it first`;
+const missing = (name: string) => `${name}: ${coded("unresolved-variable", { name })}`;
 const mismatch = (value: string) => wrong(value, "number", "string");
 
 interface Case {
@@ -44,8 +45,8 @@ const inBranch = (block: string[]) => inScene("Hello.", "-> inner", "branch inne
 const underLocal = (block: string[]) => inScene("& local y = 1", ...block);
 
 const STORY: Record<string, Case> = {
-  "a local of the other arm, in script": { first: ["& local a = 1"], second: ["& print(a)"], strict: [unknown("a")], nonstrict: [unknown("a")] },
-  "a local of the other arm, in text": { first: ["& local a = 1"], second: ["{a}"], strict: [unknown("a")], nonstrict: [unknown("a")] },
+  "a local of the other arm, in script": { first: ["& local a = 1"], second: ["& print(a)"], strict: [missing("a")], nonstrict: [missing("a")] },
+  "a local of the other arm, in text": { first: ["& local a = 1"], second: ["{a}"], strict: [missing("a")], nonstrict: [missing("a")] },
   "a typed local": { first: ['& local n: number = "ten"'], strict: [mismatch('"ten"')] },
   "an argument, in script and in text": { first: ['& print(half("x"))', 'A {half("y")} b.'], second: ['{half("z")}'], strict: [mismatch('"x"'), mismatch('"y"'), mismatch('"z"')] },
   "text in an arm without script": { first: ["BOB", '  A {half("x")} b.'], strict: [mismatch('"x"')] },
@@ -121,8 +122,8 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
 
   test("and none for the alternator's own words, an empty arm or a name that is reported already", async () => {
     for (const kind of KINDS) expect([kind, await messages(true, inScene(...arms(kind, [], ["& local a = 1"])))]).toEqual([kind, []]);
-    const missing = `nope: ${coded("unresolved-variable", { name: "nope" })}`;
-    expect(await messages(true, inScene(...arms("queue", ["& print(nope)", "& nope()"], ["{nope}"])))).toEqual([missing, missing, missing]);
+    const nope = missing("nope");
+    expect(await messages(true, inScene(...arms("queue", ["& print(nope)", "& nope()"], ["{nope}"])))).toEqual([nope, nope, nope]);
   });
 });
 
@@ -132,13 +133,13 @@ test("an edit in an arm gives the messages a new checker gives", { timeout: LIMI
   const steps: [from: string, to: string, expected: string[]][] = [
     ["Bye.", "Goodbye.", []],
     ["& local a = 1", '& local a = "s"', [mismatch("a")]],
-    ["Hi.", "Hi {a}.", [mismatch("a"), unknown("a")]],
-    ["half(1)", 'half("x")', [mismatch('"x"'), mismatch("a"), unknown("a")]],
-    ["store coins = 1", "store coins = 1\nstore more = 2", [mismatch('"x"'), mismatch("a"), unknown("a")]],
-    ["print(2)", 'print(half("y"))', [mismatch('"x"'), mismatch('"y"'), mismatch("a"), unknown("a")]],
-    ["scene start\n  queue", "scene start\n  if open then\n  end\n  cycle", [mismatch('"x"'), mismatch('"y"'), mismatch("a"), unknown("a")]],
-    ['& local a = "s"', "One.", [mismatch('"x"'), mismatch('"y"'), `a: ${coded("unresolved-variable", { name: "a" })}`, `a: ${coded("unresolved-variable", { name: "a" })}`]],
-    ['half("x")', "half(3)", [mismatch('"y"'), `a: ${coded("unresolved-variable", { name: "a" })}`, `a: ${coded("unresolved-variable", { name: "a" })}`]],
+    ["Hi.", "Hi {a}.", [mismatch("a"), missing("a")]],
+    ["half(1)", 'half("x")', [mismatch('"x"'), mismatch("a"), missing("a")]],
+    ["store coins = 1", "store coins = 1\nstore more = 2", [mismatch('"x"'), mismatch("a"), missing("a")]],
+    ["print(2)", 'print(half("y"))', [mismatch('"x"'), mismatch('"y"'), mismatch("a"), missing("a")]],
+    ["scene start\n  queue", "scene start\n  if open then\n  end\n  cycle", [mismatch('"x"'), mismatch('"y"'), mismatch("a"), missing("a")]],
+    ['& local a = "s"', "One.", [mismatch('"x"'), mismatch('"y"'), missing("a"), missing("a")]],
+    ['half("x")', "half(3)", [mismatch('"y"'), missing("a"), missing("a")]],
   ];
   expect((await session.step()).found).toEqual([]);
   for (const [from, to, expected] of steps) {

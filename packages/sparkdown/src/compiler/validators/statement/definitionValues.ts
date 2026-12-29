@@ -3,7 +3,8 @@ import { closeMatchDataOf, closeMatches, isFileAssetType } from "../../diagnosti
 import { UNRESOLVED_PATH_CODES } from "../../diagnostics/unresolvedNames";
 import diagnostics from "../../diagnostics/unresolvedNames.diagnostics.ts";
 import { type ConfigField, defineReadingContext, readDefine } from "../../lower/define/configDefineReading";
-import { pathNames, withoutCasts } from "../../lower/expression/lowerExpression";
+import { withoutCasts } from "../../lower/expression/lowerExpression";
+import { pathNames } from "../../lower/expression/pathNames";
 import { rangeOf } from "../../lower/luau/luauAst";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";

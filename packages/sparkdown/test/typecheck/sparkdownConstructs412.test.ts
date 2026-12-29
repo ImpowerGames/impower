@@ -402,10 +402,10 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     const loops = STRICT + inScene("for i = 1, 2 do", "  A {string.upper(i)} {i}.", "end", 'for k, v in { "x" } do', "  A {string.upper(k)} {string.upper(v)}.", "end");
     expect(await reports(loops)).toEqual([wrong("i", "string", "number"), wrong("k", "string", "number")]);
     const branch = STRICT + inScene("if true then", "  & local q = 1", "  A {string.upper(q)}.", "else", "  B {q}.", "end", "C {q}.");
-    expect((await reports(branch)).filter((report) => !report.includes("unresolved-variable"))).toEqual([
+    expect((await reports(branch)).sort()).toEqual([
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
       wrong("q", "string", "number"),
-      "q: Unknown global 'q'; consider assigning to it first",
-      "q: Unknown global 'q'; consider assigning to it first",
     ]);
   });
 
@@ -461,7 +461,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
 
   test("a name that nothing declares is reported once, and not at all where a script may set it", async () => {
     expect(await reports(STRICT + inScene("It is {nowhere()}.", "& nowhere()"))).toEqual([`nowhere: ${coded("unresolved-variable", { name: "nowhere" })}`, "nowhere: Unknown global 'nowhere'; consider assigning to it first"]);
-    expect(await reports(inScene("{x}", "& local x = 5"))).toEqual(["x: Unknown global 'x'; consider assigning to it first"]);
+    expect(await reports(inScene("{x}", "& local x = 5"))).toEqual([`x: ${coded("unresolved-variable", { name: "x" })}`]);
     for (const set of [["& _G.f = print"], ['& _G["f"] = print'], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
   });
 

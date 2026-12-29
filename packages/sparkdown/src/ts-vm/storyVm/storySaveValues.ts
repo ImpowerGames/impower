@@ -1,3 +1,4 @@
+import { newestLocal } from "../../program/localPlaces";
 import type {
   Literal,
   SaveValue,
@@ -35,12 +36,12 @@ const countOf = (story: ProgramStory, key: string): number | undefined =>
 
 const liveLocalExists = (story: ProgramStory, frame: number, name: string): boolean =>
   story.state.callStack.currentThread.callstack[frame]?.temporaryScopes.some((scope) =>
-    scope.has(name),
+    newestLocal(scope, name) !== undefined,
   ) ?? false;
 
 const loadedLocalExists = (loaded: LoadedFrames, frame: number, name: string): boolean =>
   (loaded.frames[frame]?.scopes as Map<string, unknown>[] | undefined)?.some((scope) =>
-    scope.has(name),
+    newestLocal(scope, name) !== undefined,
   ) ?? false;
 
 const skipReason = (

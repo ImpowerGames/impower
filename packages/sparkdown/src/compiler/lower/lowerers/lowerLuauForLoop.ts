@@ -15,7 +15,8 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatFor } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
+import { declaredIdentifier } from "../expression/pathNames";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
@@ -110,7 +111,7 @@ export function lowerLuauForLoop(
   ctx.scopeDepth = outerScopeDepth;
 
   const copyLoopVar = new VariableAssignment({
-    variableIdentifier: astIdentifier(stat.variable, ctx),
+    variableIdentifier: declaredIdentifier(stat.variable, ctx),
     assignedExpression: new VariableReference([new Identifier(idxName)]),
     isTemporaryNewDeclaration: true,
   });

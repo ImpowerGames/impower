@@ -30,9 +30,9 @@ const isLibraryName = (name: string): boolean =>
   isStdLibConstantName(name) ||
   isStdLibNamespaceName(name);
 
-const mayHoldValueAt = (name: string, capture: ParsedObject, story: Story): boolean =>
+const mayHoldValueAt = (name: string, capture: ParsedObject, story: Story, place: string): boolean =>
   story.constants.has(name) ||
-  story.ResolveVariableWithName(name, capture).found ||
+  story.ResolveVariableWithName(name, capture, place).found ||
   story.IsExternal(name) ||
   story.MayAssignGlobally(name);
 
@@ -41,8 +41,9 @@ export function reportCapture(
   writtenAt: readonly CapturePlace[],
   capture: ParsedObject,
   story: Story,
+  place: string,
 ): void {
-  if (writtenAt.length === 0 || name === VARARGS_LOCAL_NAME || isLibraryName(name) || mayHoldValueAt(name, capture, story)) return;
+  if (writtenAt.length === 0 || name === VARARGS_LOCAL_NAME || isLibraryName(name) || mayHoldValueAt(name, capture, story, place)) return;
   const found = new Path([new Identifier(name)]).ResolveFromContext(capture);
   if (!found) {
     const { message, isWarning, detail } = unresolvedVariable(name);

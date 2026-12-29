@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { lineNumber, report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
-import { pathNames } from "../../lower/expression/lowerExpression";
+import { pathNames } from "../../lower/expression/pathNames";
 import { KIND_DEFAULTS, amendKeywordNode } from "../../syntax/amendSyntax";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import {
