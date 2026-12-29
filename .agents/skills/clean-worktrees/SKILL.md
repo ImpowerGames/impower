@@ -12,7 +12,7 @@ node .agents/skills/clean-worktrees/clean-worktrees.mjs
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
-The dry run fetches origin with prune and prints remove/keep reasons and sizes. When the fetch fails it judges against existing refs and says so; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
+The dry run fetches origin with prune and prints remove/keep reasons and sizes. When the fetch fails it judges against existing refs and says so; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, [merged branches on origin](references/locations.md#branches-on-origin), and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
@@ -49,11 +49,12 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - test-suite runs under its `.git/test-suites/`
 - the [ticket folders](references/locations.md#ticket-folders) under `<main checkout>.writer-jobs`: `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, then the rest of a closed ticket's folder
 - the session scratch a ticket folder records or a [runner layout](../references/runner-writing.md) holds: the same directories, and a finished session's loose files; other folders are listed, never removed
+- finished runs' [coordinator pointers](references/locations.md#coordinator-pointers), with their run records
 - expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots
 - killed review launchers' `impower-codex-home-*` login copies
 
-A directory holding a run record that a coordinator pointer under `.git/orchestrate-issues/` names stays, with the pointer on its row, until `integration.mjs retire` retires that run.
+A directory whose run record a pointer names stays, with the pointer on its row. `--remove` touches no pointer.
 
 Before interpreting a row for one of these, read [other locations](references/locations.md).
 

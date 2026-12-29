@@ -54,7 +54,9 @@ function fixture(name) {
   };
   const gh = (args) => {
     const issue = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
-    return issue ? { status: 0, out: f.closed.has(issue) ? "closed" : "open", err: "" } : { status: 0, out: "", err: "" };
+    if (!issue) return { status: 0, out: "", err: "" };
+    const closedAt = args.join(" ").includes("closed_at") ? ` ${new Date(Date.now() - 48 * 3_600_000).toISOString()}` : "";
+    return { status: 0, out: f.closed.has(issue) ? `closed${closedAt}` : "open", err: "" };
   };
   f.deps = (lines, over = {}) => ({
     ...liveDeps, tmpdir: () => f.temp, reviewerSlotRoot: () => path.join(at, "slots"), driverHome: () => path.join(at, "driver"), processes: () => ({ ok: true, list: f.processes }), cwd: () => f.repo, log: (...a) => lines.push(...a.join(" ").split("\n")),
@@ -286,6 +288,43 @@ try {
     const stays = lines.filter((l) => /^kept\s/.test(l));
     assert.equal(left.failed, 0);
     assert.ok(stays.length === 2 && stays.every((l) => left.lasting.includes(l)), `what waits for another ticket or a person is work left:\n${lines.join("\n")}`);
+  });
+
+  await check("a finished run whose record and launch directories lie in ticket folders goes with its pointer, and stays whole while a writer it lists may run", async (f) => {
+    const own = f.dir(70, "writer-70-a", f.repo);
+    const launched = f.dir(71, "launch-71-one"), started = f.dir(72, "launch-72-two"), resumed = f.dir(73, "resume-73-three");
+    const record = write(path.join(own, "run.json"), JSON.stringify({
+      version: 2, revision: 1, runId: "run-70", repository: "acme/code", ticketsRepository: "acme/tickets", issue: 70, checkout: f.repo, coordinator: { session: "local_70", host: "OTHERHOST" }, operations: [], log: [],
+      tickets: {
+        71: { owner: { handle: { kind: "session", host: os.hostname(), id: "x", launchDir: launched } }, pending: null },
+        72: { owner: null, pending: { host: os.hostname(), launchId: "two", artifactParent: f.folder(72) } },
+        73: { owner: { handle: { kind: "session", host: "OTHERHOST", id: "y" }, resuming: { launchDir: resumed } }, pending: null },
+      },
+    }));
+    const pointer = write(path.join(f.repo, ".git", "orchestrate-issues", "acme_tickets-70.json"), JSON.stringify({ record, coordinator: "local_70", host: "OTHERHOST", since: new Date(Date.now() - 72 * 3_600_000).toISOString() }));
+    for (const issue of [70, 71, 72, 73]) f.closed.add(issue);
+    const pointerRow = (r) => r.lines.find((l) => /^\w+\s+acme\/tickets#70\s/.test(l)) ?? r.out;
+    for (const [issue, dir] of [[71, launched], [72, started], [73, resumed]]) {
+      f.processes = [{ pid: 4171, ppid: 1, name: "node.exe", cmd: `node "${dir}"` }];
+      const r = await f.apply();
+      assert.match(pointerRow(r), new RegExp(`^kept .*its writer of #${issue} may still run: .*pid 4171`));
+      row(r, path.join("issue-70", "writer-70-a"), "kept", /acme_tickets-70\.json names its run record/);
+      row(r, "issue-70", "kept");
+      row(r, path.join(`issue-${issue}`, path.basename(dir)), "kept", /pid 4171/);
+      assert.deepEqual([pointer, record, dir].map((p) => fs.existsSync(p)), [true, true, true], r.out);
+      f.dir(71, "launch-71-one");
+      f.dir(72, "launch-72-two");
+      f.dir(73, "resume-73-three");
+    }
+    f.processes = [];
+    const dry = await f.dry();
+    assert.match(pointerRow(dry), /^remove .*its run is over/);
+    row(dry, path.join("issue-70", "writer-70-a"), "remove");
+    row(dry, "issue-70", "remove");
+    assert.ok(fs.existsSync(record));
+    const gone = await f.apply();
+    assert.match(pointerRow(gone), /^removed /);
+    assert.deepEqual([fs.existsSync(pointer), fs.readdirSync(f.jobs)], [false, []], gone.out);
   });
 
   await check("the end of a run names what is left in each scratch directory its ticket folders record", async (f) => {

@@ -50,6 +50,8 @@ const closed = (number, at) => [number, OTHER_TIP, "-", at].join("\t");
 const pulls = new Map();
 let asked = [];
 const gh = (args) => {
+  const listsRemoteBranches = args[1] === "graphql" || (args[1] === "--paginate" && args[2] === "repos/o/r/pulls?state=open&per_page=100");
+  if (listsRemoteBranches) return { status: 0, out: "", err: "" };
   const branch = decodeURIComponent(/&head=([^&]+)/.exec(args[1])?.[1] ?? "").replace(/^o:/, "");
   asked.push(branch);
   const reply = pulls.get(branch);
