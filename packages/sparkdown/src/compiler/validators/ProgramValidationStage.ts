@@ -281,6 +281,7 @@ export class ProgramValidationStage {
     const runTypeCheck = (target: SparkProgram) => {
       const base = (p: SparkProgram) => {
         const request = checkTypes(this.typeCheckHost, p);
+        p.typeNames = request.definitions.typeNames;
         if (this._activeCommit) this._typeCheckRequests.set(p, request);
       };
       if (this.typeCheckOverride) {

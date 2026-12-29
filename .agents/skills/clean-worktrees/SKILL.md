@@ -38,11 +38,26 @@ Before interpreting a keep/refusal, manually reconciling a link, or recovering i
 
 ## Other locations
 
-After the worktrees, the same run lists, with sizes and reasons, and under `--apply` removes when nothing still uses them: the local branches no worktree holds whose commits are all on origin/main or whose tip a merged pull request carried, files left directly under the worktrees root, the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record), the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one), the filer job directories under `<main checkout>.filer-jobs`, redgreen snapshots under the main checkout's `.tmp/`, test-suite runs under its `.git/test-suites/`, and the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes. It also reclaims the machine-wide reviewer slots and removes the `impower-codex-home-*` login copies that killed review launchers left. A directory holding a run record that a coordinator pointer under `.git/orchestrate-issues/` names stays, with the pointer on its row, until `integration.mjs retire` retires that run. The entry points agents run point `TEMP`, `TMP` and `TMPDIR` at the ignored `.tmp/` of their own checkout, so a worktree's scratch goes with the worktree. Before interpreting a row for one of these, read [other locations](references/locations.md).
+After the worktrees, the same run lists, with sizes and reasons, and under `--apply` removes when nothing still uses them:
+
+- the local branches no worktree holds whose commits are all on origin/main or whose tip a merged pull request carried
+- files left directly under the worktrees root
+- the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record)
+- the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one)
+- the filer job directories under `<main checkout>.filer-jobs`
+- redgreen snapshots and test-suite run folders under the main checkout's `.tmp/` (whose other entries it lists and keeps)
+- test-suite runs under its `.git/test-suites/`
+- the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes
+- killed review launchers' machine-wide reviewer slots
+- killed review launchers' `impower-codex-home-*` login copies
+
+A directory holding a run record that a coordinator pointer under `.git/orchestrate-issues/` names stays, with the pointer on its row, until `integration.mjs retire` retires that run.
+
+Before interpreting a row for one of these, read [other locations](references/locations.md).
 
 ## Apply and verify
 
-Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
+Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
 Resolve-issue preflight inspects candidates before creating its worktree. Cleanup is never an automatic post-resolution or archive step; unmerged work and other sessions remain protected.
 
