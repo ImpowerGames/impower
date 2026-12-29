@@ -39,7 +39,8 @@ sparkdown [0..40]
      │   │   │       │       │       ├─ LuauNamedTypeReference_begin [18..24]
      │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [18..24]
      │   │   │       │       │       │   │   └─ LuauPrimitiveType [18..24]
-     │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [18..24]: "number"
+     │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [18..24]
+     │   │   │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [18..24]: "number"
      │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c2 24
      │   │   │       │       │       │   │       └─ LuauPrimitiveType_c3 24
      │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 24
