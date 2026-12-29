@@ -99,6 +99,7 @@ interface LineScanState {
   showing: boolean;
   shownEvents: number;
   inPrefix: boolean;
+  inSuffix: boolean;
   spanRaw: boolean;
   alignModifier: string;
   delivery: OpenDeliveryTags;
@@ -301,6 +302,7 @@ export class StoryLineParser {
       showing: options?.shown !== undefined,
       shownEvents: 0,
       inPrefix: false,
+      inSuffix: false,
       spanRaw: false,
       alignModifier: "",
       delivery: noDeliveryTags(),
@@ -568,6 +570,7 @@ export class StoryLineParser {
       return;
     }
     if (tag === SUFFIX_START || tag === SUFFIX_END) {
+      state.inSuffix = tag === SUFFIX_START;
       return;
     }
     if (tag.closes) {
@@ -815,7 +818,7 @@ export class StoryLineParser {
       voiced,
       yelled,
       raw: state.spanRaw,
-      ...(state.inPrefix ? { inPrefix: true as const } : {}),
+      ...(state.inPrefix || state.inSuffix ? { inPair: true as const } : {}),
       centered,
       bolded,
       italicized,
@@ -896,7 +899,7 @@ export class StoryLineParser {
     const timingContinues = this.canContinueTiming(prev, char, nextChunk);
     if (prev && timingContinues && this.hasSameChunkStyle(prev, nextChunk)) {
       prev.text = (prev.text ?? "") + char;
-      if (!nextChunk.inPrefix) delete prev.inPrefix;
+      if (!nextChunk.inPair) delete prev.inPair;
       return;
     }
     if (timingContinues) {

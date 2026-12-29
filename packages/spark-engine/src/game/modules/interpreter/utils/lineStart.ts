@@ -59,10 +59,19 @@ const startsSomething = ({ text, writes, image, audio }: Instructions): boolean 
   Boolean(image || audio) ||
   [...Object.values(text ?? {}), ...Object.values(writes ?? {})].some((events) => events.some((event) => event.text.trim().length > 0));
 
-export const joinLayoutWaits = ({ layout, text, choices }: Instructions, second: Instructions): void => {
+const releaseWords = ({ text, layout }: Instructions): void => {
+  mapLists(text, ({ afterWait: _afterWait, ...event }) => event);
+  mapList(layout ?? [], ({ holdsWords: _holdsWords, ...event }) => event);
+};
+
+export const joinLayoutWaits = ({ layout, text, choices = [] }: Instructions, second: Instructions): void => {
   const waits = (layout ?? []).filter((event) => event.wait);
-  const optionsAfterWords = second.choices && text && !choices && !waits.some((event) => event.holdsWords);
-  if (waits.length === 0 || optionsAfterWords || !startsSomething(second)) {
+  const wordsBefore = second.choices && Object.keys(text ?? {}).some((target) => !choices.includes(target));
+  if (wordsBefore && !waits.some((event) => event.holdsWords)) {
+    releaseWords(second);
+    return;
+  }
+  if (waits.length === 0 || !startsSomething(second)) {
     return;
   }
   for (const event of waits) {
@@ -83,14 +92,13 @@ export const holdForLayouts = (instructions: Instructions, endOf: (event: Layout
     instructions.timed = true;
     if (layout.some((event) => event.holdsWords)) {
       instructions.wordsAfter = end;
-      mapLists(instructions.text, (event) => laterText(event, seconds));
+      mapLists(instructions.text, (event) => (event.afterWait ? laterText(event, seconds) : event));
       mapLists(instructions.writes, (event) => (event.reached ? laterText(event, seconds) : event));
     } else {
       instructions.end = Math.max(instructions.end, seconds);
     }
   }
-  mapLists(instructions.text, ({ afterWait: _afterWait, ...event }) => event);
-  mapList(layout, ({ holdsWords: _holdsWords, ...event }) => event);
+  releaseWords(instructions);
 };
 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {

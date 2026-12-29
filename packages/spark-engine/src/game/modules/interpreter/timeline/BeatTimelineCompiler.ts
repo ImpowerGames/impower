@@ -42,6 +42,7 @@ interface TimelineState {
   readonly shown: WeakSet<TextInstruction>;
   readonly waits: LayoutInstruction[];
   readonly afterWait: Set<string>;
+  worded: boolean;
   hold: number;
   time: number;
 }
@@ -77,7 +78,7 @@ export class BeatTimelineCompiler {
       if (phrase.writeOpens) reached = state.opening.over;
       for (const chunk of phrase.chunks ?? []) {
         if (chunk.shown) this.settleShownChunk(chunk);
-        if (this.startsAfterWait(chunk)) this.passWaits(state);
+        this.passWaits(state, chunk, isWrite);
         if (chunk.text != null) {
           if (isWrite) {
             this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite, reached);
@@ -109,13 +110,20 @@ export class BeatTimelineCompiler {
   }
 
   protected startsAfterWait(chunk: Chunk): boolean {
-    return (chunk.text != null ? !chunk.shown && Boolean(chunk.text.trim()) : chunk.duration > 0) || chunk.tag === "image" || chunk.tag === "audio";
+    return this.isWritten(chunk) || (chunk.text == null && chunk.duration > 0) || chunk.tag === "image" || chunk.tag === "audio";
   }
 
-  protected passWaits(state: TimelineState): void {
-    for (const event of state.waits) {
-      event.holdsWords = true;
+  protected isWritten(chunk: Chunk): boolean {
+    return !chunk.shown && !chunk.inPair && Boolean(chunk.text?.trim());
+  }
+
+  protected passWaits(state: TimelineState, chunk: Chunk, isWrite: boolean): void {
+    const word = !isWrite && this.isWritten(chunk);
+    if (state.waits.length > 0 && (word || (!state.worded && this.startsAfterWait(chunk)))) {
+      state.waits.forEach((event) => (event.holdsWords = true));
+      Object.keys(state.result.text ?? {}).forEach((target) => state.afterWait.add(target));
     }
+    state.worded ||= word;
   }
 
   protected waitsPastOpening(chunk: Chunk): boolean {
@@ -124,7 +132,7 @@ export class BeatTimelineCompiler {
 
   protected isLineWord(chunk: Chunk, options?: InstructionOptions): boolean {
     const standingName = options?.cueShown || (options?.inCue && !chunk.duration);
-    return !chunk.shown && !chunk.inPrefix && !standingName && Boolean(chunk.text?.trim());
+    return !standingName && this.isWritten(chunk);
   }
 
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
@@ -324,6 +332,7 @@ export class BeatTimelineCompiler {
       shown: new WeakSet(),
       waits: [],
       afterWait: new Set(),
+      worded: false,
       hold: 0,
       time: options?.delay || 0,
     };

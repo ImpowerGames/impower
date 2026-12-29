@@ -177,6 +177,21 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
     });
   }, 60_000);
 
+  test("before the words that go on in a box whose height moves, it holds them and leaves the words before on screen", async () => {
+    const styles = "define style.action {\n  width = 200px\n  transition = \"height 0.2s\"\n}";
+    await inPage(story(`Abso.. >\n.. [[open phone using fade over 0.6s wait]] lutely. ${LONG}`, { styles }), async (page) => {
+      const before = await press(page, ".phone", 500);
+      const standing = before.frames.at(-1)!.letters;
+      expect(standing, before.told).toBeGreaterThan(3);
+      const { frames, told } = await press(page, ".phone", 1200);
+      const began = frames.findIndex(({ count }) => count > 0);
+      const typing = frames.findIndex(({ letters }) => letters > standing);
+      expect(Math.min(...frames.map(({ letters }) => letters)), told).toBe(standing);
+      expect(frames[typing]!.moving, told).toBe(1);
+      expect(frames[typing]!.at - frames[began]!.at, told).toBeLessThan(600 + SOON_MS);
+    });
+  }, 60_000);
+
   test.each([
     ["the end of the line", "", `[[clear chat wait]]\n${LONG}`, true],
     ["the end of the line, with `#swap=wait`", "#swap=wait", `[[clear chat wait]]\n${LONG}`, true],

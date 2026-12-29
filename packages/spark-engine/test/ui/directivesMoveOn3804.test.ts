@@ -4,6 +4,7 @@ import { tick } from "./harness/reactiveDrivers";
 import { answer, clickOn, entryIds, phone, playUntil, settleAll, shown } from "./harness/streamPages";
 import { atRest, destroyed } from "./harness/swapStage";
 import { TimedPage } from "./harness/timedPage";
+import { wire } from "./harness/wireMessages";
 
 const NAMED = `define config.ui {
   layouts_initial = { "main" }
@@ -11,6 +12,14 @@ const NAMED = `define config.ui {
 
 define audio.beep {
   src = "https://example.com/beep.wav"
+}
+
+define image.dusk {
+  src = "https://example.com/dusk.png"
+}
+
+define typewriter.dialogue {
+  suffix = "!"
 }
 
 define animation.forever {
@@ -22,8 +31,12 @@ define animation.forever {
 const source = (lines: string, swap = "") => `${NAMED}
 layout main {
   backdrop { image }
+  sign { text }
   caption {
-    dialogue #clear { text }
+    dialogue #clear {
+      speakername { text }
+      text
+    }
     action #clear { text }
   }
 }
@@ -126,15 +139,74 @@ describe("`wait` holds until its motion has ended (#3804)", () => {
   });
 
   test.each([
-    ["before a menu it holds the options", "[[open phone using fade over 1s wait]]\nchoose", 1000, 1100],
-    ["after a line's words it holds none of the options that follow them", "choose\nWords. [[open phone using fade over 1s wait]]", 100, 300],
-  ])("%s", async (_, line, from, to) => {
+    ["a sound", "Words. [[open phone using fade over 1s wait]] ((play sound beep))"],
+    ["a picture", "Words. [[open phone using fade over 1s wait]] [[show backdrop dusk]]"],
+    ["a pause", "Words. [[open phone using fade over 1s wait]] <pause 0.3>"],
+    ["a text of another element", "Words. [[open phone using fade over 1s wait]] (write sign Closed)"],
+    ["the mark its typewriter puts after the words", "ANNA: Words. [[open phone using fade over 1s wait]]"],
+  ])("after the words it holds neither them nor their sound, with %s after it", async (_, line) => {
     for (const transitions of [true, false]) {
-      const page = await open(`${line}\n+ [Go]\n  Went.\nend`, "", transitions);
+      const page = await open(`${line} >>\nNext.`, "", transitions);
+      await page.runTo("Next.");
+      const typed = page.h.startedTexts().find(({ text }) => text.startsWith("Words."))!.at;
+      expect(typed).toBeLessThanOrEqual(SOON);
+      expect(page.sounds.at(0)).toBe(typed);
+      expect(page.now).toBeGreaterThanOrEqual(1000);
+      expect(page.now).toBeLessThanOrEqual(1300);
+    }
+  });
+
+  test("on a line with no words it holds the sound after it", async () => {
+    for (const transitions of [true, false]) {
+      const page = await open("[[open phone using fade over 1s wait]] ((play sound beep))", "", transitions);
       await page.run(1500);
-      const [option] = page.h.startedTexts().filter(({ text }) => text.includes("Go"));
-      expect(option!.at).toBeGreaterThanOrEqual(from);
-      expect(option!.at).toBeLessThanOrEqual(to);
+      expect(page.sounds).toHaveLength(1);
+      expect(page.sounds[0]).toBeGreaterThanOrEqual(1000);
+      expect(page.sounds[0]).toBeLessThanOrEqual(1000 + SOON);
+    }
+  });
+
+  test("before the words of a named speaker it holds the words and not the name", async () => {
+    for (const transitions of [true, false]) {
+      const page = await open("ANNA: [[open phone using fade over 1s wait]] Words. >>\nNext.", "", transitions);
+      await page.runTo("Next.");
+      expect(page.typedAt("ANNA")!).toBeLessThanOrEqual(SOON);
+      expect(page.typedAt("Words.!")!).toBeGreaterThanOrEqual(1000);
+      expect(page.typedAt("Words.!")!).toBeLessThanOrEqual(1000 + SOON);
+    }
+  });
+
+  test("before the words that go on in a box it holds them, and the page is told that the game starts them", async () => {
+    const page = await TimedPage.open(
+      source("Abso.. >\n.. [[open phone using fade over 1s wait]] lutely. >>\nNext.").replace("scene start", "define style.action {\n  transition = \"height 0.2s\"\n}\n\nscene start"),
+    );
+    await page.run(500);
+    await page.click();
+    await page.runTo("Next.");
+    const [fade] = page.motions.filter(({ names }) => names.includes("fadein"));
+    const asked = wire(page.h.messages)
+      .filter((message: any) => message?.method === "ui/start-words")
+      .flatMap(({ params }: any) => params.texts)
+      .filter(({ elements, told }: any) => elements.length > 0 && told);
+    expect(asked).toHaveLength(1);
+    expect(page.h.startedTexts().findLast(({ text }) => text.includes("lutely"))!.at).toBeGreaterThanOrEqual(fade!.end);
+  });
+
+  test.each([
+    ["before a menu it holds the options", "[[open phone using fade over 1s wait]]\nchoose", "Go", 1000, 1100],
+    ["after a line's words it holds none of the options that follow them", "choose\nWords. [[open phone using fade over 1s wait]]", "Go", 100, 300],
+    ["on an option after a line's words it holds none of them", "choose\nWords.", "[[open phone using fade over 1s wait]] Go", 100, 300],
+  ])("%s", async (_, line, option, from, to) => {
+    for (const transitions of [true, false]) {
+      const page = await open(`${line}\n+ [${option}]\n  Went.\n+ [Stay]\n  Stayed.\nend`, "", transitions);
+      await page.run(1500);
+      const options = page.h.startedTexts().filter(({ text }) => /Go|Stay/.test(text));
+      expect(options).toHaveLength(2);
+      for (const { at } of options) {
+        expect(at).toBeGreaterThanOrEqual(from);
+        expect(at).toBeLessThanOrEqual(to);
+      }
+      expect(page.sounds.at(0)).toBe(page.typedAt("Words. ") ?? page.typedAt("Words."));
     }
   });
 

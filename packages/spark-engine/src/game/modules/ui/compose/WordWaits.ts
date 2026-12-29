@@ -145,11 +145,12 @@ export class WordWaits {
     return this.send({
       texts: texts.map((message) => {
         const { text, elements } = this._texts.get(message)!;
+        const { instructions = [], shown = 0 } = writeOf(message) ?? {};
         return {
           ...text,
           elements: text.elements.filter((id) => !removed.has(id)),
           ...(this._port.resizesOnArrival(elements) ? { arrives: true as const } : {}),
-          ...(opensLater(writeOf(message)?.instructions ?? []) ? { told: true as const } : {}),
+          ...(opensLater(instructions.slice(shown)) ? { told: true as const } : {}),
         };
       }),
       ...(line !== undefined ? { line } : {}),
