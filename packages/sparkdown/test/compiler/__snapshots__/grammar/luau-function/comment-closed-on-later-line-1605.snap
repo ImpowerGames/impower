@@ -1438,7 +1438,7 @@ sparkdown [0..712]
  │   │   │   │   │   └─ LuauScopeModifier [556..561]: "local"
  │   │   │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [561..562]
  │   │   │   │       └─ OptionalWhitespace [561..562]: " "
- │   │   │   ├─ LuauSparkdownVariableDefinition_content [562..592]
+ │   │   │   ├─ LuauSparkdownVariableDefinition_content [562..590]
  │   │   │   │   ├─ LuauSparkdownVariableAssignment [562..563]
  │   │   │   │   │   ├─ LuauSparkdownVariableAssignment_begin [562..563]
  │   │   │   │   │   │   ├─ LuauSparkdownVariableAssignment_begin_c1 [562..563]
@@ -1503,28 +1503,28 @@ sparkdown [0..712]
  │   │   │   │   │   ├─ LuauNumericDecimal_c1 [581..582]: "2"
  │   │   │   │   │   └─ LuauNumericDecimal_c2 [582..583]
  │   │   │   │   │       └─ OptionalWhitespace [582..583]: " "
- │   │   │   │   └─ LuauBlockComment [583..592]
- │   │   │   │       ├─ LuauBlockComment_begin [583..587]
- │   │   │   │       │   ├─ LuauBlockComment_begin_c1 583
- │   │   │   │       │   ├─ LuauBlockComment_begin_c2 [583..586]
+ │   │   │   │   └─ LuauUncallableValueTrailingBlockComment [583..590]
+ │   │   │   │       ├─ LuauUncallableValueTrailingBlockComment_begin [583..587]
+ │   │   │   │       │   ├─ LuauUncallableValueTrailingBlockComment_begin_c1 583
+ │   │   │   │       │   ├─ LuauUncallableValueTrailingBlockComment_begin_c2 [583..586]
  │   │   │   │       │   │   └─ LuauCommentMark [583..586]: "--["
- │   │   │   │       │   ├─ LuauBlockComment_begin_c3 586
- │   │   │   │       │   └─ LuauBlockComment_begin_c4 [586..587]
+ │   │   │   │       │   ├─ LuauUncallableValueTrailingBlockComment_begin_c3 586
+ │   │   │   │       │   └─ LuauUncallableValueTrailingBlockComment_begin_c4 [586..587]
  │   │   │   │       │       └─ LuauCommentMark [586..587]: "["
- │   │   │   │       ├─ LuauBlockComment_content [587..590]
+ │   │   │   │       ├─ LuauUncallableValueTrailingBlockComment_content [587..590]
  │   │   │   │       │   ├─ LuauBlockCommentContent [587..588]: " "
  │   │   │   │       │   ├─ LuauBlockCommentContent [588..589]: "d"
  │   │   │   │       │   └─ Newline [589..590]: "\n"
- │   │   │   │       └─ LuauBlockComment_end [590..592]
- │   │   │   │           ├─ LuauBlockComment_end_c1 [590..591]
- │   │   │   │           │   └─ LuauCommentMark [590..591]: "]"
- │   │   │   │           ├─ LuauBlockComment_end_c2 591
- │   │   │   │           ├─ LuauBlockComment_end_c3 [591..592]
- │   │   │   │           │   └─ LuauCommentMark [591..592]: "]"
- │   │   │   │           └─ LuauBlockComment_end_c4 592
- │   │   │   │               └─ OptionalWhitespace 592
- │   │   │   └─ LuauSparkdownVariableDefinition_end 592
- │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 592
+ │   │   │   │       └─ LuauUncallableValueTrailingBlockComment_end 590
+ │   │   │   │           ├─ LuauUncallableValueTrailingBlockComment_end_c1 590
+ │   │   │   │           ├─ LuauUncallableValueTrailingBlockComment_end_c2 590
+ │   │   │   │           ├─ LuauUncallableValueTrailingBlockComment_end_c3 590
+ │   │   │   │           └─ LuauUncallableValueTrailingBlockComment_end_c4 590
+ │   │   │   └─ LuauSparkdownVariableDefinition_end [590..592]
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 [590..592]
+ │   │   │           └─ LuauTypeTrailingBlockCommentClose [590..592]
+ │   │   │               └─ LuauTypeTrailingBlockCommentClose_c1 [590..592]
+ │   │   │                   └─ LuauCommentMark [590..592]: "]]"
  │   │   ├─ LuauSparkdownVariableDefinition [592..603]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [592..598]
  │   │   │   │   ├─ LuauSparkdownVariableDefinition_begin_c1 592

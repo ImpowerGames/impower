@@ -498,10 +498,8 @@ text.source.sparkdown [0..712]
  │       ├─ punctuation.definition.comment.content.sd [587..588]: " "
  │       └─ punctuation.definition.comment.content.sd [588..589]: "d"
  ├─ Newline [589..590]: "\n"
- ├─ meta.embedded.line.luau [590..592]
- │   └─ comment.block.luau [590..592]
- │       ├─ comment.luau [590..591]: "]"
- │       └─ comment.luau [591..592]: "]"
+ ├─ comment.block.luau [590..592]
+ │   └─ comment.luau [590..592]: "]]"
  ├─ storage.modifier.scope.luau [592..597]: "local"
  ├─ punctuation.whitespace.optional.sd [597..598]: " "
  ├─ meta.embedded.line.luau [598..603]

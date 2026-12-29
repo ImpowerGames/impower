@@ -1214,6 +1214,7 @@ sparkdown [0..793]
  │   │   │   │   │   │       │       │       └─ LuauNumericDecimal_c2 699
  │   │   │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 699
  │   │   │   │   │   │       └─ LuauSparkdownReassignment_end 699
+ │   │   │   │   │   │           └─ LuauSparkdownReassignment_end_c1 699
  │   │   │   │   │   └─ LuauSparkdownRepeatLoop_end [699..705]
  │   │   │   │   │       ├─ LuauSparkdownRepeatLoop_end_c1 [699..700]
  │   │   │   │   │       │   └─ OptionalWhitespace [699..700]: " "
@@ -1369,6 +1370,7 @@ sparkdown [0..793]
  │   │   │   │       │       │       └─ LuauNumericDecimal_c2 765
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 765
  │   │   │   │       └─ LuauSparkdownReassignment_end 765
+ │   │   │   │           └─ LuauSparkdownReassignment_end_c1 765
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [765..769]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [765..766]
  │   │   │       │   └─ OptionalWhitespace [765..766]: " "

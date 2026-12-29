@@ -205,6 +205,7 @@ sparkdown [0..362]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 142
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 142
  │   │   │   └─ LuauSparkdownVariableDefinition_end 142
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 142
  │   │   ├─ Newline [142..143]: "\n"
  │   │   ├─ LuauSparkdownVariableDefinition [143..178]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [143..151]
@@ -259,6 +260,7 @@ sparkdown [0..362]
  │   │   │   │       ├─ LuauNumericDecimal_c1 [177..178]: "3"
  │   │   │   │       └─ LuauNumericDecimal_c2 178
  │   │   │   └─ LuauSparkdownVariableDefinition_end 178
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 178
  │   │   ├─ Newline [178..179]: "\n"
  │   │   ├─ LuauFunctionDefinition [179..203]
  │   │   │   ├─ LuauFunctionDefinition_begin [179..196]
