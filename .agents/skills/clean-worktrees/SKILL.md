@@ -45,9 +45,10 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record)
 - the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one)
 - the filer job directories under `<main checkout>.filer-jobs`
-- redgreen snapshots and test-suite run folders under the main checkout's `.tmp/` (whose other entries it lists and keeps)
+- redgreen snapshots, test-suite runs, driver scratch and caches under the main checkout's `.tmp/` (whose other entries it lists and keeps)
 - test-suite runs under its `.git/test-suites/`
 - the session scratch of every runner layout (the CLI's checkout folder, the desktop app's project folders and its `s` folder, as the [runner writing notes](../references/runner-writing.md) give them): `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, and the loose files of a session whose every writer directory goes
+- expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots
 - killed review launchers' `impower-codex-home-*` login copies
 

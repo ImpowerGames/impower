@@ -1,3 +1,4 @@
+import { newestLocal, newestLocals } from "../program/localPlaces";
 import type { InkObject } from "./Object";
 import { ObjectValue, VariablePointerValue } from "./Value";
 import type { FrameLink, Literal, SavedFrame, SavedLocal, SaveValue } from "../vm";
@@ -74,11 +75,9 @@ const pointedValue = (
 const savedScopesOf = (frames: FrameMaps, scopes: readonly Map<string, InkObject>[]): SavedLocal[][] =>
   scopes.map((scope) => {
     const saved: SavedLocal[] = [];
-    for (const [name, value] of scope) {
-      if (!name.includes("$")) {
-        const literal = literalOfValue(pointedValue(frames, value));
-        saved.push(literal === undefined ? { name } : { name, value: literal });
-      }
+    for (const [name, key] of newestLocals(scope)) {
+      const literal = literalOfValue(pointedValue(frames, scope.get(key)));
+      saved.push(literal === undefined ? { name } : { name, value: literal });
     }
     return saved;
   });
@@ -91,14 +90,15 @@ const linksOf = (frames: FrameMaps, index: number): FrameLink[] => {
   const seen = new Set<string>();
   const links: FrameLink[] = [];
   for (let s = scopes.length - 1; s >= 0; s -= 1) {
-    for (const [name, value] of scopes[s]!) {
-      if (seen.has(name) || name.includes("$")) {
+    for (const [name, key] of newestLocals(scopes[s]!)) {
+      if (seen.has(name)) {
         continue;
       }
       seen.add(name);
-      const slot = value instanceof VariablePointerValue ? slotOf(frames, scopes[s]!, name) : undefined;
+      const isLinked = scopes[s]!.get(key) instanceof VariablePointerValue;
+      const slot = isLinked ? slotOf(frames, scopes[s]!, key) : undefined;
       const owner = slot ? frames.findIndex((maps) => maps.includes(slot.scope)) : -1;
-      if (slot && owner >= 0 && owner !== index && slot.name === name) {
+      if (slot && owner >= 0 && owner !== index && newestLocal(slot.scope, name) === slot.name) {
         links.push({ name, frame: owner, scope: frames[owner]!.indexOf(slot.scope) });
       }
     }
@@ -195,9 +195,8 @@ const localSlotOf = (
   name: string,
 ): { scope: Map<string, InkObject>; name: string } | undefined => {
   for (let s = scopes.length - 1; s >= 0; s -= 1) {
-    if (scopes[s]!.has(name)) {
-      return slotOf(frames, scopes[s]!, name);
-    }
+    const key = newestLocal(scopes[s]!, name);
+    if (key !== undefined) return slotOf(frames, scopes[s]!, key);
   }
   return undefined;
 };

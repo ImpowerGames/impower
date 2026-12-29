@@ -1,14 +1,8 @@
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { ConstValue, JUMP_LUAU, Op } from "../../../../../program/ProgramInstructions";
 import { isStateAwareStdLib } from "../../../../../program/stdlib/StdLibSignatures";
+import { placedPath } from "../../../../../program/localPlaces";
 import type { Story } from "../Story";
-
-export function emitMemberRead(
-  emitter: ProgramEmitter,
-  [library, ...members]: readonly string[],
-): void {
-  emitMembers(emitter, emitter.variable(library!), members);
-}
 
 export function emitMembers(
   emitter: ProgramEmitter,
@@ -41,12 +35,14 @@ export function emitUnlessReplaced(
 
 export function emitLibraryMember(
   emitter: ProgramEmitter,
-  path: readonly string[],
+  [library, ...members]: readonly string[],
+  place: string,
   emitBuiltin: () => void,
   emitOperators: () => void = () => {},
 ): void {
-  emitUnlessReplaced(emitter, emitter.variable(path[0]!), emitBuiltin, () => {
-    emitMemberRead(emitter, path);
+  const variable = emitter.variable(`${library}${place}`);
+  emitUnlessReplaced(emitter, variable, emitBuiltin, () => {
+    emitMembers(emitter, variable, members);
     emitOperators();
   });
 }
@@ -58,10 +54,11 @@ export class LibraryConstant {
     public readonly path: readonly string[],
     private readonly _mayReadLocal: boolean = false,
     private readonly _operators: readonly string[] = [],
+    private readonly _place: string = "",
   ) {}
 
   withOperator(nativeName: string): LibraryConstant {
-    return new LibraryConstant(this.path, this._mayReadLocal, [...this._operators, nativeName]);
+    return new LibraryConstant(this.path, this._mayReadLocal, [...this._operators, nativeName], this._place);
   }
 
   get library(): string {
@@ -77,7 +74,7 @@ export class LibraryConstant {
   }
 
   get resolutionKey(): string | null {
-    return this._hidden ? `library:${this.path.join(".")}` : null;
+    return this._hidden ? `library:${placedPath(this.path, this._place)}` : null;
   }
 
   Emit(emitter: ProgramEmitter, emitConstant: () => void): void {
@@ -87,7 +84,7 @@ export class LibraryConstant {
       return;
     }
     emitter.recordResolution(key);
-    emitLibraryMember(emitter, this.path, emitConstant, () => {
+    emitLibraryMember(emitter, this.path, this._place, emitConstant, () => {
       for (const operator of this._operators) {
         const op = isStateAwareStdLib(operator) ? Op.CallStd : Op.Native;
         emitter.emit(op, emitter.string(operator), 1);
