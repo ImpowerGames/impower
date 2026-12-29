@@ -1,3 +1,4 @@
+import { GLOBAL_PLACE } from "../../../../program/localPlaces";
 import { AuthorWarning } from "./AuthorWarning";
 import { bumpCompileEpoch } from "./CompileEpoch";
 import {
@@ -467,7 +468,7 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+    return assignment.place === GLOBAL_PLACE || !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
   }
 
   public BindsLocally(name: string, node: ParsedObject): boolean {
@@ -853,7 +854,7 @@ export class Story extends FlowBase {
   private NamesLocal(reference: VariableReference): boolean {
     const [name] = reference.path;
     if (name === undefined || name === GLOBALS_TABLE_NAME) return false;
-    const variable = this.ResolveVariableWithName(name, reference);
+    const variable = this.ResolveVariableWithName(name, reference, reference.place);
     return variable.found && !variable.isGlobal;
   }
 

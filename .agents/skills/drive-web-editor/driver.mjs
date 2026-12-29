@@ -15,6 +15,7 @@ import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, open
 import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
 import { isRefusedProjectDirectory } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
+import { useWorktreeTemp } from "./worktree-temp.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SKILL_DIR, "..", "..", "..");
@@ -4288,6 +4289,7 @@ const runAsCli =
   fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 
 const [cmd, ...rest] = runAsCli ? process.argv.slice(2) : ["__imported__"];
+if (runAsCli) useWorktreeTemp();
 if (runAsCli && cmd === "audit" && hasDisplayFlags(DISPLAY)) {
   die("audit chooses its own viewports and themes; --viewport, --color-scheme and --theme do not apply to it (--device android does)");
 }

@@ -14,7 +14,7 @@ It needs the same-origin launch `up` makes by default. Each browser takes a prof
 
 Without `--project` it plays the fixture in `fixtures/line-timing/`: `project/` is the game, `lines.json` lists the line each click fires, and `SOURCE.md` says where the pictures come from. A click that fires another line than the listed one fails.
 
-`--project <dir>` plays a real project from each `<line>:<clicks>` of `--cases`, a line of its `main.sd` and how many clicks to follow it for. The evidence holds the project's words and pictures, so for a project outside the repository `--out` must be outside it too. Keep a private project out of published reports.
+`--project <dir>` plays a real project from each `<line>:<clicks>` of `--cases`, a line of its `main.sd` and how many clicks to follow it for. The evidence holds the project's words and pictures, so for a project outside the repository `--out` must be outside it too. Without `--out` it goes to a new directory in the checkout's ignored `.tmp/`, which clean-worktrees removes after 24 hours. Keep a private project out of published reports.
 
 `--browsers <n>` is how many fresh browsers play the cases (1 by default) and `--repeat <n>` how often each plays them (2 by default). The first time a browser plays a line is reported in a table of its own, because its pictures are drawn then.
 

@@ -285,7 +285,7 @@ function flowHeadedBy(
   if (scene) {
     const own = scene.varargs[0];
     const branchVararg = parameters?.vararg;
-    const sceneLocals = bodyLocalsOf(tree, () => documentText).flowLocals(scene.header.from);
+    const sceneLocals = bodyLocalsOf(tree, () => documentText).flowLocals(scene.header.from, header.from);
     return {
       header,
       sceneHeader: scene.header,
