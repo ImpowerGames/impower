@@ -537,6 +537,7 @@ await check("strandedBranches keys the log by branch, so a worktree recreated at
   assert.deepEqual(strandedBranches(""), []);
 });
 
+const FINISH_BY_NAME = "once nothing holds it, `--apply --root <main> --remove <path>` deletes it";
 const LINK_ADVICE = "git worktree remove follows a junction and deletes what it points at, so remove the link itself by hand and run again";
 await check("linkReason names a link leading outside the tree, or a directory it could not read, and nothing for a tree whose links stay inside it", () => {
   const dir = path.resolve("/repo/impower.worktrees/fix/1-x");
@@ -781,7 +782,7 @@ function makeWorld() {
         const t = byBranch(m[1]);
         return ok((t.reflog ?? [`${t.head}\tcommit: work`, "base\tbranch: Created from origin/main"]).join("\n"));
       }
-      if ((m = /^worktree remove (.+)$/.exec(a))) {
+      if ((m = /^-c core\.longpaths=true worktree remove (.+)$/.exec(a))) {
         const t = tree(m[1]);
         if (!t) return fail(`fatal: '${m[1]}' is not a working tree`, 128);
         if (t.removeThrows) {
@@ -1121,7 +1122,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       ["docs/10-merged-gone", "removed", `removed the empty docs${path.sep}`],
       ["perf/23-rmdir-busy", "removed", `the empty perf${path.sep} could not be removed (EBUSY)`],
       ["fix/30-ff-merged", "removed"],
-      ["fix/31-blocked-first", "removed", `git worktree remove stopped part-way (error: failed to delete '${R("impower.worktrees/fix/31-blocked-first")}': Filename too long) and dropped its record; the rest of the directory was removed directly`],
+      ["fix/31-blocked-first", "failed", `git worktree remove stopped part-way (error: failed to delete '${R("impower.worktrees/fix/31-blocked-first")}': Filename too long) and dropped its record, so ${R("impower.worktrees/fix/31-blocked-first")} is no longer a worktree; 1.0 GB remain there and nothing more was removed; ${FINISH_BY_NAME}, then \`git branch -D fix/31-blocked-first\`; the branch stays until then`],
       ["fix/9-held", "kept", "the directory could not be renamed (EPERM), which on Windows happens while a process has a file open or its current directory inside it; no process names the path, so find what has a file open in it (an editor, an indexer, a shell) and run again"],
       ["fix/22-commits-late", "kept", "changed since it was classified: 1 commit not on origin/main; the tree is untouched"],
       ["fix/24-size-throws", "kept", "could not be sized (the sizing walk failed); the tree is untouched"],
@@ -1129,7 +1130,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       ["fix/32-probe-taken", "kept", `${R("impower.worktrees/fix/32-probe-taken.removing")} already exists, which is what an interrupted run leaves beside a worktree; check it and rename it back or delete it by hand, then run again`],
       ["fix/33-switched-late", "kept", "changed since it was classified: now on feat/other; the tree is untouched"],
       ["fix/35-refuses-late", "kept", `git worktree remove refused (fatal: '${R("impower.worktrees/fix/35-refuses-late")}' contains modified or untracked files, use --force to delete it) and kept its record; nothing more was touched`],
-      ["fix/14-grabbed", "failed", `git worktree remove stopped part-way (error: failed to delete '${R("impower.worktrees/fix/14-grabbed")}': Permission denied) and dropped its record, so ${R("impower.worktrees/fix/14-grabbed")} is no longer a worktree; 1.5 GB remain there; delete the directory by hand once nothing holds it, then \`git branch -D fix/14-grabbed\`; the branch stays until then`],
+      ["fix/14-grabbed", "failed", `git worktree remove stopped part-way (error: failed to delete '${R("impower.worktrees/fix/14-grabbed")}': Permission denied) and dropped its record, so ${R("impower.worktrees/fix/14-grabbed")} is no longer a worktree; 1.5 GB remain there and nothing more was removed; ${FINISH_BY_NAME}, then \`git branch -D fix/14-grabbed\`; the branch stays until then`],
       ["fix/15-branch-fails", "failed", "the directory is gone; git branch -D fix/15-branch-fails failed (error: could not delete 'fix/15-branch-fails'), so delete the branch by hand"],
       ["fix/36-remove-throws", "failed", "git could not be started; the directory is still there"],
       ["ci/40-grabbed-alone", "failed", "1.5 GB remain there"],
@@ -1143,12 +1144,13 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       [rel(R("impower.worktrees/fix/husk-old")), "kept", "(not a worktree)"],
     ]);
     assert.equal(r.status, 1, `exit code ${r.status} though a removal failed:\n${r.out}`);
-    assert.match(r.out, /Removed 8 worktrees and their branches, freeing 10\.0 GB; 38 worktrees kept; 6 failed \(see the rows above for what is left\); 4 directories under the worktrees root are not worktrees \(819\.2 MB\)\. Free space now 26\.0 GB\./);
-    assert.deepEqual(w.removed.sort(), ["docs/10-merged-gone", "fix/1-merged-gone", "fix/15-branch-fails", "fix/2-merged-kept-remote", "fix/30-ff-merged", "fix/31-blocked-first", "fix/45-link-in", "fix/48-crashed-driver", "perf/23-rmdir-busy"]);
-    assert.deepEqual(w.branchesDeleted.sort(), ["docs/10-merged-gone", "fix/1-merged-gone", "fix/2-merged-kept-remote", "fix/30-ff-merged", "fix/31-blocked-first", "fix/45-link-in", "fix/48-crashed-driver", "perf/23-rmdir-busy"]);
-    for (const b of ["ci/40-grabbed-alone", "fix/14-grabbed", "fix/15-branch-fails", "fix/21-no-reflog", "fix/22-commits-late", "fix/25-dirty-late", "fix/32-probe-taken", "fix/33-switched-late", "fix/35-refuses-late", "fix/36-remove-throws", "fix/37-stacked-ff", "fix/38-partial-reflog", "fix/42-list-fails", "fix/43-rename-back-fails", "fix/44-link-out", "fix/46-unreadable", "fix/9-held", "main", "trunk"]) assert.ok(w.branches.has(b), `the branch ${b} was deleted`);
+    assert.match(r.out, /Removed 7 worktrees and their branches, freeing 9\.0 GB; 38 worktrees kept; 7 failed \(see the rows above for what is left\); 4 directories under the worktrees root are not worktrees \(819\.2 MB\)\. Free space now 26\.0 GB\./);
+    assert.deepEqual(w.removed.sort(), ["docs/10-merged-gone", "fix/1-merged-gone", "fix/15-branch-fails", "fix/2-merged-kept-remote", "fix/30-ff-merged", "fix/45-link-in", "fix/48-crashed-driver", "perf/23-rmdir-busy"]);
+    assert.deepEqual(w.branchesDeleted.sort(), ["docs/10-merged-gone", "fix/1-merged-gone", "fix/2-merged-kept-remote", "fix/30-ff-merged", "fix/45-link-in", "fix/48-crashed-driver", "perf/23-rmdir-busy"]);
+    for (const b of ["ci/40-grabbed-alone", "fix/14-grabbed", "fix/15-branch-fails", "fix/31-blocked-first", "fix/21-no-reflog", "fix/22-commits-late", "fix/25-dirty-late", "fix/32-probe-taken", "fix/33-switched-late", "fix/35-refuses-late", "fix/36-remove-throws", "fix/37-stacked-ff", "fix/38-partial-reflog", "fix/42-list-fails", "fix/43-rename-back-fails", "fix/44-link-out", "fix/46-unreadable", "fix/9-held", "main", "trunk"]) assert.ok(w.branches.has(b), `the branch ${b} was deleted`);
     for (const b of ["fix/21-no-reflog", "fix/25-dirty-late", "fix/32-probe-taken", "fix/33-switched-late", "fix/35-refuses-late", "fix/36-remove-throws", "fix/37-stacked-ff", "fix/38-partial-reflog", "fix/42-list-fails", "fix/44-link-out", "fix/46-unreadable", "fix/9-held", "main-copy", "trunk-copy"]) assert.ok(w.trees.some((t) => same(t.path, R("impower.worktrees", b))) && w.disk.has(R("impower.worktrees", b).toLowerCase()), `the tree ${b} was removed or lost its record`);
     assert.ok(w.disk.get(R("impower.worktrees/fix/14-grabbed").toLowerCase())?.gutted, "the gutted tree's husk is gone");
+    assert.equal(w.disk.get(R("impower.worktrees/fix/31-blocked-first").toLowerCase())?.size, 1 * GB, "more was deleted after git stopped part-way");
     assert.ok(w.disk.has(`${R("impower.worktrees/fix/43-rename-back-fails")}.removing`.toLowerCase()), "the probe that could not be renamed back is gone");
     assert.deepEqual(w.emptyDirsRemoved, ["docs"]);
     const probed = ["fix/1-merged-gone", "fix/2-merged-kept-remote", "docs/10-merged-gone", "fix/14-grabbed", "fix/15-branch-fails", "perf/23-rmdir-busy", "fix/30-ff-merged", "fix/31-blocked-first", "fix/35-refuses-late", "fix/36-remove-throws", "ci/40-grabbed-alone", "fix/42-list-fails", "fix/43-rename-back-fails", "fix/45-link-in", "fix/48-crashed-driver"].map((b) => R("impower.worktrees", b));
@@ -1169,7 +1171,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     assert.ok(!logged.some((row) => row.decision === "removing" && same(row.path, R("impower.worktrees/fix/44-link-out"))), "a tree kept for its link was recorded as removing");
     assert.equal(logged.filter((row) => row.decision && row.decision !== "removing").length, rows(r.out) - 4, "the log does not hold every worktree row, or holds a stray one");
     assert.ok(!logged.some((row) => row.path && same(row.path, R("impower.worktrees/fix/husk-old"))), "a stray directory was recorded as a decision");
-    assert.match(logged.at(-1).summary, /^Removed 8 worktrees/);
+    assert.match(logged.at(-1).summary, /^Removed 7 worktrees/);
   });
 
   await step("a second --apply lists the gutted tree's husk and the type directory holding another with the branches they stranded, lists the branch a failed deletion left with no directory, keeps the held tree again, and removes what it can now", async () => {
@@ -1192,7 +1194,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     ]);
     assert.ok(!rowFor(r.out, `${rel(R("impower.worktrees/fix/15-branch-fails"))}  `).row.includes("(not a worktree)"), "the stranded branch row reads as a directory");
     assert.equal(r.out.split(/\r?\n/).filter((l) => l.includes("  fix/43-rename-back-fails  ")).length, 1, "the branch of the probe that could not be renamed back was listed as stranded too");
-    assert.match(r.out, /Removed 3 worktrees and their branches, freeing 3\.0 GB; 38 worktrees kept; 7 directories under the worktrees root are not worktrees \(4\.8 GB\); 1 branch whose worktree is gone is still local \(fix\/15-branch-fails\)\./);
+    assert.match(r.out, /Removed 3 worktrees and their branches, freeing 3\.0 GB; 38 worktrees kept; 8 directories under the worktrees root are not worktrees \(5\.8 GB\); 1 branch whose worktree is gone is still local \(fix\/15-branch-fails\)\./);
     assert.ok(w.branches.has("fix/15-branch-fails"), "the stranded branch was deleted by the listing");
   });
 
@@ -1207,7 +1209,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
       [rel(R("impower.worktrees/ci")), "keep", "(not a worktree)", "; its branch ci/40-grabbed-alone is still local"],
       [rel(R("impower.worktrees/fix/15-branch-fails")), "keep", "  fix/15-branch-fails  ", "its branch fix/15-branch-fails is still local and no worktree holds it"],
     ]);
-    assert.match(r.out, /0 to remove \(0 B\), 38 kept; 7 directories under the worktrees root are not worktrees \(4\.8 GB\); 1 branch whose worktree is gone is still local \(fix\/15-branch-fails\); the processes on this machine could not be listed \(powershell\.exe not found\), which kept every worktree\./);
+    assert.match(r.out, /0 to remove \(0 B\), 38 kept; 8 directories under the worktrees root are not worktrees \(5\.8 GB\); 1 branch whose worktree is gone is still local \(fix\/15-branch-fails\); the processes on this machine could not be listed \(powershell\.exe not found\), which kept every worktree\./);
   });
 
   await step("a stranded branch's commits are read again before -D is advised, a branch a registered worktree holds is not listed as stranded, and a branch stranded at a path a later worktree reused is still listed", async () => {
@@ -1557,7 +1559,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     expectRows((await run(mainFn, pw, MAIN, "--apply", "--root", MAIN)).out, [["fix/107-links-left", "removed", "git worktree remove reported success but left the directory with 2 links in it; they were unlinked, targets untouched, and the directory was removed directly"]]);
     assert.ok(!pw.disk.has(at.toLowerCase()), "the directory a removed row names is still there");
     assert.ok(!pw.branches.has("fix/107-links-left"), "the branch is still there");
-    for (const [leaves, freed, remains] of [["held", "12.0 GB", "(EPERM); 0 B remain there; once"], ["links held", "12.0 GB", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there; once"], ["unreadable", "11.0 GB", "(EPERM); 0 B remain there, and 1 directory or link inside it could not be read (node_modules: EACCES); once"]]) {
+    for (const [leaves, freed, remains] of [["held", "11.0 GB", "(EPERM); 0 B remain there; once"], ["links held", "11.0 GB", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there; once"], ["unreadable", "10.0 GB", "(EPERM); 0 B remain there, and 1 directory or link inside it could not be read (node_modules: EACCES); once"]]) {
       const { pw: stuck, at: left } = leaving(leaves);
       const r = await run(mainFn, stuck, MAIN, "--apply", "--root", MAIN);
       assert.equal(r.status, 1, r.out);
@@ -2171,12 +2173,47 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     assert.ok(pw.branchesDeleted.includes("fix/62-shared"), `the branch a dead record held was not deleted:\n${r.out}`);
     assert.match(r.out, /^removed\s+impower\.worktrees.fix.62-shared\s/m);
   });
+  await step("a removal git stopped part-way deletes nothing more, stays listed with the command that finishes it, and goes by name with the .git git left", async () => {
+    const at = R("impower.worktrees/fix/108-stopped");
+    const record = path.join(MAIN, ".git", "worktrees", "108-stopped");
+    const stopped = async (names = [], { live = false } = {}) => {
+      const pw = makeWorld();
+      addTree(pw, { path: at, branch: "fix/108-stopped", size: 2 * GB, blockedFirst: true });
+      const { exists, readFile } = pw.deps;
+      pw.deps.exists = (p) => (same(p, path.join(at, ".git")) ? pw.disk.has(at.toLowerCase()) : exists(p));
+      pw.deps.readFile = (p) => (same(p, path.join(at, ".git")) ? `gitdir: ${record}\n` : readFile(p));
+      pw.deps.lstat = (p) => {
+        if (same(p, record) ? live : pw.deps.exists(p)) return {};
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      };
+      const r = await run(mainFn, pw, MAIN, "--apply", "--root", MAIN, ...names);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.out, /^failed\s+.*108-stopped\s.*stopped part-way.*2\.0 GB remain there and nothing more was removed; once nothing holds it, `--apply --root <main> --remove <path>` deletes it/m);
+      assert.equal(pw.disk.get(at.toLowerCase())?.size, 2 * GB, "more was deleted after git stopped part-way");
+      assert.ok(pw.branches.has("fix/108-stopped"), "the branch of a directory still there was deleted");
+      return pw;
+    };
+    const finish = (pw) => run(mainFn, pw, MAIN, "--apply", "--root", MAIN, "--remove", at);
+    for (const names of [[], ["--remove", at]]) {
+      const pw = await stopped(names);
+      expectRows((await run(mainFn, pw, MAIN)).out, [[rel(at), "keep", "(not a worktree)", "2.0 GB", "failed to remove it (git worktree remove stopped part-way", FINISH_BY_NAME]]);
+      const done = await finish(pw);
+      assert.equal(done.status, 0, done.out);
+      assert.ok(!pw.disk.has(at.toLowerCase()), "the leftover could not be finished by name");
+    }
+    const taken = await stopped([], { live: true });
+    assert.match((await finish(taken)).out, /holds a \.git but is not a registered worktree/);
+    const undropped = await stopped();
+    undropped.log = undropped.log.map((line) => JSON.stringify({ ...JSON.parse(line), dropped: undefined }));
+    assert.match((await finish(undropped)).out, /holds a \.git but is not a registered worktree/);
+    for (const pw of [taken, undropped]) assert.ok(pw.disk.has(at.toLowerCase()), "a directory whose .git may be in use was deleted");
+  });
   await step("--remove reports a removal git could not finish as failed, with what remains", async () => {
     const pw = makeWorld();
     const t = treeOf(pw, "fix/14-grabbed");
     const r = await run(mainFn, pw, MAIN, "--apply", "--root", MAIN, "--remove", t.path);
     assert.equal(r.status, 1, r.out);
-    assert.match(r.out, /^failed\s+.*14-grabbed\s+.*stopped part-way.*1\.5 GB remain there; delete the directory by hand/m);
+    assert.match(r.out, /^failed\s+.*14-grabbed\s+.*stopped part-way.*1\.5 GB remain there and nothing more was removed; once nothing holds it, `--apply --root <main> --remove <path>` deletes it/m);
     assert.deepEqual(pw.branchesDeleted, []);
     assert.equal(JSON.parse(pw.log.at(-1)).decision, "failed");
   });
@@ -2686,7 +2723,7 @@ try {
   await control("git's record is not compared again", [["listed.length === 1 && [\"head\"", "true || [\"head\""]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned", "fix/107-late: expected kept, got removed"]);
   await control("a replaced directory is not noticed", [["if (deps.dirIdentity(abs) !== dir || ", "if ("]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   await control("a path that is no readable directory is removed", [["  if (!dir) die(", "  if (false) die("]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
-  await control("a new checkout is not noticed", [["(!live && deps.exists(path.join(abs, \".git\")))", "false"]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
+  await control("a new checkout is not noticed", [["!== dir || strangeGit())", "!== dir)"]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   await control("uncommitted changes are not looked for again", [["  if (live) refuseDirty();\n", ""]], ["--remove leaves a directory that changed hands, lost its .git, moved or was replaced, locked or edited while it was scanned"]);
   const oneDirectory = "worktrees git lists in one directory are all kept";
   await control("worktrees that share a directory are judged", [["  if (shared) return shared;\n", ""]], [oneDirectory]);
@@ -2761,8 +2798,12 @@ try {
   await control("the probe name is not checked before use", [["if (deps.exists(probe)) return kept(", "if (false) return kept("]], ["row for fix/32-probe-taken does not say"]);
   await control("the branch is deleted without reading its commits again", [["if (own.status !== 0 || (Number(own.out) > 0 && !mergedPr)) return kept(", "if (false) return kept("], ["if (Number(own.out) > 0) {", "if (false) {"]], ["fix/22-commits-late: expected kept, got removed"]);
   await control("the checked-out branch is not read again", [["if (head.status !== 0 || head.out !== ref) return kept(", "if (false) return kept("]], ["fix/33-switched-late: expected kept, got removed"]);
-  await control("a refusal that kept git's record is removed directly", [["    if (reg.registered) {", "    if (false) {"]], ["fix/35-refuses-late: expected kept, got removed"]);
-  await control("a registration that could not be read is read as dropped", [["if (!reg.known) return failed(", "if (false) return failed("]], ["fix/42-list-fails: expected failed, got removed"]);
+  await control("a refusal that kept git's record is removed directly", [["    if (reg.registered) {", "    if (false) {"]], ["fix/35-refuses-late: expected kept, got failed"]);
+  await control("a registration that could not be read is read as dropped", [["if (!reg.known) return failed(", "if (false) return failed("]], ["row for fix/42-list-fails does not say"]);
+  await control("a removal git stopped part-way is finished directly", [["    const remaining = await bytesUnder(abs, deps);\n    return {", "    const remaining = await bytesUnder(abs, deps);\n    deps.removeDir(abs);\n    return {"]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("git removes a worktree without long path support", [['"-c", "core.longpaths=true", ', ""]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("a leftover's .git is trusted without a part-way stop in the log", [["known?.dropped && namesDroppedRecord", "namesDroppedRecord"]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("a leftover's .git is trusted though its record is in use", [[" && isGone(gitDir, deps);\n  } catch {", ";\n  } catch {"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a removal is not recorded before it starts", [["const starting = () => record(", "const starting = () => (() => {})("]], [`no removing row for ${path.join("fix", "1-merged-gone")} in the log`]);
   await control("a stray type directory is not matched to the removal it holds", [["const held = unfinishedRemovals(log).filter((r) => isUnder(r.path, p));", "const held = [];"]], [`row for ${rel(R("impower.worktrees/ci"))} does not say`]);
   await control("a branch stranded with no directory is not listed", [["for (const r of strandedBranches(earlier)) {", "for (const r of []) {"]], [`no row for ${rel(R("impower.worktrees/fix/15-branch-fails"))}`]);
@@ -2803,7 +2844,7 @@ try {
   await control("--remove follows a link it was named by", [["if (!entry && deps.isLink(abs)) die(", "if (false) die("]], ["--remove refuses a target that is itself a link"]);
   await control("--remove skips the rename probe", [["const held = await probeHeld(abs, deps);\n  if (held?.outcome", "const held = null;\n  if (held?.outcome"]], ["--remove refuses a worktree a process holds", "--remove refuses when an interrupted probe's leftover is beside the tree"]);
   await control("--remove takes a worktree git can no longer read", [["if (entry?.prunable) die(", "if (false) die("]], ["--remove refuses a worktree git can no longer read"]);
-  await control("--remove takes an unregistered directory holding its own .git", [["if (!entry && deps.exists(path.join(abs, \".git\"))) die(", "if (false) die("]], ["--remove refuses an unregistered directory holding its own .git"]);
+  await control("--remove takes an unregistered directory holding its own .git", [["  if (strangeGit()) die(", "  if (false) die("]], ["--remove refuses an unregistered directory holding its own .git"]);
   await control("--apply leaves a dead record that holds a removable worktree's branch", [["const dropped = pruneDeadRecords(entries, ctx, deps);\n    if (dropped.pruned.length) {\n      log(", "const dropped = { pruned: [] };\n    if (dropped.pruned.length) {\n      log("]], ["--apply prunes a dead record that holds a removable worktree's branch"]);
   await control("--remove takes a tree with uncommitted changes", [["if (dirty > 0) die(", "if (false) die("]], ["--remove refuses a tree with uncommitted changes"]);
   await control("--remove takes a tree that is in use", [["if (holds.length) die(", "if (false) die("]], ["--remove refuses a tree a process is using", "--remove refuses a tree whose dev servers are up", "--remove refuses when the processes cannot be listed"]);
@@ -3120,7 +3161,7 @@ try {
     assert.ok(fs.existsSync(driverDir("fix/1-merged-gone")), "the dry run removed a driver directory");
   });
 
-  await check("as a command, --apply removes the merged worktrees and their branches, finishes the one git could not, keeps the dirty one, the fresh ones, the expired one and a held tree untouched, and records every row with a removing row before each removal", () => {
+  await check("as a command, --apply removes the merged worktrees and their branches, takes one with paths over 260 characters through git, keeps the dirty one, the fresh ones, the expired one and a held tree untouched, and records every row with a removing row before each removal", () => {
     refreshFreshClaims();
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
     assert.equal(r.status, 0, r.out);
@@ -3163,8 +3204,9 @@ try {
     if (!WIN) return skip("the held tree and the part-way failure under --apply", "it depends on the system refusing a rename or a long path");
     expectRows(r.out, [
       ["fix/7-held", "kept", "the directory could not be renamed (EPERM), which on Windows happens while a process has a file open or its current directory inside it; no process names the path"],
-      ["fix/9-deep", "removed", "git worktree remove stopped part-way (error: failed to delete '", "': Filename too long) and dropped its record; the rest of the directory was removed directly"],
+      ["fix/9-deep", "removed", "merged into origin/main; no origin/fix/9-deep"],
     ]);
+    assert.doesNotMatch(r.out, /stopped part-way|Filename too long/);
     assert.match(r.out, /Removed 4 worktrees and their branches/);
     assert.equal(fs.existsSync(wt("fix/9-deep")), false, "fix/9-deep is still on disk");
     assert.ok(fs.existsSync(path.join(wt("fix/7-held"), ".git")), "the held tree lost its .git link");
