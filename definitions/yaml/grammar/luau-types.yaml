@@ -1,10 +1,4 @@
 variables:
-  LUAU_SHARED_SCOPE_MODIFIER_WORD:
-    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    - store
-    - local
-    - const
-
   LUAU_TYPE_DECLARATION_GOES_ON:
     - '{{LUAU_COMMENT_START}}'
     - '{{LUAU_IDENTIFIER}}'
@@ -690,7 +684,8 @@ repository:
     name: invalid.illegal.type-name-qualifier.luau
     begin: '{{LUAU_TYPE_QUALIFICATION_OPEN}}'
     patterns: [LuauComment, ExtraWhitespace, Newline]
-    end: '{{LUAU_IDENTIFIER}}{{LUAU_TYPE_QUALIFIED_NAME_SEGMENT}}*'
+    # lookaround: Scene and Branch read a header on the next line (`type T = a.b.` and then `scene Start`). `scene` and `branch` are names in Luau, so no tighter name leaves them out, and the build tries this end before `stopBefore`.
+    end: (?!{{BEAT}}){{LUAU_IDENTIFIER}}{{LUAU_TYPE_QUALIFIED_NAME_SEGMENT}}*
     stopBefore:
       - '{{BEAT}}'
       - '{{WS}}*{{LUAU_TYPE_QUALIFICATION_RECOVERY}}'

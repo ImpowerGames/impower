@@ -158,3 +158,7 @@ define style.card { border = "1px solid rgb(0,0,0) calc(1em + 2px * 3 / 4 - 50%)
   function g<T, U...>(a: T, ...: U...): (T, U...) --[[c]] return a :: T < b end
   local r: string.T || number, s: typeof(a.b[1], (c)) , t: -> x, u: <T>(T) = {} :: {} & {read: write, read T}
   if x :: T? then f<<number, {T}>>(y :: any) end for i: number, v: {T}? in p do end
+type T = a.b.
+scene Start
+branch Next
+  local q: { x: a.b.c.

@@ -1188,6 +1188,12 @@ variables:
     - '{{LUAU_DECLARATION_NAME_AHEAD}}'
     - (?={{WS}}*function{{LUAU_NAME_END}})
 
+  LUAU_SHARED_SCOPE_MODIFIER_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - store
+    - local
+    - const
+
   LUAU_STORE_OR_CONST_WORD:
     - store
     - const
