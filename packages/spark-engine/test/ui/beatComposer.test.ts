@@ -560,6 +560,7 @@ describe("a screen whose styles pick pictures", () => {
         }),
         moving: () => options.moving ?? true,
         attached: (element) => element.id !== "detached",
+        keptHidden: (element) => element.id === "kept",
         hiddenOnceSettled: () => (element) => element.id === "hidden",
       },
     );
@@ -573,6 +574,13 @@ describe("a screen whose styles pick pictures", () => {
     const t = picturesOf();
     expect(targets(t.pictures.afterBeat(beatOf(1), [elementOf("box")]))).toEqual([[["box"], false]]);
     expect(t.resolved).toEqual([{ picture: "lit", instant: false }]);
+  });
+
+  test("a holder the script keeps hidden gets none, after a beat or now", () => {
+    const t = picturesOf();
+    expect(t.pictures.afterBeat(beatOf(1), [elementOf("kept")])).toEqual([]);
+    expect(t.pictures.now([elementOf("kept")])).toEqual([]);
+    expect(targets(t.pictures.now([elementOf("box")]))).toEqual([[["box"], true], [["box"], true]]);
   });
 
   test("a holder not seen yet, or on a screen that does not move, gets its picture at once", () => {
