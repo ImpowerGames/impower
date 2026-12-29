@@ -12,22 +12,32 @@ import { SYSTEM_TEMP_VARIABLE, TEMP_VARIABLES, systemTemp } from "../skills/driv
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FIXTURE = ".agents/test/scripts/fixtures/own-temp.mjs";
 
+function neededLine(file) {
+  const to = path.posix.relative(path.posix.dirname(file), FIXTURE);
+  const relative = to.startsWith(".") ? to : `./${to}`;
+  return file.endsWith(".sh") ? `[ -n "\${IMPOWER_CHECK_SCRATCH:-}" ] || exec node "$(dirname "$0")/${relative}" "$BASH" "$0" "$@"` : `import "${relative}";`;
+}
+
 function refusal(file, source) {
   const from = path.posix.dirname(file);
   const lines = source.split(/\r?\n/);
   if (file.endsWith(".sh")) {
     const first = lines.find((line) => line.trim() && !line.startsWith("#") && !/^set -\w+$/.test(line)) ?? "";
     const target = /^\[ -n "\$\{IMPOWER_CHECK_SCRATCH:-\}" \] \|\| exec node "\$\(dirname "\$0"\)\/([^"]+)" "\$BASH" "\$0" "\$@"$/.exec(first)?.[1];
-    return target && path.posix.join(from, target) === FIXTURE ? null : `${file}: its first command must run it through ${FIXTURE}`;
+    return target && path.posix.join(from, target) === FIXTURE ? null : `${file}: add this line as its first command, before it makes any file:\n${neededLine(file)}`;
   }
   const first = lines.find((line) => /^\s*import\b/.test(line)) ?? "";
   const target = /^import ["']([^"']+)["'];$/.exec(first)?.[1];
-  return target && path.posix.join(from, target) === FIXTURE ? null : `${file}: its first import must be ${FIXTURE}`;
+  return target && path.posix.join(from, target) === FIXTURE ? null : `${file}: add this line as its first import, above every other:\n${neededLine(file)}`;
 }
 
 const checks = fs.readFileSync(path.join(root, ".agents/scripts/agent-tooling-checks.txt"), "utf8").trim().split(/\r?\n/);
 assert.ok(checks.length > 100, `the manifest lists ${checks.length} checks`);
-assert.deepEqual(checks.map((file) => refusal(file, fs.readFileSync(path.join(root, file), "utf8"))).filter(Boolean), [], "every check keeps its scratch in its own folder");
+const refused = checks.map((file) => refusal(file, fs.readFileSync(path.join(root, file), "utf8"))).filter(Boolean);
+if (refused.length) {
+  console.error(`Every check keeps its scratch in one folder of its own, which ${FIXTURE} makes and removes. These do not load it first:\n\n${refused.join("\n\n")}`);
+  process.exit(1);
+}
 
 const wrapped = '[ -n "${IMPOWER_CHECK_SCRATCH:-}" ] || exec node "$(dirname "$0")/../scripts/fixtures/own-temp.mjs" "$BASH" "$0" "$@"';
 for (const [file, source, accepted] of [
@@ -39,7 +49,13 @@ for (const [file, source, accepted] of [
   ["a.test.sh", `#!/usr/bin/env bash\nset -u\n${wrapped}\ndir=$(mktemp -d)`, true],
   ["a.test.sh", "#!/usr/bin/env bash\nset -u\ndir=$(mktemp -d)", false],
   ["a.test.sh", `#!/usr/bin/env bash\ndir=$(mktemp -d)\n${wrapped}`, false],
-]) assert.equal(refusal(`.agents/test/skills/${file}`, source) === null, accepted, source);
+]) {
+  const at = `.agents/test/skills/${file}`;
+  const said = refusal(at, source);
+  assert.equal(said === null, accepted, source);
+  if (said) assert.equal(refusal(at, `${said.split("\n")[1]}\n${source}`), null, said);
+}
+assert.equal(neededLine(".agents/test/a.test.mjs"), 'import "./scripts/fixtures/own-temp.mjs";');
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "own-temp-"));
 assert.match(path.basename(path.dirname(scratch)), CHECK_SCRATCH_NAME, "this check runs in its own folder");
