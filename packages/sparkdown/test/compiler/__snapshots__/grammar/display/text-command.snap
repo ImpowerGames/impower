@@ -33,7 +33,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [14..16]: "Go"
  │   │   │   │       │       │   ├─ Space [16..17]: " "
  │   │   │   │       │       │   ├─ TextCommand [17..25]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [17..18]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [17..18]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [17..18]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [18..24]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [18..24]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 18
@@ -56,7 +57,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │               │               ├─ LuauNumericDecimal_c1 [23..24]: "1"
  │   │   │   │       │       │   │   │               │               └─ LuauNumericDecimal_c2 24
  │   │   │   │       │       │   │   │               └─ TextCommandWords_c3 24
- │   │   │   │       │       │   │   └─ TextCommand_c3 [24..25]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [24..25]
+ │   │   │   │       │       │   │       └─ TextCommandClose [24..25]: ">"
  │   │   │   │       │       │   ├─ Space [25..26]: " "
  │   │   │   │       │       │   ├─ Word [26..29]: "now"
  │   │   │   │       │       │   └─ Punctuation [29..30]: "."
@@ -80,7 +82,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [33..35]: "Go"
  │   │   │   │       │       │   ├─ Space [35..36]: " "
  │   │   │   │       │       │   ├─ TextCommand [36..45]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [36..37]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [36..37]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [36..37]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [37..44]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [37..44]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 37
@@ -104,7 +107,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │               │               └─ LuauNumericDecimal_c2 43
  │   │   │   │       │       │   │   │               └─ TextCommandWords_c3 [43..44]
  │   │   │   │       │       │   │   │                   └─ ExtraWhitespace [43..44]: " "
- │   │   │   │       │       │   │   └─ TextCommand_c3 [44..45]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [44..45]
+ │   │   │   │       │       │   │       └─ TextCommandClose [44..45]: ">"
  │   │   │   │       │       │   ├─ Space [45..46]: " "
  │   │   │   │       │       │   ├─ Word [46..49]: "now"
  │   │   │   │       │       │   └─ Punctuation [49..50]: "."
@@ -128,7 +132,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [53..55]: "Go"
  │   │   │   │       │       │   ├─ Space [55..56]: " "
  │   │   │   │       │       │   ├─ TextCommand [56..59]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [56..57]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [56..57]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [56..57]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [57..58]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [57..58]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 57
@@ -141,10 +146,12 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c5 58
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c6 58
  │   │   │   │       │       │   │   │       └─ TextCommandContent_c7 58
- │   │   │   │       │       │   │   └─ TextCommand_c3 [58..59]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [58..59]
+ │   │   │   │       │       │   │       └─ TextCommandClose [58..59]: ">"
  │   │   │   │       │       │   ├─ Word [59..63]: "bold"
  │   │   │   │       │       │   ├─ TextCommand [63..67]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [63..64]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [63..64]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [63..64]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [64..66]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [64..66]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 64
@@ -157,7 +164,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c5 66
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c6 66
  │   │   │   │       │       │   │   │       └─ TextCommandContent_c7 66
- │   │   │   │       │       │   │   └─ TextCommand_c3 [66..67]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [66..67]
+ │   │   │   │       │       │   │       └─ TextCommandClose [66..67]: ">"
  │   │   │   │       │       │   ├─ Space [67..68]: " "
  │   │   │   │       │       │   ├─ Word [68..71]: "now"
  │   │   │   │       │       │   └─ Punctuation [71..72]: "."
@@ -204,7 +212,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [81..83]: "Go"
  │   │   │   │       │       │   ├─ Space [83..84]: " "
  │   │   │   │       │       │   ├─ TextCommand [84..92]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [84..85]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [84..85]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [84..85]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [85..91]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [85..91]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 85
@@ -227,7 +236,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │               │               ├─ LuauNumericDecimal_c1 [90..91]: "1"
  │   │   │   │       │       │   │   │               │               └─ LuauNumericDecimal_c2 91
  │   │   │   │       │       │   │   │               └─ TextCommandWords_c3 91
- │   │   │   │       │       │   │   └─ TextCommand_c3 [91..92]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [91..92]
+ │   │   │   │       │       │   │       └─ TextCommandClose [91..92]: ">"
  │   │   │   │       │       │   ├─ Space [92..93]: " "
  │   │   │   │       │       │   ├─ Word [93..96]: "now"
  │   │   │   │       │       │   └─ Punctuation [96..97]: "."
@@ -274,7 +284,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [106..108]: "Go"
  │   │   │   │       │       │   ├─ Space [108..109]: " "
  │   │   │   │       │       │   ├─ TextCommand [109..118]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [109..110]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [109..110]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [109..110]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [110..117]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [110..117]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 110
@@ -298,7 +309,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │               │               └─ LuauNumericDecimal_c2 116
  │   │   │   │       │       │   │   │               └─ TextCommandWords_c3 [116..117]
  │   │   │   │       │       │   │   │                   └─ ExtraWhitespace [116..117]: " "
- │   │   │   │       │       │   │   └─ TextCommand_c3 [117..118]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [117..118]
+ │   │   │   │       │       │   │       └─ TextCommandClose [117..118]: ">"
  │   │   │   │       │       │   ├─ Space [118..119]: " "
  │   │   │   │       │       │   ├─ Word [119..122]: "now"
  │   │   │   │       │       │   └─ Punctuation [122..123]: "."
@@ -345,7 +357,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [132..134]: "Go"
  │   │   │   │       │       │   ├─ Space [134..135]: " "
  │   │   │   │       │       │   ├─ TextCommand [135..138]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [135..136]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [135..136]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [135..136]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [136..137]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [136..137]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 136
@@ -358,10 +371,12 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c5 137
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c6 137
  │   │   │   │       │       │   │   │       └─ TextCommandContent_c7 137
- │   │   │   │       │       │   │   └─ TextCommand_c3 [137..138]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [137..138]
+ │   │   │   │       │       │   │       └─ TextCommandClose [137..138]: ">"
  │   │   │   │       │       │   ├─ Word [138..142]: "bold"
  │   │   │   │       │       │   ├─ TextCommand [142..146]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [142..143]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [142..143]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [142..143]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [143..145]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [143..145]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 143
@@ -374,7 +389,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c5 145
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c6 145
  │   │   │   │       │       │   │   │       └─ TextCommandContent_c7 145
- │   │   │   │       │       │   │   └─ TextCommand_c3 [145..146]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [145..146]
+ │   │   │   │       │       │   │       └─ TextCommandClose [145..146]: ">"
  │   │   │   │       │       │   ├─ Space [146..147]: " "
  │   │   │   │       │       │   ├─ Word [147..150]: "now"
  │   │   │   │       │       │   └─ Punctuation [150..151]: "."
@@ -421,7 +437,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   ├─ Word [160..162]: "Go"
  │   │   │   │       │       │   ├─ Space [162..163]: " "
  │   │   │   │       │       │   ├─ TextCommand [163..175]
- │   │   │   │       │       │   │   ├─ TextCommand_c1 [163..164]: "<"
+ │   │   │   │       │       │   │   ├─ TextCommand_c1 [163..164]
+ │   │   │   │       │       │   │   │   └─ TextCommandOpen [163..164]: "<"
  │   │   │   │       │       │   │   ├─ TextCommand_c2 [164..174]
  │   │   │   │       │       │   │   │   └─ TextCommandContent [164..174]
  │   │   │   │       │       │   │   │       ├─ TextCommandContent_c1 164
@@ -442,7 +459,8 @@ sparkdown [0..285]
  │   │   │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [171..174]: "0.5"
  │   │   │   │       │       │   │   │       │               └─ TextCommandArgument_c2 174
  │   │   │   │       │       │   │   │       └─ TextCommandContent_c7 174
- │   │   │   │       │       │   │   └─ TextCommand_c3 [174..175]: ">"
+ │   │   │   │       │       │   │   └─ TextCommand_c3 [174..175]
+ │   │   │   │       │       │   │       └─ TextCommandClose [174..175]: ">"
  │   │   │   │       │       │   ├─ Space [175..176]: " "
  │   │   │   │       │       │   ├─ Word [176..179]: "now"
  │   │   │   │       │       │   └─ Punctuation [179..180]: "."
@@ -489,7 +507,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   ├─ Word [193..195]: "Go"
  │   │       │   │   │       │   ├─ Space [195..196]: " "
  │   │       │   │   │       │   ├─ TextCommand [196..204]
- │   │       │   │   │       │   │   ├─ TextCommand_c1 [196..197]: "<"
+ │   │       │   │   │       │   │   ├─ TextCommand_c1 [196..197]
+ │   │       │   │   │       │   │   │   └─ TextCommandOpen [196..197]: "<"
  │   │       │   │   │       │   │   ├─ TextCommand_c2 [197..203]
  │   │       │   │   │       │   │   │   └─ TextCommandContent [197..203]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c1 197
@@ -512,7 +531,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   │   │               │               ├─ LuauNumericDecimal_c1 [202..203]: "1"
  │   │       │   │   │       │   │   │               │               └─ LuauNumericDecimal_c2 203
  │   │       │   │   │       │   │   │               └─ TextCommandWords_c3 203
- │   │       │   │   │       │   │   └─ TextCommand_c3 [203..204]: ">"
+ │   │       │   │   │       │   │   └─ TextCommand_c3 [203..204]
+ │   │       │   │   │       │   │       └─ TextCommandClose [203..204]: ">"
  │   │       │   │   │       │   ├─ Space [204..205]: " "
  │   │       │   │   │       │   ├─ Word [205..208]: "now"
  │   │       │   │   │       │   └─ Punctuation [208..209]: "."
@@ -532,7 +552,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   ├─ Word [214..216]: "Go"
  │   │       │   │   │       │   ├─ Space [216..217]: " "
  │   │       │   │   │       │   ├─ TextCommand [217..226]
- │   │       │   │   │       │   │   ├─ TextCommand_c1 [217..218]: "<"
+ │   │       │   │   │       │   │   ├─ TextCommand_c1 [217..218]
+ │   │       │   │   │       │   │   │   └─ TextCommandOpen [217..218]: "<"
  │   │       │   │   │       │   │   ├─ TextCommand_c2 [218..225]
  │   │       │   │   │       │   │   │   └─ TextCommandContent [218..225]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c1 218
@@ -556,7 +577,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   │   │               │               └─ LuauNumericDecimal_c2 224
  │   │       │   │   │       │   │   │               └─ TextCommandWords_c3 [224..225]
  │   │       │   │   │       │   │   │                   └─ ExtraWhitespace [224..225]: " "
- │   │       │   │   │       │   │   └─ TextCommand_c3 [225..226]: ">"
+ │   │       │   │   │       │   │   └─ TextCommand_c3 [225..226]
+ │   │       │   │   │       │   │       └─ TextCommandClose [225..226]: ">"
  │   │       │   │   │       │   ├─ Space [226..227]: " "
  │   │       │   │   │       │   ├─ Word [227..230]: "now"
  │   │       │   │   │       │   └─ Punctuation [230..231]: "."
@@ -576,7 +598,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   ├─ Word [236..238]: "Go"
  │   │       │   │   │       │   ├─ Space [238..239]: " "
  │   │       │   │   │       │   ├─ TextCommand [239..242]
- │   │       │   │   │       │   │   ├─ TextCommand_c1 [239..240]: "<"
+ │   │       │   │   │       │   │   ├─ TextCommand_c1 [239..240]
+ │   │       │   │   │       │   │   │   └─ TextCommandOpen [239..240]: "<"
  │   │       │   │   │       │   │   ├─ TextCommand_c2 [240..241]
  │   │       │   │   │       │   │   │   └─ TextCommandContent [240..241]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c1 240
@@ -589,10 +612,12 @@ sparkdown [0..285]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c5 241
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c6 241
  │   │       │   │   │       │   │   │       └─ TextCommandContent_c7 241
- │   │       │   │   │       │   │   └─ TextCommand_c3 [241..242]: ">"
+ │   │       │   │   │       │   │   └─ TextCommand_c3 [241..242]
+ │   │       │   │   │       │   │       └─ TextCommandClose [241..242]: ">"
  │   │       │   │   │       │   ├─ Word [242..246]: "bold"
  │   │       │   │   │       │   ├─ TextCommand [246..250]
- │   │       │   │   │       │   │   ├─ TextCommand_c1 [246..247]: "<"
+ │   │       │   │   │       │   │   ├─ TextCommand_c1 [246..247]
+ │   │       │   │   │       │   │   │   └─ TextCommandOpen [246..247]: "<"
  │   │       │   │   │       │   │   ├─ TextCommand_c2 [247..249]
  │   │       │   │   │       │   │   │   └─ TextCommandContent [247..249]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c1 247
@@ -605,7 +630,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c5 249
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c6 249
  │   │       │   │   │       │   │   │       └─ TextCommandContent_c7 249
- │   │       │   │   │       │   │   └─ TextCommand_c3 [249..250]: ">"
+ │   │       │   │   │       │   │   └─ TextCommand_c3 [249..250]
+ │   │       │   │   │       │   │       └─ TextCommandClose [249..250]: ">"
  │   │       │   │   │       │   ├─ Space [250..251]: " "
  │   │       │   │   │       │   ├─ Word [251..254]: "now"
  │   │       │   │   │       │   └─ Punctuation [254..255]: "."
@@ -625,7 +651,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   ├─ Word [260..262]: "Go"
  │   │       │   │   │       │   ├─ Space [262..263]: " "
  │   │       │   │   │       │   ├─ TextCommand [263..275]
- │   │       │   │   │       │   │   ├─ TextCommand_c1 [263..264]: "<"
+ │   │       │   │   │       │   │   ├─ TextCommand_c1 [263..264]
+ │   │       │   │   │       │   │   │   └─ TextCommandOpen [263..264]: "<"
  │   │       │   │   │       │   │   ├─ TextCommand_c2 [264..274]
  │   │       │   │   │       │   │   │   └─ TextCommandContent [264..274]
  │   │       │   │   │       │   │   │       ├─ TextCommandContent_c1 264
@@ -646,7 +673,8 @@ sparkdown [0..285]
  │   │       │   │   │       │   │   │       │               │   └─ TextCommandArgumentNumber [271..274]: "0.5"
  │   │       │   │   │       │   │   │       │               └─ TextCommandArgument_c2 274
  │   │       │   │   │       │   │   │       └─ TextCommandContent_c7 274
- │   │       │   │   │       │   │   └─ TextCommand_c3 [274..275]: ">"
+ │   │       │   │   │       │   │   └─ TextCommand_c3 [274..275]
+ │   │       │   │   │       │   │       └─ TextCommandClose [274..275]: ">"
  │   │       │   │   │       │   ├─ Space [275..276]: " "
  │   │       │   │   │       │   ├─ Word [276..279]: "now"
  │   │       │   │   │       │   └─ Punctuation [279..280]: "."

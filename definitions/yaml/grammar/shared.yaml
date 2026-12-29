@@ -622,6 +622,430 @@ variables:
 
   TEXT_DIRECTIVE_CONTENT: '{{TEXT_DIRECTIVE_UNIT}}+'
 
+  FLOW_BEAT_KEYWORDS:
+    words: [scene, branch]
+
+  IDENTIFIER_START_CHAR: _\p{L}
+
+  IDENTIFIER_END_CHAR: 0-9_\p{L}-
+
+  IDENTIFIER_START: '[{{IDENTIFIER_START_CHAR}}]'
+
+  IDENTIFIER_END: '[{{IDENTIFIER_END_CHAR}}]*'
+
+  IDENTIFIER_AT_PART_START: '[@][0-9_\p{L}]'
+
+  IDENTIFIER_AT_PART: '{{IDENTIFIER_AT_PART_START}}{{IDENTIFIER_END}}'
+
+  IDENTIFIER_GOES_ON:
+    - '[{{IDENTIFIER_END_CHAR}}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+
+  # lookaround: a trailing `-` is left to what follows the name: the `--`
+  # of a comment (`LuauComment`), or the `-` of an arrow
+  # (`DivertMark`) or of an operation (`LuauArithmeticOperation`). The
+  # class must take `-` inside a name (`bg-color`), so it cannot refuse it.
+  IDENTIFIER: '{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*(?<![-])'
+
+  # lookaround: LuauCompareOperator reads `==`, so the assignment's `=` is
+  # one that no second `=` follows. Some lists of rules that read a comparison
+  # and an assignment try the assignment first, so order cannot decide it.
+  LUAU_ASSIGNMENT_OPERATORS:
+    - \+=
+    - -=
+    - \/=
+    - \/\/=
+    - \*=
+    - '%='
+    - \^=
+    - \.\.=
+    - =(?!=)
+
+  # lookaround: LuauReassignment reads a variable named `scene` or `branch`
+  # that a line assigns to (`scene = 1`), so such a line opens no scene or
+  # branch. A rule left open by a missing closer ends at this pattern, and only
+  # what follows the word tells the two lines apart.
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})
+
+  LUAU_CLOSING_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - end
+    - else
+    - elseif
+    - until
+
+  LUAU_CLOSER: '{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}}'
+
+  DECIMAL_NUMBER: '[-]?(\d*[.])?\d+'
+
+  CONFIG_VALUE_NUMBER_DIGITS:
+    - \d+([.]\d*)?
+    - '[.]\d+'
+
+  CONFIG_VALUE_NUMBER_EXPONENT: '[eE][-+]?\d+'
+
+  DOUBLE_QUOTED_CHAR:
+    - \\.
+    - '[^"\r\n]'
+
+  SINGLE_QUOTED_CHAR:
+    - \\.
+    - '[^''\r\n]'
+
+  UNQUOTED_STYLE_VALUE_ESCAPED:
+    - '[0-9a-fA-F]{1,6}{{WS}}?'
+    - .
+
+  UNQUOTED_STYLE_VALUE_PART:
+    - '[\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}'
+    - '[^\\\s"''`<>=:(){}\[\],]'
+
+  RICH_TEXT_TAG_NAMES:
+    words: [
+      font-weight, line-height, uppercase, lowercase, smallcaps, allcaps, voffset, noparse, cspace, indent, color, align,
+      alpha, nobr, mark, size, sub, sup, br, b, i, u, s
+    ]
+
+  RICH_TEXT_TAG_VALUE:
+    - '"[^"\r\n]*"'
+    - '[^>\r\n]*'
+
+  RICH_TEXT_TAG_ASSIGNMENT: '{{#RichTextTagAssign}}(?<#RichTextTagValue>{{RICH_TEXT_TAG_VALUE}})'
+
+  LUAU_KEYWORD_START_BEHIND_AT:
+    - ^
+    - '[^\w]'
+
+  KEYWORD_START_BEHIND:
+    - ^
+    - '[^\w.@]'
+    - '{{LUAU_KEYWORD_START_BEHIND_AT}}@'
+
+  LUAU_KEYWORDS_BEFORE_VALUE:
+    words: [and, or, not, local, store, const]
+
+  LUAU_VALUE_KEYWORDS:
+    words: ['true', 'false', nil, end]
+
+  LUAU_NUMBER_START_BEHIND:
+    - ^
+    - '[^\w.]'
+
+  LUAU_REGEX_BODY_PART:
+    - \\.
+    - '[^/\\\r\n]'
+
+  LUAU_REGEX_BODY: '{{LUAU_REGEX_BODY_PART}}+'
+
+  LUAU_VALUE_END_BEHIND:
+    - '[\w)}\]"''`]'
+    - \.\.\.
+    - '@/{{LUAU_REGEX_BODY}}/'
+
+  # lookaround: LuauCallableValueTrailingBlockComment and the comments before a
+  # statement or an assignment begin only after a value, which the rule before
+  # them has read, so only a look behind sees it.
+  AFTER_LUAU_VALUE: (?<={{LUAU_VALUE_END_BEHIND}}{{WS}}*)(?<!{{KEYWORD_START_BEHIND}}{{LUAU_KEYWORDS_BEFORE_VALUE}}{{WS}}*)
+
+  LUAU_UNCALLABLE_VALUE_END_BEHIND:
+    - '[}"''`]'
+    - \]=*\]
+    - \.\.\.
+    - '@/{{LUAU_REGEX_BODY}}/[dgimsuvy]*'
+    - '{{LUAU_NUMBER_START_BEHIND}}\.?\d[\w.]*'
+    - '{{KEYWORD_START_BEHIND}}{{LUAU_VALUE_KEYWORDS}}'
+
+  # lookaround: as AFTER_LUAU_VALUE, for LuauUncallableValueTrailingBlockComment:
+  # a value that no `(` after it can call.
+  AFTER_LUAU_UNCALLABLE_VALUE: (?<={{LUAU_UNCALLABLE_VALUE_END_BEHIND}}{{WS}}*)
+
+  LUAU_NAME_BEHIND: '[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*\b'
+
+  LUAU_NAME_FOLLOW_BEHIND:
+    - '[^a-zA-Z0-9_@]'
+    - '@[^a-zA-Z0-9_]'
+
+  LUAU_LONGER_NAME_BEHIND:
+    - '[a-zA-Z0-9_]'
+    - '[a-zA-Z0-9_]@'
+
+  # lookaround: as `LUAU_NAME_END`, before a word: a name character, or one
+  # and an `@`, before a keyword makes it the end of a longer name
+  # (`mia@end`), which `LuauAccessPath` reads whole. Every keyword rule
+  # starts its word here.
+  LUAU_NAME_START: (?<!{{LUAU_LONGER_NAME_BEHIND}})
+
+  LUAU_QUOTED_STRING_BEHIND:
+    - '"[^"\n\r]*"'
+    - '''[^''\n\r]*'''
+    - '`[^`\n\r]*`'
+
+  LUAU_LEVEL_BLOCK_COMMENT_REST_BEHIND:
+    - \[[^\n\r]*?\]\]
+    - =\[[^\n\r]*?\]=\]
+    - ==\[[^\n\r]*?\]==\]
+    - ===\[[^\n\r]*?\]===\]
+    - ={4}\[[^\n\r]*?\]={4}\]
+    - ={5}\[[^\n\r]*?\]={5}\]
+    - ={6}\[[^\n\r]*?\]={6}\]
+    - ={7}\[[^\n\r]*?\]={7}\]
+    - ={8}\[[^\n\r]*?\]={8}\]
+    - ={9}\[[^\n\r]*?\]={9}\]
+    - ={10}\[[^\n\r]*?\]={10}\]
+    - ={11}\[[^\n\r]*?\]={11}\]
+    - ={12}\[[^\n\r]*?\]={12}\]
+    - ={13}\[[^\n\r]*?\]={13}\]
+    - ={14}\[[^\n\r]*?\]={14}\]
+    - ={15}\[[^\n\r]*?\]={15}\]
+    - ={16}\[[^\n\r]*?\]={16}\]
+    - ={17,}\[[^\n\r]*?\]={17,}\]
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own.
+  LUAU_LEVEL_BLOCK_COMMENT_BEHIND: --\[{{LUAU_LEVEL_BLOCK_COMMENT_REST_BEHIND}}
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own.
+  LUAU_TRIVIA_ON_LINE_BEHIND: '{{WS}}*({{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}}{{WS}}*)*'
+
+  LUAU_FOR_BINDING_LIST_PART_BEHIND:
+    - '{{LUAU_QUOTED_STRING_BEHIND}}'
+    - '{{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}}'
+    - '[^\n\r=i"''`-]'
+    - -[^\n\r-]
+    - '[a-zA-Z0-9_]@?i'
+    - i[^n\n\r=]
+    - in[a-zA-Z0-9_]
+    - in@[a-zA-Z0-9_]
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own (VS Code's regex engine refuses one inside a lookbehind).
+  LUAU_FOR_BINDING_LIST_BEHIND: '{{LUAU_FOR_BINDING_LIST_PART_BEHIND}}*'
+
+  LUAU_FOR_BINDING_BEHIND:
+    - '{{LUAU_NAME_START_BEHIND}}for{{WS}}+{{LUAU_NAME_BEHIND}}'
+    - '{{LUAU_NAME_START_BEHIND}}for{{LUAU_NAME_FOLLOW_BEHIND}}{{LUAU_FOR_BINDING_LIST_BEHIND}}i?[,]{{WS}}*{{LUAU_NAME_BEHIND}}'
+
+  # lookaround: LuauForLoop owns binding names before its condition; LuauAccessPath must finish each binding there.
+  # A binding is a name right after `for`, or after a comma in the binding
+  # list before the header's `in` or `=`, whatever types and comments the
+  # earlier names carry (`for k: {a: T} --[[c]], v: nil in t`). A name after
+  # a comma past the header's `in` or `=` is a value's (`for k in a, b:end
+  # do`, `for i = 1, n:end do`), whose `:` is a method's. A
+  # lookbehind holds no lookaround, so the list is read as text with no `=`
+  # and no `in` standing as a word (`LUAU_FOR_BINDING_LIST_BEHIND`); an `in`
+  # inside a comment of that list ends it too.
+  LUAU_SHARED_FOR_BINDING_BEHIND: (?<={{LUAU_FOR_BINDING_BEHIND}})
+
+  LUAU_COMMENT_START: '[-][-]'
+
+  # lookaround: LuauBlockComment reads a `--[[`.
+  LUAU_LINE_COMMENT_START: '{{LUAU_COMMENT_START}}(?!\[=*\[)'
+
+  # lookaround: LuauBlockComment reads the comment, closing at its own level
+  # with a backreference, which needs a capture; a negated class cannot stop
+  # the text before a close several characters long.
+  LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER:
+    - '[^\]\n]'
+    - \](?!\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_0_REST: \[{{LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER}}*\]\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_1_CHARACTER:
+    - '[^\]\n]'
+    - \](?!=\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_1_REST: =\[{{LUAU_BLOCK_COMMENT_LEVEL_1_CHARACTER}}*\]=\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_2_CHARACTER:
+    - '[^\]\n]'
+    - \](?!==\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_2_REST: ==\[{{LUAU_BLOCK_COMMENT_LEVEL_2_CHARACTER}}*\]==\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_3_CHARACTER:
+    - '[^\]\n]'
+    - \](?!===\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_3_REST: ===\[{{LUAU_BLOCK_COMMENT_LEVEL_3_CHARACTER}}*\]===\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_4_CHARACTER:
+    - '[^\]\r\n]'
+    - \](?!====\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_4_REST: ====\[{{LUAU_BLOCK_COMMENT_LEVEL_4_CHARACTER}}*\]====\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_5_CHARACTER:
+    - '[^\]\r\n]'
+    - \](?!=====\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_5_REST: =====\[{{LUAU_BLOCK_COMMENT_LEVEL_5_CHARACTER}}*\]=====\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_6_CHARACTER:
+    - '[^\]\r\n]'
+    - \](?!======\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_6_REST: ======\[{{LUAU_BLOCK_COMMENT_LEVEL_6_CHARACTER}}*\]======\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_7_CHARACTER:
+    - '[^\]\r\n]'
+    - \](?!=======\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_7_REST: =======\[{{LUAU_BLOCK_COMMENT_LEVEL_7_CHARACTER}}*\]=======\]
+
+  # lookaround: LuauBlockComment reads the comment; see
+  # `LUAU_BLOCK_COMMENT_LEVEL_0_CHARACTER`.
+  LUAU_BLOCK_COMMENT_LEVEL_8_CHARACTER:
+    - '[^\]\r\n]'
+    - \](?!========\])
+
+  LUAU_BLOCK_COMMENT_LEVEL_8_REST: ========\[{{LUAU_BLOCK_COMMENT_LEVEL_8_CHARACTER}}*\]========\]
+
+  LUAU_BLOCK_COMMENT_REST:
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_0_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_1_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_2_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_3_REST}}'
+
+  LUAU_BLOCK_COMMENT_LEVELS_4_TO_8_REST:
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_4_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_5_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_6_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_7_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVEL_8_REST}}'
+
+  LUAU_BLOCK_COMMENT_ON_LINE: '{{WS}}*{{LUAU_COMMENT_START}}\[{{LUAU_BLOCK_COMMENT_REST}}{{WS}}*'
+
+  LUAU_EXACT_LEVEL_BLOCK_COMMENT_REST:
+    - '{{LUAU_BLOCK_COMMENT_REST}}'
+    - '{{LUAU_BLOCK_COMMENT_LEVELS_4_TO_8_REST}}'
+
+  LUAU_EXACT_LEVEL_BLOCK_COMMENT: '{{LUAU_COMMENT_START}}\[{{LUAU_EXACT_LEVEL_BLOCK_COMMENT_REST}}{{WS}}*'
+
+  LUAU_LONG_BLOCK_COMMENT_START: '{{LUAU_COMMENT_START}}\[={9,}\['
+
+  LUAU_METHOD_TRIVIA: '{{WS}}*{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}*'
+
+  LUAU_METHOD_TRIVIA_TO_LONG_COMMENT: '{{LUAU_METHOD_TRIVIA}}{{LUAU_LONG_BLOCK_COMMENT_START}}'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own (VS Code's regex engine refuses one inside a lookbehind).
+  LUAU_METHOD_COLON_LINE_BEHIND: '[:]{{LUAU_TRIVIA_ON_LINE_BEHIND}}'
+
+  # lookaround: `LuauExpressionKeywordMethodAccessor`'s and the long-comment header rules' ends yield to their `LuauKeywordMethodName` only on the `:`'s line, which only the text the rule has read shows.
+  LUAU_KEYWORD_ON_COLON_LINE_AHEAD: (?<={{LUAU_METHOD_COLON_LINE_BEHIND}}){{LUAU_KEYWORD}}
+
+  LUAU_VALUE_JOINING_WORD:
+    - and
+    - or
+
+  # lookaround: LuauLogicalOperation reads an `and` or an `or`, which goes on
+  # with the value before it, so neither begins a statement. A word class cannot
+  # leave out two words.
+  LUAU_STATEMENT_CODE_START: (?!{{LUAU_VALUE_JOINING_WORD}}{{LUAU_NAME_END}})[A-Za-z_]
+
+  # lookaround: LuauReassignment, LuauAccessPath and the other rules that begin a
+  # statement read the word that follows, which a value before it leaves to them.
+  LUAU_STATEMENT_CODE_AHEAD: (?={{LUAU_STATEMENT_CODE_START}})
+
+  LUAU_DOUBLE_QUOTED_STRING_PART:
+    - \\.
+    - '[^"\\\r\n]'
+
+  LUAU_DOUBLE_QUOTED_STRING_ON_LINE: '"{{LUAU_DOUBLE_QUOTED_STRING_PART}}*"'
+
+  LUAU_SINGLE_QUOTED_STRING_PART:
+    - \\.
+    - '[^''\\\r\n]'
+
+  LUAU_SINGLE_QUOTED_STRING_ON_LINE: '''{{LUAU_SINGLE_QUOTED_STRING_PART}}*'''
+
+  LUAU_BACKTICK_STRING_PART:
+    - \\.
+    - '[^`\\\r\n]'
+
+  LUAU_BACKTICK_STRING_ON_LINE: '`{{LUAU_BACKTICK_STRING_PART}}*`'
+
+  LUAU_NOT_BRACE_CLOSER:
+    - '{{LUAU_CLOSER}}'
+    - '[)\]]'
+
+  LUAU_LOGICAL_KEYWORDS:
+    words: [and, or, not]
+
+  LUAU_COMPARE_OPERATORS:
+    - ==
+    - ~=
+    - <=?
+    - '>=?'
+
+  # lookaround: LuauComment reads a `--`, and Divert and LuauFunctionReturnType a `->`, so a `-` is an operator before neither.
+  LUAU_ARITHMETIC_OPERATORS:
+    - \+
+    - -(?![->])
+    - '%'
+    - \*
+    - \/\/
+    - \/
+    - \^
+
+  # lookaround: LuauVariadicParameter reads `...`, so two dots are the operator only where no third stands beside them.
+  LUAU_CONCAT_OPERATOR: (?<![.])[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}
+
+  LUAU_TYPECAST_OPERATOR: '[:][:]'
+
+  LUAU_VALUE_BINARY_OPERATORS:
+    - '{{LUAU_LOGICAL_KEYWORDS}}'
+    - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '{{LUAU_COMPARE_OPERATORS}}'
+    - '{{LUAU_ARITHMETIC_OPERATORS}}'
+    - '{{LUAU_CONCAT_OPERATOR}}'
+    - '{{LUAU_TYPECAST_OPERATOR}}'
+
+  LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD:
+    - '{{LUAU_VALUE_BINARY_OPERATORS}}'
+    - '[&]'
+    - '[-][>]'
+    - '{{LUAU_COMMENT_START}}'
+
+  LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD:
+    - '{{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}}'
+    - '[?]'
+
+  LUAU_LINE_END_OR_CHARACTER:
+    - $
+    - .
+
+  # lookaround: LuauArithmeticOperation, LuauCompareOperation and the other
+  # operation rules read the operator after a value. The value takes the
+  # whitespace before one, and before anything else leaves it to them.
+  LUAU_VALUE_OPERATOR_AHEAD:
+    - '{{#OptionalWhitespace}}(?={{LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD}})'
+    - (?={{LUAU_LINE_END_OR_CHARACTER}})
+
+  # lookaround: LuauNamedTypeArguments ends at a `>` right after a literal type
+  # (`Box<"ok">`), so the literal leaves that place to it. A type and a value
+  # share the string rules, so nothing else tells the two apart.
+  LUAU_SPACE_BEFORE_OPERATOR:
+    - '{{WS}}+'
+    - (?![>])
+
+  # lookaround: as LUAU_VALUE_OPERATOR_AHEAD, after a quoted string or a
+  # LuauBoolean, which a type's arguments may hold (LUAU_SPACE_BEFORE_OPERATOR).
+  LUAU_SHARED_OPERATOR_AHEAD:
+    - (?<#OptionalWhitespace>{{LUAU_SPACE_BEFORE_OPERATOR}})(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})
+    - (?={{LUAU_LINE_END_OR_CHARACTER}})
+
 repository:
   Newline:
     tag: content
@@ -770,3 +1194,148 @@ repository:
     # LuauInterpolatedStringExpression the brace. A `#` before a letter is the tag's
     # text and one before a space is a marker, so no character class tells them apart.
     match: '[^\n{]+?(?={{TAG_TEXT_END}})'
+
+  PunctuationAccessor:
+    tag: separator
+    name: meta.template.expression.accessor.sd
+    match: '[.]'
+
+  Punctuation:
+    tag: content
+    name: markup.raw.punctuation.sd
+    match: .
+
+  PlainText:
+    patterns: [Newline, Space, Word, Punctuation]
+
+  IllegalChar:
+    tag: invalid
+    name: invalid.illegal.illegal-char.sd
+    match: .
+
+  EqualOperator:
+    tag: updateOperator
+    name: keyword.operator.assignment.sd
+    match: '[=]'
+
+  EscapeMark:
+    tag: definition(escape)
+    name: constant.character.escape.sd
+    match: '[\\]'
+
+  UnitValue:
+    match: '{{#UnitAmount}}{{#UnitName}}'
+
+  UnitAmount:
+    tag: number
+    name: constant.numeric.amount.sd
+    match: '{{DECIMAL_NUMBER}}'
+
+  UnitName:
+    tag: number
+    name: constant.numeric.unit.sd
+    match:
+      - '[%]'
+      - '[a-zA-Z]+'
+
+  CalcOperator:
+    tag: keyword
+    name: keyword.other.calc.operator.sd
+    match: '[-+*/]'
+
+  StringContent:
+    match: (?<#StringEscape|#LuauFunctionCallShorthand|#LuauInterpolatedStringExpression|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}+)
+
+  PlainStringContent:
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}*)
+
+  PlainStringContentSingleQuoted:
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{SINGLE_QUOTED_CHAR}}*)
+
+  StringEscape:
+    match: '{{#EscapeMark}}(?<#EscapedStringCharacter>.)'
+
+  EscapedStringCharacter:
+    tag: content
+    name: markup.raw.whitespace.sd
+
+  StringCharacter:
+    tag: content
+    name: markup.raw.whitespace.sd
+    match: .
+
+  UnquotedString:
+    tag: string
+    name: string.unquoted.sd
+    match: .+
+
+  UnquotedStyleAttributeValue:
+    tag: string
+    name: string.unquoted.attribute.value.sd
+    match: '{{UNQUOTED_STYLE_VALUE_PART}}+'
+
+  SparkleRichTextTag:
+    match: '{{#RichTextTagOpen}}{{#RichTextTagName}}{{RICH_TEXT_TAG_ASSIGNMENT}}?{{#RichTextTagClose}}'
+
+  RichTextTagOpen:
+    tag: keyword
+    name: punctuation.definition.tag.begin.sd
+    match: '[<][/]?'
+
+  RichTextTagName:
+    tag: keyword
+    name: keyword.other.richtext.tag.sd
+    match: '{{RICH_TEXT_TAG_NAMES}}'
+
+  RichTextTagAssign:
+    tag: updateOperator
+    name: keyword.operator.assignment.sd
+    match: '[=]'
+
+  RichTextTagValue:
+    tag: string
+    name: string.other.richtext.value.sd
+    patterns: [Color]
+
+  RichTextTagClose:
+    tag: keyword
+    name: punctuation.definition.tag.end.sd
+    match: '[>]'
+
+  SparkleRichTextTagUnknown:
+    match: '{{#UnknownRichTextTagOpen}}{{#UnknownRichTextTagName}}{{RICH_TEXT_TAG_ASSIGNMENT}}?{{#UnknownRichTextTagClose}}'
+
+  UnknownRichTextTagOpen:
+    tag: invalid
+    name: punctuation.definition.tag.begin.sd
+    match: '[<][/]?'
+
+  UnknownRichTextTagName:
+    tag: invalid
+    name: invalid.illegal.richtext.tag.sd
+    match: '[a-zA-Z][a-zA-Z0-9-]*'
+
+  UnknownRichTextTagClose:
+    tag: invalid
+    name: punctuation.definition.tag.end.sd
+    match: '[>]'
+
+  PunctuationBraceOpen:
+    tag: keyword
+    name: punctuation.definition.template-expression.begin.sd
+    match: \{
+
+  PunctuationBraceClose:
+    tag: keyword
+    name: punctuation.definition.template-expression.end.sd
+    match: \}
+
+  PunctuationStringSingleQuoteOpen:
+    tag: definition(string)
+    name: punctuation.definition.string.single.begin.sd
+    match: '['']'
+
+  PunctuationStringSingleQuoteClose:
+    tag: definition(string)
+    name: punctuation.definition.string.single.end.sd
+    match: '['']'

@@ -3,7 +3,7 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { quietly, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
-const UTIL = "file:///project/scripts/util.luau";
+const UTIL = "file:///project/scripts/util.sdm";
 const BROKEN = "local = 3\n";
 
 const capturingConnection = () => {
@@ -23,7 +23,7 @@ const capturingConnection = () => {
   return { connection, requests };
 };
 
-describe("pulling an open .luau document's diagnostics", () => {
+describe("pulling an open .sdm document's diagnostics", () => {
   it("reports the document version its published diagnostics belong to", async () => {
     vi.stubGlobal("self", globalThis);
     const { connection, requests } = capturingConnection();
@@ -34,7 +34,7 @@ describe("pulling an open .luau document's diagnostics", () => {
       workspace.loadCompiler({
         files: [
           { uri: MAIN, type: "script", name: "main", ext: "sd", text: "Hello.\n", version: 1, languageId: "sparkdown" },
-          { uri: UTIL, type: "script", name: "util", ext: "luau", text: BROKEN, version: 1, languageId: "luau" },
+          { uri: UTIL, type: "script", name: "util", ext: "sdm", text: BROKEN, version: 1, languageId: "luau" },
         ],
         workspace: "file:///project",
       } as never),

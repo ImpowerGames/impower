@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -988,7 +989,13 @@ try {
   const duringLookup = close(final.id, { afterIntent: () => { cp.ensureSaved(dstRecord, { coordinator: "local_dst", github: statusGithub, host: DST }); gh.onComments = () => { gh.onComments = null; advanceMain("during-lookup.txt", "lands during the report lookup\n", "feat: a PR merged during the report lookup"); }; } });
   assert.deepEqual([duringLookup.closed, duringLookup.state, gh.closeCalls ?? 0, gh.comments.get(ISSUE).length, gh.issues.get(ISSUE).state], [false, "failed", closeCallsBefore, reportsBeforeLookup, "open"], duringLookup.evidence);
   assert.match(duringLookup.evidence, /not run: origin\/main is [0-9a-f]{40}, not the verified/);
-  final = verify(doneEvidence);
+  const leftover = path.join(tmp, "compare-main");
+  fs.mkdirSync(leftover);
+  const evidenceFile = path.join(tmp, "done-evidence.json");
+  fs.writeFileSync(evidenceFile, JSON.stringify(doneEvidence));
+  const verified = ig.main(["verify-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--evidence", evidenceFile], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
+  assert.ok(verified.leftInScratch.folders?.includes(leftover), `the verification names each unrecognised folder left in the run's scratch: ${JSON.stringify(verified.leftInScratch)}`);
+  final = { ...final, id: verified.id };
   gh.closeFail = 1;
   gh.closeError = "HTTP 502 while closing";
   const lostClose = close(final.id, { afterIntent: () => cp.ensureSaved(dstRecord, { coordinator: "local_dst", github: statusGithub, host: DST }) });
@@ -1015,6 +1022,8 @@ try {
   };
   const closed = ig.main(["close-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--verification", final.id], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
   gh.beforeClose = null;
+  assert.ok(closed.leftInScratch.folders?.includes(leftover), `the closure names each unrecognised folder left in the run's scratch: ${JSON.stringify(closed.leftInScratch)}`);
+  assert.equal(closed.leftInScratch.folders.includes(dstPrivate), false, "the run's own folder is not one of them");
   assert.equal(gh.closeIntentSeen, true, "the public command saved the closure's intent on the state branch before the close call");
   assert.deepEqual([closed.closed, closed.state, closed.comment.reused, gh.issues.get(ISSUE).state, closed.checkpoint?.saved], [true, "confirmed", true, "closed", true]);
   assert.equal(gh.comments.get(ISSUE).filter((c) => c.body.includes(`final report: verification ${final.id}`)).length, 1, "every retried close reuses the posted report");

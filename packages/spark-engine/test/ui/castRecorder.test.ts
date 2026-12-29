@@ -57,6 +57,7 @@ function recorderOf(sparkle = PLAIN) {
       catalog: () => new LayoutCatalog({ sparkle: () => now.sparkle, context: () => undefined }),
     } as never),
     {
+      drawnTimes: () => new Set([0]),
       envOf: (_layout, _node, mounted) => mounted ?? {},
       labelOf: (_layout, template, key, envOf) => (template.props[key]?.kind === "binding" ? String(envOf()["who"]) : writtenTemplateLabel(template, key)),
     },
@@ -211,12 +212,13 @@ layout main {
   test("an element inside a component is one of the card's, and a component that holds itself ends the search", () => {
     const t = recorderOf();
     const element = (tag: string, children: unknown[] = []) => ({ kind: "element", tag, classes: [], props: {}, events: [], children });
+    const card = element("box", [element("frame")]);
     t.now.sparkle = {
+      layouts: { main: { kind: "layout", name: "main", children: [{ ...element("cast"), templates: [card] }] } },
       components: { frame: { kind: "component", name: "frame", params: [], children: [element("frame"), element("portrait")] } },
     } as never;
-    const card = element("box", [element("frame")]) as never;
-    expect(t.recorder.holds(card, "portrait")).toBe(true);
-    expect(t.recorder.holds(card, "dialogue")).toBe(false);
+    expect(t.recorder.holds(card as never, "portrait", "main/0", "image")).toBe(true);
+    expect(t.recorder.holds(card as never, "dialogue", "main/0", "text")).toBe(false);
   });
 });
 
@@ -272,12 +274,13 @@ describe("who leaves a cast", () => {
     const t = both();
     const writes = t.speak("mia", "Unseen.", { image: { portrait: [hide] } });
     expect(writes.map(({ id, kind, exits }) => [id, kind, exits])).toEqual([[0, "image", true], [1, "image", true], [0, "text", undefined]]);
+    expect(writes.map(({ dropped }) => dropped?.speaker)).toEqual([undefined, "sam", undefined]);
     expect(t.cards()).toEqual([[0, "mia", "", "Unseen."]]);
   });
 
   test("a hide that names a character reaches only them, on every element that shows them", () => {
     const t = both();
-    expect(t.beat({ image: { mia: [hide] } }).map(({ id, target }) => [id, target])).toEqual([[0, "portrait"]]);
+    expect(t.beat({ image: { mia: [hide] } }).map(({ id, target, dropped }) => [id, target, dropped?.speaker])).toEqual([[0, "portrait", "mia"]]);
     expect(t.cards()).toEqual([[1, "sam", "sam@calm", ""]]);
     const [write] = t.beat({ image: { portrait: [show("mia@sad")], mia: [hide] } as never });
     expect(write!.image!.map(({ control }) => control)).toEqual(["show", "hide"]);

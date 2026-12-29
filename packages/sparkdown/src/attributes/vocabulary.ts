@@ -7,7 +7,7 @@ import type {
 } from "./types";
 import { CONFLICTING_DEFAULTS_CODE } from "./types";
 
-export const ATTRIBUTE_VOCABULARY_VERSION = 3;
+export const ATTRIBUTE_VOCABULARY_VERSION = 4;
 export const ATTRIBUTE_ROOT = "$root";
 
 const folder = (name: string, parent?: string): AttributeFolder => ({

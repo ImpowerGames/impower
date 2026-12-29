@@ -1,3 +1,4 @@
+import "./fixtures/own-temp.mjs";
 import "./fixtures/ready-pull.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -37,7 +38,7 @@ assert.throws(() => validateEditorRequest({ requestId: "too-long", command: "ui"
 assert.doesNotThrow(() => validateEditorRequest({ requestId: "asset-tabs", command: "ui", steps: ["assets", "image", "audio", "video", "text", "font", "other"].map(value => ({ action: "screen", value })) }), "a reviewer can open the Assets page and each of its type tabs");
 assert.throws(() => validateEditorRequest({ requestId: "old-tabs", command: "ui", steps: [{ action: "screen", value: "urls" }] }), /Unknown or invalid editor step/, "the removed Files and URLs tabs are not offered");
 
-const scratch = fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "impower-review-execution-"));
+const scratch = path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "rx"); fs.mkdirSync(scratch);
 console.log(`Scratch repository: ${scratch}`);
 const root = path.join(scratch, "repo"), evidence = path.join(scratch, "evidence");
 fs.mkdirSync(root); fs.mkdirSync(evidence);
@@ -216,9 +217,11 @@ for (const step of [
 {
   const { createEditorSession } = await import("../../scripts/reviewer-editor.mjs");
   const calls = [];
+  const environments = [];
   const fakeDirectory = path.join(scratch, "editor-argv"); fs.mkdirSync(fakeDirectory);
-  const session = createEditorSession({ id: "argv", args: ["driver.mjs"], timeoutSeconds: 1 }, root, fakeDirectory, async (command) => { calls.push(command.args); return { exit: 0 }; });
+  const session = createEditorSession({ id: "argv", args: ["driver.mjs"], timeoutSeconds: 1 }, root, fakeDirectory, async (command) => { calls.push(command.args); environments.push(command.environment); return { exit: 0 }; });
   await session.run({ requestId: "argv", command: "ui", steps: playInsertScrub });
+  assert.equal(environments[0].IMPOWER_DRIVER_OWNER_PID, String(process.pid), "the reviewer's servers must end with the launcher that started them");
   assert.deepEqual(calls[0], ["driver.mjs", "up", "--keep"], "the delegated editor session starts servers that the coordinator stops itself");
   assert.deepEqual(calls[1].slice(1, 9), ["ui", "--play", "start", "--insert", "2:1=a" + String.fromCharCode(92) + "nb", "--scrub", "3", "--play"]);
   const { parseUiSteps } = await import("../../skills/drive-web-editor/driver.mjs");

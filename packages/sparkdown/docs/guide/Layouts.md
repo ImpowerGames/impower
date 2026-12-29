@@ -27,8 +27,8 @@ The built-in `main` layout holds the stage. The text box is a layout of its own,
 
 You don't have to open the box: a line opens it by itself. Three rules decide where a line shows:
 
-1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
-2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
+1. A line goes to every open layout that holds its kind, which means a [`content`](#where-a-lines-text-goes-content) that takes the kind or an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
+2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind. A layout of your own limited to the variant takes the line even from a text box you opened ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
 3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. The box opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
@@ -82,6 +82,62 @@ layout phone {
 
 A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
+#### Where a line's text goes: `content`
+
+`content` marks the place where a line's text is written. It takes the lines of the kind its layout is named after, so a layout for a kind of your own needs nothing else:
+
+```sparkdown
+layout note {
+  paper {
+    content #clear { text }
+  }
+}
+
+scene start
+  @note: Buy milk
+end
+```
+
+`#kind` names the kind instead. A layout named after no kind needs it, and so does a layout that shows more than one:
+
+```sparkdown
+layout phone {
+  content.said #kind=dialogue #clear { text }
+  content.told #kind=action #clear { text }
+}
+```
+
+A `content` finds its kind in this order:
+
+1. its own `#kind`;
+2. the `#kind` of the `template` it is in ([Streams](./Streams.md#a-stream-adds-an-entry-for-each-line));
+3. the name of the layout it is written in. In a component, that is the layout the component is used in.
+
+The layout is always the one the `content` is written in, not one that its `slot` lists. In the box below, the first `content` takes only lines written with `@textbox:`, and the second takes dialogue lines:
+
+```sparkdown
+replace layout textbox {
+  content.notice #clear { text }
+  content.echo #kind=dialogue #clear { text }
+  slot { dialogue | action }
+}
+```
+
+Every `content` of the line's kind in an open layout takes the line, whatever classes it carries. A class on a `content` is only for its style: `content.dialogue` in `layout phone` takes no dialogue lines. The line's words go into the `text` directly inside the `content`; a `content` that holds no `text` shows and hides with the line and draws no words. `#variant`, `#speaker` and `#clear` work on a `content` as on an element named after a kind.
+
+A layout's style reaches its `content` by name, and `(#kind=dialogue)` picks the ones written with that `#kind`:
+
+```sparkdown
+define style.phone {
+  (>> content) {
+    text_color = "white"
+    (#kind=action) { font_style = "italic" }
+  }
+}
+```
+
+`#kind` takes one written name, and works only on a `content` and on a `template`. A value that is not one name, such as `#kind=dialogue,action`, gets a warning and counts as unwritten: write a `content` for each kind. On any other element `#kind` does nothing, and the editor warns "`#kind` has no effect here. It names the lines that a `content` or a `template` takes." When a line is written to a name that nothing takes, such as `@note:` with no `note` anywhere, the editor suggests the layout to write.
+
 #### Keeping the box on screen
 
 A box that opened by itself is still a layout, and you can open and close it like any other:
@@ -99,6 +155,7 @@ end
 
 - `[[open textbox]]` keeps the box open until `[[close textbox]]`, through beats with no text too. If the box was closed, it opens with the first layout in its list, empty until a line comes. If a line had already opened it, nothing on screen changes and the box stays.
 - `[[close textbox]]` closes the box, whoever opened it. The next line opens it again.
+- A line labelled with a variant that one of your own layouts is limited to opens that layout beside the box, and the box shows none of the line's words ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
 - A layout of your own that lists `dialogue` takes the dialogue lines while it is open, and the box closes. While your layout is closed, the box takes them.
 
 `ui.layouts_initial` names the layouts that are open when a run or a preview starts, besides `main`. It is empty unless you fill it. With `"textbox"` in it, the box is up from the start, as if the story began with `[[open textbox]]`:
@@ -706,7 +763,7 @@ A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hid
 | `over <time>`         | how long the line's own motion takes (`over 1s`, `over 300ms`)       |
 | `after <time>`        | delay before the line's own motion starts (`after 0.2s`)             |
 | `ease <ease>`         | the easing curve of the line's own motion (`ease ease_out`)          |
-| `wait`                | block the story until everything on the line has finished           |
+| `wait`                | hold the story until the motion of the line's layouts has ended     |
 
 ```sparkdown
 scene start
@@ -735,7 +792,7 @@ end
 
 The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `[[open menu to settings]]`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
 
-`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after it, text, pictures and sounds, starts once that motion has ended. Without `wait`, a line's words wait neither for the layouts that open nor for the ones that close, only for their own box to have its size, as [Styling](./StyleProps.md#appearing-and-leaving) describes: the words of `[[close inventory]] You look up.` start while the inventory leaves, and those of `[[close inventory wait]] You look up.` start once it is gone. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. When the line has a `to`, the departing and the arriving half play at the same time:
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, every `with`, each with its `after`, and the stream entries a `clear` on the line removes, by their `@hide`. On a line with no words, what comes after the `wait`, pictures, sounds and pauses, starts once that motion has ended. With words written after the `wait`, it holds the line's words, and the line's sounds with them. With words only before it, they type at once with their sounds, a picture or a sound written after the `wait` comes at its place in the line, and the `wait` holds the end of the line, so the next line starts when both are done. To play a sound once the motion has ended, end such a line with `>>` and write the sound on the next. A click during the hold finishes the motion. A motion that repeats forever is not waited for. Without `wait`, a line's words wait neither for the layouts that open nor for the ones that close, only for their own box to have its size, as [Styling](./StyleProps.md#appearing-and-leaving) describes: the words of `[[close inventory]] You look up.` start while the inventory leaves, and those of `[[close inventory wait]] You look up.` start once it is gone. A picture written before the line's first word and before any `wait` or pause changes [as the line starts](./StyleProps.md#pictures-that-start-with-the-line): `[[show backdrop dusk]] [[open inventory wait]] You look inside.` changes the background at the click. A picture with a `wait` of its own holds the words beside that motion when it is on the same row as them, and holds the whole story when it has a row of its own. When the line has a `to`, the departing and the arriving half play at the same time:
 
 ```sparkdown
 scene start
@@ -743,7 +800,19 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once, with or without `wait`. A layout that closes is removed once its departure and its last `with` have ended.
+
+A line with only directives and no `wait` ends in the frame it starts, so the next line starts beside its motion:
+
+```sparkdown
+scene start
+  [[close inventory using fade over 0.4s]]
+  [[open menu using fade over 0.4s]]
+  Your pockets are empty.
+end
+```
+
+The inventory fades out while the menu fades in, and the words type meanwhile. A click finishes what is still moving, whichever line started it, together with the words. Write `wait` on a line to have the next one start after it.
 
 To play the two halves one after the other, write `#swap=wait` on the element around the `slot`:
 
@@ -768,7 +837,7 @@ scene start
 end
 ```
 
-The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
+The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. Without the `wait`, the next line starts at once: its words type while `home` fades out and `settings` then fades in, and only words inside the `settings` page start once that page is on screen. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
 
 ---
 

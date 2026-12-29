@@ -137,6 +137,36 @@ function knownFieldForm(path: readonly string[], key: string): FieldForm {
 
 export const isMorphField = (path: readonly string[], key: string): boolean => knownFieldForm(path, key) !== "unknown";
 
+const isWhole = (path: readonly string[], field: string): boolean => path.length === 1 && path[0] === field;
+
+export function morphFieldNames(path: readonly string[]): readonly string[] {
+  const fields = fieldsAt(path);
+  return fields ? [...new Set([...fields.value, ...(fields.either ?? [])])] : [];
+}
+
+const placesIn = (blocks: readonly (readonly string[])[]): readonly (readonly string[])[] =>
+  blocks.flatMap((block) => morphFieldNames(block).map((name) => [...block, name]));
+
+export const MORPH_LISTED_PLACES = placesIn([["replay", LIST_ITEM]]);
+
+export const morphFieldPlaces = (authored: string): readonly (readonly string[])[] =>
+  placesIn([
+    [],
+    ["timing"],
+    ["replay"],
+    ["clips", LIST_ITEM],
+    ["paints", LIST_ITEM],
+    ["keyframes", LIST_ITEM],
+    ["keyframes", LIST_ITEM, authored],
+    ["layers", authored],
+    ["rest", authored],
+  ]);
+
+export function takesMorphName(path: readonly string[], holdsScalar: boolean): boolean {
+  const holdsNamedBlocks = isWhole(path, "layers") || isWhole(path, "rest") || (path[0] === "keyframes" && isListEntry(path.slice(1)));
+  return holdsNamedBlocks && !holdsScalar;
+}
+
 export function morphFieldForm(path: readonly string[], key: string): FieldForm {
   const form = knownFieldForm(path, key);
   return form === "unknown" ? namedBlockForm(path, key) : form;

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { OWNER_VARIABLE } from "../../scripts/process-table.mjs";
 import { isRefusedProjectDirectory } from "../skills/drive-web-editor/project-paths.mjs";
 
 export const editorRequestBytes = 128 * 1024;
@@ -96,7 +97,7 @@ export const executionPassed = result => result.exit === 0 && !result.signal && 
 
 export function createEditorSession(command, root, directory, run) {
   const session = `review-${randomUUID()}`;
-  const environment = { IMPOWER_DRIVER_SESSION: session };
+  const environment = { IMPOWER_DRIVER_SESSION: session, [OWNER_VARIABLE]: String(process.pid) };
   if (process.env.PLAYWRIGHT_BROWSERS_PATH !== undefined) environment.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH;
   const sessionDirectory = fs.mkdtempSync(path.join(directory, `editor-${command.id}-`));
   fs.writeFileSync(path.join(sessionDirectory, "session.json"), JSON.stringify({ root, session, driver: command.args[0] }), { flag: "wx" });

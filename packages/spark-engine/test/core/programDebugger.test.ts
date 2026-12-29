@@ -655,6 +655,34 @@ describe("the debugger on the program engine", () => {
     expect(names(local.game.getTempVariables())).toContain("health=9");
   });
 
+  it("fires the data breakpoint of a local that its scene declares twice where the second is written (I-4026)", () => {
+    const h = debugGame(
+      [
+        "scene main",
+        "  local health = 9",
+        "  First {health}.",
+        "  local health = 3",
+        "  Between {health}.",
+        "  health = health - 1",
+        "  Second {health}.",
+        "  done",
+        "end",
+        "scene start",
+        "  -> main",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    h.game.setDataBreakpoints([{ dataId: "main.health" }]);
+    h.game.start();
+    h.game.continue();
+    expect(beatText(h.game.vm)).toBe("Between 3.\n");
+    expect(h.of("game/hitBreakpoint")).toHaveLength(0);
+    h.continueToBreakpoint();
+    expect(h.stoppedAt()).toBe(5);
+    expect(names(h.game.getTempVariables())).toEqual(["health=2"]);
+  });
+
   it("stops at a breakpoint inside a function a builtin calls, and records the lines it ran", () => {
     const text = [
       "store order = \"\"",

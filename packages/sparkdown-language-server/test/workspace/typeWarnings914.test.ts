@@ -10,7 +10,7 @@ const LIMIT = 300_000;
 const WAIT = { timeout: 60_000 };
 const MAIN = "file:///project/main.sd";
 const SECOND = "file:///project/second.sd";
-const TOOLS = "file:///project/tools.luau";
+const TOOLS = "file:///project/tools.sdm";
 const scene = (...lines: string[]) =>
   ["---", "typecheck: strict", "---", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 const TEXT = scene("Hello.", 'local n: number = "text"');
@@ -66,7 +66,7 @@ async function open(texts: Record<string, string>, opened: string = MAIN) {
   });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   (workspace as any).markProjectLoaded();
-  Object.assign(workspace as any, { _scriptFilePattern: /\.(sd|luau)$/ });
+  Object.assign(workspace as any, { _scriptFilePattern: /\.(sd|sdm)$/ });
   for (const file of files) (workspace as any)._watchedFiles.set(file.uri, file);
   const { languageId, text } = files.find(({ uri }) => uri === opened)!;
   await quietly(() => workspace.openTextDocument({ textDocument: { uri: opened, languageId, version: 1, text } }));
@@ -225,7 +225,7 @@ describe("type warnings that follow a compile (I-914)", () => {
 
   it("shows the warnings of every open Luau file when there are more of them than workers", async () => {
     maxPrograms = 1;
-    const tools = [1, 2, 3].map((n) => `file:///project/tool${n}.luau`);
+    const tools = [1, 2, 3].map((n) => `file:///project/tool${n}.sdm`);
     const text = '--!strict\nlocal n: number = "text"\n';
     const workspace = await open({ [MAIN]: scene("Hello."), ...Object.fromEntries(tools.map((uri) => [uri, text])) }, tools[0]);
     for (const uri of tools.slice(1)) {
@@ -459,9 +459,9 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     }, LIMIT);
 
     describe("whichever program answers for a file", () => {
-      const LUAU_MOVED = "file:///project/moved.luau";
+      const LUAU_MOVED = "file:///project/moved.sdm";
       const NESTED_MAIN = "file:///project/part/main.sd";
-      const NESTED_LUAU = "file:///project/part/tools.luau";
+      const NESTED_LUAU = "file:///project/part/tools.sdm";
       const NESTED_SECOND = "file:///project/part/second.sd";
       const HIDDEN = "file:///project/.notes/second.sd";
       const NESTED_HIDDEN = "file:///project/part/.notes/second.sd";
@@ -1606,6 +1606,14 @@ describe("the checker's completions through the workspace (I-4050)", () => {
       await lists(workspace, ALONE, ["size"]);
     }, LIMIT);
   });
+
+  it("names the kinds of the program that a document's types come from (I-4521)", async () => {
+    const workspace = await open({ [MAIN]: `define item {\n  sharpness = 1\n}\nscene start\n  Hello.\nend\n` });
+    await vi.waitFor(() => expect(workspace.typeNames(MAIN)).toEqual(expect.arrayContaining(["item", "character"])), WAIT);
+    const alone = await open({ [TOOLS]: "local place = 1\n" }, TOOLS);
+    await vi.waitFor(() => expect(alone.typeNames(TOOLS)).toContain("character"), WAIT);
+    expect(alone.typeNames(TOOLS)).not.toContain("item");
+  }, LIMIT);
 
   it("has no answer for a document that the workspace does not hold", async () => {
     const workspace = await open({ [MAIN]: TEXT });

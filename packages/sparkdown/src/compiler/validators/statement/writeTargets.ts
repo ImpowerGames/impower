@@ -1,10 +1,13 @@
 import { readStoryTag } from "../../../display/storyTags";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { lineTargetKey } from "../inputTables";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
+import diagnostics from "./writeTargets.diagnostics.ts";
 
 export const WRITE_TARGET_CODE = "write-target";
 
@@ -90,7 +93,7 @@ const isHiddenBySuppressTag = (node: NodeView): boolean => {
   return hidden;
 };
 
-const hintFor = (target: string, read: ProjectReadView): string => {
+const hintFor = (target: string, read: ProjectReadView): string | undefined => {
   const declared = read.get(ELEMENT_OF_CLASS, target);
   if (declared) {
     return ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`;
@@ -100,7 +103,7 @@ const hintFor = (target: string, read: ProjectReadView): string => {
     return ` A write target is one element name, not a path; write to \`${leaf}\`.`;
   }
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
-  return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
+  return match ? ` Did you mean \`${match}\`?` : undefined;
 };
 
 const checkTextDirective = (
@@ -150,7 +153,7 @@ const checkTextDirective = (
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown" as const,
-          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read)}`,
+          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read) ?? ` Name a layout element after it, such as \`${classified.baseTarget} { text }\`.`}`,
         },
       },
     ];
@@ -206,6 +209,10 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
     }
     if (!target || read.get(ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
+    const hint = hintFor(target, read);
+    if (!hint) {
+      return [validationDiagnostic(report(diagnostics["undeclared-line-target"], { target }), from, from + written.length)];
+    }
     return [
       {
         kind: "diagnostic",
@@ -215,7 +222,7 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",
-          value: `No layout element is named \`${target}\`, so this line draws nothing.${hintFor(target, read)}`,
+          value: `No layout element is named \`${target}\`, so this line draws nothing.${hint}`,
         },
       },
     ];

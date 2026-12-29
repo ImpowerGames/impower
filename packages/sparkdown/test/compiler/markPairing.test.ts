@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
-import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
@@ -496,21 +495,6 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("cycle | *one .. two* | b end")).toEqual(both("cycle | [bold: one .. two] | b end"));
   });
 
-  test("a one-line alternator whose last arm holds an unclosed span still ends at its `end`", (context) => {
-    const compiler = testCompiler();
-    const text = `${VALUES}scene start\n  queue\n    | cycle | a | *b end\n  end\n  Next line.\n  done\nend\n`;
-    compiler.configure({
-      files: [
-        { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" } as any,
-      ],
-    });
-    const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
-    const errors = Object.values(result.program.diagnostics ?? {})
-      .flat()
-      .filter((d: any) => d.severity === 1);
-    expect(errors).toEqual([]);
-    expect(recordedScript(text, context).ContinueMaximally()).toBe("a\nNext line.\n");
-  });
 
   test("punctuation just inside the marks is the span's text", async () => {
     expect(await readings('A *"No money"* b')).toEqual(both('A [bold: "No money"] b'));

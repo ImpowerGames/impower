@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -44,7 +45,7 @@ try {
     if (gh.fail && text.includes(gh.fail)) return { status: 1, out: "", err: "HTTP 502" };
     const ok = (rows) => ({ status: 0, out: rows.map((r) => (typeof r === "string" ? r : JSON.stringify(r))).join("\n"), err: "" });
     if (args[1] === "graphql") return ok(Object.entries(tips).map(([name, tip]) => ({ name, tip, protected: name === "deploy/live", pulls: pulls[name] ?? [] })));
-    if (text.includes("state=closed")) { const name = decodeURIComponent(/head=[^&\s]+/.exec(text)[0]).split(":")[1]; return ok(pulls[name].filter((p) => p.state === "MERGED").map((p) => `${p.number} ${p.head}`)); }
+    if (text.includes("state=closed")) { const name = decodeURIComponent(/head=[^&\s]+/.exec(text)[0]).split(":")[1]; return ok(pulls[name].filter((p) => p.state === "MERGED").map((p) => [p.number, p.head, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"].join("\t"))); }
     if (args.includes("--paginate")) return ok([{ number: 60, head: "feat/61-top", headRepo: "acme/widgets", base: "feat/6-stacked-on" }, { number: 70, head: "feat/1-merged", headRepo: "someone/fork", base: "main" }]);
     return ok(gh.late && decodeURIComponent(text).includes(gh.late) ? ["90"] : []);
   };

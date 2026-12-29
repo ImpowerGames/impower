@@ -412,7 +412,7 @@ export class JsonSerialisation {
         }
       }
     }
-    if (anchored?.table === table) {
+    if (anchored?.table === table && (!anchored.restore || this.loadsInto(table, token))) {
       this.JTokenToRuntimeObject(token);
       return table;
     }

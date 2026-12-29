@@ -1,3 +1,4 @@
+import { authoredPath } from "@impower/sparkdown/src/program/localPlaces";
 import type {
   ProgramRoot,
   SequenceRow,
@@ -253,7 +254,7 @@ export const programAssignmentAddresses = (
         const w0 = chunk[HEADER_WORDS + offset]!;
         if (
           opOf(w0) === Op.SetVar &&
-          root.table.strings[chunk[HEADER_WORDS + offset + 1]!] === name
+          authoredPath(root.table.strings[chunk[HEADER_WORDS + offset + 1]!]!) === name
         ) {
           const address = addressOf(chunkId(chunk), offset);
           if (flagsOf(w0) & (SET_DECLARE | SET_INITIALIZE)) {

@@ -40,12 +40,15 @@ export const wireStyleImages = (host: UIHost, ui: UICollaborators): void => {
     notePictured: (element) => {
       ui.motions.supersedeBeatPictures([element]);
       ui.image.overwritten.add(element);
-      ui.showing.noteHidden(element, false);
       ui.timeline.contentsOf(element).add("image");
       ui.composer.noteContent("image", [element], false);
-      ui.elementTree.noteEntryUpdate(element, { style: { display: null } });
+      if (!ui.showing.keptHidden(element)) {
+        ui.showing.noteHidden(element, false);
+        ui.elementTree.noteEntryUpdate(element, { style: { display: null } });
+      }
     },
     empty: (element) => ui.timeline.contentsOf(element).size === 0,
+    keptHidden: (element) => ui.showing.keptHidden(element),
     composing: () => ui.composer.composing,
     afterSent: (work) => ui.composer.afterSent(work),
     bend: (params, beat) => {
@@ -95,6 +98,7 @@ export const wireContentRecords = ({ game, context }: UIHost, ui: UICollaborator
     image: () => ui.image,
     moving: () => ui.timeline.moving(),
     attached: (element) => ui.elementTree.attached(element),
+    keptHidden: (element) => ui.showing.keptHidden(element),
     hiddenOnceSettled: (beat) => ui.timeline.hiddenOnceSettled(beat),
   });
 };
@@ -128,10 +132,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     removedIds: () => removedIn(ui.timeline.retiring),
     swaps: () => ui.swaps,
     settledStoryLag: () => game().settledStoryLag(),
-    turnsWords: () => {
-      const { streams, page } = ui.stateStore.state;
-      return Object.values(streams ?? {}).some(({ beat, current, entries }) => beat === (page?.shown ?? 0) && entries.length > current);
-    },
   });
   ui.motions = new BeatMotions(ui.composer, ui.elementTree, {
     wire,
@@ -140,7 +140,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     settledStoryLag: () => game().settledStoryLag(),
     moving: () => ui.timeline.moving(),
     transitionsLayout: () => ui.timeline.transitionsLayout(),
-    groupsEntered: () => ui.swaps.idle(),
     retiring: () => ui.timeline.retiring,
     dropExits: (drops) => ui.timeline.dropExits(drops),
     emitSettled: (request) => host.emitSettled(request),

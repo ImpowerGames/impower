@@ -304,21 +304,26 @@ scene forest
 end
 ```
 
-A name read or assigned in a scene or a branch takes the newest binding that has run, where Luau takes the one in scope where the name is written, and a closure written there captures that same newest binding. The two differ where a scene declares a name again below a branch, or a jump goes back above a second declaration:
+A name read, assigned or captured in a scene or a branch means the variable declared above the place where the name is written, as in Luau, however often the scene declares the name and in whatever order the declarations run:
 
 ```sparkdown
 scene start
   local a = 1
   branch middle
-    {a}                              -- 2 today, 1 in Luau
-    {(function() return a end)()}    -- 2 today, 1 in Luau
+    {a}                              -- 1
+    {(function() return a end)()}    -- 1
+    & a = 5                          -- writes the first
+    ->->
   end
   local a = 2
-  -> middle
+  -> middle ->
+  {a}                                -- 2
 end
 ```
 
-This is what happens today, not a rule of the language (I-4026).
+A name with no declaration above it in its scene is the global of that name, even where the scene declares it further down, so with no `store` of the name the compiler warns that it cannot find the variable.
+
+Luau has no jump past a declaration, and a scene does: a jump to a label or to a branch can skip the `local` a name means. The name then means the nearest one declared above that has run, and the global where none has.
 
 Each pass of a loop (`for`, `for in`, `while`, `repeat`) opens a scope of its own, as in Luau, so a name above a local of the loop reads the outer one on every pass, and so does a closure written there. The `until` of a `repeat` is in its pass's scope and reads the body's locals:
 
@@ -646,6 +651,26 @@ the same block of its parent and its kind, in a `define`, an `override`, a `repl
 and in what `new` is given. A list and a table from a variable take the place of
 what was there. See [Tables](./RUNTIME.md#8-tables).
 
+`nil` in an `override KIND { … }`, in a block of it too, removes the property from
+the kind's defaults, so a definition that has no value of its own reads `nil`. The
+table that the block becomes has a mark in the place of each `nil`, which the story
+takes out before it merges the table. In an `override KIND.NAME { … }`, `nil` removes the
+definition's own value, so the value of its parent or its kind shows again. In a
+`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. In a nested block,
+`nil` gives what leaving its line out gives, so `marks { [1] = 99, [3] = nil }` replaces a
+table as `marks { [1] = 99 }` does. Where the
+property holds a definition, `equipped { power = nil }` clears `power` in what that
+property holds, and the definition itself keeps its value. The context that the compiler
+makes does not show what is cleared there where a definition only inherits the property,
+or where `nil` removes a numbered item; the context of the running story does.
+
+Script code that assigns `nil` removes only the value of the table it names, as in
+Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value
+again. A `store` property differs from the others here, since every definition of the
+kind gets a copy of its value before the story starts. After `& hero.title = nil`,
+`hero.ann.title` still reads its copy, while `override hero { title = nil }` clears
+the copies as well.
+
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a target and then a `{` on the same line, whatever
 the braces hold, or a dotted target or a `layout` or `component` with a
@@ -661,7 +686,7 @@ Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, w
 
 ### No `export local`, `export const` or `export function`
 
-Luau's value exports share a file's locals and functions with the files that load it, without a returned table. Luau has written them but keeps them switched off by default, behind its `LuauExportValueSyntax` flag, so they are not part of the language Luau ships. Sparkdown reads them as Luau does with the flag off: the word `export` is an incomplete statement, reported where it stands, and the `local`, `const` or `function` after it is read as a statement of its own. After an attribute (`@native export function`), the error says that the attribute cannot mark `export`. `export type` is not affected. A `.luau` file that a script loads with `run` shares a function by declaring it without `local`. The type-checker cases that export a value are skipped for this reason.
+Luau's value exports share a file's locals and functions with the files that load it, without a returned table. Luau has written them but keeps them switched off by default, behind its `LuauExportValueSyntax` flag, so they are not part of the language Luau ships. Sparkdown reads them as Luau does with the flag off: the word `export` is an incomplete statement, reported where it stands, and the `local`, `const` or `function` after it is read as a statement of its own. After an attribute (`@native export function`), the error says that the attribute cannot mark `export`. `export type` is not affected. A `.sdm` file that a script loads with `run` shares a function by declaring it without `local`. The type-checker cases that export a value are skipped for this reason.
 
 ### No `if local` or `if const`
 
@@ -809,7 +834,7 @@ These literal cases are deliberately different:
 - `\u{110000}` through `\u{7FFFFFFF}` are malformed escapes to Luau's parser (its own `utf8.luau` writes `"\u{110000}"` only as Lua 5.4's), and in Luau code Luau's error is reported for them (I-1322). Where the grammar's own check reads a string (outside the Luau a type checker reads) they are accepted, and since a JS string cannot hold a code point above U+10FFFF, they lower to U+FFFD.
 - Native integer literals are unsupported as described above; malformed integer spellings such as `0xABii` retain **Malformed number** rather than Luau's **Malformed integer**.
 
-Every syntax error Luau's parser reports in a pure-Luau body (a function's own Luau, its header and its body, and a `.luau` or `run` file) is reported, in Luau's words at Luau's range, from the type checker's reading of the Luau in the syntax tree ([`docs/compiler/TYPECHECK.md`](../compiler/TYPECHECK.md)), Luau's recovery from the first included (I-1322): a missing or malformed expression (`local y = 1 +` before `local`, `f(1,)`, `t.a.`, `{}.x`), a statement that is a value but not a call (`x + 1`, with `Incomplete statement: expected assignment or a function call`), a reserved word as a table key (`{nil=1}`) and a table type with two indexers, a function with no valid name (`function +()`, `local function ()`), a parameter with no comma before it (`function f(a: number b)`), an unexpected token, a non-variable assignment target, an ambiguous call across a newline, a method call whose name is on the next line (`flag:` then `Hello there.`, read as the method `Hello`), and a block that took its function's `end` (`while true` with no `do`), which Luau reports as the function left open at the end of the input, with its `did you forget to close` suggestion. Where the validator reports the same error, the type checker's report stands in its place. A story statement's Luau, bounded by its line, keeps its earlier reporting, one owner for each error (#931, #1907). Two ranges differ from Luau's on purpose: an error at the end of a unit's Luau begins where the unit's text ends, which in a `.sd` document is before the line after the Luau rather than at it, and a missing type's range ends with the line it is missing from. An `end` at a script's top level that closes no scene, branch or block is reported on the `end` (`Expected <eof>, got 'end'`), and text after a scene's or branch's name or parameters is reported on its header line, except a `--` comment, which is a comment there. A line of a scene that starts with a keyword and goes on after what belongs to it has one report, Sparkdown's own, and Luau's errors for that line are left out (`TEXT_AFTER_KEYWORD`).
+Every syntax error Luau's parser reports in a pure-Luau body (a function's own Luau, its header and its body, and a `.sdm` or `run` file) is reported, in Luau's words at Luau's range, from the type checker's reading of the Luau in the syntax tree ([`docs/compiler/TYPECHECK.md`](../compiler/TYPECHECK.md)), Luau's recovery from the first included (I-1322): a missing or malformed expression (`local y = 1 +` before `local`, `f(1,)`, `t.a.`, `{}.x`), a statement that is a value but not a call (`x + 1`, with `Incomplete statement: expected assignment or a function call`), a reserved word as a table key (`{nil=1}`) and a table type with two indexers, a function with no valid name (`function +()`, `local function ()`), a parameter with no comma before it (`function f(a: number b)`), an unexpected token, a non-variable assignment target, an ambiguous call across a newline, a method call whose name is on the next line (`flag:` then `Hello there.`, read as the method `Hello`), and a block that took its function's `end` (`while true` with no `do`), which Luau reports as the function left open at the end of the input, with its `did you forget to close` suggestion. Where the validator reports the same error, the type checker's report stands in its place. A story statement's Luau, bounded by its line, keeps its earlier reporting, one owner for each error (#931, #1907). Two ranges differ from Luau's on purpose: an error at the end of a unit's Luau begins where the unit's text ends, which in a `.sd` document is before the line after the Luau rather than at it, and a missing type's range ends with the line it is missing from. An `end` at a script's top level that closes no scene, branch or block is reported on the `end` (`Expected <eof>, got 'end'`), and text after a scene's or branch's name or parameters is reported on its header line, except a `--` comment, which is a comment there. A line of a scene that starts with a keyword and goes on after what belongs to it has one report, Sparkdown's own, and Luau's errors for that line are left out (`TEXT_AFTER_KEYWORD`).
 
 Luau's statement errors that are still not matched are the `describe.skip` groups in `StatementErrors.test.ts` and `TableErrors.test.ts`, among them a missing `end` that Luau's indentation hint pins on an inner block, which the grammar closes at the nearest `end`; statements after a `return`, `break` or `continue`, which Sparkdown reads (see above); non-ASCII text where a name is expected, which is narrative; and Luau's error limit. The bodies the type checker does not read (a `define`'s methods, a Sparkle handler's closure) report every syntax error of their lowerer's reading of the body alone, in Luau's words at Luau's range, as a function's body does (I-1368). Where the validator reports one in the same words, the reading's report stands in its place. A closure's reading closes the function value it runs as with an `end` the author did not write, at the closure's `}`: an error there is reported at the `}` and names it (`got '}'`), and the end of input the reading meets past that `end` is no part of the closure. Where the validator and the reading word one mistake differently, both are reported in these bodies, where a function shows the validator's alone: `` `a {}` `` (`` `{}` `` and `'{}'`) and `1i` (64-bit integers unsupported, and **Malformed number**). A malformed type annotation is reported only where its type cannot begin (see "A malformed type annotation is reported only where its type cannot begin" above), and Luau's tests for the rest are recorded in `TypeAnnotationErrors.test.ts`; Luau's compiler-side errors about register limits and `continue` jumping over a local are recorded in `CompilerErrors.test.ts`.
 
@@ -821,7 +846,7 @@ The grammar decides this from the `return`'s own line, and narrative code reache
 
 ### A block of a scene takes a line for each part
 
-In Luau, `if rich then gold = 0 end` may stand on one line. In a function's body, in braces and after an `&` it does in Sparkdown too. On a line of a scene or a branch that starts with the keyword, only a `//` comment may follow the header, a clause or the closing word, so that the first word of a line tells whether it is text ([the guide's Keywords chapter](../guide/Keywords.md)).
+In Luau, `if rich then gold = 0 end` may stand on one line. In a function's body, in braces and after an `&` it does in Sparkdown too. On a line of a scene or a branch that starts with the keyword, or that has it right after an arm's `|` or `=>`, only a `//` comment may follow the header, a clause or the closing word, so that the first word of a line tells whether it is text ([the guide's Keywords chapter](../guide/Keywords.md)).
 
 ### An if expression continues on a line that begins its next clause
 

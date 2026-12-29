@@ -13,14 +13,16 @@ import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types
 import type {
   PreviewRouteDecision,
   PreviewRouteOption,
-  RoutePin,
 } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import { ROUTE_ICON_CLASS, RouteIconSvg } from "./RouteIcons";
 import { TOOLBAR_BUTTON_CLASS } from "./routeViewParts";
 import {
   choiceSentence,
   decisionText,
+  forgetChange,
   isPinned,
+  isPlayed,
+  isTaken,
   kindCounts,
   lastRunText,
   pinChange,
@@ -31,6 +33,7 @@ import {
   ROUTE_KIND_LABELS,
   ROUTE_KIND_MEANINGS,
   ROUTE_KINDS,
+  routeDecisionsOf,
   routeIcon,
   routeLabel,
   routeLabelParts,
@@ -57,6 +60,7 @@ const ROUTE_BUTTON_ICON_COLOURS: Partial<Record<string, string>> = {
   forced: "text-warning",
   clipped: "text-warning",
   pinned: "text-accent",
+  played: "text-accent",
 };
 
 export function RouteButton({ state, nameOf, onOpen, onClose }: RouteButtonProps) {
@@ -117,21 +121,21 @@ export interface RouteListProps {
 function PinControl({
   decision,
   target,
-  pins,
+  state,
   onChangePins,
 }: {
   decision: PreviewRouteDecision;
   target: DocumentLocation;
-  pins: RoutePin[];
+  state: RouteViewState;
   onChangePins: (change: RoutePinChange) => void;
 }) {
-  const taken = (option: PreviewRouteOption) =>
-    option.location.uri === decision.location.uri &&
-    option.location.range.start.line === decision.location.range.start.line;
+  const { pins } = state;
+  const forget = forgetChange(state, decision);
+  const taken = (option: PreviewRouteOption) => isTaken(decision, option);
   return (
     <div class="route-pin-control mt-0 mr-0 mb-1 ml-[calc(3em+16px+3*var(--swp-toolbar-button-gap))] border-l border-solid border-edge py-1 pr-0 pl-(--swp-toolbar-button-gap)">
       <p class="route-pin-sentence mx-0 mt-0 mb-1 whitespace-normal text-muted">
-        {choiceSentence(decision, target)}
+        {choiceSentence(decision, target, state)}
       </p>
       <ul class="route-pin-options m-0 list-none p-0">
         {(decision.options ?? []).map((option) => {
@@ -144,6 +148,9 @@ function PinControl({
               <span class={`route-pin-option-text ${ROUTE_FADE_CLASS}`}>
                 {option.text}
               </span>
+              {isPlayed(state, option) ? (
+                <span class="route-pin-played flex-none text-muted">played</span>
+              ) : null}
               {taken(option) ? (
                 <span class="route-pin-taken flex-none text-muted">Taken</span>
               ) : null}
@@ -166,16 +173,127 @@ function PinControl({
           );
         })}
       </ul>
-      {stopIsPinned(pins, decision) ? (
+      <div class="flex flex-row items-center gap-(--swp-toolbar-button-gap)">
+        {stopIsPinned(pins, decision) ? (
+          <button
+            type="button"
+            class={`route-pin-unpin ${ROUTE_ACTION_CLASS} mt-0.5`}
+            onClick={() => onChangePins(unpinChange(pins, decision))}
+          >
+            Unpin
+          </button>
+        ) : null}
+        {forget ? (
+          <button
+            type="button"
+            class={`route-forget ${ROUTE_ACTION_CLASS} mt-0.5`}
+            title="Forget the choice you last played here"
+            onClick={() => onChangePins(forget)}
+          >
+            Forget
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function RouteToggles({
+  state,
+  decisions,
+  onToggle,
+}: {
+  state: RouteViewState;
+  decisions: readonly PreviewRouteDecision[];
+  onToggle: (kind: RouteKind, shown: boolean) => void;
+}) {
+  const counts = kindCounts(decisions);
+  return (
+    <div
+      class="route-list-toggles flex flex-row flex-wrap gap-0.5 px-(--swp-toolbar-button-gap) py-1"
+      role="group"
+      aria-label="Show"
+    >
+      {ROUTE_KINDS.filter((kind) => kind !== "played" || state.played).map(
+        (kind) => (
+          <button
+            key={kind}
+            type="button"
+            class="route-toggle flex cursor-pointer flex-row items-center gap-1 rounded-[3px] border-none bg-transparent px-1.5 py-0.5 text-inherit aria-pressed:bg-tint not-aria-pressed:text-muted pointer-fine:hover:not-aria-pressed:bg-control-hover"
+            data-kind={kind}
+            aria-pressed={state.toggles[kind]}
+            title={ROUTE_KIND_MEANINGS[kind]}
+            onClick={() => onToggle(kind, !state.toggles[kind])}
+          >
+            <RouteIconSvg
+              icon={kind}
+              class={`${ROUTE_KIND_COLOURS[kind]} forced-colors:text-[CanvasText]`}
+            />
+            <span>{ROUTE_KIND_LABELS[kind]}</span>
+            <span class="route-toggle-count text-muted">{counts[kind]}</span>
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+function RouteFoot({
+  state,
+  hidden,
+  onChangePins,
+  onPinLastRun,
+}: {
+  state: RouteViewState;
+  hidden: number;
+  onChangePins: (change: RoutePinChange) => void;
+  onPinLastRun: () => void;
+}) {
+  const lastRun = state.lastRun ?? 0;
+  const played = state.played ?? [];
+  if (
+    hidden === 0 &&
+    lastRun === 0 &&
+    played.length === 0 &&
+    state.pins.length === 0
+  ) {
+    return null;
+  }
+  return (
+    <footer
+      class={`route-list-foot ${ROUTE_NOTE_CLASS} flex flex-row flex-wrap items-center gap-(--swp-toolbar-button-gap)`}
+    >
+      {hidden > 0 ? (
+        <span class="flex-1">{`${hidden} hidden by the toggles`}</span>
+      ) : null}
+      {lastRun > 0 ? (
         <button
           type="button"
-          class={`route-pin-unpin ${ROUTE_ACTION_CLASS} mt-0.5`}
-          onClick={() => onChangePins(unpinChange(pins, decision))}
+          class={`route-pin-last-run ${ROUTE_ACTION_CLASS}`}
+          onClick={onPinLastRun}
         >
-          Unpin
+          {lastRunText(lastRun)}
         </button>
       ) : null}
-    </div>
+      {played.length > 0 ? (
+        <button
+          type="button"
+          class={`route-forget-played ${ROUTE_ACTION_CLASS}`}
+          onClick={() => onChangePins({ played: { removeAll: true } })}
+        >
+          Forget played choices
+        </button>
+      ) : null}
+      {state.pins.length > 0 ? (
+        <button
+          type="button"
+          class={`route-clear-pins ${ROUTE_ACTION_CLASS}`}
+          onClick={() => onChangePins({ removeAll: true })}
+        >
+          Clear pins
+        </button>
+      ) : null}
+    </footer>
   );
 }
 
@@ -199,6 +317,7 @@ const ROUTE_TEXT_CLASS =
 
 const ROUTE_KIND_COLOURS: Record<RouteKind, string> = {
   pinned: "text-accent",
+  played: "text-accent",
   auto: "text-muted",
   forced: "text-warning",
   clipped: "text-warning",
@@ -250,12 +369,10 @@ export function RouteList({
     : "Route";
   const valuesState = values ? state.values : undefined;
   const tab: RouteTab = valuesState ? state.tab : "route";
-  const counts = kindCounts(route);
-  const decisions = route?.decisions ?? [];
+  const decisions = routeDecisionsOf(state);
   const shown = decisions.filter((d) => state.toggles[d.kind]);
   const hidden = decisions.length - shown.length;
   const unresolved = route?.unresolvedPins ?? [];
-  const lastRun = state.lastRun ?? 0;
   const keys = new Map<PreviewRouteDecision, string>();
   const meetings = new Map<string, number>();
   for (const decision of decisions) {
@@ -340,30 +457,11 @@ export function RouteList({
           panel={panelId("route")}
           value="route"
         >
-          <div
-            class="route-list-toggles flex flex-row flex-wrap gap-0.5 px-(--swp-toolbar-button-gap) py-1"
-            role="group"
-            aria-label="Show"
-          >
-            {ROUTE_KINDS.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                class="route-toggle flex cursor-pointer flex-row items-center gap-1 rounded-[3px] border-none bg-transparent px-1.5 py-0.5 text-inherit aria-pressed:bg-tint not-aria-pressed:text-muted pointer-fine:hover:not-aria-pressed:bg-control-hover"
-                data-kind={kind}
-                aria-pressed={state.toggles[kind]}
-                title={ROUTE_KIND_MEANINGS[kind]}
-                onClick={() => onToggle(kind, !state.toggles[kind])}
-              >
-                <RouteIconSvg
-                  icon={kind}
-                  class={`${ROUTE_KIND_COLOURS[kind]} forced-colors:text-[CanvasText]`}
-                />
-                <span>{ROUTE_KIND_LABELS[kind]}</span>
-                <span class="route-toggle-count text-muted">{counts[kind]}</span>
-              </button>
-            ))}
-          </div>
+          <RouteToggles
+            state={state}
+            decisions={decisions}
+            onToggle={onToggle}
+          />
           {state.failure || !route ? (
             <p class={cn("route-list-failure", ROUTE_NOTE_CLASS, "text-error")}>
               {state.failure?.message ?? ""}
@@ -427,7 +525,7 @@ export function RouteList({
                         <PinControl
                           decision={decision}
                           target={route.target}
-                          pins={state.pins}
+                          state={state}
                           onChangePins={onChangePins}
                         />
                       ) : null}
@@ -494,33 +592,12 @@ export function RouteList({
               {state.pinNote}
             </p>
           ) : null}
-          {hidden > 0 || state.pins.length > 0 || lastRun > 0 ? (
-            <footer
-              class={`route-list-foot ${ROUTE_NOTE_CLASS} flex flex-row items-center gap-(--swp-toolbar-button-gap)`}
-            >
-              {hidden > 0 ? (
-                <span class="flex-1">{`${hidden} hidden by the toggles`}</span>
-              ) : null}
-              {lastRun > 0 ? (
-                <button
-                  type="button"
-                  class={`route-pin-last-run ${ROUTE_ACTION_CLASS}`}
-                  onClick={onPinLastRun}
-                >
-                  {lastRunText(lastRun)}
-                </button>
-              ) : null}
-              {state.pins.length > 0 ? (
-                <button
-                  type="button"
-                  class={`route-clear-pins ${ROUTE_ACTION_CLASS}`}
-                  onClick={() => onChangePins({ removeAll: true })}
-                >
-                  Clear pins
-                </button>
-              ) : null}
-            </footer>
-          ) : null}
+          <RouteFoot
+            state={state}
+            hidden={hidden}
+            onChangePins={onChangePins}
+            onPinLastRun={onPinLastRun}
+          />
         </TabPanel>
       )}
     </section>

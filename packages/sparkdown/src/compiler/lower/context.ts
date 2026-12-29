@@ -12,7 +12,7 @@ import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
-  kind: "routing" | "unreachable" | "bodyLocal" | "bodyDeclaration" | "bindingPaths" | "declarationPosition" | DeclarationKind;
+  kind: "routing" | "unreachable" | "bodyLocal" | "bodyDeclaration" | "bindingPaths" | "localPlace" | "declaredPlace" | "declarationPosition" | DeclarationKind;
   value: string;
   node: string;
   from: number;
@@ -50,7 +50,7 @@ export interface LowerContext {
   scopeDepth?: number;
   blockDepth?: number;
   globalCallableNames?: Pick<ReadonlySet<string>, "has">;
-  bodyLocals?: Pick<BodyLocals, "answer" | "bindingPaths" | "declared">;
+  bodyLocals?: Pick<BodyLocals, "answer" | "bindingPaths" | "declared" | "place" | "declaredPlace">;
   fileDeclarations?: Pick<FileDeclarations, "find">;
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;

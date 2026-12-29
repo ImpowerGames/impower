@@ -513,6 +513,7 @@ sparkdown [0..922]
  │   │       │   │   │   │   │       │       │       │       │       └─ LuauPropertyAccessor_c4 [188..193]
  │   │       │   │   │   │   │       │       │       │       │           └─ LuauPropertyName [188..193]: "pairs"
  │   │       │   │   │   │   │       │       │       │       └─ LuauChainedPropertyAccess_end 193
+ │   │       │   │   │   │   │       │       │       │           └─ LuauChainedPropertyAccess_end_c1 193
  │   │       │   │   │   │   │       │       │       └─ LuauConditionalAlternatorCondition_end 193
  │   │       │   │   │   │   │       │       └─ LuauAlternatorHead_end 193
  │   │       │   │   │   │   │       │           └─ LuauAlternatorHead_end_c1 193

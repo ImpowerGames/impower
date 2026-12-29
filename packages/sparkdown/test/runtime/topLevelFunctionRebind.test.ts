@@ -184,7 +184,7 @@ describe("rebinding a top-level named function (#1591)", () => {
       start("& swap()", "f is {f()}.");
     const { errors } = run(text, context);
     expect(errors).toHaveLength(1);
-    expect(JSON.stringify(errors[0])).toContain("requires 1 argument");
+    expect(JSON.stringify(errors[0])).toContain("Function call to `f` requires 1 argument");
   });
   it("a same-named function nested elsewhere is no site of the function that writes the local", (context) => {
     const text =
@@ -192,7 +192,7 @@ describe("rebinding a top-level named function (#1591)", () => {
       start("& swap()", "f is {f()}.");
     const { errors } = run(text, context);
     expect(errors).toHaveLength(1);
-    expect(JSON.stringify(errors[0])).toContain("requires 1 argument");
+    expect(JSON.stringify(errors[0])).toContain("Function call to `f` requires 1 argument");
   });
   it("a nested function's write to a captured local leaves the function alone", (context) => {
     const text =

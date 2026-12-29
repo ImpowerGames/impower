@@ -1,37 +1,11 @@
 import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/layoutElementNames";
 import { layoutStreams } from "../../syntax/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
-import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
+import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { componentsOf, LAYOUT_KINDS, layoutAlone, REACHED_COMPONENTS, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
 import { LAYOUTS_LISTING, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotLists";
 
-type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
-type Components = NonNullable<Sparkle["components"]>;
 
-export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], readonly string[]> = {
-  name: "reachedComponents",
-  compute: ([kind, name], read) => {
-    const declared = read.get(SPARKLE_NAMES, "components");
-    const reached = new Set<string>();
-    const visit = (tags: readonly string[]) => {
-      for (const tag of tags) {
-        if (reached.has(tag) || !declared.includes(tag)) continue;
-        reached.add(tag);
-        visit(read.get(SPARKLE_ELEMENTS, ["components", tag]).tags);
-      }
-    };
-    visit(read.get(SPARKLE_ELEMENTS, [kind, name]).tags);
-    return [...reached].sort();
-  },
-  equal: sameStrings,
-};
-
-const componentsOf = (kind: SparkleKind, names: readonly string[], read: ProjectReadView): Components =>
-  Object.fromEntries(
-    names
-      .flatMap((name) => read.get(REACHED_COMPONENTS, [kind, name]))
-      .map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
-  ) as Components;
 
 const holderKey = (
   { words, parent, index, holds, inline, branch }: ImageHolderEntry,
@@ -72,8 +46,7 @@ export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
   name: "clearsNoStream",
   compute: (name, read) => {
     if (name.startsWith("$") || !read.get(SPARKLE_NAMES, "layouts").includes(name)) return false;
-    const layouts = { [name]: read.get(SPARKLE_TREE, ["layouts", name]) } as Sparkle["layouts"];
-    return layoutStreams({ layouts, components: componentsOf("layouts", [name], read) } as Sparkle, name).length === 0;
+    return layoutStreams(layoutAlone(name, read), name).length === 0;
   },
 };
 
@@ -87,6 +60,7 @@ export const TEXT_FALLBACK: DerivedTable<string, string> = {
 };
 
 const treeHoldsElement = (layoutName: string, element: string, read: ProjectReadView): boolean =>
+  read.get(LAYOUT_KINDS, layoutName).includes(element) ||
   read.get(SPARKLE_ELEMENTS, ["layouts", layoutName]).named.includes(element) ||
   read
     .get(REACHED_COMPONENTS, ["layouts", layoutName])

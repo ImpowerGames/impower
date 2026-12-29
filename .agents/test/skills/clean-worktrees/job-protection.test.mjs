@@ -1,3 +1,4 @@
+import "../../scripts/fixtures/own-temp.mjs";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -213,7 +214,7 @@ try {
   const privateTemp = path.join(scratch, 'temp');
   fs.mkdirSync(privateTemp);
   const fullLogs = [];
-  const fullDeps = { ...deps, log: (line) => fullLogs.push(line), cwd: () => mainRoot, tmpdir: () => privateTemp, driverHome: () => path.join(scratch, 'driver'), processes: () => ctx.processes };
+  const fullDeps = { ...deps, log: (line) => fullLogs.push(line), cwd: () => mainRoot, tmpdir: () => privateTemp, reviewerSlotRoot: () => path.join(scratch, 'slots'), driverHome: () => path.join(scratch, 'driver'), processes: () => ctx.processes };
   console.log(`Scratch full apply: ${scratch}`);
   assert.equal(await main(['--apply', '--root', mainRoot], fullDeps), 0);
   assert.ok(fs.existsSync(path.join(brokenCheckout, 'ignored.txt')), 'full apply deleted extant checkout after pruning ownership');

@@ -10,6 +10,7 @@ export interface WaitingText {
   until: string[];
   hold?: number;
   arrives?: true;
+  told?: true;
 }
 
 export interface StartWordsParams {

@@ -20,7 +20,7 @@ export const wireReconciler = ({ game }: UIHost, ui: UICollaborators): void => {
     slotPlace: (outer, within) => ui.clears.slotPlace(outer, within),
     mountStream: (parent, node, scope, before) => ui.templatedMounts.mountStream(parent, node, scope, before),
     mountCast: (parent, node, scope, before) => ui.templatedMounts.mountCast(parent, node, scope, before),
-    updateElement: (element, state) => ui.elements.updateElement(element, state),
+    updateElement: (element, state) => ui.elements.restyleElement(element, state),
     moveElement: (element, before) => ui.elements.moveElement(element, before),
     destroyElement: (element) => ui.elements.destroyElement(element),
     rewriteCast: (cast, id, view) => ui.casts.rewrite(cast, id, view),
@@ -34,6 +34,7 @@ export const wireReconciler = ({ game }: UIHost, ui: UICollaborators): void => {
     destroyElement: (element) => ui.elements.destroyElement(element),
     hideUnwritten: (root) => ui.unwrittenTargets.hideIn(root),
     rewriteRemounted: (roots) => ui.restorer.rewriteRemounted(roots),
+    noteLayoutRoot: (root, lineName) => ui.elementTree.noteLayoutRoot(root, lineName),
     layoutMounted: (root) => {
       if (ui.elementTree.searchForAll(root, PAGE_COLUMN).length > 0) {
         ui.page.mounted();

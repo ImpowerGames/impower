@@ -1,5 +1,7 @@
 import { LAYOUT_STRUCT_TYPE } from "../syntax/ruleNames";
-import { collectLayoutElementNames } from "../syntax/layoutElementNames";
+import { collectLayoutElementNames, sparkleElementNames } from "../syntax/layoutElementNames";
+import { CONTENT_TAG } from "../syntax/contentKinds";
+import { layoutKinds } from "../syntax/variantLayouts";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import type { SparkleTrees } from "../types/sparkleTypes";
 
@@ -13,8 +15,20 @@ const treeNames = (sparkle: SparkleTrees | undefined): string[] =>
     Object.keys(sparkle?.[kind] ?? {}).map((name) => `${kind}/${name}`),
   );
 
+const contentTrees = new WeakMap<object, boolean>();
+
+const holdsContent = (tree: object): boolean => {
+  let holds = contentTrees.get(tree);
+  if (holds === undefined) {
+    holds = sparkleElementNames(tree).tags.includes(CONTENT_TAG);
+    contentTrees.set(tree, holds);
+  }
+  return holds;
+};
+
 export class AmendedLoweringInputs {
   protected readonly _declared = new Set<string>();
+  protected readonly _trees = { layouts: {}, components: {} } satisfies SparkleTrees;
   protected readonly _amendments: AmendmentBlock[] = [];
 
   constructor(builtin: SparkleTrees | undefined) {
@@ -23,6 +37,12 @@ export class AmendedLoweringInputs {
 
   declare(sparkle: SparkleTrees | undefined): void {
     for (const name of treeNames(sparkle)) this._declared.add(name);
+    this.place(sparkle);
+  }
+
+  protected place(sparkle: SparkleTrees | undefined): void {
+    Object.assign(this._trees.layouts, sparkle?.layouts);
+    Object.assign(this._trees.components, sparkle?.components);
   }
 
   amend(amendment: AmendmentBlock | undefined): void {
@@ -37,6 +57,16 @@ export class AmendedLoweringInputs {
         record.type === LAYOUT_STRUCT_TYPE ? { [record.name]: record.struct } : undefined,
         target,
       );
+      this.place(sparkle);
+    }
+    this.addContentKinds(target);
+  }
+
+  protected addContentKinds(target: Set<string>): void {
+    const { layouts, components } = this._trees;
+    if (![...Object.values<object>(layouts), ...Object.values<object>(components)].some(holdsContent)) return;
+    for (const layout of Object.keys(layouts)) {
+      for (const kind of layoutKinds(this._trees, layout)) target.add(kind);
     }
   }
 

@@ -36,6 +36,7 @@ import type {
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
 import { DefinitionLayersChannel } from "./definitionLayersChannel";
+import { definitionValuesByTarget } from "./definitionValues";
 import {
   MorphChannelMaterializer,
   type MorphSourcesSnapshot,
@@ -473,6 +474,7 @@ export class ProgramMaterializer<
         builtinContext: this._host.builtinContext(),
         readsField: plan.contributions.readsField,
         writtenValues: writtenValuesByTarget(plan.contributions.writtenValues, plan.variableLiterals),
+        definitionValues: definitionValuesByTarget(plan.contributions.writtenValues),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),

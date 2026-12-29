@@ -35,6 +35,7 @@ struct Unit {
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
     std::set<std::string> values;
+    std::set<std::string> named;
     bool holdsAnnotations = false;
     std::vector<AnnotationPass> passes;
     bool passesOutdated = false;
@@ -53,6 +54,12 @@ struct Unit {
     std::optional<std::string> failure;
 
     void forgetCheck();
+    std::set<std::string> kindsRead() const;
+};
+
+struct CurrentNames {
+    std::shared_ptr<UnitExports> exports;
+    Luau::ScopePtr program;
 };
 
 class Units {
@@ -68,6 +75,7 @@ public:
 
     UnitCounts check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
     const Unit& checked(const std::string& name) const;
+    CurrentNames namesFor(const Unit& unit) const;
     std::size_t size() const { return units.size(); }
 
 private:

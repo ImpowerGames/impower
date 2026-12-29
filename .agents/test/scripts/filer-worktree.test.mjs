@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "./fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +10,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { decide } from "../../hooks/policy.mjs";
 import { relevantFiles } from "../../../.github/scripts/changed-paths.mjs";
 import { verifyRemoval } from "./fixtures/filer-removal.mjs";
+import { onSecondDrive, verifySecondDrive } from "./fixtures/second-drive.mjs";
 
+verifySecondDrive();
 await verifyRemoval();
 if (process.argv.includes("--removal-only")) process.exit(0);
 
@@ -569,14 +572,7 @@ if (process.platform === "win32") {
   assert.equal(cleanup(independent, "powershell", main), null);
   assert.equal(cleanup(independent, undefined, main), null);
   verifyAdapters(independent, "PowerShell", main, false); chainPreserved();
-  let other;
-  for (const drive of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
-    const driveRoot = `${drive}:/`;
-    if (driveRoot[0].toLowerCase() === path.parse(main).root[0].toLowerCase() || !fs.existsSync(driveRoot)) continue;
-    try { other = fs.mkdtempSync(`${driveRoot}filer-drive-1766-`); break; }
-    catch (error) { if (!["EACCES", "EPERM", "EROFS"].includes(error.code)) throw error; }
-  }
-  if (other) {
+  const crossed = onSecondDrive({ home: path.parse(main).root, target: chainExternal }, (other) => {
     const tree = path.join(other, "reproduction");
     console.log(`Cross-drive scratch worktree: ${tree}; repository: ${main}`);
     git(["worktree", "add", "-b", "cross-drive-fixture", tree]);
@@ -588,8 +584,11 @@ if (process.platform === "win32") {
     const command = `Set-Location -LiteralPath '${path.parse(tree).root}'; Remove-Item -LiteralPath '${target}'`;
     assert.ok(cleanup(command, "powershell", main)); assert.ok(cleanup(command, undefined, main));
     verifyAdapters(command, "PowerShell", main, true); chainPreserved();
+    fs.unlinkSync(path.join(tree, "node_modules"));
+    git(["worktree", "remove", "--force", tree]); chainPreserved();
     console.log("PASS: native cross-drive PowerShell read reaches preserved external sentinel; volume-less mutation refuses");
-  } else console.log("SKIP: native cross-drive PowerShell read requires a second writable drive; volume-less policy decisions remain asserted");
+  });
+  if (!crossed) console.log("SKIP: native cross-drive PowerShell read requires a second writable drive; volume-less policy decisions remain asserted");
   console.log("PASS: volume-less Windows mutation and link roles refuse across readers; fully qualified ordinary alternatives remain supported");
 } else console.log("SKIP: Windows volume-less drive semantics and native cross-drive control require Windows");
 for (const dash of ["\u2013", "\u2014", "\u2015"]) {
@@ -972,8 +971,13 @@ for (const command of ["rm -rf $target", "Remove-Item -Recurse $p", "$item.Delet
   assert.ok(cleanup(command, "powershell", owned.tree), command);
 assert.ok(cleanup(`Set-Location '${scratch}'; Remove-Item -Recurse $unknown`, "powershell", owned.tree));
 const fixtureHookDir = path.join(main, ".agents", "hooks");
-fs.mkdirSync(fixtureHookDir, { recursive: true });
-for (const name of ["hooks/worktree-cleanup.mjs", "hooks/npm-options.mjs", "hooks/typed-issue-hook.mjs", "repos.mjs"]) fs.copyFileSync(path.join(root, ".agents", name), path.join(main, ".agents", name));
+const hookModules = new Set([path.join(root, ".agents", "hooks", "worktree-cleanup.mjs")]);
+for (const file of hookModules) {
+  const copy = path.join(main, path.relative(root, file));
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(file, copy);
+  for (const [, name] of fs.readFileSync(file, "utf8").matchAll(/^(?:import|export)\b[^"'=(]*["'](\.[^"']+\.mjs)["']/gm)) hookModules.add(path.resolve(path.dirname(file), name));
+}
 for (const [command, refused] of [[`Remove-Item -Recurse '${owned.tree}'`, true], [`Remove-Item -Recurse '${sibling}'`, false]]) {
   const payload = JSON.stringify({ tool_name: "PowerShell", cwd: scratch, tool_input: { command } });
   const r = spawnSync(process.execPath, [path.join(fixtureHookDir, "worktree-cleanup.mjs")], { cwd: scratch, input: payload, encoding: "utf8", windowsHide: true });

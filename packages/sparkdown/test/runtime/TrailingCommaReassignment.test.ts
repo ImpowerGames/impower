@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import { unknownGlobalsIn } from "../typecheck/compiledTypes";
+import { coded } from "../reportText";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -168,7 +169,6 @@ describe("Luau code: a reassignment comma with nothing after it", () => {
     ["for", inBody("  for i = 1, 2 do\n  end"), "for"],
     ["repeat", inBody("  repeat\n  until true"), "repeat"],
     ["a named function", inBody("  function h()\n    return 1\n  end"), "function"],
-    ["a store declaration", inBody("  store s = 4"), "store"],
     ["a type declaration", inBody("  type T = number"), "type"],
     ["a define", inBody("  define cfg {\n    k = 1\n  }"), "define"],
     [
@@ -179,6 +179,11 @@ describe("Luau code: a reassignment comma with nothing after it", () => {
   ])("before %s: the error", (_name, source, got) => {
     const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([missingValue(got)]);
+  });
+
+  test("before a store declaration: the error", () => {
+    const { errorMessages } = collectDiagnostics(inBody("  store s = 4"));
+    expect(errorMessages).toEqual([missingValue("store"), coded("store-inside-function")]);
   });
 
   test("before `continue`: `continue` is the second value", (context) => {

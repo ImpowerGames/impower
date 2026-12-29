@@ -1,3 +1,4 @@
+import "./fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -8,6 +9,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { linuxProcesses, treeStopped, treeSurvivors, windowsProcessTable } from "../../skills/drive-web-editor/driver.mjs";
 import { sessionDir } from "../../skills/drive-web-editor/session-dir.mjs";
+import { probeServers, serverRows } from "../../skills/clean-worktrees/clean-worktrees.mjs";
 
 const here = fileURLToPath(new URL("../../../scripts", import.meta.url));
 const skill = path.join(here, "..", ".agents", "skills", "drive-web-editor");
@@ -56,7 +58,7 @@ for (const [dir, role] of [["impower-dev", "editor"], ["sparkdown-player-app", "
 }
 
 const baseEnv = { ...process.env };
-for (const name of ["EDITOR_PORT", "PLAYER_PORT", "HMR_PORT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"]) delete baseEnv[name];
+for (const name of ["EDITOR_PORT", "PLAYER_PORT", "HMR_PORT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_PID", "IMPOWER_DRIVER_OWNER_PID"]) delete baseEnv[name];
 const driverEnv = { ...baseEnv, IMPOWER_DRIVER_HOME: path.join(scratch, "home"), IMPOWER_DRIVER_SESSION: "dev-preview-test" };
 const stateFile = path.join(sessionDir({ root: repo, session: "dev-preview-test", env: driverEnv }), "state.json");
 const record = () => JSON.parse(fs.readFileSync(stateFile, "utf8"));
@@ -274,6 +276,40 @@ try {
     assert.deepEqual(exits, stops ? [0] : [], `idle exit must respect known clients and inspection failures: ${output}`);
     assert.ok(now >= 1_140_000, "the idle period starts after readiness");
   };
+  const neverReady = async (present) => {
+    let now = 0;
+    const exits = [];
+    const timers = [];
+    const code = fs.readFileSync(launcher, "utf8").replace(/^import .*;\r?\n/gm, "").replace(/main\(\)\.catch\([\s\S]*$/, "main();").replaceAll("import.meta.url", '"file:///fixture/scripts/dev-preview.mjs"');
+    const processes = [{ pid: 100, ppid: 50, start: "10" }, { pid: 123, ppid: 100, start: "20" }];
+    vm.runInNewContext(code, {
+      Buffer, JSON,
+      join: path.join, dirname: path.dirname, fileURLToPath: () => launcher,
+      process: { pid: 100, platform: "win32", argv: ["node", "launcher", "--owners-file", "state", "--owners", "[]", "--owner-exit-seconds", "1800"], env: { EDITOR_PORT: "4000", PLAYER_PORT: "4001", HMR_PORT: "4002" }, stdout: { write: () => {} }, stderr: { write: () => {} }, on: () => {}, exit: (exit) => exits.push([exit, now]) },
+      treeSurvivors,
+      ownerWatch: () => async () => present(now),
+      windowsProcessTable: async () => processes,
+      spawnSync: () => ({ status: 0, stdout: "" }),
+      spawn: () => ({ pid: 123, on: () => {}, kill: () => {}, stdout: null, stderr: null }),
+      execFile: (command, args, options, done) => done(null, "TCP 127.0.0.1:9 0.0.0.0:0 LISTENING 77"),
+      fetch: async () => { throw new Error("the build never answers"); },
+      Date: { now: () => now },
+      setTimeout: (fn, delay) => { timers.push({ at: now + delay, fn }); },
+    });
+    for (let i = 0; i < 40_000 && !exits.length && now < 6_000_000; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      timers.sort((a, b) => a.at - b.at);
+      const timer = timers.shift();
+      if (timer) { now = timer.at; await timer.fn(); }
+    }
+    return exits;
+  };
+  await check("servers that never answered stop 30 minutes after their owner is gone, and never while it is present", async () => {
+    assert.deepEqual(await neverReady(() => true), []);
+    const [[code, at]] = await neverReady((now) => now < 600_000);
+    assert.equal(code, 0);
+    assert.ok(at >= 2_370_000 && at <= 2_470_000, `stopped at ${at / 1000} s`);
+  });
   await check("a build ready after four minutes still acquires its idle watchdog", () => delayedStartup());
   await check("an unrelated outbound source-port collision does not keep an idle launcher running", () => delayedStartup("\nTCP 10.0.0.1:4000 203.0.113.1:443 ESTABLISHED 456"));
   await check("PID reuse between process and connection observations cannot hide a new external client at the idle boundary", () => delayedStartup("", { reusedDuringCensus: true, stops: false }));
@@ -360,6 +396,51 @@ try {
       } finally {
         if (!IS_WIN) try { process.kill(-run.child.pid, "SIGKILL"); } catch {}
         else if (run.child.exitCode === null && !censused(run.child.pid)) stopTree(run.child.pid);
+      }
+    });
+    await check("servers started with up --keep stay while their launcher runs, and stop themselves once it is killed", async () => {
+      const file = rowsFile();
+      const table = path.join(repo, "scripts", "process-table.mjs");
+      const source = fs.readFileSync(table, "utf8");
+      const shortened = source.replace("OWNER_EXIT_SECONDS = 30 * 60", "OWNER_EXIT_SECONDS = 8");
+      const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
+      let pid = null;
+      try {
+        fs.writeFileSync(table, shortened);
+        const result = spawnSync(process.execPath, [driver, "up", "--keep"], { cwd: repo, encoding: "utf8", windowsHide: true, timeout: 180_000, env: { ...driverEnv, DEV_PREVIEW_ROWS: file, IMPOWER_DRIVER_OWNER_PID: String(owner.pid) } });
+        const out = `${result.stdout}${result.stderr}`;
+        pid = Number(out.match(/launching dev servers \(same-origin\) pid (\d+)/)?.[1]);
+        assert.ok(pid > 0, `up --keep named no launcher pid:\n${out}`);
+        await serving(file);
+        const before = await census(pid);
+        const kept = () => serverRows(probeServers(repo, {
+          exists: fs.existsSync,
+          readFile: (from) => fs.readFileSync(from, "utf8"),
+          pidAlive: (id) => { try { process.kill(id, 0); return true; } catch { return false; } },
+          sessionStates: () => [stateFile],
+          exec: (command, args, cwd) => { const run = spawnSync(command, args, { cwd, encoding: "utf8", windowsHide: true, env: driverEnv }); return { status: run.status, out: run.stdout, err: run.stderr }; },
+        }));
+        await sleep(20_000);
+        assert.equal(kept().length, 1, "the servers stopped while their launcher ran");
+        const client = net.connect({ port: record().ports.editor, host: "localhost" });
+        await new Promise((resolve, reject) => { client.once("connect", resolve); client.once("error", reject); });
+        const gone = exitOf(owner);
+        owner.kill("SIGKILL");
+        await gone;
+        await sleep(15_000);
+        assert.equal(kept().length, 1, "the servers stopped while a browser was connected");
+        client.destroy();
+        for (let i = 0; i < 40 && kept().length; i++) await sleep(1000);
+        assert.deepEqual(kept(), [], "clean-worktrees still keeps the checkout for servers whose launcher was killed");
+        await assertTreeGone(before, pid, out);
+      } finally {
+        fs.writeFileSync(table, source);
+        if (owner.exitCode === null && owner.signalCode === null) owner.kill("SIGKILL");
+        if (pid > 0) {
+          if (IS_WIN) { if (!censused(pid)) stopTree(pid); }
+          else try { process.kill(-pid, "SIGKILL"); } catch {}
+        }
+        fs.rmSync(stateFile, { force: true });
       }
     });
   } else {

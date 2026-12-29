@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 LUAU_FASTFLAG(DebugLuauAlwaysShowConstraintSolvingIncomplete)
+LUAU_FASTINT(LuauNormalizerInitialFuel)
 
 namespace SparkdownAnalysis {
 
@@ -19,6 +20,7 @@ namespace {
 
 constexpr std::size_t kRetainedExportVersions = 4;
 constexpr std::size_t kAnnotationPasses = 4;
+constexpr int kNormalizerFuelForDefinitions = 100000;
 
 bool isAnnotation(const std::string& name) { return name.compare(0, std::strlen(kAnnotationMark), kAnnotationMark) == 0; }
 
@@ -68,6 +70,12 @@ struct ShowUnfinished {
     bool before = FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete;
     ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = true; }
     ~ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = before; }
+};
+
+struct NormalizerFuel {
+    int before = FInt::LuauNormalizerInitialFuel;
+    explicit NormalizerFuel(int fuel) { FInt::LuauNormalizerInitialFuel.value = fuel; }
+    ~NormalizerFuel() { FInt::LuauNormalizerInitialFuel.value = before; }
 };
 
 bool isUnfinished(const Module& module) {
@@ -128,6 +136,16 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     bool replaces = shown != finished;
     errors.erase(shown, errors.end());
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+}
+
+void dropListItemErrors(Module& module) {
+    std::vector<Location> lacking;
+    for (const TypeError& error : module.errors)
+        if (get<MissingProperties>(error)) lacking.push_back(error.location);
+    auto isRepeated = [&](const TypeError& error) {
+        return get<UnexpectedArrayLikeTableItem>(error) && std::any_of(lacking.begin(), lacking.end(), [&](const Location& table) { return table.encloses(error.location); });
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isRepeated), module.errors.end());
 }
 
 struct AssignedLiterals : AstVisitor {
@@ -316,6 +334,12 @@ void Unit::forgetCheck() {
     stale = true;
 }
 
+std::set<std::string> Unit::kindsRead() const {
+    std::set<std::string> read = mentions;
+    read.insert(named.begin(), named.end());
+    return read;
+}
+
 void Units::setSource(const std::string& name, UnitAst ast) {
     Unit& unit = units[name];
     unit.source = std::move(ast.source);
@@ -365,7 +389,7 @@ void Units::setDefinitionShape(const std::string& type, const std::string& shape
 
 void Units::markStale(const std::set<std::string>& names) {
     for (auto& [name, unit] : units)
-        if (intersects(unit.mentions, names)) unit.stale = true;
+        if (intersects(unit.mentions, names) || intersects(unit.named, names)) unit.stale = true;
 }
 
 void Units::forgetChecks() {
@@ -380,6 +404,11 @@ const Unit& Units::checked(const std::string& name) const {
     auto found = units.find(name);
     if (found == units.end() || found->second.stale || !found->second.module) throw std::runtime_error("Unit requires check before query");
     return found->second;
+}
+
+CurrentNames Units::namesFor(const Unit& unit) const {
+    auto prelude = units.find(unit.prelude);
+    return {prelude == units.end() ? nullptr : prelude->second.exports, programScope};
 }
 
 void Units::prepareProgramScope(Frontend& frontend, const SparkdownTypes& types) {
@@ -427,6 +456,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     const GlobalReads& reads = *unit.reads;
     auto check = [&](const std::vector<GlobalRead>& apart, const SettledTypes& settled, Mode mode, const ScopePtr& parent, bool keepsStores = true) {
         SeparateReads separate(apart);
+        NormalizerFuel fuel(parent == visible ? int(FInt::LuauNormalizerInitialFuel) : kNormalizerFuelForDefinitions);
         StoredGlobals stored(reads, environment.get(), *programScope);
         auto module = Luau::check(
             *unit.source, mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
@@ -448,7 +478,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (!environment) ownFunctions.emplace(programScope, reads.functions);
     std::optional<ReadForTypes> forTypes;
     if (mode != Mode::NoCheck) forTypes.emplace(unit.reading, typed ? typed->kinds : std::set<std::string>{});
-    auto module = check(reads.apart, {}, mode, parent);
+    auto module = unit.onlyDefinitions ? std::make_shared<Module>(std::make_shared<TypeArena>()) : check(reads.apart, {}, mode, parent);
     auto settle = [&](const std::vector<GlobalRead>& apart, const std::vector<GlobalRead>& names) {
         if (names.empty() || isUnfinished(*module)) return;
         SettledTypes settled = settledTypes(*module, names, frontend.builtinTypes);
@@ -474,14 +504,18 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
+    dropListItemErrors(*module);
+    definitions.nameBlocks(*module);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {
         return left.location.begin < right.location.begin;
     });
     unit.undeclared.clear();
+    unit.named = typed ? typed->named : std::set<std::string>{};
     if (unit.mode != Mode::NoCheck)
         if (auto untyped = definitionsIn(unit.values, false)) {
+            unit.named.insert(untyped->named.begin(), untyped->named.end());
             ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
             DefinitionTypes::dropRepeated(*module, unit.undeclared);
@@ -502,7 +536,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     unit.kinds = typed ? typed->scope : nullptr;
     unit.module = std::move(module);
     unit.environment = std::move(environment);
-    unit.given = definitions.inputsOf(unit.mentions, written);
+    unit.given = definitions.inputsOf(unit.kindsRead(), written);
     unit.stale = false;
 }
 
@@ -568,7 +602,7 @@ bool Units::keepsAnnotations(Frontend& frontend, const SparkdownTypes& types, do
         auto next = captureExports(frontend, unit.module, *unit.source);
         if (!sameAnnotations(*written.at(unit.source->name), *next)) return false;
         unit.passesOutdated = true;
-        unit.stale = unit.given != definitions.inputsOf(unit.mentions, written);
+        unit.stale = unit.given != definitions.inputsOf(unit.kindsRead(), written);
         if (!unit.stale) fresh.insert(name);
     }
     return true;
@@ -633,7 +667,7 @@ bool Units::passAnnotations(Frontend& frontend, const SparkdownTypes& types, dou
         for (const AnnotationTypes& pass : passes) used.insert(definitions.inputsOf(unit->mentions, pass));
         auto unused = std::remove_if(unit->passes.begin(), unit->passes.end(), [&](const AnnotationPass& pass) { return !used.count(pass.given); });
         unit->passes.erase(unused, unit->passes.end());
-        if (!checked.count(name) || unit->given != definitions.inputsOf(unit->mentions, last)) continue;
+        if (!checked.count(name) || unit->given != definitions.inputsOf(unit->kindsRead(), last)) continue;
         unit->stale = false;
         fresh.insert(name);
     }

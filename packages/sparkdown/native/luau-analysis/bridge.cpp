@@ -51,7 +51,7 @@ std::string diagnostic(const Luau::TypeError& e, const std::string& missed = "")
 }
 std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
     return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +
-        ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
+        ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + (e.level.kinds.empty() ? "" : ",\"kinds\":" + listed(e.level.kinds)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
 }
 bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
     return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {
@@ -444,7 +444,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit_completions(
         Luau::TypeArena arena;
         SparkdownAnalysis::Cursor cursor{Luau::Position(line, column), Luau::Position(beforeLine, beforeColumn), std::nullopt};
         if (afterLine >= 0) cursor.tokenAfter = Luau::Position(afterLine, afterColumn);
-        return completionsText(SparkdownAnalysis::completionsAt(p.units.checked(name), *p.frontend, arena, cursor), size_t(maxLength));
+        const SparkdownAnalysis::Unit& unit = p.units.checked(name);
+        return completionsText(SparkdownAnalysis::completionsAt(unit, p.units.namesFor(unit), *p.frontend, arena, cursor), size_t(maxLength));
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }

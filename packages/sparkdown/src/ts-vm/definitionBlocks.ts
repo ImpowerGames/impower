@@ -1,5 +1,6 @@
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { stdLibMarkerMapName } from "./StdLibMarker";
+import { isList } from "./tableEntries";
 import {
   changedDefinitionOf,
   changesWithin,
@@ -34,14 +35,6 @@ export const isPlainTable = (value: unknown): value is ObjectValue =>
 
 export const isDefineTable = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
-
-const isList = (fields: Fields): boolean => {
-  for (const key of fields.keys()) {
-    const position = Number(key);
-    if (!Number.isInteger(position) || position < 1 || position > fields.size || String(position) !== key) return false;
-  }
-  return fields.size > 0;
-};
 
 export const isRecordTable = (value: unknown): value is ObjectValue =>
   isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);
@@ -107,14 +100,18 @@ export const isEndedBlock = (table: ObjectValue): boolean => endedBlocks.has(tab
 
 export const noteEndedBlock = (table: ObjectValue): void => void endedBlocks.add(table);
 
-export const endBlock = (block: ObjectValue, fields: Fields, written: Read): void => {
+export const keepBlocksLinked = (holder: ObjectValue, written: Read): void => {
   const place = new ObjectValue(new Map());
-  place.metatable = block.metatable;
-  for (const [field, value] of block.value!) {
-    if (!isPlacedAt(value, block, field)) continue;
+  place.metatable = holder.metatable;
+  for (const [field, value] of holder.value!) {
+    if (!isPlacedAt(value, holder, field)) continue;
     written(value);
     value.metatable = blockMeta({ holder: place, field });
   }
+};
+
+export const endBlock = (block: ObjectValue, fields: Fields, written: Read): void => {
+  keepBlocksLinked(block, written);
   block.value!.clear();
   for (const [field, value] of fields) block.value!.set(field, value);
   noteEndedBlock(block);

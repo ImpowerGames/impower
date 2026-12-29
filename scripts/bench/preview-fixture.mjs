@@ -33,27 +33,27 @@ function portraitSvg(character, expression, seed) {
   const layer = (name, inner = "") => `<g data-name="${name}">${shape()}${shape()}${inner}</g>`;
   const clothes = ["jacket", "coat", "robe", "school"];
   const layers = [
-    layer("hair-bottom-short young.on"),
-    layer("hair-bottom-long young.off"),
-    layer("hair-bottom-long bandage.on young.off"),
-    layer("hair-long hat.on young.off"),
-    layer("hair-bottom-long-back-tuft bandage.off hat.off young.off"),
+    layer("hair_bottom_short young.on"),
+    layer("hair_bottom_long young.off"),
+    layer("hair_bottom_long bandage.on young.off"),
+    layer("hair_long hat.on young.off"),
+    layer("hair_bottom_long_back_tuft bandage.off hat.off young.off"),
     ...clothes.map((c, i) => layer(`back clothes.${c}${i === 0 ? " default" : ""}`)),
     layer("body"),
-    layer("body-neck"),
-    layer("body-hand-left cushion.off"),
-    layer("hand-left-inner cushion.off gloves.on"),
-    layer("tight-hand-left cushion.off gloves.on"),
-    layer("loose-hand-left cushion.off gloves.on clothes.jacket.robe.school"),
+    layer("body_neck"),
+    layer("body_hand_left cushion.off"),
+    layer("hand_left_inner cushion.off gloves.on"),
+    layer("tight_hand_left cushion.off gloves.on"),
+    layer("loose_hand_left cushion.off gloves.on clothes.jacket.robe.school"),
     ...clothes.map((c, i) => layer(`torso clothes.${c}${i === 0 ? " default" : ""}`)),
-    ...clothes.map((c) => layer(`sleeve-right clothes.${c}`)),
-    layer("body-hand-right cushion.off"),
-    layer("hand-right-inner cushion.off gloves.on"),
+    ...clothes.map((c) => layer(`sleeve_right clothes.${c}`)),
+    layer("body_hand_right cushion.off"),
+    layer("hand_right_inner cushion.off gloves.on"),
     layer("cushion.on"),
     layer("head"),
-    layer("hair-top hat.off"),
-    layer("hair-top-long-front-tuft bandage.off hat.off young.off"),
-    layer("hair-top-short-front-tuft bandage.off hat.off young.on"),
+    layer("hair_top hat.off"),
+    layer("hair_top_long_front_tuft bandage.off hat.off young.off"),
+    layer("hair_top_short_front_tuft bandage.off hat.off young.on"),
     layer("bandage.on"),
     layer("hat.on"),
     layer(
@@ -132,7 +132,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   );
   files.set("scripts/definitions.sd", DEFINITIONS);
   files.set("scripts/surface.sd", surfaceScript());
-  files.set("scripts/tally.luau", "function tally_twice(count)\n  return count * 2\nend\n");
+  files.set("scripts/tally.sdm", "function tally_twice(count)\n  return count * 2\nend\n");
   let seed = 1;
   for (const c of CHARACTERS) for (const e of EXPRESSIONS) files.set(`assets/${c.id}_${e}.svg`, portraitSvg(c.id, e, seed++));
   return {

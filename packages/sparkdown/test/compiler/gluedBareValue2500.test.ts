@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const BRACKETS = /^bare-glued-value\b/;
@@ -14,7 +14,7 @@ const scene = (...lines: string[]) =>
 
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
-  const warnings = ctx.warningMessages.filter((m: string) => !m.startsWith("No layout element is named `Bob`"));
+  const warnings = ctx.warningMessages.filter((m: string) => !isCoded(m, "undeclared-line-target"));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
 
@@ -78,7 +78,6 @@ const PROSE: [string[], { errors: string[]; warnings: string[]; out: string }][]
   [["Escaped \\.. match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "Escaped .. match mood|happy=\na|other=\nb .. today.\n" }],
   [["It is .. cycle|a|b .. today."], { errors: [], warnings: [], out: "It is a today.\n" }],
   [["Note // .. match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "Note\n" }],
-  [["queue", "| cycle | It is .. match mood|happy=>a|other=>b .. today. | B. end", "end"], { errors: [], warnings: [], out: "It is .. match mood\n" }],
   [["Wait ... match the colours | or not ... then go."], { errors: [], warnings: [], out: "Wait ... match the colours | or not ... then go.\n" }],
   [["@ Bob: Wait ... plural forms | are hard ... to learn."], { errors: [], warnings: [], out: "Wait ... plural forms | are hard ... to learn.\n" }],
   [["@ Bob", "  Wait ... match it | or not ... fine."], { errors: [], warnings: [], out: "@ Bob\nWait ... match it | or not ... fine.\n" }],

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleBench, count, value } from "./benchLauncher.mjs";
+import { bundleBench, count, optionOffers, value } from "./benchLauncher.mjs";
 import { buildBeatsFixture, buildChunksFixture, writePreviewFixture } from "./preview-fixture.mjs";
 
 export const MODES = {
@@ -38,6 +38,12 @@ export function parseEngineBenchArgs(args) {
         }
         break;
       }
+      case "--pins":
+        out.pins = optionOffers(value(args, i++, name), name);
+        break;
+      case "--played":
+        out.played = optionOffers(value(args, i++, name), name);
+        break;
       case "--samples":
         out.samples = count(value(args, i++, name), name, 1);
         break;
@@ -57,6 +63,7 @@ export function parseEngineBenchArgs(args) {
   if (out.project && out.fixture) throw new Error("--project and --fixture are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
   if (out.project && out.line == null) throw new Error("--project needs --line");
+  if ((out.pins || out.played) && !out.modes.includes("search")) throw new Error("--pins and --played are read by the search mode alone");
   return out;
 }
 
@@ -100,7 +107,7 @@ async function main(args) {
       for (const candidate of candidates) {
         const name = candidate ? `${mode}.${candidate}` : mode;
         const json = options.json ? path.resolve(`${options.json}.${name}.json`) : path.join(scratch, `${name}.json`);
-        const config = { project: own || project, line, mode, candidate, samples: options.samples, warmup: options.warmup, json, scratch };
+        const config = { project: own || project, line, mode, candidate, samples: options.samples, warmup: options.warmup, json, scratch, pins: options.pins, played: options.played };
         const nodeArgs = ["--max-old-space-size=4096", "--expose-gc"];
         if (options.cpuProf) {
           fs.mkdirSync(options.cpuProf, { recursive: true });

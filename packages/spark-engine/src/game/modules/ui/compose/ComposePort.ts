@@ -20,7 +20,7 @@ export interface SettlingElements {
   hidden: Element[];
 }
 
-export type SwapGate = Pick<SwapGroups, "hold" | "holdsWords" | "keep" | "keeps" | "keptPictures" | "sent" | "waiting">;
+export type SwapGate = Pick<SwapGroups, "hold" | "holdsWords" | "keep" | "keeps" | "keptPictures" | "sent" | "waiting" | "waits">;
 
 export interface ComposePort {
   readonly wire: MessageWire;
@@ -41,7 +41,6 @@ export interface ComposePort {
   locate(source: ScriptLocation): DocumentLocation;
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
-  turnsWords(): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
   swaps(): SwapGate;

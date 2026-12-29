@@ -35,6 +35,7 @@ import {
 } from "../../../../program/ProgramInstructions";
 import { COUNT_WITHOUT_TARGET } from "../../../../compiler/story/unsupportedConstructMessage";
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
+import { placedPath } from "../../../../program/localPlaces";
 import { resolveChild } from "./Object";
 
 export class FunctionCall extends Expression {
@@ -100,6 +101,10 @@ export class FunctionCall extends Expression {
 
   public mayReadLocal: boolean = false;
 
+  get place(): string {
+    return this._proxyDivert.variableDivertPlace;
+  }
+
   public isColonCall: boolean = false;
 
   public countsAnyVisit: boolean = false;
@@ -122,7 +127,7 @@ export class FunctionCall extends Expression {
     if (this.isUserCall) {
       return this._proxyDivert.callResolutionKey;
     }
-    return this._readsScriptValue ? `call:${this.name}:value` : null;
+    return this._readsScriptValue ? `call:${this.name}:value${this.place}` : null;
   }
 
   constructor(functionName: Identifier, args: Expression[]) {
@@ -429,13 +434,18 @@ export class FunctionCall extends Expression {
     return kept;
   }
 
+  private placedBuiltin(builtin: string): string {
+    const path = builtin.split(".");
+    return path.length > 1 && path[0] === this.libraryPath?.[0] ? placedPath(path, this.place) : builtin;
+  }
+
   private keepScriptValue(
     emitter: ProgramEmitter,
     [library, ...members]: readonly string[],
     builtin: string | null = null,
   ): { library: number; value: number } {
     const kept = this.keepValue(emitter, () =>
-      emitter.emit(Op.GetVar, emitter.variable(library!)),
+      emitter.emit(Op.GetVar, emitter.variable(`${library}${this.place}`)),
     );
     const value =
       members.length === 0 && builtin === null
@@ -447,7 +457,7 @@ export class FunctionCall extends Expression {
               () =>
                 builtin === null
                   ? emitter.emit(Op.Const, 0, ConstValue.Nil)
-                  : emitter.emit(Op.GetVar, emitter.variable(builtin)),
+                  : emitter.emit(Op.GetVar, emitter.variable(this.placedBuiltin(builtin))),
               () => emitMembers(emitter, kept, members),
             ),
           );
@@ -476,8 +486,8 @@ export class FunctionCall extends Expression {
       return;
     }
     if (this.libraryPath && !counts) {
-      emitLibraryMember(emitter, path, () =>
-        emitter.emit(Op.GetVar, emitter.variable(this.name)),
+      emitLibraryMember(emitter, path, this.place, () =>
+        emitter.emit(Op.GetVar, emitter.variable(this.placedBuiltin(this.name))),
       );
       this.emitArguments(emitter);
       this.emitCallOfValue(emitter);

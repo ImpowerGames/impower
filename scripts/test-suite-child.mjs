@@ -3,7 +3,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {processIdentity} from './reviewer-slots.mjs';
+import {processExists,processIdentity} from './reviewer-slots.mjs';
 import {spawnDetached} from './detached-launch.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -245,7 +245,7 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
     }
   } catch(error) {
     launchError=error.message;
-    try {child.kill();} catch(killError) {diagnostics+=killError.message;}
+    try {if(processExists(child.pid))child.kill();} catch(killError) {diagnostics+=killError.message;}
   }
   let closed=remaining()?await bounded(actualClose,remaining()):boundary;
   const preparationTimedOut=closed===boundary;

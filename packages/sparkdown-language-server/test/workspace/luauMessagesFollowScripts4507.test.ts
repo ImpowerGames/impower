@@ -5,7 +5,7 @@ import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker
 
 const MAIN = "file:///project/main.sd";
 const OTHER = "file:///project/other.sd";
-const TOOLS = "file:///project/tools.luau";
+const TOOLS = "file:///project/tools.sdm";
 const GREET = "function greet()\n  return 1\nend\n";
 const STORY = "scene start\n  Hello there.\n  BOB: How are you?\nend\n";
 const LIMIT = 300_000;
@@ -40,7 +40,7 @@ async function project(texts: Record<string, string>) {
     return { uri, type: "script", name, ext, text: disk.get(uri)!, version: 1, languageId };
   };
   target.loadFile = async ({ uri }: { uri: string }) => fileOf(uri);
-  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,luau}" });
+  workspace.loadConfiguration({ scriptFiles: "**/*.{sd,sdm}" });
   const files = [...disk.keys()].map(fileOf);
   workspace.loadDocuments({ files: files.map((file) => ({ ...file })) });
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
@@ -110,7 +110,7 @@ async function project(texts: Record<string, string>) {
   };
 }
 
-describe("the messages of an open .luau file when another script changes (I-4507)", () => {
+describe("the messages of an open .sdm file when another script changes (I-4507)", () => {
   it("follow a rename of the clashing function, and its undo", async () => {
     const { shown, type, settle } = await project({ [OTHER]: GREET });
     expect(shown()).toEqual([clash(1), UNUSED]);
@@ -231,7 +231,7 @@ describe("the messages of an open .luau file when another script changes (I-4507
   }, LIMIT);
 });
 
-describe("how often an open .luau file is compiled for another script's edits (I-4507)", () => {
+describe("how often an open .sdm file is compiled for another script's edits (I-4507)", () => {
   it("is never for story text, a new story line or a blank line", async () => {
     const { shown, type, compilesDuring } = await project({ [OTHER]: STORY });
     expect(await compilesDuring(() => type(OTHER, [2, 18], " Fine"))).toBe(0);

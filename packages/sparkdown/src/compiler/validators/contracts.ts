@@ -7,7 +7,7 @@ import {
   type OutcomeSpan,
   type SuppressionScope,
 } from "../types/diagnosticTypes";
-import type { DefinitionLayersByName, WrittenValue } from "../types/definitionTypes";
+import type { DefinitionLayersByName, DefinitionValues, WrittenValue } from "../types/definitionTypes";
 
 export { mapScope, type Outcome, type OutcomeSpan, type SuppressionScope };
 
@@ -43,6 +43,7 @@ export interface ProjectInputs {
   builtinContext?: object;
   readsField?: (path: readonly string[], at: number) => boolean;
   writtenValues?: ReadonlyMap<string, readonly WrittenValue[]>;
+  definitionValues?: ReadonlyMap<string, DefinitionValues>;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;

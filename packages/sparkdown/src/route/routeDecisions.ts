@@ -20,13 +20,19 @@ import type {
   RouteStep,
 } from "./routeTypes";
 
-export type RouteDecisionKind = "pinned" | "auto" | "forced" | "clipped";
+export type RouteDecisionKind =
+  | "pinned"
+  | "played"
+  | "auto"
+  | "forced"
+  | "clipped";
 
 export interface RouteOption {
   site: ProgramAddress;
   text: string;
   offer: number;
   pinned?: true;
+  played?: true;
 }
 
 export interface ForcedArm {
@@ -45,6 +51,7 @@ export interface RouteDecision {
   menu?: ProgramAddress;
   options?: RouteOption[];
   notFollowed?: true;
+  playedNotFollowed?: "pin" | "route" | "limit";
   unoffered?: { site: ProgramAddress; offer: number }[];
   verdict?: boolean;
   passes?: number;
@@ -77,11 +84,22 @@ interface ChoiceTracking {
   menus: number;
 }
 
+const playedLeftFor = (
+  route: RoutePlan,
+  kind: RouteDecisionKind,
+): NonNullable<RouteDecision["playedNotFollowed"]> => {
+  if (kind === "pinned") {
+    return "pin";
+  }
+  return route.playedCut ? "limit" : "route";
+};
+
 const formatChoiceDecision = (
   route: RoutePlan,
   decision: ChoiceOverride,
   index: number,
   pinned: PinnedOptions,
+  played: PinnedOptions,
   tracking: ChoiceTracking,
 ): RouteDecision => {
   const menu = route.choices[tracking.menus];
@@ -90,6 +108,14 @@ const formatChoiceDecision = (
   const pinnedHere = new Set(
     pinnedAtMenu(pinned, sources, tracking.offers).map((i) => sources[i]!),
   );
+  const playedHere = new Set(
+    pinnedAtMenu(played, sources, tracking.offers).map((i) => sources[i]!),
+  );
+  const kind = pinnedHere.has(decision.value)
+    ? "pinned"
+    : playedHere.has(decision.value)
+      ? "played"
+      : "auto";
   let notFollowed = [...pinnedHere].some((s) => s !== decision.value);
   const unoffered: { site: ProgramAddress; offer: number }[] = [];
   let offeredBefore = tracking.offeredAt.get(decision.site);
@@ -115,7 +141,7 @@ const formatChoiceDecision = (
     offeredBefore.add(source);
   }
   return {
-    kind: pinnedHere.has(decision.value) ? "pinned" : "auto",
+    kind,
     site: Number(decision.value),
     override: index,
     option: menu?.options[menu.selected] ?? "",
@@ -126,8 +152,12 @@ const formatChoiceDecision = (
       text: menu?.options[i] ?? "",
       offer: tracking.offers.get(source) ?? 1,
       ...(pinnedHere.has(source) ? { pinned: true as const } : {}),
+      ...(playedHere.has(source) ? { played: true as const } : {}),
     })),
     ...(notFollowed ? { notFollowed: true as const } : {}),
+    ...([...playedHere].some((source) => source !== decision.value)
+      ? { playedNotFollowed: playedLeftFor(route, kind) }
+      : {}),
     ...(unoffered.length > 0 ? { unoffered } : {}),
   };
 };
@@ -199,6 +229,7 @@ export const routeDecisions = (
   structureOf?: StructureOf,
   pinned: PinnedOptions = NO_PINS,
   alternatorOf?: AlternatorOf,
+  played: PinnedOptions = NO_PINS,
 ): RouteDecision[] => {
   const decisions: RouteDecision[] = [];
   const tracking: ChoiceTracking = {
@@ -212,7 +243,7 @@ export const routeDecisions = (
   route.decisions.forEach((decision, index) => {
     if (decision.kind === "choice") {
       decisions.push(
-        formatChoiceDecision(route, decision, index, pinned, tracking),
+        formatChoiceDecision(route, decision, index, pinned, played, tracking),
       );
       return;
     }

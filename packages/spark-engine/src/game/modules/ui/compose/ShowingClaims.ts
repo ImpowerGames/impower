@@ -16,7 +16,7 @@ export interface ShowingParts {
   readonly catalog: Pick<LayoutCatalog, "showingWatched">;
   readonly layouts: Pick<MountedLayouts, "values">;
   readonly navigator: Pick<LayoutNavigator, "hiddenRoots" | "shown">;
-  readonly tree: Pick<ElementTree, "root" | "textElements">;
+  readonly tree: Pick<ElementTree, "contentKind" | "root" | "textElements">;
   readonly timeline: Pick<PresenceTimeline, "exitingElements" | "heldBack" | "isLeavingRoot" | "leavingGroup" | "retiringNames">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
 }
@@ -28,8 +28,13 @@ export interface ShowingPort {
 
 type ContentLeaf = "text" | "stroke" | "image" | "mask";
 
+const hidesElement = (style: NonNullable<ElementState["style"]>): boolean =>
+  style["display"] === "none" || String(style["displayed"]) === "false" || style["displayed"] === "none";
+
 export class ShowingClaims {
   protected readonly _hidden = new WeakSet<Element>();
+
+  protected readonly _keptHidden = new WeakSet<Element>();
 
   protected readonly _content = new WeakSet<Element>();
 
@@ -47,6 +52,22 @@ export class ShowingClaims {
       this._hidden.add(element);
     } else {
       this._hidden.delete(element);
+      this._keptHidden.delete(element);
+    }
+  }
+
+  keptHidden(element: Element): boolean {
+    return this._keptHidden.has(element);
+  }
+
+  noteDisplay(element: Element, style: ElementState["style"]): void {
+    if (style === undefined || (style && !("display" in style) && !("displayed" in style))) {
+      return;
+    }
+    if (style && hidesElement(style)) {
+      this._keptHidden.add(element);
+    } else {
+      this._keptHidden.delete(element);
     }
   }
 
@@ -157,6 +178,10 @@ export class ShowingClaims {
       const tag = el.name.split(" ")[0];
       if (holds && tag) {
         held.add(tag);
+        const kind = tree.contentKind(el);
+        if (kind) {
+          held.add(kind);
+        }
       }
       return holds;
     };

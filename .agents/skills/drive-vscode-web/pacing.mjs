@@ -3,12 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { spawnDetached } from "../../../scripts/detached-launch.mjs";
+import { spawnOwned } from "./owned-process.mjs";
 import { checkBuild, liveDeps, parseFlags } from "./driver.mjs";
 import { connectCDP } from "./cdp.mjs";
 import { command, ensurePreviewVisible, freePort, pollUntil, previewRead, stopDesktop } from "./desktop.mjs";
 import { processStartedMs } from "../drive-web-editor/driver.mjs";
 import { PACING_DEFAULTS, playLines, readFixture } from "../drive-web-editor/pacing-run.mjs";
+import { profileDir, scratchDir } from "../drive-web-editor/scratch-locations.mjs";
 import { QUIET_LIMIT_PERCENT, formatReport, repeatability } from "../drive-web-editor/pacing-analysis.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +33,7 @@ export const PACING_USAGE = [
   "  --runs <n>             launch and play this many times and compare the talking lines (default 1)",
   "  --rest <ms>            idle time before each click and after each line finishes typing (default 1500)",
   `  --quiet-limit <pct>    CPU load at or over which a run is marked not quiet (default ${QUIET_LIMIT_PERCENT})`,
-  "  --out <dir>            evidence directory (default: a new temporary directory)",
+  "  --out <dir>            evidence directory (default: a new directory in the checkout's .tmp/)",
   "  --keep-trace           keep each line's trace file",
   "  --timeout <seconds>    each setup wait (default 240)",
 ];
@@ -94,10 +95,10 @@ const SETTINGS = {
   "git.enabled": false,
 };
 
-async function runOnce(options, plan, evidence) {
+export async function runOnce(options, plan, evidence) {
   fs.mkdirSync(evidence, { recursive: true });
   const run = { evidence, failed: [] };
-  const profile = path.join(evidence, "profile");
+  const profile = profileDir();
   const extensions = path.join(evidence, "extensions");
   fs.mkdirSync(path.join(profile, "User"), { recursive: true });
   fs.mkdirSync(extensions, { recursive: true });
@@ -114,7 +115,7 @@ async function runOnce(options, plan, evidence) {
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
     const log = fs.openSync(path.join(evidence, "desktop.log"), "a");
-    const child = spawnDetached(
+    const child = await spawnOwned(
       options.code,
       [plan.project, `--extensionDevelopmentPath=${path.join(root, "vscode-sparkdown")}`, "--new-window", "--user-data-dir", profile, "--extensions-dir", extensions, `--remote-debugging-port=${port}`, "--disable-updates", "--disable-workspace-trust", "--disable-extension", "github.copilot", "--disable-extension", "github.copilot-chat"],
       { cwd: root, env: { ...process.env, IMPOWER_DESKTOP_SCENARIO: scenario }, stdio: ["ignore", log, log] },
@@ -259,7 +260,7 @@ export async function pacing(args) {
     line: options.project ? options.line : fixture.start,
     fixture,
   };
-  const out = options.out ?? fs.mkdtempSync(path.join(os.tmpdir(), "impower-pacing-"));
+  const out = options.out ?? scratchDir("pacing");
   if (fs.existsSync(path.join(out, "report.json"))) throw new Error(`Evidence directory already used: ${out}`);
   fs.mkdirSync(out, { recursive: true });
   const report = {

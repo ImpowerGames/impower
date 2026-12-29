@@ -7,10 +7,11 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
+import { RESERVED } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
 import { stringText } from "../../typecheck/bridge/readLuauWrites";
-import { AstExprConstantString, AstExprGroup, AstExprSparkdownNew, AstExprTable, TableItemKind, type AstExpr, type AstExprTableItem } from "../../typecheck/luau/Ast";
+import { AstExprConstantString, AstExprGlobal, AstExprGroup, AstExprSparkdownNew, AstExprTable, TableItemKind, type AstExpr, type AstExprTableItem } from "../../typecheck/luau/Ast";
 import type { Location } from "../../typecheck/luau/Location";
 import type { SparkProgram } from "../../types/programTypes";
 import type { LiveInputs } from "../programView";
@@ -53,6 +54,8 @@ interface TableEntry {
 
 const PLACED = "placed_property_at_cursor";
 
+const PLACED_VALUE = "placed_value_at_cursor";
+
 const ENDS_PROPERTY = new Set([",", ";", "}"]);
 
 const TYPED_NAME = /[\p{L}\p{N}_@]*$/u;
@@ -60,6 +63,10 @@ const TYPED_NAME = /[\p{L}\p{N}_@]*$/u;
 const REST_OF_NAME = /^[\p{L}\p{N}_@]*/u;
 
 const STARTS_WITH_DIGIT = /^\p{N}/u;
+
+const STARTS_NAME = /^[\p{L}_]/u;
+
+const ENDS_LINE = /^[ \t]*(?:--[^\r\n]*)?\r?\n/;
 
 const NAME_LENGTH_READ = 256;
 
@@ -154,21 +161,45 @@ function placedProperty(to: number, text: string): string {
   return `${PLACED} = 1${next === undefined || ENDS_PROPERTY.has(next) ? "" : ","} `;
 }
 
-export function newPropertyPlaceAt(tree: Tree, offset: number, text: string, uri?: string): NewPropertyPlace | null {
+function placedValue(to: number, text: string): string {
+  const next = tokenAfter(to, text);
+  if (next === undefined || ENDS_PROPERTY.has(next)) return `${PLACED_VALUE} `;
+  const isBeforeProperty = ENDS_LINE.test(text.slice(to, text.indexOf("\n", to) + 1)) || (STARTS_NAME.test(next) && !RESERVED.has(next));
+  return `${PLACED_VALUE}${isBeforeProperty ? "," : ""} `;
+}
+
+function isGivenToNew(tree: Tree, offset: number): boolean {
   let node: SyntaxNode | null = tree.resolveInner(offset, -1);
   while (node && !newGivenThis(node)) node = node.parent;
-  if (!node) return null;
+  return node !== null;
+}
+
+function parsePlaced<T>(tree: Tree, from: number, to: number, placed: string, text: string, uri: string | undefined, read: (tree: Tree, text: string) => T): T {
+  const placedText = `${text.slice(0, from)}${placed}${text.slice(to)}`;
+  const change = { fromA: from, toA: to, fromB: from, toB: from + placed.length };
+  return parseSpeculatively(sharedSparkdownParser(uri), tree, change, placedText, (parsed) => read(parsed, placedText));
+}
+
+export function newPropertyPlaceAt(tree: Tree, offset: number, text: string, uri?: string): NewPropertyPlace | null {
+  if (!isGivenToNew(tree, offset)) return null;
   const typed = TYPED_NAME.exec(text.slice(Math.max(0, offset - NAME_LENGTH_READ), offset))![0];
   if (STARTS_WITH_DIGIT.test(typed)) return null;
   const from = offset - typed.length;
   const to = offset + REST_OF_NAME.exec(text.slice(offset, offset + NAME_LENGTH_READ))![0].length;
-  const property = placedProperty(to, text);
-  const placedText = `${text.slice(0, from)}${property}${text.slice(to)}`;
-  const change = { fromA: from, toA: to, fromB: from, toB: from + property.length };
-  return parseSpeculatively(sharedSparkdownParser(uri), tree, change, placedText, (placed) => {
+  return parsePlaced(tree, from, to, placedProperty(to, text), text, uri, (placed, placedText) => {
     const given = givenTableAround(placed, from, placedText);
     const entry = given && entryIn(given.table, (item) => item.kind === TableItemKind.Record && nameOf(item) === PLACED);
     return entry && isSeparated(entry, from, placedText) ? placeOf(given, entry, from, to) : null;
+  });
+}
+
+export function newPropertyValueAt(tree: Tree, { from, to }: { from: number; to: number }, text: string, uri?: string): NewPropertyKey | null {
+  if (!isGivenToNew(tree, from)) return null;
+  return parsePlaced(tree, from, to, placedValue(to, text), text, uri, (placed, placedText) => {
+    const given = givenTableAround(placed, from, placedText);
+    const entry = given && entryIn(given.table, ({ value }) => value instanceof AstExprGlobal && value.name === PLACED_VALUE);
+    const key = entry ? nameOf(entry.item) : undefined;
+    return entry && key !== undefined ? { ...placeOf(given, entry, from, to), key } : null;
   });
 }
 
@@ -191,7 +222,7 @@ function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript>
   return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
-const NOTHING_WRITTEN = { annotationOf: () => undefined, declaredValue: () => undefined, functionAt: () => undefined, makerOf: () => undefined };
+const NOTHING_WRITTEN = { annotationOf: () => undefined, declaredValue: () => undefined, functionAt: () => undefined, makerOf: () => undefined, countsAt: () => undefined, makerCounts: () => undefined, countsNamed: () => [], givesFunctions: () => false };
 
 export function kindSetByNew(
   program: SparkProgram,

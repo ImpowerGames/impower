@@ -151,9 +151,10 @@ export const enqueueAnimation = (
   animation: Animation,
   animationMap: Map<Element, Animation[]>,
   searchForAll: (parent: Element, target: string) => Element[],
+  answersTo: (element: Element, target: string) => boolean = (el, target) => el.isMatch(target),
 ): void => {
   const selector = animation.target?.$name ?? "self";
-  const animateEls = selector === "self" || element.isMatch(selector) ? [element] : searchForAll(element, selector);
+  const animateEls = selector === "self" || answersTo(element, selector) ? [element] : searchForAll(element, selector);
   for (const animateEl of animateEls) {
     if (!animationMap.has(animateEl)) {
       animationMap.set(animateEl, []);
@@ -461,6 +462,9 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
   ]);
 };
 
+const layoutEnd = (animations: readonly Animation[]): number =>
+  Math.max(0, ...animations.map((animation) => (Number.isFinite(Number(animation.timing?.iterations ?? 1)) ? activeEnd(animation) : 0)));
+
 export const layoutLineEnd = (
   context: AnimationContext | undefined,
   line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean; inTurn?: boolean },
@@ -477,11 +481,11 @@ export const layoutLineEnd = (
         : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;
   const halves = directions.map((direction) =>
-    animationsEnd(layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(direction, clauses, looksFor(direction)))),
+    layoutEnd(layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(direction, clauses, looksFor(direction)))),
   );
   return Math.max(
     line.inTurn ? halves.reduce((sum, half) => sum + half, 0) : Math.max(0, ...halves),
-    animationsEnd([
+    layoutEnd([
       ...wholeTransition(context, using),
       ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
     ]),

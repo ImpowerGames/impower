@@ -14,9 +14,8 @@ scene start
   TEACHER: f(x).y = 3
   b == 1; c = 2
   [[pic]]; b = 2
-  cycle
-  | if b then ;) He smiles; he waves.
-    end
+  if b then
+    ;) He smiles; he waves.
   end
   cycle
   | ;) A wink.
@@ -28,10 +27,8 @@ scene start
   | sad => ;) A wink.
   end
   cycle
-  | cycle | ;) A wink. | b = 1; c = 2 end
-  | cycle | x = 1 | Shown. end He (quietly) left.
-  | match x | 0 => x = 1; m = 2 | other => x = 2 end; he left.
-  | repeat x += 1 until x > 2 He (quietly) left.
+  | b = 1; c = 2
+  | & repeat x += 1 until x > 2 He (quietly) left.
   end
   cycle
   | Shown.

@@ -12,7 +12,7 @@ import { hoverWithType } from "../../src/utils/providers/typeHover";
 import { completionsWithTypes, typedCompletionSiteAt } from "../../src/utils/providers/typedCompletions";
 
 export const SCRIPT = "file:///proj/main.sd";
-export const LUAU_FILE = "file:///proj/main.luau";
+export const LUAU_FILE = "file:///proj/main.sdm";
 
 const HANG = 60_000;
 const MARKER = /@([0-9A-Z])/g;
@@ -78,7 +78,7 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
   text += marked.slice(last);
   const files = Object.entries({ [uri]: text, ...others }).map(([file, text]) => {
     const [, name, ext] = /([^/]+)\.(\w+)$/.exec(file)!;
-    return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "luau" ? "sparkdown-luau" : "sparkdown" };
+    return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "sdm" ? "sparkdown-luau" : "sparkdown" };
   });
   const compiler = new SparkdownCompiler();
   compiler.configure({ files } as never);
@@ -128,7 +128,7 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
       const answered = await checks!.completionsAt({ program: main, textDocument: { uri, version: 1 }, position });
       answers.push(answered);
       return answered;
-    });
+    }, () => program.typeNames ?? []);
     const answer: CompletionsAtResult = answers[0] ?? { status: "none" };
     const items = [...(Array.isArray(result) ? result : (result?.items ?? []))].sort(bySortText);
     const item = (label: string) => items.find((found) => found.label === label);

@@ -12,7 +12,12 @@ export default class AnimationHold {
 
   protected _gated?: Set<Animation>;
 
-  add(animation: Animation): Promise<unknown> {
+  protected _timed = new WeakSet<Animation>();
+
+  add(animation: Animation, timed = false): Promise<unknown> {
+    if (timed) {
+      this._timed.add(animation);
+    }
     let reached!: () => void;
     const reachedEnd = new Promise<void>((resolve) => {
       reached = resolve;
@@ -37,14 +42,14 @@ export default class AnimationHold {
     this._gated ??= new Set();
   }
 
-  open(): void {
+  open(start?: number, told = false): void {
     const gated = this._gated;
     this._gated = undefined;
-    if (!gated || this._held) {
-      return;
-    }
-    for (const animation of gated) {
-      this.restart(animation);
+    for (const animation of gated ?? []) {
+      this.startFrom(animation, start, told);
+      if (!this._held) {
+        this.restart(animation);
+      }
     }
   }
 
@@ -76,6 +81,18 @@ export default class AnimationHold {
     this.open();
     this.resume();
     this._animations.clear();
+  }
+
+  protected startFrom(animation: Animation, start: number | undefined, told: boolean): void {
+    const time = animation.currentTime;
+    const now = animation.timeline?.currentTime;
+    if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
+      const keepsTime = !told && this._timed.has(animation);
+      if (start > Number(now) && (keepsTime || this.endsBy(animation, Number(time)))) {
+        return;
+      }
+      animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;
+    }
   }
 
   protected restart(animation: Animation): void {

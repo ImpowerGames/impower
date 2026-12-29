@@ -120,7 +120,9 @@ single play and a continuous one: `with shake` and `with shake loop`.
 `wait` holds the story until the last of them has ended: the line's own motion
 and every `with`, each counted as its `after` plus its length, with a declared
 `delay` and `duration` standing in for an `after` and an `over` that are not
-written. A `with` that repeats counts one pass.
+written. A `with` that repeats counts one pass. On `[[open]]` and `[[close]]`, a
+`with` that repeats a set number of times counts all of them, and one that
+repeats forever is not waited for.
 
 How the `with` clauses of one line combine when they set the same property:
 
@@ -541,6 +543,54 @@ override typewriter {
   bold_pitch_scale = 2
 }
 ```
+
+`nil` clears a default there, also inside a block. Here no `hero` has a nickname or a
+`stats.title` any more, unless its own definition sets one:
+
+```sparkdown
+override hero {
+  nickname = nil
+  stats {
+    title = nil
+  }
+}
+```
+
+In an `override` of one definition, `nil` removes the value that the definition has of
+its own, so the one it inherits shows again. Here Bob is called "Al", like every `hero`
+without a nickname:
+
+```sparkdown
+define hero {
+  nickname = "Al"
+}
+
+define hero.bob {
+  nickname = "Bob"
+}
+
+override hero.bob {
+  nickname = nil
+}
+```
+
+So `nil` in one definition does not mean "this one has none". For that, give the kind
+no value and write the nickname in each definition that has one:
+
+```sparkdown
+define hero {
+  nickname: string? = nil
+}
+
+define hero.ann {
+  nickname = "Annie"
+}
+```
+
+Where a definition has no value of its own to remove, `nil` changes nothing and the editor
+says so, as it always does in a `define KIND.NAME` or a `replace KIND.NAME`. In an
+`animation`, `framing`, `morph`, `style`, `texteffect` or `theme`, `nil` is an error. Leave
+the property out there.
 
 A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
 framings you define yourself, and the built-in ones such as `framing.left` keep

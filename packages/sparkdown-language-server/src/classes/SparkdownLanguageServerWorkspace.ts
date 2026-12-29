@@ -39,7 +39,7 @@ import { editsOnlyStoryText, isLuauFile, type ParsedStory } from "@impower/spark
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
-import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
+import { hasLuauExtension, withoutLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
 import { isInProject, projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
@@ -304,8 +304,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
+  protected lastTypesProgram(entry: string): SparkProgram | undefined {
+    return isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
+  }
+
   protected typesProgram(entry: string): SparkProgram | undefined {
-    const program = isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
+    const program = this.lastTypesProgram(entry);
     return program && this.programCurrent(program) ? program : undefined;
   }
 
@@ -313,6 +317,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this.luauDocumentDiagnostics.get(program.uri)?.program === program
       ? this.scriptsCurrent(program.scripts)
       : super.programCurrent(program);
+  }
+
+  typeNames(uri: string): readonly string[] {
+    return this.lastTypesProgram(this.typesSource(uri).entry)?.typeNames ?? [];
   }
 
   protected holdsTypes({ entry, isCurrent }: { entry: string; isCurrent: boolean }): boolean {
@@ -439,23 +447,22 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const text = operand.trim();
     const quoted = /^(["']).*\1$/.test(text) && text.length > 1;
     const written = quoted ? text.slice(1, -1) : text;
-    const path = written.endsWith(".luau") ? written.slice(0, -".luau".length) : written;
-    if (!path.trim()) {
+    if (!withoutLuauExtension(written).trim()) {
       return undefined;
     }
     if (quoted) {
       return findRunPath(
         uri,
-        `${path}.luau`,
+        written,
         [...this._watchedFiles.keys()].filter(hasLuauExtension),
         this.compilerConfig?.uriPathsAsWritten,
       );
     }
-    if (path.includes("/")) {
+    if (written.includes("/")) {
       return undefined;
     }
     const { matches } = findRunName(
-      path,
+      written,
       this.runLuauFiles(uri),
       this.compilerConfig?.uriPathsAsWritten,
     );

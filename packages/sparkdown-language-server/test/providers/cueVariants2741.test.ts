@@ -81,7 +81,7 @@ scene start
 end
 `;
 
-  it.each(["@variant(shout)", "@speaker(bunny)", "@variant(left) @hovered", "@speaker(bunny) >> name"])(
+  it.each(["@variant(shout)", "@speaker(bunny)", "@variant(none)", "@speaker(none)", "@variant(left) @hovered", "@speaker(bunny) >> name"])(
     "accepts %s",
     (selector) => {
       const diagnostics = compile(styled(selector)).diagnostics?.[MAIN] ?? [];
@@ -134,6 +134,21 @@ end
     expect(items.find((item) => item.label === "bunny")?.labelDetails?.description).toBe("character");
   });
 
+  it.each(["variant", "speaker"])("completes `none` inside @%s( (#2891)", (state) => {
+    const text = source.replace("@1", `@${state}(@1)`);
+    const { items } = complete(text, { program: compile(text.replace("@1", "none")) });
+    expect(items.filter((item) => item.label === "none").map((item) => item.labelDetails?.description)).toEqual([
+      `no ${state}`,
+    ]);
+  });
+
+  it.each(["variant", "speaker"])("does not complete `none` for the element prop #%s= (#2891)", (prop) => {
+    const text = source.replace("@1", `#${prop}=@1`);
+    const { labels } = complete(text, { program: compile(text.replace("@1", "left")) });
+    expect(labels).toContain(prop === "variant" ? "shout" : "bunny");
+    expect(labels).not.toContain("none");
+  });
+
   const hoverAt = async (text: string, line: number, character: number) => {
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
@@ -155,6 +170,20 @@ end
     expect(await hoverAt(source.replace("@1", "@speaker(bunny)"), 9, 5)).toContain(
       "`@speaker(name)` applies while the newest line showing is spoken by the character defined as `name`",
     );
+  });
+
+  it.each(["variant", "speaker"])("describes @%s(none) on hover (#2891)", async (state) => {
+    expect(await hoverAt(source.replace("@1", `@${state}(none)`), 9, 5)).toContain(
+      `\`@${state}(none)\` applies while the newest line has no ${state}`,
+    );
+  });
+
+  it("reports only the name on a character or a variant named `none` (#4822)", () => {
+    const text = `define character.none {\n  name = "NOBODY"\n}\n\nscene start\n  NOBODY [none]: Hello.\nend\n`;
+    expect((compile(text).diagnostics?.[MAIN] ?? []).map((d: any) => reportText(d))).toEqual([
+      coded("character-named-none"),
+      coded("variant-named-none"),
+    ]);
   });
 
   it("describes no line condition on a state named after an Object member", async () => {

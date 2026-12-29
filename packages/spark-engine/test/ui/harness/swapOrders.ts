@@ -1,6 +1,6 @@
 import { BEAT_LEAD_MS } from "../../../src/game/core/utils/sharedClock";
 import { coordinator, press } from "./reactiveDrivers";
-import { atRest, fades, ids } from "./swapStage";
+import { atRest, fades, ids, wire } from "./swapStage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness";
 
 export const SWAP_EVENTS = [
@@ -20,7 +20,7 @@ export const SWAP_EVENTS = [
 
 export type SwapEvent = (typeof SWAP_EVENTS)[number];
 
-const LINES = 20;
+export const LINES = 20;
 
 const KINDS: ((n: number) => string[])[] = [
   (n) => [`SAM: W${n}w one more line.`],
@@ -137,6 +137,7 @@ interface PageElement {
   name: string;
   state: string | null;
   words: string;
+  hidden?: boolean;
   waiting?: any;
 }
 
@@ -148,14 +149,14 @@ interface Report {
   held: Map<string, unknown>;
 }
 
-const textOf = (write: any): string => write.params.instructions.map((event: any) => event.text ?? "").join("");
+export const textOf = (write: any): string => write.params.instructions.map((event: any) => event.text ?? "").join("");
 
-const numberOf = (text: string): number | undefined => {
+export const numberOf = (text: string): number | undefined => {
   const found = /W(\d+)w/.exec(text);
   return found ? Number(found[1]) : undefined;
 };
 
-export class SwapOrder {
+export class SwapOrder<Event extends string = SwapEvent> {
   protected readonly random: () => number;
 
   protected readonly log: string[] = [];
@@ -176,7 +177,7 @@ export class SwapOrder {
 
   constructor(
     seed: number,
-    protected readonly note: (event: SwapEvent) => void,
+    protected readonly tellEvent: (event: Event | SwapEvent) => void,
   ) {
     this.random = randomOf(seed);
   }
@@ -207,6 +208,18 @@ export class SwapOrder {
     return this.wrong();
   }
 
+  protected note(event: Event | SwapEvent): void {
+    this.tellEvent(event);
+  }
+
+  protected script(): string[] {
+    return Array.from({ length: LINES }, (_, n) => (n < LINES - 1 ? this.pick(KINDS)(n) : [`SAM: W${n}w the end.`])).flat();
+  }
+
+  protected source(script: readonly string[]): string {
+    return SOURCE(script);
+  }
+
   protected pick<T>(from: readonly T[]): T {
     return from[Math.floor(this.random() * from.length)]!;
   }
@@ -216,9 +229,9 @@ export class SwapOrder {
   }
 
   protected async open(): Promise<void> {
-    const script = Array.from({ length: LINES }, (_, n) => (n < LINES - 1 ? this.pick(KINDS)(n) : [`SAM: W${n}w the end.`])).flat();
+    const script = this.script();
     this.log.push(...script);
-    this.h = createHarness(SOURCE(script), 0, {
+    this.h = createHarness(this.source(script), 0, {
       reactive: true,
       autoOpenAll: false,
       holdWords: true,
@@ -264,14 +277,17 @@ export class SwapOrder {
     return (this.h.game.module.ui as any).parts.swaps._waiting.size > 0;
   }
 
+  protected get turning(): boolean {
+    return (this.h.game.module.ui as any).parts.swaps._groups.size > 0;
+  }
+
   protected async hear(): Promise<void> {
     await flushMicrotasks(30);
     for (; this.read < this.h.messages.length; this.read += 1) {
       const sent = this.h.messages[this.read];
       const fires = sent?.params?.time ?? this.now + BEAT_LEAD_MS;
-      const messages = sent?.method === "ui/batch" ? sent.params.messages : [sent];
       const known = this.reports.length;
-      messages.forEach((message: any) => this.take(message, fires));
+      wire([sent]).forEach((message) => this.take(message, fires));
       this.reports.slice(known).forEach(({ held }) => this.page.forEach(({ waiting }, id) => held.set(id, waiting)));
     }
   }
@@ -282,10 +298,13 @@ export class SwapOrder {
       this.page.set(params.element, { parent: params.parent, name: params.name, state: null, words: "" });
     } else if (message?.method === "ui/destroy") {
       this.page.delete(params.element);
-    } else if (message?.method === "ui/update" && params.attributes && "data-swap-state" in params.attributes) {
+    } else if (message?.method === "ui/update") {
       const element = this.page.get(params.element);
-      if (element) {
+      if (element && params.attributes && "data-swap-state" in params.attributes) {
         element.state = params.attributes["data-swap-state"];
+      }
+      if (element && params.style && "visibility" in params.style) {
+        element.hidden = params.style.visibility === "hidden";
       }
     } else if (message?.method === "ui/write-text") {
       this.write(message);
@@ -378,13 +397,13 @@ export class SwapOrder {
       const from = params.line ?? fires;
       const starts: Record<string, number> = {};
       const own: Record<string, number> = {};
-      for (const { elements, waits, hold = 0 } of params.texts) {
+      for (const { elements, waits, hold = 0, told: known } of params.texts) {
         const start = Math.max(from, fires);
         starts[waits] = Math.max(starts[waits] ?? 0, start);
         for (const id of elements as string[]) {
           own[id] = start;
           const element = this.page.get(id);
-          if (element?.waiting && element.waiting === held.get(id) && !again) {
+          if (!known && element?.waiting && element.waiting === held.get(id) && !again) {
             const line = numberOf(textOf(element.waiting));
             element.words = textOf(element.waiting);
             element.waiting = undefined;
@@ -428,7 +447,7 @@ export class SwapOrder {
 
   protected noteTurn(): void {
     this.note("a line");
-    if ((this.h.game.module.ui as any).parts.swaps._groups.size > 0) {
+    if (this.turning) {
       this.note("a second turn before the first had ended");
     }
   }
@@ -460,7 +479,7 @@ export class SwapOrder {
       if (!element) {
         return false;
       }
-      if (element.parent === null || !this.page.has(element.parent)) {
+      if (element.parent === null) {
         return true;
       }
       at = element.parent;
@@ -483,6 +502,12 @@ export class SwapOrder {
     return this.current() === LINES - 1 && coordinator(this.h)._finishedExecution ? [] : [`the story stands on line ${this.current()}`];
   }
 
+  protected readonly leavers: readonly string[] = ["actor", "badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings"];
+
+  protected stays(_id: string, _words: string): boolean {
+    return false;
+  }
+
   protected pageLeft(): string[] {
     const wrong: string[] = [];
     for (const [id, { name, state, words, waiting }] of this.page) {
@@ -490,11 +515,11 @@ export class SwapOrder {
         continue;
       }
       const first = name.split(" ")[0]!;
-      if (["actor", "badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings"].includes(first) && !ids(this.h, first).includes(id)) {
+      if (this.leavers.includes(first) && !ids(this.h, first).includes(id)) {
         wrong.push(`the old ${first} is left on the page`);
       }
       const line = numberOf(words);
-      if (line !== undefined && line !== LINES - 1) {
+      if (line !== undefined && line !== LINES - 1 && !this.stays(id, words)) {
         wrong.push(`the words of line ${line} are left on the page`);
       }
       if (state !== null) {

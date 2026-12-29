@@ -1,0 +1,24 @@
+layout phone {
+  content.bubble #kind=dialogue #variant=receive { text }
+  stream {
+    template #kind=action { content { stroke; text } }
+  }
+  content_box { text }
+  content
+}
+
+component said {
+  content { text }
+}
+
+define style.phone {
+  (>> content) { (#kind=dialogue) { color = "red" } }
+}
+
+store content = 1
+
+scene start
+  content { text }
+  @note: content
+  & content = 2
+end

@@ -11,6 +11,7 @@ import { BeatMotions } from "../../../../spark-engine/src/game/modules/ui/compos
 import type { BeatWait } from "../../../../spark-engine/src/game/modules/ui/compose/Composition";
 import { NO_SWAPS } from "../../../../spark-engine/test/ui/harness/noSwaps";
 import { PresenceTimeline } from "../../../../spark-engine/src/game/modules/ui/compose/PresenceTimeline";
+import { ShowingClaims } from "../../../../spark-engine/src/game/modules/ui/compose/ShowingClaims";
 import type { UIContext } from "../../../../spark-engine/src/game/modules/ui/media/PictureResolver";
 import { StyleImageController } from "../../../../spark-engine/src/game/modules/ui/media/StyleImageController";
 import type { StylePictureChannel } from "../../../../spark-engine/src/game/modules/ui/media/StyleImagePort";
@@ -122,7 +123,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const composer: BeatComposer = new BeatComposer(
     store,
     { lineWatched: () => new Set(), showingWatched: () => new Set() },
-    { registerStyleBends: (beat, c, phase) => styles.registerStyleBends(beat, c, phase), styleImageElements: () => styles.styleImageElements() },
+    { registerStyleBends: (beat, c) => styles.registerStyleBends(beat, c), styleImageElements: () => styles.styleImageElements() },
     { afterBeat: () => [], now: () => [] },
     {
       wire,
@@ -142,7 +143,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       stand: () => {},
       locate: () => ({}) as never,
       mayResize: () => false,
-      turnsWords: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
       resizesOnArrival: () => false,
@@ -169,12 +169,16 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},
-    groupsEntered: () => undefined,
   });
 
+  const showing = new ShowingClaims({} as never, {} as never);
   const visible = (element: Drawn) => timeline.contentsOf(element).size > 0;
-  const update = (element: Drawn, params: { attributes?: Record<string, string | null>; style?: Record<string, string | null> }) =>
+  const update = (element: Drawn, params: { attributes?: Record<string, string | null>; style?: Record<string, string | null> }) => {
+    if (params.style && "display" in params.style) {
+      showing.noteHidden(element, params.style["display"] === "none");
+    }
     composer.enqueue(UpdateElementMessage.type.request({ element: element.id, ...params, breakpoints: {} } as never));
+  };
   const written = (element: Drawn, picture: string, instant: boolean, timed = false) =>
     composer.onBeat(
       WriteImageMessage.type.request({
@@ -241,8 +245,12 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       notePictured: (element) => {
         motions.supersedeBeatPictures([element]);
         timeline.contentsOf(element).add("image");
+        if (!showing.keptHidden(element)) {
+          showing.noteHidden(element, false);
+        }
       },
       empty: (element) => timeline.contentsOf(element).size === 0,
+      keptHidden: (element) => showing.keptHidden(element),
       composing: () => composer.composing,
       afterSent: (work) => composer.afterSent(work),
       bend: (params) => {
