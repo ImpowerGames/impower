@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flattenMessages, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
@@ -112,7 +111,7 @@ async function play(script: string): Promise<UIHarness> {
     const coordinator = new Coordinator(h.game, beat);
     for (let i = 0; i < 10; i += 1) {
       await settle();
-      coordinator.onUpdate({ deltaMS: 100 } as Clock);
+      (coordinator as any)._onTick?.(100);
     }
     beat = h.nextBeat();
   }

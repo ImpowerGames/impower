@@ -73,17 +73,21 @@ const insertAbove = (line: number, text: string) => {
   view!.dispatch({ changes: { from: at, insert: text } });
 };
 
+const TEXTS: Record<ChoiceMarker["icon"], string> = {
+  pinned: "The preview takes your pinned option here.",
+  played:
+    "The preview takes the option you last played here. It is not pinned; pin it to make the preview take it every time.",
+  auto: "The preview chose this option to reach line 10. It is not pinned; pin it to make the preview take it every time.",
+};
+
 const choice = (line: number, icon: ChoiceMarker["icon"]): ChoiceMarker => ({
   line,
   icon,
   title: `Choice · line ${line}`,
-  text:
-    icon === "pinned"
-      ? "The preview takes your pinned option here."
-      : "The preview chose this option to reach line 10. It is not pinned; pin it to make the preview take it every time.",
+  text: TEXTS[icon],
   options: [
-    { text: "Tell the truth.", taken: line === 3, pinned: icon === "pinned" },
-    { text: "Lie.", taken: line === 5, pinned: false },
+    { text: "Tell the truth.", taken: line === 3, pinned: icon === "pinned", played: icon === "played" },
+    { text: "Lie.", taken: line === 5, pinned: false, played: false },
   ],
   unpin: icon === "pinned",
 });
@@ -183,6 +187,26 @@ describe("choice markers", () => {
     ]);
   });
 
+  it("draw the pin with a play mark, in the accent colour, where the preview took what was played", async () => {
+    mount();
+    setChoiceMarkers(view!, [choice(3, "auto")]);
+    await nextFrame();
+    setChoiceMarkers(view!, [choice(3, "played")]);
+    await nextFrame();
+    const marks = [...view!.dom.querySelectorAll<HTMLElement>(".cm-choice-marker")];
+    expect(
+      marks.map((mark) => [
+        mark.dataset["icon"],
+        mark.style.getPropertyValue("--gutter-button-icon"),
+        mark.style.getPropertyValue("--gutter-button-color"),
+        mark.getAttribute("aria-label"),
+      ]),
+    ).toEqual([
+      ["played", iconMasks["pin-played"], "var(--accent)", "Choice you last played on line 3"],
+    ]);
+    expect(new Set([iconMasks["pin-played"], iconMasks["pin"], iconMasks["pin-fill"]]).size).toBe(3);
+  });
+
   it("are buttons assistive technology can reach, with their labels", async () => {
     mount();
     setChoiceMarkers(view!, [choice(3, "pinned")]);
@@ -268,6 +292,33 @@ describe("the choice popover", () => {
     expect(openChoiceLine(view!.state)).toBeNull();
   });
 
+  it("tags the played option and offers Forget, beside Unpin where the stop is pinned too", async () => {
+    const onAction = vi.fn();
+    mount(onAction);
+    const popover = () => view!.dom.querySelector<HTMLElement>(".cm-choice-popover")!;
+    const tags = () =>
+      [...popover().querySelectorAll(".cm-choice-popover-option")].map(
+        (row) => row.querySelector(".cm-choice-popover-option-played")?.textContent ?? null,
+      );
+    const actions = () =>
+      [...popover().querySelectorAll<HTMLButtonElement>(".cm-choice-popover-action")];
+    setChoiceMarkers(view!, [choice(3, "played")]);
+    openChoicePopover(view!, 3);
+    await nextFrame();
+    expect(popover().querySelector(".cm-choice-popover-head .cm-choice-icon-played")).not.toBeNull();
+    expect(tags()).toEqual(["played", null]);
+    expect(actions().map((b) => b.textContent)).toEqual(["Forget", "Whole route"]);
+    actions()[0]!.click();
+    expect(onAction.mock.calls).toEqual([[3, { kind: "forget" }]]);
+    const pinned = choice(3, "pinned");
+    setChoiceMarkers(view!, [
+      { ...pinned, options: pinned.options.map((o) => ({ ...o, played: !o.pinned })) },
+    ]);
+    await nextFrame();
+    expect(tags()).toEqual([null, "played"]);
+    expect(actions().map((b) => b.textContent)).toEqual(["Unpin", "Forget", "Whole route"]);
+  });
+
   it("closes on Escape, on a second press and when its marker goes", async () => {
     mount();
     setChoiceMarkers(view!, [choice(3, "pinned"), choice(5, "auto")]);
@@ -283,6 +334,52 @@ describe("the choice popover", () => {
     openChoicePopover(view!, 5);
     setChoiceMarkers(view!, [choice(3, "pinned")]);
     expect(openChoiceLine(view!.state)).toBeNull();
+  });
+
+  it("stays open on the press that follows the pointer onto its marker, and closes on the next", async () => {
+    mount();
+    setChoiceMarkers(view!, [choice(3, "played")]);
+    await nextFrame();
+    const mark = () => view!.dom.querySelector<HTMLElement>(".cm-choice-marker")!;
+    mark().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(openChoiceLine(view!.state)).toBe(3);
+    mark().click();
+    expect(openChoiceLine(view!.state)).toBe(3);
+    mark().click();
+    expect(openChoiceLine(view!.state)).toBeNull();
+    mark().click();
+    expect(openChoiceLine(view!.state)).toBe(3);
+  });
+
+  it("closes on the press after its popover was used, or was closed and opened again, since the pointer reached the marker", async () => {
+    mount(vi.fn());
+    setChoiceMarkers(view!, [choice(3, "played")]);
+    await nextFrame();
+    const mark = () => view!.dom.querySelector<HTMLElement>(".cm-choice-marker")!;
+    const hover = () => mark().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    hover();
+    await nextFrame();
+    view!.dom.querySelector<HTMLButtonElement>(".cm-choice-popover-pin")!.click();
+    expect(openChoiceLine(view!.state)).toBe(3);
+    mark().click();
+    expect(openChoiceLine(view!.state), "after its popover was used").toBeNull();
+    hover();
+    openChoicePopover(view!, null);
+    openChoicePopover(view!, 3);
+    mark().click();
+    expect(openChoiceLine(view!.state), "after it was closed and opened again").toBeNull();
+  });
+
+  it("stays open on the press after a line went in above the marker the pointer opened", async () => {
+    mount();
+    setChoiceMarkers(view!, [choice(3, "played")]);
+    await nextFrame();
+    const mark = () => view!.dom.querySelector<HTMLElement>(".cm-choice-marker")!;
+    mark().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    insertAbove(3, "    A new line.\n");
+    await nextFrame();
+    mark().click();
+    expect(openChoiceLine(view!.state)).toBe(4);
   });
 
   it("says when a pin was not saved", async () => {

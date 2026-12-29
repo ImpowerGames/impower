@@ -169,7 +169,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},
-    groupsEntered: () => undefined,
   });
 
   const showing = new ShowingClaims({} as never, {} as never);

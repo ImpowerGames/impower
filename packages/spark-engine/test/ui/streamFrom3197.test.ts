@@ -409,14 +409,17 @@ MIA [receive]: two >
     expect(presenceOf(h, "show", arriving)).toHaveLength(1);
   });
 
-  test("a close with a styled exit starts its `@hide` after the move, and the next line waits for it", async () => {
+  test.each([
+    ["does not wait for it", "[[close phone]]", false],
+    ["waits for it when the close says `wait`", "[[close phone wait]]", true],
+  ])("a close with a styled exit starts its `@hide` after the move, and the next line %s", async (_, close, waits) => {
     const h = await startHeld(
       source(
         "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
-[[close phone]]
+${close}
 MIA: later
 `,
         PHONE_HIDE,
@@ -427,6 +430,8 @@ MIA: later
     await pressHeld(h);
     expect(marks(h, FROM)).toHaveLength(1);
     expect(presenceOf(h, "hide", [root])).toEqual([]);
+    await tick(h, 100, 20);
+    expect(liveWrites(h, "later").length > 0).toBe(!waits);
     h.releaseLayout();
     await flushMicrotasks(100);
     for (let i = 0; i < 10; i += 1) {
@@ -434,7 +439,8 @@ MIA: later
     }
     expect(presenceOf(h, "hide", [root])).toHaveLength(1);
     expect(destroyed(h, root)).toBe(false);
-    expect(liveWrites(h, "later")).toEqual([]);
+    expect(liveWrites(h, "later").length > 0).toBe(!waits);
+    h.game.context.system.now = () => 1000;
     await settleHeld(h);
     expect(destroyed(h, root)).toBe(true);
     expect(liveWrites(h, "later").length).toBeGreaterThan(0);

@@ -79,13 +79,13 @@ end
   let continuedAt: number | null = null;
   let motionEndedAt = 0;
   for (let step = 0; step < ticks && (runAll || continuedAt == null); step += 1) {
-    for (const m of wire(h.messages)) {
+    for (const [m, start] of h.messages.flatMap((sent) => wire([sent]).map((inner): [any, number] => [inner, sent?.params?.time ?? clock.now]))) {
       const held = m?.method === "ui/animate" || (m?.method === "ui/write-image" && m.params?.reportsExit);
       if (held && "id" in m && !due.has(m.id)) {
-        due.set(m.id, clock.now + lasts(m.params) * 1000);
+        due.set(m.id, start + lasts(m.params) * 1000);
         const record = {
           names: (m.params?.effects ?? []).flatMap((e: any) => (e.animations ?? []).map((a: any) => a.$name)),
-          sentAt: clock.now,
+          sentAt: start,
         };
         records.set(m.id, record);
         played.push(record);
@@ -94,8 +94,8 @@ end
     for (const [id, at] of due) {
       if (!answered.has(id) && clock.now >= at) {
         answered.add(id);
-        records.get(id)!.answeredAt = clock.now;
-        motionEndedAt = Math.max(motionEndedAt, clock.now);
+        records.get(id)!.answeredAt = at;
+        motionEndedAt = Math.max(motionEndedAt, at);
         h.game.connection.receive({ jsonrpc: "2.0", id, result: [0] } as any);
       }
     }
@@ -178,7 +178,7 @@ ${SOURCE.replace("  slot { pause | settings }", `  page ${swap} { slot { pause |
   });
 
   test("the departing half and the arriving half start together", async () => {
-    const { played } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"]);
+    const { played } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"], 30, true, true);
     expect(played.map((p) => p.names)).toEqual([["fadeout"], ["fadein"]]);
     const [departing, arriving] = played;
     expect(arriving!.sentAt).toBe(departing!.sentAt);

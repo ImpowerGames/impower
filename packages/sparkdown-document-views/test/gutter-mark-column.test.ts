@@ -52,8 +52,8 @@ const choice = (line: number): ChoiceMarker => ({
   title: `Choice · line ${line}`,
   text: "The preview chose this option.",
   options: [
-    { text: "Tell the truth.", taken: true, pinned: false },
-    { text: "Lie.", taken: false, pinned: false },
+    { text: "Tell the truth.", taken: true, pinned: false, played: false },
+    { text: "Lie.", taken: false, pinned: false, played: false },
   ],
   unpin: false,
 });

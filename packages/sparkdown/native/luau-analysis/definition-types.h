@@ -56,6 +56,7 @@ struct ShapeLevel {
     std::set<std::string> absent;
     std::vector<std::pair<std::string, std::string>> held;
     std::vector<std::pair<std::string, std::string>> lists;
+    std::vector<std::pair<std::string, std::string>> tables;
 };
 
 using HeldDefinition = std::pair<std::string, std::string>;
