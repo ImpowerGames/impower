@@ -28,7 +28,7 @@ To give one directory back whatever its branch has merged (an abandoned ticket, 
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --remove <absolute-directory>
 ```
 
-It takes any worktree of this repository that git lists, in any folder. It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory and review job](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished.
+It takes any worktree of this repository that git lists, in any folder, and a job folder's [unrecognised directory](references/locations.md#review-job-directories). It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory and review job](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished.
 
 ## Eligibility and preservation
 
@@ -41,7 +41,7 @@ Before interpreting a keep/refusal, manually reconciling a link, or recovering i
 After the worktrees, the same run lists, with sizes and reasons, and under `--apply` removes when nothing still uses them:
 
 - the local branches no worktree holds whose commits are all on origin/main or whose tip a merged pull request carried
-- files left directly under the worktrees root
+- files left directly under the worktrees root, its type folders or the job folders
 - the web editor driver's checkout directories (once their worktree goes, the checkout their owner record names is gone, or they hold no owner record)
 - the review job directories under `<main checkout>.review-jobs` (a closed PR's, whatever its reviewers' probe repositories hold, unless something outside the directory depends on one)
 - the filer job directories under `<main checkout>.filer-jobs`
