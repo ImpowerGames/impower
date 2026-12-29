@@ -58,7 +58,7 @@ export const MARK_SCRIPTS: CommentScript[] = MARKS.flatMap(([name, mark, routing
     beats: [["", routing], last],
   },
   {
-    name: `${name} on an arm's line`,
+    name: `${name} on the line of an arm`,
     written: (comment) => scene(["cycle", `  | ${mark}${comment}`, "      Hello.", "  | Other.", "end", "Last."]),
     beats: [["Hello.", routing], last],
   },

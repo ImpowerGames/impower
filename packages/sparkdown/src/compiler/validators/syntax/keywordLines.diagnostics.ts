@@ -73,6 +73,14 @@ export default defineDiagnostics({
     severity: "error",
     text: "Nothing can follow `else` on its line. Write `elseif`, as one word, to test another condition.",
   },
+  "scene-on-arm-line": {
+    severity: "error",
+    text: "`scene` opens a scene, and a scene can't start on an arm's line. To show this line as text, write {{escaped}}.",
+  },
+  "branch-on-arm-line": {
+    severity: "error",
+    text: "`branch` opens a branch, and a branch can't start on an arm's line. To show this line as text, write {{escaped}}.",
+  },
   "text-starts-with-scene": {
     severity: "error",
     text: "`scene` opens a scene here, and only a name, parameters and tags can follow it on its line. To show this line as text, write {{escaped}}.",

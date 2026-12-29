@@ -325,36 +325,32 @@ const MATCH = place("the `=>` of a `match` arm", [[1, "match gold"]], [2, "| 5 =
   [1, "end"],
 ]);
 
-const onArm = (name: string, opener: string, closer: string): Place =>
-  place(`${name} on an arm's \`|\` line`, [[1, "cycle"]], [2, `| ${opener}`], 4, [
-    [3, closer],
-    [2, "| Other."],
-    [1, "end"],
-  ]);
-
-const THEN = onArm("the `then` of an `if`", "if gold > 1 then", "end");
-
 const PLACES: Place[] = [
   MATCH,
   place("the `=>` of a `plural` arm", [[1, "plural gold"]], [2, "| other =>"], 4),
-  THEN,
-  onArm("a `do`", "do", "end"),
-  onArm("the `do` of a `for`", "for i = 1, 1 do", "end"),
-  onArm("a `repeat`", "repeat", "until true"),
   place("a comment", [], [1, "/* A note. */"], 1, []),
   place("a comment after an arm's `|`", [[1, "cycle"]], [2, "| /* A note. */"], 3, [[2, "| Other."], [1, "end"]]),
 ];
 
+const openedBy = ({ opening: [level, text], content }: Place, opener: string, isMoved: boolean): Line[] =>
+  isMoved && text.endsWith("=>")
+    ? [
+        [level, text],
+        [content, opener],
+      ]
+    : [[level, `${text} ${opener}`]];
+
 const opensAfter = (
-  { name, before, opening: [level, text], content, after }: Place,
+  where: Place,
   block: string,
   opener: string,
   routing: string,
 ): BlockScript => {
-  const layout = (openedLevel: number, laterLevel: number): Line[] => [
+  const { name, before, opening: [level], content, after } = where;
+  const layout = (openedLevel: number, laterLevel: number, isMoved = false): Line[] => [
     [0, "scene start"],
     ...before,
-    [level, `${text} ${opener}`],
+    ...openedBy(where, opener, isMoved),
     [openedLevel, "Welcome."],
     [openedLevel, ""],
     [openedLevel, "Come in."],
@@ -368,17 +364,18 @@ const opensAfter = (
       "with every line one level too deep": script(layout(content + 2, content + 1)),
       "with the later line at the level of the opening line": script(layout(level + 1, level)),
     },
-    formatted: script(layout(content + 1, content)),
+    formatted: script(layout(content + 1, content, true)),
     beats: [["Welcome.\n\nCome in.", routing], NARRATION],
     options: [],
   };
 };
 
-const saysAfter = ({ name, before, opening: [level, text], content, after }: Place): BlockScript => {
-  const layout = (laterLevel: number): Line[] => [
+const saysAfter = (where: Place): BlockScript => {
+  const { name, before, opening: [level], content, after } = where;
+  const layout = (laterLevel: number, isMoved = false): Line[] => [
     [0, "scene start"],
     ...before,
-    [level, `${text} GUIDE: Welcome.`],
+    ...openedBy(where, "GUIDE: Welcome.", isMoved),
     [laterLevel, "Narration."],
     ...after,
     [0, "end"],
@@ -389,7 +386,7 @@ const saysAfter = ({ name, before, opening: [level, text], content, after }: Pla
       "with the later line one level too deep": script(layout(content + 1)),
       "with the later line at the level of the opening line": script(layout(level)),
     },
-    formatted: script(layout(content)),
+    formatted: script(layout(content, true)),
     beats: [WELCOME, NARRATION],
     options: [],
   };
@@ -402,18 +399,17 @@ export const CUES_AFTER_OTHER_TEXT: BlockScript[] = PLACES.map((where) =>
 export const AFTER_OTHER_TEXT: BlockScript[] = [
   ...CUES_AFTER_OTHER_TEXT,
   ...PLACES.map(saysAfter),
-  ...[MATCH, THEN].flatMap((where) =>
-    otherBlocks.map(([name, opener, routing]) => opensAfter(where, name, opener, routing)),
-  ),
+  ...otherBlocks.map(([name, opener, routing]) => opensAfter(MATCH, name, opener, routing)),
 ];
 
 const silent = (character: string): Beat => ["", `dialogue:${character}`];
 
-const emptyAfter = ({ name, before, opening: [level, text], after }: Place): BlockScript => {
-  const layout = (laterLevel: number): Line[] => [
+const emptyAfter = (where: Place): BlockScript => {
+  const { name, before, opening: [level, text], content, after } = where;
+  const layout = (laterLevel: number, isMoved = false): Line[] => [
     [0, "scene start"],
     ...before,
-    [level, `${text} GUIDE:`],
+    ...openedBy(where, "GUIDE:", isMoved),
     [laterLevel, "Narration."],
     ...after,
     [0, "end"],
@@ -421,7 +417,7 @@ const emptyAfter = ({ name, before, opening: [level, text], after }: Place): Blo
   return {
     name: `a cue without lines after ${name}`,
     written: { "with the later line left of the opening line": script(layout(level - 1)) },
-    formatted: script(layout(level)),
+    formatted: script(layout(text.endsWith("=>") ? content : level, true)),
     beats: [silent("GUIDE"), NARRATION],
     options: [],
   };

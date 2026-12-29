@@ -429,10 +429,14 @@ describe("the text the report marks and shows (I-4534)", () => {
     expect(codes("  if x then", "    Yes.", "  end Hello.", "  end", "  Outside.", "end")).toEqual(STRAY);
   });
 
-  test("a comment above an arm's block is no start of a line, and one above a scene's block is", () => {
-    expect(errorsIn(inScene("queue", "  | /* note", "  */ if x then n = 0 end", "end"))).toEqual([]);
-    expect(errorsIn(inScene("queue", "  | /* note", "  /* more", "  */ if x then n = 0 end", "end"))).toEqual([]);
-    expect(errorsIn(inScene("queue", "  | /* note", "  /* more */ if x then n = 0 end", "end"))).toEqual([]);
+  test("a comment above a block that starts a line or an arm changes nothing", () => {
+    for (const lines of [
+      ["  | /* note", "  */ if x then n = 0 end"],
+      ["  | /* note", "  /* more", "  */ if x then n = 0 end"],
+      ["  | /* note", "  /* more */ if x then n = 0 end"],
+    ]) {
+      expect(errorsIn(inScene("queue", ...lines, "end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
+    }
     expect(errorsIn(inScene("/* note", "word /* more */ if x then n = 0 end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
     expect(errorsIn(inScene("/* note", '  say "/*"', "*/ if x then n = 0 end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
   });
@@ -480,8 +484,8 @@ describe("the first word decides (I-4534)", () => {
     expect(errorsIn(inScene("label: thing."))).toEqual([]);
   });
 
-  test("a line that starts with `&` or with an arm's `|` holds its block on one line", () => {
-    expect(errorsIn(inScene("& if x then n = 0 end", "queue", "  | if x then n = 0 end", "  | done", "end"))).toEqual([]);
+  test("a line that starts with `&` holds its block on one line", () => {
+    expect(errorsIn(inScene("& if x then n = 0 end", "queue", "  | & if x then n = 0 end", "  | done", "end"))).toEqual([]);
   });
 
   test("a comment before the keyword changes nothing where the keyword is read", () => {
@@ -561,8 +565,8 @@ describe("the guide's chapter on keywords (I-4534)", () => {
     const inline = [...readFileSync(join(GUIDE_DIR, CHAPTER), "utf8").matchAll(/`(\{[^`]+\})`/g)].map(([, code]) => code!);
     expect(inline.length).toBeGreaterThan(1);
     expect(allOf(compileScript(`store won = true\n${inScene(...inline)}`).program)).toEqual([]);
-    const [first, escaped, cue] = guideExamples(CHAPTER).map(({ code }) => code);
-    expect([first, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], []]);
+    const [first, inArms, escaped, cue] = guideExamples(CHAPTER).map(({ code }) => code);
+    expect([first, inArms, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], [], []]);
     expect(shownBy(escaped!, context)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);
     expect(shownBy(cue!, context)).toEqual(["do not go."]);
   });

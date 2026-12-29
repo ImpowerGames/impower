@@ -20,12 +20,22 @@ const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATI
 
 const dataOf = (diagnostic: SparkDiagnostic): KeywordLineData => (diagnostic.data as KeywordLineData | undefined) ?? {};
 
-export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): ReadonlySet<number> =>
-  new Set(
-    (diagnostics ?? []).flatMap((d) =>
-      KEYWORD_LINE_CODES.has(d.code) ? Array.from({ length: (dataOf(d).headerLinesAbove ?? 0) + 1 }, (_, above) => d.range.start.line - above) : [],
-    ),
+export type KeywordLines = ReadonlyMap<number, { markWidth: number }>;
+
+export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): KeywordLines =>
+  new Map(
+    (diagnostics ?? []).flatMap((d) => {
+      if (!KEYWORD_LINE_CODES.has(d.code)) return [];
+      const { headerLinesAbove = 0, markWidth = 0 } = dataOf(d);
+      const first = d.range.start.line - headerLinesAbove;
+      return Array.from({ length: headerLinesAbove + 1 }, (_, below) => [first + below, { markWidth: below === 0 ? markWidth : 0 }] as const);
+    }),
   );
+
+export function isOnKeywordLine({ range: { start } }: SparkDiagnostic, lines: KeywordLines): boolean {
+  const line = lines.get(start.line);
+  return line !== undefined && start.character >= line.markWidth;
+}
 
 export function isLineInFlow(offset: number, document: DiagnosticDocument, tree: Tree): boolean {
   const line = document.lineAt(offset);
@@ -68,13 +78,13 @@ export function oneReportPerKeywordLine(
 ): SparkDiagnostic[] {
   const lines = keywordLinesIn(diagnostics);
   if (lines.size === 0 || !document) return diagnostics;
-  const tokensAfter = new Map([...lines].flatMap((line) => firstTokenAfter(line, document) ?? []).map(({ line, character }) => [line, character]));
+  const tokensAfter = new Map([...lines.keys()].flatMap((line) => firstTokenAfter(line, document) ?? []).map(({ line, character }) => [line, character]));
   const scenes = tree ? scenesWithOpenedBlock(diagnostics, document, tree) : [];
   return diagnostics.filter((diagnostic) => {
     const { code, severity, range } = diagnostic;
     const { line, character } = range.start;
     if (KEYWORD_LINE_CODES.has(code)) return true;
-    if (lines.has(line)) return false;
+    if (lines.has(line)) return !isOnKeywordLine(diagnostic, lines);
     if (severity !== DiagnosticSeverity.Error) return true;
     if (tokensAfter.get(line) === character && goesOnFromAbove(diagnostic)) return false;
     if (!UNCLOSED_CODES.has(code)) return true;

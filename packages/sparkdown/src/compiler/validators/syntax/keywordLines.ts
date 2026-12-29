@@ -25,6 +25,11 @@ const STARTS_TEXT = {
   fin: diagnostics["text-starts-with-fin"],
 } as const;
 
+const ON_ARM_LINE = {
+  scene: diagnostics["scene-on-arm-line"],
+  branch: diagnostics["branch-on-arm-line"],
+} as const;
+
 const LONGEST_QUOTE = 48;
 
 const shorten = (text: string): string => {
@@ -102,6 +107,7 @@ function startsTextReport(keyword: string, written: string): Reported {
 
 function reportOf(line: KeywordLine, written: string): Reported {
   const { keyword, is, rest } = line;
+  if (is === "flow") return report(ON_ARM_LINE[keyword as keyof typeof ON_ARM_LINE], { escaped: quote(`\\${written}`) });
   if (is === "prose") return startsTextReport(keyword, written);
   if (is === "elseif") return report(diagnostics["if-after-else"]);
   const after = placeOf(line);
@@ -112,9 +118,15 @@ function reportOf(line: KeywordLine, written: string): Reported {
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
 
-function dataOf({ opensBlock }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
-  if (!opensBlock && headerLinesAbove === 0) return {};
-  return { data: { ...(opensBlock ? { opensBlock } : {}), ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}) } };
+function dataOf({ opensBlock, markWidth }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
+  if (!opensBlock && markWidth === undefined && headerLinesAbove === 0) return {};
+  return {
+    data: {
+      ...(opensBlock ? { opensBlock } : {}),
+      ...(markWidth !== undefined ? { markWidth } : {}),
+      ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}),
+    },
+  };
 }
 
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
@@ -125,7 +137,7 @@ export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
       const line = readKeywordLine(syntax, read, place.noteRead);
       if (!line) return [];
       const start = syntax.from - node.from;
-      const from = line.is === "prose" ? line.from : line.rest.from;
+      const from = line.is === "prose" || line.is === "flow" ? line.from : line.rest.from;
       return [
         {
           ...validationDiagnostic(reportOf(line, read(line.from, line.to)), from - start, line.to - start),
