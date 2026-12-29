@@ -252,7 +252,7 @@ describe("the story VM's save value operations over ProgramStory", () => {
 
     test("lists the last draw, the turn and the turn of each visit", () => {
       const { brought } = playedToShop();
-      expect(brought.draw).toBeGreaterThan(0);
+      expect(brought.draw > 0).toBe(true);
       expect(brought.turn).toBe(1);
       expect(brought.visitedAt).toMatchObject({ "visits:start": -1, "visits:shop": 1 });
       const options = Object.entries(brought.visitedAt).filter(([key]) => key.startsWith("place:"));

@@ -36,8 +36,8 @@ describe("the values a run brings to each scene's top", () => {
       const { game, playTo } = playing(MARKET);
       playTo(text);
       const { market, aside, ...others } = game.playedArrivals();
-      expect(market!.values).toEqual({ "param:hour": '"noon"', "visits:start": "1" });
-      expect(aside!.values).toEqual({ "store:gold": "10", "visits:start": "1", "visits:market": "1" });
+      expect(market?.values).toEqual({ "param:hour": '"noon"', "visits:start": "1" });
+      expect(aside?.values).toEqual({ "store:gold": "10", "visits:start": "1", "visits:market": "1" });
       expect(others).toEqual({});
     },
   );
@@ -46,7 +46,7 @@ describe("the values a run brings to each scene's top", () => {
     const { game, playTo } = playing(trackOf(3));
     playTo("Done.");
     const { track, ...others } = game.playedArrivals();
-    expect(track!.values).toEqual({ "param:lap": "3", "store:laps": "2", "visits:start": "1" });
+    expect(track?.values).toEqual({ "param:lap": "3", "store:laps": "2", "visits:start": "1" });
     expect(others).toEqual({});
   });
 
