@@ -19,7 +19,7 @@ import type { LayeredPicture, PictureFraming, PictureTravel } from "../classes/m
 import { default_morph } from "../constructors/default_morph";
 import type { Image } from "../types/Image";
 import type { UIBuiltins } from "../types/UIBuiltins";
-import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
+import { isImageFile, isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { timingFunction } from "../utils/lineAnimations";
 import { imageUrl, themeVariables } from "./themeVariables";
 
@@ -228,6 +228,11 @@ export class PictureResolver {
     return isLayeredImage(layers) ? layers : undefined;
   }
 
+  protected rasterImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
+    const layers = this.pictureLook("", name, pick)?.rest ?? [];
+    return layers.length > 0 && layers.every(isImageFile) ? layers : undefined;
+  }
+
   vectorImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
     const layers = this.pictureLook("", name, pick)?.rest ?? [];
     return layers.length > 0 && layers.every(isPictureFile) && layers.some(isVectorFile) ? layers : undefined;
@@ -255,13 +260,16 @@ export class PictureResolver {
         continue;
       }
       const vector = this.vectorImageFiles(asset, pick);
-      const layers = vector ?? this.layeredImageFiles(asset, pick);
+      const layers = vector ?? this.rasterImageFiles(asset, pick);
       if (!layers || layers.length !== count) {
         continue;
       }
       const from = froms[index];
       const start = from ? this.pictureLook("", asset, pick, from)?.start : undefined;
       const starts = !!start && (start.length !== layers.length || start.some((layer, at) => layer.src !== layers[at]!.src));
+      if (!vector && layers.length === 1 && !starts) {
+        continue;
+      }
       const placed = starts && start.length !== layers.length ? startLayers(start, layers) : undefined;
       const fileOf = (layer: ImageLayer) => ({
         src: layer.src,

@@ -373,6 +373,8 @@ define filteredimage.high_panel {
     { name: "a file on top goes away at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shade rim.low", "shade"]], start: [BACK, LOW, SHADE] },
     { name: "a file underneath goes away at the end", layers: [["shade rim.low", "shade"], ["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]], start: [SHADE, BACK, LOW] },
     { name: "files below and above give way to one file above", layers: [["shade rim.low", "shade"], ["base", "backing"], ["rim.low", "low"], ["shine rim.high", "shine"]], start: [SHADE, BACK, LOW] },
+    { name: "a file shown twice goes away at the end", layers: [["rim.low", "low"], ["base", "backing"], ["shade rim.low", "low"], ["rim.high", "high"]], start: [LOW, BACK, LOW] },
+    { name: "two files give way to one", layers: [["rim.low", "low"], ["shade rim.low", "shade"], ["rim.high", "high"]], start: [LOW, SHADE] },
   ] as { name: string; layers: [string, string][]; start: unknown[] }[])("an authored layered image shows only its start layers while its files decode when $name (#3119)", async ({ layers, start }) => {
     const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine, shade], `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
     expect(p.firstPaths).toEqual(start);
@@ -384,15 +386,17 @@ define filteredimage.high_panel {
   });
 
   test.each([
-    { name: "the same number of files", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]] },
-    { name: "a file added at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shine rim.high", "shine"]] },
-  ] as { name: string; layers: [string, string][] }[])("a layered image of raster files with $name shows its start layers while its files decode (#3119)", async ({ layers }) => {
-    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine].map(asRaster), `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
+    { name: "the same number of files", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"]], start: [BACK, LOW] },
+    { name: "a file added at the end", layers: [["base", "backing"], ["rim.low", "low"], ["rim.high", "high"], ["shine rim.high", "shine"]], start: [BACK, LOW] },
+    { name: "one file left at the end", layers: [["shade rim.low", "shade"], ["rim.low", "low"], ["rim.high", "high"]], start: [SHADE, LOW] },
+    { name: "one file swapped for another", layers: [["rim.low", "low"], ["rim.high", "high"]], start: [LOW] },
+  ] as { name: string; layers: [string, string][]; start: unknown[] }[])("a layered image of raster files with $name shows its start layers while its files decode (#3119)", async ({ layers, start }) => {
+    const p = await changed("kit:rim.low", "kit:rim.high", [backing, low, high, shine, shade].map(asRaster), `${layered(...layers)}\n${change("bend", "rim")}`, { decoding: true });
     await p.advance();
     const waiting = p.paths();
     p.release();
     await vi.waitFor(() => expect(p.layer()?.drawn && p.layer()?.live).toBe(true), { timeout: 4000 });
-    expect({ waiting, firstPose: p.paths() }).toEqual({ waiting: [BACK, LOW], firstPose: [BACK, LOW] });
+    expect({ waiting, firstPose: p.paths() }).toEqual({ waiting: start, firstPose: start });
   });
 
   test("a raster file added over vector files at the end stays hidden while the picture's files decode (#3119)", async () => {

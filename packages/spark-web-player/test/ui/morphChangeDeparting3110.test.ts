@@ -122,7 +122,7 @@ const KIT_SOURCE = `define layeredimage.box {
 
 ${BACK_SOURCE}`;
 
-async function changed(source = SOURCE, files = FILES, options: { refuseStart?: boolean; decoding?: boolean } = {}) {
+async function changed(source = SOURCE, files = FILES, options: { refuseStart?: boolean | string; decoding?: boolean } = {}) {
   const h = createDOMHarness(source, 0, { files: files.map((entry) => (entry.ext === "png" ? { ...entry, data: undefined } : entry)) });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
@@ -149,7 +149,8 @@ async function changed(source = SOURCE, files = FILES, options: { refuseStart?: 
   const release: (() => void)[] = [];
   vi.spyOn(playback, "raster").mockImplementation((...args) => {
     const stack = new Error().stack ?? "";
-    if (options.refuseStart && !args[6] && stack.includes("acquireDeparture")) return Promise.resolve(undefined);
+    const refused = options.refuseStart === true || (!!options.refuseStart && !!args[0].text?.includes(options.refuseStart));
+    if (refused && !args[6] && stack.includes("acquireDeparture")) return Promise.resolve(undefined);
     const waits = options.decoding ? stack.includes("decodePicture") : !!args[6] && stack.includes("drawPoses");
     if (!waits || !holding) return raster(...args);
     held++;
@@ -167,13 +168,16 @@ async function changed(source = SOURCE, files = FILES, options: { refuseStart?: 
     Array.from(poses.shownDoc(shadow()).querySelectorAll("path"))
       .filter((el) => !/display:\s*none/.test(el.closest("[style*='display']")?.getAttribute("style") ?? el.getAttribute("style") ?? ""))
       .map((el) => top(el.getAttribute("d") ?? ""))[0];
-  const edges = () => shown().map((text) => top(new DOMParser().parseFromString(text, "image/svg+xml").querySelector("path")!.getAttribute("d")!));
+  const edgesOf = (texts: string[]) => texts.map((text) => top(new DOMParser().parseFromString(text, "image/svg+xml").querySelector("path")!.getAttribute("d")!));
+  const edges = () => edgesOf(shown());
+  const edgesIn = (el: HTMLElement) => edgesOf(poses.shownTexts(el.querySelector(":scope > span.morph")?.shadowRoot));
   const posed = () => !!poses.shownText(shadow())?.includes("data-morph");
   return {
     h,
     playback,
     edge,
     edges,
+    edgesIn,
     shown,
     posed,
     changedSpan: () => span() !== first && !!shadow(),
@@ -301,6 +305,55 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     await until(() => changedSpan() && held() > 0 && shown().length > 0, "the turning change's arriving layer");
     await flushMicrotasks(10);
     expect([edge(), ...samples(() => playback.advance(FRAME), edge, 3)]).toEqual([70, 70, 70, 70]);
+  });
+
+  test("when one start file of a picture that loses a file cannot be drawn, the arriving layer shows only the arriving drawing (#3119)", async () => {
+    const source = KIT_SOURCE.replace('    ["rim.action"]', '    ["shade rim.dialogue"] = image.shade,\n    ["rim.action"]');
+    const p = await changed(source, [...KIT_FILES, layer("shade", 50)], { refuseStart: "M10,50", decoding: true });
+    p.playback.attachClock(p.h);
+    expect(p.edges()).toEqual([12, 20, 50]);
+    await p.h.display(p.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await vi.waitFor(() => expect({ waiting: p.changedSpan() && p.held() > 0, shown: p.edges() }).toEqual({ waiting: true, shown: [12, 80] }), { timeout: 20_000 });
+    expect([0, 1, 2].map(() => (p.playback.advance(FRAME), p.edges()))).toEqual(Array.from({ length: 3 }, () => [12, 80]));
+  });
+
+  const midChange = async () => {
+    const p = await changed(KIT_SOURCE, KIT_FILES, { decoding: true });
+    p.playback.attachClock(p.h);
+    p.hold(false);
+    await p.h.display(p.h.nextBeat()!, false);
+    await until(() => p.changedSpan() && !!p.layer()?.live && !!p.layer()?.drawn, "the first change's canvas");
+    return p;
+  };
+
+  test("a turning change prepared ahead shows the frame on screen when it is let go, not the one from when it was prepared (#3119)", async () => {
+    const recorded = await midChange();
+    recorded.playback.advance(FRAME);
+    const mounted = vi.spyOn(recorded.playback, "mount");
+    await recorded.h.display(recorded.h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    const turning = mounted.mock.calls.find(([, , , kind, , , pictures]) => kind === "background" && !!pictures?.length)!;
+    expect(turning).toBeDefined();
+    const [, content, background, kind, base, , pictures] = turning;
+    unlayOut?.();
+    vi.restoreAllMocks();
+
+    const p = await midChange();
+    expect(p.edges()).toEqual([12, 20]);
+    p.hold(true);
+    const image = p.h.overlay.ownerDocument.createElement("div");
+    image.className = "image";
+    const target = image.appendChild(p.h.overlay.ownerDocument.createElement("span"));
+    target.className = "instance";
+    p.h.overlay.appendChild(image);
+    const prepared = p.playback.mount(target, content, background, kind, base, undefined, pictures, true);
+    await vi.waitFor(() => expect(p.edgesIn(target)).toEqual([12, 20]), { timeout: 20_000 });
+    p.playback.advance(FRAME);
+    p.playback.advance(FRAME);
+    expect({ departing: p.edges(), prepared: p.edgesIn(target) }).toEqual({ departing: [12, 20, 80], prepared: [12, 20] });
+    prepared.release();
+    expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
   });
 
   const turnedBack = async (source = KIT_SOURCE, files = KIT_FILES) => {

@@ -43,6 +43,17 @@ import {
 import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils/placePicture";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
+import {
+  departuresFromStart,
+  drawsAsRaster,
+  StillPieces,
+  type DepartingFrame,
+  type Departure,
+  type DeparturePart,
+  type DepartureSource,
+  type RasterWant,
+  type SliceSourceGeometry,
+} from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
@@ -310,15 +321,6 @@ interface PictureFiles {
   released?: boolean;
 }
 
-interface RasterWant {
-  width: number;
-  height: number;
-  sliceKey?: string;
-  slice?: ImageSliceSpec;
-  targetWidth?: number;
-  targetHeight?: number;
-}
-
 const sameWant = (
   a: { width: number; height: number; sliceKey?: string } | undefined,
   b: { width: number; height: number; sliceKey?: string } | undefined,
@@ -414,53 +416,6 @@ interface StillPicture {
   unders: ImageState[];
   reported?: boolean;
   departs?: Map<number, Departure>;
-}
-
-interface SliceSourceGeometry {
-  srcBox: { width: number; height: number };
-  intrinsicCss?: { width: number; height: number };
-}
-
-interface DepartureSource {
-  source: SvgLayerSource;
-  byText: boolean;
-  natural: { width: number; height: number };
-  width: number;
-  height: number;
-  sliceKey?: string;
-  slice?: ImageSliceSpec;
-  targetWidth?: number;
-  targetHeight?: number;
-  sliceGeometry?: SliceSourceGeometry;
-}
-
-interface Departure {
-  parts: DeparturePart[];
-  frame?: DepartingFrame;
-}
-
-interface DepartingFrame {
-  image: HTMLCanvasElement;
-  width: number;
-  height: number;
-  generation: number;
-}
-
-interface DeparturePart {
-  source?: DepartureSource;
-  file?: { src: string; bitmap?: PictureBitmap };
-  image?: CanvasImageSource;
-  release?: () => void;
-  width: number;
-  height: number;
-  sliceKey?: string;
-  slice?: ImageSliceSpec;
-  targetWidth?: number;
-  targetHeight?: number;
-  sliceGeometry?: SliceSourceGeometry;
-  generation: number;
-  busy?: boolean;
-  refused?: string;
 }
 
 interface StillRaster {
@@ -2167,12 +2122,13 @@ export class MorphLayer {
     const sliced = this.imageSlice() !== null;
     for (const picture of this.pictures) {
       const end = picture.layer + picture.span;
-      if (picture.span < (picture.vector || picture.sliced || sliced ? 1 : 2) || picture.files.length !== picture.span || picture.layer < 0 || end > this.layers.length) continue;
+      if (picture.span < (picture.vector || picture.sliced || sliced || picture.start ? 1 : 2) || picture.files.length !== picture.span || picture.layer < 0 || end > this.layers.length) continue;
       const covering = this.images.filter((image) => image.layer < end && picture.layer < image.layer + image.span);
       const whole = covering.length === 1 && covering[0]!.layer === picture.layer && covering[0]!.span === picture.span;
       const layered = covering.every((image) => !image.picture && image.span === 1 && image.inner.length === 0);
       const changes = whole && !!covering[0]!.picture && covering[0]!.plays.some(({ play }) => play.timing.trigger === "change");
-      if (covering.length > 0 && !(picture.vector ? whole || layered : changes)) continue;
+      const alone = picture.span === 1 && !(picture.vector || picture.sliced || sliced);
+      if ((covering.length > 0 || alone) && !(picture.vector ? whole || layered : changes)) continue;
       const still: StillPicture = { layer: picture.layer, span: picture.span, picture, rasters: new Map(), unders: covering };
       const departs = this.departure(still);
       if (departs.size > 0) {
@@ -2189,7 +2145,6 @@ export class MorphLayer {
 
   protected departure(still: StillPicture): Map<number, Departure> {
     const departs = new Map<number, Departure>();
-    const start = still.picture.start;
     for (const image of still.unders) {
       if (!image.plays.some(({ play, occurrence }) => !!occurrence && play.timing.trigger === "change")) continue;
       const first = image.layer - still.layer;
@@ -2198,12 +2153,7 @@ export class MorphLayer {
         for (const [index, entry] of from ? this.turnDepartures(still, image, from) : []) departs.set(index, entry);
         continue;
       }
-      if (!start) continue;
-      for (let index = Math.max(0, first); index < Math.min(still.span, first + image.span); index++) {
-        const files = start.filter((file, at) => (file.layer ?? at) === index);
-        if (files.length === 1 && files[0]!.src === still.picture.files[index]?.src) continue;
-        departs.set(index, { parts: files.map((file) => ({ file: { src: file.src }, width: 0, height: 0, generation: 0 })) });
-      }
+      for (const [index, entry] of departuresFromStart(still.picture, first, first + image.span)) departs.set(index, entry);
     }
     return departs;
   }
@@ -2243,11 +2193,13 @@ export class MorphLayer {
     if (!still) return;
     const first = image.layer - still.layer;
     const turned = this.turnDepartures(still, image, from);
+    if (turned.length === 0) return;
     for (let index = first; index < first + image.span; index++) this.dropDeparture(still, index);
     for (const [index, entry] of turned) {
       (still.departs ??= new Map()).set(index, entry);
       for (const part of entry.parts) if (part.source) this.acquireDeparture(still, index, entry, part, part.source);
     }
+    this.repaintStill(still, first);
   }
 
   protected turnSource(from: { layer: MorphLayer; image: ImageState }): DepartureSource | undefined {
@@ -3634,96 +3586,36 @@ export class MorphLayer {
     this.checkDrawn();
   }
 
-  protected paintStill(view: StillCanvas, still: StillPaint, picture: StillPicture) {
-    const { canvas, context } = view;
-    const smooth = view.smooth !== false;
-    const sliceSpec = this.imageSlice();
-    const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
-    const pieces = new Map<number, string[]>();
-    const sources = new Map<number | string, PictureBitmap>();
-    const sizes = new Map<number | string, { width: number; height: number }>();
-    const reslices = new Map<
-      number | string,
-      {
-        image: CanvasImageSource;
-        width: number;
-        height: number;
-        slice?: ImageSliceSpec;
-        targetWidth?: number;
-        targetHeight?: number;
-        srcGeometry?: SliceSourceGeometry;
-        bitmap: PictureBitmap;
-        want: RasterWant;
-      }
-    >();
-    const drawn: string[] = [];
-    const show = (
-      piece: number | string,
-      bitmap: PictureBitmap,
-      want: RasterWant,
-      shown: { image: CanvasImageSource; width: number; height: number; sliceKey?: string; slice?: ImageSliceSpec; targetWidth?: number; targetHeight?: number },
-      srcGeometry?: SliceSourceGeometry,
-    ) => {
-      sources.set(piece, {
-        ...bitmap,
-        image: shown.image,
-        box: undefined,
-        ...(shown.sliceKey ? { vector: undefined } : {}),
-      });
-      sizes.set(piece, shown);
-      if (want.slice && (shown.sliceKey ?? "") !== (want.sliceKey ?? "")) {
-        reslices.set(piece, {
-          image: shown.image,
-          width: shown.width,
-          height: shown.height,
-          slice: shown.slice,
-          targetWidth: shown.targetWidth,
-          targetHeight: shown.targetHeight,
-          ...(srcGeometry ? { srcGeometry } : {}),
-          bitmap,
-          want,
-        });
-      }
-    };
+  protected stillPieces(view: StillCanvas, still: StillPaint, picture: StillPicture): StillPieces | undefined {
+    const pieces = new StillPieces();
     for (const [at, index] of still.layers.entries()) {
       const bitmap = view.files.bitmaps.get(index);
       if (!bitmap) continue;
       const raster = bitmap.vector ? picture.rasters.get(index) : undefined;
       const want = raster?.want;
-      if (bitmap.vector && (!raster?.image || !want || (!want.slice && !raster.sliceKey && !sameWant(raster, want)))) return;
+      if (bitmap.vector && (!raster?.image || !want || (!want.slice && !raster.sliceKey && !sameWant(raster, want)))) return undefined;
       const pose = bitmap.vector ? this.poseRaster(picture, index) : undefined;
-      const departing = pose ? undefined : this.departureAt(picture, index, (own) => this.bitmapWant(own, still, at));
+      const wantOf = (own: PictureBitmap) => this.bitmapWant(own, still, at);
+      const departing = pose ? undefined : this.departureAt(picture, index, wantOf);
       if (departing) {
-        const { frame, parts } = departing;
-        const names = parts.map((_, k) => `${index}/${k}`);
-        if (frame) {
-          const name = `${index}/frame`;
-          names.push(name);
-          sources.set(name, { image: frame.image, width: frame.width, height: frame.height });
-          sizes.set(name, frame);
-        }
-        pieces.set(index, names);
-        for (const [k, part] of parts.entries()) {
-          const own = part.file?.bitmap;
-          if (own && !own.vector) {
-            sources.set(names[k]!, own);
-            continue;
-          }
-          const partWant = own ? this.bitmapWant(own, still, at) : want;
-          if (!part.image || !partWant) return;
-          show(names[k]!, own ?? bitmap, partWant, { ...part, image: part.image }, part.sliceGeometry);
-        }
-        drawn.push(
-          `${index}:departing${frame ? `:frame${frame.generation}` : ""}${parts
-            .map((part) => `:${part.file?.bitmap && !part.image ? part.file.src : `${part.generation}@${part.width}x${part.height}`}`)
-            .join("")}>${want?.sliceKey ?? ""}`,
-        );
+        if (!pieces.depart(index, departing, bitmap, want, wantOf)) return undefined;
         continue;
       }
       if (!raster?.image || !want) continue;
-      show(index, bitmap, want, pose ?? { ...raster, image: raster.image });
-      drawn.push(`${index}:${raster.width}x${raster.height}:${raster.sliceKey ?? ""}>${want.sliceKey ?? ""}${pose ? `:${pose.id}@${pose.width}x${pose.height}` : ""}`);
+      pieces.show(index, bitmap, want, pose ?? { ...raster, image: raster.image });
+      pieces.drawn.push(`${index}:${raster.width}x${raster.height}:${raster.sliceKey ?? ""}>${want.sliceKey ?? ""}${pose ? `:${pose.id}@${pose.width}x${pose.height}` : ""}`);
     }
+    return pieces;
+  }
+
+  protected paintStill(view: StillCanvas, still: StillPaint, picture: StillPicture) {
+    const { canvas, context } = view;
+    const smooth = view.smooth !== false;
+    const sliceSpec = this.imageSlice();
+    const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
+    const pieces = this.stillPieces(view, still, picture);
+    if (!pieces) return;
+    const { sources, sizes, reslices, drawn } = pieces;
     if (canvas.width !== still.backing.w || canvas.height !== still.backing.h) {
       canvas.width = still.backing.w;
       canvas.height = still.backing.h;
@@ -3769,7 +3661,7 @@ export class MorphLayer {
     const Matrix = doc.defaultView?.DOMMatrix;
     const strokes = plans.flatMap((plan, index) => {
       const layer = still.layers[index]!;
-      return (pieces.get(layer) ?? [layer]).map((piece) => ({ plan, piece, own: view.files.bitmaps.get(layer) }));
+      return pieces.namesOf(layer).map((piece) => ({ plan, piece, own: view.files.bitmaps.get(layer) }));
     });
     strokes.forEach(({ plan, piece, own }) => {
       const bitmap = sources.get(piece) ?? own;
@@ -5291,10 +5183,6 @@ function releaseFiles(files: PictureFiles | undefined) {
   if (!files || files.released) return;
   files.released = true;
   for (const raster of files.rasters.values()) raster.release();
-}
-
-function drawsAsRaster(bitmap: PictureBitmap): boolean {
-  return !bitmap.animated && !bitmap.profile && !bitmap.unread && !bitmap.unsized && bitmap.styled === undefined;
 }
 
 function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, smooth = true) {

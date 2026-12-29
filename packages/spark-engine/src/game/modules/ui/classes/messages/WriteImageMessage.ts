@@ -67,16 +67,12 @@ export interface MorphPicture {
   files: MorphPictureFile[];
 }
 
-export interface StartPictureFile extends MorphPictureFile {
-  layer?: number;
-}
-
 export interface LayeredPicture extends MorphPicture {
   layer: number;
   name?: string;
   vector?: true;
   sliced?: true;
-  start?: StartPictureFile[];
+  start?: MorphPictureFile[];
 }
 
 export interface MorphLayerPlay {
