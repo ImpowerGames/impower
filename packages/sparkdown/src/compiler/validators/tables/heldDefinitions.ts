@@ -114,6 +114,17 @@ export const isDescribed = ({ isOpen, fixed, known: { described, written } }: Le
 export const takesAnyKey = ({ isOpen, known, fixed }: Level): boolean =>
   isOpen || (!fixed && (known.open || (takesNewKeys(known) && !known.written?.kinds)));
 
+const givesNamesInside = (read: ProjectReadView, levels: readonly Level[], key: string): boolean => {
+  const open = levels.filter(takesAnyKey);
+  return open.length > 0 && open.every((level) => inside(read, level, key).known.written !== undefined);
+};
+
+export const levelsInField = (read: ProjectReadView, levels: readonly Level[], field: Exclude<ConfigField, { kind: "pending" }>): Level[] => {
+  if (field.kind === "item") return levelsInside(read, levels, ITEM);
+  const isKnown = levels.some((level) => namesKey(level, field));
+  return isKnown || givesNamesInside(read, levels, field.key) ? levelsInside(read, levels, field.key) : [];
+};
+
 const isScalarLiteral = (expr: AstExpr): boolean =>
   expr instanceof AstExprGroup || (expr instanceof AstExprUnary && expr.op === UnaryOp.Minus)
     ? isScalarLiteral(expr.expr)

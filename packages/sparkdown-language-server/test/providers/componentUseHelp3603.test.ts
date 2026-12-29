@@ -5,7 +5,7 @@ import { completeAt } from "./braceCompletionHarness";
 import { compileProject } from "./completionHarness";
 
 const COMPONENTS = `component feed {
-  stream { template.dialogue { text } }
+  stream { template #kind=dialogue { text } }
 }
 
 component thread {
@@ -17,7 +17,7 @@ component tile {
 }
 
 component pair {
-  stream { template.dialogue { text } }
+  stream { template #kind=dialogue { text } }
   box
 }
 `;

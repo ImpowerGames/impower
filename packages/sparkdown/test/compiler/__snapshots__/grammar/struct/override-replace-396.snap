@@ -468,7 +468,7 @@ sparkdown [0..1382]
  │   │   │   │       │   └─ LuauFunctionParameters_begin_c1 [312..313]
  │   │   │   │       │       └─ PunctuationParenOpen [312..313]: "("
  │   │   │   │       ├─ LuauFunctionParameters_content [313..318]
- │   │   │   │       │   └─ LuauFunctionParameter [313..318]: "title"
+ │   │   │   │       │   └─ LuauFunctionParameter [313..318]: "label"
  │   │   │   │       └─ LuauFunctionParameters_end [318..319]
  │   │   │   │           └─ LuauFunctionParameters_end_c1 [318..319]
  │   │   │   │               └─ PunctuationParenClose [318..319]: ")"
@@ -491,7 +491,7 @@ sparkdown [0..1382]
  │   │       │   ├─ LuauSparkleElement [329..334]
  │   │       │   │   ├─ LuauSparkleElement_begin [329..334]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [329..334]
- │   │       │   │   │       └─ LuauSparkleElementName [329..334]: "title"
+ │   │       │   │   │       └─ BuiltinComponentName [329..334]: "label"
  │   │       │   │   └─ LuauSparkleElement_end 334
  │   │       │   └─ Newline [334..335]: "\n"
  │   │       └─ LuauSparkleBraceBody_end [335..336]
@@ -541,7 +541,7 @@ sparkdown [0..1382]
  │   │   │   │   │   │   └─ LuauFunctionParameters_begin_c1 [381..382]
  │   │   │   │   │   │       └─ PunctuationParenOpen [381..382]: "("
  │   │   │   │   │   ├─ LuauFunctionParameters_content [382..387]
- │   │   │   │   │   │   └─ LuauFunctionParameter [382..387]: "title"
+ │   │   │   │   │   │   └─ LuauFunctionParameter [382..387]: "label"
  │   │   │   │   │   └─ LuauFunctionParameters_end [387..388]
  │   │   │   │   │       └─ LuauFunctionParameters_end_c1 [387..388]
  │   │   │   │   │           └─ PunctuationParenClose [387..388]: ")"

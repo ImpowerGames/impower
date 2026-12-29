@@ -1,4 +1,15 @@
+import { presentTime } from "../utils/presentTime";
+
 const PRUNE_FLOOR = 64;
+
+const FRAME_MS = 1000 / 60;
+
+const RESTART_LIMIT_MS = 100;
+
+interface Pause {
+  from: number;
+  to?: number;
+}
 
 export default class AnimationHold {
   protected _held = false;
@@ -10,9 +21,25 @@ export default class AnimationHold {
 
   protected _pruneAt = PRUNE_FLOOR;
 
-  protected _gated?: Set<Animation>;
+  protected _gated?: Map<Animation, Pause[]>;
 
   protected _timed = new WeakSet<Animation>();
+
+  protected _pausedAt?: number;
+
+  protected _restarts = new Map<Animation, number>();
+
+  protected _restartTimer?: ReturnType<typeof setTimeout>;
+
+  protected _restartFrame?: number;
+
+  get restarting(): boolean {
+    return this._restarts.size > 0;
+  }
+
+  restartsAt(animation: Animation): number | undefined {
+    return this._restarts.get(animation);
+  }
 
   add(animation: Animation, timed = false): Promise<unknown> {
     if (timed) {
@@ -27,7 +54,7 @@ export default class AnimationHold {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
     }
-    this._gated?.add(animation);
+    this._gated?.set(animation, this._gated.get(animation) ?? (this._held ? [{ from: -Infinity }] : []));
     if (this._held || this._gated) {
       this.hold(animation, reached, this.position(animation));
     }
@@ -38,83 +65,178 @@ export default class AnimationHold {
     return this._gated?.has(animation) === true;
   }
 
+  retime(animation: Animation, startTime: number): void {
+    animation.startTime = startTime;
+    this._restarts.delete(animation);
+    const reached = this._animations.get(animation);
+    if (this._held && reached) {
+      this._gated?.delete(animation);
+      this.hold(animation, reached, this.position(animation));
+    }
+  }
+
   gate(): void {
-    this._gated ??= new Set();
+    this._gated ??= new Map();
   }
 
   open(start?: number, told = false): void {
     const gated = this._gated;
     this._gated = undefined;
-    for (const animation of gated ?? []) {
-      this.startFrom(animation, start, told);
+    for (const [animation, pauses] of gated ?? []) {
+      const from = this.startFrom(animation, start, told, pauses);
       if (!this._held) {
-        this.restart(animation);
+        this.restart(animation, from);
       }
     }
   }
 
-  pause(): void {
+  pause(at?: number): void {
     if (this._held) {
       return;
     }
     this._held = true;
+    this._pausedAt = at;
     this.prune();
     for (const [animation, reached] of this._animations) {
-      this.hold(animation, reached, this.position(animation));
+      const now = at ?? this.now(animation);
+      this.hold(animation, reached, this.position(animation, now));
     }
+    this._restarts.clear();
+    this.stopWaiting();
   }
 
-  resume(): void {
+  resume(at?: number): void {
     if (!this._held) {
       return;
     }
     this._held = false;
+    if (this._pausedAt !== undefined && at !== undefined) {
+      for (const pauses of this._gated?.values() ?? []) {
+        const last = pauses.at(-1);
+        if (last && last.to === undefined) {
+          last.to = at;
+        } else {
+          pauses.push({ from: this._pausedAt, to: at });
+        }
+      }
+    }
     this.prune();
     for (const animation of this._animations.keys()) {
       if (!this._gated?.has(animation)) {
-        this.restart(animation);
+        this.restartOnceShown(animation, at ?? this.now(animation));
       }
+    }
+    if (this.restarting) {
+      this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
+      this._restartTimer = setTimeout(() => this.restartAll(), RESTART_LIMIT_MS);
     }
   }
 
   release(): void {
     this.open();
     this.resume();
+    this.restartAll();
     this._animations.clear();
   }
 
-  protected startFrom(animation: Animation, start: number | undefined, told: boolean): void {
+  protected startFrom(animation: Animation, start: number | undefined, told: boolean, pauses: readonly Pause[]): number | undefined {
     const time = animation.currentTime;
-    const now = animation.timeline?.currentTime;
-    if (start !== undefined && animation.playState === "paused" && time != null && now != null) {
-      const keepsTime = !told && this._timed.has(animation);
-      if (start > Number(now) && (keepsTime || this.endsBy(animation, Number(time)))) {
-        return;
-      }
-      animation.currentTime = Number(time) + (Number(now) - start) * animation.playbackRate;
+    const now = this.paintedTime(animation);
+    if (start === undefined || animation.playState !== "paused" || time == null || now === undefined) {
+      return now;
+    }
+    const keepsTime = !told && this._timed.has(animation);
+    const from = pauses.reduce((sum, pause) => sum + Math.max(0, (pause.to ?? now) - Math.max(pause.from, now)), now);
+    if (this._held && keepsTime) {
+      const standsAtPause = pauses.some((pause) => pause.to === undefined);
+      const ran = standsAtPause ? 0 : Math.max(0, (this._pausedAt ?? from) - from);
+      animation.currentTime = Number(time) + ran * animation.playbackRate;
+      return from;
+    }
+    if (start >= now && (keepsTime || this.endsBy(animation, Number(time)))) {
+      return from;
+    }
+    animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
+    return now;
+  }
+
+  protected paintedTime(animation: Animation): number | undefined {
+    const painted = animation.timeline?.currentTime;
+    return painted == null ? undefined : Number(painted);
+  }
+
+  protected now(animation: Animation): number | undefined {
+    const painted = this.paintedTime(animation);
+    return painted === undefined
+      ? undefined
+      : presentTime(painted, animation.timeline);
+  }
+
+  protected restartOnceShown(animation: Animation, at?: number): void {
+    const painted = this.paintedTime(animation);
+    if (at !== undefined && painted !== undefined && at - painted > FRAME_MS) {
+      this._restarts.set(animation, at);
+    } else {
+      this.restart(animation, at);
     }
   }
 
-  protected restart(animation: Animation): void {
+  protected stopWaiting(): void {
+    clearTimeout(this._restartTimer);
+    if (this._restartFrame !== undefined) {
+      globalThis.cancelAnimationFrame?.(this._restartFrame);
+      this._restartFrame = undefined;
+    }
+  }
+
+  protected restartShown = (): void => {
+    this._restartFrame = undefined;
+    for (const [animation, at] of this._restarts) {
+      if (!((this.paintedTime(animation) ?? at) < at)) {
+        this._restarts.delete(animation);
+        this.restart(animation, at);
+      }
+    }
+    if (this.restarting) {
+      this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
+    } else {
+      this.stopWaiting();
+    }
+  };
+
+  protected restartAll(): void {
+    this.stopWaiting();
+    for (const [animation, at] of this._restarts) {
+      this.restart(animation, at);
+    }
+    this._restarts.clear();
+  }
+
+  protected restart(animation: Animation, at?: number): void {
     const time = animation.currentTime;
-    const now = animation.timeline?.currentTime;
     if (
       animation.playState !== "paused" ||
       time == null ||
-      now == null ||
+      at === undefined ||
       animation.playbackRate === 0
     ) {
       return;
     }
-    animation.startTime = Number(now) - Number(time) / animation.playbackRate;
+    animation.startTime = at - Number(time) / animation.playbackRate;
   }
 
-  protected position(animation: Animation): number | null {
-    const start = animation.startTime;
-    const now = animation.timeline?.currentTime;
+  protected position(
+    animation: Animation,
+    now = this.paintedTime(animation),
+  ): number | null {
+    const restarts = this._restarts.get(animation);
+    const start =
+      restarts === undefined
+        ? animation.startTime
+        : restarts - Number(animation.currentTime) / animation.playbackRate;
     const time =
-      start != null && now != null
-        ? (Number(now) - Number(start)) * animation.playbackRate
+      start != null && now !== undefined
+        ? (now - Number(start)) * animation.playbackRate
         : Number(animation.currentTime ?? NaN);
     return Number.isFinite(time) ? time : null;
   }

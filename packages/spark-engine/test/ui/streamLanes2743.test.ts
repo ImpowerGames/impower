@@ -33,7 +33,7 @@ const actor = `define character.RAFFLES {
 }
 `;
 const AUTO = "#advance=auto #pause=0.6s";
-const layout = (name: string, props = "", templates = "template.dialogue { text }") => `layout ${name} {
+const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `layout ${name} {
   thread { stream ${props} { ${templates} } }
 }
 `;
@@ -121,7 +121,7 @@ end
   });
 
   test("an auto-opened lane holds no room for lines a manual layout takes, and leaves at the first of them", async () => {
-    const source = `${actor}${layout("note", "", "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
+    const source = `${actor}${layout("note", "", "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -142,7 +142,7 @@ end
   });
 
   test("a second lane does not reset its count where the first one's run ends", async () => {
-    const source = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
+    const source = `${actor}${layout("note", AUTO, "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   [[open note]]

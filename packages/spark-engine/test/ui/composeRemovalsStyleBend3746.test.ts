@@ -145,7 +145,7 @@ replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 layout led {
@@ -159,9 +159,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -248,7 +250,7 @@ replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 layout led {
@@ -256,9 +258,11 @@ layout led {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -340,7 +344,7 @@ replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 layout display {
@@ -354,9 +358,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.display {
@@ -454,11 +460,11 @@ replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.textbox {
@@ -468,9 +474,11 @@ define style.textbox {
 }
 
 define style.action {
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {

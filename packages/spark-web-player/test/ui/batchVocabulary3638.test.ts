@@ -18,12 +18,12 @@ async function showing() {
   await h.ready;
   await h.rerender(SOURCE, LINE);
   await flushMicrotasks(10);
-  const dialogue = () => h.overlay.querySelector(".dialogue > .text")?.textContent ?? "";
+  const dialogue = () => h.overlay.querySelector(".dialogue > .content > .text")?.textContent ?? "";
   const speaker = () => h.overlay.querySelector(".speakername > .text")?.textContent ?? "";
   return { h, dialogue, speaker };
 }
 
-const write = (text: string, time?: number, target = "dialogue") => [
+const write = (text: string, time?: number, target = "content") => [
   WriteTextMessage.type.request({ target, instructions: [], instant: true }),
   WriteTextMessage.type.request({
     target,

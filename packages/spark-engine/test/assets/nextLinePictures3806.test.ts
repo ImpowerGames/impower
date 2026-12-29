@@ -417,7 +417,7 @@ ${boxes}    slot { dialogue | action | title | heading | transitional | exchange
 
   const places: Record<string, string> = {
     "in a layout with a box of its own": story(textbox("    box { image }\n")),
-    "within a stream": story(holder("stream", "template.dialogue", "text"), "  [[open feed]]\n  IRIS:\n    A word.\n"),
+    "within a stream": story(holder("stream", "template #kind=dialogue", "text"), "  [[open feed]]\n  IRIS:\n    A word.\n"),
     "inside a cast": story(holder("cast", "template.actor", "face { image }"), "  [[open feed]]\n  [[show face iris]]\n"),
   };
   for (const [place, source] of Object.entries(places)) {

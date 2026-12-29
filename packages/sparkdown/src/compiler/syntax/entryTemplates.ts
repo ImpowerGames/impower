@@ -1,8 +1,10 @@
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
+import { CONTENT_TAG, isBuiltInLineKind } from "./contentKinds";
 import diagnostics from "./entryTemplates.diagnostics.ts";
-import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
+import { kindNamedElements } from "./kindNames";
+import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf, type DroppedEntry } from "./layoutStreams";
 import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
 import { outerElements } from "./outerElements";
@@ -15,8 +17,6 @@ import {
 } from "./streamProps";
 
 type Sparkle = SparkProgram["sparkle"];
-
-export const BUILT_IN_LINE_KINDS: readonly string[] = ["dialogue", "action", "title", "heading", "transitional"];
 
 const LINE_LIMIT_PROPS = ["variant", "speaker"] as const;
 
@@ -138,6 +138,17 @@ const checkedPropProblems = (node: ElementNode): PropProblem[] => {
     : problems;
 };
 
+const droppedEntryReport = (owner: string, { tag, head }: DroppedEntry, components: object): Reported => {
+  if (tag === CONTENT_TAG || Object.hasOwn(components, tag)) {
+    return report(diagnostics["component-without-template"], { owner, head });
+  }
+  const names = head.split(".");
+  const kind = names.find(isBuiltInLineKind);
+  const classes = names.filter((name) => !isBuiltInLineKind(name));
+  const template = `${["template", ...classes].join(".")}${kind ? ` #kind=${kind}` : ""}`;
+  return report(diagnostics[isBuiltInLineKind(tag) ? "kind-without-template" : "element-without-template"], { owner, head, template });
+};
+
 export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProject): EntryTemplateWarning[] {
   const warnings: EntryTemplateWarning[] = [];
   const components = project?.components ?? {};
@@ -153,13 +164,14 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
   const template = (node: ElementNode, owner: string) => {
     checkedProps(node);
     if (owner === "stream" && project) {
+      const alreadyReported = kindNamedElements([node], components).length > 0;
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
         const calls = project.callersOf(node);
         return calls.length === 0 || calls.some(({ caller, around }) => takesLine(templateKinds(node, components, caller, around)));
       };
       const takes = takesLine(taken.kinds) || (taken.readsCaller && takesThroughCallers());
-      if (!takes) {
+      if (!takes && !alreadyReported) {
         warnings.push({ at: node, report: report(diagnostics["template-kind"]) });
       }
     } else if (owner === "stream") {
@@ -196,8 +208,7 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
     if (isTemplated(node)) {
       if (project) {
         for (const dropped of droppedEntries(node)) {
-          const missing = diagnostics[Object.hasOwn(components, dropped.tag) ? "component-without-template" : "element-without-template"];
-          warnings.push({ at: dropped, report: report(missing, { owner: node.tag, head: dropped.head }) });
+          warnings.push({ at: dropped, report: droppedEntryReport(node.tag, dropped, components) });
         }
       }
       node.templates.forEach((child) => template(child, node.tag));

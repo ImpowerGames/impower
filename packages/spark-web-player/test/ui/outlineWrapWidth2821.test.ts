@@ -34,25 +34,31 @@ const KINDS = [
 const AUTHOR_STYLES = {
   "no author style": () => "",
   "percentage side padding": (kind: string) => `define style.${kind} {
-  padding_left = "15%"
-  padding_right = "5%"
+  (> content) {
+    padding_left = "15%"
+    padding_right = "5%"
+  }
 }
 `,
   "a tall parent that centres its text": (kind: string) => `define style.${kind} {
-  height = "500px"
-  display = "flex"
-  flex_direction = "column"
-  justify_content = "center"
+  (> content) {
+    height = "500px"
+    display = "flex"
+    flex_direction = "column"
+    justify_content = "center"
+  }
 }
 `,
 };
 
 const ROW_STYLE = `define style.dialogue {
-  height = "300px"
-  display = "flex"
-  flex_direction = "row"
-  align_items = "flex-end"
-  gap = "20px"
+  (> content) {
+    height = "300px"
+    display = "flex"
+    flex_direction = "row"
+    align_items = "flex-end"
+    gap = "20px"
+  }
 }
 `;
 
@@ -151,7 +157,7 @@ async function drawn(source: string, parent: string, size: { width: number; heig
 }
 
 async function expectOutlined(style: string, kind: string, line: string, size: { width: number; height: number }) {
-  const { strokes, texts } = await drawn(story(style, line), `.${kind}`, size);
+  const { strokes, texts } = await drawn(story(style, line), `.${kind} > .content`, size);
   expect(texts).toHaveLength(1);
   expect(texts[0]!.map(({ letter }) => letter).join("")).toBe(WORDS.replaceAll(" ", ""));
   expect(new Set(texts[0]!.map(({ y }) => y)).size).toBeGreaterThan(1);
@@ -192,6 +198,6 @@ test("an offset an author gives the outline is kept", async () => {
   left = "6px"
 }
 `;
-  const { strokes, texts } = await drawn(story(style, "MIA: Short one."), ".dialogue", { width: 1920, height: 1080 });
+  const { strokes, texts } = await drawn(story(style, "MIA: Short one."), ".dialogue > .content", { width: 1920, height: 1080 });
   expect(strokes).toEqual(texts.map((letters) => letters.map(({ letter, x, y }) => ({ letter, x: x + 6, y: y + 4 }))));
 }, 60_000);

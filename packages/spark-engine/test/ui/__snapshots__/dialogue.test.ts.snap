@@ -37,6 +37,9 @@ exports[`dialogue > animated dialogue line (per-glyph create + per-letter animat
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": false,
       "instructions": [
         {
@@ -144,6 +147,9 @@ exports[`dialogue > character name + parenthetical routing > messages 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -332,6 +338,9 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -597,6 +606,9 @@ exports[`dialogue > instant dialogue line (no per-letter timing) 1`] = `
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -702,6 +714,9 @@ exports[`dialogue > multi-line dialogue with whitespace + centered alignment 1`]
     "kind": "request",
     "method": "ui/write-text",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {

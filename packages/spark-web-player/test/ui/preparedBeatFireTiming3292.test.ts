@@ -16,6 +16,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const framesByHand = () => {
+  const frames = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  return {
+    frames,
+    request: (callback: FrameRequestCallback) => {
+      frames.set(++last, callback);
+      return last;
+    },
+    cancel: (id: number) => void frames.delete(id),
+    run: (time: number) => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((callback) => callback(time));
+    },
+  };
+};
+
 async function setup() {
   const { overlay, win, restore } = installJSDOM();
   const app = createStubApp(overlay, () => {});
@@ -23,9 +41,9 @@ async function setup() {
   const ui = new UIManager(app);
   await ui.onInit();
   Object.defineProperty(win.document, "timeline", { configurable: true, value: { currentTime: 1000 } });
-  const frames: FrameRequestCallback[] = [];
-  const request = win.requestAnimationFrame;
-  win.requestAnimationFrame = ((callback: FrameRequestCallback) => frames.push(callback)) as typeof win.requestAnimationFrame;
+  const { frames, request, cancel, run } = framesByHand();
+  const { requestAnimationFrame, cancelAnimationFrame } = win;
+  Object.assign(win, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
   const internals = ui as unknown as {
     applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
     busy: () => boolean;
@@ -47,15 +65,10 @@ async function setup() {
     dropped.push(params);
   };
   cleanups.push(restore, () => {
-    win.requestAnimationFrame = request;
+    Object.assign(win, { requestAnimationFrame, cancelAnimationFrame });
     ui.onDispose();
     win.close();
   });
-  const frame = (time: number) => {
-    for (const callback of frames.splice(0)) {
-      callback(time);
-    }
-  };
   const pend = (params: unknown) => {
     (overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
   };
@@ -63,7 +76,8 @@ async function setup() {
     ui: internals,
     fired,
     dropped,
-    frame,
+    frame: run,
+    waiting: () => frames.size,
     pend,
     still: () => {
       moves = false;
@@ -130,6 +144,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
       now: () => 1000,
       preciseNow: () => 1080,
       lag: () => 0,
+      paused: () => false,
       framed: () => false,
       inFrame: (run) => run(),
       fired: () => {},
@@ -141,6 +156,141 @@ describe("an animation started while a batch is prepared waits for the batch to 
     vi.advanceTimersByTime(100);
     expect(animation.playState).toBe("running");
     expect(animation.startTime).toBe(starts);
+  });
+
+  test.each([
+    ["with a frame painted during the pause", 1300, [[1000, 1500]], 1500],
+    ["with no frame painted since before the pause", 990, [[1000, 1500]], 1490],
+    ["after two pauses with no frame painted since", 990, [[1000, 1500], [1510, 2010]], 1990],
+  ])("what has a time of its own leaves out the pause where its batch starts before the page draws again, %s (I-4816)", (_, painted, pauses, from) => {
+    const hold = new AnimationHold();
+    const animation = animated();
+    animation.timeline = { currentTime: 990 } as never;
+    hold.gate();
+    void hold.add(animation, true);
+    animation.pause();
+    animation.startTime = null;
+    animation.currentTime = 50;
+    for (const [paused, resumed] of pauses) {
+      hold.pause(paused);
+      animation.timeline = { currentTime: painted } as never;
+      hold.resume(resumed);
+    }
+    hold.open(2100);
+    expect(animation.playState).toBe("running");
+    expect(animation.startTime).toBe(from - 50);
+  });
+
+  const waiting = (painted: number, time: number) => {
+    const animation = animated();
+    animation.timeline = { currentTime: painted } as never;
+    animation.startTime = painted - time;
+    return animation;
+  };
+
+  test.each([
+    ["the batch is prepared before the pause", true, 700],
+    ["the batch is prepared during the pause", false, 700],
+    ["the batch is prepared during the pause and a frame is painted in it", false, 1300],
+  ])("what has a time of its own and comes during a pause goes on from the pause's end, where %s (I-4816)", (_, before, painted) => {
+    const hold = new AnimationHold();
+    if (before) hold.gate();
+    hold.pause(1000);
+    hold.gate();
+    const animation = waiting(painted, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1500);
+    hold.open(1600);
+    expect(animation.startTime).toBe(1450);
+  });
+
+  test("what comes during the first of two pauses leaves out both (I-4816)", () => {
+    const hold = new AnimationHold();
+    hold.pause(1000);
+    hold.gate();
+    const animation = waiting(700, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1500);
+    hold.pause(1510);
+    hold.resume(2010);
+    hold.open(2100);
+    expect(animation.startTime).toBe(1950);
+  });
+
+  test.each([
+    ["comes before the pause has the time the page was busy before it", true, 1150],
+    ["comes during the pause goes on from its end", false, 1450],
+  ])("where the batch starts during a pause, what has a time of its own and %s (I-4816)", (_, before, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(700, 50);
+    if (before) void hold.add(animation, true);
+    if (before) animation.startTime = null;
+    animation.playState = "paused";
+    hold.pause(1000);
+    if (!before) void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.open(700);
+    hold.resume(1500);
+    hold.release();
+    expect(animation.startTime).toBe(starts);
+  });
+
+  test.each([
+    ["comes before the pause", true, 1005],
+    ["comes during the pause", false, 960],
+  ])("what has a time of its own and %s leaves out a pause shorter than a frame (I-4816)", (_, before, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(before ? 1000 : 1005, before ? 0 : 50);
+    if (before) void hold.add(animation, true);
+    if (before) animation.startTime = null;
+    hold.pause(1005);
+    if (!before) void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.resume(1010);
+    hold.open(before ? 1000 : 1005);
+    expect(animation.startTime).toBe(starts);
+  });
+
+  test.each([
+    ["with no pause", undefined, false, 950],
+    ["with a pause", [1000, 1500], false, 1450],
+    ["with a pause its batch starts in", [1000, 1500], true, 1450],
+  ])("what waits while the page is busy goes on from where the last frame showed it, %s (I-4816)", (_, pause, during, starts) => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const animation = waiting(700, 50);
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    if (pause) hold.pause(pause[0]);
+    animation.timeline = { currentTime: pause ? 1300 : 1000 } as never;
+    if (during) hold.open(1300);
+    if (pause) hold.resume(pause[1]);
+    if (during) hold.release();
+    else hold.open(pause ? 1600 : undefined);
+    expect(animation.startTime).toBe(starts);
+  });
+
+  test("what has a time of its own and comes after a pause keeps it where its batch starts before the page draws again (I-4816)", () => {
+    const hold = new AnimationHold();
+    hold.pause(1000);
+    hold.resume(1500);
+    hold.gate();
+    const animation = animated();
+    animation.timeline = { currentTime: 1300 } as never;
+    animation.startTime = 1520;
+    void hold.add(animation, true);
+    expect(animation.currentTime).toBe(-220);
+    hold.open(1530);
+    expect(animation.startTime).toBe(1520);
   });
 
   test.each([
@@ -244,6 +394,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
       now: () => now,
       preciseNow: () => now + behind,
       lag: (at = now) => (paused ? at - 1000 : 0),
+      paused: () => paused,
       framed: () => framed,
       inFrame: (run) => run(),
       fired: () => {},
@@ -415,5 +566,134 @@ describe("a prepared batch fires a frame after it is prepared (I-3292)", () => {
     vi.advanceTimersByTime(1000);
     t.frame(2000);
     expect(t.fired).toEqual([]);
+  });
+});
+
+describe("a pause while a prepared batch waits to fire keeps the time it had left (I-4806)", () => {
+  const paused = async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    const ui = t.ui as unknown as UIManager;
+    const at = (time: number) => {
+      (document.timeline as unknown as { currentTime: number }).currentTime = time;
+      t.frame(time);
+    };
+    const params = { messages: [] };
+    t.ui.applyBatch(params, [], new Map());
+    at(1005);
+    ui.onPause();
+    return { t, ui, at, params };
+  };
+
+  test("it does not fire while the game is paused, by a frame or by its time limit", async () => {
+    const { t, at } = await paused();
+    at(1017);
+    at(1200);
+    vi.advanceTimersByTime(1000);
+    expect(t.fired).toEqual([]);
+  });
+
+  test("it fires after the game goes on, once the time it had left has passed", async () => {
+    const { t, ui, at, params } = await paused();
+    at(1305);
+    ui.onUnpause();
+    at(1310);
+    expect(t.fired).toEqual([]);
+    at(1317);
+    expect(t.fired).toEqual([params]);
+  });
+
+  test("a quick pause and resume leaves one frame check waiting, and none once it fires", async () => {
+    const { t, ui } = await paused();
+    ui.onUnpause();
+    ui.onPause();
+    ui.onUnpause();
+    expect(t.waiting()).toBe(1);
+    t.ui.flushPendingBatch(true);
+    expect(t.waiting()).toBe(0);
+  });
+
+  test("a resume told twice does not put its time limit off", async () => {
+    const { t, ui, params } = await paused();
+    ui.onUnpause();
+    vi.advanceTimersByTime(60);
+    ui.onUnpause();
+    vi.advanceTimersByTime(45);
+    expect(t.fired).toEqual([params]);
+  });
+
+  test("a message that must show at once still fires it", async () => {
+    const { t, params } = await paused();
+    t.ui.flushPendingBatch(true);
+    expect(t.fired).toEqual([params]);
+  });
+});
+
+describe("a motion held by a pause goes on from where it stood (I-4525)", () => {
+  const moving = () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const motion = new FakeTransition(target, "opacity", 300) as unknown as Animation & FakeTransition;
+    const paint = (time: number) => {
+      motion.timeline = { currentTime: time } as never;
+    };
+    paint(1000);
+    motion.startTime = 1000;
+    const hold = new AnimationHold();
+    void hold.add(motion);
+    cleanups.push(() => {
+      hold.release();
+      target.remove();
+    });
+    return { hold, motion, paint };
+  };
+
+  test("a pause before the motion has started again keeps its place, with one frame check waiting", () => {
+    const { frames, request, cancel, run } = framesByHand();
+    vi.stubGlobal("requestAnimationFrame", request);
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    cleanups.push(() => vi.unstubAllGlobals());
+    const { hold, motion, paint } = moving();
+    paint(1100);
+    hold.pause(1100);
+    hold.resume(1500);
+    expect(frames.size).toBe(1);
+    hold.pause(1520);
+    expect(frames.size).toBe(0);
+    expect(motion.currentTime).toBe(120);
+    hold.resume(1900);
+    expect(frames.size).toBe(1);
+    expect(motion.playState).toBe("paused");
+    paint(1910);
+    run(1910);
+    expect(motion.startTime).toBe(1780);
+    expect(frames.size).toBe(0);
+  });
+
+  test("without animation frames it starts again by its time limit", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("requestAnimationFrame", undefined);
+    vi.stubGlobal("cancelAnimationFrame", undefined);
+    cleanups.push(() => vi.unstubAllGlobals());
+    const { hold, motion, paint } = moving();
+    paint(1100);
+    hold.pause(1100);
+    hold.resume(1500);
+    vi.advanceTimersByTime(99);
+    expect(motion.playState).toBe("paused");
+    vi.advanceTimersByTime(1);
+    expect(motion.startTime).toBe(1400);
+  });
+
+  test("a motion given its start during a pause stays held until the game goes on", () => {
+    const { hold, motion, paint } = moving();
+    const player = new AnimationPlayer({} as never, hold);
+    (player as unknown as { _instances: { animation: Animation }[] })._instances.push({ animation: motion });
+    hold.pause(1000);
+    paint(1050);
+    player.retime(950);
+    expect(motion.playState).toBe("paused");
+    expect(motion.currentTime).toBe(100);
+    hold.resume(1050);
+    expect(motion.startTime).toBe(950);
   });
 });

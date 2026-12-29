@@ -10,7 +10,7 @@ const INTERFACE = `layout phone {
 }
 
 layout chat {
-  heading { text "Chat" }
+  content #kind=heading { text "Chat" }
   body { slot { room | people } }
 }
 
@@ -19,7 +19,7 @@ layout map {
 }
 
 layout room {
-  heading { text "Room" }
+  content #kind=heading { text "Room" }
   body { slot { thread | photos } }
 }
 
@@ -29,7 +29,7 @@ layout people {
 
 layout thread {
   stream.lines {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
@@ -52,7 +52,7 @@ layout notes {
 layout card {
   badge { text "Card" }
   stream.lines {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 `;

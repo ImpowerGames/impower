@@ -3,9 +3,9 @@ import {
   controlFlowBodies,
   isCast,
   isTemplated,
+  lineName,
   matchesSelector,
   walkLayoutTree,
-  writtenName,
   type LayoutTreeElement,
   type LayoutTreePath,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -66,7 +66,7 @@ const findElements = (sparkle: Sparkle | undefined, layout: string): ByCast => {
         node,
         path,
         name: placeName(node, around),
-        written: writtenName(node, around),
+        written: lineName(node, around),
         drawing: drawings.get(template.owner)! - 1,
         conditions: conditionsOf(path.slice(depth)),
       });

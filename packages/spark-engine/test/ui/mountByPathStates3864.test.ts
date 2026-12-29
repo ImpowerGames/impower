@@ -32,7 +32,7 @@ const FEED = `define character.mia {
 }
 component feed(who) {
   stream {
-    template.dialogue #speaker={who} { text }
+    template #kind=dialogue #speaker={who} { text }
   }
 }
 `;
@@ -41,7 +41,7 @@ const PHONE = `layout phone {
   handset { slot { chat | map } }
 }
 layout chat {
-  heading { text "Chat" }
+  content #kind=heading { text "Chat" }
   body { slot { room | keys } }
 }
 layout room {

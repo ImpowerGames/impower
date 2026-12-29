@@ -20,8 +20,8 @@ layout main {
   illustration { image }
   speakername #clear { text }
   speakerparen #clear { text }
-  dialogue #clear { text }
-  action #clear { text }
+  content #kind=dialogue #clear { text }
+  content #kind=action #clear { text }
 }`;
 
 const text = (beat: Instructions | undefined, target: string) =>
