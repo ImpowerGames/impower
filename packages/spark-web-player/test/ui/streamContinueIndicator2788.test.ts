@@ -14,7 +14,7 @@ const STORY = `define character.RAFFLES {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text; continuemark }
+      template.bubble #kind=dialogue { text; continuemark }
     }
   }
   continuemark

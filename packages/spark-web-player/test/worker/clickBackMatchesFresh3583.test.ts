@@ -11,7 +11,7 @@ define image.DUSK {
 
 layout main {
   backdrop { image "BG" }
-  textbox { dialogue { text } }
+  textbox { content #kind=dialogue { text } }
 }
 
 `;
@@ -119,7 +119,7 @@ layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
           stroke
@@ -127,18 +127,18 @@ layout main {
         }
       }
     }
-    action #clear {
+    content #kind=action #clear {
       action_box {
         image "BOX"
       }
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    title #clear { text }
-    action #clear {
+    content #kind=title #clear { text }
+    content #kind=action #clear {
       text
     }
   }

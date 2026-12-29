@@ -17,9 +17,9 @@
 //! | made | a flag: 1 and then the declared, or 0 and then the failure |
 //! | failure | kind (0 malformed, 1 unknown function), message as bytes, and for an unknown function its name as bytes |
 //! | declared | list of declaration diagnostics, list of conditions |
-//! | standing | status (0 stopped, 1 ready), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
+//! | standing | status (0 stopped, 1 ready, 2 paused), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
 //! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
-//! | stop | kind 0 for a beat, then the beat; or kind 3 for ended, then ending (0 none, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag |
+//! | stop | kind 0 for a beat, then the beat; kind 3 for ended, then ending (0 none, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
 //! | beat | list of parts, list of tags as bytes, list of values |
 //! | part | kind 0 for text, then the text as bytes |
 //! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
@@ -98,6 +98,7 @@ fn write_standing(writer: &mut Writer, standing: &Standing) {
     writer.u8(match standing.status {
         Status::Stopped => 0,
         Status::Ready => 1,
+        Status::Paused => 2,
     });
     writer.flag(standing.untouched);
     writer.option(standing.at, Writer::address);
@@ -128,6 +129,8 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
             writer.option(*address, Writer::address);
             writer.flag(*tunnel_return);
         }
+        Stop::StepLimit => writer.u8(4),
+        Stop::DepthLimit => writer.u8(5),
     }
 }
 
@@ -460,6 +463,35 @@ mod tests {
         assert_eq!(
             run(&ended(None, None)),
             [&[3, 0, 0, 0, 0][..], &rest].concat()
+        );
+    }
+
+    #[test]
+    fn a_run_that_a_limit_stopped_is_the_limit_s_kind_and_a_paused_standing() {
+        let paused = Standing {
+            status: Status::Paused,
+            ..ready()
+        };
+        let stopped_by = |stop| RunResult {
+            stop,
+            standing: paused,
+            steps: 5,
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            draws: 0,
+            ambient_reads: 0,
+        };
+        let paused_bytes = [&[2, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0]].concat();
+        let rest = [&paused_bytes[..], &[5, 0, 0, 0, 0, 0, 0, 0], &[0; 16]].concat();
+
+        assert_eq!(standing(&paused), paused_bytes);
+        assert_eq!(
+            run(&stopped_by(Stop::StepLimit)),
+            [&[4][..], &rest].concat()
+        );
+        assert_eq!(
+            run(&stopped_by(Stop::DepthLimit)),
+            [&[5][..], &rest].concat()
         );
     }
 }

@@ -32,13 +32,13 @@ layout main {
 
 layout phone {
   stream ${phone} {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 
 layout log {
   stream ${log} {
-    template.dialogue.line { text }
+    template.line #kind=dialogue { text }
   }
 }
 
@@ -356,7 +356,7 @@ describe("a mounted stream that missed two clears (I-2745)", () => {
 
 layout phone {
   stream #carry=1 {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }
 }
 

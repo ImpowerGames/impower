@@ -353,8 +353,8 @@ describe("in Chromium, an entry is drawn over what leaves beside its stream (#38
   test("on a later line of a run, whose room was already held, that empties a banner after the stream", async () => {
     const source = story({
       stream: "",
-      template: "template.dialogue.bubble #variant=other { text }",
-      beside: "banner.dialogue.lamp #variant=in #clear { text }",
+      template: "template.bubble #kind=dialogue #variant=other { text }",
+      beside: "content.banner.lamp #kind=dialogue #variant=in #clear { text }",
       extra: lamp,
       bubble: 'transition = "layout 0.4s linear"\n  (@initial) { opacity = 1 }',
       first: "mia [in]: <speed=0>one >",

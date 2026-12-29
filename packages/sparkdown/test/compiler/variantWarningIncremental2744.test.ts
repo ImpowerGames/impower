@@ -13,12 +13,12 @@ component frame {
 
 layout phone {
   frame {
-    dialogue #variant=receive { text }
+    content #kind=dialogue #variant=receive { text }
   }
 }
 
 layout radio {
-  dialogue #variant=receive {
+  content #kind=dialogue #variant=receive {
     text
   }
 }

@@ -27,10 +27,10 @@ const SOURCE = `layout main {
     }
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -169,7 +169,7 @@ async function setup(
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
   Object.defineProperty(win, "screen", { configurable: true, value: SCREEN });
   const sheet = win.document.createElement("style");
-  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge.mid .instance:not(.framed) { width: 600px !important; height: 300px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .stage:has(.badge .instance.framed) .sigil.linked .instance { width: 800px !important; height: 450px !important; } .stage:has(.sigil .instance.framed) .badge .instance.framed { width: 1000px !important; height: 500px !important; } .dialogue > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
+  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; } .sigil.wide .instance { width: 800px !important; height: 450px !important; } .sigil.half .instance { background-size: 50% 50% !important; } .plaque.wide .instance { width: 800px !important; height: 450px !important; } .backdrop.expanded ~ .sigil .instance { width: 800px !important; height: 450px !important; } .sigil.big .instance { width: 800px !important; height: 450px !important; } .stage > .backdrop[style*="position: absolute"] ~ .sigil .instance { width: 800px !important; height: 450px !important; } .stage > .sigil:first-child .instance { width: 800px !important; height: 450px !important; } .badge.wide .instance { width: 800px !important; height: 450px !important; } .badge.mid .instance:not(.framed) { width: 600px !important; height: 300px !important; } .badge .instance.framed { width: 800px !important; height: 450px !important; } .stage:has(.badge .instance.framed) .sigil.linked .instance { width: 800px !important; height: 450px !important; } .stage:has(.sigil .instance.framed) .badge .instance.framed { width: 1000px !important; height: 500px !important; } .content[data-kind=dialogue] > .text:not(:empty) ~ .plate .instance { width: 800px !important; height: 450px !important; } .stage > .badge:first-child .instance { width: 800px !important; height: 450px !important; } .stage > .fitted .instance:not(:has(> img.object[style*="aspect-ratio"])) { width: 0px !important; } .stage > .fitted .instance:has(> img.object[style*="aspect-ratio"]) { width: 600px !important; height: 300px !important; }`;
   win.document.head.appendChild(sheet);
   const proto = win.HTMLElement.prototype as HTMLElement;
   const laidOut = (el: HTMLElement) => {
@@ -1345,7 +1345,7 @@ describe("a beat waits for its pictures without touching the shown stage (#2837)
 
   test("a text write that reflows a shown picture's box fires with no new raster, and its canvas is at the new box", async () => {
     const t = await setup({ holdRasters: true });
-    const dialogue = t.h.overlay.querySelector(".dialogue") as HTMLElement & { __sdId?: string };
+    const dialogue = t.h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement & { __sdId?: string };
     for (const params of [
       { parent: dialogue.__sdId, element: "made-plate", type: "div", name: "plate", breakpoints: {} },
       { parent: "made-plate", element: "made-plate-image", type: "div", name: "image", breakpoints: {} },
@@ -1359,9 +1359,9 @@ describe("a beat waits for its pictures without touching the shown stage (#2837)
     first.resolve(raster(first.src, first.width, first.height));
     await until(() => t.events.includes("applied"), "the first beat");
     await new Promise((resolve) => setTimeout(resolve, 50));
-    t.beat([], 186, [{ method: "ui/write-text", params: { target: "dialogue", instructions: [{ text: "A line long enough to wrap." }], instant: true } }]);
+    t.beat([], 186, [{ method: "ui/write-text", params: { target: "content", instructions: [{ text: "A line long enough to wrap." }], instant: true } }]);
     await firedWithoutRaster(t, "plate", [800, 450]);
-    expect(t.h.overlay.querySelector(".dialogue > .text")!.textContent).toContain("A line long enough to wrap.");
+    expect(t.h.overlay.querySelector(".content[data-kind=dialogue] > .text")!.textContent).toContain("A line long enough to wrap.");
   });
 
   test("a beat that removes the siblings before a shown picture, so that a style for a first child widens it, fires with no new raster, and its canvas is at the new box", async () => {
@@ -1395,7 +1395,7 @@ describe("a beat waits for its pictures without touching the shown stage (#2837)
       ...plaque(stage.__sdId!),
       { method: "ui/update", params: { element: backdrop.__sdId, attributes: { class: "backdrop expanded" }, breakpoints: {} } },
       { method: "ui/destroy", params: { element: badge.__sdId } },
-      { method: "ui/write-text", params: { target: "dialogue", instructions: [{ text: "Hello there." }], instant: true } },
+      { method: "ui/write-text", params: { target: "content", instructions: [{ text: "Hello there." }], instant: true } },
     ]);
     await until(() => t.rasters.length === 2, "the new picture's raster");
     await flushMicrotasks(20);

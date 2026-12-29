@@ -7,7 +7,7 @@ import {
 
 const SOURCE = `layout inventory {
   column.panel #child_gap=8 {
-    text.action "Inventory"
+    text.speakername "Inventory"
     text "Rope"
   }
 }
@@ -16,7 +16,7 @@ const SOURCE = `layout inventory {
 
 scene start
   [[open inventory]]
-  You rummage through your pack.
+  HERO: You rummage through your pack.
 end
 `;
 
@@ -24,19 +24,17 @@ const LINE = SOURCE.split("\n").findIndex((l) => l.includes("You rummage"));
 
 function expectAuthoredKept(h: DOMHarness) {
   const authored = h.overlay.querySelector<HTMLElement>(
-    ".panel > .text.action",
+    ".panel > .text.speakername",
   );
   expect(authored, h.overlay.innerHTML).not.toBeNull();
   expect(authored!.textContent).toBe("Inventory");
   expect(authored!.style.display).not.toBe("none");
   const builtin = [
-    ...h.overlay.querySelectorAll<HTMLElement>(".action"),
-  ].filter((el) => el.className === "action");
+    ...h.overlay.querySelectorAll<HTMLElement>(".speakername"),
+  ].filter((el) => el.className === "speakername");
   expect(builtin).toHaveLength(1);
-  expect(builtin[0]!.textContent, builtin[0]!.outerHTML).toContain(
-    "You rummage through your pack.",
-  );
-  expect((h.ui as any).findTargetElements("action")).toEqual(builtin);
+  expect(builtin[0]!.textContent, builtin[0]!.outerHTML).toContain("HERO");
+  expect((h.ui as any).findTargetElements("speakername")).toEqual(builtin);
 }
 
 describe("an author's element whose class names a builtin target", () => {

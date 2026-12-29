@@ -58,6 +58,8 @@ const DECLARATION_ASSIGNMENT = nodeNameSet(["LuauAssignmentOperation"]);
 const EMPTY_AT_END_OPERATIONS = nodeNameSet(["LuauTypeAnnotationOperation", "LuauFunctionReturnType"]);
 const TYPE_COLON_BEGINS = nodeNameSet(["LuauTypeAnnotationOperator_begin", "LuauFunctionReturnType_begin"]);
 const LUAU_TYPE_LITERAL = nodeNameSet(["LuauTypeLiteral"]);
+const STRAY_COLON_MARK = nodeNameSet(["LuauTypeStrayColonMark"]);
+const OPTIONAL_MARK = nodeNameSet(["LuauTypeOptionalMark"]);
 
 const MISSING_METHOD_NAME = "Expected identifier when parsing method name";
 const TARGET_TYPECAST = "Expected identifier when parsing expression, got '::'";
@@ -305,7 +307,7 @@ function validateSimpleTypeToken(
   }
   if (nodeRef.name === "LuauTypeStrayColon") {
     if (!checkerReportsType) {
-      const colon = findExplicitChild(nodeRef.node, "LuauTypeStrayColon_c1")!;
+      const colon = firstDescendant(nodeRef.node, STRAY_COLON_MARK)!;
       host.error(`${MISSING_TYPE}, got '${host.read(colon.from, colon.to)}'`, endOfTokenBefore(host, colon.from), colon.to);
     }
     return true;
@@ -325,7 +327,7 @@ function validateSimpleTypeToken(
     return false;
   }
   if (nodeRef.name === "LuauTypeOptionalOperator" && !checkerReportsType) {
-    const operator = findExplicitChild(nodeRef.node, "LuauTypeOptionalOperator_c2")!;
+    const operator = firstDescendant(nodeRef.node, OPTIONAL_MARK)!;
     const before = startBeforeBlockComments(host, operator.from);
     if (before !== null && !LUAU_TYPE_END_BEFORE_OPTIONAL.test(host.read(Math.max(0, before - 2), before))) {
       host.error(STRAY_OPTIONAL, endOfTokenBefore(host, operator.from), operator.to);

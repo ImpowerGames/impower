@@ -298,8 +298,8 @@ An ordinary element marked `#clear` beside a stream lasts one line, whether or n
 store narration_stays = false
 
 layout stage_ui {
-  action #clear={not narration_stays} { text }
-  dialogue #clear { text }
+  content #kind=action #clear={not narration_stays} { text }
+  content #kind=dialogue #clear { text }
 }
 ```
 

@@ -5,7 +5,7 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `layout main {
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -264,7 +264,7 @@ layout home {
 describe("each layout answers for its own elements", () => {
   test("a layout that lists another presents the text its own dialogue box holds", async () => {
     const h = await bare(`layout conversation {
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
   slot { page }
 }
 

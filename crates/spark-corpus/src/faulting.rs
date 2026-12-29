@@ -5,7 +5,7 @@
 use alloc::sync::Arc;
 
 use spark_program::Program;
-use spark_vm::{Ending, Stop, Vm};
+use spark_vm::{Ending, RunOptions, Stop, Vm};
 
 use crate::host::CorpusHost;
 
@@ -39,7 +39,7 @@ fn an_error_ends(program: &[u8]) -> Option<bool> {
     let library = Arc::new(spark_stdlib::library());
     let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost).ok()?;
     loop {
-        if let Stop::Ended { ending, .. } = vm.run().stop {
+        if let Stop::Ended { ending, .. } = vm.run(&RunOptions::default()).stop {
             return Some(ending == Some(Ending::Error));
         }
     }
@@ -50,7 +50,7 @@ mod tests {
     use alloc::sync::Arc;
 
     use spark_program::Program;
-    use spark_vm::Vm;
+    use spark_vm::{RunOptions, Vm};
 
     use super::{MAKE_TABLE, PAIRS, faulting};
     use crate::case::program;
@@ -104,7 +104,7 @@ mod tests {
     fn raised(program: &[u8]) -> Vec<String> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
         let made = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost);
-        let diagnostics = made.unwrap().0.run().diagnostics;
+        let diagnostics = made.unwrap().0.run(&RunOptions::default()).diagnostics;
         diagnostics
             .into_iter()
             .map(|diagnostic| diagnostic.message)

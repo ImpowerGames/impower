@@ -30,7 +30,7 @@ replace layout textbox {
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.box {

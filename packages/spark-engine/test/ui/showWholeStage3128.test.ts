@@ -51,7 +51,7 @@ replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear {
+  content #clear {
     stroke
     text
   }
@@ -90,13 +90,13 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 layout phone {
   thread {
     stream ${props} {
-      template.dialogue.bubble #variant=receive { text }
+      template.bubble #kind=dialogue #variant=receive { text }
     }
   }
 }
@@ -641,7 +641,7 @@ ${holders ? "    picture { image }\n" : ""}    slot { dialogue | action | title 
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 ${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
 scene start
@@ -685,7 +685,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.picture {
@@ -725,7 +725,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -764,11 +764,11 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
   cast {
     template.actor {
       portrait #clear { image }
-      dialogue { text }
+      content { text }
     }
   }
 }
@@ -783,7 +783,7 @@ end
 `;
 
 const HUD = `layout main {
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 
 layout hud {
@@ -814,7 +814,7 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
+  content #clear { text }
   cast { template.actor { portrait { image } } }
 }
 
@@ -845,8 +845,8 @@ replace layout textbox {
 }
 
 replace layout dialogue {
-  dialogue #clear { text }
-  cast { template.actor { dialogue { text } } }
+  content #clear { text }
+  cast { template.actor { content { text } } }
 }
 
 define style.frame { transition = "layout 0.2s" }

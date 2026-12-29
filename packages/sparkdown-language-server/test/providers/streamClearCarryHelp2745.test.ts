@@ -8,7 +8,7 @@ import { compileProject } from "./completionHarness";
 const SOURCE = `layout phone {
   thread {
     stream #replace=run #carry=1 {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

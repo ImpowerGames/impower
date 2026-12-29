@@ -619,7 +619,7 @@ component card(who) {
 
 component thread(who) {
   stream.lines {
-    template.dialogue.bubble #variant={who.side} { text }
+    template.bubble #kind=dialogue #variant={who.side} { text }
   }
 }
 

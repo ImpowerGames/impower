@@ -82,7 +82,7 @@ layout settings {
 }
 layout sound {
   stream {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
 }
 layout keys {
@@ -109,7 +109,7 @@ const FEED = `define character.mia {
 }
 component feed(who) {
   stream {
-    template.dialogue #speaker={who} { text }
+    template #kind=dialogue #speaker={who} { text }
   }
 }
 `;

@@ -60,9 +60,9 @@ function frame(overlay: HTMLElement) {
   const portrait = overlay.querySelector(".portrait");
   return {
     textbox: displayed(overlay.querySelector(".textbox"), overlay),
-    dialogue: text(".dialogue"),
+    dialogue: text(".dialogue > .content"),
     name: text(".speakername"),
-    action: text(".action"),
+    action: text(".action > .content"),
     portrait:
       portrait && displayed(portrait, overlay)
         ? Array.from(
@@ -239,7 +239,7 @@ describe("redrawing the preview keeps the beat on screen (#1820)", () => {
   test("a first connect on an empty page hides the empty targets at once", async () => {
     const h = createDOMHarness(BEFORE, DIALOGUE_LINE);
     await h.ready;
-    for (const target of [".dialogue", ".speakername", ".portrait"]) {
+    for (const target of [".dialogue > .content", ".speakername", ".portrait"]) {
       expect(displayed(h.overlay.querySelector(target), h.overlay)).toBe(false);
     }
   });

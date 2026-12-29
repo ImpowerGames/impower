@@ -44,10 +44,10 @@ const OWN_LAYOUT = `layout main {
     speakername #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -81,7 +81,7 @@ layout main {
     badge {
       text "Gold {gold}"
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -103,7 +103,7 @@ layout main {
     text "{count.visits(-> f)}"
   }
   textbox {
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -147,13 +147,13 @@ layout main {
     }
   }
   textbox {
-    title #clear {
+    content #kind=title #clear {
       text
     }
     speakername #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

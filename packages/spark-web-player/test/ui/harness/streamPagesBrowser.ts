@@ -36,17 +36,22 @@ export const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hal
 store shown = true
 
 layout main {
-  action #clear { text }
+  content.narrated #kind=action #clear { text }
   hall${outer} {
     stream.thread #advance=auto #pause=${pause} ${stream} {
-      template.dialogue.bubble #variant=in { text }
-      template.dialogue.bubble.reply #variant=out #add=after { text }
+      template.bubble #kind=dialogue #variant=in { text }
+      template.bubble.reply #kind=dialogue #variant=out #add=after { text }
       ${template}
     }
-    draft.dialogue #variant=out #clear { text }
+    content.draft #kind=dialogue #variant=out #clear { text }
     ${beside}
   }
   below { text "Below" }
+}
+
+define style.narrated {
+  position = "absolute"
+  inset = 0
 }
 
 define style.hall {

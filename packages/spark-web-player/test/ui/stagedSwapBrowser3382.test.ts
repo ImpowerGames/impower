@@ -27,8 +27,8 @@ define character.SAM {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
     }
   }
 }

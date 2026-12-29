@@ -8,7 +8,7 @@ const SOURCE = `define config.ui {
 }
 
 layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {
@@ -93,7 +93,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
     }
     click(c);
     await pump(h);
-    const letters = [...h.overlay.querySelectorAll(".action .textletter")] as HTMLElement[];
+    const letters = [...h.overlay.querySelectorAll(".content[data-kind=action] .textletter")] as HTMLElement[];
     expect(letters.length).toBe(typed.length);
     expect(letters.every((letter) => letter.style.opacity === "1")).toBe(true);
     expect(motion.playState).not.toBe("running");

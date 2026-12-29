@@ -68,8 +68,8 @@ layout main {
     }
   }
   box #swap=wait {
-    dialogue #clear { text }
-    action #clear { text }
+    content #kind=dialogue #clear { text }
+    content #kind=action #clear { text }
   }
   spot #swap=wait {
     if shown then

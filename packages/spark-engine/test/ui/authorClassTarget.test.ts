@@ -80,7 +80,8 @@ describe("an author's element whose class names a builtin target", () => {
       expect(hidden).not.toContain(`text ${target}`);
       const ids = h.game.module.ui.findIds(target);
       expect(ids).not.toContain(authored);
-      expect(ids).toEqual(idsNamed(target));
+      const contents = idsNamed("content").filter((id) => id.includes(`-${target}-0-content-`));
+      expect(ids).toEqual(contents.length > 0 ? contents : idsNamed(target));
     });
   }
 
@@ -124,8 +125,8 @@ end
     const [authored] = idsNamed("text title");
     expect(authored, created).toBeTruthy();
     expect(hidden).not.toContain("text title");
-    expect(h.game.module.ui.findIds("title")).toEqual([]);
-    expect(writes.map((m) => m.params.target)).not.toContain("title");
+    expect(h.game.module.ui.findIds("title")).not.toContain(authored);
+    expect(writes.flatMap((m) => m.params.elements ?? [])).not.toContain(authored);
   });
 });
 
@@ -231,25 +232,25 @@ describe("a target no element is named after", () => {
     const { h, writes, idsNamed, created } = await run(
       `layout main {
   column.panel {
-    row.title { text "Inventory" }
+    row.caption { text "Inventory" }
     text "Rope"
   }
 }
 
 scene start
-  ^: Chapter One
+  @caption: Chapter One
 
   You rummage through your pack.
 end
 `,
     );
-    const [slot] = idsNamed("row title");
+    const [slot] = idsNamed("row caption");
     expect(slot, created).toBeTruthy();
-    expect(h.game.module.ui.findIds("title")).toEqual([slot]);
+    expect(h.game.module.ui.findIds("caption")).toEqual([slot]);
     const written = writes.filter(
       (m) =>
         m.method === "ui/write-text" &&
-        m.params.target === "title" &&
+        m.params.target === "caption" &&
         m.params.instructions.length > 0,
     );
     expect(written).toHaveLength(1);

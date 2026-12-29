@@ -174,7 +174,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │   │   ├─ LuauNamedTypeReference_begin [57..63]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [57..63]
  │   │       │   │   │       │       │       │   │   │   │   └─ LuauPrimitiveType [57..63]
- │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [57..63]: "number"
+ │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [57..63]
+ │   │       │   │   │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [57..63]: "number"
  │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 63
  │   │       │   │   │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 63
  │   │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 63
@@ -182,7 +183,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │   │   └─ LuauNamedTypeReference_end 63
  │   │       │   │   │       │       │       │   └─ LuauTypeOptionalOperator [63..64]
  │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c1 63
- │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [63..64]: "?"
+ │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [63..64]
+ │   │       │   │   │       │       │       │       │   └─ LuauTypeOptionalMark [63..64]: "?"
  │   │       │   │   │       │       │       │       └─ LuauTypeOptionalOperator_c3 64
  │   │       │   │   │       │       │       └─ LuauTypeLiteral_end 64
  │   │       │   │   │       │       └─ LuauTypeAnnotationOperation_end 64
@@ -276,7 +278,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │       │       │       │       ├─ LuauNamedTypeReference_begin [83..89]
  │   │       │   │   │       │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [83..89]
  │   │       │   │   │       │       │       │       │       │       │       │   │   └─ LuauPrimitiveType [83..89]
- │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [83..89]: "number"
+ │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [83..89]
+ │   │       │   │   │       │       │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [83..89]: "number"
  │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 89
  │   │       │   │   │       │       │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 89
  │   │       │   │   │       │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 89
@@ -1067,7 +1070,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       ├─ LuauNamedTypeReference_begin [268..274]
  │   │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [268..274]
  │   │       │   │   │       │       │       │   │   └─ LuauPrimitiveType [268..274]
- │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [268..274]: "number"
+ │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [268..274]
+ │   │       │   │   │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [268..274]: "number"
  │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c2 274
  │   │       │   │   │       │       │       │   │       └─ LuauPrimitiveType_c3 274
  │   │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 274
@@ -1739,7 +1743,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │       ├─ LuauNamedTypeReference_begin [488..494]
  │   │   │   │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [488..494]
  │   │   │   │       │       │       │       │   │   └─ LuauPrimitiveType [488..494]
- │   │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [488..494]: "number"
+ │   │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [488..494]
+ │   │   │   │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [488..494]: "number"
  │   │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 494
  │   │   │   │       │       │       │       │   │       └─ LuauPrimitiveType_c3 494
  │   │   │   │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 494
@@ -1904,7 +1909,8 @@ sparkdown [0..1426]
  │   │   │   │       │   │   ├─ LuauNamedTypeReference_begin [552..558]
  │   │   │   │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [552..558]
  │   │   │   │       │   │   │   │   └─ LuauPrimitiveType [552..558]
- │   │   │   │       │   │   │   │       ├─ LuauPrimitiveType_c1 [552..558]: "number"
+ │   │   │   │       │   │   │   │       ├─ LuauPrimitiveType_c1 [552..558]
+ │   │   │   │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [552..558]: "number"
  │   │   │   │       │   │   │   │       ├─ LuauPrimitiveType_c2 558
  │   │   │   │       │   │   │   │       └─ LuauPrimitiveType_c3 558
  │   │   │   │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 558
@@ -1912,7 +1918,8 @@ sparkdown [0..1426]
  │   │   │   │       │   │   └─ LuauNamedTypeReference_end 558
  │   │   │   │       │   └─ LuauTypeOptionalOperator [558..559]
  │   │   │   │       │       ├─ LuauTypeOptionalOperator_c1 558
- │   │   │   │       │       ├─ LuauTypeOptionalOperator_c2 [558..559]: "?"
+ │   │   │   │       │       ├─ LuauTypeOptionalOperator_c2 [558..559]
+ │   │   │   │       │       │   └─ LuauTypeOptionalMark [558..559]: "?"
  │   │   │   │       │       └─ LuauTypeOptionalOperator_c3 559
  │   │   │   │       └─ LuauTypeLiteral_end 559
  │   │   │   └─ LuauFunctionReturnType_end 559
@@ -2003,7 +2010,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │   │   ├─ LuauNamedTypeReference_begin [594..600]
  │   │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [594..600]
  │   │   │   │       │       │       │   │   │   │   └─ LuauPrimitiveType [594..600]
- │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [594..600]: "number"
+ │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [594..600]
+ │   │   │   │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [594..600]: "number"
  │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 600
  │   │   │   │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 600
  │   │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 600
@@ -2011,7 +2019,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │   │   └─ LuauNamedTypeReference_end 600
  │   │   │   │       │       │       │   └─ LuauTypeOptionalOperator [600..601]
  │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c1 600
- │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [600..601]: "?"
+ │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [600..601]
+ │   │   │   │       │       │       │       │   └─ LuauTypeOptionalMark [600..601]: "?"
  │   │   │   │       │       │       │       └─ LuauTypeOptionalOperator_c3 601
  │   │   │   │       │       │       └─ LuauTypeLiteral_end 601
  │   │   │   │       │       └─ LuauTypeBinaryOperation_end 601
@@ -2211,7 +2220,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │       │       ├─ LuauNamedTypeReference_begin [677..683]
  │   │   │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [677..683]
  │   │   │   │       │       │       │       │       │   │   └─ LuauPrimitiveType [677..683]
- │   │   │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [677..683]: "number"
+ │   │   │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [677..683]
+ │   │   │   │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [677..683]: "number"
  │   │   │   │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 683
  │   │   │   │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 683
  │   │   │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 683
@@ -2321,7 +2331,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │       │       │       │       ├─ LuauNamedTypeReference_begin [713..719]
  │   │       │   │   │       │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [713..719]
  │   │       │   │   │       │       │       │       │       │       │       │   │   └─ LuauPrimitiveType [713..719]
- │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [713..719]: "number"
+ │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [713..719]
+ │   │       │   │   │       │       │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [713..719]: "number"
  │   │       │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 719
  │   │       │   │   │       │       │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 719
  │   │       │   │   │       │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 719
@@ -2637,7 +2648,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │   │   ├─ LuauNamedTypeReference_begin [832..838]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [832..838]
  │   │       │   │   │       │       │       │   │   │   │   └─ LuauPrimitiveType [832..838]
- │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [832..838]: "number"
+ │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [832..838]
+ │   │       │   │   │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [832..838]: "number"
  │   │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 838
  │   │       │   │   │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 838
  │   │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 838
@@ -2645,7 +2657,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │   │   └─ LuauNamedTypeReference_end 838
  │   │       │   │   │       │       │       │   └─ LuauTypeOptionalOperator [838..839]
  │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c1 838
- │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [838..839]: "?"
+ │   │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [838..839]
+ │   │       │   │   │       │       │       │       │   └─ LuauTypeOptionalMark [838..839]: "?"
  │   │       │   │   │       │       │       │       └─ LuauTypeOptionalOperator_c3 839
  │   │       │   │   │       │       │       └─ LuauTypeLiteral_end 839
  │   │       │   │   │       │       └─ LuauTypeAnnotationOperation_end 839
@@ -2968,7 +2981,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │   │       └─ LuauTypeTableStruct_end_c3 942
  │   │       │   │   │       │       │       │   ├─ LuauTypeOptionalOperator [942..944]
  │   │       │   │   │       │       │       │   │   ├─ LuauTypeOptionalOperator_c1 942
- │   │       │   │   │       │       │       │   │   ├─ LuauTypeOptionalOperator_c2 [942..943]: "?"
+ │   │       │   │   │       │       │       │   │   ├─ LuauTypeOptionalOperator_c2 [942..943]
+ │   │       │   │   │       │       │       │   │   │   └─ LuauTypeOptionalMark [942..943]: "?"
  │   │       │   │   │       │       │       │   │   └─ LuauTypeOptionalOperator_c3 [943..944]
  │   │       │   │   │       │       │       │   │       └─ OptionalWhitespace [943..944]: " "
  │   │       │   │   │       │       │       │   └─ LuauTypeBinaryOperation [944..948]
@@ -3189,7 +3203,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       ├─ LuauNamedTypeReference_begin [992..998]
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [992..998]
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │   └─ LuauPrimitiveType [992..998]
- │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [992..998]: "number"
+ │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [992..998]
+ │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [992..998]: "number"
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 998
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   │       └─ LuauPrimitiveType_c3 998
  │   │       │   │   │       │       │       │       │   │   │       │   │   │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 998
@@ -3224,7 +3239,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   ├─ LuauNamedTypeReference_begin [1003..1009]
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [1003..1009]
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │   └─ LuauPrimitiveType [1003..1009]
- │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1003..1009]: "number"
+ │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1003..1009]
+ │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [1003..1009]: "number"
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 1009
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 1009
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 1009
@@ -3232,7 +3248,8 @@ sparkdown [0..1426]
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   │   └─ LuauNamedTypeReference_end 1009
  │   │       │   │   │       │       │       │       │   │   │       │       │       │   └─ LuauTypeOptionalOperator [1009..1010]
  │   │       │   │   │       │       │       │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c1 1009
- │   │       │   │   │       │       │       │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1009..1010]: "?"
+ │   │       │   │   │       │       │       │       │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1009..1010]
+ │   │       │   │   │       │       │       │       │   │   │       │       │       │       │   └─ LuauTypeOptionalMark [1009..1010]: "?"
  │   │       │   │   │       │       │       │       │   │   │       │       │       │       └─ LuauTypeOptionalOperator_c3 1010
  │   │       │   │   │       │       │       │       │   │   │       │       │       └─ LuauTypeLiteral_end 1010
  │   │       │   │   │       │       │       │       │   │   │       │       └─ LuauTypeBinaryOperation_end 1010
@@ -3359,7 +3376,8 @@ sparkdown [0..1426]
  │   │       │   │   │   │   │       │       │   │   ├─ LuauNamedTypeReference_begin [1049..1055]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c1 [1049..1055]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauPrimitiveType [1049..1055]
- │   │       │   │   │   │   │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1049..1055]: "number"
+ │   │       │   │   │   │   │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1049..1055]
+ │   │       │   │   │   │   │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [1049..1055]: "number"
  │   │       │   │   │   │   │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 1055
  │   │       │   │   │   │   │       │       │   │   │   │       └─ LuauPrimitiveType_c3 1055
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauNamedTypeReference_begin_c2 1055
@@ -3367,7 +3385,8 @@ sparkdown [0..1426]
  │   │       │   │   │   │   │       │       │   │   └─ LuauNamedTypeReference_end 1055
  │   │       │   │   │   │   │       │       │   └─ LuauTypeOptionalOperator [1055..1056]
  │   │       │   │   │   │   │       │       │       ├─ LuauTypeOptionalOperator_c1 1055
- │   │       │   │   │   │   │       │       │       ├─ LuauTypeOptionalOperator_c2 [1055..1056]: "?"
+ │   │       │   │   │   │   │       │       │       ├─ LuauTypeOptionalOperator_c2 [1055..1056]
+ │   │       │   │   │   │   │       │       │       │   └─ LuauTypeOptionalMark [1055..1056]: "?"
  │   │       │   │   │   │   │       │       │       └─ LuauTypeOptionalOperator_c3 1056
  │   │       │   │   │   │   │       │       └─ LuauTypeLiteral_end 1056
  │   │       │   │   │   │   │       └─ LuauTypeAnnotationOperation_end 1056
@@ -3790,7 +3809,8 @@ sparkdown [0..1426]
  │   │   │   │   │   │       │       │       │       │       │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin [1193..1199]
  │   │   │   │   │   │       │       │       │       │       │   │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c1 [1193..1199]
  │   │   │   │   │   │       │       │       │       │       │   │   │   │   └─ LuauPrimitiveType [1193..1199]
- │   │   │   │   │   │       │       │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1193..1199]: "number"
+ │   │   │   │   │   │       │       │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1193..1199]
+ │   │   │   │   │   │       │       │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [1193..1199]: "number"
  │   │   │   │   │   │       │       │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 1199
  │   │   │   │   │   │       │       │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 1199
  │   │   │   │   │   │       │       │       │       │       │   │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c2 1199
@@ -3798,7 +3818,8 @@ sparkdown [0..1426]
  │   │   │   │   │   │       │       │       │       │       │   │   └─ LuauSparkdownExplicitNamedTypeReference_end 1199
  │   │   │   │   │   │       │       │       │       │       │   └─ LuauTypeOptionalOperator [1199..1200]
  │   │   │   │   │   │       │       │       │       │       │       ├─ LuauTypeOptionalOperator_c1 1199
- │   │   │   │   │   │       │       │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1199..1200]: "?"
+ │   │   │   │   │   │       │       │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1199..1200]
+ │   │   │   │   │   │       │       │       │       │       │       │   └─ LuauTypeOptionalMark [1199..1200]: "?"
  │   │   │   │   │   │       │       │       │       │       │       └─ LuauTypeOptionalOperator_c3 1200
  │   │   │   │   │   │       │       │       │       │       └─ LuauSparkdownExplicitTypeLiteral_end 1200
  │   │   │   │   │   │       │       │       │       └─ LuauSparkdownExplicitTypeBinaryOperation_end 1200
@@ -3899,7 +3920,8 @@ sparkdown [0..1426]
  │   │   │   │   │   │       │       │       │       │       │       │       ├─ LuauSparkdownExplicitNamedTypeReference_begin [1225..1231]
  │   │   │   │   │   │       │       │       │       │       │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c1 [1225..1231]
  │   │   │   │   │   │       │       │       │       │       │       │       │   │   └─ LuauPrimitiveType [1225..1231]
- │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1225..1231]: "number"
+ │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1225..1231]
+ │   │   │   │   │   │       │       │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [1225..1231]: "number"
  │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 1231
  │   │   │   │   │   │       │       │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 1231
  │   │   │   │   │   │       │       │       │       │       │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c2 1231
@@ -4051,7 +4073,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin [1273..1279]
  │   │   │   │       │       │       │   │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c1 [1273..1279]
  │   │   │   │       │       │       │   │   │   │   └─ LuauPrimitiveType [1273..1279]
- │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1273..1279]: "number"
+ │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c1 [1273..1279]
+ │   │   │   │       │       │       │   │   │   │       │   └─ LuauPrimitiveTypeWord [1273..1279]: "number"
  │   │   │   │       │       │       │   │   │   │       ├─ LuauPrimitiveType_c2 1279
  │   │   │   │       │       │       │   │   │   │       └─ LuauPrimitiveType_c3 1279
  │   │   │   │       │       │       │   │   │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c2 1279
@@ -4059,7 +4082,8 @@ sparkdown [0..1426]
  │   │   │   │       │       │       │   │   └─ LuauSparkdownExplicitNamedTypeReference_end 1279
  │   │   │   │       │       │       │   └─ LuauTypeOptionalOperator [1279..1280]
  │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c1 1279
- │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1279..1280]: "?"
+ │   │   │   │       │       │       │       ├─ LuauTypeOptionalOperator_c2 [1279..1280]
+ │   │   │   │       │       │       │       │   └─ LuauTypeOptionalMark [1279..1280]: "?"
  │   │   │   │       │       │       │       └─ LuauTypeOptionalOperator_c3 1280
  │   │   │   │       │       │       └─ LuauSparkdownExplicitTypeLiteral_end 1280
  │   │   │   │       │       └─ LuauSparkdownExplicitTypeAnnotationOperation_end 1280
@@ -4298,7 +4322,8 @@ sparkdown [0..1426]
  │   │   │   │   │   │       │       │       │       │       │       ├─ LuauNamedTypeReference_begin [1347..1353]
  │   │   │   │   │   │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [1347..1353]
  │   │   │   │   │   │       │       │       │       │       │       │   │   └─ LuauPrimitiveType [1347..1353]
- │   │   │   │   │   │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1347..1353]: "number"
+ │   │   │   │   │   │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1347..1353]
+ │   │   │   │   │   │       │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [1347..1353]: "number"
  │   │   │   │   │   │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 1353
  │   │   │   │   │   │       │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 1353
  │   │   │   │   │   │       │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 1353
@@ -4404,7 +4429,8 @@ sparkdown [0..1426]
  │   │   │   │   │   │       │       │       │       │       │       │       ├─ LuauSparkdownExplicitNamedTypeReference_begin [1374..1380]
  │   │   │   │   │   │       │       │       │       │       │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c1 [1374..1380]
  │   │   │   │   │   │       │       │       │       │       │       │       │   │   └─ LuauPrimitiveType [1374..1380]
- │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1374..1380]: "number"
+ │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c1 [1374..1380]
+ │   │   │   │   │   │       │       │       │       │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [1374..1380]: "number"
  │   │   │   │   │   │       │       │       │       │       │       │       │   │       ├─ LuauPrimitiveType_c2 1380
  │   │   │   │   │   │       │       │       │       │       │       │       │   │       └─ LuauPrimitiveType_c3 1380
  │   │   │   │   │   │       │       │       │       │       │       │       │   ├─ LuauSparkdownExplicitNamedTypeReference_begin_c2 1380

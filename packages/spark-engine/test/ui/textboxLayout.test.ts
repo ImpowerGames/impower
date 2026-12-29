@@ -28,7 +28,7 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }
@@ -342,7 +342,7 @@ end
 }
 
 layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
   portrait #clear {
@@ -351,7 +351,7 @@ layout main {
 }
 
 layout panel {
-  action #clear {
+  content #kind=action #clear {
     text
   }
   portrait #clear {
@@ -434,7 +434,7 @@ end
   ])("%s delivers the beat's line to the mounted element", async (_name, first, layout) => {
     const h = createHarness(
       `layout panel {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -473,7 +473,7 @@ end
   test("replacing one of two elements with a target's name delivers the line to the replacement", async () => {
     const h = createHarness(
       `layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -526,7 +526,7 @@ end
       `${FANCY_TEXTBOX}
 ${BOX_FIRST}
 layout panel {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -688,7 +688,7 @@ layout menu {
 }
 
 layout letter {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -785,7 +785,7 @@ end
 }
 
 layout inventory {
-  title {
+  content #kind=title {
     text "Inventory"
   }
 }
@@ -806,7 +806,7 @@ end
 
 ${OWN_MAIN}
 layout inventory {
-  title {
+  content #kind=title {
     text "Inventory"
   }
 }

@@ -13,7 +13,7 @@ const DEFS = (props: string) => `define character.RAFFLES {
 layout phone {
   thread {
     stream ${props} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

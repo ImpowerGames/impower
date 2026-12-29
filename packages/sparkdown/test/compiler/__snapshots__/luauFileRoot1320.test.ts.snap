@@ -158,7 +158,8 @@ exports[`the .sdm root's tree and scopes > the tree 1`] = `
  │   │       │   │   │   │   │       │       ├─ LuauNamedTypeReference_begin [69..75]
  │   │       │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [69..75]
  │   │       │   │   │   │   │       │       │   │   └─ LuauPrimitiveType [69..75]
- │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [69..75]: "number"
+ │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [69..75]
+ │   │       │   │   │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [69..75]: "number"
  │   │       │   │   │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 75
  │   │       │   │   │   │   │       │       │   │       └─ LuauPrimitiveType_c3 75
  │   │       │   │   │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 75
@@ -191,7 +192,8 @@ exports[`the .sdm root's tree and scopes > the tree 1`] = `
  │   │       │   │   │       │       │       ├─ LuauNamedTypeReference_begin [80..86]
  │   │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [80..86]
  │   │       │   │   │       │       │       │   │   └─ LuauPrimitiveType [80..86]
- │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [80..86]: "number"
+ │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c1 [80..86]
+ │   │       │   │   │       │       │       │   │       │   └─ LuauPrimitiveTypeWord [80..86]: "number"
  │   │       │   │   │       │       │       │   │       ├─ LuauPrimitiveType_c2 86
  │   │       │   │   │       │       │       │   │       └─ LuauPrimitiveType_c3 86
  │   │       │   │   │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 86
@@ -216,7 +218,8 @@ exports[`the .sdm root's tree and scopes > the tree 1`] = `
  │   │       │   │   │       │       ├─ LuauNamedTypeReference_begin [89..95]
  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c1 [89..95]
  │   │       │   │   │       │       │   │   └─ LuauPrimitiveType [89..95]
- │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [89..95]: "number"
+ │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c1 [89..95]
+ │   │       │   │   │       │       │   │       │   └─ LuauPrimitiveTypeWord [89..95]: "number"
  │   │       │   │   │       │       │   │       ├─ LuauPrimitiveType_c2 95
  │   │       │   │   │       │       │   │       └─ LuauPrimitiveType_c3 95
  │   │       │   │   │       │       │   ├─ LuauNamedTypeReference_begin_c2 95

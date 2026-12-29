@@ -25,7 +25,7 @@ const cast = (portrait: string) => `layout main {
   cast {
     template.actor {
       ${portrait} { image }
-      dialogue { text }
+      content #kind=dialogue { text }
     }
   }
 }
@@ -318,13 +318,13 @@ describe("what a cast forgets by itself", () => {
   });
 
   test("words that say nothing neither make nor fill a card whose element is cleared", () => {
-    const t = recorderOf(sparkleOf(cast("portrait").replace("dialogue {", "dialogue #clear {")));
+    const t = recorderOf(sparkleOf(cast("portrait").replace("content #kind=dialogue {", "content #kind=dialogue #clear {")));
     expect(t.speak("mia", " ")).toEqual([]);
     expect(t.cards()).toEqual([]);
   });
 
   test("where only one of two elements is marked, the marked one is emptied", () => {
-    const t = recorderOf(sparkleOf(cast("portrait #clear { image }\n      framed { portrait").replace("portrait { image }\n      dialogue", "portrait { image } }\n      dialogue")));
+    const t = recorderOf(sparkleOf(cast("portrait #clear { image }\n      framed { portrait").replace("portrait { image }\n      content #kind=dialogue", "portrait { image } }\n      content #kind=dialogue")));
     t.beat({ image: { portrait: [show("mia@happy")] } });
     expect(t.beat({ text: { action: says("Rain.") } })).toEqual([{ key: "main/0", id: 0, kind: "image", target: "portrait", image: null, only: "marked" }]);
     expect(t.recorder.entries("main")[0]!.emptied).toEqual(["image|portrait"]);
