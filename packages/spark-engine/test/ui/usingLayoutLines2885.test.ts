@@ -117,6 +117,32 @@ end
     expect(played(h).map((list) => list.map((a) => a.name))).toEqual([["hide", "shake"]]);
   });
 
+  test("a looping `with` repeats on the layout that opens and plays one pass on the layout that closes (I-2904)", async () => {
+    const { h, ui } = await start(`${MAIN}layout inventory {
+  text "Bag"
+}
+
+scene start
+  [[open inventory with shake loop]]
+  Hello.
+  [[close inventory with shake loop]]
+  Bye.
+end
+`);
+    const iterations = () =>
+      sent(h, "ui/animate").flatMap((m: any) =>
+        (m.params?.effects ?? []).flatMap((e: any) => e.animations.map((a: any) => [a.$name, a.timing.iterations])),
+      );
+    h.reset();
+    await drive(h);
+    expect(iterations()).toEqual([["show", 1], ["shake", "infinite"]]);
+    await drive(h, true);
+    h.reset();
+    await drive(h);
+    expect(iterations()).toEqual([["hide", 1], ["shake", 1]]);
+    expect(ui._mountedLayouts.has("inventory")).toBe(false);
+  });
+
   test("on a styled layout a `with` plays beside the styled arrival and departure", async () => {
     const { h, ui } = await start(
       `${MAIN}${STYLED}layout panel {

@@ -201,6 +201,10 @@ until that animation ends, so the picture and every `with` on it are seen.
 turns.
 
 A picture that leaves is removed once the longest of its animations has ended.
+An animation that repeats without end plays one pass on a picture that leaves
+and on a layout that closes, whether the `loop` is written on the line or
+declared by the animation: `[[show portrait hero with pulse loop]]` pulses the
+old portrait once and removes it, and keeps pulsing the hero.
 
 `open` and `close` play every `with` on their line together, beside
 the layout's own arrival or departure. `load` and `play` take no `with`: they

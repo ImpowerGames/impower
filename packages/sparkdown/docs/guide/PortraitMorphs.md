@@ -4,7 +4,7 @@ A portrait drawn with layers already has its states: eyes open and eyes closed, 
 
 A morph knows nothing about eyes. It drives whatever attribute groups its keyframes name, on every portrait that has those groups. A morph marked `trigger = "change"` drives the groups whose state a directive changes, and its keyframes, when it has them, name which of those changes it plays on ([Playing on a change](#playing-on-a-change)). This chapter uses a blink as its worked example because it is the most common use, but the same rules serve a mouth, a flickering lamp or a curtain.
 
-The chapter covers what the art needs, how to declare the morph, how it chooses portraits, how it times its plays, and how to read its warnings.
+The chapter covers what the art needs, how to declare the morph, how it chooses portraits, how it times its plays, and how to read its warnings and errors.
 
 ## A first morph
 
@@ -323,7 +323,7 @@ The rules for an entry:
 
 - An entry applies to a portrait only when the portrait draws at least one layer labelled as one of its `targets`, in any pose of the groups the morph drives. A portrait that draws none of them, such as a face drawn without separate eyeballs, skips the entry with nothing reported on its artwork and plays the rest of the morph. An entry whose targets a portrait draws keeps every rule below there.
 - `between` lists the labels the entry accepts as edges. A portrait uses the ones it draws, so one morph serves a portrait whose two right lashes are both `eyelash_right` and one whose lashes are `eyelash_top_right` and `eyelash_bottom_right`. Listing different labels does not make them counterparts: drawings still pair by their own labels, and distinct labels keep lashes from pairing across each other.
-- The edges have to be bend morphs: two moving edges that form the opening. A lone edge, an edge that never moves, three edges sharing their tips, or an edge inside its own target keeps the morph from playing on that portrait, with a warning.
+- The edges have to be bend morphs: two moving edges that form the opening. A lone edge, an edge that never moves, three edges sharing their tips, or an edge inside its own target is an error on the artwork, and the morph does not play on that portrait.
 - Each entry is its own opening. Give each eye its own entry, naming that side's edges and targets, so one eye's lashes never clip the other eye.
 - The opening applies to the targets in the still portrait too, and is laid over any mask the artwork already gives them.
 - An entry's `spread` sets how far the opening reaches past its outline, under the edges drawn around it: `1px` by default, `0` for none, and a negative value to pull it inside the edges.
@@ -1219,7 +1219,7 @@ Problems with the declaration itself appear on the morph's `define`, at the fiel
 
 Problems found while preparing a portrait's movement appear on the artwork file, naming the morph, the layer and the looks it affects: a pair the method could not morph, a clip whose edges cannot form an opening, art the morph cannot move, a layer whose showing depends on two driven groups, a moved layer that draws part of a clip. They show once per artwork, even for art the script has not used yet.
 
-When only part of a portrait moves, read the artwork's warnings first. The usual causes are:
+When only part of a portrait moves, read the artwork's warnings and errors first. The usual causes are:
 
 - Labels that differ between states, so the drawings take the fallback instead of changing shape. Give them the same label.
 - A label with two drawings in one state and three in the other, which pairs none of them. Make the counts equal, or one on one side.
@@ -1227,7 +1227,7 @@ When only part of a portrait moves, read the artwork's warnings first. The usual
 - An eyeball cut to the open eye's outline, which shows its cut edge as the eye closes. Draw it whole.
 - A look that should keep a state the morph drives, such as closed eyes, but shows the morph's rest instead: add the state to the morph's `unless`. The warning on the script line or named look that chooses it names the morph; a speech morph gives no such warning. A face drawn with that state as its `default` gets no warning, so check its art too.
 - A morph that plays nowhere you expect: check its `when` and `unless`, which are judged on the look before the rest applies.
-- A portrait that shows still with an error on the artwork: it carries a style sheet, an inline style or a `transform` attribute the morph cannot read safely ([Art the morph can read](#art-the-morph-can-read)).
+- A portrait that shows still with an error on the artwork: it carries a style sheet, an inline style or a `transform` attribute the morph cannot read safely ([Art the morph can read](#art-the-morph-can-read)), or a clip's edges cannot form an opening ([Clips](#clips)).
 - A single shape that fades instead of moving: its geometry or transform is one the morph cannot follow, and the warning names its layer.
 - A `spread-ignored` warning: the drawing paints a stroke, has a fill or shape `spread` cannot grow, or is not a single contour without overlaps or its own mask, so it keeps its own size; or none of its drawings moves between poses, so the `spread` changes nothing; or a clip's `spread` cannot apply to an opening cut in a target's own coordinates.
 - A `depth-ignored` warning: the `depth` names a state of a group the label does not change with, or a pose that draws none of the label's moving shapes, so they keep their place in the rest pose.
