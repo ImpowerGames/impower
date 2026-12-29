@@ -43,6 +43,7 @@ import {
   DIRECTIVE_WITH_OWNED_WORDS,
   directiveKind,
   readDirective,
+  type DirectiveBracket,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
@@ -163,6 +164,7 @@ import {
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { flowBlockHolding, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { directiveClauseDescription } from "./directiveClauseDescriptions";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -909,6 +911,26 @@ const addKeywordCompletions = (
         completions.set(completion.label, completion);
       }
     }
+  }
+};
+
+const addClauseCompletions = (
+  completions: Map<string, CompletionItem>,
+  bracket: DirectiveBracket,
+  control: string,
+  clauses: string[],
+  exclude?: string[],
+) => {
+  for (const clause of clauses) {
+    if (completions.has(clause) || exclude?.includes(clause)) continue;
+    const description = directiveClauseDescription(bracket, control, clause);
+    completions.set(clause, {
+      label: clause,
+      insertText: clause,
+      labelDetails: { description: "clause" },
+      kind: CompletionItemKind.Constant,
+      ...(description ? { documentation: { kind: MarkupKind.Markdown, value: description } } : {}),
+    });
   }
 };
 
@@ -2940,7 +2962,7 @@ const completionsAt = (
     };
     const addImageClauseCompletions = (control: string) => {
       if (takesPathStep()) {
-        addKeywordCompletions(completions, "clause", ["to"]);
+        addClauseCompletions(completions, "image", control, ["to"]);
       }
       const imageClauses = [
         ...IMAGE_CLAUSE_KEYWORDS.filter((k) => k !== "at" && (k !== "using" || takesUsing(control))),
@@ -2953,9 +2975,10 @@ const completionsAt = (
           : !playsWith(control)
             ? imageClauses.filter((k) => k !== "with")
             : imageClauses;
-      addKeywordCompletions(
+      addClauseCompletions(
         completions,
-        "clause",
+        "image",
+        control,
         [
           ...clauses,
           ...(takesMovieClauses(control) ? MOVIE_CLAUSE_KEYWORDS : []),
@@ -3165,6 +3188,8 @@ const completionsAt = (
   }
 
   if (leftStack.some((n) => n.type.name === "AudioCommand")) {
+    const addAudioClauseCompletions = () =>
+      addClauseCompletions(completions, "audio", "", AUDIO_CLAUSE_KEYWORDS, writtenClauses("AudioCommand"));
     const beforeAudioNode = leftStack.find(
       (n) => n.type.name === "AudioBeginMark",
     );
@@ -3215,12 +3240,7 @@ const completionsAt = (
           leftStack,
         );
         const control = getNodeText(controlNode);
-        addKeywordCompletions(
-          completions,
-          "clause",
-          AUDIO_CLAUSE_KEYWORDS,
-          writtenClauses("AudioCommand"),
-        );
+        addAudioClauseCompletions();
         if (control !== "stop") {
           addStructReferenceCompletions(completions, program, AUDIO_TYPES);
         }
@@ -3233,12 +3253,7 @@ const completionsAt = (
     ) {
       if (isCursorAfterNodeText(leftStack[0])) {
         if (isNameAfterName(leftStack[0]?.node)) {
-          addKeywordCompletions(
-            completions,
-            "clause",
-            AUDIO_CLAUSE_KEYWORDS,
-            writtenClauses("AudioCommand"),
-          );
+          addAudioClauseCompletions();
         }
         addStructReferenceCompletions(completions, program, AUDIO_TYPES);
       }
@@ -3252,12 +3267,7 @@ const completionsAt = (
     }
     if (isClauseStart(leftStack[0]?.node)) {
       if (isCursorAfterNodeText(leftStack[0])) {
-        addKeywordCompletions(
-          completions,
-          "clause",
-          AUDIO_CLAUSE_KEYWORDS,
-          writtenClauses("AudioCommand"),
-        );
+        addAudioClauseCompletions();
       }
       return buildCompletions();
     }
@@ -3283,7 +3293,7 @@ const completionsAt = (
     }
     if (isClauseStart(leftStack[0]?.node)) {
       if (isCursorAfterNodeText(leftStack[0])) {
-        addKeywordCompletions(completions, "clause", AUDIO_CLAUSE_KEYWORDS, writtenClauses("AudioCommand"));
+        addAudioClauseCompletions();
       }
       return buildCompletions();
     }
@@ -3299,12 +3309,7 @@ const completionsAt = (
           prevNode?.name === "AssetCommandClauseKeyword" &&
           VALUE_CLAUSE_KEYWORDS.includes(prevText);
         if (!prevClauseTakesArgument) {
-          addKeywordCompletions(
-            completions,
-            "clause",
-            AUDIO_CLAUSE_KEYWORDS,
-            writtenClauses("AudioCommand"),
-          );
+          addAudioClauseCompletions();
         }
         return buildCompletions();
       }

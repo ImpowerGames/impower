@@ -3,6 +3,12 @@ export interface ImageSize {
   height: number;
 }
 
+export interface UnsizedImage {
+  unsized: "exif";
+}
+
+export type ImageSizeAnswer = ImageSize | UnsizedImage | null;
+
 export const IMAGE_HEADER_BYTES = 65536;
 
 const ascii = (bytes: Uint8Array, at: number, length: number) =>
@@ -11,19 +17,19 @@ const ascii = (bytes: Uint8Array, at: number, length: number) =>
 const sized = (width: number, height: number): ImageSize | undefined =>
   width > 0 && height > 0 ? { width, height } : undefined;
 
-const pngHasNoExif = (bytes: Uint8Array, view: DataView) => {
+const pngCarriesExif = (bytes: Uint8Array, view: DataView): boolean | undefined => {
   let at = 8;
   while (at + 8 <= bytes.length) {
     const type = ascii(bytes, at + 4, 4);
-    if (type === "eXIf") return false;
-    if (type === "IDAT" || type === "IEND") return true;
+    if (type === "eXIf") return true;
+    if (type === "IDAT" || type === "IEND") return false;
     at += 12 + view.getUint32(at);
   }
-  return false;
+  return undefined;
 };
 
 const pngSize = (bytes: Uint8Array, view: DataView) =>
-  bytes.length >= 24 && ascii(bytes, 12, 4) === "IHDR" && pngHasNoExif(bytes, view)
+  bytes.length >= 24 && ascii(bytes, 12, 4) === "IHDR" && pngCarriesExif(bytes, view) === false
     ? sized(view.getUint32(16), view.getUint32(20))
     : undefined;
 
@@ -88,6 +94,15 @@ const JPEG_END_OF_IMAGE = 0xd9;
 const JPEG_APP1 = 0xe1;
 const JPEG_HIERARCHICAL_FRAMES = new Set([0xc5, 0xc6, 0xc7, 0xcd, 0xce, 0xcf]);
 
+const EXIF_SIGNATURE = "Exif\0\0";
+
+const jpegCarriesExif = (bytes: Uint8Array) => {
+  for (let at = bytes.indexOf(JPEG_APP1); at >= 0; at = bytes.indexOf(JPEG_APP1, at + 1)) {
+    if (bytes[at - 1] === 0xff && ascii(bytes, at + 3, 6) === EXIF_SIGNATURE) return true;
+  }
+  return false;
+};
+
 const jpegSize = (bytes: Uint8Array, view: DataView) => {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
     return undefined;
@@ -106,7 +121,7 @@ const jpegSize = (bytes: Uint8Array, view: DataView) => {
       continue;
     }
     if (marker === 0x00 || at + 3 >= bytes.length) return undefined;
-    if (marker === JPEG_APP1 && (at + 10 > bytes.length || ascii(bytes, at + 4, 6) === "Exif\0\0")) return undefined;
+    if (marker === JPEG_APP1 && (at + 10 > bytes.length || ascii(bytes, at + 4, 6) === EXIF_SIGNATURE)) return undefined;
     const frame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (frame && size === undefined) {
       if (JPEG_HIERARCHICAL_FRAMES.has(marker) || at + 9 > bytes.length) return undefined;
@@ -143,14 +158,31 @@ const svgSize = (bytes: Uint8Array) => {
   return box?.length === 4 && box.every(Number.isFinite) ? sized(box[2]!, box[3]!) : undefined;
 };
 
+const isPng = (bytes: Uint8Array) => bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG";
+const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8;
+const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
 export const imageSizeOf = (bytes: Uint8Array): ImageSize | undefined => {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG") return pngSize(bytes, view);
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return jpegSize(bytes, view);
+  const view = viewOf(bytes);
+  if (isPng(bytes)) return pngSize(bytes, view);
+  if (isJpeg(bytes)) return jpegSize(bytes, view);
   if (ascii(bytes, 0, 4) === "GIF8") return gifSize(bytes, view);
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WEBP") return webpSize(bytes, view);
   if (ascii(bytes, 0, 2) === "BM") return bmpSize(bytes, view);
   return svgSize(bytes);
+};
+
+export const imageSizeAnswerOf = (file: Uint8Array): ImageSizeAnswer => {
+  const png = isPng(file);
+  if (!png && !isJpeg(file)) return imageSizeOf(file.subarray(0, IMAGE_HEADER_BYTES)) ?? null;
+  const size = imageSizeOf(file);
+  if (size) return size;
+  return (png ? pngCarriesExif(file, viewOf(file)) : jpegCarriesExif(file)) ? { unsized: "exif" } : null;
+};
+
+export const usableSizeAnswer = (answer: ImageSizeAnswer | undefined): ImageSize | UnsizedImage | undefined => {
+  if (!answer) return undefined;
+  return "unsized" in answer ? { unsized: answer.unsized } : sized(answer.width, answer.height);
 };
 
 const RASTER_EXTENSIONS = new Set(["png", "apng", "jpg", "jpeg", "gif", "webp", "bmp"]);

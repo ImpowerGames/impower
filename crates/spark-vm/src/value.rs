@@ -136,6 +136,46 @@ pub(crate) fn append_part(parts: &mut Vec<StoryPart>, part: &StoryPart) {
     }
 }
 
+/// The text a text part shows: its bytes without the backslashes that escape, each of which is taken out with the byte after it kept as it is. A backslash the text ends with shows nothing.
+pub(crate) fn shown_text(text: &[u8]) -> Vec<u8> {
+    let mut shown = Vec::with_capacity(text.len());
+    let mut escaped = false;
+    for byte in text {
+        if escaped || *byte != b'\\' {
+            shown.push(*byte);
+            escaped = false;
+        } else {
+            escaped = true;
+        }
+    }
+    shown
+}
+
+/// The parts of story text as they show: each text part with its escapes read, where text that follows text joins it and text that shows nothing is no part. Two story texts whose shown parts are equal show the same.
+pub(crate) fn shown_parts(parts: &[StoryPart]) -> Vec<StoryPart> {
+    let mut shown = Vec::new();
+    for part in parts {
+        let StoryPart::Text { text } = part;
+        let text = shown_text(text).into_boxed_slice();
+        append_part(&mut shown, &StoryPart::Text { text });
+    }
+    shown
+}
+
+/// The part that shows `text` as it is written: a text part whose backslashes are doubled, so that none of them escapes the byte after it. A string or a number that joins story text becomes this part.
+pub(crate) fn value_part(text: &[u8]) -> StoryPart {
+    let mut written = Vec::with_capacity(text.len());
+    for byte in text {
+        if *byte == b'\\' {
+            written.push(b'\\');
+        }
+        written.push(*byte);
+    }
+    StoryPart::Text {
+        text: written.into_boxed_slice(),
+    }
+}
+
 /// A value copied out of the VM as plain data, or to be copied in.
 ///
 /// [`Heap::copy_out`](crate::heap::Heap::copy_out) and [`Heap::copy_in`](crate::heap::Heap::copy_in) say what each value becomes.
@@ -159,7 +199,7 @@ pub enum SurfaceValue {
 mod tests {
     use alloc::vec::Vec;
 
-    use super::{StoryPart, SymbolRef, Value, append_part};
+    use super::{StoryPart, SymbolRef, Value, append_part, shown_parts, shown_text, value_part};
 
     fn text(text: &[u8]) -> StoryPart {
         StoryPart::Text { text: text.into() }
@@ -174,6 +214,25 @@ mod tests {
         append_part(&mut parts, &text(b"\n"));
 
         assert_eq!(parts, [text(b"Hello world.\n")]);
+    }
+
+    #[test]
+    fn a_backslash_shows_the_byte_after_it_and_a_value_part_shows_what_was_written() {
+        assert_eq!(shown_text(br"a \* b"), b"a * b");
+        assert_eq!(shown_text(br"\\"), br"\");
+        assert_eq!(shown_text(br"end\"), b"end");
+        assert_eq!(shown_text("\\\u{e9}".as_bytes()), "\u{e9}".as_bytes());
+        assert_eq!(value_part(br"a\b"), text(br"a\\b"));
+        let StoryPart::Text { text: written } = value_part(br"\*\");
+        assert_eq!(shown_text(&written), br"\*\");
+    }
+
+    #[test]
+    fn the_shown_parts_of_story_text_join_what_shows_and_leave_out_what_shows_nothing() {
+        let parts = [text(br"\a"), text(b""), text(br"b\"), text(br"\")];
+
+        assert_eq!(shown_parts(&parts), [text(b"ab")]);
+        assert_eq!(shown_parts(&[text(br"\")]), []);
     }
 
     #[test]

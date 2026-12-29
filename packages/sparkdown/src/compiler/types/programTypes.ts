@@ -26,6 +26,7 @@ export interface File {
   data?: string;
   width?: number;
   height?: number;
+  unsized?: "exif";
   attribute_vocabulary?: AttributeVocabulary;
   version?: number | null;
   languageId?: string | null;

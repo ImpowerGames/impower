@@ -9,7 +9,8 @@ mod story {
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
     use spark_vm::{
-        Diagnostic, Ending, Host, LinkError, LogLevel, Severity, Standing, Status, Stop, Vm,
+        Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, Status,
+        Stop, Vm,
     };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
@@ -81,9 +82,9 @@ mod story {
     #[test]
     fn a_start_places_a_story_that_ended_at_its_beginning_again() {
         let mut vm = vm_of(&plain_line(), CorpusHost);
-        let first = vm.run().stop;
+        let first = vm.run(&RunOptions::default()).stop;
         assert!(matches!(
-            vm.run().stop,
+            vm.run(&RunOptions::default()).stop,
             Stop::Ended {
                 ending: Some(Ending::Out),
                 ..
@@ -103,7 +104,7 @@ mod story {
                 call_depth: 1
             }
         );
-        assert_eq!(vm.run().stop, first);
+        assert_eq!(vm.run(&RunOptions::default()).stop, first);
     }
 
     #[test]
@@ -118,10 +119,10 @@ mod story {
     #[test]
     fn a_run_on_a_stopped_story_executes_nothing_and_ends_nothing() {
         let mut vm = vm_of(&plain_line(), CorpusHost);
-        vm.run();
-        vm.run();
+        vm.run(&RunOptions::default());
+        vm.run(&RunOptions::default());
 
-        let run = vm.run();
+        let run = vm.run(&RunOptions::default());
 
         assert_eq!(
             run.stop,
@@ -140,7 +141,13 @@ mod story {
     fn a_run_counts_the_instructions_it_executed() {
         let mut vm = vm_of(&plain_line(), CorpusHost);
 
-        assert_eq!([vm.run().steps, vm.run().steps], [7, 1]);
+        assert_eq!(
+            [
+                vm.run(&RunOptions::default()).steps,
+                vm.run(&RunOptions::default()).steps
+            ],
+            [7, 1]
+        );
     }
 
     #[test]
@@ -148,8 +155,8 @@ mod story {
         let mut vm = vm_of(&plain_line(), Listening::default());
 
         for _ in 0..256 {
-            vm.run();
-            vm.run();
+            vm.run(&RunOptions::default());
+            vm.run(&RunOptions::default());
             vm.start();
         }
 
@@ -166,7 +173,7 @@ mod story {
         program[makes_table + 4] = 3;
         let mut vm = vm_of(&program, CorpusHost);
 
-        let run = vm.run();
+        let run = vm.run(&RunOptions::default());
 
         assert_eq!(
             run.stop,
@@ -197,7 +204,7 @@ mod story {
                 call_depth: 1
             }
         );
-        assert_eq!(vm.run().steps, 0);
+        assert_eq!(vm.run(&RunOptions::default()).steps, 0);
     }
 
     #[test]
@@ -223,23 +230,6 @@ mod story {
     }
 
     #[test]
-    fn a_program_that_runs_declarations_makes_no_vm() {
-        let program = spark_corpus::program(
-            "smoke",
-            "table-typed-store-read-property-access-via-dotted-name",
-        )
-        .unwrap();
-        let program = Arc::new(Program::from_bytes(&program).unwrap());
-
-        let refused = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost);
-
-        assert!(matches!(
-            refused.unwrap_err(),
-            LinkError::Declarations { count: 1.. }
-        ));
-    }
-
-    #[test]
     fn a_call_that_takes_more_arguments_than_the_stack_holds_ends_the_story_with_an_error() {
         let mut program = plain_line();
         let makes_table = program
@@ -249,7 +239,7 @@ mod story {
         program[makes_table + 10] = 2;
         let mut vm = vm_of(&program, CorpusHost);
 
-        let run = vm.run();
+        let run = vm.run(&RunOptions::default());
 
         assert_eq!(
             run.diagnostics

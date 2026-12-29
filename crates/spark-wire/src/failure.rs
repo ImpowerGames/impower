@@ -47,9 +47,7 @@ impl From<LinkError> for ProgramFailure {
         let message = error.to_string();
         match error {
             LinkError::UnknownFunction { name } => Self::UnknownFunction { name, message },
-            LinkError::Instruction { .. } | LinkError::Declarations { .. } => {
-                Self::Malformed { message }
-            }
+            LinkError::Instruction { .. } => Self::Malformed { message },
         }
     }
 }

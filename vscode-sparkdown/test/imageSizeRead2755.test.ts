@@ -71,3 +71,16 @@ describe("the extension's image-size read (#2755)", () => {
     expect(await size("file:///project/broken.png")).toBeNull();
   });
 });
+
+describe("the extension's answer for a file that carries Exif data (#2753)", () => {
+  test.each([
+    "jpeg-exif-before-frame",
+    "jpeg-exif-density-upright",
+    "jpeg-exif-past-limit-before-frame",
+    "png-exif-before-idat",
+    "png-exif-past-limit",
+  ])("says %s was not sized because of its Exif data", async (name) => {
+    state.bytes = imageSizeFixtures().find((fixture) => fixture.name === name)!.bytes;
+    expect(await size("file:///project/face.png")).toEqual({ unsized: "exif" });
+  });
+});
