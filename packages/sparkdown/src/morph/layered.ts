@@ -1,4 +1,5 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
+import { fileNameOfUri } from "../attributes/filePath";
 import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { DiagnosticSeverity, type UnconvertedText, type Worded } from "../compiler/types/diagnosticTypes";
 import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
@@ -168,12 +169,7 @@ export type LayeredSizeReport = { uri: string } & Worded<{ severity: DiagnosticS
 
 const fileLabel = (file: LayeredMorphFile) => {
   if (!file.uri) return file.name;
-  const leaf = file.uri.slice(file.uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(leaf);
-  } catch {
-    return leaf;
-  }
+  return fileNameOfUri(file.uri);
 };
 
 const sizeLabel = (size: LayeredMorphSize) => `${size.width}×${size.height}`;

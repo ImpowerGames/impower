@@ -6,7 +6,7 @@ import type { MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import type { LayeredPicture } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { AssetCache, type ImageTarget, type LayerFile } from "../../src/app/assets/AssetCache";
 import AssetManager from "../../src/app/managers/AssetManager";
-import { paintedBox, TRIM_MARGIN, type TrimmedLayer } from "../../src/app/morph/layerTrim";
+import { paintedBox, TRIM_IDLE_MS, TRIM_MARGIN, type TrimmedLayer, workerTrimmer } from "../../src/app/morph/layerTrim";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
 
@@ -16,6 +16,7 @@ let restore: (() => void) | undefined;
 afterEach(() => {
   restore?.();
   restore = undefined;
+  vi.useRealTimers();
 });
 
 const pixels = (width: number, height: number, painted: [number, number, number][] = []) => {
@@ -46,6 +47,89 @@ describe("the painted box of a layer file (#2657)", () => {
   test("the margin grows the box on every side and stops at the canvas edge", () => {
     expect(paintedBox(pixels(20, 10, [[1, 4, 9], [15, 8, 200]]), 20, 10, TRIM_MARGIN)).toEqual({ x: 0, y: 2, width: 18, height: 8 });
     expect(paintedBox(pixels(20, 10, [[5, 3, 255], [12, 6, 255]]), 20, 10, TRIM_MARGIN)).toEqual({ x: 3, y: 1, width: 12, height: 8 });
+  });
+});
+
+function trimPage(refused = false) {
+  const workers: TrimWorker[] = [];
+  class TrimWorker {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    onmessageerror: (() => void) | null = null;
+    posted: number[] = [];
+    terminate = vi.fn();
+    constructor() {
+      workers.push(this);
+      if (refused) throw new TypeError("This document requires 'TrustedScriptURL' assignment.");
+    }
+    postMessage(data: { id: number }) {
+      this.posted.push(data.id);
+    }
+  }
+  const urls = { createObjectURL: vi.fn(() => "blob:trim"), revokeObjectURL: vi.fn() };
+  const trim = workerTrimmer({
+    Worker: TrimWorker,
+    Blob: class {},
+    URL: urls,
+    setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
+    clearTimeout: (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle),
+  } as never)!;
+  const ask = () => {
+    const settled = vi.fn();
+    void trim(new Uint8Array([1])).then(settled);
+    return settled;
+  };
+  return { ask, urls, workers };
+}
+
+describe("a trim worker that fails leaves its layers untrimmed (#2848)", () => {
+  test("a worker the page refuses to start releases its script URL and the request resolves undefined", async () => {
+    const { ask, urls } = trimPage(true);
+    const settled = ask();
+    await flushMicrotasks(4);
+    expect(settled.mock.calls).toEqual([[undefined]]);
+    expect(urls.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(urls.revokeObjectURL.mock.calls).toEqual([["blob:trim"]]);
+  });
+
+  test("a reply that cannot be read resolves every waiting request undefined, and later requests start no worker", async () => {
+    const { ask, workers } = trimPage();
+    const waiting = [ask(), ask()];
+    workers[0]!.onmessageerror?.();
+    await flushMicrotasks(4);
+    for (const settled of waiting) expect(settled.mock.calls).toEqual([[undefined]]);
+    expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
+    const later = ask();
+    await flushMicrotasks(4);
+    expect(later.mock.calls).toEqual([[undefined]]);
+    expect(workers).toHaveLength(1);
+  });
+
+  test("a worker that never replies is terminated once its answer is overdue, and the request resolves undefined", async () => {
+    vi.useFakeTimers();
+    const { ask, workers } = trimPage();
+    const settled = ask();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(settled.mock.calls).toEqual([[undefined]]);
+    expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  test("an answered request leaves no deadline behind to fail a later one", async () => {
+    vi.useFakeTimers();
+    const { ask, workers } = trimPage();
+    const first = ask();
+    const worker = workers[0]!;
+    worker.onmessage?.({ data: { id: worker.posted[0] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(TRIM_IDLE_MS);
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    ask();
+    expect(workers).toHaveLength(2);
   });
 });
 

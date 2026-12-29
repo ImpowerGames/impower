@@ -12,7 +12,7 @@ node .agents/skills/clean-worktrees/clean-worktrees.mjs
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
-The dry run fetches origin with prune and prints remove/keep reasons and sizes. Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`); there is no folder to configure. Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
+The dry run fetches origin with prune and prints remove/keep reasons and sizes. When the fetch fails it judges against existing refs and says so; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
@@ -63,4 +63,4 @@ Resolve-issue preflight inspects candidates before creating its worktree. Cleanu
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 
-When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations. Put preventable traps into the script/check rather than warning prose.
+When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations.
