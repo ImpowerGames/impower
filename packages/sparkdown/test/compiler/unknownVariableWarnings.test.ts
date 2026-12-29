@@ -49,18 +49,29 @@ const reports = (text: string) =>
 describe("a `store` set to `...`", () => {
   test.each<[string, string, string]>([
     ["in top-level code", "store a4 = 4\nstore a5 = ...\n", "1:11-1:14"],
-    ["in a function that takes `...`", "function f(...)\n  store a = ...\n  return 0\nend\n", "1:12-1:15"],
-    ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15"],
     ["with further names after it", "store a, b = ...\n", "0:13-0:16"],
     ["as the last of its values", "store a, b = 1, ...\n", "0:16-0:19"],
-    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15"],
     ["in a table", "store a = {...}\n", "0:11-0:14"],
     ["in parentheses", "store a = (...)\n", "0:11-0:14"],
     ["after the value it keeps", "store a = 1, ...\n", "0:13-0:16"],
-    ["in a table in a function that takes none", "function f()\n  store a = {...}\n  return a\nend\n", "1:13-1:16"],
     ["as the first of its values", "store a, b = ..., 1\n", "0:13-0:16"],
   ])("%s gives one error on the `...`", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, ERROR, STORE_VARARGS]]);
+  });
+
+  test.each<[string, string, string, string]>([
+    ["in a function that takes `...`", "function f(...)\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
+    ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
+    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15", "1:2-1:15"],
+    ["in a table in a function that takes none", "function f()\n  store a = {...}\n  return a\nend\n", "1:13-1:16", "1:2-1:17"],
+  ])("%s gives one error on the `...`", (_name, source, range, store) => {
+    expect(reports(source)).toHaveLength(2);
+    expect(reports(source)).toEqual(
+      expect.arrayContaining([
+        [range, ERROR, STORE_VARARGS],
+        [store, ERROR, coded("store-inside-function")],
+      ]),
+    );
   });
 });
 

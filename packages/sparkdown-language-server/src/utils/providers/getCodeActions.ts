@@ -14,6 +14,7 @@ import {
 } from "@impower/sparkdown/src/compiler/diagnostics";
 import {
   STORE_INSIDE_FLOW_MESSAGE,
+  STORE_INSIDE_FUNCTION_MESSAGE,
   assignmentFixOf,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
@@ -62,10 +63,24 @@ export type DiagnosticAction = DiagnosticEditAction | DiagnosticCommandAction;
 
 type QuickFixData = Pick<DiagnosticEditAction, "done" | "expect" | "kind">;
 
-const QUICK_FIXES = new Map<
-  string,
-  (document: TextDocument, diagnostic: ActionableDiagnostic) => CodeAction[]
->([
+type QuickFixReader = (document: TextDocument, diagnostic: ActionableDiagnostic) => CodeAction[];
+
+const changeToAssignment: QuickFixReader = (document, diagnostic) => {
+  const assignment = assignmentFixOf(diagnostic.data);
+  return assignment === undefined
+    ? []
+    : [
+        quickFix(
+          "Change to an assignment",
+          "Changed to an assignment.",
+          document,
+          diagnostic,
+          [{ range: diagnostic.range, newText: assignment }],
+        ),
+      ];
+};
+
+const QUICK_FIXES = new Map<string, QuickFixReader>([
   [
     INCLUDE_LINE_MESSAGE,
     (document, diagnostic) => [
@@ -74,23 +89,8 @@ const QUICK_FIXES = new Map<
       ]),
     ],
   ],
-  [
-    STORE_INSIDE_FLOW_MESSAGE,
-    (document, diagnostic) => {
-      const assignment = assignmentFixOf(diagnostic.data);
-      return assignment === undefined
-        ? []
-        : [
-            quickFix(
-              "Change to an assignment",
-              "Changed to an assignment.",
-              document,
-              diagnostic,
-              [{ range: diagnostic.range, newText: assignment }],
-            ),
-          ];
-    },
-  ],
+  [STORE_INSIDE_FLOW_MESSAGE, changeToAssignment],
+  [STORE_INSIDE_FUNCTION_MESSAGE, changeToAssignment],
 ]);
 
 export const getCodeActions = (
