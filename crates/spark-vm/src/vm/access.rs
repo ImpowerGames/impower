@@ -13,7 +13,7 @@ use super::Story;
 use super::link::{GLOBALS_TABLE, GlobalSlot};
 use super::meta::Event;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{StringId, TableId, WriteError};
+use crate::heap::{StringId, Table, TableId, WriteError};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -85,6 +85,7 @@ impl Story {
             .map_or(Value::Nil, |function| Value::Builtin(function.id));
         match self.held(string, link.global) {
             Held::Value(value) => return Ok(value),
+            Held::Nil if library.is_nil() => return self.asked_of_globals(host, string),
             Held::Nil => return Ok(library),
             Held::Nothing => {}
         }
@@ -103,10 +104,22 @@ impl Story {
         if let Some(flow) = link.flow {
             return Ok(self.flow_value(flow));
         }
-        if link.function.is_some() || path.is_empty() {
+        if link.function.is_some() {
             return Ok(library);
         }
+        if path.is_empty() {
+            return self.asked_of_globals(host, string);
+        }
         self.read_named_path(host, &path)
+    }
+
+    /// What the name `name` reads as where the story holds nothing under it: nil, or what the table of globals gives for it where a script gave that table a metatable, since Luau reads a global through the table.
+    fn asked_of_globals(&mut self, host: &mut dyn Host, name: StringId) -> Result<Value, Fault> {
+        if !self.globals.is_guarded(&self.heap) {
+            return Ok(Value::Nil);
+        }
+        let table = self.globals.table(&mut self.heap);
+        self.index_value(host, Value::Table(table), Value::String(name))
     }
 
     /// The value a dotted name leads to: the variable its first part names, indexed by each part after it. `None` when the story holds no variable of the first part's name, so that the whole name may be that of a function. A global that holds nil is such a variable unless its name is that of a library function, which it leaves in view, or of a library's namespace, whose functions it leaves in view.
@@ -120,7 +133,7 @@ impl Story {
             Held::Nil => match self.library.find(first) {
                 Some(function) => Some(Value::Builtin(function)),
                 None if self.library.has_namespace(first) => None,
-                None => Some(Value::Nil),
+                None => Some(self.asked_of_globals(host, name)?),
             },
             Held::Nothing if first == GLOBALS_TABLE => {
                 Some(Value::Table(self.globals.table(&mut self.heap)))
@@ -167,6 +180,11 @@ impl Story {
             self.library.has_namespace(&name)
         });
         let missing = namespaces.last().unwrap_or(0);
+        if let (0, Some((first, rest))) = (missing, path.split_first()) {
+            let first = self.heap.intern(first);
+            let root = self.asked_of_globals(host, first)?;
+            return self.index_by_each(host, root, rest);
+        }
         match path.get(missing.saturating_add(1)) {
             Some(part) => {
                 let key = Value::String(self.heap.intern(part));
@@ -176,9 +194,10 @@ impl Story {
         }
     }
 
-    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says.
+    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, and a declaration of a global is refused by a frozen table.
     pub(super) fn set_variable(
         &mut self,
+        host: &mut dyn Host,
         name: StringIndex,
         assignment: Assignment,
     ) -> Result<(), Fault> {
@@ -193,6 +212,9 @@ impl Story {
         if assignment.declares() {
             if assignment.is_global() {
                 let slot = self.global_slot(link.global, string)?;
+                if self.globals.is_frozen(&self.heap) {
+                    return Err(Raised::Readonly.into());
+                }
                 self.globals.set(slot, value, &mut self.heap);
                 self.note_declared_global();
             } else {
@@ -202,18 +224,37 @@ impl Story {
         }
         match self.frames.local(string) {
             Some(local) => {
-                if let Value::VarPtr(cell) = local.value {
-                    self.heap.set_cell(cell, value);
-                } else {
+                let Value::VarPtr(cell) = local.value else {
                     self.frames.set_local(string, value);
+                    return Ok(());
+                };
+                let captured = link.global;
+                let captured = captured.is_some_and(|slot| self.globals.holds_cell(slot, cell));
+                if captured && self.globals.is_guarded(&self.heap) {
+                    return self.store_global(host, string, value);
                 }
+                self.heap.set_cell(cell, value);
             }
             None => {
                 let slot = self.global_slot(link.global, string)?;
+                if self.globals.is_guarded(&self.heap) {
+                    return self.store_global(host, string, value);
+                }
                 self.globals.set(slot, value, &mut self.heap);
             }
         }
         Ok(())
+    }
+
+    /// Writes `value` to the global named `name` through the table of globals, as Luau writes a global: a frozen table refuses the write, and the table's `__newindex` takes a write to a global that holds nothing.
+    fn store_global(
+        &mut self,
+        host: &mut dyn Host,
+        name: StringId,
+        value: Value,
+    ) -> Result<(), Fault> {
+        let table = self.globals.table(&mut self.heap);
+        self.store_value(host, Value::Table(table), Value::String(name), value)
     }
 
     /// The slot of the global named `name`, which is `linked` where linking gave the name one.
@@ -477,16 +518,21 @@ impl Story {
         if let Value::String(name) = key
             && self.globals.is_table(table)
         {
+            if self.globals.is_frozen(&self.heap) {
+                return Err(Raised::Readonly.into());
+            }
             let slot = self.global_slot(None, name)?;
             let value = self.plain(value);
             self.globals.set(slot, value, &mut self.heap);
             return Ok(());
         }
-        if let Some(refused) = self
-            .heap
-            .table(table)
-            .and_then(|held| key_refusal(held.is_frozen(), key))
-        {
+        let frozen = self.heap.table(table).is_some_and(Table::is_frozen);
+        let refused = if frozen {
+            Some(Raised::Readonly)
+        } else {
+            key_refusal(key)
+        };
+        if let Some(refused) = refused {
             return Err(refused.into());
         }
         match self.heap.table_mut(table) {
@@ -533,11 +579,8 @@ enum Indexed {
     Handler(Value),
 }
 
-/// Why a table takes no value under `key`, checked before the table is handed out to be written, in the order Luau checks: a frozen table first, and then a key that is no key.
-fn key_refusal(frozen: bool, key: Value) -> Option<Raised> {
-    if frozen {
-        return Some(Raised::Readonly);
-    }
+/// Why a table takes no value under `key`, which is no key. Luau refuses a frozen table before it looks at the key, and so does the caller.
+fn key_refusal(key: Value) -> Option<Raised> {
     match key {
         Value::Nil | Value::Void => Some(Raised::Table(crate::heap::SetError::NilKey)),
         Value::Number(number) if number.is_nan() => {
@@ -743,13 +786,133 @@ mod tests {
         Ok(1)
     }
 
-    /// What `main` returns when its body is `statements`, beside the function `helper`, which returns 7, with `rawget` in the library.
+    fn rawset(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let Some(table) = context.table(0) else {
+            return Err(context.error("invalid argument #1 to 'rawset' (table expected)"));
+        };
+        context.raw_set(table, context.value(1), context.value(2))?;
+        context.truncate(1);
+        Ok(1)
+    }
+
+    /// What `main` returns when its body is `statements`, beside the function `helper`, which returns 7, with `rawget` and `rawset` in the library.
     fn beside_helper(statements: &[Statement]) -> Returned {
         let helper = Function::named("helper").body(&[Code::Int(7), Code::Return]);
         let main = Function::named("main").statements(statements);
         let mut library = library();
         library.define("rawget", Builtin::new(rawget));
+        library.define("rawset", Builtin::new(rawset));
         called(&mut vm_with(&story(&[helper, main]), library), "main")
+    }
+
+    #[test]
+    fn a_frozen_table_of_globals_takes_no_write_of_a_global() {
+        let writes = [Code::Int(5), Code::set("kept"), Code::Void, Code::Return];
+        let frozen = |write: &[Code]| {
+            let mut last = Vec::from(write);
+            last.extend([Code::get("kept"), Code::Return]);
+            beside_helper(&[
+                Statement::new(&[Code::Int(1), Code::set("kept")]),
+                local_function("write", "\0write", &[], &["kept"], &writes),
+                Statement::new(&[Code::get("_G"), Code::call_std("freeze", 1), Code::Pop]),
+                Statement::new(&last),
+            ])
+        };
+        let through =
+            |code: &[Code]| [&[Code::get("_G"), Code::str("fresh"), Code::Int(2)], code].concat();
+        let refused = raises("attempt to modify a readonly table");
+
+        assert_eq!(frozen(&[Code::Int(2), Code::set("fresh")]), refused);
+        assert_eq!(frozen(&[Code::Int(2), Code::set("kept")]), refused);
+        assert_eq!(frozen(&[Code::Int(2), Code::global("fresh")]), refused);
+        assert_eq!(frozen(&through(&[Code::StoreIndex])), refused);
+        assert_eq!(frozen(&through(&[Code::call_std("rawset", 3)])), refused);
+        assert_eq!(
+            frozen(&[Code::get("write"), Code::call_value(0), Code::Pop]),
+            refused
+        );
+        assert_eq!(frozen(&[]), gives(&[number(1.0)]));
+    }
+
+    /// What `main` returns for `code` once the table of globals has a metatable whose `__index` answers `asked` and the key, and whose `__newindex` writes the value and 1 more to the global itself. The global `kept` holds 1 before that.
+    fn with_asking_globals(code: &[Code]) -> Returned {
+        let asked = [
+            Code::str("asked "),
+            Code::get("key"),
+            Code::Intrinsic(IntrinsicOp::Concat),
+            Code::Return,
+        ];
+        let took = [
+            Code::get("held"),
+            Code::get("key"),
+            Code::get("value"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::call_std("rawset", 3),
+            Code::Pop,
+            Code::Void,
+            Code::Return,
+        ];
+        beside_helper(&[
+            Statement::new(&[Code::Int(1), Code::set("kept")]),
+            local_function("asked", "\0asked", &["held", "key"], &[], &asked),
+            local_function("took", "\0took", &["held", "key", "value"], &[], &took),
+            Statement::new(&[
+                Code::get("_G"),
+                Code::str("__index"),
+                Code::get("asked"),
+                Code::str("__newindex"),
+                Code::get("took"),
+                Code::MakeTable { pairs: 2 },
+                Code::call_std("setmetatable", 2),
+                Code::Pop,
+            ]),
+            Statement::new(code),
+        ])
+    }
+
+    #[test]
+    fn a_global_the_story_does_not_hold_is_read_and_written_through_the_metatable_of_the_table_of_globals()
+     {
+        let read = |name: &str| with_asking_globals(&[Code::get(name), Code::Return]);
+        let kind = |name: &str| {
+            with_asking_globals(&[Code::get(name), Code::call_std("type", 1), Code::Return])
+        };
+        let written = |name: &str| {
+            with_asking_globals(&[
+                Code::Int(10),
+                Code::set(name),
+                Code::get(name),
+                Code::Return,
+            ])
+        };
+        let cleared = [
+            Code::Nil,
+            Code::set("kept"),
+            Code::get("kept"),
+            Code::Return,
+        ];
+        let through_the_table = [
+            Code::get("_G"),
+            Code::str("nowhere"),
+            Code::Index,
+            Code::Return,
+        ];
+
+        assert_eq!(read("nowhere"), gives(&[text("asked nowhere")]));
+        assert_eq!(read("_G.nowhere"), gives(&[text("asked nowhere")]));
+        assert_eq!(
+            with_asking_globals(&through_the_table),
+            gives(&[text("asked nowhere")])
+        );
+        assert_eq!(read("nowhere.x"), gives(&[SurfaceValue::Nil]));
+        assert_eq!(read("kept"), gives(&[number(1.0)]));
+        assert_eq!(kind("helper"), gives(&[text("function")]));
+        assert_eq!(kind("pcall"), gives(&[text("function")]));
+        assert_eq!(written("fresh"), gives(&[number(11.0)]));
+        assert_eq!(written("kept"), gives(&[number(10.0)]));
+        assert_eq!(written("helper"), gives(&[number(10.0)]));
+        assert_eq!(with_asking_globals(&cleared), gives(&[text("asked kept")]));
     }
 
     #[test]

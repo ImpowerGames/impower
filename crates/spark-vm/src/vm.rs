@@ -656,6 +656,30 @@ mod tests {
         assert_eq!(returned, Ok(Vec::from([SurfaceValue::Bool(true)])));
     }
 
+    #[test]
+    fn a_function_that_a_library_function_calls_back_takes_none_of_the_library_function_s_slots() {
+        let greedy = Function::named("greedy").body(&[
+            Code::Pop,
+            Code::Pop,
+            Code::call_std("churn", 0),
+            Code::Pop,
+            Code::call_std("watched", 0),
+            Code::Return,
+        ]);
+        let main = Function::named("main").body(&[
+            Code::get("greedy"),
+            Code::call_std("holding", 1),
+            Code::Return,
+        ]);
+
+        let returned = fixture::called(&mut fixture::vm(&fixture::story(&[greedy, main])), "main");
+
+        assert_eq!(
+            returned,
+            Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
+        );
+    }
+
     /// `stepped(function)`: returns an iterator whose state is a table that holds a value under the key 1, and the function.
     fn stepped(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let table = context.new_table(1, 0)?;

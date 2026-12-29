@@ -279,11 +279,11 @@ pub enum VmAbort {
         /// How deep they may go.
         limit: u32,
     },
-    /// An instruction takes more values off the stack than the stack holds.
+    /// An instruction takes more values off the stack than the stack holds for the function it runs in.
     StackUnderflow {
         /// How many values the instruction takes.
         needed: usize,
-        /// How many values the stack holds.
+        /// How many values the stack holds that are the function's own.
         held: usize,
     },
     /// An instruction is one that linking refuses, or names a string, a symbol or a function that linking did not resolve.

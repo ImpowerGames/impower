@@ -374,7 +374,7 @@ impl Story {
             Instruction::StoreIndex => self.store_index(host),
             Instruction::GetVar(name) => self.get_variable(host, name),
             Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
-                self.set_variable(name, assignment)
+                self.set_variable(host, name, assignment)
             }
             Instruction::BeginScope => self.begin_scope(),
             Instruction::EndScope => {
@@ -493,11 +493,8 @@ impl Story {
 
     /// `Dup`: pushes the value on top of the stack again.
     fn duplicate(&mut self) -> Result<(), Fault> {
-        let top = self
-            .stack
-            .last()
-            .copied()
-            .ok_or(VmAbort::StackUnderflow { needed: 1, held: 0 })?;
+        let top = self.own().last().copied();
+        let top = top.ok_or(VmAbort::StackUnderflow { needed: 1, held: 0 })?;
         self.stack.push(top);
         Ok(())
     }
@@ -509,7 +506,7 @@ impl Story {
         self.gather(base, &mut values);
         self.stack.truncate(base);
         if count == 0
-            && let Some(Value::Tuple(tuple)) = self.stack.last().copied()
+            && let Some(Value::Tuple(tuple)) = self.own().last().copied()
         {
             let held = self.heap.tuple(tuple).unwrap_or_default();
             let first = held.first().copied().unwrap_or(Value::Nil);
@@ -705,7 +702,8 @@ impl Story {
                 .is_some_and(|text| !text.is_empty())),
             Value::Table(table) => {
                 let held = self.heap.table(table);
-                Ok(held.is_some_and(|held| held.entries().next().is_some()))
+                let entries = held.is_some_and(|held| held.entries().next().is_some());
+                Ok(entries || self.globals.is_table(table))
             }
             Value::Symbol(symbol) => Err(Raised::ConditionTarget {
                 label: self.symbol_label(symbol),
@@ -731,14 +729,27 @@ impl Story {
         }
     }
 
-    /// Where the stack stands below its top `count` values.
+    /// The values on the stack that are the running function's own: those above where its frame began. An instruction reads and takes none below them, so a function never reaches what its caller, or a library function that called it back, keeps on the stack.
+    pub(super) fn own(&self) -> &[Value] {
+        self.stack.get(self.frames.bottom()..).unwrap_or_default()
+    }
+
+    /// The running function's own values, to change where they stand.
+    pub(super) fn own_mut(&mut self) -> &mut [Value] {
+        let bottom = self.frames.bottom();
+        self.stack.get_mut(bottom..).unwrap_or_default()
+    }
+
+    /// Where the stack stands below its top `count` values, which are the running function's own.
     pub(super) fn floor(&self, count: usize) -> Result<usize, Fault> {
-        let held = self.stack.len();
-        let floor = held.checked_sub(count);
-        Ok(floor.ok_or(VmAbort::StackUnderflow {
+        let bottom = self.frames.bottom();
+        let held = self.stack.len().saturating_sub(bottom);
+        let kept = held.checked_sub(count);
+        let kept = kept.ok_or(VmAbort::StackUnderflow {
             needed: count,
             held,
-        })?)
+        })?;
+        Ok(bottom.saturating_add(kept))
     }
 
     /// Takes the top `count` values off the stack, in the order they were pushed.
@@ -747,11 +758,11 @@ impl Story {
         Ok(self.stack.split_off(base))
     }
 
-    /// Takes the value on top of the stack.
+    /// Takes the value on top of the stack, which is the running function's own.
     pub(super) fn pop_one(&mut self) -> Result<Value, Fault> {
-        let held = self.stack.len();
+        self.floor(1)?;
         let top = self.stack.pop();
-        Ok(top.ok_or(VmAbort::StackUnderflow { needed: 1, held })?)
+        Ok(top.ok_or(VmAbort::StackUnderflow { needed: 1, held: 0 })?)
     }
 
     /// Adds the stack's values from `base` on to `values`, as the arguments of a call are taken: the last gives each value it holds and none when it is no value at all, and each one before it gives one.
@@ -1201,6 +1212,7 @@ mod tests {
         assert_eq!(taken(&[Code::Int(0)], Truth::Story), no);
         assert_eq!(taken(&[Code::str("")], Truth::Story), no);
         assert_eq!(taken(&empty, Truth::Story), no);
+        assert_eq!(taken(&[Code::get("_G")], Truth::Story), yes);
         let target = taken(&[Code::sym("main")], Truth::Story).unwrap_err();
         assert!(
             target.starts_with("Shouldn't use a divert target (to "),
@@ -1406,6 +1418,55 @@ mod tests {
         assert_eq!(
             ended(&closes.run(&RunOptions::default()).stop),
             Some(Ending::Out)
+        );
+    }
+
+    #[test]
+    fn a_function_reaches_no_value_on_the_stack_below_its_own() {
+        let reaching = |body: &[Code]| {
+            let inner = Function::named("inner").body(body);
+            let outer = [Code::Int(100), Code::call("inner", 0), Code::Return];
+            evaluate_beside(&[inner], &outer)
+        };
+        let short = |needed: usize, held: usize| {
+            raises(&alloc::format!(
+                "The instruction takes {needed} values off the stack, and the stack holds {held}."
+            ))
+        };
+        let with_five = |operator: IntrinsicOp| {
+            reaching(&[Code::Int(5), Code::Intrinsic(operator), Code::Return])
+        };
+        let alone = |code: Code| reaching(&[code, Code::Int(1), Code::Return]);
+
+        for operator in [
+            IntrinsicOp::Add,
+            IntrinsicOp::Equal,
+            IntrinsicOp::Less,
+            IntrinsicOp::Concat,
+            IntrinsicOp::And,
+        ] {
+            assert_eq!(with_five(operator), short(2, 1), "{operator:?}");
+        }
+        for code in [
+            Code::Pop,
+            Code::Dup,
+            Code::Intrinsic(IntrinsicOp::Negate),
+            Code::Intrinsic(IntrinsicOp::Not),
+            Code::Intrinsic(IntrinsicOp::Length),
+            Code::Unpack(1),
+            Code::set("taken"),
+        ] {
+            assert_eq!(alone(code.clone()), short(1, 0), "{code:?}");
+        }
+        assert_eq!(reaching(&[Code::Return]), short(1, 0));
+        assert_eq!(
+            reaching(&[Code::Pack(0), Code::Return]),
+            gives(&[]),
+            "a pack of no value spreads nothing of the caller's"
+        );
+        assert_eq!(
+            reaching(&[Code::Int(5), Code::Return]),
+            gives(&[number(5.0)])
         );
     }
 

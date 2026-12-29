@@ -103,6 +103,11 @@ impl Frames {
         self.frames.last()
     }
 
+    /// How many values the stack held below the newest frame's own, which is as far down the stack as the code that frame runs reaches.
+    pub(crate) fn bottom(&self) -> usize {
+        self.frames.last().map_or(0, |frame| frame.stack)
+    }
+
     /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values. The frame has one scope, which is its own for as long as it lives.
     pub(crate) fn push(&mut self, kind: FrameKind, return_to: Option<Position>, stack: usize) {
         self.frames.push(Frame {

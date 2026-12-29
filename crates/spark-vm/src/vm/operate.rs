@@ -2,6 +2,8 @@
 //!
 //! [`Story::operate`] takes an operator's operands off the stack and pushes what it gives. Two numbers are computed where they stand on the stack, with nothing allocated. Any other operands are taken as Luau takes them: a string that reads as a number is one to arithmetic, a metamethod answers for a table or a userdata that has it, and what no rule covers raises the error Luau raises, in Luau's words.
 //!
+//! Story text is an operand of three of them, as `docs/engine/vm-surface.md` gives it: `..` joins it with story text, strings and numbers into story text, `==` and `~=` hold two story texts equal when they show the same, and `#` counts the bytes of the text it shows.
+//!
 //! `MIN`, `MAX`, `FLOOR`, `CEILING`, `INT` and `FLOAT` are operators that only a story has. They answer as the TypeScript VM's do.
 
 use alloc::vec::Vec;
@@ -12,10 +14,10 @@ use super::Story;
 use super::meta::Event;
 use super::step::is_true;
 use crate::error::{Fault, Raised};
+use crate::heap::TextId;
 use crate::host::Host;
-use crate::native::VmAbort;
 use crate::num::number_text;
-use crate::value::Value;
+use crate::value::{StoryPart, Value, append_part, shown_parts, shown_text, value_part};
 
 impl Story {
     /// `Intrinsic`: pops the operands of `operator` and pushes what it gives.
@@ -33,12 +35,12 @@ impl Story {
             IntrinsicOp::Modulo => self.arithmetic(host, Event::Modulo),
             IntrinsicOp::Power => self.arithmetic(host, Event::Power),
             IntrinsicOp::Negate => self.negate(host),
-            IntrinsicOp::Equal => self.equality(host, true),
-            IntrinsicOp::NotEqual => self.equality(host, false),
-            IntrinsicOp::Less => self.order(host, Event::Less, Operands::AsWritten),
-            IntrinsicOp::LessOrEqual => self.order(host, Event::LessOrEqual, Operands::AsWritten),
-            IntrinsicOp::Greater => self.order(host, Event::Less, Operands::Swapped),
-            IntrinsicOp::GreaterOrEqual => self.order(host, Event::LessOrEqual, Operands::Swapped),
+            IntrinsicOp::Equal => self.equality(host, Asked::Equal),
+            IntrinsicOp::NotEqual => self.equality(host, Asked::Unequal),
+            IntrinsicOp::Less => self.order(host, Order::Before, Operands::AsWritten),
+            IntrinsicOp::LessOrEqual => self.order(host, Order::NotAfter, Operands::AsWritten),
+            IntrinsicOp::Greater => self.order(host, Order::Before, Operands::Swapped),
+            IntrinsicOp::GreaterOrEqual => self.order(host, Order::NotAfter, Operands::Swapped),
             IntrinsicOp::Concat => self.concatenate(host),
             IntrinsicOp::Length => self.length(host),
             IntrinsicOp::Not => self.logic(|value| Value::Bool(!is_true(value))),
@@ -56,6 +58,7 @@ impl Story {
 
     /// The two operands of a binary operator, each as one value, taken off the stack.
     fn pop_pair(&mut self) -> Result<(Value, Value), Fault> {
+        self.floor(2)?;
         let right = self.pop_one()?;
         let left = self.pop_one()?;
         Ok((self.heap.single(left), self.heap.single(right)))
@@ -63,7 +66,7 @@ impl Story {
 
     /// An arithmetic operator of two operands: computed in place for two numbers, and otherwise by the numbers the operands read as, by the metamethod of either, or not at all.
     fn arithmetic(&mut self, host: &mut dyn Host, event: Event) -> Result<(), Fault> {
-        if let [.., left, right] = self.stack.as_mut_slice()
+        if let [.., left, right] = self.own_mut()
             && let (Value::Number(a), Value::Number(b)) = (*left, *right)
         {
             *left = Value::Number(compute(event, a, b));
@@ -93,7 +96,7 @@ impl Story {
 
     /// Unary `-`: computed in place for a number, and otherwise by the number the operand reads as or by its metamethod, which is given the operand twice, as Luau gives it.
     fn negate(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
-        if let Some(top) = self.stack.last_mut()
+        if let Some(top) = self.own_mut().last_mut()
             && let Value::Number(number) = *top
         {
             *top = Value::Number(-number);
@@ -121,17 +124,17 @@ impl Story {
     }
 
     /// `==` and `~=`: whether two values are equal, which for two tables or two userdata is what the `__eq` they share says, of one and itself as of two.
-    fn equality(&mut self, host: &mut dyn Host, wanted: bool) -> Result<(), Fault> {
-        if let [.., left, right] = self.stack.as_mut_slice()
+    fn equality(&mut self, host: &mut dyn Host, asked: Asked) -> Result<(), Fault> {
+        if let [.., left, right] = self.own_mut()
             && let (Value::Number(a), Value::Number(b)) = (*left, *right)
         {
-            *left = Value::Bool((a == b) == wanted);
+            *left = Value::Bool(asked.answer(a == b));
             self.stack.pop();
             return Ok(());
         }
         let (left, right) = self.pop_pair()?;
         let equal = self.equals(host, left, right)?;
-        self.stack.push(Value::Bool(equal == wanted));
+        self.stack.push(Value::Bool(asked.answer(equal)));
         Ok(())
     }
 
@@ -146,7 +149,10 @@ impl Story {
             (Value::Table(_), Value::Table(_)) | (Value::Userdata(_), Value::Userdata(_)) => {
                 self.shared_metamethod(left, right, Event::Equal)
             }
-            (Value::Text(a), Value::Text(b)) => return Ok(self.heap.text(a) == self.heap.text(b)),
+            (Value::Text(a), Value::Text(b)) => {
+                let shown = |text: TextId| self.heap.text(text).map(shown_parts);
+                return Ok(shown(a) == shown(b));
+            }
             _ => return Ok(left == right),
         };
         let Some(handler) = handler else {
@@ -170,18 +176,17 @@ impl Story {
     fn order(
         &mut self,
         host: &mut dyn Host,
-        event: Event,
+        order: Order,
         operands: Operands,
     ) -> Result<(), Fault> {
-        let strict = event == Event::Less;
-        if let [.., left, right] = self.stack.as_mut_slice()
+        if let [.., left, right] = self.own_mut()
             && let (Value::Number(a), Value::Number(b)) = (*left, *right)
         {
             let (a, b) = match operands {
                 Operands::AsWritten => (a, b),
                 Operands::Swapped => (b, a),
             };
-            *left = Value::Bool(if strict { a < b } else { a <= b });
+            *left = Value::Bool(order.holds(a.partial_cmp(&b)));
             self.stack.pop();
             return Ok(());
         }
@@ -190,44 +195,41 @@ impl Story {
             Operands::AsWritten => (left, right),
             Operands::Swapped => (right, left),
         };
-        let holds = self.ordered(host, left, right, strict)?;
+        let holds = self.ordered(host, left, right, order)?;
         self.stack.push(Value::Bool(holds));
         Ok(())
     }
 
-    /// Whether `left` comes before `right`, or before or beside it when `strict` is false.
+    /// Whether `left` and `right` stand in `order`.
     pub(super) fn ordered(
         &mut self,
         host: &mut dyn Host,
         left: Value,
         right: Value,
-        strict: bool,
+        order: Order,
     ) -> Result<bool, Fault> {
         let refused = |story: &Self| Raised::Compare {
             left: story.type_name(left),
-            operator: if strict { "<" } else { "<=" },
+            operator: order.sign(),
             right: story.type_name(right),
         };
         if self.type_name(left) != self.type_name(right) {
             return Err(refused(self).into());
         }
         if let (Value::Number(a), Value::Number(b)) = (left, right) {
-            return Ok(if strict { a < b } else { a <= b });
+            return Ok(order.holds(a.partial_cmp(&b)));
         }
         if let (Value::String(a), Value::String(b)) = (left, right) {
             let (a, b) = (self.heap.string(a), self.heap.string(b));
-            return Ok(if strict { a < b } else { a <= b });
+            return Ok(order.holds(a.partial_cmp(&b)));
         }
-        let event = if strict {
-            Event::Less
-        } else {
-            Event::LessOrEqual
-        };
-        if let Some(handler) = self.order_metamethod(left, right, event) {
+        if let Some(handler) = self.order_metamethod(left, right, order.event()) {
             self.stack.extend([handler, left, right]);
             return Ok(is_true(self.call_for_value(host, 2)?));
         }
-        if !strict && let Some(handler) = self.order_metamethod(right, left, Event::Less) {
+        if order == Order::NotAfter
+            && let Some(handler) = self.order_metamethod(right, left, Event::Less)
+        {
             self.stack.extend([handler, right, left]);
             return Ok(!is_true(self.call_for_value(host, 2)?));
         }
@@ -240,9 +242,48 @@ impl Story {
         (self.metamethod(right, event) == Some(handler)).then_some(handler)
     }
 
-    /// `..`: joins two strings or numbers into a string, or asks the metamethod of either operand.
+    /// The story text that `..` makes of two operands, one of them story text and the other story text, a string or a number: the parts of both, in which a string or a number is one part that shows it as written. `None` for any other pair of operands.
+    fn joined_text(&mut self, left: Value, right: Value) -> Option<TextId> {
+        if !matches!(left, Value::Text(_)) && !matches!(right, Value::Text(_)) {
+            return None;
+        }
+        let mut parts: Vec<StoryPart> = Vec::new();
+        for operand in [left, right] {
+            match operand {
+                Value::Text(text) => {
+                    for part in self.heap.text(text)? {
+                        append_part(&mut parts, part);
+                    }
+                }
+                Value::String(string) => {
+                    append_part(&mut parts, &value_part(self.heap.string(string)?));
+                }
+                Value::Number(number) => {
+                    append_part(&mut parts, &value_part(number_text(number).as_bytes()));
+                }
+                Value::Nil
+                | Value::Void
+                | Value::Bool(_)
+                | Value::Table(_)
+                | Value::Closure(_)
+                | Value::Tuple(_)
+                | Value::Symbol(_)
+                | Value::Builtin(_)
+                | Value::Iterator(_)
+                | Value::Userdata(_)
+                | Value::VarPtr(_) => return None,
+            }
+        }
+        Some(self.heap.new_text(parts))
+    }
+
+    /// `..`: joins two strings or numbers into a string, joins story text with story text, a string or a number into story text, or asks the metamethod of either operand.
     fn concatenate(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let (left, right) = self.pop_pair()?;
+        if let Some(joined) = self.joined_text(left, right) {
+            self.stack.push(Value::Text(joined));
+            return Ok(());
+        }
         let mut joined = Vec::new();
         if self.write_text(left, &mut joined) && self.write_text(right, &mut joined) {
             let joined = self.heap.intern(&joined);
@@ -277,13 +318,19 @@ impl Story {
         }
     }
 
-    /// `#`: the bytes of a string, the border of a table, or what the `__len` of a table or a userdata returns.
+    /// `#`: the bytes of a string, the bytes of the text that story text shows, the border of a table, or what the `__len` of a table or a userdata returns.
     fn length(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let operand = self.pop_one()?;
         let operand = self.heap.single(operand);
         let handler = self.metamethod(operand, Event::Length);
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
+            (Value::Text(text), _) => self.heap.text(text).map(|parts| {
+                let shown = parts
+                    .iter()
+                    .map(|StoryPart::Text { text }| shown_text(text).len());
+                shown.sum()
+            }),
             (Value::Table(table), None) => self.heap.length(table),
             _ => None,
         };
@@ -308,10 +355,12 @@ impl Story {
 
     /// An operator of one operand that asks no metamethod and cannot fail.
     fn logic(&mut self, operator: fn(Value) -> Value) -> Result<(), Fault> {
-        let held = self.stack.len();
-        let top = self.stack.last_mut();
-        let top = top.ok_or(VmAbort::StackUnderflow { needed: 1, held })?;
-        *top = operator(self.heap.single(*top));
+        let base = self.floor(1)?;
+        let top = self.stack.get(base).copied().unwrap_or(Value::Nil);
+        let given = operator(self.heap.single(top));
+        if let Some(top) = self.stack.get_mut(base) {
+            *top = given;
+        }
         Ok(())
     }
 
@@ -363,6 +412,60 @@ impl Story {
             | Value::Userdata(_) => "Object",
         };
         Err(Raised::StoryOperand { name, kind }.into())
+    }
+}
+
+/// What `==` or `~=` asks of two values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    /// Whether they are equal, as `==` asks.
+    Equal,
+    /// Whether they are not, as `~=` asks.
+    Unequal,
+}
+
+impl Asked {
+    /// The operator's answer for two values that are equal, or are not.
+    const fn answer(self, equal: bool) -> bool {
+        match self {
+            Self::Equal => equal,
+            Self::Unequal => !equal,
+        }
+    }
+}
+
+/// The order `<` or `<=` asks two values to stand in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Order {
+    /// The first before the second, as `<` asks.
+    Before,
+    /// The first before the second or beside it, as `<=` asks.
+    NotAfter,
+}
+
+impl Order {
+    /// Whether two values that compare as `compared` stand in the order. Two that do not compare, as a number and NaN, stand in neither.
+    fn holds(self, compared: Option<core::cmp::Ordering>) -> bool {
+        match self {
+            Self::Before => compared.is_some_and(core::cmp::Ordering::is_lt),
+            Self::NotAfter => compared.is_some_and(core::cmp::Ordering::is_le),
+        }
+    }
+
+    /// The operator as an error writes it.
+    const fn sign(self) -> &'static str {
+        match self {
+            Self::Before => "<",
+            Self::NotAfter => "<=",
+        }
+    }
+
+    /// The metamethod that answers for the order.
+    const fn event(self) -> Event {
+        match self {
+            Self::Before => Event::Less,
+            Self::NotAfter => Event::LessOrEqual,
+        }
     }
 }
 
@@ -866,6 +969,103 @@ mod tests {
             evaluate_statements(&proxy(IntrinsicOp::NotEqual)),
             gives(SurfaceValue::Bool(true))
         );
+    }
+
+    /// The code that pushes the story text a script writes as `written`.
+    fn story_text(written: &str) -> Code {
+        Code::StoryText(written.as_bytes().to_vec())
+    }
+
+    /// Story text of one part, as it copies out.
+    fn shown_as(written: &str) -> SurfaceValue {
+        let part = [
+            (b"kind"[..].into(), text("text")),
+            (b"text"[..].into(), text(written)),
+        ];
+        SurfaceValue::List(Vec::from([SurfaceValue::Map(Vec::from(part))]))
+    }
+
+    #[test]
+    fn story_text_joins_story_text_strings_and_numbers_into_story_text() {
+        let join = IntrinsicOp::Concat;
+        let table = || Code::MakeTable { pairs: 0 };
+
+        assert_eq!(
+            binary(story_text("a"), join, story_text("b")),
+            gives(shown_as("ab"))
+        );
+        assert_eq!(
+            binary(story_text("a "), join, Code::str("and")),
+            gives(shown_as("a and"))
+        );
+        assert_eq!(
+            binary(Code::Num(1.5), join, story_text(" b")),
+            gives(shown_as("1.5 b"))
+        );
+        assert_eq!(
+            binary(story_text("a"), join, Code::str(r"\*")),
+            gives(shown_as(r"a\\*"))
+        );
+        assert_eq!(
+            binary(story_text(""), join, Code::str("")),
+            gives(SurfaceValue::List(Vec::new()))
+        );
+        assert_eq!(
+            binary(story_text("a"), join, Code::Nil),
+            raises("attempt to concatenate table with nil")
+        );
+        assert_eq!(
+            binary(table(), join, story_text("a")),
+            raises("attempt to concatenate table with table")
+        );
+    }
+
+    #[test]
+    fn two_story_texts_are_equal_when_they_show_the_same_and_story_text_equals_nothing_else() {
+        let holds = |holds: bool| gives(SurfaceValue::Bool(holds));
+        let equal = IntrinsicOp::Equal;
+        let joined = [
+            story_text("a "),
+            Code::str("*"),
+            Code::Intrinsic(IntrinsicOp::Concat),
+            story_text(r"a \*"),
+            Code::Intrinsic(equal),
+            Code::Return,
+        ];
+
+        assert_eq!(
+            binary(story_text("ab"), equal, story_text("ab")),
+            holds(true)
+        );
+        assert_eq!(
+            binary(story_text(r"\a"), equal, story_text("a")),
+            holds(true)
+        );
+        assert_eq!(
+            binary(story_text("a"), equal, story_text("b")),
+            holds(false)
+        );
+        assert_eq!(
+            binary(story_text("a"), IntrinsicOp::NotEqual, story_text("b")),
+            holds(true)
+        );
+        assert_eq!(evaluate(&joined), holds(true));
+        assert_eq!(binary(story_text("a"), equal, Code::str("a")), holds(false));
+        assert_eq!(
+            binary(story_text("a"), equal, Code::MakeTable { pairs: 0 }),
+            holds(false)
+        );
+    }
+
+    #[test]
+    fn the_length_of_story_text_is_the_bytes_of_the_text_it_shows() {
+        let length = |written: &str| unary(IntrinsicOp::Length, story_text(written));
+
+        assert_eq!(length("hello"), gives(number(5.0)));
+        assert_eq!(length(r"\*a\*"), gives(number(3.0)));
+        assert_eq!(length("h\u{e9}llo"), gives(number(6.0)));
+        assert_eq!(length(r"a\"), gives(number(1.0)));
+        assert_eq!(length(""), gives(number(0.0)));
     }
 
     #[test]

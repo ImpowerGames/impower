@@ -140,6 +140,18 @@ impl Globals {
     pub(crate) fn is_table(&self, table: TableId) -> bool {
         self.table == Some(table)
     }
+
+    /// Whether a script froze the table of globals, which then takes no write of a global.
+    pub(crate) fn is_frozen(&self, heap: &Heap) -> bool {
+        let table = self.table.and_then(|table| heap.table(table));
+        table.is_some_and(Table::is_frozen)
+    }
+
+    /// Whether a script froze the table of globals or gave it a metatable. A write of a global by its name then goes the way a write through the table goes, and a read that finds nothing asks the table, as Luau reads and writes a global. `false` for a story whose script never read the table, which is how a story that leaves the table alone pays nothing for it.
+    pub(crate) fn is_guarded(&self, heap: &Heap) -> bool {
+        let table = self.table.and_then(|table| heap.table(table));
+        table.is_some_and(|table| table.is_frozen() || table.metatable().is_some())
+    }
 }
 
 /// What a global's cell holds, or `None` for the cell of a global that was never assigned, which holds no value at all.

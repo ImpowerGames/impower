@@ -302,16 +302,51 @@ pub fn read_number(text: &[u8]) -> Option<f64> {
     let text = text.split(|byte| *byte == 0).next().unwrap_or_default();
     let start = text.iter().position(|byte| !is_space(*byte))?;
     let body = text.get(start..)?;
-    let (negative, unsigned) = match body.split_first() {
-        Some((b'-', rest)) => (true, rest),
-        Some((b'+', rest)) => (false, rest),
-        _ => (false, body),
+    let (sign, unsigned) = match body.split_first() {
+        Some((b'-', rest)) => (Sign::Minus, rest),
+        Some((b'+', rest)) => (Sign::Plus, rest),
+        _ => (Sign::Plus, body),
     };
-    let (number, rest) = read_named(unsigned)
-        .or_else(|| read_hexadecimal(unsigned, negative))
-        .or_else(|| read_decimal(unsigned))?;
-    let number = if negative { -number } else { number };
+    let named = read_named(unsigned).map(|(number, rest)| (sign.of(number), rest));
+    let read = named.or_else(|| {
+        let (digits, rest) = read_hexadecimal(unsigned)?;
+        let number = match digits {
+            Hexadecimal::NoDigit => 0.0,
+            Hexadecimal::Number(number) => sign.of(number),
+        };
+        Some((number, rest))
+    });
+    let decimal = || read_decimal(unsigned).map(|(number, rest)| (sign.of(number), rest));
+    let (number, rest) = read.or_else(decimal)?;
     rest.iter().all(|byte| is_space(*byte)).then_some(number)
+}
+
+/// The sign a number is written with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sign {
+    /// `+`, or no sign.
+    Plus,
+    /// `-`.
+    Minus,
+}
+
+impl Sign {
+    /// `number` with the sign before it.
+    fn of(self, number: f64) -> f64 {
+        match self {
+            Self::Plus => number,
+            Self::Minus => -number,
+        }
+    }
+}
+
+/// What the digits after `0x` are.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Hexadecimal {
+    /// There is no digit. The text reads as zero whatever sign stands before it, which is what the C library that Luau reads numbers with makes of it.
+    NoDigit,
+    /// The number the digits are, before its sign.
+    Number(f64),
 }
 
 /// Whether C's `isspace` holds for `byte`.
@@ -369,12 +404,12 @@ fn read_decimal(text: &[u8]) -> Option<(f64, &[u8])> {
     Some((number, rest))
 }
 
-/// A hexadecimal number after `0x`, with what follows it. One with no digit reads as zero whatever the sign before it, `negative`, which is what the C library that Luau reads numbers with makes of it.
-fn read_hexadecimal(text: &[u8], negative: bool) -> Option<(f64, &[u8])> {
+/// A hexadecimal number after `0x`, with what follows it.
+fn read_hexadecimal(text: &[u8]) -> Option<(Hexadecimal, &[u8])> {
     let digits = after_word(text, b"0x")?;
     let mut significand: u64 = 0;
     let mut power: i64 = 0;
-    let mut inexact = false;
+    let mut past = Past::Zeros;
     let mut read = 0_usize;
     let mut point = None;
     let mut length = 0_usize;
@@ -393,12 +428,14 @@ fn read_hexadecimal(text: &[u8], negative: bool) -> Option<(f64, &[u8])> {
         if significand >> 60 == 0 {
             significand = (significand << 4) | digit;
         } else {
-            inexact |= digit != 0;
+            if digit != 0 {
+                past = Past::More;
+            }
             power = power.saturating_add(4);
         }
     }
     if read == 0 {
-        return Some((if negative { -0.0 } else { 0.0 }, digits));
+        return Some((Hexadecimal::NoDigit, digits));
     }
     let after_point = read.saturating_sub(point.unwrap_or(read));
     let after_point = i64::try_from(after_point).unwrap_or(i64::MAX);
@@ -408,7 +445,8 @@ fn read_hexadecimal(text: &[u8], negative: bool) -> Option<(f64, &[u8])> {
         power = power.saturating_add(exponent);
         rest = after;
     }
-    Some((binary_float(significand, power, inexact), rest))
+    let number = binary_float(significand, power, past);
+    Some((Hexadecimal::Number(number), rest))
 }
 
 /// The exponent of two after a `p`, with what follows it, or `None` when no digit follows the `p` and its sign.
@@ -438,8 +476,17 @@ fn read_binary_exponent(text: &[u8]) -> Option<(i64, &[u8])> {
     ))
 }
 
-/// The 64-bit float nearest `significand` times two to the power `power`, and the even one of two as near. `inexact` says that the number is a little above that product, as when digits past those the significand holds were not all zero.
-fn binary_float(significand: u64, power: i64, inexact: bool) -> f64 {
+/// What the digits past those a significand holds were.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Past {
+    /// All zero, or none: the number is the significand times its power of two.
+    Zeros,
+    /// Not all zero: the number is a little above that product.
+    More,
+}
+
+/// The 64-bit float nearest `significand` times two to the power `power`, and the even one of two as near, for a number whose digits past the significand were `past`.
+fn binary_float(significand: u64, power: i64, past: Past) -> f64 {
     if significand == 0 {
         return 0.0;
     }
@@ -462,7 +509,7 @@ fn binary_float(significand: u64, power: i64, inexact: bool) -> f64 {
             bits.checked_shl(kept).unwrap_or(0),
         )
     };
-    let above_half = dropped > half || (dropped == half && inexact);
+    let above_half = dropped > half || (dropped == half && past == Past::More);
     let up = above_half || (dropped == half && held & 1 == 1);
     let exponent = top.saturating_sub(LEAST_NORMAL_POWER).max(0).unsigned_abs();
     f64::from_bits(
