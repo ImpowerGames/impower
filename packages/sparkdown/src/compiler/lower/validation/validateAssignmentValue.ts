@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { startsComment } from "../../syntax/codeComments";
 import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
@@ -534,7 +535,7 @@ function nextTokenAfter(
     const token = firstTokenIn(node, pos, ctx);
     if (token && islandEnd !== undefined && token.from >= islandEnd) return null;
     if (token) {
-      if (token.text !== "-" || ctx.read(token.from, token.from + 2) !== "--") {
+      if (!startsComment(ctx.read(token.from, token.from + 2))) {
         return token;
       }
       const bracket = longBracketAt(top, token.from + 2, ctx);
