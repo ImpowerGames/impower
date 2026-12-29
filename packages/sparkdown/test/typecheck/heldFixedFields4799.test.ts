@@ -165,11 +165,16 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
     await inBothModes(HELD + keyframes("opacty") + END, [unknown("opacty", "opacity", "texteffect"), unknown("opacty", "opacity", "texteffect")]);
   });
 
-  test("a wrong position beside a right one is reported, in a block, a table and the table given to `new`", async () => {
+  test("a wrong position or a setting beside a right position is reported, in a block, a table and the table given to `new`", async () => {
     const frm = (kind: string, meant?: string) => unknown("frm", meant, kind, "(frm)");
     const held = HELD + block("define animation.fade", "timing { duration = 1 }") + block("define door", "enter = animation.fade");
     const keyframes = "keyframes { (from) { opacity = 0 }; (frm) { opacity = 1 }; (to) { opacity = 1 } }";
     await inBothModes(held + ann(`effect { ${keyframes} }`) + block("define door.front", `enter { ${keyframes} }`) + END, [frm("texteffect", "from"), frm("animation")]);
+    const setting = "keyframes { (from) { opacity = 0 }; opacity = 1 }";
+    await inBothModes(held + ann(`effect { ${setting} }`) + block("define door.front", `enter { ${setting} }`) + END, [
+      unknown("opacity", undefined, "texteffect"),
+      unknown("opacity", undefined, "animation"),
+    ]);
     const table = 'effect = { keyframes = { ["from"] = { opacity = 0 }, frm = { opacity = 1 } } }';
     const meant = "frm: Cannot add property `frm` to texteffect. Did you mean `from`?";
     const inTable = await reports(HELD + ann(table) + END);

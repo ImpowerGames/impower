@@ -3,6 +3,7 @@ import { listedKeyframes } from "../../lower/define/definitionShape";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { type FixedFields, isFixedKeyframe } from "../../syntax/fixedFields";
+import { holdsKeyframes } from "../../syntax/keyframePositions";
 import { isConstantLiteral } from "../../typecheck/bridge/luauLexUtils";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import { type AstExpr, AstExprConstantNil, AstExprGroup, AstExprUnary, UnaryOp } from "../../typecheck/luau/Ast";
@@ -126,6 +127,7 @@ const suggestedAt = (read: ProjectReadView, { type, name, path, known, fixed, am
   const suggestion = fixed ? suggestedFixedField(type, path, key) : suggestedProperty(read, type, name, path, key, amends, known.written?.keys);
   if (!suggestion?.path) return suggestion;
   const isInside = path.every((segment, at) => suggestion.path![at] === segment);
+  if (isInside && holdsKeyframes(type, path)) return undefined;
   return { ...suggestion, path: [...around, ...suggestion.path], blocks: [...(isInside ? [] : around), ...(suggestion.blocks ?? [])] };
 };
 

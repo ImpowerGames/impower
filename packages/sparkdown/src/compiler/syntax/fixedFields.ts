@@ -1,5 +1,5 @@
 import { LIST_ITEM } from "./defineSyntax";
-import { isKeyframePosition } from "./keyframePositions";
+import { holdsKeyframes, isKeyframePosition } from "./keyframePositions";
 import { morphFieldNames, morphFieldPlaces, takesMorphName } from "./morphFieldForms";
 import { TEXT_EFFECT_FIELDS, TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "./textEffectFields";
 
@@ -54,16 +54,14 @@ export const hasFixedFields = (type: string): boolean => FIXED_KINDS.has(type);
 
 export const fixedFieldPlaces = (type: string): readonly Path[] => FIXED_KINDS.get(type)?.places ?? [];
 
-const isKeyframes = (path: Path): boolean => path.length === 1 && path[0] === "keyframes";
-
 export const isFixedKeyframe = (type: string, path: Path, key: string): boolean =>
-  hasFixedFields(type) && isKeyframes(path) && isKeyframePosition(key);
+  hasFixedFields(type) && holdsKeyframes(type, path) && isKeyframePosition(key);
 
 export const fixedFieldsAt = (type: string, path: Path): FixedFields | undefined => {
   const kind = FIXED_KINDS.get(type);
   if (!kind) return undefined;
   const entry = entryAt(kind, path);
-  if (entry === LIST_ITEM && isKeyframes(path)) return { names: KEYFRAME_ENDS, entry, takes: isKeyframePosition };
+  if (holdsKeyframes(type, path)) return { names: KEYFRAME_ENDS, entry, takes: isKeyframePosition };
   const names = kind.namesAt(path);
   return {
     names,
