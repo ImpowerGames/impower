@@ -740,6 +740,7 @@ sparkdown [0..304]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 264
  │   │       └─ LuauSparkdownVariableAssignment_end 264
  │   └─ LuauSparkdownVariableDefinition_end 264
+ │       └─ LuauSparkdownVariableDefinition_end_c1 264
  ├─ Newline [264..265]: "\n"
  ├─ SceneBlock [265..303]
  │   ├─ SceneBlock_begin 265

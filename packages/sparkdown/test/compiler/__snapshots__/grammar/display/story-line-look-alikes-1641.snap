@@ -924,6 +924,7 @@ sparkdown [0..643]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 522
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 522
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 522
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 522
  │   │   │   │   ├─ LuauSparkdownStatementSeparator [522..523]
  │   │   │   │   │   └─ LuauSparkdownStatementSeparator_c1 [522..523]
  │   │   │   │   │       └─ LuauSemicolonSeparator [522..523]
@@ -962,6 +963,7 @@ sparkdown [0..643]
  │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 529
  │   │   │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 529
  │   │   │   │   │   └─ LuauSparkdownReassignment_end 529
+ │   │   │   │   │       └─ LuauSparkdownReassignment_end_c1 529
  │   │   │   │   ├─ Newline [529..530]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [530..534]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [530..532]
@@ -1184,6 +1186,7 @@ sparkdown [0..643]
  │   │   │   │       │       │       └─ LuauNumericDecimal_c2 615
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 615
  │   │   │   │       └─ LuauSparkdownReassignment_end 615
+ │   │   │   │           └─ LuauSparkdownReassignment_end_c1 615
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [615..619]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [615..616]
  │   │   │       │   └─ OptionalWhitespace [615..616]: " "

@@ -25,7 +25,7 @@ function channelOf(places: Record<string, string[]>) {
   const reach = (target: string) => (places[target] ?? []).map(at);
   const ids = (els: readonly Element[]) => els.map(({ id }) => id).join();
   const context = {
-    system: { simulating: false as boolean },
+    system: { simulating: false as boolean, now: () => 0 },
     image: { sky: image("sky"), sea: image("sea") },
     framing: { left: { x: "25%", zoom: 2 } },
   };
@@ -125,6 +125,7 @@ function channelOf(places: Record<string, string[]>) {
           return now.composing;
         },
         composingBeat: () => undefined,
+        dropLeftPictures: () => [],
         exitReport: () => new Promise<void>((resolve) => (now.report = resolve)),
         flush: () => log.push("flush"),
         knownEmpty: () => now.knownEmpty,

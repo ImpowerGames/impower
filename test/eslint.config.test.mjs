@@ -1435,6 +1435,7 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/channels/TextPort.ts",
   "packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts",
   "packages/spark-engine/src/game/modules/ui/channels/ImagePort.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/SentPictures.ts",
   "packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts",
   "packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts",
   "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",

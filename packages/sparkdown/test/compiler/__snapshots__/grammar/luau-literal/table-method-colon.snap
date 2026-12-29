@@ -77,6 +77,7 @@ sparkdown [0..113]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 36
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 36
  │   │   │   └─ LuauSparkdownVariableDefinition_end 36
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 36
  │   │   ├─ Newline [36..37]: "\n"
  │   │   ├─ LuauSparkdownVariableDefinition [37..64]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [37..45]
@@ -137,6 +138,7 @@ sparkdown [0..113]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 64
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 64
  │   │   │   └─ LuauSparkdownVariableDefinition_end 64
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 64
  │   │   ├─ Newline [64..65]: "\n"
  │   │   ├─ LuauSparkdownVariableDefinition [65..108]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [65..73]
@@ -271,6 +273,7 @@ sparkdown [0..113]
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 108
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 108
  │   │   │   └─ LuauSparkdownVariableDefinition_end 108
+ │   │   │       └─ LuauSparkdownVariableDefinition_end_c1 108
  │   │   └─ Newline [108..109]: "\n"
  │   └─ SceneBlock_end [109..112]
  │       └─ SceneBlock_end_c1 [109..112]

@@ -179,6 +179,9 @@ variables:
     - (?!{{LUAU_TYPE_ENDS_BEFORE_RESERVED_WORD}})[:]
     - '[.][.][.]'
 
+  # lookaround: as LUAU_STATEMENT_AFTER_CLOSE_AHEAD, after a type. LuauArithmeticOperation or another operation reads a value operator after the comment, and the type before it ends there as it does with no comment.
+  LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD: (?!{{LUAU_GLUED_KEYWORD}})(?!{{LUAU_VALUE_OPERATOR_AFTER_TYPE}}){{LUAU_TYPE_CODE_AHEAD}}
+
   # lookaround: LuauTypeTrailingBlockComment takes the whitespace after its closer only where LuauTypeLiteral reads no code after it.
   LUAU_SPACE_AFTER_TYPE_COMMENT:
     - '{{WS}}*(?!{{WS}})(?!{{LUAU_TYPE_CODE_AHEAD}})'
@@ -461,8 +464,8 @@ repository:
     patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
     # lookaround: LuauTypeTrailingBlockCommentClose reads a closer that code follows, after the type around this comment has ended.
     # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
-    end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])(?!{{LUAU_TYPE_CODE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_TYPE_COMMENT}})
-    stopBefore: \]\k<level>\]{{LUAU_TYPE_CODE_AHEAD}}
+    end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])(?!{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_TYPE_COMMENT}})
+    stopBefore: \]\k<level>\]{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}}
 
   LuauTypeTrailingBlockCommentClose:
     tag: blockComment

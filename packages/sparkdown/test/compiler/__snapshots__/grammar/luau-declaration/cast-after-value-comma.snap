@@ -124,6 +124,7 @@ sparkdown [0..95]
  │   │       │       └─ LuauSparkdownExplicitTypeLiteral_end 37
  │   │       └─ LuauSparkdownExplicitTypeCastOperation_end 37
  │   └─ LuauSparkdownVariableDefinition_end 37
+ │       └─ LuauSparkdownVariableDefinition_end_c1 37
  ├─ Newline [37..38]: "\n"
  ├─ LuauFunctionDefinition [38..94]
  │   ├─ LuauFunctionDefinition_begin [38..47]

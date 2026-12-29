@@ -32,6 +32,7 @@ sparkdown [0..877]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 15
  │   │       └─ LuauSparkdownVariableAssignment_end 15
  │   └─ LuauSparkdownVariableDefinition_end 15
+ │       └─ LuauSparkdownVariableDefinition_end_c1 15
  ├─ Newline [15..16]: "\n"
  ├─ LuauSparkdownVariableDefinition [16..38]
  │   ├─ LuauSparkdownVariableDefinition_begin [16..22]
@@ -72,6 +73,7 @@ sparkdown [0..877]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 38
  │   │       └─ LuauSparkdownVariableAssignment_end 38
  │   └─ LuauSparkdownVariableDefinition_end 38
+ │       └─ LuauSparkdownVariableDefinition_end_c1 38
  ├─ Newline [38..39]: "\n"
  ├─ LuauSparkdownVariableDefinition [39..62]
  │   ├─ LuauSparkdownVariableDefinition_begin [39..45]
@@ -112,6 +114,7 @@ sparkdown [0..877]
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 62
  │   │       └─ LuauSparkdownVariableAssignment_end 62
  │   └─ LuauSparkdownVariableDefinition_end 62
+ │       └─ LuauSparkdownVariableDefinition_end_c1 62
  ├─ Newline [62..63]: "\n"
  ├─ Newline [63..64]: "\n"
  ├─ LuauFunctionDefinition [64..115]
