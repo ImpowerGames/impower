@@ -17,7 +17,7 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{StringId, Table, TableId, WriteError};
+use crate::heap::{CellId, StringId, Table, TableId, WriteError};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -73,10 +73,11 @@ impl Story {
         let Value::VarPtr(cell) = local.value else {
             return Some(local.value);
         };
+        let cell = referred(&self.heap, cell);
         if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
             return None;
         }
-        Some(self.plain(local.value))
+        Some(self.plain(Value::VarPtr(cell)))
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
@@ -241,7 +242,7 @@ impl Story {
         }
     }
 
-    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one; any other write goes to the declaration the name's mark means and gives it what a reference holds. A write of a global goes through the table of globals once a script froze that table or gave it a metatable, whether the write names the global or a local that refers to it, and a declaration of a global is refused by a frozen table.
+    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one: to the variable at the end of whatever the reference leads through, as it stands when the write runs. Any other write goes to the declaration the name's mark means, follows the references that variable holds to the variable at their end, and gives that one what a reference holds. A write that reaches a global goes through the table of globals once a script froze that table or gave it a metatable, whether it named the global or a variable that refers to it, and a declaration of a global is refused by a frozen table.
     pub(super) fn set_variable(
         &mut self,
         host: &mut dyn Host,
@@ -249,13 +250,7 @@ impl Story {
         assignment: Assignment,
     ) -> Result<(), Fault> {
         let value = self.pop_one()?;
-        let value = if assignment.keeps_every_value() {
-            value
-        } else if assignment.declares() {
-            self.heap.single(value)
-        } else {
-            self.plain(value)
-        };
+        let value = self.written(value, assignment);
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
         if assignment.declares() {
@@ -268,6 +263,22 @@ impl Story {
                 self.note_declared_global();
             } else {
                 let (declared, number) = self.declared(name)?;
+                let value = match value {
+                    Value::VarPtr(cell) => Value::VarPtr(referred(&self.heap, cell)),
+                    Value::Nil
+                    | Value::Void
+                    | Value::Bool(_)
+                    | Value::Number(_)
+                    | Value::String(_)
+                    | Value::Text(_)
+                    | Value::Table(_)
+                    | Value::Closure(_)
+                    | Value::Tuple(_)
+                    | Value::Symbol(_)
+                    | Value::Builtin(_)
+                    | Value::Iterator(_)
+                    | Value::Userdata(_) => value,
+                };
                 self.frames.declare(declared, number, value);
             }
             return Ok(());
@@ -279,22 +290,41 @@ impl Story {
                     self.frames.set_at(place, value);
                     return Ok(());
                 };
-                if self.globals.is_guarded(&self.heap)
-                    && let Some(global) = self.globals.name_of_cell(cell)
-                {
-                    return self.store_global(host, global, value);
-                }
                 let cell = referred(&self.heap, cell);
-                self.heap.set_cell(cell, value);
+                self.store_cell(host, cell, value)
             }
             None => {
                 let slot = self.global_slot(link.global, string)?;
-                if self.globals.is_guarded(&self.heap) {
-                    return self.store_global(host, string, value);
+                if !self.globals.is_guarded(&self.heap) {
+                    self.globals.set(slot, value, &mut self.heap);
+                    return Ok(());
                 }
-                self.globals.set(slot, value, &mut self.heap);
+                match self.globals.bound(slot, &self.heap) {
+                    Some(cell) => self.store_cell(host, cell, value),
+                    None => self.store_global(host, string, value),
+                }
             }
         }
+    }
+
+    /// The value a `SetVar` writes of the one it popped. A write that declares its variable keeps a reference, which binds the variable, and the write of a variadic function's `...` keeps every value it is given. Any other write takes one value, and takes what a reference holds.
+    fn written(&self, value: Value, assignment: Assignment) -> Value {
+        let several = assignment.keeps_every_value() && !matches!(value, Value::VarPtr(_));
+        match (several, assignment.declares()) {
+            (true, _) => value,
+            (false, true) => self.heap.single(value),
+            (false, false) => self.plain(value),
+        }
+    }
+
+    /// Writes `value` to the variable whose cell is `cell`, the cell at the end of whatever references led to it. Where the cell is a global's own and a script guarded the table of globals, the write goes through the table, as a write of that global by its name does; a local's cell, and any cell while the table is unguarded, is written itself.
+    fn store_cell(&mut self, host: &mut dyn Host, cell: CellId, value: Value) -> Result<(), Fault> {
+        if self.globals.is_guarded(&self.heap)
+            && let Some(global) = self.globals.name_of_cell(cell)
+        {
+            return self.store_global(host, global, value);
+        }
+        self.heap.set_cell(cell, value);
         Ok(())
     }
 
@@ -659,7 +689,7 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Function, Statement};
+    use spark_corpus::{Code, Function, Statement, Write};
     use spark_program::IntrinsicOp;
 
     use crate::fixture::{
@@ -1603,6 +1633,214 @@ mod tests {
     }
 
     #[test]
+    fn a_closure_holds_the_variable_its_global_was_bound_to_when_it_was_entered() {
+        let rebinds = [
+            Code::Int(13),
+            Code::local("other"),
+            Code::var_ptr("other"),
+            Code::global("cell"),
+            Code::Void,
+            Code::Return,
+        ];
+        let reads = [
+            Code::get("rebind"),
+            Code::call_value(0),
+            Code::Pop,
+            Code::get("cell"),
+            Code::Return,
+        ];
+        let code = [
+            Code::Int(8),
+            Code::local("doubled"),
+            Code::var_ptr("doubled"),
+            Code::global("cell"),
+            Code::get("read"),
+            Code::call_value(0),
+            Code::get("cell"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let statements = [
+            local_function("rebind", "\0rebind", &[], &[], &rebinds),
+            local_function("read", "\0read", &[], &["cell", "rebind"], &reads),
+            Statement::new(&code),
+        ];
+
+        assert_eq!(
+            evaluate_statements(&statements),
+            gives(&[number(8.0), number(13.0)])
+        );
+    }
+
+    #[test]
+    fn a_write_that_reaches_a_local_through_a_bound_global_is_no_write_of_a_global() {
+        let reads = [Code::get("cell"), Code::Return];
+        let writes = [Code::Int(5), Code::set("cell"), Code::Void, Code::Return];
+        let closures = [
+            local_function("read", "\0read", &[], &["cell"], &reads),
+            local_function("write", "\0write", &[], &["cell"], &writes),
+        ];
+        let bound = |held: Code| {
+            let reference = Code::var_ptr("other");
+            Statement::new(&[held, Code::local("other"), reference, Code::global("cell")])
+        };
+        let store = [Code::MakeTable { pairs: 0 }, Code::local("store")];
+        let handlers = [
+            Code::str("__index"),
+            Code::get("asked"),
+            Code::str("__newindex"),
+            Code::get("store"),
+            Code::MakeTable { pairs: 2 },
+        ];
+        let guarded = [Statement::new(&store), asked_function(), given(&handlers)];
+        let run = |held: Code, guard: &[Statement], code: &[Code]| {
+            let before = [&closures[..], &[bound(held)], guard].concat();
+            then(&[], &before, code)
+        };
+        let through_the_closure = [
+            Code::get("write"),
+            Code::call_value(0),
+            Code::Pop,
+            Code::get("other"),
+            Code::Return,
+        ];
+        let by_name = [
+            Code::Int(6),
+            Code::set("cell"),
+            Code::get("other"),
+            Code::Return,
+        ];
+        let read = [Code::get("read"), Code::call_value(0), Code::Return];
+        let taken = [
+            Code::get("write"),
+            Code::call_value(0),
+            Code::Pop,
+            Code::get("other"),
+            Code::get("store.cell"),
+            Code::get("store.other"),
+            Code::Pack(3),
+            Code::Return,
+        ];
+        let frozen = [freezing()];
+        let nil = || SurfaceValue::Nil;
+
+        assert_eq!(
+            run(Code::Int(13), &frozen, &through_the_closure),
+            gives(&[number(5.0)])
+        );
+        assert_eq!(run(Code::Int(13), &frozen, &by_name), gives(&[number(6.0)]));
+        assert_eq!(run(Code::Nil, &guarded, &read), gives(&[nil()]));
+        assert_eq!(
+            run(Code::Nil, &guarded, &taken),
+            gives(&[number(5.0), nil(), nil()])
+        );
+    }
+
+    #[test]
+    fn a_closure_entered_before_its_global_was_bound_writes_the_variable_it_is_bound_to() {
+        let rebinds = [
+            Code::Nil,
+            Code::local("other"),
+            Code::var_ptr("other"),
+            Code::global("cell"),
+            Code::Void,
+            Code::Return,
+        ];
+        let lates = [
+            Code::get("rebind"),
+            Code::call_value(0),
+            Code::Pop,
+            Code::get("cell"),
+            Code::set("seen"),
+            Code::Int(7),
+            Code::set("cell"),
+            Code::get("cell"),
+            Code::Return,
+        ];
+        let store = [Code::MakeTable { pairs: 0 }, Code::local("store")];
+        let handlers = [
+            Code::str("__index"),
+            Code::get("asked"),
+            Code::str("__newindex"),
+            Code::get("store"),
+            Code::MakeTable { pairs: 2 },
+        ];
+        let before = [
+            local_function("rebind", "\0rebind", &[], &[], &rebinds),
+            local_function("late", "\0late", &[], &["cell", "rebind"], &lates),
+            Statement::new(&store),
+            asked_function(),
+            given(&handlers),
+        ];
+        let code = [
+            Code::get("late"),
+            Code::call_value(0),
+            Code::get("cell"),
+            Code::get("store.cell"),
+            Code::get("store.seen"),
+            Code::Pack(4),
+            Code::Return,
+        ];
+        let nil = || SurfaceValue::Nil;
+
+        assert_eq!(
+            then(&[], &before, &code),
+            gives(&[number(7.0), number(7.0), nil(), nil()])
+        );
+    }
+
+    #[test]
+    fn a_write_of_a_global_bound_to_another_global_is_a_write_of_that_one_to_a_guarded_table() {
+        let store = [Code::MakeTable { pairs: 0 }, Code::local("store")];
+        let handlers = [
+            Code::str("__newindex"),
+            Code::get("store"),
+            Code::MakeTable { pairs: 1 },
+        ];
+        let before = [
+            Statement::new(&[Code::GlobalPtr("second".into()), Code::global("first")]),
+            Statement::new(&store),
+            given(&handlers),
+        ];
+        let raw = Code::call_std("rawget", 2);
+        let code = [
+            Code::Int(5),
+            Code::set("first"),
+            Code::get("store.second"),
+            Code::get("store.first"),
+            Code::get("_G"),
+            Code::str("second"),
+            raw,
+            Code::Pack(3),
+            Code::Return,
+        ];
+        let nil = || SurfaceValue::Nil;
+
+        assert_eq!(
+            then(&[], &before, &code),
+            gives(&[number(5.0), nil(), nil()])
+        );
+    }
+
+    #[test]
+    fn a_dotted_name_that_is_written_names_a_variable_of_its_whole_spelling() {
+        let code = [
+            Code::Int(10),
+            Code::global("a"),
+            Code::Int(99),
+            Code::set("a.b"),
+            Code::get("a"),
+            Code::get("_G"),
+            Code::str("a.b"),
+            Code::Index,
+            Code::Pack(2),
+            Code::Return,
+        ];
+
+        assert_eq!(evaluate(&code), gives(&[number(10.0), number(99.0)]));
+    }
+
+    #[test]
     fn a_write_that_declares_nothing_gives_a_variable_what_a_reference_holds() {
         let own = [
             Code::Int(1),
@@ -1625,8 +1863,35 @@ mod tests {
             Code::Return,
         ];
 
+        let every = |name: &str| Code::SetVar {
+            name: name.into(),
+            write: Write::Every,
+        };
+        let own_every = [
+            Code::Int(1),
+            Code::local("x"),
+            Code::var_ptr("x"),
+            every("x"),
+            Code::get("x"),
+            Code::Return,
+        ];
+        let other_every = [
+            Code::Int(2),
+            Code::set("g"),
+            Code::GlobalPtr("g".into()),
+            every("h"),
+            Code::Int(3),
+            Code::set("g"),
+            Code::get("h"),
+            Code::get("g"),
+            Code::Pack(2),
+            Code::Return,
+        ];
+
         assert_eq!(evaluate(&own), gives(&[number(1.0)]));
         assert_eq!(evaluate(&other), gives(&[number(2.0), number(3.0)]));
+        assert_eq!(evaluate(&own_every), gives(&[number(1.0)]));
+        assert_eq!(evaluate(&other_every), gives(&[number(2.0), number(3.0)]));
     }
 
     #[test]

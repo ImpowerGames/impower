@@ -30,6 +30,8 @@ pub enum Write {
     Global,
     /// To the local it declares for a function's `...`, which keeps every value it is given.
     Varargs,
+    /// To the variable the name reads, keeping every value it is given: the flags of a write to `...` without the one that declares, which no compiler writes.
+    Every,
 }
 
 /// One instruction as a test writes it. A string, a number and a symbol are written out where a packed instruction holds their index, and a jump names the instruction of its statement that it lands on, counted from 0.
@@ -734,6 +736,7 @@ impl Writer {
                     Write::Local => 1,
                     Write::Global => 3,
                     Write::Varargs => 5,
+                    Write::Every => 4,
                 };
                 (23, flags, 0, self.string(name.as_bytes()))
             }

@@ -365,7 +365,13 @@ const NUMBERS: [f64; 10] = [
     f64::NAN,
 ];
 
-const WRITES: [Write; 4] = [Write::Assign, Write::Local, Write::Global, Write::Varargs];
+const WRITES: [Write; 5] = [
+    Write::Assign,
+    Write::Local,
+    Write::Global,
+    Write::Varargs,
+    Write::Every,
+];
 
 const OPERATORS: [IntrinsicOp; 26] = [
     IntrinsicOp::Add,

@@ -238,10 +238,10 @@ struct Linker<'program> {
     library: &'program Library,
     names: Vec<Name>,
     globals: Vec<GlobalName>,
-    slots: BTreeMap<&'program [u8], GlobalSlot>,
+    slots: BTreeMap<Vec<u8>, GlobalSlot>,
     namespaces: BTreeMap<&'program [u8], u8>,
     flows: BTreeMap<&'program [u8], SymbolId>,
-    assigned: BTreeSet<&'program [u8]>,
+    assigned: BTreeSet<Vec<u8>>,
 }
 
 impl<'program> Linker<'program> {
@@ -263,11 +263,8 @@ impl<'program> Linker<'program> {
             Instruction::VarPtr {
                 name,
                 scope: PointerScope::Nearest | PointerScope::Global,
-            }
-            | Instruction::CallVar { name, .. } => {
-                let written = place::parse(self.bytes(name));
-                self.variable(name, written.first);
-            }
+            } => self.refer(name),
+            Instruction::CallVar { name, .. } => self.called(name),
             Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
                 self.function(name)?;
             }
@@ -351,7 +348,7 @@ impl<'program> Linker<'program> {
     }
 
     /// The slot of the global named `name`, which is given one when it has none.
-    fn slot(&mut self, name: &'program [u8]) -> Option<GlobalSlot> {
+    fn slot(&mut self, name: &[u8]) -> Option<GlobalSlot> {
         if let Some(slot) = self.slots.get(name) {
             return Some(*slot);
         }
@@ -360,7 +357,7 @@ impl<'program> Linker<'program> {
             name: name.into(),
             namespace: None,
         });
-        self.slots.insert(name, slot);
+        self.slots.insert(name.to_vec(), slot);
         Some(slot)
     }
 
@@ -373,17 +370,31 @@ impl<'program> Linker<'program> {
         self.fallbacks(name, &written);
     }
 
-    /// Resolves the variable that an instruction writes by the string `name`, and notes the name as one the program assigns unless the write declares a local.
+    /// Resolves the variable that an instruction writes by the string `name`, and notes the name as one the program assigns unless the write declares a local. A write names its variable by its whole spelling without the mark, dots included: only a read takes a dotted name apart.
     fn write(&mut self, name: StringIndex, assignment: Assignment) {
-        let written = place::parse(self.bytes(name));
-        self.variable(name, written.first);
+        let written = place::parse(self.bytes(name)).path();
+        self.variable(name, &written);
         if assignment.is_global() || !assignment.declares() {
-            self.assigned.insert(written.first);
+            self.assigned.insert(written);
+        }
+    }
+
+    /// Resolves the variable that an instruction takes a reference to by the string `name`, which it names by its whole spelling without the mark, as a write does.
+    fn refer(&mut self, name: StringIndex) {
+        let written = place::parse(self.bytes(name)).path();
+        self.variable(name, &written);
+    }
+
+    /// Resolves the variable that a `CallVar` names by the string `name`, unless the name is dotted: the call takes its callee from the read before it, and a dotted name is no variable's own.
+    fn called(&mut self, name: StringIndex) {
+        let written = place::parse(self.bytes(name));
+        if written.members.is_empty() {
+            self.variable(name, written.first);
         }
     }
 
     /// Gives the variable that the string `name` names the slot of its global, which is named `global`: the string without the mark of a declaration, since a global never carries one.
-    fn variable(&mut self, name: StringIndex, global: &'program [u8]) {
+    fn variable(&mut self, name: StringIndex, global: &[u8]) {
         let slot = self.slot(global);
         if let Some(held) = self.names.get_mut(name.get()) {
             held.global = slot;
@@ -644,6 +655,46 @@ mod tests {
         assert!(name("_G~1.x").dotted && !name("_G~1.x").globals_table);
         assert!(name("math~global.floor").dotted && name("math~global.floor").imported);
         assert_eq!(name("math~global.floor").global, None);
+    }
+
+    #[test]
+    fn a_dotted_name_that_is_written_or_referred_to_is_a_variable_of_its_whole_spelling() {
+        let mut library = library();
+        library.define("math.floor", Builtin::new(type_of));
+        library.define("math.abs", Builtin::new(type_of));
+        let called = Code::CallVar {
+            name: "e.f".into(),
+            arguments: 0,
+        };
+        let packed = Packed::of_scene(&[
+            Code::get("math.abs"),
+            Code::Nil,
+            Code::set("math.floor"),
+            Code::Nil,
+            Code::set("a~1.b"),
+            Code::var_ptr("c.d"),
+            Code::get("e.f"),
+            called,
+            Code::Done,
+        ]);
+
+        let (program, linked) = linked(&packed, &library);
+        let linked = linked.unwrap();
+
+        let name = |name: &str| named(&program, &linked, name);
+        let slot = |written: &str| name(written).global.map(|slot| slot.index());
+        let globals: Vec<&[u8]> = linked
+            .globals()
+            .iter()
+            .map(|global| &*global.name)
+            .collect();
+        assert_eq!(globals, [&b"math"[..], b"math.floor", b"a.b", b"c.d"]);
+        assert_eq!(slot("math.floor"), Some(1));
+        assert_eq!(slot("a~1.b"), Some(2));
+        assert_eq!(slot("c.d"), Some(3));
+        assert_eq!(slot("e.f"), None);
+        assert_eq!(slot("math.abs"), None);
+        assert!(name("math.abs").imported, "no write names `math`");
     }
 
     #[test]

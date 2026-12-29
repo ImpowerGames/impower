@@ -175,6 +175,16 @@ impl Globals {
         global.is_some_and(|global| global.value == Value::VarPtr(cell))
     }
 
+    /// The cell of the variable that the global in `slot` is bound to, which a write of the global reaches, or `None` for a global that is its own.
+    pub(crate) fn bound(&self, slot: GlobalSlot, heap: &Heap) -> Option<CellId> {
+        let global = self.slots.get(slot.index())?;
+        let Value::VarPtr(own) = global.value else {
+            return None;
+        };
+        let reached = referred(heap, own);
+        (reached != own).then_some(reached)
+    }
+
     /// The name of the global whose cell is `cell`, or `None` where the cell is no global's: that of a local a closure captured. A local that refers to a variable holds the variable's cell, so this tells a reference to a global from any other.
     pub(crate) fn name_of_cell(&self, cell: CellId) -> Option<StringId> {
         let held = Value::VarPtr(cell);
