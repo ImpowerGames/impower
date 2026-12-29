@@ -22,7 +22,7 @@ export interface CastParts {
   readonly recorder: CastRecorder;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "moving" | "styled">;
+  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "exitsWithin" | "moving" | "styled">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -40,7 +40,7 @@ export class CastChannel {
 
   protected _pending = new Map<string, CastWrite>();
 
-  protected _hiddenAtOnce: string[] = [];
+  protected _hiddenAtOnce = new Set<string>();
 
   constructor(
     protected readonly _parts: CastParts,
@@ -84,12 +84,12 @@ export class CastChannel {
   }
 
   forget(): void {
-    this._pending.clear();
+    this.dropPending();
   }
 
   unmount(): void {
     this._mounted.clear();
-    this._pending.clear();
+    this.dropPending();
   }
 
   loaded(): void {
@@ -109,9 +109,11 @@ export class CastChannel {
     if (this._port.simulating()) {
       return;
     }
-    this._hiddenAtOnce = Object.entries(instructions.image ?? {}).flatMap(([target, events]) =>
-      this.hides(events) === "plain" ? [target] : [],
-    );
+    for (const [target, events] of Object.entries(instructions.image ?? {})) {
+      if (this.hides(events) === "plain") {
+        this._hiddenAtOnce.add(target);
+      }
+    }
     for (const write of writes) {
       this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
     }
@@ -127,11 +129,15 @@ export class CastChannel {
   }
 
   show(instant: boolean, time?: number): void {
+    const hidden = new Set(this._hiddenAtOnce);
     const pending = this.takePending();
     if (this._port.simulating()) {
       return;
     }
     for (const mount of this.live()) {
+      if (!instant) {
+        this.renderLeaving(mount, pending, hidden, time);
+      }
       this.render(mount, instant, time, pending);
     }
   }
@@ -153,7 +159,7 @@ export class CastChannel {
   }
 
   restore(): void {
-    this._pending.clear();
+    this.dropPending();
     if (this._port.simulating()) {
       return;
     }
@@ -176,8 +182,13 @@ export class CastChannel {
 
   protected takePending(): CastWrite[] {
     const pending = [...this._pending.values()];
-    this._pending.clear();
+    this.dropPending();
     return pending;
+  }
+
+  protected dropPending(): void {
+    this._pending.clear();
+    this._hiddenAtOnce.clear();
   }
 
   protected live(): MountedCast[] {
@@ -194,6 +205,33 @@ export class CastChannel {
     return all;
   }
 
+  protected renderLeaving(mount: MountedCast, pending: CastWrite[], hidden: ReadonlySet<string>, time?: number): void {
+    const cast = this._parts.recorder.cast(mount.key);
+    const entries = cast?.entries ?? [];
+    const own = pending.filter((write) => write.key === mount.key && !entries.some(({ id }) => id === write.id));
+    const dropped = new Map(own.flatMap(({ id, dropped }) => (dropped ? [[id, dropped] as const] : [])));
+    const timed = new Set(own.filter((write) => this.hidesInTime(write)).map(({ id }) => id));
+    for (const id of new Set([...mount.views.keys(), ...timed])) {
+      if (entries.some((entry) => entry.id === id)) {
+        continue;
+      }
+      const running = mount.views.get(id);
+      const entry = dropped.get(id) ?? running?.entry;
+      if (!entry || !(timed.has(id) || (running && this.stillLeaving(running, entry, hidden)))) {
+        delete running?.leaving;
+        continue;
+      }
+      if (entries.some(({ speaker }) => speaker === entry.speaker)) {
+        if (running) {
+          this.remove(mount, id, running, true);
+        }
+        continue;
+      }
+      const writes = own.filter((write) => write.id === id);
+      this.leave(mount, id, this.draw(mount, entry, cast, writes, false, time), entry);
+    }
+  }
+
   protected render(
     mount: MountedCast,
     instant: boolean,
@@ -201,62 +239,59 @@ export class CastChannel {
     pending: CastWrite[] = [],
     rewrite = false,
   ): void {
-    const { recorder, timeline } = this._parts;
-    const cast = recorder.cast(mount.key);
+    const cast = this._parts.recorder.cast(mount.key);
     const entries = cast?.entries ?? [];
     const ids = new Set(entries.map((entry) => entry.id));
-    const speakers = new Set(entries.map((entry) => entry.speaker));
     for (const [id, view] of [...mount.views]) {
-      if (ids.has(id)) {
-        continue;
+      if (!ids.has(id) && (instant || !view.leaving)) {
+        this.remove(mount, id, view, Boolean(view.leaving));
       }
-      const writes = pending.filter((write) => write.key === mount.key && write.id === id);
-      const entry = writes.find((write) => this.hidesInTime(write))?.dropped ?? this.stillLeaving(view);
-      if (instant || !entry || speakers.has(entry.speaker)) {
-        this.remove(mount, id, view);
-        continue;
-      }
-      this.mark(view, entry, cast);
-      this.sync(view, entry, writes, instant, time);
-      this.leave(mount, id, view, entry);
     }
     for (const entry of entries) {
-      let view = mount.views.get(entry.id);
-      delete view?.leaving;
-      const built = !view;
-      if (!view) {
-        view = this.build(mount, entry);
-        mount.views.set(entry.id, view);
-        if (!instant) {
-          timeline.arrivesInGroup(collectNodes(view.group));
-        }
-      }
-      this.mark(view, entry, cast);
-      this.sync(
-        view,
-        entry,
-        pending.filter((write) => write.key === mount.key && write.id === entry.id),
-        instant,
-        time,
-        rewrite,
-      );
-      if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
-        timeline.arrive(collectNodes(view.group));
-      }
+      const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
+      delete this.draw(mount, entry, cast, writes, instant, time, rewrite).leaving;
     }
   }
 
-  protected hidesInTime({ dropped, exits, image }: CastWrite): boolean {
-    return Boolean(dropped && exits && image) && this.hides(image!) === "timed";
+  protected draw(
+    mount: MountedCast,
+    entry: CastEntry,
+    cast: CastState | undefined,
+    writes: CastWrite[],
+    instant: boolean,
+    time?: number,
+    rewrite = false,
+  ): CastEntryView {
+    const { timeline } = this._parts;
+    let view = mount.views.get(entry.id);
+    const built = !view;
+    if (!view) {
+      view = this.build(mount, entry);
+      mount.views.set(entry.id, view);
+      if (!instant) {
+        timeline.arrivesInGroup(collectNodes(view.group));
+      }
+    }
+    view.entry = entry;
+    this.mark(view, entry, cast);
+    this.sync(view, entry, writes, instant, time, rewrite);
+    if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
+      timeline.arrive(collectNodes(view.group));
+    }
+    return view;
+  }
+
+  protected hidesInTime({ exits, image }: CastWrite): boolean {
+    return Boolean(exits && image) && this.hides(image!) === "timed";
   }
 
   protected hides(events: readonly ImageInstruction[]): "plain" | "timed" | undefined {
     return pictureHide(events, (e) => this._port.timedPicture(e));
   }
 
-  protected stillLeaving({ leaving }: CastEntryView): CastEntry | undefined {
-    const cut = this._hiddenAtOnce.some((target) => target === leaving?.speaker || ownEntry(leaving?.image, target));
-    return cut ? undefined : leaving;
+  protected stillLeaving({ group }: CastEntryView, entry: CastEntry, hidden: ReadonlySet<string>): boolean {
+    const cut = [...hidden].some((target) => target === entry.speaker || ownEntry(entry.image, target));
+    return !cut && this._parts.timeline.exitsWithin(collectNodes(group));
   }
 
   protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {

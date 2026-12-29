@@ -103,6 +103,7 @@ function castOf(entries: CastEntry[] = []) {
       }
       return now.exiting;
     },
+    exitsWithin: () => now.exiting,
     moving: () => now.moving,
     styled: (event: string) => (event === "show" ? now.shows : now.hides),
     arrive: (elements: Element[]) => void log.push(["arrive", ...elements.map(({ id }) => id)]),
@@ -260,6 +261,7 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     t.state.latest = "sam";
     mia.image = { portrait: hides({}) };
     t.queue({ image, exits: true, dropped: mia });
+    t.record({ portrait: image });
     t.channel.show(false, 40);
     return { t, mia, mount, shown: () => [...mount.views.keys()] };
   };
@@ -311,11 +313,19 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     expect([...mount.views.keys()]).toEqual([1]);
   });
 
-  test("makes room at once for a new card of the same character", () => {
+  test("makes room at once for a new card of the same character, and for a cast drawn at once, whatever its style", () => {
+    const drawnAtOnce = hiding();
+    drawnAtOnce.t.now.hides = true;
+    drawnAtOnce.t.now.moving = true;
+    drawnAtOnce.t.channel.show(true);
+    expect([drawnAtOnce.shown(), drawnAtOnce.t.leaving]).toEqual([[1], []]);
     const { t, shown } = hiding();
+    t.now.hides = true;
+    t.now.moving = true;
     t.state.entries.push(cardOf(2, "mia"));
     t.channel.show(false);
     expect(shown()).toEqual([1, 2]);
+    expect(t.leaving).toEqual([]);
     t.endExits();
     expect(shown()).toEqual([1, 2]);
   });
@@ -331,6 +341,59 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
       t.record({ [target]: image });
       t.channel.show(false);
       expect(shown()).toEqual(cards);
+    }
+  });
+
+  test("stays until its exit ends when its words kept it for a line and a later line drops it", () => {
+    for (const exiting of [true, false]) {
+      const mia = cardOf(0, "mia", { text: { dialogue: says("Goodbye.") } });
+      const t = castOf([mia]);
+      const mount = t.mount();
+      mia.image = { portrait: hides() };
+      t.queue({ image: hides(), exits: true });
+      t.now.exiting = true;
+      t.channel.show(false);
+      t.took();
+      delete mia.text;
+      t.state.entries.splice(0, 1, cardOf(1, "sam"));
+      t.queue({ kind: "text", target: "dialogue", text: null, dropped: mia });
+      t.now.exiting = exiting;
+      t.channel.show(false);
+      expect([...mount.views.keys()].sort()).toEqual(exiting ? [0, 1] : [1]);
+      expect(t.took("text")).toEqual(exiting ? [["text", true, "dialogue2", null, false, undefined, 0]] : []);
+      t.endExits();
+      expect([...mount.views.keys()]).toEqual([1]);
+    }
+  });
+
+  test("is drawn for a picture that the same line shows and hides in time", () => {
+    const t = castOf([cardOf(1, "sam")]);
+    const mount = t.mount();
+    t.took();
+    const image = [show("mia@happy"), ...hides()];
+    t.now.exiting = true;
+    t.queue({ image, exits: true, dropped: cardOf(0, "mia", { image: { portrait: hides({}) } }) });
+    t.channel.show(false);
+    expect([...mount.views.keys()]).toEqual([1, 0]);
+    expect(t.took("image")).toEqual([["image", "portrait", "portrait0,portrait1", "mia@happy", false, undefined, undefined, true]]);
+    t.endExits();
+    expect([...mount.views.keys()]).toEqual([1]);
+  });
+
+  test("is not ended by a hide with no time that was queued and then dropped, and is ended by one queued before another line", () => {
+    for (const drop of ["forget", "restore", "showText", undefined] as const) {
+      const mia = cardOf(0, "mia");
+      const t = castOf([mia]);
+      const mount = t.mount();
+      t.record({ portrait: hides({}) });
+      if (drop) {
+        t.channel[drop]();
+      }
+      t.record({});
+      t.now.exiting = true;
+      t.state.entries.shift();
+      t.channel.show(false);
+      expect([...mount.views.keys()], drop).toEqual(drop ? [0] : []);
     }
   });
 

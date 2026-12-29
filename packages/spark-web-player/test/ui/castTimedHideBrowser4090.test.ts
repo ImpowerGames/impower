@@ -13,6 +13,8 @@ const LAYER = "portrait { image }";
 
 const CAST = "cast { template.actor { portrait { image } } }";
 
+const TALKING_CAST = "cast { template.actor { portrait { image } dialogue #clear { text } } }";
+
 const FADES = `define style.portrait {
   opacity = 1
   transition = "opacity 0.3s linear"
@@ -145,6 +147,14 @@ describe.each([
     });
   }, 120_000);
 
+  test("a line that shows a portrait and hides it after 0.5s keeps it for that time", async () => {
+    await open(story(portrait, ["Nobody yet.", "[[show portrait mia]] [[hide portrait after 0.5s]] A glimpse."]), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+      expect(new Set(drawnBetween(frames, 180, 420)), tell(frames)).toEqual(new Set([1]));
+      expect(new Set(drawnBetween(frames, 720, 1000)), tell(frames)).toEqual(new Set([0]));
+    });
+  }, 120_000);
+
   test("a second hide with no time, on the next line, ends the fade of the first", async () => {
     await open(story(portrait, [SHOWING, "[[hide portrait over 4s]] Quietly.", "[[hide portrait]] Nobody sees."]), async (page) => {
       const fading = await call<Frame[]>(page, "advance", ".portrait", 300);
@@ -180,6 +190,27 @@ describe("in Chromium, a cast's card during and after a timed hide (I-4090)", ()
       const frames = await call<Frame[]>(page, "advance", ".portrait", 1300);
       expect(new Set(drawnBetween(frames, 0, 320)), tell(frames)).toEqual(new Set([1]));
       expect(await cards(page), tell(frames)).toBe(0);
+    });
+  }, 120_000);
+
+  test("a card kept by its words goes on fading when the next line drops it for another character", async () => {
+    await open(story(TALKING_CAST, [SHOWING, "MIA: [[hide portrait over 2s]] Goodbye.", LEO]), async (page) => {
+      await call(page, "advance", ".portrait", 300);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 2300);
+      const told = tell(frames);
+      expect(Math.min(...drawnBetween(frames, 100, 400, "mia")), told).toBeGreaterThan(0.3);
+      expectFalls(drawnBetween(frames, 0, 2300, "mia"), told);
+      expect(drawnOf(frames.at(-1)!.looks, "leo"), told).toBe(1);
+      expect(await cards(page), told).toBe(1);
+    });
+  }, 120_000);
+
+  test("a character who comes back during a hide has one card, even with a style that fades it out", async () => {
+    await open(story(CAST, [SHOWING, "[[hide portrait over 4s]] Quietly.", "MIA: [[show portrait mia]] Back."], FADES), async (page) => {
+      await call(page, "advance", ".portrait", 200);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+      expect(Math.max(...frames.filter(({ at }) => at > 60).map(({ looks }) => looks.length)), tell(frames)).toBe(1);
+      expect(drawnOf(frames.at(-1)!.looks, "mia"), tell(frames)).toBe(1);
     });
   }, 120_000);
 

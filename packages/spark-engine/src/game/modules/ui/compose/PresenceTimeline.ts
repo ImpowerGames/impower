@@ -622,10 +622,18 @@ export class PresenceTimeline {
     return exit;
   }
 
+  exitsWithin(roots: readonly Element[]): boolean {
+    return this.exitsIn(roots).length > 0;
+  }
+
   afterExits(roots: readonly Element[], work: (cut?: boolean) => void): boolean {
-    const exits = [...this._exits].filter(({ elements }) => elements.some((el) => roots.some((root) => isWithin(el, root))));
+    const exits = this.exitsIn(roots);
     this.onceGone(exits, work);
     return exits.length > 0;
+  }
+
+  protected exitsIn(roots: readonly Element[]): PictureExit[] {
+    return [...this._exits].filter(({ elements }) => elements.some((el) => roots.some((root) => isWithin(el, root))));
   }
 
   exiting(target: string): boolean {

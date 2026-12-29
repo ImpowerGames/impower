@@ -108,6 +108,7 @@ export interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
+  entry?: CastEntry;
   leaving?: CastEntry;
 }
 
