@@ -74,6 +74,36 @@ layout box {
     ]);
   });
 
+  test("the error marks the element's name or the template's class, also after an edit above it", () => {
+    const source = `layout phone {
+  frame { dialogue.big { text } }
+  stream {
+    template.bubble.action { text }
+    template.dialogue.title.big #variant=send { text }
+    template
+      .heading { text }
+  }
+}
+${SCENE}`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }] as never,
+    });
+    const marked = (text: string) =>
+      (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? [])
+        .filter(({ code }) => String(code).startsWith("kind"))
+        .map(({ range }) => text.split("\n")[range.start.line]!.slice(range.start.character, range.end.character))
+        .sort();
+    const words = ["action", "dialogue", "dialogue.title", "dialogue.title", "heading"];
+    expect(marked(source)).toEqual(words);
+    const above = "store wide = true\n\n";
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text: above }],
+    });
+    expect(marked(above + source)).toEqual(words);
+  });
+
   test("a template that holds an element named after a kind gets the element's error alone", () => {
     const source = `layout phone {
   stream {

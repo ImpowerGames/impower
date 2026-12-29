@@ -35,6 +35,7 @@ import {
   lowerBinding,
   lowerBindingFromNodes,
   partClasses,
+  partClassNodes,
   readComponentArgs,
   readParts,
 } from "./sparkleExpressions";
@@ -79,6 +80,11 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
           continue;
         }
         locateProp(element, bindingSpan(name.from, name.to, ctx));
+        const parts = [...sparklePartNodes(entry), ...continuationPartNodes(entry.from, ctx)];
+        const kinds = partClassNodes(parts).filter((word) => isBuiltInLineKind(ctx.read(word.from, word.to)));
+        if (kinds.length > 0) {
+          locateProp(element.classes, bindingSpan(kinds[0]!.from, kinds.at(-1)!.to, ctx));
+        }
       }
       children.push(element);
     } else if (entry.name !== "LuauSparkleElementBlock") {

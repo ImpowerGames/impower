@@ -5,14 +5,14 @@ import { controlFlowBodies } from "./outerElements";
 type Components = Readonly<Record<string, ComponentNode | undefined>>;
 
 export interface KindNamedElement {
-  at: ElementNode;
+  at: ElementNode | ElementNode["classes"];
   named: "element" | "template";
   kind: string;
 }
 
 const namedAfterKinds = (node: ElementNode, components: Components): KindNamedElement[] => {
   if (node.tag === TEMPLATE_TAG) {
-    return [...new Set(node.classes)].filter(isBuiltInLineKind).map((kind) => ({ at: node, named: "template", kind }));
+    return [...new Set(node.classes)].filter(isBuiltInLineKind).map((kind) => ({ at: node.classes, named: "template", kind }));
   }
   return isBuiltInLineKind(node.tag) && !Object.hasOwn(components, node.tag) ? [{ at: node, named: "element", kind: node.tag }] : [];
 };
