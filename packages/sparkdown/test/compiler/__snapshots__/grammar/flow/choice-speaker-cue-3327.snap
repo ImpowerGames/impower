@@ -936,7 +936,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │           ├─ Word [603..605]: "Go"
  │   │   │   │   │   │       │           ├─ Space [605..606]: " "
  │   │   │   │   │   │       │           ├─ TextCommand [606..612]
- │   │   │   │   │   │       │           │   ├─ TextCommand_c1 [606..607]: "<"
+ │   │   │   │   │   │       │           │   ├─ TextCommand_c1 [606..607]
+ │   │   │   │   │   │       │           │   │   └─ TextCommandOpen [606..607]: "<"
  │   │   │   │   │   │       │           │   ├─ TextCommand_c2 [607..611]
  │   │   │   │   │   │       │           │   │   └─ TextCommandContent [607..611]
  │   │   │   │   │   │       │           │   │       ├─ TextCommandContent_c1 607
@@ -957,7 +958,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │           │   │               │       └─ TextCommandControl_c1 [610..611]
  │   │   │   │   │   │       │           │   │               │           └─ TextCommandControlKeyword [610..611]: "x"
  │   │   │   │   │   │       │           │   │               └─ TextCommandWords_c3 611
- │   │   │   │   │   │       │           │   └─ TextCommand_c3 [611..612]: ">"
+ │   │   │   │   │   │       │           │   └─ TextCommand_c3 [611..612]
+ │   │   │   │   │   │       │           │       └─ TextCommandClose [611..612]: ">"
  │   │   │   │   │   │       │           ├─ Space [612..613]: " "
  │   │   │   │   │   │       │           └─ Word [613..616]: "now"
  │   │   │   │   │   │       └─ ChoiceStartText_end 616
@@ -1386,7 +1388,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [860..872]
  │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [860..872]
  │   │   │   │   │   │       │   │   │           ├─ TextCommand [860..868]
- │   │   │   │   │   │       │   │   │           │   ├─ TextCommand_c1 [860..861]: "<"
+ │   │   │   │   │   │       │   │   │           │   ├─ TextCommand_c1 [860..861]
+ │   │   │   │   │   │       │   │   │           │   │   └─ TextCommandOpen [860..861]: "<"
  │   │   │   │   │   │       │   │   │           │   ├─ TextCommand_c2 [861..867]
  │   │   │   │   │   │       │   │   │           │   │   └─ TextCommandContent [861..867]
  │   │   │   │   │   │       │   │   │           │   │       ├─ TextCommandContent_c1 861
@@ -1406,7 +1409,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   │           │   │       │               │   └─ TextCommandArgumentNumber [866..867]: "1"
  │   │   │   │   │   │       │   │   │           │   │       │               └─ TextCommandArgument_c2 867
  │   │   │   │   │   │       │   │   │           │   │       └─ TextCommandContent_c7 867
- │   │   │   │   │   │       │   │   │           │   └─ TextCommand_c3 [867..868]: ">"
+ │   │   │   │   │   │       │   │   │           │   └─ TextCommand_c3 [867..868]
+ │   │   │   │   │   │       │   │   │           │       └─ TextCommandClose [867..868]: ">"
  │   │   │   │   │   │       │   │   │           └─ Word [868..872]: "Wait"
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 872
  │   │   │   │   │   │       │   └─ ChoiceInnerText [872..879]

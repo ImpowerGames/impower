@@ -7,6 +7,7 @@ import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
 import { BuiltinValues } from "../BuiltinValues";
 import { blockFields, heldIn } from "../definitionBlocks";
+import { entriesOf } from "../tableEntries";
 import {
   type AbstractValue,
   NullValue,
@@ -647,7 +648,7 @@ export class StoryVm implements Vm {
       }
       const entries: TableEntry[] = [];
       const known = this.tableOf(table);
-      for (const [key, value] of known ? blockFields(known) : map) {
+      for (const [key, value] of entriesOf<InkObject>(known ? blockFields(known) : map)) {
         if (!isKeyedByReference(key)) {
           entries.push({
             key: canonicalNumber(key) ?? key,

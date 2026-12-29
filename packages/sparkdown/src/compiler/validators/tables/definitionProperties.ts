@@ -2,6 +2,7 @@ import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/mes
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
+import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt } from "../../syntax/fixedFields";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { storyTextOf } from "../../../display/storyParts";
@@ -119,7 +120,7 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   return layers;
 };
 
-const namesInChain = (
+export const namesInChain = (
   read: ProjectReadView,
   type: string,
   name: string,
@@ -218,7 +219,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
   const base = typeLayers(read, type, name);
   const layers =
-    base.length > 0
+    base.length > 0 && name !== KIND_DEFAULTS
       ? [...base, ...namesInChain(read, type, name).flatMap((link) => definitionLayers(read, type, link, link === name))]
       : base;
   return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));
@@ -297,13 +298,27 @@ export interface WrittenTypes {
   declaredValue(type: string, name: string, path: readonly string[]): DeclaredValue | undefined;
 }
 
+export const MAKER = "init";
+
+export interface ArgumentCounts {
+  least: number;
+  most: number | undefined;
+  takesSelf: boolean;
+}
+
 export interface WrittenSignatures {
   functionAt(type: string, name: string, chain: readonly string[], path: readonly string[]): string | undefined;
   makerOf(type: string, chain: readonly string[]): string | undefined;
+  countsAt(type: string, name: string, chain: readonly string[], path: readonly string[]): ArgumentCounts | undefined;
+  makerCounts(type: string, chain: readonly string[]): ArgumentCounts | undefined;
+  countsNamed(name: string): readonly ArgumentCounts[];
+  givesFunctions(): boolean;
 }
 
 export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   read: ProjectReadView;
+  heldLines(type: string, name: string): readonly string[];
+  holdsValue(type: string, name: string, path: readonly string[]): boolean;
   found: Map<string, string>;
   ownNames: Map<string, string>;
 }
@@ -408,7 +423,7 @@ const typeWritten = (
   ];
   if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
   const found = [...new Set([...(typeDeclared ? [typeDeclared] : declared.map(typeOfValue)), ...others])];
-  if (found.includes(ANY_TYPE)) return "";
+  if (found.includes(ANY_TYPE)) return optional ? "" : ANY_TYPE;
   return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
@@ -427,9 +442,27 @@ const functionType = (types: PropertyTypes, type: string, name: string, path: re
   return written !== undefined && !isBuiltinAt(types.read, type, chain, path) ? written : "";
 };
 
+export const functionCounts = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ArgumentCounts | undefined => {
+  const chain = chainNames(types.read, type, name);
+  const counts = types.countsAt(type, name, chain, path);
+  return counts && !isBuiltinAt(types.read, type, chain, path) && !expectedType(types, type, name, path) ? counts : undefined;
+};
+
+export const makerCounts = (types: PropertyTypes, type: string, name: string): ArgumentCounts | undefined => {
+  const counts = types.makerCounts(type, chainNames(types.read, type, name));
+  return counts && !expectedType(types, type, name, [MAKER]) ? counts : undefined;
+};
+
 const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: string): void => {
   const maker = types.makerOf(type, chainNames(types.read, type, name));
   if (maker !== undefined) lines.push(`C${maker}`);
+};
+
+const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
+  if (!nested && !path.includes(ITEM)) return false;
+  const declaredIn = owner.name ?? KIND_DEFAULTS;
+  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
@@ -445,8 +478,11 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
       lines.push("O");
       continue;
     }
-    const written = propertyType(types, type, name, property, at, nested, open) || (nested ? "" : functionType(types, type, name, at));
+    const found = propertyType(types, type, name, property, at, nested, open);
+    const holdsValue = () => types.holdsValue(type, property.owner.name ?? KIND_DEFAULTS, at);
+    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (holdsValue() ? ANY_TYPE : "");
     if (written) lines.push(`T${written}`);
+    if (mayLack(types, type, property, path, nested)) lines.push("Q");
     lines.push(`${nested ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at);
   }
@@ -555,6 +591,7 @@ export const definitionTypeShape = (types: PropertyTypes, type: string): string 
   if (knownAt(made, type, []).described) {
     lines.push("D");
     writeMaker(lines, types, type, KIND_DEFAULTS);
+    lines.push(...types.heldLines(type, KIND_DEFAULTS));
     writeShape(lines, types, made, type, KIND_DEFAULTS, []);
   }
   for (const name of read.names(type)) {
@@ -563,6 +600,7 @@ export const definitionTypeShape = (types: PropertyTypes, type: string): string 
     if (!knownAt(layers, type, []).described) continue;
     lines.push(`N${name}`);
     writeMaker(lines, types, type, name);
+    lines.push(...types.heldLines(type, name));
     writeShape(lines, types, layers, type, name, []);
   }
   return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
@@ -575,9 +613,8 @@ export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {
 
 export const isRecursiveType = (read: ProjectReadView, type: string): boolean => read.get(RECURSIVE_TYPES, type);
 
-const FIXED_FIELD_TYPES: ReadonlySet<string> = new Set(["framing", "morph", "texteffect"]);
-
-export const hasFixedFields = (type: string): boolean => FIXED_FIELD_TYPES.has(type);
+export const fixedFieldsIn = (type: string, path: readonly string[]): FixedFields | undefined =>
+  fixedFieldsAt(type, path.map((segment) => (segment === ITEM ? LIST_ITEM : segment)));
 
 export const knownDefinitionProperties = (
   read: ProjectReadView,
@@ -639,6 +676,30 @@ export interface PropertySuggestion {
   path?: readonly string[];
   blocks?: readonly string[];
 }
+
+const FIXED_BLOCKS: ReadonlyMap<string, string> = new Map([[ITEM, LIST_ITEM], [AUTHORED_NAME, AUTHORED_NAME]]);
+
+export const suggestedFixedField = (type: string, path: readonly string[], key: string): PropertySuggestion | undefined => {
+  const { names, entry } = fixedFieldsIn(type, path)!;
+  const places = fixedFieldPlaces(type).map((place) => place.map((segment) => (segment === LIST_ITEM ? ITEM : segment)));
+  const placed = (wanted: string): PropertySuggestion | undefined => {
+    const [found, ...others] = places.filter((place) => place.at(-1) === wanted);
+    if (!found || found.length === 1 || others.length > 0 || isWithin(found, path)) return undefined;
+    const blocks = found.slice(isWithin(path, found) ? path.length : 0, -1);
+    return { key: wanted, path: found, blocks: blocks.map((segment) => FIXED_BLOCKS.get(segment) ?? luauKeyText(segment)) };
+  };
+  const inEntry = entry === undefined ? [] : fixedFieldsIn(type, [...path, entry])!.names;
+  const entered = (wanted: string): PropertySuggestion => ({ key: wanted, path: [...path, entry === LIST_ITEM ? ITEM : entry!, wanted], blocks: [entry!] });
+  if (inEntry.includes(key)) return entered(key);
+  const exact = placed(key);
+  if (exact) return exact;
+  const [here, ...others] = closeMatches(key, names);
+  if (here) return { key: here, ...(others.length > 0 ? { others } : {}) };
+  const within = closeMatch(key, inEntry);
+  if (within) return entered(within);
+  const elsewhere = closeMatch(key, places.map((place) => place.at(-1)!));
+  return elsewhere ? placed(elsewhere) : undefined;
+};
 
 const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
   block.every((segment, at) => path[at] === segment);

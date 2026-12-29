@@ -1804,15 +1804,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_content [622..628]
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineCommentContent [622..628]: " )then"
  │   │       │   │   │       │       │       │       │   │   └─ LuauLineComment_end 628
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [628..629]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 628
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 628
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 628
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 628
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 628
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [628..629]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [628..629]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 629
+ │   │       │   │   │       │       │       │       │   └─ Newline [628..629]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 629
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 629
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 629
@@ -1926,15 +1918,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_content [662..668]
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineCommentContent [662..668]: " ]then"
  │   │       │   │   │       │       │       │       │   │   └─ LuauLineComment_end 668
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [668..669]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 668
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 668
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 668
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 668
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 668
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [668..669]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [668..669]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 669
+ │   │       │   │   │       │       │       │       │   └─ Newline [668..669]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 669
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 669
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 669
@@ -2048,15 +2032,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_content [702..708]
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineCommentContent [702..708]: " \"then"
  │   │       │   │   │       │       │       │       │   │   └─ LuauLineComment_end 708
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [708..709]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 708
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 708
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 708
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 708
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 708
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [708..709]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [708..709]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 709
+ │   │       │   │   │       │       │       │       │   └─ Newline [708..709]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 709
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 709
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 709
@@ -2170,15 +2146,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_content [742..750]
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineCommentContent [742..750]: " ...then"
  │   │       │   │   │       │       │       │       │   │   └─ LuauLineComment_end 750
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [750..751]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 750
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 750
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 750
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 750
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 750
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [750..751]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [750..751]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 751
+ │   │       │   │   │       │       │       │       │   └─ Newline [750..751]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 751
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 751
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 751
@@ -2292,15 +2260,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_content [784..791]
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineCommentContent [784..791]: " /gthen"
  │   │       │   │   │       │       │       │       │   │   └─ LuauLineComment_end 791
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [791..792]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 791
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 791
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 791
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 791
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 791
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [791..792]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [791..792]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 792
+ │   │       │   │   │       │       │       │       │   └─ Newline [791..792]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 792
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 792
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 792
@@ -2420,15 +2380,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │       │   └─ LuauLineCommentContent [829..838]: " f(x)then"
  │   │       │   │   │       │       │       │       │   │   │       └─ LuauLineComment_end 838
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenNextLineArm_end 838
- │   │       │   │   │       │       │       │       │   └─ LuauThenOperator [838..839]
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_begin 838
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 838
- │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 838
- │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 838
- │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 838
- │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [838..839]
- │   │       │   │   │       │       │       │       │       │   └─ Newline [838..839]: "\n"
- │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 839
+ │   │       │   │   │       │       │       │       │   └─ Newline [838..839]: "\n"
  │   │       │   │   │       │       │       │       └─ LuauThenExpression_end 839
  │   │       │   │   │       │       │       └─ LuauTernaryExpression_end 839
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 839

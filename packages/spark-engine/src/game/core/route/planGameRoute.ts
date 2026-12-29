@@ -23,6 +23,7 @@ export type RouteBudget = Pick<
   | "resumeFrom"
   | "levelZeroStore"
   | "pins"
+  | "played"
   | "callDepthLimit"
 > & {
   startPlans?: (from: string) => StartSetting | undefined;

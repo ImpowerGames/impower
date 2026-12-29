@@ -18,6 +18,21 @@ import {
   SET_DECLARE,
   SET_INITIALIZE,
 } from "../../../../../program/ProgramInstructions";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import diagnostics from "./startingValues.diagnostics.ts";
+
+export type StartingValueRefusal =
+  | "starting-value-not-found"
+  | "starting-value-not-defined"
+  | "starting-value-builtin"
+  | "starting-value-place"
+  | "starting-value-style"
+  | "starting-value-running";
+
+export interface StartingValue {
+  readonly name: string;
+  readonly declarations: readonly VariableAssignment[];
+}
 
 export class VariableAssignment extends ParsedObject {
   // Whether preparation made the assignment a statement that runs (not a
@@ -330,22 +345,6 @@ export class VariableAssignment extends ParsedObject {
       );
     }
 
-    // Initial var x = [intialValue] declaration, not re-assignment
-    if (this.isGlobalDeclaration) {
-      const variableReference = asOrNull(this.expression, VariableReference);
-      if (
-        variableReference &&
-        !variableReference.isConstantReference &&
-        !variableReference.readsVarargs &&
-        !variableReference.NamesFunction(context)
-      ) {
-        this.Error(
-          "A variable must be initialized to a number, string, boolean, constant, or divert target.",
-          variableReference.diagnosticSource,
-        );
-      }
-    }
-
     // Constants are immutable. This has to be checked OUTSIDE the
     // "unresolved name" branch below: constants are now registered in
     // `variableDeclarations`, so `ResolveVariableWithName` finds them and
@@ -402,6 +401,41 @@ export class VariableAssignment extends ParsedObject {
           }
         }
       }
+    }
+  }
+
+  public CheckStartingValue(
+    context: Story,
+    isSetBefore: (source: VariableAssignment, store: VariableAssignment) => boolean,
+  ): void {
+    const reference = asOrNull(this.expression, VariableReference);
+    if (
+      !reference ||
+      this.isConstantDeclaration ||
+      reference.isConstantReference ||
+      reference.readsVarargs ||
+      reference.NamesFunction(context)
+    ) {
+      return;
+    }
+    const source = context.StartingValueNamedBy(reference);
+    const store = this.variableName;
+    if (source === null) {
+      const refusal = diagnostics[context.StartingValueRefusal(reference)];
+      this.Report(report(refusal, { name: reference.name, store }), reference.diagnosticSource);
+      return;
+    }
+    const { name, declarations } = source;
+    if (declarations.includes(this)) {
+      this.Report(report(diagnostics["starting-value-of-itself"], { name }), reference.diagnosticSource);
+      return;
+    }
+    const isLate = (declaration: VariableAssignment) =>
+      this.statementGlobals.includes(declaration) || !isSetBefore(declaration, this);
+    const late = declarations.find(isLate);
+    if (late) {
+      const refusal = diagnostics[late.isDefineDeclaration ? "starting-value-built-later" : "starting-value-set-later"];
+      this.Report(report(refusal, { name, store }), reference.diagnosticSource);
     }
   }
 

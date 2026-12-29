@@ -112,6 +112,18 @@ export const pinsNextOffer = (
   count: number,
 ): boolean => pinned.offers.get(source)?.has(count + 1) ?? false;
 
+export const heldOffersKey = (
+  pinned: PinnedOptions,
+  menus: Iterable<{ sources?: readonly string[] }>,
+): string => {
+  const counts = pinnedOfferCounts(menus, pinned);
+  return [...pinned.offers]
+    .map(([source, offers]) =>
+      Math.min(counts.get(source) ?? 0, Math.max(...offers)),
+    )
+    .join(",");
+};
+
 export const pinnedOfferKey = (source: string, offer: number): string =>
   `${source}:${offer}`;
 
@@ -182,6 +194,37 @@ export const pinnedAtMenu = (
   return indices;
 };
 
+export const playedLeftAt = (
+  due: readonly number[],
+  selected: number,
+): number => {
+  const taken = due.indexOf(selected);
+  return taken >= 0 ? taken : due.length;
+};
+
+const playedLeftByMenu = (
+  menus: readonly RouteChoice[],
+  played: PinnedOptions,
+): number[] => {
+  if (played.offers.size === 0) {
+    return [];
+  }
+  const counts = new Map<string, number>();
+  return menus.map(({ sources = [], selected }) => {
+    const due = pinnedAtMenu(played, sources, counts);
+    for (const source of sources) {
+      counts.set(source, (counts.get(source) ?? 0) + 1);
+    }
+    return playedLeftAt(due, selected);
+  });
+};
+
+export const playedLeftOn = (
+  menus: readonly RouteChoice[],
+  played: PinnedOptions,
+): number =>
+  playedLeftByMenu(menus, played).reduce((total, left) => total + left, 0);
+
 export const offersOf = (menus: readonly RouteChoice[]): Set<string> => {
   const counts = new Map<string, number>();
   const offered = new Set<string>();
@@ -212,6 +255,17 @@ export const pinsTakenOn = (
     }
   }
   return taken;
+};
+
+export const takesEveryPin = (
+  menus: readonly RouteChoice[],
+  pinned: PinnedOptions,
+): boolean => {
+  let pins = 0;
+  for (const offers of pinned.offers.values()) {
+    pins += offers.size;
+  }
+  return pins === 0 || pinsTakenOn(menus, pinned).size === pins;
 };
 
 export const pinnedNotOffered = (

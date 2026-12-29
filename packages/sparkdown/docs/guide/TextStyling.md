@@ -77,7 +77,30 @@ A bare `<b>`, `<i>` or `<u>` only changes the look: its strength is 0, and a cha
 
 Typing `<` in a line or a choice lists every tag, and pointing at a tag or a mark in the editor says what it does and what value it takes.
 
-A tag lasts until its closing tag, or until its line ends. A line ends at a new line, at a `\` that starts a new line, and at a `>` or `>>` break, so `<b>First > second` shows only `First` in bold, just as writing `<b>First` and `second` on two lines would. The `<speed>`, `<pitch>` and `<wait>` tags end there too ([Joining Lines](./JoiningLines.md) 13.4).
+A tag lasts until its closing tag, or until its line ends. A line ends at a new line, at a `\` that starts a new line, and at a `>` or `>>` break, so `<b>First > second` shows only `First` in bold, just as writing `<b>First` and `second` on two lines would. The `<speed>` and `<pitch>` tags last the same way; `<speed>` is described with `<wait>` in [Joining Lines](./JoiningLines.md) 13.4.
+
+Two tags change the pitch of a speaking character's typing voice, and both end at `</pitch>`:
+
+| Tag | What it does |
+| --- | --- |
+| `<pitch=N>`, or `<p=N>` with `</p>` | Sets the pitch of the text to N semitones above the voice's usual pitch, or below it when N is negative. |
+| `<pitch*=N>` | Multiplies the pitch the line works out for the text by N: the rise and fall of the sentence, and what marks and capital letters add (23.4). |
+
+```sparkdown
+define character.BUNNY {
+  name = "Bunny"
+}
+
+scene start
+  BUNNY: I said <pitch*=2>*no*</pitch>, and I meant it.
+  BUNNY: <pitch=-3>Lower now,</pitch> and back in my own voice.
+  BUNNY: <pitch=4>La, <pitch=7>la, <pitch=11>laaa!
+end
+```
+
+The first line raises the stressed word twice as far as `*no*` alone does. The second sets a pitch for two words, then returns to the pitch the line works out for itself. The third is a melody: each tag takes over from the one before, and the last lasts to the end of the line.
+
+One pitch tag is in force at a time. A tag inside another replaces it until its own `</pitch>`, and then the outer one is in force again: in `<pitch=4>One <pitch*=2>*two*</pitch> three</pitch>`, `two` has twice its own pitch, not twice 4. `<pitch*=1>` changes nothing, `<pitch*=0>` holds the voice at its usual pitch, and a negative N turns a rise into a fall. On a line no character speaks, `<pitch*=N>` changes nothing, because such a line works out no pitch to multiply. Write `*=` right after `pitch`, with no space before it.
 
 ## 23.4 How a voice stresses a mark
 

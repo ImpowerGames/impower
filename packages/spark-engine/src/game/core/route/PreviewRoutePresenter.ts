@@ -155,6 +155,7 @@ const optionsOf = (
         text: option.text,
         offer: option.offer,
         ...(option.pinned ? { pinned: true as const } : {}),
+        ...(option.played ? { played: true as const } : {}),
       });
     }
   }
@@ -200,8 +201,8 @@ const placedDecision = (
     kind: decision.kind,
     location,
     text:
-      decision.kind === "auto" || decision.kind === "pinned"
-        ? (decision.option ?? "")
+      decision.option !== undefined
+        ? decision.option
         : (forcedArm?.head ??
           conditionText(
             source?.lineText(location.uri, location.range.start.line) ?? "",
@@ -210,6 +211,9 @@ const placedDecision = (
     ...(decision.options ? { options } : {}),
     ...(menu ? { menu } : {}),
     ...(decision.notFollowed ? { notFollowed: true as const } : {}),
+    ...(decision.playedNotFollowed
+      ? { playedNotFollowed: decision.playedNotFollowed }
+      : {}),
     ...(unofferedPins.length > 0 ? { unofferedPins } : {}),
     ...(decision.verdict !== undefined ? { verdict: decision.verdict } : {}),
     ...(forcedArm ? { arm: forcedArm.arm } : {}),
@@ -223,6 +227,7 @@ export const previewRouteOf = (
   pinned: PinnedOptions,
   tunnelEnds: boolean,
   source?: ScriptSource,
+  played?: PinnedOptions,
 ): PreviewRoute => {
   const lineOf = (address: ProgramAddress) => {
     const location = view.scriptLocationOf(address);
@@ -236,6 +241,7 @@ export const previewRouteOf = (
     source && structureReader(view, source),
     pinned,
     source && alternatorReader(view, source),
+    played,
   );
   const forcedLines = forcedLinesOf(
     view,

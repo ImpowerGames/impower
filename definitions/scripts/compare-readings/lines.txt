@@ -116,3 +116,25 @@ store s = @`*b _u_ ^c^ b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s
   c */ (softly {f(")")} now) .. Hi. \ # tag
   end @ hud: // c
     | (sighs) > <wait=1> Hi `)` .. > (b)
+title: "My game" -- c
+  more: text /*
+-----  
+scene scene oops(a, b) x -- c
+branch b (a,
+  run "a b.luau"  # tag
+  run 'x' y "z
+  label done extra
+  -> load ->-> a.b(1, /* c
+  <- ^.a] more -- c
+  -> load
+  -> .^.x "s" # t
+store u = @`[[a ((b <c ->d *x [[y /i\`/ > _z_` .. [[z]]
+    * (a b) ( c ) (done) -> d ] {e} f
+  [[  show  portrait  mia:happy:hat~x +none:y + no!ne  with spin 5s over 3 at left wait x5  # tag  ]]  ((stop)) # c
+  ((play sound a+b after 2.5ms to .5 now over -1s loop  ##)) [[ # only ]] (( fade to -1 over 5st ))
+  [[none+mia:]] [[over]] [[#]] [[ clear ]]  [[a\]b]] ((a\)b)) ((write x y at))
+  [[play intro]] [[open menu to é@x]] ((load a)) [[x]
+  Hi <  no> <a b  c = 0x1F > <wait= -1.5e3 ><wait=x 1 ><b\> <-> <=1> <5 .5>< > <a=> <x= > <n=1.>.
+  row #tone=soft\, .a { text "a \n \" <color=#ff00aa>x</color> <zap a> <size="2em"> </zap-2=rgb(1, 2)> <sizes> hsla(1)" }
+  text 'it\'s <b>#abc</b> <line-height="x>y"> <q>' #color="#fff {a} \x"
+define style.card { border = "1px solid rgb(0,0,0) calc(1em + 2px * 3 / 4 - 50%) url(x" color = #abc }

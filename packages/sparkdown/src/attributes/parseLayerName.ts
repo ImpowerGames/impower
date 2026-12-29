@@ -1,6 +1,6 @@
 import type { ParsedLayerName } from "./types";
 
-export const ATTRIBUTE_WORD = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
+export const ATTRIBUTE_WORD = /^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/;
 
 const LOOK_ALIKE_SPACE = /[^\S \t]|[᠎​⁠]/u;
 
@@ -27,12 +27,7 @@ export const parseLayerName = (source: string): ParsedLayerName => {
       `Layer "${source}" holds a space character that is not an ordinary space. Separate its words with ordinary spaces.`,
     );
   }
-  let name = trimSpaces(source.replaceAll("\t", " "));
-  if (name.startsWith("_")) {
-    const end = name.indexOf("_", 1);
-    if (end < 0) return invalid(`Layer "${source}" has no closing underscore.`);
-    name = trimSpaces(name.slice(1, end));
-  }
+  const name = trimSpaces(source.replaceAll("\t", " "));
   const parts = name.split(/ +/);
   if (parts.length > 1 && parts[parts.length - 1] === "default") {
     result.default = true;
@@ -42,7 +37,7 @@ export const parseLayerName = (source: string): ParsedLayerName => {
     result.label = parts.shift() ?? "";
     if (!ATTRIBUTE_WORD.test(result.label)) {
       return invalid(
-        `Layer "${source}" needs a plain name or group.option condition; use hyphens inside words.`,
+        `Layer "${source}" needs a plain name or group.option condition; use underscores inside words.`,
       );
     }
   }

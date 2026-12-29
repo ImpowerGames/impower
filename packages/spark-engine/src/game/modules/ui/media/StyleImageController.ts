@@ -15,7 +15,6 @@ import type { StyleBendReport, StyleImageParams } from "../classes/messages/Styl
 import type { StyleImageRecord, StyleImageRecords, UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ImageState } from "../types/ImageState";
-import type { MotionPhase } from "../types/OwnedMotion";
 import type { LiveClears } from "../utils/liveClears";
 import { pictureShown } from "../utils/pictureSequence";
 import { drawnPicture, showOf, styleImageRecordsByPlace, styleImageRecordsReported } from "../utils/styleImageRecords";
@@ -285,7 +284,7 @@ export class StyleImageController<B extends LineBeat> {
     const name = styleImageTarget(element);
     const named = ownEntry(this._store.state.styleImageNames, name);
     const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
-      this._tree.textElements(key === "*" ? name : `${name}#${key}`).includes(element),
+      this._tree.textElements(key === "*" ? name : `${name}#${key}`, "all").includes(element),
     );
     if (reaching.length === 0) {
       return {};
@@ -540,7 +539,7 @@ export class StyleImageController<B extends LineBeat> {
 
   nameShownOn(element: Element): ImageState[] {
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target).indexOf(element);
+    const index = this._tree.textElements(target, "all").indexOf(element);
     if (index < 0) {
       return [];
     }
@@ -632,7 +631,7 @@ export class StyleImageController<B extends LineBeat> {
       return false;
     }
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target).indexOf(element);
+    const index = this._tree.textElements(target, "all").indexOf(element);
     return !ownEntry(this._store.state.image, target) && !(index >= 0 && ownEntry(this._store.state.image, `${target}#${index}`));
   }
 
@@ -789,8 +788,7 @@ export class StyleImageController<B extends LineBeat> {
   registerStyleBends(
     beat: B | undefined,
     c: { bending?: Element[] } | undefined,
-    phase: MotionPhase,
-  ): boolean {
+  ): void {
     this.pruneStyleImageRecords();
     const changed = [...new Set([...(c?.bending ?? []), ...this._keptLooks, ...this.noteStyleConditions()])].filter((element) =>
       this._port.attached(element),
@@ -801,17 +799,12 @@ export class StyleImageController<B extends LineBeat> {
       c.bending = bending;
     }
     if (!beat || bending.length === 0 || !this._port.moving()) {
-      return false;
+      return;
     }
     const fresh = bending.filter((element) => !this.bends.awaits(element, beat));
-    if (fresh.length === 0) {
-      return false;
-    }
     for (const group of grouped(fresh, (element) => this._port.waitsWith(element))) {
-      const waits = this._port.waitsWith(group[0]!) !== undefined;
-      this.bends.own(beat, group, waits ? "arrive" : phase, waits);
+      this.bends.own(beat, group, this._port.waitsWith(group[0]!) !== undefined);
     }
-    return true;
   }
 
   presenceImages(element: Element): Set<PresenceBlock> {

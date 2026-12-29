@@ -132,7 +132,7 @@ try {
   const run = async (...argv) => {
     const lines = [];
     const status = await main(argv, {
-      ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list }), cwd: () => mine, log: (...a) => lines.push(a.join(" ")),
+      ...liveDeps, tmpdir: () => temp, reviewerSlotRoot: () => path.join(base, "slots"), driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list }), cwd: () => mine, log: (...a) => lines.push(a.join(" ")),
       exec: (cmd, args, cwd, ...rest) => {
         if (cmd === "gh") return gh(args);
         if (cwd === slow && args.includes("status")) return noAnswer;

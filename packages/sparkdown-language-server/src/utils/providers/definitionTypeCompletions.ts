@@ -79,6 +79,7 @@ export const definitionTypeCompletions = (
   tree: Tree,
   define: SyntaxNode,
   offset: number,
+  kinds: readonly string[] = [],
 ): CompletionItem[] | undefined => {
   const read = (from: number, to: number) => document.read(from, to);
   const lineFrom = document.offsetAt({ line: document.positionAt(offset).line, character: 0 });
@@ -87,5 +88,5 @@ export const definitionTypeCompletions = (
   if (isInValueFromEarlierLine(tree.resolveInner(offset, -1), lineFrom)) return undefined;
   if (typing.namesKey || !TYPE_STARTS.test(typing.type) || untypedDefinitionKind(define, read)) return [];
   const { builtin, aliases } = typeNamesInScope(tree, offset, read);
-  return [...aliases, ...builtin].map(typeNameItem);
+  return [...new Set([...aliases, ...kinds, ...builtin])].map(typeNameItem);
 };

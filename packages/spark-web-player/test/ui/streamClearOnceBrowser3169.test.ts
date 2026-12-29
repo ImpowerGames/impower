@@ -107,15 +107,15 @@ describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its
     expect(Math.abs(clear.settled.stream.height - clear.frames[0]!.stream.height)).toBeGreaterThan(0.6);
   });
 
-  test("keeps the leaving page's size while it leaves, with `@carried`, `@latest` and `@last` styles that change size, then moves once to the new page's size", () => {
-    const leavingHeight = clear.frames[0]!.stream.height;
+  test("goes once to the new page's size, with `@carried`, `@latest` and `@last` styles that change size", () => {
     const removed = clear.frames.findIndex((sample) => !entry(sample, "doors locked"));
-    expect(removed).toBeGreaterThan(1);
-    for (const sample of clear.frames.slice(0, removed)) {
-      near(sample.stream.height, leavingHeight, "height while the first page leaves");
-    }
-    const after = [...clear.frames.slice(removed), clear.settled].map((sample) => sample.stream.height);
-    expect(monotonic(after), after.join(", ")).toBe(true);
+    const leaving = clear.frames.findIndex((sample) => entry(sample, "doors locked")!.opacity < 1);
+    expect(leaving).toBeGreaterThan(0);
+    expect(removed).toBeGreaterThan(leaving + 1);
+    const heights = [...clear.frames, clear.settled].map((sample) => sample.stream.height);
+    const jumps = heights.slice(1).flatMap((height, index) => (Math.abs(height - heights[index]!) > 0.6 ? [index + 1] : []));
+    expect(jumps, heights.join(", ")).toEqual([heights.findIndex((height) => Math.abs(height - heights[0]!) > 0.6)]);
+    expect(jumps[0]!, "the box goes to the new page's size as the old one starts to leave").toBeLessThanOrEqual(leaving);
   });
 
   test("moves the carried entry by one layout motion across the clear and the first line's arrival", () => {
@@ -149,10 +149,10 @@ describe("in Chromium, the carried entry of a bottom-stacking stream across a cl
     const [motion] = clear.moves.filter((frames) => entry(frames[0]!, CARRIED)?.layoutMoving);
     near(entry(motion!.at(-1)!, CARRIED)!.top, carried.top, "the carried entry's motion ends at that place");
     const arriving = clear.frames.filter((sample) => (entry(sample, FIRST)?.opacity ?? 0) > 0);
-    expect(arriving.length).toBeGreaterThan(0);
-    for (const frame of arriving) {
-      near(entry(frame, CARRIED)!.top, carried.top, `the carried entry keeps its place while "${FIRST}" arrives`);
-    }
+    expect(arriving.length).toBeGreaterThan(2);
+    const tops = arriving.map((frame) => entry(frame, CARRIED)!.top);
+    expect(Math.abs(tops[0]! - carried.top), `the carried entry is on its way while "${FIRST}" starts to arrive`).toBeGreaterThan(0.6);
+    expect(monotonic(tops), tops.join(", ")).toBe(true);
   });
 
   test("is at the top of the page once the run's last line has landed", () => {
@@ -218,15 +218,17 @@ describe("in Chromium, a clear whose first line extends the carried entry (I-316
     await page?.context().close();
   });
 
-  test("keeps the carried entry and the leaving page's size until the leaving entries are removed", () => {
-    const leavingHeight = clear.frames[0]!.stream.height;
-    const removed = clear.frames.findIndex((sample) => !entry(sample, "one"));
-    expect(removed).toBeGreaterThan(1);
-    for (const sample of clear.frames.slice(0, removed)) {
-      near(sample.stream.height, leavingHeight, "height while the first page leaves");
-      expect(entry(sample, "kept")?.text, "the carried entry while the first page leaves").toBe("kept");
+  test("extends the carried entry as the old ones start to leave, and the box holds the carried entry alone and grows with it", () => {
+    const leaving = clear.frames.findIndex((sample) => (entry(sample, "one")?.opacity ?? 1) < 1);
+    expect(leaving).toBeGreaterThan(0);
+    const page = [...clear.frames.slice(leaving), clear.settled];
+    for (const sample of page) {
+      const carried = sample.entries.find(({ text }) => text.startsWith("kept"))!;
+      expect(carried.text, "the carried entry goes on in the new page").toContain("and a continuation");
+      near(sample.stream.height, carried.height, "the box holds the new page alone");
     }
-    expect(clear.settled.stream.height).toBeGreaterThan(leavingHeight);
+    expect(page.at(-1)!.stream.height).toBeGreaterThan(page[0]!.stream.height);
+    expect(monotonic(page.map((sample) => sample.stream.height))).toBe(true);
   });
 
   test("moves the carried entry by one layout motion, from its place under the leaving entries to the top", () => {

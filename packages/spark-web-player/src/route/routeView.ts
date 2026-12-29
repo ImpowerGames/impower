@@ -8,7 +8,7 @@ import type {
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { RouteTab, StartingValuesViewState } from "./startingValuesView";
 
-export type RouteKind = "pinned" | "auto" | "forced" | "clipped";
+export type RouteKind = "pinned" | "played" | "auto" | "forced" | "clipped";
 
 export const ROUTE_KINDS: readonly RouteKind[] = [
   "pinned",
@@ -21,6 +21,7 @@ export type RouteToggles = Record<RouteKind, boolean>;
 
 export const DEFAULT_ROUTE_TOGGLES: RouteToggles = {
   pinned: true,
+  played: true,
   auto: true,
   forced: true,
   clipped: true,
@@ -28,6 +29,7 @@ export const DEFAULT_ROUTE_TOGGLES: RouteToggles = {
 
 export const ROUTE_KIND_LABELS: Record<RouteKind, string> = {
   pinned: "Pinned",
+  played: "Played",
   auto: "Auto",
   forced: "Forced",
   clipped: "Clipped",
@@ -35,6 +37,7 @@ export const ROUTE_KIND_LABELS: Record<RouteKind, string> = {
 
 export const ROUTE_KIND_MEANINGS: Record<RouteKind, string> = {
   pinned: "Choices you pinned",
+  played: "Choices the preview takes because you last played them.",
   auto: "Choices the preview made where you have no pin",
   forced:
     "Conditions and arms the preview forced to reach the target line; the game would not go this way",
@@ -296,6 +299,7 @@ export const ordinal = (n: number): string => {
 export const decisionText = (decision: PreviewRouteDecision): string => {
   switch (decision.kind) {
     case "pinned":
+    case "played":
     case "auto": {
       const meeting =
         decision.meeting && decision.meeting > 1
@@ -322,6 +326,7 @@ export const kindCounts = (
 ): Record<RouteKind, number> => {
   const counts: Record<RouteKind, number> = {
     pinned: 0,
+    played: 0,
     auto: 0,
     forced: 0,
     clipped: 0,
