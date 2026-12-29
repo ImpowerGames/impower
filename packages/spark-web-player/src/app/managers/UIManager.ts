@@ -1864,6 +1864,11 @@ export default class UIManager extends Manager {
     return (pending?.owner === this && pending.params.beat === follows) || this._waitingBatches.some(({ beat }) => beat === follows);
   }
 
+  protected queueFollower(msg: NotificationMessage, follows: number): void {
+    const last = this._waitingBatches.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
+    this._waitingBatches.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
+  }
+
   protected awaitSwap(batch: Waiting): boolean {
     const waiting = this._swapWait;
     if (waiting?.batch === batch) {
@@ -4994,7 +4999,11 @@ export default class UIManager extends Manager {
     }
     const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
-      this._waitingBatches.push({ messages: [], direct: { msg }, ...(follows === undefined ? {} : { follows }) });
+      if (follows === undefined) {
+        this._waitingBatches.push({ messages: [], direct: { msg } });
+      } else {
+        this.queueFollower(msg, follows);
+      }
       return;
     }
     if (follows !== undefined && !this._runningDirect) {
