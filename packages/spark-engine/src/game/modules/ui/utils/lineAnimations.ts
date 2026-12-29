@@ -151,9 +151,10 @@ export const enqueueAnimation = (
   animation: Animation,
   animationMap: Map<Element, Animation[]>,
   searchForAll: (parent: Element, target: string) => Element[],
+  answersTo: (element: Element, target: string) => boolean = (el, target) => el.isMatch(target),
 ): void => {
   const selector = animation.target?.$name ?? "self";
-  const animateEls = selector === "self" || element.isMatch(selector) ? [element] : searchForAll(element, selector);
+  const animateEls = selector === "self" || answersTo(element, selector) ? [element] : searchForAll(element, selector);
   for (const animateEl of animateEls) {
     if (!animationMap.has(animateEl)) {
       animationMap.set(animateEl, []);

@@ -245,7 +245,7 @@ describe("Luau code: a comma with nothing after it", () => {
     const { errorMessages } = collectDiagnostics(
       `function f()\n  local a, g = 1,\n${after}\nend\nscene start\n  Value {f()}.\nend\n`,
     );
-    expect(errorMessages).toEqual([missingValue(got)]);
+    expect(errorMessages).toEqual([missingValue(got), ...(got === "store" ? [coded("store-inside-function")] : [])]);
   });
 
   test("a define after an operator line that ends with a comma", () => {

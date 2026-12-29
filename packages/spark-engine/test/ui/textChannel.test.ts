@@ -50,6 +50,7 @@ function channelOf(places: Record<string, string[]>) {
     store,
     {
       admits: (el) => !now.refuses.has(el.id),
+      passedBy: () => false,
       limited: (el) => now.limited.has(el.id),
       textElements: reach,
       lineTargets: (target) => reach(target).filter((el) => !now.refuses.has(el.id)),
