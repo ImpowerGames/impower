@@ -45,6 +45,16 @@ std::vector<std::string> split(const std::string& text, char separator) {
     return parts;
 }
 
+std::vector<std::string> keysOf(const std::string& path) {
+    std::vector<std::string> keys = split(path, kNextPart);
+    if (path.empty() || path.back() == kNextPart) keys.emplace_back();
+    return keys;
+}
+
+std::vector<std::string> keysInside(const std::string& inside) {
+    return inside.empty() ? std::vector<std::string>{} : keysOf(inside.substr(1));
+}
+
 struct HeldFields {
     bool all = false;
     bool inPlace = false;
@@ -81,6 +91,10 @@ struct ShapeReader {
             if (part[0] == 'a' || part[0] == 'f' || part[0] == 'k') documents.insert(part.substr(1, part.find(kNextPart) - 1));
         return written;
     }
+    static std::pair<std::string, std::string> placeIn(const std::string& written) {
+        const std::size_t end = written.find(kHeldAt);
+        return {written.substr(0, end), written.substr(end + 1)};
+    }
     std::unique_ptr<ShapeLevel> inner() { return std::make_unique<ShapeLevel>(level()); }
     ShapeLevel level() {
         ShapeLevel read;
@@ -111,12 +125,9 @@ struct ShapeReader {
                 break;
             case 'C': read.maker = typeIn(key); break;
             case 'S': read.store = true; break;
-            case 'H':
-            case 'L': {
-                const std::size_t end = key.find(kHeldAt);
-                (line[0] == 'H' ? read.held : read.lists).emplace_back(key.substr(0, end), key.substr(end + 1));
-                break;
-            }
+            case 'H': read.held.push_back(placeIn(key)); break;
+            case 'L': read.lists.push_back(placeIn(key)); break;
+            case 'G': read.tables.push_back(placeIn(key)); break;
             case 'E': return read;
             default: throw std::runtime_error("Unknown definition shape line");
             }
@@ -126,7 +137,7 @@ struct ShapeReader {
 };
 
 bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
-    if (left.type != right.type || left.maker != right.maker || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || left.absent != right.absent || left.held != right.held || left.lists != right.lists || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
+    if (left.type != right.type || left.maker != right.maker || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || left.absent != right.absent || left.held != right.held || left.lists != right.lists || left.tables != right.tables || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
     if (left.items && !sameShape(*left.items, *right.items)) return false;
     return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); });
 }
@@ -466,7 +477,7 @@ struct TableBuilder {
     }
     static std::string typeWritten(const ShapeLevel& root, const std::string& place) {
         const ShapeLevel* level = &root;
-        for (const std::string& key : split(place, kNextPart)) {
+        for (const std::string& key : keysOf(place)) {
             if (key == kOpen) return level->openType;
             auto leaf = level->leaves.find(key);
             if (leaf != level->leaves.end()) return leaf->second;
@@ -491,34 +502,46 @@ struct TableBuilder {
         auto table = get<TableType>(type);
         return table && (table->indexer || table->state != TableState::Sealed);
     }
-    static bool takesList(TypeId type) {
-        type = follow(type);
-        if (auto options = get<UnionType>(type)) return std::any_of(options->options.begin(), options->options.end(), takesList);
-        return holdsItems(type) && !needsField(type);
-    }
-    TypeId listGiven(const std::string& written, const std::vector<std::string>& inside) {
+    std::vector<TypeId> typesInside(const std::string& written, const std::vector<std::string>& inside) {
         std::vector<TypeId> types{typed(written, Use::Value)};
         for (const std::string& key : inside) {
             WrittenNames names = namesOf(types);
-            if (names.unknown) return builtins.anyType;
+            if (names.unknown) return {};
             auto found = names.keys.find(key);
             types = found != names.keys.end() ? found->second : key == kItem ? names.items : std::vector<TypeId>{};
+            types.insert(types.end(), names.others.begin(), names.others.end());
         }
-        return types.empty() || namesOf(types).unknown || std::any_of(types.begin(), types.end(), takesList) ? builtins.anyType : unionOf(types);
+        return types;
+    }
+    static bool mayBeTable(TypeId type) {
+        type = follow(type);
+        if (auto options = get<UnionType>(type)) return std::any_of(options->options.begin(), options->options.end(), mayBeTable);
+        if (auto parts = get<IntersectionType>(type)) return std::any_of(parts->parts.begin(), parts->parts.end(), mayBeTable);
+        if (auto primitive = get<PrimitiveType>(type)) return primitive->type == PrimitiveType::Table;
+        return !get<SingletonType>(type) && !get<FunctionType>(type) && !get<ExternType>(type) && !get<NeverType>(type);
+    }
+    TypeId tableGiven(const std::vector<TypeId>& types) {
+        return types.empty() || std::any_of(types.begin(), types.end(), mayBeTable) ? builtins.anyType : unionOf(types);
+    }
+    bool mayBeList(TypeId type) {
+        type = follow(type);
+        if (auto options = get<UnionType>(type)) return std::any_of(options->options.begin(), options->options.end(), [&](TypeId option) { return mayBeList(option); });
+        return mayBeTable(type) && (namesOf({type}).unknown || (holdsItems(type) && !needsField(type)));
+    }
+    TypeId listGiven(const std::vector<TypeId>& types) {
+        return types.empty() || std::any_of(types.begin(), types.end(), [&](TypeId type) { return mayBeList(type); }) ? builtins.anyType : unionOf(types);
     }
     PathTypes valuesOf(const ShapeLevel& level) {
         PathTypes found;
         addValues(level, found);
-        for (const auto& [place, inside] : level.lists) found.emplace(place + kNextPart + kListGiven + inside, listGiven(typeWritten(level, place), split(inside, kNextPart)));
-        for (const auto& [place, written] : level.held) found.emplace(place + kNextPart + kHeld + written, withHeld(level, split(place, kNextPart), 0, heldIn(written)));
+        for (const auto& [place, inside] : level.lists) found.emplace(place + kNextPart + kListGiven + inside, listGiven(typesInside(typeWritten(level, place), keysInside(inside))));
+        for (const auto& [place, inside] : level.tables) found.emplace(place + kNextPart + kTableGiven + inside, tableGiven(typesInside(typeWritten(level, place), keysInside(inside))));
+        for (const auto& [place, written] : level.held) found.emplace(place + kNextPart + kHeld + written, withHeld(level, keysOf(place), 0, heldIn(written)));
         return found;
     }
     void addValues(const ShapeLevel& level, PathTypes& found) {
         auto addGiven = [&](const std::string& type, TypeId value) {
-            if (type.empty() || type[0] != 'a') return;
-            WrittenNames names = namesOf({value});
-            const bool takesNoTable = !names.unknown && names.tables.empty();
-            found.emplace(pathInside() + kNextPart + kTableGiven, takesNoTable ? value : builtins.anyType);
+            if (!type.empty() && type[0] == 'a') found.emplace(pathInside() + kNextPart + kTableGiven, tableGiven({value}));
         };
         auto addLevel = [&](const std::string& key, const ShapeLevel& inner) {
             within(key, [&] {
