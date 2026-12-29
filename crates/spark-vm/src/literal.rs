@@ -6,13 +6,17 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use crate::heap::{Heap, Table};
-use crate::value::{PART_KIND, PART_TEXT, StoryPart, Value};
+use crate::story_part::{MOST_LEVELS, StoryPart, append_part};
+use crate::value::{SurfaceValue, Value};
 
 /// How many tables inside each other a literal reads. A table nested deeper has no literal form.
 const READ_DEPTH: usize = 8;
 
 /// How many tables inside each other a literal writes. A table nested deeper makes no entry.
 const WRITE_DEPTH: usize = 64;
+
+/// How many tables inside each other a part of story text is read from.
+const PART_DEPTH: usize = MOST_LEVELS + 2;
 
 /// The one key of the literal table that story text reads out as, which holds its parts.
 const PARTS: &[u8] = b"$parts";
@@ -122,7 +126,7 @@ impl Heap {
             Value::Text(text) => {
                 let parts = self.text(text)?.iter().map(|part| LiteralEntry {
                     key: None,
-                    value: part_literal(part),
+                    value: literal_of_plain(&part.plain()),
                 });
                 Some(table_holding(PARTS, list(parts.collect())))
             }
@@ -243,17 +247,52 @@ fn table_holding(key: &[u8], value: Literal) -> Literal {
     }]))
 }
 
-/// A story-text part as a literal: a table of its kind and what the kind holds.
-fn part_literal(part: &StoryPart) -> Literal {
-    let StoryPart::Text { text } = part;
-    let entry = |key: &[u8], value: &[u8]| LiteralEntry {
-        key: Some(Literal::String(key.into())),
-        value: Literal::String(value.into()),
+/// Plain data as a literal: a list as a table of its values without keys, and a map as a table of its entries.
+fn literal_of_plain(plain: &SurfaceValue) -> Literal {
+    match plain {
+        SurfaceValue::Nil => Literal::Nil,
+        SurfaceValue::Bool(boolean) => Literal::Bool(*boolean),
+        SurfaceValue::Number(number) => Literal::Number(*number),
+        SurfaceValue::String(string) => Literal::String(string.clone()),
+        SurfaceValue::List(values) => {
+            let entries = values.iter().map(|value| LiteralEntry {
+                key: None,
+                value: literal_of_plain(value),
+            });
+            list(entries.collect())
+        }
+        SurfaceValue::Map(entries) => {
+            let entries = entries.iter().map(|(key, value)| LiteralEntry {
+                key: Some(Literal::String(key.clone())),
+                value: literal_of_plain(value),
+            });
+            list(entries.collect())
+        }
+    }
+}
+
+/// The plain data that `literal` writes, where `depth` more tables may nest: a table whose entries all have string keys as a map, and one whose entries have none as a list. `None` for any other table, and for one nested deeper, which a list that holds it leaves out.
+fn plain_of_literal(literal: &Literal, depth: usize) -> Option<SurfaceValue> {
+    let table = match literal {
+        Literal::Nil => return Some(SurfaceValue::Nil),
+        Literal::Bool(boolean) => return Some(SurfaceValue::Bool(*boolean)),
+        Literal::Number(number) => return Some(SurfaceValue::Number(*number)),
+        Literal::String(string) => return Some(SurfaceValue::String(string.clone())),
+        Literal::Table(table) => table,
     };
-    list(Vec::from([
-        entry(PART_KIND, PART_TEXT),
-        entry(PART_TEXT, text),
-    ]))
+    let inside = depth.checked_sub(1)?;
+    if table.entries.iter().all(|entry| entry.key.is_none()) {
+        let values = table.entries.iter();
+        let values = values.filter_map(|entry| plain_of_literal(&entry.value, inside));
+        return Some(SurfaceValue::List(values.collect()));
+    }
+    let entries = table.entries.iter().map(|entry| match &entry.key {
+        Some(Literal::String(key)) => Some((key.clone(), plain_of_literal(&entry.value, inside)?)),
+        None | Some(Literal::Nil | Literal::Bool(_) | Literal::Number(_) | Literal::Table(_)) => {
+            None
+        }
+    });
+    Some(SurfaceValue::Map(entries.collect::<Option<_>>()?))
 }
 
 /// The parts of the story text that `table` writes, or `None` when it is not the literal of story text.
@@ -261,7 +300,7 @@ fn parts_of(table: &LiteralTable) -> Option<Vec<StoryPart>> {
     let [
         LiteralEntry {
             key: Some(Literal::String(key)),
-            value: Literal::Table(parts),
+            value: Literal::Table(written),
         },
     ] = table.entries.as_slice()
     else {
@@ -270,40 +309,25 @@ fn parts_of(table: &LiteralTable) -> Option<Vec<StoryPart>> {
     if **key != *PARTS {
         return None;
     }
-    parts.entries.iter().map(part_of).collect()
-}
-
-/// The story-text part that `entry` writes, or `None` when it writes none.
-fn part_of(entry: &LiteralEntry) -> Option<StoryPart> {
-    let LiteralEntry {
-        key: None,
-        value: Literal::Table(part),
-    } = entry
-    else {
-        return None;
-    };
-    let field = |name: &[u8]| {
-        part.entries.iter().find_map(|entry| match entry {
-            LiteralEntry {
-                key: Some(Literal::String(key)),
-                value: Literal::String(value),
-            } if **key == *name => Some(value),
-            LiteralEntry { .. } => None,
-        })
-    };
-    let text = field(PART_TEXT).filter(|_| part.entries.len() == 2)?;
-    (**field(PART_KIND)? == *PART_TEXT).then(|| StoryPart::Text { text: text.clone() })
+    let mut parts = Vec::with_capacity(written.entries.len());
+    for entry in &written.entries {
+        let plain = plain_of_literal(&entry.value, PART_DEPTH).filter(|_| entry.key.is_none());
+        append_part(&mut parts, &StoryPart::read(&plain?)?);
+    }
+    Some(parts)
 }
 
 #[cfg(test)]
 mod tests {
+    use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
 
     use super::{Literal, LiteralEntry, LiteralTable, READ_DEPTH, WRITE_DEPTH};
     use crate::heap::{Closure, Heap, NativeIterator, NextError, Userdata};
     use crate::native::BuiltinId;
-    use crate::value::{StoryPart, SymbolRef, Value};
+    use crate::story_part::{CompiledTag, StoryPart};
+    use crate::value::{SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> Literal {
         Literal::String(bytes.into())
@@ -465,9 +489,15 @@ mod tests {
     #[test]
     fn story_text_reads_out_as_a_table_of_its_parts_and_writes_back_as_story_text() {
         let mut heap = Heap::new();
-        let parts = vec![StoryPart::Text {
-            text: b"Hello."[..].into(),
-        }];
+        let tag = CompiledTag::Closing {
+            name: b"b"[..].into(),
+        };
+        let parts = vec![
+            StoryPart::Text {
+                text: b"Hello."[..].into(),
+            },
+            StoryPart::Tag { tag: Arc::new(tag) },
+        ];
         let text = heap.new_text(parts.clone());
 
         let literal = heap.literal_of(Value::Text(text)).unwrap();
@@ -476,10 +506,16 @@ mod tests {
             keyed(string(b"kind"), string(b"text")),
             keyed(string(b"text"), string(b"Hello.")),
         ]);
-        assert_eq!(
-            literal,
-            whole(vec![keyed(string(b"$parts"), whole(vec![item(part)]))])
-        );
+        let tag = whole(vec![
+            keyed(string(b"name"), string(b"b")),
+            keyed(string(b"closes"), Literal::Bool(true)),
+        ]);
+        let tag = whole(vec![
+            keyed(string(b"kind"), string(b"tag")),
+            keyed(string(b"tag"), tag),
+        ]);
+        let written = whole(vec![item(part), item(tag)]);
+        assert_eq!(literal, whole(vec![keyed(string(b"$parts"), written)]));
         let Value::Text(written) = heap.value_of_literal(&literal) else {
             panic!("the literal of story text writes story text")
         };

@@ -11,12 +11,13 @@ use crate::story;
 ///
 /// use spark_corpus::{Case, CorpusHost};
 /// use spark_program::Program;
-/// use spark_vm::Vm;
+/// use spark_vm::{Vm, VmOptions};
 ///
 /// let case = Case::read("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
 /// let program = Arc::new(Program::from_bytes(&case.program)?);
 ///
-/// assert!(Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost).is_ok());
+/// let library = Arc::new(spark_stdlib::library());
+/// assert!(Vm::new(program, library, CorpusHost, VmOptions::default()).is_ok());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[must_use]

@@ -1,0 +1,12 @@
+as-closures-of-a-scene
+at-the-top-level-of-a-script-a-function-before-a-store-s-function
+at-the-top-level-of-a-script-a-function-starting-on-the-line-an-3d1151fa
+at-the-top-level-of-a-script-a-store-s-function-before-a-function
+at-the-top-level-of-a-script-functions-with-parameters-and-clos-1fcd459e
+at-the-top-level-of-a-script-three-functions-of-a-marked-line
+at-the-top-level-of-a-script-two-functions-of-a-marked-line
+at-the-top-level-of-a-script-two-functions-with-no-semicolon
+in-a-store-s-table
+local-x-false-return-x
+local-y-2-local-x-1-y-return-x
+return-true

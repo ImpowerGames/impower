@@ -1,0 +1,1 @@
+reachable-unknown-global-produces-runtime-error-not-compile-time

@@ -1,0 +1,5 @@
+gives-start-s-locals-the-scene-s-scope
+reads-the-file-s-locals
+runs-a-run-inside-a-scene-where-its-line-stands
+writes-a-member-function-with-the-declarations-not-in-the-scene-above-it
+writes-another-script-s-member-function-after-a-scene-with-the-1028eddc

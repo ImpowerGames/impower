@@ -1,0 +1,7 @@
+a-const-in-a-function-shadows-the-closure-as-a-local
+a-const-in-a-function-shadows-the-local-as-a-local
+a-const-in-a-function-shadows-the-loop-as-a-local
+a-const-in-a-function-shadows-the-outer-block-as-a-local
+a-const-in-a-function-shadows-the-parameter-as-a-local
+a-const-table-in-a-function-stays-mutable-and-its-member-functi-e69e6ad3
+chained-consts-in-a-function-each-shadow-the-one-before

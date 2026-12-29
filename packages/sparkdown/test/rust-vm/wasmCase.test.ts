@@ -1,9 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
-import { rustVmOver, type CreateRustVm, type RustVmModule } from "../../src/rust-vm/RustVm";
+import {
+  rustVmOver,
+  type CreateRustVm,
+  type RustRunOptions,
+  type RustVmModule,
+  type RustVmOptions,
+} from "../../src/rust-vm/RustVm";
 import type { CreateVm, Host, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
@@ -18,10 +24,16 @@ const WASM_DIR = process.env["SPARK_VM_WASM_DIR"];
 
 const PLAIN_LINE: CaseRef = { area: "smoke", name: "scenes-without-explicit-done-auto-terminate-cleanly" };
 
-const CALLS_UNJOINED: CaseRef = {
-  area: "leading-glue-intent",
-  name: "in-a-block-body-where-the-line-break-stays-834a73d8",
-};
+const RATCHET_FOLDER = join(CORPUS_ROOT, "..", "crates", "spark-corpus", "ratchet");
+
+const LISTED: ReadonlyMap<string, readonly string[]> = new Map(
+  readdirSync(RATCHET_FOLDER).map((file) => [
+    file.replace(/\.txt$/, ""),
+    readFileSync(join(RATCHET_FOLDER, file), "utf8").trimEnd().split("\n"),
+  ]),
+);
+
+const CALLS_AHEAD = 'store letter = utf8.char(65)\n';
 
 const PLAYS_TO_A_PROGRESS_CALL = 128;
 
@@ -58,24 +70,40 @@ const packedProgram = (ref: CaseRef): Uint8Array => new Uint8Array(readFileSync(
 
 const declaringProgram = (): Uint8Array => new CaseProgram(new Map([[MAIN_FILE, DECLARES]])).whole;
 
+const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void => {
+  const other = Object.keys(options).filter((name) => !taken.includes(name as keyof T));
+  if (other.length > 0) {
+    throw new Error(`The Rust VM does not take ${other.join(", ")} yet.`);
+  }
+};
+
+const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace"];
+
+const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = ["steps", "callbackSteps", "callDepth", "recordBeatAddresses"];
+
 const surfaceOf =
   (create: CreateRustVm): CreateVm =>
-  (program, host, options) => {
-    if (options !== undefined) {
-      throw new Error("The Rust VM takes no construction options yet.");
-    }
-    const created = create(program, host);
+  (program, host, options = {}) => {
+    only(options, VM_OPTIONS);
+    const created = create(program, host, options);
     if (!created.ok) {
       return created;
     }
-    const vm: Pick<Vm, "standing" | "run"> = {
+    const vm: Pick<Vm, "standing" | "run" | "start" | "call" | "global"> = {
       standing: () => created.vm.standing(),
       run: (runOptions = {}) => {
-        if (Object.keys(runOptions).length > 0) {
-          throw new Error("The Rust VM takes no run options yet.");
-        }
-        return created.vm.run();
+        only(runOptions, RUN_OPTIONS);
+        return created.vm.run(runOptions);
       },
+      start: (target, preset) => {
+        if (target.kind !== "beginning" || preset) {
+          throw new Error("The Rust VM starts a story at its beginning alone, with no preset.");
+        }
+        created.vm.start();
+        return { ok: true, diagnostics: [], conditions: [], skipped: [] };
+      },
+      call: (name, args) => created.vm.call(name, args),
+      global: (name) => created.vm.global(name),
     };
     return { ...created, vm: vm as Vm };
   };
@@ -117,6 +145,7 @@ describe.skipIf(!WASM_DIR)(
     ? "the Rust VM through its development wasm build"
     : "the Rust VM through wasm SKIPPED: SPARK_VM_WASM_DIR names no wasm-bindgen output of spark-vm-wasm, which the Rust workflow builds",
   () => {
+    let glue: WasmGlue;
     let createRustVm: CreateRustVm;
 
     const onRust: PlayOn = (host) => {
@@ -129,7 +158,7 @@ describe.skipIf(!WASM_DIR)(
 
     beforeAll(async () => {
       const folder = WASM_DIR!;
-      const glue = (await import(/* @vite-ignore */ pathToFileURL(join(folder, "spark_vm_wasm.js")).href)) as WasmGlue;
+      glue = (await import(/* @vite-ignore */ pathToFileURL(join(folder, "spark_vm_wasm.js")).href)) as WasmGlue;
       const module = await WebAssembly.compile(readFileSync(join(folder, "spark_vm_wasm_bg.wasm")));
       await glue.default({ module_or_path: module });
       createRustVm = rustVmOver(glue);
@@ -141,6 +170,36 @@ describe.skipIf(!WASM_DIR)(
 
       expect(corpusCase.steps.map((step) => step.op)).toEqual(["createVm", "standing", "run", "run"]);
       replayCase(corpusCase, built, surfaceOf(createRustVm));
+    });
+
+    test.each([...LISTED])("plays the cases of %s that the ratchet lists name, as the corpus records", (area, names) => {
+      for (const name of names) {
+        const ref: CaseRef = { area, name };
+        const corpusCase = readCase(CORPUS_ROOT, ref);
+        const built = new BuiltProgram(buildFolder(ref), new Set(corpusCase.project.keys()));
+
+        replayCase(corpusCase, built, surfaceOf(createRustVm));
+      }
+    });
+
+    test("refuses bytes of options and arguments that are not in the wire form, and plays on", () => {
+      const story = "function twice(n)\n  return n + n\nend\nscene start\n  Hi.\nend\n";
+      const program = new CaseProgram(new Map([[MAIN_FILE, story]])).whole;
+      const unread = "The bytes are not what this call takes, in the VM's wire form.";
+      const noBytes = new Uint8Array(0);
+
+      expect(() => glue.createVm(program, Uint8Array.of(9), CORPUS_HOST)).toThrow(unread);
+      const handle = glue.createVm(program, noBytes, CORPUS_HOST).vm()!;
+      expect(() => handle.run(Uint8Array.of(9))).toThrow(unread);
+      expect(() => handle.call("twice", Uint8Array.of(9))).toThrow(unread);
+
+      const created = createRustVm(program, CORPUS_HOST);
+      if (!created.ok) {
+        throw new Error(created.failure.message);
+      }
+      expect(created.vm.call("twice", [2])).toMatchObject({ ok: true, values: [4] });
+      expect(created.vm.call("missing", [])).toEqual({ ok: false, failure: { kind: "unknownFunction" } });
+      expect(created.vm.run().stop.kind).toBe("beat");
     });
 
     test("returns from each run what the TypeScript VM returns, the fields no case records among them", () => {
@@ -162,14 +221,15 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("answers a program that calls a library function it lacks with the function's name", () => {
-      const created = createRustVm(packedProgram(CALLS_UNJOINED), CORPUS_HOST);
+      const program = new CaseProgram(new Map([[MAIN_FILE, CALLS_AHEAD]])).whole;
+      const created = createRustVm(program, CORPUS_HOST);
 
       expect(created).toEqual({
         ok: false,
         failure: {
           kind: "unknownFunction",
-          name: "__unjoined",
-          message: "The program calls the library function `__unjoined`, which this VM does not have.",
+          name: "utf8.char",
+          message: "The program calls the library function `utf8.char`, which this VM does not have.",
         },
       });
     });

@@ -1,0 +1,1 @@
+a-shadowing-local-is-read-inside-its-function-and-the-const-outside-it

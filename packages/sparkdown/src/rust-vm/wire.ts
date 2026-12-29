@@ -1,6 +1,10 @@
 import type { ProgramAddress } from "../compiler/types/programAddress";
+import type { CompiledDirective, CompiledTag } from "../vm/StoryPart";
 import type {
   Beat,
+  CallFailure,
+  CallRecord,
+  Called,
   ConditionTaken,
   DeclarationDiagnostic,
   Declared,
@@ -8,11 +12,13 @@ import type {
   Ending,
   Failed,
   ProgramFailure,
+  RunOptions,
   RunResult,
   Standing,
   Stop,
   StoryPart,
   Value,
+  VmOptions,
 } from "../vm";
 
 const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused"];
@@ -25,6 +31,9 @@ const STOP_STEP_LIMIT = 4;
 const STOP_DEPTH_LIMIT = 5;
 
 const PART_TEXT = 0;
+const PART_RAW = 1;
+const PART_TAG = 2;
+const PART_DIRECTIVE = 3;
 
 const VALUE_NIL = 0;
 const VALUE_FALSE = 1;
@@ -37,12 +46,20 @@ const VALUE_MAP = 6;
 const FAILURE_MALFORMED = 0;
 const FAILURE_UNKNOWN_FUNCTION = 1;
 
-const SEVERITY_ERROR = 0;
+const CALL_UNKNOWN_FUNCTION = 0;
+const CALL_PAUSED = 1;
+const CALL_RAISED = 2;
+
+const SEVERITIES: readonly (Diagnostic["severity"] | undefined)[] = ["error", "warning"];
 
 export type RunFields = Pick<
   RunResult,
-  "stop" | "standing" | "steps" | "diagnostics" | "conditions" | "draws" | "ambientReads"
+  "stop" | "standing" | "steps" | "diagnostics" | "conditions" | "beatAddresses" | "draws" | "ambientReads"
 >;
+
+export type RustRunOptions = Pick<RunOptions, "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses">;
+
+export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace">;
 
 class WireReader {
   protected readonly _view: DataView;
@@ -160,10 +177,16 @@ const readValue = (wire: WireReader): Value => {
 
 const readPart = (wire: WireReader): StoryPart => {
   const kind = wire.u8();
-  if (kind !== PART_TEXT) {
-    throw new Error(`The Rust VM answered with a part of kind ${kind}, which this reader does not know.`);
+  if (kind === PART_TEXT || kind === PART_RAW) {
+    return { kind: kind === PART_TEXT ? "text" : "raw", text: wire.text() };
   }
-  return { kind: "text", text: wire.text() };
+  if (kind === PART_TAG) {
+    return { kind: "tag", tag: readValue(wire) as unknown as CompiledTag };
+  }
+  if (kind === PART_DIRECTIVE) {
+    return { kind: "directive", directive: readValue(wire) as unknown as CompiledDirective };
+  }
+  throw new Error(`The Rust VM answered with a part of kind ${kind}, which this reader does not know.`);
 };
 
 const readBeat = (wire: WireReader): Beat => ({
@@ -172,13 +195,11 @@ const readBeat = (wire: WireReader): Beat => ({
   display: wire.list(() => readValue(wire)),
 });
 
-const readDiagnostic = (wire: WireReader): Diagnostic => {
-  const severity = wire.u8();
-  if (severity !== SEVERITY_ERROR) {
-    throw new Error(`The Rust VM answered with a diagnostic of severity ${severity}, which this reader does not know.`);
-  }
-  return { severity: "error", message: wire.text(), address: wire.option(() => wire.address()) };
-};
+const readDiagnostic = (wire: WireReader): Diagnostic => ({
+  severity: wire.kind(SEVERITIES, "a severity"),
+  message: wire.text(),
+  address: wire.option(() => wire.address()),
+});
 
 const readDeclarationDiagnostic = (wire: WireReader): DeclarationDiagnostic => ({
   ...readDiagnostic(wire),
@@ -258,6 +279,141 @@ export const decodeRun = (bytes: Uint8Array): RunFields =>
     steps: wire.u64(),
     diagnostics: wire.list(() => readDiagnostic(wire)),
     conditions: wire.list(() => readCondition(wire)),
+    beatAddresses: wire.list(() => wire.address()),
     draws: wire.u32(),
     ambientReads: wire.u32(),
   }));
+
+const readCallRecord = (wire: WireReader): CallRecord => ({
+  diagnostics: wire.list(() => readDiagnostic(wire)),
+  conditions: wire.list(() => readCondition(wire)),
+  draws: wire.u32(),
+  ambientReads: wire.u32(),
+});
+
+const readCallFailure = (wire: WireReader): CallFailure => {
+  const kind = wire.u8();
+  if (kind === CALL_UNKNOWN_FUNCTION) {
+    return { kind: "unknownFunction" };
+  }
+  if (kind === CALL_PAUSED) {
+    return { kind: "paused" };
+  }
+  if (kind === CALL_RAISED) {
+    return { kind: "raised", ...readCallRecord(wire) };
+  }
+  throw new Error(`The Rust VM answered with a call's failure of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeCalled = (bytes: Uint8Array): Called | Failed<CallFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, values: wire.list(() => readValue(wire)), ...readCallRecord(wire) }
+      : { ok: false, failure: readCallFailure(wire) },
+  );
+
+export const decodeGlobal = (bytes: Uint8Array): { readonly value: Value } | null =>
+  whole(bytes, (wire) => wire.option(() => ({ value: readValue(wire) })));
+
+class WireWriter {
+  protected readonly _encoder = new TextEncoder();
+  protected readonly _bytes: number[] = [];
+
+  finish(): Uint8Array {
+    return Uint8Array.from(this._bytes);
+  }
+
+  u8(value: number): void {
+    this._bytes.push(value);
+  }
+
+  flag(value: boolean): void {
+    this.u8(value ? 1 : 0);
+  }
+
+  u32(value: number): void {
+    this.view(4, (view) => view.setUint32(0, value, true));
+  }
+
+  u64(value: number): void {
+    this.view(8, (view) => view.setBigUint64(0, BigInt(value), true));
+  }
+
+  f64(value: number): void {
+    this.view(8, (view) => view.setFloat64(0, value, true));
+  }
+
+  text(value: string): void {
+    const bytes = this._encoder.encode(value);
+    this.u32(bytes.length);
+    for (const byte of bytes) this.u8(byte);
+  }
+
+  list<T>(entries: readonly T[], entry: (value: T) => void): void {
+    this.u32(entries.length);
+    entries.forEach(entry);
+  }
+
+  option<T>(value: T | undefined, some: (value: T) => void): void {
+    this.flag(value !== undefined);
+    if (value !== undefined) some(value);
+  }
+
+  protected view(size: number, write: (view: DataView) => void): void {
+    const bytes = new Uint8Array(size);
+    write(new DataView(bytes.buffer));
+    for (const byte of bytes) this.u8(byte);
+  }
+}
+
+const writeValue = (wire: WireWriter, value: Value): void => {
+  if (value === null) {
+    wire.u8(VALUE_NIL);
+  } else if (typeof value === "boolean") {
+    wire.u8(value ? VALUE_TRUE : VALUE_FALSE);
+  } else if (typeof value === "number") {
+    wire.u8(VALUE_NUMBER);
+    wire.f64(value);
+  } else if (typeof value === "string") {
+    wire.u8(VALUE_STRING);
+    wire.text(value);
+  } else if (Array.isArray(value)) {
+    wire.u8(VALUE_LIST);
+    wire.list(value as readonly Value[], (item) => writeValue(wire, item));
+  } else {
+    wire.u8(VALUE_MAP);
+    wire.list(Object.entries(value), ([key, entry]) => {
+      wire.text(key);
+      writeValue(wire, entry);
+    });
+  }
+};
+
+const whole64 = (value: number | undefined): number | undefined =>
+  value === undefined ? undefined : Math.min(Math.max(Math.floor(value), 0), Number.MAX_SAFE_INTEGER);
+
+const whole32 = (value: number | undefined): number | undefined =>
+  value === undefined ? undefined : Math.min(Math.max(Math.floor(value), 0), 2 ** 32 - 1);
+
+const writing = (write: (wire: WireWriter) => void): Uint8Array => {
+  const wire = new WireWriter();
+  write(wire);
+  return wire.finish();
+};
+
+export const encodeVmOptions = ({ processEscapes = true, collapseWhitespace = true }: RustVmOptions): Uint8Array =>
+  writing((wire) => {
+    wire.flag(processEscapes);
+    wire.flag(collapseWhitespace);
+  });
+
+export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
+  writing((wire) => {
+    wire.option(whole64(options.steps), (steps) => wire.u64(steps));
+    wire.option(whole64(options.callbackSteps), (steps) => wire.u64(steps));
+    wire.option(whole32(options.callDepth), (depth) => wire.u32(depth));
+    wire.flag(options.recordBeatAddresses ?? false);
+  });
+
+export const encodeValues = (values: readonly Value[]): Uint8Array =>
+  writing((wire) => wire.list(values, (value) => writeValue(wire, value)));

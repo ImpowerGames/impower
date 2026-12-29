@@ -97,6 +97,7 @@ impl<H: Host> Vm<H> {
     /// A story that [`Vm::new`] left at its beginning needs no start: a run plays it from there. A start abandons whatever line the story was writing, and the story is no longer untouched.
     pub fn start(&mut self) {
         self.story.place_at_beginning();
+        self.story.line.clear();
         self.story.untouched = false;
     }
 
@@ -108,7 +109,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Puts the story at the top of its program's beginning, or nowhere when the program has none, having executed nothing, called nothing and written nothing.
+    /// Puts the story at the top of its program's beginning, or nowhere when the program has none, having executed nothing and called nothing.
     pub(super) fn place_at_beginning(&mut self) {
         let beginning = self.program.beginning();
         self.position = beginning.map(|sequence| Position::new(sequence, 0, 0));
@@ -116,7 +117,6 @@ impl Story {
         self.paused = false;
         self.stack.clear();
         self.frames.reset();
-        self.line.clear();
     }
 
     /// Takes the story off its program: it stands nowhere, its stack holds nothing, no function is being called, and nothing runs until it is placed.
@@ -251,7 +251,7 @@ mod tests {
     use crate::heap::Table;
     use crate::host::{Host, LogLevel};
     use crate::native::{Builtin, Library, NativeContext, NativeFault};
-    use crate::vm::Vm;
+    use crate::vm::{LineEnd, RunOptions, Stop, Vm, VmOptions};
 
     #[derive(Debug)]
     struct Silent;
@@ -288,14 +288,18 @@ mod tests {
         let mut library = Library::new();
         library.define("display", Builtin::new(shows_nothing));
         let program = Arc::new(Program::from_bytes(&plain_line).unwrap());
-        let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
+        let options = VmOptions::default();
+        let (mut vm, _) = Vm::new(program, Arc::new(library), Silent, options).unwrap();
         let table = vm.story.heap.new_table(Table::new());
-        vm.story.line.show(table, &vm.story.heap);
-        vm.story.line.end();
+        vm.story.show(table);
+        vm.story.end_line(LineEnd::Offered);
+        assert_eq!(vm.story.line.length(), 1);
 
         vm.start();
 
-        assert!(!vm.story.line.has_ended());
-        assert_eq!(vm.story.line.beat(&vm.story.heap), None);
+        assert_eq!(vm.story.line.length(), 0);
+        assert!(!vm.story.line.join());
+        let stop = vm.run(&RunOptions::default()).stop;
+        assert!(matches!(stop, Stop::Ended { last: None, .. }));
     }
 }

@@ -5,12 +5,12 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::ChunkId;
+use spark_program::{Address, ChunkId};
 
 use super::flow::Position;
 use super::frame::FrameKind;
 use super::{Declared, Story};
-use crate::error::{DeclarationDiagnostic, Fault};
+use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::Value;
@@ -31,6 +31,8 @@ struct Guard {
 /// The declaration that is running.
 #[derive(Clone, Debug)]
 pub(super) struct Declaring {
+    /// The declaration's statement.
+    chunk: ChunkId,
     /// The first instruction of the declaration's statement.
     start: Position,
     /// How many frames the call stack holds while the declaration's own code runs.
@@ -41,24 +43,28 @@ pub(super) struct Declaring {
     globals: u32,
     /// The guards the declaration has opened.
     guards: Vec<Guard>,
+    /// The warnings raised while the declaration ran.
+    warnings: Vec<DeclarationDiagnostic>,
 }
 
 impl Story {
-    /// Runs the program's declarations, each to its end, and says what they raised and decided. A program compiled from a Luau script runs none. The story then stands nowhere, with nothing on its stack.
+    /// Runs the program's declarations, each to its end, and says what they raised and decided, the warnings before the errors. A program compiled from a Luau script runs none. The story then stands nowhere, with nothing on its stack.
     pub(super) fn run_declarations(&mut self, host: &mut dyn Host) -> Declared {
         let mut diagnostics = Vec::new();
+        let mut errors = Vec::new();
         self.conditions.clear();
         self.callback_limit = None;
         self.callback_left = None;
         if !self.program.is_luau() {
             let declarations = self.program.initialization().to_vec();
             for declaration in declarations {
-                self.run_declaration(host, declaration, &mut diagnostics);
+                diagnostics.extend(self.run_declaration(host, declaration, &mut errors));
             }
         }
+        diagnostics.extend(errors);
         self.stop();
         self.previous = None;
-        self.line.clear();
+        self.begin_line();
         self.collect_when_wanted();
         Declared {
             diagnostics,
@@ -66,45 +72,41 @@ impl Story {
         }
     }
 
-    /// Runs the declaration whose statement is the chunk `declaration`, in a frame of its own, and adds what it raised to `diagnostics`.
+    /// Runs the declaration whose statement is the chunk `declaration`, in a frame of its own, adds the errors it raised to `errors` and gives its warnings.
     fn run_declaration(
         &mut self,
         host: &mut dyn Host,
         declaration: ChunkId,
-        diagnostics: &mut Vec<DeclarationDiagnostic>,
-    ) {
+        errors: &mut Vec<DeclarationDiagnostic>,
+    ) -> Vec<DeclarationDiagnostic> {
         let held = self.program.holder(declaration);
         let Some((sequence, entry)) = held.map(|(sequence, entry)| (sequence.id(), entry)) else {
-            return;
+            return Vec::new();
         };
         let start = Position::new(sequence, entry, 0);
         let floor = self.stack.len();
-        self.frames.push(FrameKind::Function, None, floor);
+        self.frames.push(FrameKind::Function, None, floor, None);
         self.declaring = Some(Declaring {
+            chunk: declaration,
             start,
             depth: self.frames.depth(),
             own: 0,
             globals: 0,
             guards: Vec::new(),
+            warnings: Vec::new(),
         });
         self.position = Some(start);
         while let Err(fault) = self.declare(host) {
             let Some(declaring) = self.declaring.as_ref() else {
                 break;
             };
-            let (own, depth, global) = (declaring.own, declaring.depth, declaring.globals);
+            let (own, depth) = (declaring.own, declaring.depth);
             let guards = declaring.guards.iter().rev();
             let guard = guards
                 .copied()
                 .find(|guard| (guard.start..guard.end).contains(&own));
-            diagnostics.push(DeclarationDiagnostic {
-                diagnostic: self.diagnostic_of(&fault),
-                declaration: self.chunk(sequence, entry).map_or_else(
-                    || spark_program::Address::new(declaration, 0),
-                    |chunk| chunk.address(own),
-                ),
-                global,
-            });
+            let diagnostic = self.diagnostic_of(&fault);
+            errors.push(self.declared_by(declaring, diagnostic));
             self.aborted = None;
             self.frames.unwind(depth);
             self.frames.end_scopes();
@@ -117,9 +119,37 @@ impl Story {
             self.stack.resize(filled, Value::Nil);
             self.position = Some(start.at(guard.end));
         }
-        let depth = self.declaring.take().map_or(1, |declaring| declaring.depth);
+        let declaring = self.declaring.take();
+        let depth = declaring.as_ref().map_or(1, |declaring| declaring.depth);
         self.frames.unwind(depth.saturating_sub(1));
         self.stack.truncate(floor);
+        declaring.map_or_else(Vec::new, |declaring| declaring.warnings)
+    }
+
+    /// `diagnostic` as the declaration `declaring` raises it: with the instruction of the declaration that is running, and how many of its globals it has declared.
+    fn declared_by(&self, declaring: &Declaring, diagnostic: Diagnostic) -> DeclarationDiagnostic {
+        let at = declaring.start;
+        let chunk = self.chunk(at.sequence(), at.entry());
+        DeclarationDiagnostic {
+            diagnostic,
+            declaration: chunk.map_or_else(
+                || Address::new(declaring.chunk, 0),
+                |chunk| chunk.address(declaring.own),
+            ),
+            global: declaring.globals,
+        }
+    }
+
+    /// Keeps `warning` among those of the declaration that is running, or gives it back where none is.
+    pub(super) fn warn_in_declaration(&mut self, warning: Diagnostic) -> Option<Diagnostic> {
+        let Some(declaring) = self.declaring.as_ref() else {
+            return Some(warning);
+        };
+        let warning = self.declared_by(declaring, warning);
+        if let Some(declaring) = self.declaring.as_mut() {
+            declaring.warnings.push(warning);
+        }
+        None
     }
 
     /// Executes the declaration that is running until its own code runs out.
