@@ -1549,7 +1549,7 @@ export default class UIManager extends Manager {
       },
     };
     (el as any).__sdFollow = follow;
-    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)), () => observer?.takeRecords());
+    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)));
     const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
     const now = () => view?.performance.now() ?? Date.now();

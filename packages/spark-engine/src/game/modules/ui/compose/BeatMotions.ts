@@ -310,11 +310,9 @@ export class BeatMotions {
         }
       }
       this.endLeave(beat);
-      if (beat.pages?.length || beat.afterLeave?.length) {
-        void Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => {
-          this.turnPages(beat, false);
-          this.runAfterLeave(beat);
-        });
+      this.whileSettling(() => this.turnPages(beat, true));
+      if (beat.afterLeave?.length) {
+        void Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => this.runAfterLeave(beat));
       }
     }
   }

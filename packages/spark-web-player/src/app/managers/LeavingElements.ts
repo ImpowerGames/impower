@@ -120,14 +120,11 @@ export class LeavingElements {
     return this.freedIn(scroller).some((el) => isStream(this._leaving.get(el)!.parent));
   }
 
-  without(scroller: HTMLElement, read: () => number, written: () => void): number {
+  without(scroller: HTMLElement, read: () => number): number {
     const aside = this.freedIn(scroller).map((el) => [el, el.style.getPropertyValue("top"), el.style.getPropertyPriority("top")] as const);
     aside.forEach(([el]) => quietly(el, () => el.style.setProperty("top", ASIDE)));
     const found = read();
     aside.forEach(([el, top, priority]) => quietly(el, () => el.style.setProperty("top", top, priority)));
-    if (aside.length > 0) {
-      written();
-    }
     return found;
   }
 

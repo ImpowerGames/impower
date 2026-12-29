@@ -729,7 +729,7 @@
     "test/ui/streamContinueIndicator2788.test.ts": 13.6,
     "test/ui/streamEntries2738.test.ts": 24.5,
     "test/ui/streamEpoch.test.ts": 7.2,
-    "test/ui/streamPageOrderBrowser3803.test.ts": 82,
+    "test/ui/streamPageOrderBrowser3803.test.ts": 97,
     "test/ui/streamPagesBrowser3803.test.ts": 145,
     "test/ui/streamRemount2738.test.ts": 25.8,
     "test/ui/styleAnimationTiming2790.test.ts": 23.6,

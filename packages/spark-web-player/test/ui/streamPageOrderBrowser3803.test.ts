@@ -205,6 +205,69 @@ describe("in Chromium, words that do not wait for their box start with their ent
   }, 60_000);
 });
 
+describe("in Chromium, a stream that keeps to its end while old entries leave (#3803)", () => {
+  test("follows an entry that grows in the moment the reader turns the wheel", async () => {
+    const look = {
+      stream: "#replace=run #stack=bottom",
+      thread: SCROLLED,
+      bubble: SLOW_LEAVE,
+      next: LONG.slice(3, 7).map((line) => `mia [in]: <speed=0>${line} >>`).join("\n") + "\nmia [in]: <speed=0>eight >",
+    };
+    await inPage(story(look), "three", async (page) => {
+      await call(page, "press", [BUBBLE], 250);
+      const left = () =>
+        page.evaluate(() => {
+          const thread = document.querySelector<HTMLElement>("#game-ui .thread")!;
+          return [thread.querySelectorAll("[data-leaving]").length, thread.scrollHeight - thread.clientHeight - thread.scrollTop];
+        });
+      expect(await left()).toEqual([3, 0]);
+      await page.evaluate(() => {
+        const thread = document.querySelector<HTMLElement>("#game-ui .thread")!;
+        const last = Array.from(thread.querySelectorAll<HTMLElement>(".bubble:not([data-leaving])")).at(-1)!;
+        last.style.height = "90px";
+        thread.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
+      });
+      expect(await left()).toEqual([3, 0]);
+    });
+  }, 60_000);
+});
+
+describe("in Chromium, words outside a stream whose page waits start with the line (#3803)", () => {
+  test.each([
+    ["a box that changes its size", "echo { dialogue #clear { text } }", ".echo"],
+    ["a stream that does not wait", "stream.log #advance=auto {\n      template.dialogue.told #variant=in { text }\n    }", ".log .told:last-child"],
+  ])("in %s", async (_name, beside, place) => {
+    const look = {
+      stream: "#replace=run #swap=wait",
+      bubble: SLOW_LEAVE,
+      beside,
+      extra: 'define style.echo {\n  position = "static"\n  transition = "layout 0.1s linear"\n}\n\ndefine style.told {\n  position = "static"\n  transition = "opacity 0.1s linear, layout 0.1s linear"\n}\n\noverride typewriter.dialogue {\n  letter_pause = 0.03\n}',
+      next: "mia [in]: ABCDEFGHIJKLMNOPQRST\n",
+    };
+    await inPage(story(look), "three", async (page) => {
+      await call(page, "press", [BUBBLE], 0);
+      const typed = () =>
+        page.evaluate((where) => {
+          const lettersOf = (selector: string) =>
+            Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector} span`)).filter(
+              (el) => !el.closest("[data-leaving]") && /^[A-T]$/.test(el.textContent!) && el.childElementCount === 0 && Number(getComputedStyle(el).opacity) > 0.5 && getComputedStyle(el).visibility === "visible",
+            ).length;
+          return { outside: lettersOf(where), inside: lettersOf(".thread .bubble"), leaving: document.querySelectorAll("#game-ui .thread [data-leaving]").length };
+        }, place);
+      const frames: Awaited<ReturnType<typeof typed>>[] = [];
+      for (let i = 0; i < 80 && (frames.at(-1)?.inside ?? 0) < 20; i += 1) {
+        await call(page, "watch", [BUBBLE], 16);
+        frames.push(await typed());
+      }
+      const told = JSON.stringify(frames);
+      expect(Math.max(...frames.filter(({ leaving }) => leaving > 0).map(({ outside }) => outside)), told).toBeGreaterThan(3);
+      expect(frames.every(({ outside }, i) => outside >= (frames[i - 1]?.outside ?? 0)), told).toBe(true);
+      expect(frames.filter(({ leaving }) => leaving > 0).every(({ inside }) => inside === 0), told).toBe(true);
+      expect(frames.at(-1), told).toMatchObject({ outside: 20, inside: 20 });
+    });
+  }, 60_000);
+});
+
 describe("in Chromium, a click, a save, a step back and the preview around a turn (#3803)", () => {
   test("a click finishes the turn of a line that went on by itself", async () => {
     const look = {

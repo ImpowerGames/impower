@@ -205,6 +205,13 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     const [line, page] = beatBatches(h);
     expect([line.params.waitsForSwap, page.params.swap]).toEqual([true, true]);
     expect(portraitShows([line]).length).toBeGreaterThan(0);
+    expect(writesOf([page], "outside words")).toEqual([]);
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    h.releaseWords();
+    await wait(h, 30);
+    expect(h.heldPresence().some(({ params }) => params.effects.every(({ presence }: any) => presence === "hide"))).toBe(true);
+    expect(h.startedTexts().map(({ text }) => text)).toContain("outside words");
+    expect(coordinator(h)._finishedExecution).toBe(true);
     await nothingLeft(h, []);
   });
 
@@ -397,6 +404,29 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await wait(h, 4);
     expect(endLeaves(h)).toHaveLength(1);
     expect(shown(h)).toBe("stayed");
+    await nothingLeft(h, ["stayed"]);
+  });
+
+  test("a choice made before the page of its line went out shows the next line, whole after a click", async () => {
+    const h = await playUntil(phone({ ...ACTION, stream: "#replace=run #swap=wait" }, `MIA [receive]: one >\nMIA [receive]: which\n${CHOICE}`), "one");
+    const { motions } = h.game.module.ui as any;
+    const onTurn = motions.onTurn.bind(motions);
+    let chosen = false;
+    motions.onTurn = (...asked: any[]) => {
+      onTurn(...asked);
+      if (!chosen) {
+        chosen = true;
+        queueMicrotask(() => {
+          (coordinator(h) as any).choose(0);
+          coordinator(h)?.onUpdate({ deltaMS: 0 });
+        });
+      }
+    };
+    await clickOn(h);
+    await clickOn(h);
+    expect(shown(h)).toBe("stayed");
+    expect(mountOf(h).awaitingLeave).toBeFalsy();
+    expect(entryIds(h, "stayed")).toHaveLength(1);
     await nothingLeft(h, ["stayed"]);
   });
 
