@@ -401,6 +401,8 @@ const kindSetBy = (types: PropertyTypes, type: string, declaredIn: string, path:
   return types.isKind(kind) && !isBuiltinAt(types.read, type, [declaredIn], path) ? inferredKindType(kind) : undefined;
 };
 
+const typeOfUnset = (type: string, nested: boolean, optional: boolean): string => (nested && optional && hasFixedFields(type) ? ANY_TYPE : "");
+
 const typeWritten = (
   types: PropertyTypes,
   type: string,
@@ -420,7 +422,7 @@ const typeWritten = (
   const optional = declared.length === 0 && owner.name === undefined;
   if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
   const typeDeclared = amended && !nested ? typeDeclaredAt(types, type, declaredIn, path) : undefined;
-  if (declared.length === 0 && !typeDeclared) return nested && optional && hasFixedFields(type) ? ANY_TYPE : "";
+  if (declared.length === 0 && !typeDeclared) return typeOfUnset(type, nested, optional);
   const at = [type, name, path.join(".")] as const;
   const others = [
     ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
