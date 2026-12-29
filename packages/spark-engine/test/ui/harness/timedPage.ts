@@ -1,0 +1,170 @@
+import type { File } from "@impower/sparkdown/src/compiler/types";
+import { expect } from "vitest";
+import { coordinator, press } from "./reactiveDrivers";
+import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness";
+import { seconds, wire } from "./wireMessages";
+
+export interface Turn {
+  line: string;
+  at: number;
+}
+
+export interface Motion {
+  names: string[];
+  elements: string[];
+  start: number;
+  end: number;
+  cut?: number;
+}
+
+const TICK = 10;
+
+const lineOf = (instructions: any): string =>
+  Object.entries<any[]>(instructions?.text ?? {})
+    .filter(([target]) => !target.startsWith("speakername"))
+    .flatMap(([, events]) => events.map((event) => event.text ?? ""))
+    .join("")
+    .trim() ||
+  (instructions?.layout ?? [])
+    .filter((event: any) => !event.auto)
+    .map(({ control, name, to }: any) => [control, name, ...(to ?? [])].join(" "))
+    .join(", ") ||
+  Object.keys({ ...instructions?.image, ...instructions?.audio }).join(", ");
+
+const endsMotion = ({ method, params }: any): boolean =>
+  method === "ui/destroy" || (method === "ui/update" && params.attributes?.["data-presence"] === null);
+
+export class TimedPage {
+  now = 0;
+
+  readonly turns: Turn[] = [];
+
+  readonly motions: Motion[] = [];
+
+  readonly sounds: number[] = [];
+
+  protected read = 0;
+
+  protected last?: unknown;
+
+  protected readonly due: { id: string | number; motion: Motion }[] = [];
+
+  constructor(readonly h: UIHarness) {}
+
+  static async open(source: string, { transitions = true, assets = [] }: { transitions?: boolean; assets?: File[] } = {}): Promise<TimedPage> {
+    let page: TimedPage | undefined;
+    const h = createHarness(source, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdAnimations: true,
+      assets,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+        game.context.system.transitions = transitions;
+        game.context.system.now = () => page?.now ?? 0;
+      },
+    });
+    page = new TimedPage(h);
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const audio = h.game.module.audio as any;
+    audio.isReady = () => true;
+    const trigger = audio.triggerAll.bind(audio);
+    audio.triggerAll = (ids: number[], at: number) => {
+      if (ids.length > 0) {
+        page!.sounds.push(at);
+      }
+      return trigger(ids, at);
+    };
+    h.game.start();
+    await page.hear();
+    return page;
+  }
+
+  get line(): string {
+    return lineOf(coordinator(this.h)?._instructions);
+  }
+
+  get finished(): boolean {
+    return coordinator(this.h)?._finishedExecution === true;
+  }
+
+  at(line: string): number {
+    const turn = this.turns.find((each) => each.line === line);
+    expect(turn, `${line} in ${JSON.stringify(this.turns)}`).toBeDefined();
+    return turn!.at;
+  }
+
+  typedAt(text: string): number | undefined {
+    return this.h.startedTexts().findLast((each) => each.text === text)?.at;
+  }
+
+  async run(ms: number): Promise<void> {
+    for (const until = this.now + ms; this.now < until; ) {
+      this.now += TICK;
+      await this.answer(({ end }) => end <= this.now);
+      this.h.game.update({ deltaMS: TICK } as never);
+      await this.hear();
+    }
+  }
+
+  async runTo(line: string, limit = 10_000): Promise<void> {
+    for (const until = this.now + limit; this.now < until && this.line !== line; ) {
+      await this.run(TICK);
+    }
+    expect(this.line).toBe(line);
+  }
+
+  async click(): Promise<void> {
+    await press(this.h, 20);
+    await this.hear();
+  }
+
+  moving(name: string): Motion[] {
+    return this.motions.filter(({ names, end, cut }) => names.includes(name) && Math.min(end, cut ?? Infinity) > this.now);
+  }
+
+  protected async answer(when: (motion: Motion) => boolean): Promise<void> {
+    for (const { id, motion } of this.due.filter((each) => when(each.motion))) {
+      this.due.splice(this.due.findIndex((each) => each.id === id), 1);
+      this.h.game.connection.receive({ jsonrpc: "2.0", id, method: "ui/animate", result: motion.elements } as never);
+    }
+    await flushMicrotasks(30);
+  }
+
+  protected async hear(): Promise<void> {
+    await flushMicrotasks(40);
+    for (; this.read < this.h.messages.length; this.read += 1) {
+      const sent = this.h.messages[this.read];
+      const start = sent?.params?.time ?? this.now;
+      const messages = wire([sent]);
+      const ended = new Set(messages.filter(endsMotion).map(({ params }) => params.element));
+      const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
+      if (stopped.length > 0) {
+        stopped.forEach((motion) => (motion.cut ??= this.now));
+        await this.answer((motion) => stopped.includes(motion));
+      }
+      for (const message of messages.filter((each: any) => each?.method === "ui/animate" && "id" in each)) {
+        const { effects } = message.params;
+        const parts: any[] = effects.flatMap((effect: any) => effect.animations);
+        const lengths = parts.map(({ timing = {} }) =>
+          timing.iterations === "infinite" ? Infinity : (seconds(timing.delay) + seconds(timing.duration)) * 1000,
+        );
+        const motion = {
+          names: parts.map((part) => part.$name),
+          elements: effects.map((effect: any) => effect.element),
+          start,
+          end: start + Math.max(0, ...lengths),
+        };
+        this.motions.push(motion);
+        this.due.push({ id: message.id, motion });
+      }
+    }
+    const standing = coordinator(this.h);
+    if (standing && standing !== this.last) {
+      this.last = standing;
+      this.turns.push({ line: this.line, at: this.now });
+    }
+  }
+}

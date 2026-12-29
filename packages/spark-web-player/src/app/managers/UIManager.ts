@@ -3615,7 +3615,7 @@ export default class UIManager extends Manager {
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.some((origin) => origin && el.contains(origin))),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !this._leaving.still(el) && !origins.some((origin) => origin && el.contains(origin))),
       this.layoutChangesOf(params, ops, incoming),
     );
   }

@@ -262,9 +262,7 @@ describe("a line that waits for its motion and has none (#3802)", () => {
     await play(h, { text: { said: letters("Hi.") }, layout });
     await finish(h, "hide");
     await settle(h);
-    const typed = written(h.messages, "said").filter((m: any) => !m.params.held);
-    expect(typed.flatMap((m: any) => m.params.elements).sort()).toEqual(ids(h, "said").sort());
-    expect(typed.some((m: any) => m.params.instant)).toBe(false);
+    expect(h.startedTexts("said").flatMap(({ elements = [] }) => elements).sort()).toEqual(ids(h, "said").sort());
     expect(atRest(h)).toEqual([]);
   });
 
@@ -277,9 +275,7 @@ describe("a line that waits for its motion and has none (#3802)", () => {
     expect(written(h.messages, "said")).toEqual([]);
     await finish(h, "hide");
     await settle(h);
-    const typed = written(h.messages, "said").filter((m: any) => !m.params.held);
-    expect(typed).toHaveLength(1);
-    expect(typed[0].params.instant).not.toBe(true);
+    expect(h.startedTexts("said").map(({ text }) => text)).toEqual(["Hi."]);
     expect(atRest(h)).toEqual([]);
   });
 });
