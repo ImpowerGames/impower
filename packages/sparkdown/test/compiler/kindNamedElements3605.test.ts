@@ -128,6 +128,30 @@ ${SCENE}`;
     ]);
   });
 
+  test("the template to write carries no kind as a class, in a stream and in a cast", () => {
+    const source = `layout phone {
+  stream {
+    bubble.dialogue.big { text }
+    dialogue.action { text }
+  }
+  cast {
+    title.actor { text }
+  }
+}
+`;
+    const reports = found(source);
+    expect(reports).toEqual([
+      [3, "element-without-template", { owner: "stream", head: "bubble.dialogue.big", template: "template.bubble.big #kind=dialogue" }],
+      [4, "kind-without-template", { owner: "stream", head: "dialogue.action", template: "template #kind=dialogue" }],
+      [7, "kind-without-template", { owner: "cast", head: "title.actor", template: "template.actor #kind=title" }],
+    ]);
+    const written = reports.reduce(
+      (text, [, , { head, template }]) => text.replace(String(head), String(template)),
+      source,
+    );
+    expect(found(written)).toEqual([]);
+  });
+
   test("the forms that replace them, a component's use, a class and a style's name get none", () => {
     const source = `component title {
   frame { text "Chapter" }

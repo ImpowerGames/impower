@@ -12,7 +12,7 @@ export default defineDiagnostics({
   },
   "element-without-template": {
     severity: "warning",
-    text: "A {{owner}} makes its entries only from `template` elements, so `{{head}}` makes none. Write `template.{{head}}`.",
+    text: "A {{owner}} makes its entries only from `template` elements, so `{{head}}` makes none. Write `{{template}}`.",
   },
   "component-without-template": {
     severity: "warning",

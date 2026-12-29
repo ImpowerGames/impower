@@ -45,7 +45,7 @@ const CHARACTERS = `define character.mia {
 `;
 
 const NOT_TEMPLATE = (tag: string, head: string) =>
-  coded("element-without-template", { owner: tag, head });
+  coded("element-without-template", { owner: tag, head, template: `template.${head}` });
 
 const OUTSIDE =
   "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";

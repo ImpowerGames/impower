@@ -142,9 +142,11 @@ const droppedEntryReport = (owner: string, { tag, head }: DroppedEntry, componen
   if (tag === CONTENT_TAG || Object.hasOwn(components, tag)) {
     return report(diagnostics["component-without-template"], { owner, head });
   }
-  return isBuiltInLineKind(tag)
-    ? report(diagnostics["kind-without-template"], { owner, head, template: `template${head.slice(tag.length)} #kind=${tag}` })
-    : report(diagnostics["element-without-template"], { owner, head });
+  const names = head.split(".");
+  const kind = names.find(isBuiltInLineKind);
+  const classes = names.filter((name) => !isBuiltInLineKind(name));
+  const template = `${["template", ...classes].join(".")}${kind ? ` #kind=${kind}` : ""}`;
+  return report(diagnostics[isBuiltInLineKind(tag) ? "kind-without-template" : "element-without-template"], { owner, head, template });
 };
 
 export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProject): EntryTemplateWarning[] {
