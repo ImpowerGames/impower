@@ -432,6 +432,7 @@ export class Coordinator<G extends Game> {
     }
     if (this._interacted && this._startedExecution && !this._finishedExecution && !waitingForChoice && game.module.ui.holding) {
       this._interacted = false;
+      this._beatStartedMS = Math.min(this._beatStartedMS ?? 0, this._elapsedMS);
       this.showWhole();
       return 0;
     }

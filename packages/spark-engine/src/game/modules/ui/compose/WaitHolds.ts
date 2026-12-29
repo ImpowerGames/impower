@@ -32,8 +32,9 @@ export class WaitHolds {
   constructor(protected readonly _port: WaitHoldsPort) {}
 
   get holding(): boolean {
-    const { words, end } = this._hold ?? { words: true };
-    return !words && (!end || this._port.now() < end.at + this._port.settledStoryLag() - end.lag);
+    const hold = this._hold;
+    const end = hold?.end;
+    return hold !== undefined && (!end || this._port.now() < end.at + this._port.settledStoryLag() - end.lag);
   }
 
   holdsWords(beat: BeatWait): boolean {
@@ -86,9 +87,8 @@ export class WaitHolds {
     hold.state = "pending";
     if (hold.words) {
       beat.asks.push({ writes: [], answer: hold.told });
-    } else {
-      void hold.told.then((starts) => this.ends(hold, starts));
     }
+    void hold.told.then((starts) => this.ends(hold, starts));
     return this.entered();
   }
 
@@ -112,13 +112,6 @@ export class WaitHolds {
   }
 
   protected ends(hold: LineHold, starts: AnsweredStarts | undefined): void {
-    if (this._hold !== hold) {
-      return;
-    }
-    if (starts?.motion === undefined) {
-      this._hold = undefined;
-    } else {
-      hold.end = { at: starts.motion, lag: starts.lag ?? this._port.settledStoryLag() };
-    }
+    hold.end = { at: starts?.motion ?? -Infinity, lag: starts?.lag ?? this._port.settledStoryLag() };
   }
 }

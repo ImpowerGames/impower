@@ -141,7 +141,7 @@ describe("`wait` holds until its motion has ended (#3804)", () => {
   test.each([
     ["a sound", "Words. [[open phone using fade over 1s wait]] ((play sound beep))"],
     ["a picture", "Words. [[open phone using fade over 1s wait]] [[show backdrop dusk]]"],
-    ["a pause", "Words. [[open phone using fade over 1s wait]] <pause 0.3>"],
+    ["a pause", "Words. [[open phone using fade over 1s wait]] <wait=0.3>"],
     ["a text of another element", "Words. [[open phone using fade over 1s wait]] (write sign Closed)"],
     ["the mark its typewriter puts after the words", "ANNA: Words. [[open phone using fade over 1s wait]]"],
   ])("after the words it holds neither them nor their sound, with %s after it", async (_, line) => {
@@ -239,6 +239,29 @@ describe("`wait` holds until its motion has ended (#3804)", () => {
     expect(page.line).toBe("open phone");
     await page.click();
     expect(page.moving("fadein")).toEqual([]);
+    await page.run(1000);
+    expect(page.line).toBe("Words.");
+  });
+
+  test.each([
+    ["a picture", "[[show backdrop dusk]]", 0],
+    ["a sound", "((play sound beep))", 0],
+    ["a pause", "<wait=0.3>", 300],
+    ["a text of another element", "(write sign Closed)", 0],
+  ])("a click while it holds %s after it finishes the motion and does not skip the line", async (_, after, left) => {
+    const page = await open(`[[open phone using fade over 2s wait]] ${after}\nWords.\nNext.`);
+    await page.run(300);
+    expect(page.moving("fadein")).toHaveLength(1);
+    await page.click();
+    expect(page.moving("fadein")).toEqual([]);
+    expect(page.line).toBe("open phone");
+    const clicked = page.now;
+    if (after.startsWith("((")) {
+      await page.click();
+    }
+    await page.runTo("Words.");
+    expect(page.now - clicked).toBeGreaterThanOrEqual(left - SOON);
+    expect(page.now - clicked).toBeLessThanOrEqual(left + SOON);
     await page.run(1000);
     expect(page.line).toBe("Words.");
   });

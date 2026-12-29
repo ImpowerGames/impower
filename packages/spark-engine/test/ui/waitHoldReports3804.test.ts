@@ -102,12 +102,15 @@ describe("what a `wait` does with the page's report of when its motion ends (#38
   });
 
   test("a `wait` before the words hands them the answer, and lets them go when the line is left", async () => {
-    const { holds, begin, report } = holdsWith();
+    const { clock, holds, begin, report } = holdsWith();
     const beat = begin(true);
     holds.sent(beat);
-    expect(holds.holding).toBe(false);
+    expect(holds.holding).toBe(true);
     expect(holds.holdsWords(beat)).toBe(true);
     await report({ line: 0, motion: 400 });
+    expect(holds.holding).toBe(true);
+    clock.now = 400;
+    expect(holds.holding).toBe(false);
     expect(await beat.asks[0]!.answer).toEqual({ line: 0, motion: 400 });
     const left = begin(true);
     holds.sent(left);
