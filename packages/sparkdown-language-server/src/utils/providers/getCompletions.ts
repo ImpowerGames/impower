@@ -1,7 +1,7 @@
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
-import { getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
+import { closingTagCompletion, getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
 import { nameText } from "@impower/sparkdown/src/compiler/syntax";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
@@ -45,7 +45,7 @@ import {
   readDirective,
   type DirectiveReading,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, NO_LINE_LABEL, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -127,6 +127,7 @@ import {
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { componentSlotCompletion, fillCompletion, holdsFill } from "./componentSlotHelp";
 import {
   getSlotListCompletions,
   holdsLayouts,
@@ -176,6 +177,7 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
+import { selectorCombinatorCompletions, typedCombinator } from "./selectorCombinatorHelp";
 import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
@@ -373,7 +375,7 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+|(?<=(?:^|[\r\n])\s*)(?:>{1,2}|[+]))$/u;
 
 const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
 
@@ -1417,12 +1419,18 @@ const addSparkleBodyCompletions = (
   editedName: string,
   namesBesideCursor: readonly string[],
   owner: string | undefined,
+  offersFill: boolean,
 ) => {
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
+  } else if (type === "component") {
+    completions.set("slot", componentSlotCompletion());
+  }
+  if (offersFill) {
+    completions.set("fill", fillCompletion());
   }
   const content = contentElementCompletion();
   completions.set(content.label, content);
@@ -2308,11 +2316,16 @@ const completionsAt = (
 
   const tagBeingTyped = storyTagBeingTyped(document, tree, position);
   if (tagBeingTyped) {
-    for (const item of getStoryTagCompletions(tagBeingTyped)) {
-      completions.set(item.label, item);
-    }
-    if (!tagBeingTyped.closing) {
-      addStructReferenceCompletions(completions, program, ["texteffect"], isBuiltInTagName);
+    const opening = new Map(getStoryTagCompletions(tagBeingTyped).map((item) => [item.label, item]));
+    addStructReferenceCompletions(opening, program, ["texteffect"], isBuiltInTagName);
+    for (const item of opening.values()) {
+      if (!tagBeingTyped.closing || item.label.startsWith("/")) {
+        completions.set(item.label, item);
+      }
+      const closing = closingTagCompletion(item, tagBeingTyped);
+      if (closing) {
+        completions.set(closing.label, closing);
+      }
     }
     for (const item of completions.values()) {
       item.textEdit ??= { range: tagBeingTyped.range, newText: item.label };
@@ -2337,6 +2350,11 @@ const completionsAt = (
       )
     : null;
   if (lineTyped) {
+    completions.set(NO_LINE_LABEL, {
+      label: NO_LINE_LABEL,
+      labelDetails: { description: `no ${lineTyped[1]}` },
+      kind: CompletionItemKind.Keyword,
+    });
     addLineLabelCompletions(completions, lineTyped[1]!, scripts, program);
     return buildCompletions();
   }
@@ -3494,6 +3512,19 @@ const completionsAt = (
       }
       return buildCompletions();
     }
+    const combinator = typedCombinator(keyBefore);
+    if (keying && bodyCursor && braceDefine.type === "style" && combinator && fieldStart?.form !== "table") {
+      const after = lineText.slice(position.character).trimEnd();
+      const combinatorRest = /^>*/.exec(after)![0].length;
+      const range = document.range(
+        documentCursorOffset - combinator.length,
+        documentCursorOffset + combinatorRest,
+      );
+      for (const item of selectorCombinatorCompletions(after.slice(combinatorRest), !!parenKey, range)) {
+        completions.set(item.label, item);
+      }
+      return buildCompletions();
+    }
     const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(keyBefore);
     if (
       bodyCursor &&
@@ -3534,6 +3565,7 @@ const completionsAt = (
         braceDefine.name,
         edited ? elementNamesBesideCursor(edited.node, documentCursorOffset, read) : [],
         templatedOwnerOf(braceBlock, read),
+        holdsFill(tree, documentCursorOffset, braceBlock, program, read),
       );
       return buildCompletions();
     }
@@ -3616,7 +3648,8 @@ const completionsAt = (
         config,
         braceDefine,
         blockPath,
-        lineText.slice(position.character),
+        lineText,
+        position,
         fieldStart?.form !== "table",
       );
       if (settingCursor) {

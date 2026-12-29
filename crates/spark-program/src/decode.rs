@@ -343,6 +343,7 @@ impl Pair<'_> {
                     1 => Constant::Void,
                     2 => Constant::True,
                     3 => Constant::False,
+                    4 => Constant::Cleared,
                     _ => return Err(Undecoded::Operand),
                 }))
             }
@@ -612,6 +613,7 @@ mod tests {
             ((7, 0, 0, -9), Instruction::Int(-9)),
             ((8, 1, 0, 1), Instruction::Num(NumberIndex::new(1))),
             ((9, 0, 3, 0), Instruction::Const(Constant::False)),
+            ((9, 0, 4, 0), Instruction::Const(Constant::Cleared)),
             (
                 (10, 3, 0, 2),
                 Instruction::MakeTable {
@@ -806,7 +808,7 @@ mod tests {
             assert_eq!(decode(opcode, 0, 0, 1), Err(Undecoded::Operand));
             assert_eq!(decode(opcode, 0, 1, 0), Err(Undecoded::Operand));
         }
-        assert_eq!(decode(9, 0, 4, 0), Err(Undecoded::Operand));
+        assert_eq!(decode(9, 0, 5, 0), Err(Undecoded::Operand));
         assert_eq!(decode(50, 0, 7, 0), Err(Undecoded::Operand));
     }
 

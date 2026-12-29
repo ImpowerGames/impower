@@ -27,8 +27,12 @@ export class ColorSchemeHost {
   }
 
   get scheme(): ColorScheme {
-    if (this.setting !== "system") {
-      return this.setting;
+    return this.schemeOf(this.setting);
+  }
+
+  schemeOf(setting: ColorSchemeSetting): ColorScheme {
+    if (setting !== "system") {
+      return setting;
     }
     return this.simulated ?? this.deviceScheme();
   }

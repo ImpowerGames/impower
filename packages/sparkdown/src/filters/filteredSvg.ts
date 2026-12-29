@@ -1,10 +1,8 @@
-import { normalizeSVGAttributeNames, type AttributeSelection } from "../attributes";
+import { ATTRIBUTE_WORD, normalizeSVGAttributeNames, type AttributeSelection } from "../attributes";
 import { filterSVG } from "../compiler/syntax/imageResolution";
 
-export const FILTER_VERSION = 4;
+export const FILTER_VERSION = 5;
 export type ImageFilter = AttributeSelection;
-
-const ATTRIBUTE_WORD = /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/;
 
 export const serializeImageFilterParam = (
   selection: AttributeSelection,

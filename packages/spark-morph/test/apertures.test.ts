@@ -47,7 +47,7 @@ const track = (from: string, to: string): BendTrack => {
   if (!r.ok) throw new Error(r.failure.message);
   return r.track;
 };
-const edge = (id: string, from: string, to: string, label = "eyelash-left"): EdgeTrack => ({ id, label, track: track(from, to) });
+const edge = (id: string, from: string, to: string, label = "eyelash_left"): EdgeTrack => ({ id, label, track: track(from, to) });
 
 describe("buildApertures", () => {
   test("two open lashes converging on one closed lash form one aperture that closes to zero", () => {
@@ -129,7 +129,7 @@ describe("buildApertures", () => {
   });
 
   test("the two tracks keep their identities from pairing through to the aperture", () => {
-    const shape = (id: string, d: string): LabelledShape => ({ id, label: "eyelash-left", subpaths: parsePathData(d) });
+    const shape = (id: string, d: string): LabelledShape => ({ id, label: "eyelash_left", subpaths: parsePathData(d) });
     const pairs = pairShapes([shape("upper", upperOpen), shape("lower", lowerOpen)], [shape("closed", closedLash)]);
     expect(pairs.pairs.map((p) => p.trackId)).toEqual(["closed<>upper", "closed<>lower"]);
     const edges = pairs.pairs.map((p) => ({
@@ -167,9 +167,9 @@ describe("buildApertures", () => {
   test("two eyes yield two separate apertures", () => {
     const r = buildApertures([
       edge("upper-left", upperOpen, closedLash),
-      edge("upper-right", shift(upperOpen, 200, 0), shift(closedLash, 200, 0), "eyelash-right"),
+      edge("upper-right", shift(upperOpen, 200, 0), shift(closedLash, 200, 0), "eyelash_right"),
       edge("lower-left", lowerOpen, closedLash),
-      edge("lower-right", shift(lowerOpen, 200, 0), shift(closedLash, 200, 0), "eyelash-right"),
+      edge("lower-right", shift(lowerOpen, 200, 0), shift(closedLash, 200, 0), "eyelash_right"),
     ]);
     expect(r.diagnostics).toEqual([]);
     expect(r.apertures.map((a) => a.edgeIds)).toEqual([
@@ -258,8 +258,8 @@ describe("buildApertures", () => {
 
   test("split closed lashes whose tips never meet close to zero area, with no corner caps", () => {
     const r = buildApertures([
-      edge("top", upperOpen, splitClosedTopShortOfOuterTip, "eyelash-top-left"),
-      edge("bottom", lowerOpen, splitClosedBottomOverlappingTop, "eyelash-bottom-left"),
+      edge("top", upperOpen, splitClosedTopShortOfOuterTip, "eyelash_top_left"),
+      edge("bottom", lowerOpen, splitClosedBottomOverlappingTop, "eyelash_bottom_left"),
     ]);
     expect(r.diagnostics).toEqual([]);
     const ap = r.apertures[0]!;
@@ -275,8 +275,8 @@ describe("buildApertures", () => {
 
   test("split closed lashes with a real opening between them stay open", () => {
     const r = buildApertures([
-      edge("top", upperOpen, splitOpeningTop, "eyelash-top-left"),
-      edge("bottom", lowerOpen, splitOpeningBottom, "eyelash-bottom-left"),
+      edge("top", upperOpen, splitOpeningTop, "eyelash_top_left"),
+      edge("bottom", lowerOpen, splitOpeningBottom, "eyelash_bottom_left"),
     ]);
     expect(r.diagnostics).toEqual([]);
     expect(r.apertures[0]!.area(1)).toBeGreaterThan(10);
@@ -292,8 +292,8 @@ describe("buildApertures", () => {
 
   test("split closed lashes whose facing edges touch close to zero area", () => {
     const r = buildApertures([
-      edge("top", upperOpen, touchingClosedTopShortOfOuterTip, "eyelash-top-left"),
-      edge("bottom", lowerOpen, touchingClosedBottom, "eyelash-bottom-left"),
+      edge("top", upperOpen, touchingClosedTopShortOfOuterTip, "eyelash_top_left"),
+      edge("bottom", lowerOpen, touchingClosedBottom, "eyelash_bottom_left"),
     ]);
     expect(r.diagnostics).toEqual([]);
     expect(r.apertures[0]!.area(0)).toBeGreaterThan(1000);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import type { Page } from "playwright";
+import { FRAME_MS } from "./harness/frameControl";
 import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface FireReads {
@@ -55,41 +56,38 @@ interface LateFrames {
   held: number;
   lateReads: number;
   injected: number;
+  justFired: boolean;
 }
 
 const holdClearTimers = (page: Page, injectRead: boolean) =>
   page.evaluate(
     (injectRead) => {
       const target = document.querySelector<HTMLElement>("#game-ui .stream")!;
-      const counts = { held: 0, lateReads: 0, injected: 0 };
+      const counts = { held: 0, lateReads: 0, injected: 0, justFired: false };
       (window as unknown as { __lateFrames: typeof counts }).__lateFrames = counts;
       const origSetTimeout = window.setTimeout.bind(window);
       const origRaf = window.requestAnimationFrame.bind(window);
       const origMark = performance.mark.bind(performance);
       const origPlay = Animation.prototype.play;
-      const origStyle = window.getComputedStyle.bind(window);
       let justFired = false;
       let holding = 0;
-      let slideEnded = false;
       Animation.prototype.play = function (this: Animation) {
         origPlay.call(this);
         this.finished.then(
           () => {
-            slideEnded = holding > 0;
+            if (holding > 0) {
+              counts.lateReads += 1;
+              void target.scrollHeight;
+            }
           },
           () => undefined,
         );
-      };
-      window.getComputedStyle = (el: Element, pseudo?: string | null) => {
-        if (slideEnded) {
-          counts.lateReads += 1;
-        }
-        return origStyle(el, pseudo);
       };
       performance.mark = ((name: string, options?: PerformanceMarkOptions) => {
         const mark = origMark(name, options);
         if (name.includes("fired")) {
           justFired = true;
+          counts.justFired = true;
           if (injectRead) {
             queueMicrotask(() => {
               counts.injected += 1;
@@ -103,11 +101,10 @@ const holdClearTimers = (page: Page, injectRead: boolean) =>
         if (!justFired || delay !== 0) {
           return origSetTimeout(fn, delay, ...args);
         }
-        justFired = false;
         counts.held += 1;
         holding += 1;
         return origRaf(() => {
-          slideEnded = false;
+          justFired = false;
           origRaf(() => {
             holding -= 1;
             origSetTimeout(fn, 0, ...args);
@@ -116,6 +113,17 @@ const holdClearTimers = (page: Page, injectRead: boolean) =>
       }) as typeof window.setTimeout;
     },
     injectRead,
+  );
+
+const withholdFrameAfterFire = (page: Page) => () =>
+  page.evaluate(
+    ({ usual, late }) => {
+      const counts = (window as unknown as { __lateFrames: LateFrames }).__lateFrames;
+      const interval = counts.justFired ? late : usual;
+      counts.justFired = false;
+      return interval;
+    },
+    { usual: FRAME_MS, late: LONGER_THAN_SLIDE_MS },
   );
 
 const readLateFrames = (page: Page) =>
@@ -279,28 +287,28 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     await page.close();
   }, 120_000);
 
-  test("does not attribute the work that follows a slide's end to the firing task when no frame runs until the slide is over (I-4130)", async () => {
+  test("does not attribute the work that follows a slide's end to the firing task when no frame follows it until the slide is over (I-4130)", async () => {
     const { page, frames } = await drivenBrowser.openDriven(SCRIPT);
     await call(page, "follow", message(12));
     await holdClearTimers(page, false);
-    frames.space(LONGER_THAN_SLIDE_MS);
+    frames.spaceBy(withholdFrameAfterFire(page));
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.held, "fires whose clear timer waited past the late frame").toBeGreaterThanOrEqual(6);
-    expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
+    expect(late.lateReads, "layout reads at a slide's end, before the held clear timer runs").toBeGreaterThanOrEqual(6);
     expect(result.moved, "beats whose thread slid").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({});
   }, 120_000);
 
-  test("records exactly the firing task's own layout reads when no frame runs until the slide is over (I-4130)", async () => {
+  test("records exactly the firing task's own layout reads when no frame follows it until the slide is over (I-4130)", async () => {
     const { page, frames } = await drivenBrowser.openDriven(SCRIPT);
     await call(page, "follow", message(12));
     await holdClearTimers(page, true);
-    frames.space(LONGER_THAN_SLIDE_MS);
+    frames.spaceBy(withholdFrameAfterFire(page));
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.injected, "layout reads injected into a firing task").toBeGreaterThanOrEqual(6);
-    expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
+    expect(late.lateReads, "layout reads at a slide's end, before the held clear timer runs").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({ scrollHeight: late.injected });
   }, 120_000);
 });

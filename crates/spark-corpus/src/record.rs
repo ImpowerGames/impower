@@ -137,9 +137,27 @@ fn part(part: &StoryPart) -> Value {
     json!({ "kind": "text", "text": text(shown) })
 }
 
-/// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it.
+/// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it, and a number JSON has no numeral for is the object `corpus/README.md` gives it.
 fn value(value: &SurfaceValue) -> Value {
     match value {
+        SurfaceValue::Nil => Value::Null,
+        SurfaceValue::Bool(boolean) => Value::Bool(*boolean),
+        SurfaceValue::Number(number) => {
+            let special = if number.is_nan() {
+                Some("nan")
+            } else if number.is_infinite() {
+                Some(if number.is_sign_negative() {
+                    "-inf"
+                } else {
+                    "inf"
+                })
+            } else if *number == 0.0 && number.is_sign_negative() {
+                Some("-0")
+            } else {
+                None
+            };
+            special.map_or_else(|| json!(number), |name| json!({ "$number": name }))
+        }
         SurfaceValue::String(string) => text(string),
         SurfaceValue::List(values) => values.iter().map(self::value).collect(),
         SurfaceValue::Map(entries) => {
@@ -192,4 +210,51 @@ fn declaration_diagnostic(
 
 fn condition_taken(condition: &ConditionTaken, case: &Case) -> Result<Value, Unplaced> {
     Ok(json!({ "site": position(condition.site, case)?, "value": condition.value }))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use spark_vm::SurfaceValue;
+
+    use super::value;
+
+    #[test]
+    fn a_value_is_written_as_the_json_of_its_shape() {
+        let map = SurfaceValue::Map(vec![
+            (b"none"[..].into(), SurfaceValue::Nil),
+            (b"$name"[..].into(), SurfaceValue::Bool(true)),
+            (
+                b"list"[..].into(),
+                SurfaceValue::List(vec![
+                    SurfaceValue::Number(1.5),
+                    SurfaceValue::String(b"a"[..].into()),
+                ]),
+            ),
+        ]);
+
+        assert_eq!(
+            value(&map),
+            json!({ "none": null, "$$name": true, "list": [1.5, "a"] })
+        );
+    }
+
+    #[test]
+    fn a_number_json_has_no_numeral_for_is_written_as_its_name() {
+        let numbers = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.0, 0.0, -1.0];
+
+        let written = numbers.map(|number| value(&SurfaceValue::Number(number)));
+
+        assert_eq!(
+            json!(written),
+            json!([
+                { "$number": "nan" },
+                { "$number": "inf" },
+                { "$number": "-inf" },
+                { "$number": "-0" },
+                0.0,
+                -1.0
+            ])
+        );
+    }
 }

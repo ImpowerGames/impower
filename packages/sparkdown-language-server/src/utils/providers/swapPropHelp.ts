@@ -11,7 +11,7 @@ const SWAP_GUIDE =
 
 export const SWAP_PROP_DOCUMENTATION = [
   "When what arrives in this element starts, while something else in it leaves. With `together`, the built-in value, it starts while the old one leaves. With `wait`, it starts once the old one is gone, and the old one keeps its room until then. The rest of the line does not wait.",
-  "Write it on a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`. On a `stream`, whose entries take turns, it changes nothing yet.",
+  "Write it on a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`. On a `stream`, what arrives is the new page, at a `#replace=run`, a `[[clear]]` or a `#clear`, and what leaves is the old one.",
   "A value in `{ }`, such as `#swap={mode}`, is read when something in the element leaves; nil or empty text reads as `together`.",
   `[Appearing and leaving](${SWAP_GUIDE})`,
 ].join("\n\n");

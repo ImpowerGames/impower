@@ -99,8 +99,10 @@ sparkdown [0..413]
  │   │   │   │       │               │           └─ AssetCommandClauseValue [56..58]
  │   │   │   │       │               │               └─ AssetCommandClauseValue_c1 [56..58]
  │   │   │   │       │               │                   └─ TimeValue [56..58]
- │   │   │   │       │               │                       ├─ TimeValue_c1 [56..57]: "1"
- │   │   │   │       │               │                       └─ TimeValue_c2 [57..58]: "s"
+ │   │   │   │       │               │                       ├─ TimeValue_c1 [56..57]
+ │   │   │   │       │               │                       │   └─ TimeAmount [56..57]: "1"
+ │   │   │   │       │               │                       └─ TimeValue_c2 [57..58]
+ │   │   │   │       │               │                           └─ TimeUnit [57..58]: "s"
  │   │   │   │       │               ├─ AssetCommandNamesFirst_c3 58
  │   │   │   │       │               └─ AssetCommandNamesFirst_c4 58
  │   │   │   │       └─ ImageCommand_end [58..60]

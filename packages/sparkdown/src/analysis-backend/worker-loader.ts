@@ -2,6 +2,8 @@ import { compileAnalysisArtifact } from "./artifact";
 import type { AnalysisBackend } from "./contract";
 import { createWasmAnalysisBackend, type AnalysisTransport } from "./wasm-adapter";
 
+const EDITOR_START_DEADLINE_MS = 10_000;
+
 type AnalysisArtifactBytes = Parameters<typeof compileAnalysisArtifact>[0];
 
 export interface WorkerAnalysisHost {
@@ -37,7 +39,7 @@ export function createWorkerAnalysisBackend(host: WorkerAnalysisHost): AnalysisB
   return {
     async createProject(configuration, request) {
       const module = await load();
-      return createWasmAnalysisBackend(() => workerTransport(host.createWorker(), module)).createProject(configuration, request);
+      return createWasmAnalysisBackend(() => workerTransport(host.createWorker(), module), EDITOR_START_DEADLINE_MS).createProject(configuration, request);
     },
   };
 }
