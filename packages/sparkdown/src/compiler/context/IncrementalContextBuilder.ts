@@ -3,6 +3,7 @@ import { ensureTable } from "../syntax/contextEntries";
 import { diagnoseRareAttributeOptions, type AttributeVocabulary } from "../../attributes";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
 import { fontFileNameOf } from "../../attributes/fontFileName";
+import { fileNameOfUri } from "../../attributes/filePath";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
@@ -560,7 +561,7 @@ export class IncrementalContextBuilder {
       );
       setContextEntry(draft, type, name, entry);
       if (explicitRaster) {
-        const filename = decodeURIComponent(new URL(file.uri).pathname).split("/").at(-1)!;
+        const filename = fileNameOfUri(file.uri);
         const stem = filename.slice(0, -(file.ext.length + 1));
         if (stem !== name) {
           run.claim(type, stem, file.uri);
