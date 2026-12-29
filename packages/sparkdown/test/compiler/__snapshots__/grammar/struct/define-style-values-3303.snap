@@ -243,8 +243,10 @@ sparkdown [0..310]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [147..148]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [148..152]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [148..152]
- │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [148..150]: "24"
- │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [150..152]: "px"
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [148..150]
+ │   │       │   │   │       │       │   │   │       │       │       │       │   └─ UnitAmount [148..150]: "24"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [150..152]
+ │   │       │   │   │       │       │   │   │       │       │       │           └─ UnitName [150..152]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [152..153]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [152..153]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [152..153]: "\""
@@ -421,8 +423,10 @@ sparkdown [0..310]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [243..244]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [244..247]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [244..247]
- │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [244..245]: "4"
- │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [245..247]: "px"
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [244..245]
+ │   │       │   │   │       │       │   │   │       │       │       │       │   └─ UnitAmount [244..245]: "4"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [245..247]
+ │   │       │   │   │       │       │   │   │       │       │       │           └─ UnitName [245..247]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [247..248]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [247..248]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [247..248]: "\""

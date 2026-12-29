@@ -3724,6 +3724,7 @@ The line being previewed.",
                             {
                               "attrs": {
                                 "data-follow": "end",
+                                "data-stream": "",
                               },
                               "class": "stream exchangelines",
                               "tag": "div",

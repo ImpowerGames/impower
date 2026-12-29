@@ -49,6 +49,7 @@ interface Motion {
   anchor?: HTMLElement;
   run?: ReadonlySet<Element>;
   held?: boolean;
+  beside?: boolean;
 }
 
 type TransitionStyle = Pick<
@@ -360,12 +361,30 @@ const pixels = (value: string): number[] | undefined => {
   return [Number.parseFloat(parts[0]!), Number.parseFloat(parts[1] ?? "0")];
 };
 
-const translateFrames = (shift: LayoutPoint): Keyframe[] => {
+const moved = (transform: string): number[] | undefined => {
+  if (transform === "none") {
+    return [0, 0];
+  }
+  const values = /^matrix\(([^)]*)\)$/.exec(transform)?.[1]?.split(",").map(Number);
+  return values?.length === 6 && [1, 0, 0, 1].every((value, i) => values[i] === value) ? values.slice(4) : undefined;
+};
+
+const translateFrames = ({ shift, beside }: Motion): Keyframe[] => {
   if (shift === NO_SHIFT) {
     return [];
   }
-  const translate = `${shift.x}px ${shift.y}px`;
-  return [{ translate }, { translate }];
+  const [x, y] = [`${shift.x}px`, `${shift.y}px`];
+  const frame = beside ? { transform: `translate(${x}, ${y})` } : { translate: `${x} ${y}` };
+  return [frame, frame];
+};
+
+const translates = (el: HTMLElement): boolean => {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  return (
+    [style?.transform, style?.rotate, style?.scale].every((value) => (value ?? "none") === "none") &&
+    typeof el.getAnimations === "function" &&
+    el.getAnimations().some((animation) => (animation as Partial<CSSTransition>).transitionProperty === "translate")
+  );
 };
 
 export interface LayoutChanges {
@@ -650,7 +669,8 @@ export default class LayoutMotion {
     }
     const targets = this.targetsOf(boxes);
     const { groups, slides } = this.groupsOf(boxes);
-    for (const [el, slide] of this.travelsOf(starts)) {
+    const travels = this.travelsOf(starts);
+    for (const [el, slide] of travels) {
       targets.delete(el);
       slides.set(el, slide);
     }
@@ -692,17 +712,19 @@ export default class LayoutMotion {
       to: LayoutBox,
       timing: LayoutTiming,
       changed: boolean,
-      from: LayoutBox = boxes.get(el)!,
+      from?: LayoutBox,
     ) => {
+      const start = from ?? boxes.get(el)!;
       const motion: Motion = {
-        from,
+        from: start,
         to,
         depth: depthOf(el),
         clock: this.animation(el, [], timing, "both", "add"),
         shift: NO_SHIFT,
         changed,
+        beside: !travels.has(el) && translates(el),
       };
-      const size = getSizeKeyframes(from, to);
+      const size = getSizeKeyframes(start, to);
       if (size) {
         motion.resize = this.animation(el, size, timing, "backwards");
       }
@@ -736,6 +758,7 @@ export default class LayoutMotion {
             shift: NO_SHIFT,
             changed: false,
             held: true,
+            beside: translates(el),
           };
           motion.clock.currentTime = 0;
           this._motions.set(el, motion);
@@ -1111,7 +1134,7 @@ export default class LayoutMotion {
     const write = () => {
       for (const motion of shifted.values()) {
         (motion.clock.effect as KeyframeEffect | null)?.setKeyframes(
-          translateFrames(motion.shift),
+          translateFrames(motion),
         );
       }
       shifted.clear();
@@ -1240,9 +1263,10 @@ export default class LayoutMotion {
   ): LayoutPoint | undefined {
     const style = view.getComputedStyle(el);
     const translate = pixels(style.translate ?? "");
+    const transform = moved(style.transform);
     if (
       !translate ||
-      style.transform !== "none" ||
+      !transform ||
       style.rotate !== "none" ||
       style.scale !== "none"
     ) {
@@ -1252,8 +1276,8 @@ export default class LayoutMotion {
     const parentRect = parent.getBoundingClientRect();
     const scale = this.scaleOf(el.parentElement, pass, view);
     return {
-      x: rect.left - parentRect.left - translate[0]! * scale.x,
-      y: rect.top - parentRect.top - translate[1]! * scale.y,
+      x: rect.left - parentRect.left - (translate[0]! + transform[0]!) * scale.x,
+      y: rect.top - parentRect.top - (translate[1]! + transform[1]!) * scale.y,
     };
   }
 
