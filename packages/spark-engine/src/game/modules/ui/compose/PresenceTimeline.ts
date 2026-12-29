@@ -622,6 +622,12 @@ export class PresenceTimeline {
     return exit;
   }
 
+  afterExits(roots: readonly Element[], work: (cut?: boolean) => void): boolean {
+    const exits = [...this._exits].filter(({ elements }) => elements.some((el) => roots.some((root) => isWithin(el, root))));
+    this.onceGone(exits, work);
+    return exits.length > 0;
+  }
+
   exiting(target: string): boolean {
     if (this._exits.size === 0) {
       return false;
@@ -641,6 +647,7 @@ export class PresenceTimeline {
 
   dropExits(drops: (element: Element) => boolean): void {
     let dropped = false;
+    const cut: PictureExit[] = [];
     for (const exit of this._exits) {
       const kept = exit.elements.filter((el) => !drops(el));
       if (kept.length === exit.elements.length) {
@@ -649,12 +656,16 @@ export class PresenceTimeline {
       dropped = true;
       if (kept.length === 0) {
         this._exits.delete(exit);
+        cut.push(exit);
       } else {
         exit.elements = kept;
       }
     }
     if (dropped) {
       this._composer.schedule();
+    }
+    if (cut.some(({ gone }) => gone)) {
+      queueMicrotask(() => cut.forEach(({ gone }) => gone?.forEach((work) => work(true))));
     }
   }
 
@@ -668,16 +679,21 @@ export class PresenceTimeline {
     }
     this._composer.flush();
     this._exits.delete(exit);
+    exit.gone?.forEach((work) => work());
     this._composer.sendRetired(true);
   }
 
   protected holdFor(retiring: Retirement, inside: readonly Departure[]): void {
-    const left = new Set(inside);
-    for (const departure of inside) {
-      (departure.gone ??= []).push(() => {
+    this.onceGone(inside, () => this.retire(retiring, "inside"));
+  }
+
+  protected onceGone(departures: readonly Departure[], work: (cut?: boolean) => void): void {
+    const left = new Set(departures);
+    for (const departure of departures) {
+      (departure.gone ??= []).push((cut) => {
         left.delete(departure);
         if (left.size === 0) {
-          this.retire(retiring, "inside");
+          work(cut);
         }
       });
     }

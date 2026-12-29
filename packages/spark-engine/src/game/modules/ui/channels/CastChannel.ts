@@ -12,6 +12,7 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { CastEntry, CastState } from "../types/CastState";
 import type { ElementState } from "../types/ElementState";
 import type { LiveClears } from "../utils/liveClears";
+import { pictureHide } from "../utils/pictureSequence";
 import type { ScopeEnv } from "../utils/templatedScopes";
 import type { CastRecorder, CastWrite } from "./CastRecorder";
 import type { ImageChannel } from "./ImageChannel";
@@ -20,8 +21,8 @@ import type { TextChannel } from "./TextChannel";
 export interface CastParts {
   readonly recorder: CastRecorder;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
-  readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "arrive" | "arrivesInGroup" | "moving" | "styled">;
+  readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
+  readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "moving" | "styled">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -30,6 +31,7 @@ export interface CastParts {
 
 export interface CastPort {
   simulating(): boolean;
+  timedPicture(event: ImageInstruction): boolean;
   updateElement(element: Element, state: ElementState): void;
 }
 
@@ -161,6 +163,9 @@ export class CastChannel {
     if (entry) {
       this.mark(view, entry, cast);
       this.sync(view, entry, [], true, undefined, true);
+    } else if (view.leaving) {
+      this.mark(view, view.leaving, cast);
+      this.sync(view, view.leaving, [], true, undefined, true, ["text"]);
     }
   }
 
@@ -191,18 +196,28 @@ export class CastChannel {
     pending: CastWrite[] = [],
     rewrite = false,
   ): void {
-    const { recorder, reconciler, timeline } = this._parts;
+    const { recorder, timeline } = this._parts;
     const cast = recorder.cast(mount.key);
     const entries = cast?.entries ?? [];
     const ids = new Set(entries.map((entry) => entry.id));
+    const speakers = new Set(entries.map((entry) => entry.speaker));
     for (const [id, view] of [...mount.views]) {
-      if (!ids.has(id)) {
-        reconciler.removeGroup(view.group);
-        mount.views.delete(id);
+      if (ids.has(id)) {
+        continue;
       }
+      const writes = pending.filter((write) => write.key === mount.key && write.id === id);
+      const entry = writes.find((write) => this.hidesInTime(write))?.dropped ?? view.leaving;
+      if (instant || !entry || speakers.has(entry.speaker)) {
+        this.remove(mount, id, view);
+        continue;
+      }
+      this.mark(view, entry, cast);
+      this.sync(view, entry, writes, instant, time);
+      this.leave(mount, id, view, entry);
     }
     for (const entry of entries) {
       let view = mount.views.get(entry.id);
+      delete view?.leaving;
       const built = !view;
       if (!view) {
         view = this.build(mount, entry);
@@ -223,6 +238,34 @@ export class CastChannel {
       if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
         timeline.arrive(collectNodes(view.group));
       }
+    }
+  }
+
+  protected hidesInTime({ dropped, exits, image }: CastWrite): boolean {
+    return Boolean(dropped && exits && image) && pictureHide(image!, (e) => this._port.timedPicture(e)) === "timed";
+  }
+
+  protected leave(mount: MountedCast, id: number, view: CastEntryView, entry: CastEntry): void {
+    if (view.leaving === entry) {
+      return;
+    }
+    view.leaving = entry;
+    const leaves = this._parts.timeline.afterExits(collectNodes(view.group), (cut) => {
+      if (view.leaving === entry && mount.views.get(id) === view && this._parts.tree.attached(mount.element)) {
+        this.remove(mount, id, view, cut);
+      }
+    });
+    if (!leaves) {
+      this.remove(mount, id, view);
+    }
+  }
+
+  protected remove(mount: MountedCast, id: number, view: CastEntryView, cut = false): void {
+    mount.views.delete(id);
+    if (cut) {
+      this._parts.reconciler.destroyGroup(view.group);
+    } else {
+      this._parts.reconciler.removeGroup(view.group);
     }
   }
 

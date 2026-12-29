@@ -73,8 +73,9 @@ function castOf(entries: CastEntry[] = []) {
   const props = new PropResolver(bindings);
   const names = new Map<Element, string>();
   const log: unknown[][] = [];
-  const now = { simulating: false, moving: false, shows: false, hides: false, queued: [] as CastWrite[], recorded: 0, marked: new Set<Element>() };
+  const now = { simulating: false, moving: false, exiting: false, shows: false, hides: false, queued: [] as CastWrite[], recorded: 0, marked: new Set<Element>() };
   const leaving: Element[] = [];
+  const exits: ((cut?: boolean) => void)[] = [];
   let ids = 0;
   const dom = new SparkleDomRenderer<ReactiveScope>(bindings, props, {
     createElement: (parent, { type = "div", name = "" }, before) => {
@@ -96,6 +97,12 @@ function castOf(entries: CastEntry[] = []) {
     el.remove();
   };
   const timeline = {
+    afterExits: (_roots: readonly Element[], work: (cut?: boolean) => void) => {
+      if (now.exiting) {
+        exits.push(work);
+      }
+      return now.exiting;
+    },
     moving: () => now.moving,
     styled: (event: string) => (event === "show" ? now.shows : now.hides),
     arrive: (elements: Element[]) => void log.push(["arrive", ...elements.map(({ id }) => id)]),
@@ -171,6 +178,7 @@ function castOf(entries: CastEntry[] = []) {
     },
     {
       simulating: () => now.simulating,
+      timedPicture: ({ after, over }) => Boolean(after || over),
       updateElement: (el, { attributes }) => void log.push(["mark", el.id, attributes]),
     },
   );
@@ -185,7 +193,7 @@ function castOf(entries: CastEntry[] = []) {
     now.queued = writes.map((write) => ({ key: "main/0", id: 0, kind: "image", target: "portrait", ...write }) as CastWrite);
     channel.record({} as Instructions);
   };
-  return { channel, state, casts, now, plain, root, mount, took, queue, leave: () => leaving.splice(0).forEach(destroy), leaving, held: story.held };
+  return { channel, state, casts, now, plain, root, mount, took, queue, endExits: (cut = false) => exits.splice(0).forEach((work) => work(cut)), leave: () => leaving.splice(0).forEach(destroy), leaving, held: story.held };
 }
 
 const drawn = (asset: string | null, at = "portrait0,portrait1") => ["image", "portrait", at, asset, true, undefined, undefined, undefined];
@@ -231,6 +239,96 @@ describe("a card that leaves the cast", () => {
     expect(t.held()).toBe(2);
     t.leave();
     expect(t.held()).toBe(1);
+  });
+});
+
+describe("a card whose picture a timed hide takes away (I-4090)", () => {
+  const hides = (more: object = { after: 0.5 }): ImageInstruction[] => [{ control: "hide", ...more }];
+
+  const hiding = (image = hides()) => {
+    const mia = cardOf(0, "mia", { text: { dialogue: says("Hello.") } });
+    const t = castOf([mia, cardOf(1, "sam")]);
+    t.state.latest = "mia";
+    const mount = t.mount();
+    t.took();
+    t.now.exiting = true;
+    t.state.entries.shift();
+    t.state.latest = "sam";
+    mia.image = { portrait: hides({}) };
+    t.queue({ image, exits: true, dropped: mia });
+    t.channel.show(false, 40);
+    return { t, mia, mount, shown: () => [...mount.views.keys()] };
+  };
+
+  test("stays with its words and takes the hide with the line's time, until the exit ends", () => {
+    const { t, mount, shown } = hiding();
+    const card = mount.element.children[0]!;
+    expect(t.took("image", "text")).toEqual([["image", "portrait", "portrait0,portrait1", "", false, 40, undefined, true]]);
+    expect(shown()).toEqual([0, 1]);
+    t.channel.show(false);
+    expect(t.took("image", "text")).toEqual([]);
+    expect(shown()).toEqual([0, 1]);
+    t.endExits();
+    expect(shown()).toEqual([1]);
+    expect(mount.element.children).not.toContain(card);
+    expect(t.held()).toBe(1);
+  });
+
+  test("is no longer marked as the latest speaker's when another speaks", () => {
+    const { t, mount } = hiding();
+    expect(t.took("mark")).toContainEqual(["mark", mount.element.children[0]!.id, { "data-speaker": "mia", "data-variant": null, "data-latest": null }]);
+  });
+
+  test("leaves by its own style once the exit has ended, and at once when the exit is cut short", () => {
+    for (const cut of [false, true]) {
+      const { t, shown } = hiding();
+      t.now.hides = true;
+      t.now.moving = true;
+      t.endExits(cut);
+      expect(shown()).toEqual([1]);
+      expect(t.leaving.length).toBe(cut ? 0 : 1);
+    }
+  });
+
+  test("goes at once when the hide has no time of its own, when nothing exits, and when the cast is drawn at once", () => {
+    expect(hiding(hides({})).shown()).toEqual([1]);
+    const still = hiding();
+    still.t.channel.restore();
+    expect(still.shown()).toEqual([1]);
+    still.t.endExits();
+    expect(still.shown()).toEqual([1]);
+    const { t, mia, mount } = hiding(hides({}));
+    t.state.entries.push({ ...mia, id: 2 });
+    t.channel.show(false);
+    t.now.exiting = false;
+    const again = t.state.entries.pop()!;
+    t.queue({ id: 2, image: hides(), exits: true, dropped: again });
+    t.channel.show(false);
+    expect([...mount.views.keys()]).toEqual([1]);
+  });
+
+  test("makes room at once for a new card of the same character", () => {
+    const { t, shown } = hiding();
+    t.state.entries.push(cardOf(2, "mia"));
+    t.channel.show(false);
+    expect(shown()).toEqual([1, 2]);
+    t.endExits();
+    expect(shown()).toEqual([1, 2]);
+  });
+
+  test("stays when its entry comes back before the exit ends", () => {
+    const { t, mia, shown } = hiding();
+    t.state.entries.push({ ...mia, image: { portrait: [show("mia@sad")] } });
+    t.channel.show(false);
+    t.endExits();
+    expect(shown()).toEqual([0, 1]);
+  });
+
+  test("gets its words again when the story redraws a part of it, and its picture keeps leaving", () => {
+    const { t, mount } = hiding();
+    t.took();
+    t.channel.rewrite(mount, 0, mount.views.get(0)!);
+    expect(t.took("image", "text")).toEqual([spoken("Hello.")]);
   });
 });
 

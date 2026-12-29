@@ -1,0 +1,205 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { Frame, Look } from "./harness/pictureOpacityPage";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const LAYER = "portrait { image }";
+
+const CAST = "cast { template.actor { portrait { image } } }";
+
+const FADES = `define style.portrait {
+  opacity = 1
+  transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}`;
+
+const story = (portrait: string, lines: string[], styles = "") => `define config.ui {
+  layouts_initial = { }
+}
+
+define character.mia {
+  name = "Mia"
+}
+
+define character.leo {
+  name = "Leo"
+}
+
+define image.mia {
+  src = "https://example.com/mia.png"
+}
+
+define image.leo {
+  src = "https://example.com/leo.png"
+}
+
+layout main {
+  ${portrait}
+  dialogue #clear { text }
+  action #clear { text }
+  speakername #clear { text }
+}
+
+${styles}
+
+scene start
+${lines.map((line) => `  ${line}`).join("\n")}
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "cast-timed-hide-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/pictureOpacityPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+const call = <T>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(({ name, args }) => (window as any).pictureProbe[name](...args), { name, args }) as Promise<T>;
+
+async function open<T>(source: string, run: (page: Page) => Promise<T>): Promise<T> {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "pictureProbe" in window);
+    await call(page, "boot", source, css, true);
+    return await run(page);
+  } finally {
+    await context.close();
+  }
+}
+
+const drawnOf = (looks: Look[], picture?: string) =>
+  Math.max(0, ...looks.filter(({ pictures }) => !picture || pictures.includes(picture)).map(({ drawn }) => drawn));
+
+const tell = (frames: Frame[]) =>
+  frames.map(({ at, looks }) => `${Math.round(at)} ms ${looks.map((l) => `[${l.pictures}] ${l.drawn}`).join(" | ")}`).join("\n");
+
+const drawnBetween = (frames: Frame[], from: number, to: number, picture?: string): number[] => {
+  const drawn = frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => drawnOf(looks, picture));
+  expect(drawn.length, `from ${from} to ${to} ms: ${tell(frames)}`).toBeGreaterThan(3);
+  return drawn;
+};
+
+const expectFalls = (drawn: number[], told: string) => {
+  expect(new Set(drawn).size, told).toBeGreaterThan(5);
+  for (let i = 1; i < drawn.length; i += 1) {
+    expect(drawn[i], told).toBeLessThanOrEqual(drawn[i - 1]! + 0.001);
+  }
+};
+
+const SHOWING = "MIA: [[show portrait mia]] Follow me.";
+const LEO = "LEO: [[show portrait leo]] Wait.";
+
+describe.each([
+  ["a cast", CAST],
+  ["a plain layer", LAYER],
+])("in Chromium, a timed hide in %s (I-4090)", (_, portrait) => {
+  const targets = portrait === CAST ? ["portrait", "mia"] : ["portrait"];
+
+  test.each(targets)("`[[hide %s after 0.5s]]` keeps the portrait until the delay is over", async (target) => {
+    await open(story(portrait, [SHOWING, `[[hide ${target} after 0.5s]] Quietly.`]), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+      const told = tell(frames);
+      expect(new Set(drawnBetween(frames, 0, 420)), told).toEqual(new Set([1]));
+      expect(new Set(drawnBetween(frames, 720, 1000)), told).toEqual(new Set([0]));
+    });
+  }, 120_000);
+
+  test.each(targets)("`[[hide %s over 0.5s]]` fades the portrait", async (target) => {
+    await open(story(portrait, [SHOWING, `[[hide ${target} over 0.5s]] Quietly.`]), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+      const told = tell(frames);
+      expectFalls(drawnBetween(frames, 0, 1000), told);
+      expect(new Set(drawnBetween(frames, 720, 1000)), told).toEqual(new Set([0]));
+    });
+  }, 120_000);
+
+  test("a hide with no time removes the portrait as the line starts", async () => {
+    await open(story(portrait, [SHOWING, "[[hide portrait]] Quietly."]), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 600);
+      expect(new Set(drawnBetween(frames, 180, 600)), tell(frames)).toEqual(new Set([0]));
+    });
+  }, 120_000);
+});
+
+describe("in Chromium, a cast's card during and after a timed hide (I-4090)", () => {
+  const cards = (page: Page) => page.evaluate(() => document.querySelectorAll("#game-ui .portrait").length);
+
+  test("the card leaves the page once its hide has ended", async () => {
+    await open(story(CAST, [SHOWING, "[[hide portrait after 0.3s]] Quietly."]), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+      expect(frames.find(({ at }) => at > 100)!.looks.length, tell(frames)).toBe(1);
+      expect(await cards(page), tell(frames)).toBe(0);
+    });
+  }, 120_000);
+
+  test("a card whose style fades it out leaves the page too", async () => {
+    await open(story(CAST, [SHOWING, "[[hide portrait after 0.4s]] Quietly."], FADES), async (page) => {
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1300);
+      expect(new Set(drawnBetween(frames, 0, 320)), tell(frames)).toEqual(new Set([1]));
+      expect(await cards(page), tell(frames)).toBe(0);
+    });
+  }, 120_000);
+
+  test("a hide of one character leaves the other's card alone", async () => {
+    await open(story(CAST, [SHOWING, LEO, "[[hide mia after 0.4s]] Quietly."]), async (page) => {
+      await call(page, "advance", ".portrait", 600);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 900);
+      const told = tell(frames);
+      expect(new Set(drawnBetween(frames, 0, 320, "mia")), told).toEqual(new Set([1]));
+      expect(new Set(drawnBetween(frames, 620, 900, "mia")), told).toEqual(new Set([0]));
+      expect(new Set(drawnBetween(frames, 0, 900, "leo")), told).toEqual(new Set([1]));
+      expect(await cards(page), told).toBe(1);
+    });
+  }, 120_000);
+
+  test.each(["after 0.6s", "over 0.6s"])("a click during a hide %s ends it, and the character comes back on one card", async (clause) => {
+    await open(story(CAST, [SHOWING, `[[hide portrait ${clause}]] Quietly.`, "MIA: [[show portrait mia]] Back."]), async (page) => {
+      await call(page, "cut", ".portrait", 200, 300);
+      expect(await cards(page)).toBe(0);
+      const back = await call<Frame[]>(page, "advance", ".portrait", 500);
+      expect(back.at(-1)!.looks.map(({ pictures, drawn }) => [pictures, drawn]), tell(back)).toEqual([[["mia"], 1]]);
+    });
+  }, 120_000);
+
+  test("a step back and a loaded save show the line's end", async () => {
+    const source = story(CAST, [SHOWING, "[[hide portrait after 0.4s]] Quietly.", "Nobody sees."]);
+    await open(source, async (page) => {
+      await call(page, "advance", ".portrait", 200);
+      await call(page, "advance", ".portrait", 300);
+      expect(drawnOf(await call<Look[]>(page, "stepBack", ".portrait"))).toBe(0);
+      expect(drawnOf(await call<Look[]>(page, "loadSave", source, css, ".portrait"))).toBe(0);
+    });
+  }, 120_000);
+});
