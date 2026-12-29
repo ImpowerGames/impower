@@ -259,10 +259,12 @@ describe("a name read or written through a property that holds a definition (I-4
   });
 
   test.each(["p = morph.grow", "p: morph = morph.grow"])("an optional setting of a morph is known on the morph and through `%s`", async (held) => {
-    const text = lines("define morph.grow {", '  method = "match"', '  replay { chance = "50%" }', "  keyframes {", '    (from) { screen { state = "off" } }', '    (to) { screen { state = "on" } }', "  }", "}", "define hero {", `  ${held}`, "}", "define hero.ann {", '  p { depth = "rest" }', "}", "define hero.bob {}");
-    const right = ["morph.grow", "hero.ann.p", "hero.bob.p"].map((path) => `Got {${path}.method}, {${path}.replay.chance}, {${path}.unless}.`);
-    await inBothModes(text + inScene(...right, '& hero.bob.p.method = "bend"'), []);
-    await inBothModes(text + inScene("Got {morph.grow.metod}, {hero.ann.p.metod}, {hero.bob.p.metod}."), [missing("metod", "grow"), missing("metod", "morph"), missing("metod", "morph")]);
+    const text = lines("define morph.grow {", '  method = "match"', '  replay { chance = "50%" }', "  keyframes {", '    (from) { screen { state = "off" } }', '    (to) { screen { state = "on" } }', "  }", "}", "define morph.big as grow {", '  spread = "1px"', "}", "define hero {", `  ${held}`, "}", "define hero.ann {", '  p { depth = "rest" }', "}", "define hero.bob {}");
+    const reader = lines("function read(m: morph)", "  local grow = morph.grow", "  return m.spread or grow.when", "end");
+    const right = ["morph.grow", "morph.big", "hero.ann.p", "hero.bob.p"].map((path) => `Got {${path}.method}, {${path}.replay.chance}, {${path}.unless}, {${path}.timing.sync}.`);
+    await inBothModes(text + reader + inScene(...right, "Got {read(morph.big)}.", '& hero.bob.p.method = "bend"', '& morph.grow.spread = "1px"'), []);
+    await inBothModes(text + inScene("Got {morph.grow.metod}, {hero.ann.p.metod}, {hero.bob.p.timing.synk}."), [missing("metod", "grow", "method"), missing("metod", "morph", "method"), missing("synk", "morph", "sync")]);
+    await inBothModes(text + inScene('& hero.bob.p.spred = "1px"'), [added("spred", "morph", "spread")]);
   });
 
   test("a key that one part of a union has and one definition of the other allows is no mistake in `strict`", async () => {
