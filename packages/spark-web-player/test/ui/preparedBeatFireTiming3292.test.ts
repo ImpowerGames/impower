@@ -12,6 +12,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const framesByHand = () => {
+  const frames = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  return {
+    frames,
+    request: (callback: FrameRequestCallback) => {
+      frames.set(++last, callback);
+      return last;
+    },
+    cancel: (id: number) => void frames.delete(id),
+    run: (time: number) => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((callback) => callback(time));
+    },
+  };
+};
+
 async function setup() {
   const { overlay, win, restore } = installJSDOM();
   const app = createStubApp(overlay, () => {});
@@ -19,9 +37,9 @@ async function setup() {
   const ui = new UIManager(app);
   await ui.onInit();
   Object.defineProperty(win.document, "timeline", { configurable: true, value: { currentTime: 1000 } });
-  const frames: FrameRequestCallback[] = [];
-  const request = win.requestAnimationFrame;
-  win.requestAnimationFrame = ((callback: FrameRequestCallback) => frames.push(callback)) as typeof win.requestAnimationFrame;
+  const { frames, request, cancel, run } = framesByHand();
+  const { requestAnimationFrame, cancelAnimationFrame } = win;
+  Object.assign(win, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
   const internals = ui as unknown as {
     applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
     busy: () => boolean;
@@ -43,15 +61,10 @@ async function setup() {
     dropped.push(params);
   };
   cleanups.push(restore, () => {
-    win.requestAnimationFrame = request;
+    Object.assign(win, { requestAnimationFrame, cancelAnimationFrame });
     ui.onDispose();
     win.close();
   });
-  const frame = (time: number) => {
-    for (const callback of frames.splice(0)) {
-      callback(time);
-    }
-  };
   const pend = (params: unknown) => {
     (overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
   };
@@ -59,7 +72,8 @@ async function setup() {
     ui: internals,
     fired,
     dropped,
-    frame,
+    frame: run,
+    waiting: () => frames.size,
     pend,
     still: () => {
       moves = false;
@@ -312,9 +326,76 @@ describe("a pause while a prepared batch waits to fire keeps the time it had lef
     expect(t.fired).toEqual([params]);
   });
 
+  test("a quick pause and resume leaves one frame check waiting, and none once it fires", async () => {
+    const { t, ui } = await paused();
+    ui.onUnpause();
+    ui.onPause();
+    ui.onUnpause();
+    expect(t.waiting()).toBe(1);
+    t.ui.flushPendingBatch(true);
+    expect(t.waiting()).toBe(0);
+  });
+
+  test("a resume told twice does not put its time limit off", async () => {
+    const { t, ui, params } = await paused();
+    ui.onUnpause();
+    vi.advanceTimersByTime(60);
+    ui.onUnpause();
+    vi.advanceTimersByTime(45);
+    expect(t.fired).toEqual([params]);
+  });
+
   test("a message that must show at once still fires it", async () => {
     const { t, params } = await paused();
     t.ui.flushPendingBatch(true);
     expect(t.fired).toEqual([params]);
+  });
+});
+
+describe("a motion held by a pause goes on from where it stood (I-4525)", () => {
+  const moving = () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const motion = new FakeTransition(target, "opacity", 300) as unknown as Animation & FakeTransition;
+    const paint = (time: number) => {
+      motion.timeline = { currentTime: time } as never;
+    };
+    paint(1000);
+    motion.startTime = 1000;
+    const hold = new AnimationHold();
+    void hold.add(motion);
+    return { hold, motion, paint };
+  };
+
+  test("a pause before the motion has started again keeps its place, with one frame check waiting", () => {
+    const { frames, request, cancel, run } = framesByHand();
+    vi.stubGlobal("requestAnimationFrame", request);
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    cleanups.push(() => vi.unstubAllGlobals());
+    const { hold, motion, paint } = moving();
+    paint(1100);
+    hold.pause(1100);
+    hold.resume(1500);
+    expect(frames.size).toBe(1);
+    hold.pause(1520);
+    expect(frames.size).toBe(0);
+    expect(motion.currentTime).toBe(120);
+    hold.resume(1900);
+    expect(frames.size).toBe(1);
+    expect(motion.playState).toBe("paused");
+    paint(1910);
+    run(1910);
+    expect(motion.startTime).toBe(1780);
+    expect(frames.size).toBe(0);
+  });
+
+  test("a motion given its start during a pause stays held until the game goes on", () => {
+    const { hold, motion, paint } = moving();
+    hold.pause(1000);
+    paint(1050);
+    hold.retime(motion, 950);
+    expect(motion.playState).toBe("paused");
+    expect(motion.currentTime).toBe(100);
+    hold.resume(1050);
+    expect(motion.startTime).toBe(950);
   });
 });

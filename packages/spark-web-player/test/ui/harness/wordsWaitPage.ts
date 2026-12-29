@@ -123,6 +123,8 @@ let beat: number | undefined;
 
 let still = false;
 
+const pauses: ReturnType<typeof setTimeout>[] = [];
+
 const PAUSE_MS = 300;
 
 const BEFORE_SOUND_MS = 150;
@@ -174,6 +176,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   lateStarts = 0;
   framesBehind = 0;
   still = false;
+  pauses.splice(0).forEach(clearTimeout);
   assetFiles.length = 0;
   addDrawings(drawings);
   await bootPage(source, css, true, (booting) => {
@@ -194,17 +197,19 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
         }
         if (fault.pause && messages.some(({ method }: any) => method === "ui/start-words")) {
           holdGame(true);
-          setTimeout(() => holdGame(false), fault.pause);
+          pauses.push(setTimeout(() => holdGame(false), fault.pause));
         }
         if (fault.pauseAfter !== undefined && messages.some(({ method }: any) => method === "ui/start-words")) {
-          setTimeout(() => {
+          const resume = () => {
+            holdGame(false);
+            still = false;
+          };
+          const pause = () => {
             still = true;
             holdGame(true);
-            setTimeout(() => {
-              holdGame(false);
-              still = false;
-            }, PAUSE_MS);
-          }, fault.pauseAfter);
+            pauses.push(setTimeout(resume, PAUSE_MS));
+          };
+          pauses.push(setTimeout(pause, fault.pauseAfter));
         }
         if (fault.overdue && !overdue && message?.method === "ui/batch" && message.params.time != null) {
           overdue = { due: message.params.time + latency, give: () => to(message) };

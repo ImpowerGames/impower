@@ -27,6 +27,7 @@ export interface PreparedStartHost<Batch> {
 interface Armed<Batch> {
   batch: Batch;
   timer?: ReturnType<typeof setTimeout>;
+  frame?: number;
   at?: number;
   due: number;
   begins: number;
@@ -105,19 +106,20 @@ export class PreparedStart<Batch> {
       }
     };
     const frame = (time: number) => {
+      armed.frame = undefined;
       if (this._armed !== armed || this._host.paused()) {
         return;
       }
       if (time < this._host.lag(time) + (armed.at === undefined ? armed.due : armed.at - TOLD_FRAME_SLACK_MS)) {
-        view.requestAnimationFrame(frame);
+        armed.frame = view.requestAnimationFrame(frame);
         return;
       }
       this._host.inFrame(fireThenDrain);
     };
     armed.schedule = () => {
-      clearTimeout(armed.timer);
+      this.stopWaiting(armed);
       armed.timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
-      view.requestAnimationFrame(frame);
+      armed.frame = view.requestAnimationFrame(frame);
     };
     if (!this._host.paused()) {
       armed.schedule();
@@ -127,8 +129,18 @@ export class PreparedStart<Batch> {
   protected disarm(): Armed<Batch> | undefined {
     const armed = this._armed;
     this._armed = undefined;
-    clearTimeout(armed?.timer);
+    if (armed) {
+      this.stopWaiting(armed);
+    }
     return armed;
+  }
+
+  protected stopWaiting(armed: Armed<Batch>): void {
+    clearTimeout(armed.timer);
+    if (armed.frame !== undefined) {
+      this._host.view()?.cancelAnimationFrame(armed.frame);
+      armed.frame = undefined;
+    }
   }
 
   protected latenessOf(at: number): () => number {

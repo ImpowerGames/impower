@@ -1402,12 +1402,12 @@ export default class UIManager extends Manager {
       this._heldAt = undefined;
       this._morphResumedAt = now;
       this._morphClockAt = now;
+      this._unfired.resume();
     }
     this._hold.resume(now);
     this.morphs?.setPaused(false, now);
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this._unfired.resume();
     this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
   }

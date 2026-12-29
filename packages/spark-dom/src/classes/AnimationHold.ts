@@ -22,6 +22,8 @@ export default class AnimationHold {
 
   protected _restartTimer?: ReturnType<typeof setTimeout>;
 
+  protected _restartFrame?: number;
+
   get restarting(): boolean {
     return this._restarts.size > 0;
   }
@@ -87,7 +89,7 @@ export default class AnimationHold {
       this.hold(animation, reached, this.position(animation, now));
     }
     this._restarts.clear();
-    clearTimeout(this._restartTimer);
+    this.stopWaiting();
   }
 
   resume(at?: number): void {
@@ -102,8 +104,7 @@ export default class AnimationHold {
       }
     }
     if (this.restarting) {
-      requestAnimationFrame(this.restartShown);
-      clearTimeout(this._restartTimer);
+      this._restartFrame = requestAnimationFrame(this.restartShown);
       this._restartTimer = setTimeout(() => this.restartAll(), RESTART_LIMIT_MS);
     }
   }
@@ -144,7 +145,16 @@ export default class AnimationHold {
     }
   }
 
+  protected stopWaiting(): void {
+    clearTimeout(this._restartTimer);
+    if (this._restartFrame !== undefined) {
+      cancelAnimationFrame(this._restartFrame);
+      this._restartFrame = undefined;
+    }
+  }
+
   protected restartShown = (): void => {
+    this._restartFrame = undefined;
     for (const [animation, at] of this._restarts) {
       if (!((this.paintedTime(animation) ?? at) < at)) {
         this._restarts.delete(animation);
@@ -152,14 +162,14 @@ export default class AnimationHold {
       }
     }
     if (this.restarting) {
-      requestAnimationFrame(this.restartShown);
+      this._restartFrame = requestAnimationFrame(this.restartShown);
     } else {
-      clearTimeout(this._restartTimer);
+      this.stopWaiting();
     }
   };
 
   protected restartAll(): void {
-    clearTimeout(this._restartTimer);
+    this.stopWaiting();
     for (const [animation, at] of this._restarts) {
       this.restart(animation, at);
     }
