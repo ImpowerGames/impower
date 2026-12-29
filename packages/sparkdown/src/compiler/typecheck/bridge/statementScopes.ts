@@ -114,24 +114,19 @@ function textAlternators(line: SyntaxNodeLike, text: string): SyntaxNodeLike[] {
   const findWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (isAlternator(child)) found.push(child);
-      else findWithin(child);
+      else if (!isFunctionValue(child)) findWithin(child);
     }
   };
   findWithin(line);
   return found;
 }
 
-function heldParts<P>(nodes: readonly SyntaxNodeLike[], from: number, partOf: (node: SyntaxNodeLike) => P): ScopeEntry<P>[] {
-  return nodes.map((node) => ({ kind: "statement", at: node.from - from, part: partOf(node) }));
+function holdsTextAlternator(node: SyntaxNodeLike, text: string): boolean {
+  return isDialogue(node) && textAlternators(node, text).length > 0;
 }
 
-export function readTextScopes<P>(
-  line: SyntaxNodeLike,
-  from: number,
-  text: string,
-  partOf: (node: SyntaxNodeLike) => P,
-): ScopeEntry<P>[] {
-  return heldParts(textAlternators(line, text), from, partOf);
+export function readTextScopes<P>(line: SyntaxNodeLike, text: string, partOf: (node: SyntaxNodeLike) => P): ScopeEntry<P>[] {
+  return textAlternators(line, text).map((node) => ({ kind: "statement", at: node.from - line.from, part: partOf(node) }));
 }
 
 function readsNothing(node: SyntaxNodeLike, text: string): boolean {
@@ -144,7 +139,6 @@ class StatementTokenizer<P> extends LuauTokenizer {
   protected run: OpenRun | undefined;
   protected knownAt = 0;
   readonly storyAlternators: SyntaxNodeLike[] = [];
-  readonly textAlternators: SyntaxNodeLike[] = [];
   declares = false;
   hasOption = false;
   protected started = false;
@@ -223,13 +217,8 @@ class StatementTokenizer<P> extends LuauTokenizer {
   }
 
   protected readText(node: SyntaxNodeLike, isLabeled: boolean): void {
-    const alternators = textAlternators(node, this.text);
-    if (alternators.length > 0) {
-      this.textAlternators.push(...alternators);
-      this.run = undefined;
-      return;
-    }
     const run = this.settle(node);
+    if (holdsTextAlternator(node, this.text)) this.pushStatement(run, node.from, node.to, node);
     if (isLabeled) run.labels.push({ from: node.from, to: node.to });
   }
 
@@ -248,8 +237,11 @@ class StatementTokenizer<P> extends LuauTokenizer {
       super.read(node);
     } else if (unread && isChoice) {
       this.hasOption = true;
-      this.textAlternators.push(...textAlternators(node, this.text));
       this.push("choice", node.from, node.to, node);
+      if (holdsTextAlternator(node, this.text)) {
+        this.declares = true;
+        this.push("statement", node.from, node.to, node);
+      }
     } else if (unread && this.functionDepth === 0 && STORY_ALTERNATORS.has(node.name)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
       return;
@@ -441,7 +433,7 @@ export function readStoryArmScopes<P extends PartWithOptions>(
       if (child.name === "LuauAlternatorSeparator") endArm(child.from);
       if (holdsLabel(child)) found.labels.push(child.from - from);
       if (isExplicitRuleName(child.name, "Choice")) openBody(child.from, true);
-      if (isDialogue(child)) entries.push(...readTextScopes(child, from, text, partOf));
+      if (holdsTextAlternator(child, text)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
       if (STORY_ALTERNATORS.has(child.name)) {
         const inner: ArmFindings = { labels: found.labels, hasOption: false };
         const held = readStoryArmScopes(child, from, text, partOf, inner);
@@ -472,10 +464,7 @@ export function readStatementScopes<P extends PartWithOptions>(
   tokenizer.read(statement);
   const { tokens } = tokenizer;
   const inArms: ArmFindings = { labels: [], hasOption: tokenizer.hasOption };
-  const arms: ScopeEntry<P>[] = [
-    ...tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, inArms)),
-    ...heldParts(tokenizer.textAlternators, statement.from, partOf),
-  ];
+  const arms = tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, inArms));
   const labels = () => [...labelsAt.map((at) => at - statement.from), ...inArms.labels];
   const within = (span: Span): Span => ({ from: span.from - statement.from, to: span.to - statement.from });
   const settled = tokenizer.runs

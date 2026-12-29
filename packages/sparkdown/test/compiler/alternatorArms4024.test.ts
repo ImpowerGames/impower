@@ -53,6 +53,7 @@ describe("a local of an arm in braces, below the arm (I-4024, I-4807)", () => {
     ["a line of an `if`", ["if true then", "  Shown {cycle | local a = 1 a | 2 end}.", "  In {a}.", "end", "After {a}."], ["3:8", "5:9"]],
     ["a line of a story alternator's arm", ["cycle", "| Shown {cycle | local a = 1 a | 2 end}.", "  In {a}.", "end", "After {a}."], ["3:8", "5:9"]],
     ["an option's text", ["choose", "  + Pick {cycle | local a = 1 a | 2 end}.", "    In {a}.", "end", "After {a}."], ["3:10", "5:9"]],
+    ["an alternator of a function in braces", ["Shown {(function() return cycle | local a = 1 a | 2 end end)()}.", "After {a}."], ["2:9"]],
     ["a branch below", ["Shown {cycle | local a = 1 a | 2 end}.", "branch b", "  In {a}.", "end"], ["3:8"]],
   ])("is an unknown name past %s, with and without the type check", async (_name, body, places) => {
     expect(await unknownIn(body)).toEqual(unknownAt(...places));
@@ -75,10 +76,24 @@ describe("a name in and around an alternator in braces (I-4807)", () => {
     expect(play(lines, context)).toEqual({ texts: ["Shown 3 2.", "After 8."], errors: [] });
   });
 
-  test("numbers the scene's own locals before the arm's", () => {
-    const { program } = compileScript(textOf(scene(["local a = 5", "Shown {cycle | local a = 1 a | 2 end}.", "local a = 8", "After {a}."])));
+  const SHOWN = "Shown {cycle | local a = 1 a | 2 end}.";
+
+  test.each<[string, string[], string[]]>([
+    ["the scene's own", ["local a = 5", SHOWN, "local a = 8", "After {a}."], ["a", "a~2", "a~1"]],
+    ["those of the `if` around it", ["if true then", "  local a = 5", `  ${SHOWN}`, "  local a = 8", "end"], ["a", "a~2", "a~1"]],
+    ["those of the loop around it", ["for i = 1, 2 do", "  local a = 5", `  ${SHOWN}`, "end"], ["a", "a~1"]],
+    ["those of the blocks around it", ["do", "  local a = 5", "  do", "    local a = 6", `    ${SHOWN}`, "  end", "end"], ["a", "a~1", "a~2"]],
+    ["those of the story alternator's arm around it", ["cycle", "| One.", "  & local a = 5", `  ${SHOWN}`, "end"], ["a", "a~1"]],
+    ["those of the option around it", ["choose", "  + Pick.", "    & local a = 5", `    ${SHOWN}`, "end"], ["a", "a~1"]],
+  ])("numbers an arm's local after %s", (_name, body, expected) => {
+    const { program } = compileScript(textOf(scene(body)));
     const written = programListing(program.chunks!).flatMap((line) => line.match(/SetVar (a\S*)/)?.[1] ?? []);
-    expect(written).toEqual(["a", "a~2", "a~1"]);
+    expect(written).toEqual(expected);
+  });
+
+  test("leaves a function's own local in braces out of the scene's numbers", () => {
+    const { program } = compileScript(textOf(["store a = 3", ...scene(["Shown {(function() return cycle | local a = 1 a | 2 end end)()} {a}."])]));
+    expect(programListing(program.chunks!).join("|")).not.toMatch(/a~/);
   });
 });
 
@@ -106,6 +121,7 @@ describe("an edit of a local in braces (I-4807)", () => {
     ["added below the scene's own", [["cycle | a | 3", "cycle | local a = 4 a | 3"]]],
     ["below a new local of the scene", [["First.", "First.\n  local a = 3"]]],
     ["on a line whose text changes", [["Shown", "Shown so"], ["Inner", "Inner words"]]],
+    ["on a line that stays, in an `if` that changes below and above it", [["Next", "Nexts"], ["if true", "if 1 > 0"], ["Nexts", "Next"]]],
     ["whose brace is unclosed and closed again", [["2 end}.\n  if", "2 end.\n  if"], ["2 end.\n  if", "2 end}.\n  if"]]],
   ])("%s compiles as a cold compile does", (_name, edits) => {
     const session = programSession(text);

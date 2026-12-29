@@ -144,7 +144,7 @@ class PartReader {
       if (found.hasOption) span.holdsOptions = true;
       return { ...span, kind: "statement", entries, settled: [], labels: found.labels };
     }
-    if (isDialogue(node)) return { ...span, kind: "statement", entries: readTextScopes(node, node.from, this.text, partOf), settled: [], labels: [] };
+    if (isDialogue(node)) return { ...span, kind: "statement", entries: readTextScopes(node, this.text, partOf), settled: [], labels: [] };
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
     const { entries, settled, labels, hasOption } = readStatementScopes(node, this.text, this.index, partOf, known);
     if (hasOption && !keepsItsOptions(node)) span.holdsOptions = true;
