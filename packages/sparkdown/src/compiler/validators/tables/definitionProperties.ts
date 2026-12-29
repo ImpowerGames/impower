@@ -2,8 +2,8 @@ import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/mes
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
-import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt } from "../../syntax/fixedFields";
-import { holdsKeyframes, isKeyframePosition } from "../../syntax/keyframePositions";
+import { AUTHORED_NAME, fixedFieldPlaces, type FixedFields, fixedFieldsAt, fixedShapeBeside, hasFixedFields } from "../../syntax/fixedFields";
+import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { inferredKindType, isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { storyTextOf } from "../../../display/storyParts";
@@ -105,15 +105,13 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   };
   const defaults = read.get(DEFINED_ENTRY, [type, "$default"]) ?? read.entry(type, "$default");
   const root = read.get(DEFINITION_LAYERS, [type, "$default"]);
-  add(
-    root?.builtin || root?.project || defaults
-      ? mergeShapes(
-          mergeShapes(root?.builtin?.shape, root?.project?.shape),
-          defaults ? shapeOfValue(defaults) : undefined,
-        )
-      : undefined,
+  if (!root?.builtin && !root?.project && !defaults) return layers;
+  const declared = mergeShapes(
+    mergeShapes(root?.builtin?.shape, root?.project?.shape),
+    defaults ? shapeOfValue(defaults) : undefined,
   );
-  if (layers.length === 0) return layers;
+  add(declared);
+  add(fixedShapeBeside(type, declared));
   for (const optionals of optionalValues(read, type, name)) add(shapeOfValue(optionals));
   if (root?.amended?.shape) {
     layers.push({ owner, own: name === "$default", shape: root.amended.shape, introduced: true, amended: true });
@@ -149,7 +147,7 @@ const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
     const keys = layer.shape.keys;
     const shape = keys && Object.hasOwn(keys, segment) ? keys[segment] : undefined;
     if (!shape) {
-      if (layer.shape.items && isIndex(segment)) {
+      if (layer.shape.items && (layer.shape.keyed || isIndex(segment))) {
         inner.push({ ...layer, shape: layer.shape.items });
       }
       continue;
@@ -422,7 +420,7 @@ const typeWritten = (
   const optional = declared.length === 0 && owner.name === undefined;
   if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
   const typeDeclared = amended && !nested ? typeDeclaredAt(types, type, declaredIn, path) : undefined;
-  if (declared.length === 0 && !typeDeclared) return "";
+  if (declared.length === 0 && !typeDeclared) return nested && optional && hasFixedFields(type) ? ANY_TYPE : "";
   const at = [type, name, path.join(".")] as const;
   const others = [
     ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
@@ -496,8 +494,6 @@ const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner
   return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
-export const readableFields = (type: string, path: readonly string[]): readonly string[] => (holdsKeyframes(type, path) ? [] : (fixedFieldsIn(type, path)?.names ?? []));
-
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
   const open = openTypeOf(types, type, openMarks, path);
@@ -521,10 +517,11 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (nested) writeShape(lines, types, inner, type, name, at);
     if (changes.length > 0) writeFields(lines, changes);
   }
-  lines.push(...readableFields(type, path).filter((name) => !properties.some(({ key }) => key === name)).map((key) => `P${key}`));
-  const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
+  const listing = layers.filter(({ shape }) => shape.items !== undefined);
+  const items = stepInto(listing, ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
-    lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");
+    const isKeyed = (type === "animation" && path.length === 1 && path[0] === KEYFRAMES) || listing.some(({ shape }) => shape.keyed);
+    lines.push(isKeyed ? "K" : "I");
     writeShape(lines, types, items, type, name, [...path, ITEM]);
   }
   lines.push("E");

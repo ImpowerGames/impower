@@ -32,6 +32,7 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
     ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
     ...(keys ? { keys } : {}),
     ...(items ? { items } : {}),
+    ...(a.keyed || b.keyed ? { keyed: true } : {}),
     ...(written ? { written } : {}),
     ...(openWritten ? { openWritten } : {}),
   };
