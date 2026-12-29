@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scratchSlots } from "./fixtures/scratch-slots.mjs";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
@@ -2208,6 +2209,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
   text = text.replace('"./apply-lock.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "apply-lock.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
+  text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -2232,7 +2234,7 @@ async function withTwoClones(label, mainFn, body) {
   };
   const gh = (args) => (/\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" });
   const deps = {
-    ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
+    ...liveDeps, tmpdir: () => temp, reviewerSlotRoot: () => path.join(base, "slots"), driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
     exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
     execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
   };
@@ -2582,6 +2584,66 @@ const filesOfARootThatIsAWorktree = (mainFn) => withTwoClones("a worktrees root 
   assert.match(git(root, "status", "--porcelain"), /^\?\? notes\.txt$/m);
 });
 await check("the files of a worktrees root that is itself a worktree stay", () => filesOfARootThatIsAWorktree(main));
+const filesInTypeFolders = (mainFn) => withTwoClones("loose files in type folders", mainFn, async ({ mine, git, cleanupWith }) => {
+  const at = (...parts) => path.join(`${mine}.worktrees`, ...parts);
+  const longAgo = new Date(Date.now() - 30 * 86_400_000);
+  const addWorktree = (branch) => git(mine, "worktree", "add", "-q", "-b", branch, at(...branch.split("/")), "origin/main");
+  for (const branch of ["docs/2-done", "perf/3-done"]) {
+    addWorktree(branch);
+    git(at(...branch.split("/")), "commit", "-q", "--allow-empty", "-m", branch);
+    git(at(...branch.split("/")), "push", "-q", "origin", "HEAD:main");
+    git(mine, "fetch", "-q", "origin");
+  }
+  for (const branch of ["fix/1-live", "test/4-live"]) addWorktree(branch);
+  const going = [["fix", "old.log"], ["docs", "old.log"], ["perf", "old.log"], ["test", "old.log"], ["top.log"]];
+  const staying = [[["fix", "young.log"], "under the 24.0 h threshold"], [["fix", "named.log"], "on the command line of pid 77 (node)"]];
+  const unlisted = [["fix", "1-live", "inside.log"], ["fix", "husk", "inside.log"], ["perf", "husk", "inside.log"], ["leftover", "inside.log"]];
+  for (const parts of [...going, ...staying.map(([parts]) => parts), ...unlisted]) {
+    const file = at(...parts);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "log\n");
+    if (parts.at(-1) !== "young.log") fs.utimesSync(file, longAgo, longAgo);
+  }
+  const processes = () => ({ ok: true, list: [{ pid: 77, ppid: 1, name: "node", cmd: `node run.mjs ${at("fix", "named.log")}`, age: 60 }] });
+  const run = (argv, deps) => mainFn(argv, { ...deps, processes });
+  for (const [argv, gone, kept] of [[[], "remove", "keep"], [["--apply", "--root", mine], "removed", "kept"]]) {
+    const { status, out } = await cleanupWith(run, mine, ...argv);
+    assert.equal(status, 0, out);
+    const rowOf = (parts) => out.split(/\r?\n/).find((l) => l.split(/\s+/)[1] === path.join(...parts)) ?? "";
+    for (const parts of going) {
+      const row = rowOf(parts);
+      assert.ok(row.startsWith(`${gone} `) && row.includes("  4 B  ") && row.includes("last written 720."), `${parts.join("/")} is not listed as going:\n${out}`);
+      assert.equal(fs.existsSync(at(...parts)), !argv.length, `${parts.join("/")} after ${argv.join(" ") || "the dry run"}`);
+    }
+    for (const [parts, why] of staying) {
+      const row = rowOf(parts);
+      assert.ok(row.startsWith(`${kept} `) && row.includes("  4 B  ") && row.includes(why), `${parts.join("/")} is not listed as staying:\n${out}`);
+      assert.ok(fs.existsSync(at(...parts)), `${parts.join("/")} is gone`);
+    }
+    assert.ok(!out.includes("inside.log"), `a file inside a worktree or another directory is listed as a loose file:\n${out}`);
+    for (const parts of unlisted) assert.ok(fs.existsSync(at(...parts)), `${parts.join("/")} is gone`);
+    if (argv.length) assert.ok(rowOf(["docs", "old.log"]).includes(`removed the empty docs${path.sep}`), `the row does not say its folder went:\n${out}`);
+  }
+  assert.ok(!fs.existsSync(at("docs")), "the type folder the removal left empty is still there");
+  assert.ok(!fs.existsSync(at("perf", "3-done")), "the fixture was not built: perf/3-done is still there");
+  assert.ok(fs.existsSync(at("test", "4-live")), "the worktree beside the removed file is gone");
+});
+await check("loose files in the type folders go by the worktrees root's rule, and a folder that leaves empty goes too", () => filesInTypeFolders(main));
+const filesInFoldersOfARootThatIsAWorktree = (mainFn) => withTwoClones("type folders of a worktrees root that is a worktree", mainFn, async ({ mine, git, cleanupIn }) => {
+  const root = `${mine}.worktrees`;
+  git(mine, "worktree", "add", "-q", "--detach", root, "origin/main");
+  git(mine, "worktree", "add", "-q", "-b", "fix/1-live", path.join(root, "fix", "1-live"), "origin/main");
+  const file = path.join(root, "fix", "work.txt");
+  const longAgo = new Date(Date.now() - 30 * 86_400_000);
+  fs.writeFileSync(file, "work\n");
+  fs.utimesSync(file, longAgo, longAgo);
+  for (const argv of [[], ["--apply", "--root", mine]]) {
+    const { out } = await cleanupIn(mine, ...argv);
+    assert.ok(!out.includes("work.txt"), `a file inside a registered worktree is listed as a loose file:\n${out}`);
+    assert.ok(fs.existsSync(file), "a file inside a registered worktree is gone");
+  }
+});
+await check("a type folder inside a registered worktree holds no loose files", () => filesInFoldersOfARootThatIsAWorktree(main));
 const sessionControl = (label, cuts, name) => check(`control: ${label}`, async () => {
   await assert.rejects(sessionsOfOwnWorktrees(await brokenCopy(label, cuts)), (err) => {
     assert.ok(err.message.includes(name), `the failure does not name ${name}:\n${err.message}`);
@@ -2619,9 +2681,16 @@ try {
   await sessionControl("the records a run pruned are not counted", [["r.pruned ?? (r.worktree ? [r.path] : [])", "r.worktree ? [r.path] : []"]], "writer-33-x, whose worktree is or was this repository's");
   await sessionControl("a run keeps a finished session's folder for a worktree it just removed", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", "  if (!apply) ctx.nestingInventory = without(ctx.worktreeInventory, going);\n"]], "writer-50-x, whose worktree is or was this repository's");
   await check("control: the files of a worktrees root that is itself a worktree are strays", async () => {
-    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx), () => itself && ", "unless(classifyRootFile(file, deps, ctx), () => false && "]]);
+    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx), () => blocked)", "classifyRootFile(file, deps, ctx)"]]);
     await assert.rejects(filesOfARootThatIsAWorktree(broken), /\.git of a worktrees root that is a worktree:/);
   });
+  for (const [label, cuts, test, message] of [
+    ["the type folders are not looked in", [["...typeFolders(entries, ctx.root, deps.listDirs)", ""]], filesInTypeFolders, /fix\/old\.log is not listed as going/],
+    ["the type folders are those left once the worktrees went", [["record, listedAtStart)", "record, branchEntries)"]], filesInTypeFolders, /docs\/old\.log is not listed as going/],
+    ["every directory under the root is a type folder", [["&& registered.some((r) => isUnder(r, p)));", ");"]], filesInTypeFolders, /a file inside a worktree or another directory is listed as a loose file/],
+    ["a type folder left empty stays", [["removeEmptyParent(file, ctx.root, ctx, deps, notes);", ""]], filesInTypeFolders, /the row does not say its folder went/],
+    ["a type folder inside a registered worktree is looked in", [["if (!atRoot && nesting.around) return [];", ""]], filesInFoldersOfARootThatIsAWorktree, /a file inside a registered worktree is listed as a loose file/],
+  ]) await check(`control: ${label}`, async () => assert.rejects(test(await brokenCopy(label, cuts)), message));
   await sessionDryControls([
     ["the run does not say which worktrees are its own", [["ctx.ownWorktrees = ownWorktreesOf(entries, earlier);", ""]], "writer-31-x, whose worktree is or was this repository's"],
     ["the worktrees the log names are not counted", [["for (const p of r.pruned ?? (r.worktree ? [r.path] : []))", "for (const p of [])"]], "writer-32-x, whose worktree is or was this repository's"],
@@ -2773,7 +2842,7 @@ try {
   await control("directories that are not worktrees are not listed", [["const strayRoots = strayDirs(entries, ctx.root, deps.listDirs);", "const strayRoots = [];"]], ["no row for impower.worktrees"]);
   await control("the rows are not recorded for the next run", [["if (!row.stray) record({ decision: row.decision, ", "if (false) record({ decision: row.decision, "]], [`row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say`]);
   await control("a stray row is recorded over the removal it reports", [["if (!row.stray) record({ decision: row.decision,", "record({ decision: row.decision,"]], ["the log does not hold every worktree row, or holds a stray one", `row for ${rel(R("impower.worktrees/fix/14-grabbed"))} does not say '; its branch fix/14-grabbed is still local'`]);
-  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
+  await control("a failed removal exits 0", [["return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;", "return branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed || launchers.failed ? 1 : 0;"]], ["exit code 0 though a removal failed"]);
   await control("a tree that turned dirty after classification is removed", [["if (dirty > 0) return kept(", "if (false) return kept("]], ["fix/25-dirty-late: expected kept, got removed"]);
   await control("the older driver location is not looked at", [['".agents/skills/resolve-issue/driver.mjs"', '".agents/skills/resolve-issue/driver-elsewhere.mjs"']], ["fix/26-old-driver-up: expected keep, got remove"]);
   await control("the VS Code driver is not asked", [['  { driver: ".agents/skills/drive-vscode-web/driver.mjs", states: [".agents/skills/drive-vscode-web/.state.json", ".claude/skills/drive-vscode-web/.state.json"] },\n', ""]], ["row for fix/47-two-servers does not say 'dev servers up at http://localhost:6 (pid 1) through drive-vscode-web'"]);
@@ -2829,6 +2898,7 @@ const env = {
   TEMP: scratchTemp,
   TMP: scratchTemp,
   TMPDIR: scratchTemp,
+  ...scratchSlots(path.join(scratch, "slots"), scratchTemp),
   IMPOWER_DRIVER_HOME: driverHome,
   GIT_AUTHOR_NAME: "check",
   GIT_AUTHOR_EMAIL: "check@example.invalid",
@@ -3310,6 +3380,34 @@ try {
     }
   });
 
+  await check("job removal unlinks a link whose target is gone and finishes when another removal takes a link first", () => {
+    const dir = path.join(scratch, "dangling-job");
+    const scope = path.join(dir, "round-1", "base-regression", "node_modules", "@impower");
+    const target = path.join(scratch, "dangling-job-target");
+    const link = path.join(scope, "codemirror-vscode-language");
+    const taken = path.join(scope, "taken-first");
+    fs.mkdirSync(scope, { recursive: true });
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, link, "junction");
+    fs.symlinkSync(target, taken, "junction");
+    fs.rmdirSync(target);
+    assert.ok(fs.lstatSync(link).isSymbolicLink() && !fs.existsSync(link), "the fixture's link is not dangling");
+
+    const unlink = fs.unlinkSync;
+    let takenAttempts = 0;
+    try {
+      fs.unlinkSync = (file, ...args) => {
+        if (file === taken && ++takenAttempts === 1) unlink(file, ...args);
+        return unlink(file, ...args);
+      };
+      assert.equal(removeJobDir(dir), 1);
+    } finally {
+      fs.unlinkSync = unlink;
+    }
+    assert.equal(takenAttempts, 1);
+    assert.ok(!fs.existsSync(dir), "job directory with a dangling link remained");
+  });
+
   await check("final job removal retries a transient directory read and rescans a nonempty directory", () => {
     const dir = path.join(scratch, "retry-final-job");
     const nested = path.join(dir, "nested");
@@ -3362,6 +3460,13 @@ try {
     fs.mkdirSync(path.join(deadJob, "probe"), { recursive: true });
     fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid, start: "1" }) + "\n");
     fs.symlinkSync(path.join(outside, "node_modules"), path.join(deadJob, "probe", "node_modules"), "junction");
+    const goneTarget = path.join(scratch, "gone-junction-target");
+    const danglingLink = path.join(deadJob, "round-1", "node_modules", "@impower", "codemirror-vscode-language");
+    fs.mkdirSync(path.dirname(danglingLink), { recursive: true });
+    fs.mkdirSync(goneTarget);
+    fs.symlinkSync(goneTarget, danglingLink, "junction");
+    fs.rmdirSync(goneTarget);
+    assert.ok(fs.lstatSync(danglingLink).isSymbolicLink() && !fs.existsSync(danglingLink), "the fixture's link is not dangling");
     const liveJob = path.join(jobs, "test-live");
     fs.mkdirSync(liveJob, { recursive: true });
     fs.writeFileSync(path.join(liveJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid }) + "\n");
@@ -3374,7 +3479,7 @@ try {
     assert.match(dry.out, /^keep\s+pr-5\s+the state of #5 could not be read/m);
     assert.ok(fs.existsSync(deadJob), "the dry run removed a job directory");
     const applied = cli(mainRoot, "--apply", "--root", mainRoot);
-    assert.match(applied.out, /^removed\s+test-dead\s+.*1 link unlinked first, targets untouched/m);
+    assert.match(applied.out, /^removed\s+test-dead\s+.*2 links unlinked first, targets untouched/m);
     assert.match(applied.out, /^kept\s+test-live/m);
     assert.match(applied.out, /^kept\s+pr-5/m);
     assert.ok(!fs.existsSync(deadJob), "--apply left the removable job directory");
@@ -4239,6 +4344,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     TEMP: path.join(dscratch, "temp"),
     TMP: path.join(dscratch, "temp"),
     TMPDIR: path.join(dscratch, "temp"),
+    ...scratchSlots(path.join(dscratch, "slots"), path.join(dscratch, "temp")),
     IMPOWER_DRIVER_HOME: path.join(dscratch, "driver"),
     GIT_AUTHOR_NAME: "check",
     GIT_AUTHOR_EMAIL: "check@example.invalid",

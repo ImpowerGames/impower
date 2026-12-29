@@ -7,6 +7,7 @@ import {
   changed,
   fadedAt,
   FADES,
+  LAYOUTS,
   lineAt,
   LONG,
   onPage,
@@ -63,10 +64,14 @@ define style.extra {
   height = "60px"
 }`;
 
-  test("another layout that resizes for longer holds nothing", async () => {
+  test.each([
+    [0, 0],
+    [0, 80],
+    [70, 130],
+  ])("another layout that resizes for longer holds nothing (the page is busy for %i ms as it shows the line and %i ms after)", async (before, after) => {
     const played = await onPage(async (page) => {
       const source = SOURCE({ layouts: BESIDE, extra: SHEET, line: `& lines = 2\n  ${FADES}${LONG}` }).replace("SAM: [[sam]]", "SAM: [[open notes]] [[sam]]");
-      await boot(page, source);
+      await boot(page, source, 0, { gap: { before, after } });
       return advance(page, 1500);
     });
     const told = tell(played);
@@ -581,6 +586,48 @@ end
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
+  test.each([
+    ["a box that resizes", LONG, 0, 80, 0],
+    ["a box that resizes", LONG, 70, 130, 0],
+    ["a box that resizes", LONG, 0, 80, 250],
+    ["a box that resizes", LONG, 70, 130, 250],
+    ["a box that keeps its size", SHORT, 0, 80, 0],
+    ["a box that keeps its size", SHORT, 70, 130, 0],
+  ])("a line that bends the picture of %s types once that has its shape (%s) where the page is busy for %i ms as it shows the line and %i ms after (%i ms of sound delay)", async (_, text, before, after, latency) => {
+    const layouts = `${LAYOUTS.replace("box {", "box {\n    shape { image }")}
+layout notes {
+  sheet { extra { text "More" } }
+}`;
+    const extra = `define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.3
+  }
+}
+
+define style.sheet {
+  position = "absolute"
+  top = "300px"
+}
+
+define style.shape {
+  position = "absolute"
+  width = "100px"
+  height = "80px"
+  image = "ui_box:shape.speech"
+  (@showing(notes)) { image = "ui_box:shape.action" }
+}`;
+    const source = SOURCE({ box: 'transition = "layout 0.1s linear"', layouts, extra, line: `MIA: [[open notes]] ${text}` });
+    const { seen } = await follow(source, latency, undefined, { gap: { before, after } }, ".box .dialogue", { ui_box: UI_BOX });
+    const told = seen.map(({ at, places, bends }, i) => `${i}: ${Math.round(at)} ${places[0]?.words} bends=${bends.toFixed(1)}`).join(" | ");
+    const bending = seen.findLastIndex(({ bends }) => bends > 1);
+    const typed = seen.findIndex(({ places }, i) => i > 0 && places[0]!.words > 0 && places[0]!.words < wholeOf(BEFORE));
+    expect(bending, told).toBeGreaterThan(0);
+    expect(typed - bending, told).toBeGreaterThanOrEqual(0);
+    expect(typed - bending, told).toBeLessThanOrEqual(3);
+  }, 120_000);
+
   test.each([0, 250])("letters that waited for their box come with their sounds where a frame before them runs on until 80 ms after the sound (%i ms of sound delay)", async (latency) => {
     const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { behind: 80 }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, heard, at } = read(followed, latency);
@@ -590,15 +637,17 @@ end
   }, 120_000);
 
   test.each([
-    [400, 0],
-    [1200, 0],
-    [400, 250],
-    [1200, 250],
-  ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay)", async (overdue, latency) => {
-    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue }, ".dialogue", { ui_box: UI_BOX });
+    [400, 0, 0],
+    [1200, 0, 0],
+    [400, 250, 0],
+    [1200, 250, 0],
+    [400, 0, 200],
+    [400, 250, 200],
+  ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay, busy for %i ms more once it shows)", async (overdue, latency, after) => {
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue, gap: { before: 0, after } }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, appears, heard, at } = read(followed, latency);
     expect(appears, told).toBeGreaterThan(0);
-    expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200);
+    expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200 - after);
     expect(followed.seen[typed]!.bends, told).toBeLessThan(120);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);

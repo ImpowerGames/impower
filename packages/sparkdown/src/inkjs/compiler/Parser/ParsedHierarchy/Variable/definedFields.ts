@@ -47,3 +47,9 @@ export function writtenFieldsOf(body: ObjectExpression, within: readonly string[
     return [{ path, holdsUnknownFields: !isScalar }];
   });
 }
+
+export const writesField = (body: ObjectExpression, field: readonly string[]): boolean =>
+  writtenFieldsOf(body).some(
+    ({ path, holdsUnknownFields }) =>
+      (path.length >= field.length || holdsUnknownFields) && path.every((name, at) => at >= field.length || name === field[at]),
+  );

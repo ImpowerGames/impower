@@ -14,17 +14,21 @@ import { oneOf, ownerText } from "../statement/definitionProperties";
 import { mayBeUnlisted } from "../statement/definitionValues";
 import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
+  type ArgumentCounts,
   definitionTypeShape,
   type ExpectedType,
   expectedType,
+  functionCounts,
   isNamedByType,
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
   leavesNamesToChecker,
+  makerCounts,
   mayComeFromFile,
   type NamedIn,
   propertyOwner,
+  suggestedFixedField,
   suggestedProperty,
   takesNewKeys,
   type WrittenSignatures,
@@ -36,6 +40,10 @@ export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
   typeNames: readonly string[];
   expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
+  functionCounts(type: string, name: string, path: readonly string[]): ArgumentCounts | undefined;
+  makerCounts(type: string, name: string): ArgumentCounts | undefined;
+  countsNamed(name: string): readonly ArgumentCounts[];
+  givesFunctions(): boolean;
   ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
   storeValue(name: string): StoreValue | undefined;
@@ -68,6 +76,10 @@ export function programDefinitions(
     isType,
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
     expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
+    functionCounts: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? functionCounts(types, type, name, path) : undefined),
+    makerCounts: (type, name) => (isType(type) && !isRecursiveType(view, type) ? makerCounts(types, type, name) : undefined),
+    countsNamed: written.countsNamed,
+    givesFunctions: written.givesFunctions,
     ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
     storeValue,
@@ -77,11 +89,13 @@ export function programDefinitions(
 
 function suggestedKeys(
   view: ProjectReadView,
-  { type, path: [name, ...path], added = [], key }: UndeclaredProperty,
+  { type, path: [name, ...path], added = [], key, hasFixedFields }: UndeclaredProperty,
   inBrackets: boolean,
   namedByType: readonly string[] = [],
 ): string[] {
-  const suggestion = suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
+  const suggestion = hasFixedFields
+    ? suggestedFixedField(type, path, key)
+    : suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];
@@ -125,11 +139,11 @@ export function undeclaredProperty(
   code: string,
   written: string,
 ): Pick<SparkDiagnostic, "message" | "data"> | undefined {
-  const { type, path, key, kinds } = undeclared;
+  const { type, path, key, kinds, hasFixedFields } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
-  if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
+  if (!hasFixedFields && (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known)))) return undefined;
   const held = kinds?.join(" | ");
   const problem =
     code === WRITE
