@@ -35,7 +35,7 @@ export interface StreamEntryParts {
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren">;
   readonly timeline: Pick<PresenceTimeline, "presenceMark" | "present">;
   readonly motions: Pick<BeatMotions, "afterLeave" | "own" | "stage">;
-  readonly composer: Pick<BeatComposer, "afterSent" | "composingBeat">;
+  readonly composer: Pick<BeatComposer, "afterSent" | "composingBeat" | "follow">;
   readonly image: Pick<ImageChannel, "writeStyle">;
 }
 
@@ -176,14 +176,16 @@ export class StreamEntryViews {
 
   protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
     const { composer, motions, tree } = this._parts;
-    composer.afterSent(() =>
-      motions.afterLeave(() => {
-        for (const el of elements) {
-          if (tree.attached(el)) {
-            this._port.updateElement(el, { attributes: { [attribute]: null } });
+    composer.afterSent((number) =>
+      motions.afterLeave(() =>
+        composer.follow(number, () => {
+          for (const el of elements) {
+            if (tree.attached(el)) {
+              this._port.updateElement(el, { attributes: { [attribute]: null } });
+            }
           }
-        }
-      }),
+        }),
+      ),
     );
   }
 

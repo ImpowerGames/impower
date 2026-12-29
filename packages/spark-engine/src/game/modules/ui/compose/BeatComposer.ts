@@ -416,12 +416,30 @@ export class BeatComposer {
     });
   }
 
-  afterSent(work: () => void): void {
+  afterSent(work: (number?: number) => void): void {
     const c = this._compose;
     if (c) {
       c.afterSent.push(work);
     } else {
       work();
+    }
+  }
+
+  follow(number: number | undefined, work: () => void): void {
+    if (number === undefined || this._compose || this._alone) {
+      work();
+      return;
+    }
+    const waiting = this.takeBatch();
+    let messages: IMessage[];
+    try {
+      work();
+    } finally {
+      messages = this.takeBatch();
+      this._uiBatch = waiting;
+    }
+    if (messages.length > 0) {
+      this.emit(this.directBatch(messages, number));
     }
   }
 
@@ -513,7 +531,7 @@ export class BeatComposer {
     c.number = beat.number;
     (beat.joins ??= []).push(
       new Promise<void>((resolve) => {
-        c.afterSent.push(resolve);
+        c.afterSent.push(() => resolve());
       }),
     );
   }
@@ -614,9 +632,10 @@ export class BeatComposer {
     return messages;
   }
 
-  protected directBatch(messages: IMessage[]): IMessage {
+  protected directBatch(messages: IMessage[], follows?: number): IMessage {
     return BatchElementsMessage.type.notification({
       messages,
+      ...(follows === undefined ? {} : { follows }),
       ...(this._port.endsTransitions() ? { settled: true } : {}),
     });
   }
@@ -884,7 +903,7 @@ export class BeatComposer {
   protected runAfterSent(c: Composition): void {
     const work = c.afterSent.splice(0);
     for (const w of work) {
-      w();
+      w(c.number);
     }
   }
 

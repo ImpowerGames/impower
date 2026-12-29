@@ -27,6 +27,8 @@ const badge = { kind: "component", name: "badge", params: ["who"], children: [el
 
 const BUBBLE = element("bubble", { children: [element("avatar"), element("dialogue"), element("badge", { params: [hero] })] });
 
+const LINE = 7;
+
 const NODE = { templates: [BUBBLE] } as unknown as StreamNode;
 
 function countingStory() {
@@ -167,7 +169,11 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     composingBeat: () => now.beat as never,
     adopt: (beat: unknown) => void log.push(["adopt", beat === now.beat]),
     composeDisplay: (work: () => void) => void work(),
-    afterSent: (work: () => void) => void sent.push(work),
+    afterSent: (work: (number: number) => void) => void sent.push(() => work(LINE)),
+    follow: (number: number | undefined, work: () => void) => {
+      log.push(["follow", number]);
+      work();
+    },
   };
   const motions = {
     own: (_beat: unknown, motion: OwnedMotion) => void owned.push(motion),
@@ -472,7 +478,10 @@ describe("what a stream draws", () => {
     expect(t.sets("data-stream-from")).toEqual([[joined, t.draft.id]]);
     expect(t.owned.map(({ phase }) => phase)).toEqual(["leave", "arrive"]);
     t.sent.splice(0).forEach((work) => work());
-    expect(t.sets("data-stream-from")).toEqual([[joined, null]]);
+    expect(t.took("follow", "set")).toEqual([
+      ["follow", LINE],
+      ["set", joined, { "data-stream-from": null }],
+    ]);
   });
 });
 

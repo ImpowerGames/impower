@@ -287,6 +287,33 @@ describe("composing a beat", () => {
     expect(t.composer.composing).toBe(false);
   });
 
+  test("what follows a sent beat goes out on its own, naming the beat, and leaves what waits to be sent alone (I-4488)", async () => {
+    const t = composerOf();
+    t.composer.begin("beat", 7);
+    t.composer.enqueue(update("a"));
+    t.composer.afterSent((number) => {
+      t.composer.enqueue(update("other"));
+      t.composer.follow(number, () => t.composer.enqueue(update("mark")));
+    });
+    await t.composer.end();
+    await answered();
+    expect(t.sent.map(({ params }) => [params.beat, params.follows, names(params.messages)])).toEqual([
+      [7, undefined, ["ui/batch"]],
+      [undefined, 7, ["ui/update mark"]],
+      [undefined, undefined, ["ui/update other"]],
+    ]);
+  });
+
+  test("what follows a beat joins the next one when that is already being composed (I-4488)", async () => {
+    const t = composerOf();
+    t.composer.begin("beat", 8);
+    t.composer.follow(7, () => t.composer.enqueue(update("mark")));
+    await t.composer.end();
+    await answered();
+    expect(t.sent.map(({ params }) => [params.beat, params.follows])).toEqual([[8, undefined]]);
+    expect(names(t.sent[0]!.params.messages[0].params.messages)).toEqual(["ui/update mark"]);
+  });
+
   test("a held message is a copy, so a later change to it is not sent", async () => {
     const t = composerOf();
     t.composer.begin("beat", 1);

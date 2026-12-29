@@ -56,7 +56,7 @@ export interface Composition {
   adopted?: BeatWait;
   messages: IMessage[];
   realizing: { done: boolean }[];
-  afterSent: (() => void)[];
+  afterSent: ((number?: number) => void)[];
   starts: LineStart;
   expected: (string | number)[];
   ending?: boolean;
