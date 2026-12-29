@@ -76,22 +76,22 @@ const WINK_WHITE = "M20,50 C40,15 95,0 120,45 C95,72 50,75 20,50Z";
 const WINK_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 100" width="260" height="100">
 <path data-name="face" d="M0,0H260V100H0Z" fill="#c96"/>
 <g data-name="eyes.open default">
-<path data-name="eyeball-white-left" d="${WINK_WHITE}" fill="#fff"/>
-<path data-name="eyelash-left" d="${WINK_UPPER}" fill="#111"/>
-<path data-name="eyelash-left" d="${WINK_LOWER}" fill="#111"/>
-<path data-name="eyelash-right" d="${shiftRight(WINK_CLOSED)}" fill="#111"/>
+<path data-name="eyeball_white_left" d="${WINK_WHITE}" fill="#fff"/>
+<path data-name="eyelash_left" d="${WINK_UPPER}" fill="#111"/>
+<path data-name="eyelash_left" d="${WINK_LOWER}" fill="#111"/>
+<path data-name="eyelash_right" d="${shiftRight(WINK_CLOSED)}" fill="#111"/>
 </g>
 <g data-name="eyes.closed">
-<path data-name="eyelash-left" d="${WINK_CLOSED}" fill="#111"/>
-<path data-name="eyelash-right" d="${shiftRight(WINK_UPPER)}" fill="#111"/>
-<path data-name="eyelash-right" d="${shiftRight(WINK_LOWER)}" fill="#111"/>
+<path data-name="eyelash_left" d="${WINK_CLOSED}" fill="#111"/>
+<path data-name="eyelash_right" d="${shiftRight(WINK_UPPER)}" fill="#111"/>
+<path data-name="eyelash_right" d="${shiftRight(WINK_LOWER)}" fill="#111"/>
 </g>
-<path data-name="eyeball-white-right" d="${shiftRight(WINK_WHITE)}" fill="#fff"/>
+<path data-name="eyeball_white_right" d="${shiftRight(WINK_WHITE)}" fill="#fff"/>
 </svg>`;
 const WINK_SOURCE = replaceOrThrow(
-  replaceOrThrow(SOURCE, '      between {\n        "eyelash-left"\n      }', '      between {\n        "eyelash-left"\n        "eyelash-right"\n      }'),
-  '        "pupil-left"\n',
-  '        "eyeball-white-right"\n',
+  replaceOrThrow(SOURCE, '      between {\n        "eyelash_left"\n      }', '      between {\n        "eyelash_left"\n        "eyelash_right"\n      }'),
+  '        "pupil_left"\n',
+  '        "eyeball_white_right"\n',
 );
 const WINK_FILES = [{ uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: WINK_ART }];
 
@@ -403,7 +403,7 @@ end
     ["3px", /stroke:#fff;stroke-opacity:1;stroke-width:6px/, true],
     ["-1px", /stroke:#000;stroke-opacity:1;stroke-width:2px/, false],
   ])("a moving aperture's stroke follows its clip's `spread = %s`", async (spread, stroke, reached) => {
-    const clip = '      between {\n        "eyelash-left"\n      }';
+    const clip = '      between {\n        "eyelash_left"\n      }';
     expect(SOURCE).toContain(clip);
     const { frames, art, shown, drawn } = await previewed(SOURCE.replace(clip, `${clip}\n      spread = "${spread}"`));
     await drawn();
@@ -420,7 +420,7 @@ end
   });
 
   test("a shrinking drawing's mask is written and posed between poses and removed at the pose, as the reference renderer draws it", async () => {
-    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    (eyelash-left) {\n      spread = "-1px"\n    }\n  }\n${TIMING}`));
+    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    eyelash_left {\n      spread = "-1px"\n    }\n  }\n${TIMING}`));
     const { frames, art, shown, drawn } = await previewed(source);
     await drawn();
     const artifact = art();
@@ -449,7 +449,7 @@ end
   });
 
   test("a growing drawing takes a stroke in its fill's paint between poses, as the reference renderer draws it", async () => {
-    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    (eyelash-left) {\n      spread = "1px"\n    }\n  }\n${TIMING}`));
+    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    eyelash_left {\n      spread = "1px"\n    }\n  }\n${TIMING}`));
     const { frames, art, shown, drawn } = await previewed(source);
     await drawn();
     const artifact = art();
@@ -474,7 +474,7 @@ end
     const source = replaceOrThrow(SOURCE, blinkScript(TIMING), `define morph.blink {
   method = "bend"
   layers {
-    (eyeball-shadow-left) { partner = "eyelash-left" }
+    eyeball_shadow_left { partner = "eyelash_left" }
   }
   keyframes {
     (0%) { eyes { state = "open" } }
@@ -483,7 +483,7 @@ end
     (100%) { eyes { state = "open" } }
   }
 ${TIMING}  clips {
-    { between { "eyelash-left" }, targets { "eyeball-white-left", "eyeball-shadow-left", "pupil-left" } }
+    { between { "eyelash_left" }, targets { "eyeball_white_left", "eyeball_shadow_left", "pupil_left" } }
   }
 }
 `);
@@ -531,7 +531,7 @@ ${TIMING}  clips {
       "</linearGradient></defs>",
       `</linearGradient><linearGradient id="lash-open">${stops("#222")}</linearGradient><linearGradient id="lash-closed">${stops("#ccc")}</linearGradient></defs>`,
     )
-      .replace(/(data-name="eyelash-left" d="[^"]*") fill="#111"/g, (whole, start: string) =>
+      .replace(/(data-name="eyelash_left" d="[^"]*") fill="#111"/g, (whole, start: string) =>
         `${start} fill="url(#${whole.includes(CLOSED) ? "lash-closed" : "lash-open"})"`,
       );
     expect(lashed).toContain('fill="url(#lash-closed)"');
@@ -573,8 +573,8 @@ ${TIMING}  clips {
   });
 
   test("an aperture with a closed loop strokes its open loops alone at rest, and every path follows the frames away from it", async () => {
-    expect(WINK_SOURCE).toContain("eyelash-right");
-    expect(WINK_SOURCE).toContain("eyeball-white-right");
+    expect(WINK_SOURCE).toContain("eyelash_right");
+    expect(WINK_SOURCE).toContain("eyeball_white_right");
     const { frames, art, shown, drawn } = await previewed(WINK_SOURCE, WINK_FILES);
     await drawn();
     const artifact = art();
