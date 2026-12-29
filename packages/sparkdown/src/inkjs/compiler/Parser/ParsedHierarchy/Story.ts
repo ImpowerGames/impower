@@ -33,7 +33,7 @@ import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
 import { overriddenBuiltinKey, rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
-import { FieldReads, type FieldPath } from "./Variable/StartingReads";
+import { FieldReads, fieldsAmendedBy, type FieldPath } from "./Variable/StartingReads";
 import {
   type HeldRead,
   type StartingValue,
@@ -895,23 +895,26 @@ export class Story extends FlowBase {
     const isMember = typeof member === "string" && this.HoldsDefinition(kind, member);
     const root = this.variableDeclarations.get(rootOverrideKey(kind)) ?? this.variableDeclarations.get(kind);
     if (!isMember && !root?.isDefineDeclaration) return [];
-    const fields = new FieldReads(isMember || member === undefined ? rest : [member, ...rest]);
+    const lineage = this.LineageOf(kind, isMember ? member : null);
+    const amended = new Set<string>();
+    for (const amendment of this.amendments) {
+      const { amends } = amendment;
+      if (amends?.type !== kind || !lineage.has(amends.name)) continue;
+      const names = amends.mode === "replace" ? null : fieldsAmendedBy(writtenBodyOf(amendment));
+      if (!names) return [];
+      names.forEach((name) => amended.add(name));
+    }
+    const fields = new FieldReads(isMember || member === undefined ? rest : [member, ...rest], amended);
     const held: HeldRead[] = [];
-    for (const level of this.LineageOf(kind, isMember ? member : null)) {
+    for (const level of lineage) {
       const isRoot = level === KIND_DEFAULTS;
-      const definition = isRoot ? root : this.DefinitionNamed(kind, level);
-      const amendments = this.amendments.filter(({ amends }) => amends?.type === kind && amends.name === level);
-      const replacement = isRoot ? -1 : amendments.findLastIndex(({ amends }) => amends!.mode === "replace");
-      const holders = replacement < 0 ? [definition, ...amendments] : amendments.slice(replacement);
-      fields.startDefinition();
-      for (const holder of holders.reverse()) {
-        const body = holder?.isDefineDeclaration ? writtenBodyOf(holder) : null;
-        if (!holder || !body) continue;
-        const known = fields.reads.length;
-        fields.addLevel(body);
-        const name = isRoot ? kind : `${kind}.${level}`;
-        held.push(...fields.reads.slice(known).map((read) => ({ ...read, holder, name })));
-      }
+      const holder = isRoot ? root : this.DefinitionNamed(kind, level);
+      const body = holder?.isDefineDeclaration ? writtenBodyOf(holder) : null;
+      if (!holder || !body) continue;
+      const known = fields.reads.length;
+      fields.addLevel(body);
+      const name = isRoot ? kind : `${kind}.${level}`;
+      held.push(...fields.reads.slice(known).map((read) => ({ ...read, holder, name })));
     }
     return held;
   }

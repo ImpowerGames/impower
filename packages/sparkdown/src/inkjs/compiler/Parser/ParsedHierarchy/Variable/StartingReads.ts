@@ -73,52 +73,51 @@ export function startingReadsOf(object: ParsedObject): readonly StartingRead[] {
   return reads;
 }
 
-interface FieldsAbove {
-  readonly written: readonly FieldPath[];
-  readonly cleared: readonly FieldPath[];
+export function fieldsAmendedBy(body: ObjectExpression | null): string[] | null {
+  const keys = body?.entries.map(({ key }) => writtenKey(key)) ?? [null];
+  return keys.includes(null) ? null : keys.map(String);
 }
 
 export class FieldReads {
   readonly reads: StartingRead[] = [];
   private readonly _written: FieldPath[] = [];
-  private _cleared: FieldPath[] = [];
+  private readonly _tables: FieldPath[] = [];
 
-  constructor(private readonly _field: FieldPath) {}
-
-  startDefinition(): void {
-    this._cleared = [];
-  }
+  constructor(
+    private readonly _field: FieldPath,
+    private readonly _amended: ReadonlySet<string>,
+  ) {}
 
   addLevel(body: ObjectExpression): void {
-    const above = { written: [...this._written], cleared: [...this._cleared] };
-    if (!above.written.some((path) => startsWith(this._field, path))) this.addEntries(body, [], above);
+    const above = [...this._written];
+    if (!above.some((path) => startsWith(this._field, path))) this.addEntries(body, [], above);
   }
 
-  private addEntries(table: ObjectExpression, within: FieldPath, above: FieldsAbove): void {
+  private addEntries(table: ObjectExpression, within: FieldPath, above: readonly FieldPath[]): void {
     for (const { key, value } of table.entries) {
       const field = writtenKey(key);
       if (field !== null) {
-        this.addField([...within, field], value, above);
-      } else if (startsWith(within, this._field)) {
+        if (within.length > 0 || !this._amended.has(String(field))) this.addField([...within, field], value, above);
+      } else if (startsWith(within, this._field) && (within.length > 0 || this._amended.size === 0)) {
         this.reads.push(...startingReadsOf(key as Expression), ...startingReadsOf(value));
       }
+      if (field === null) this._written.push(within);
     }
   }
 
-  private addField(path: FieldPath, value: Expression, above: FieldsAbove): void {
+  private addField(path: FieldPath, value: Expression, above: readonly FieldPath[]): void {
     const isRead = startsWith(path, this._field) || startsWith(this._field, path);
-    if (!isRead || [...above.written, ...above.cleared].some((hidden) => startsWith(path, hidden))) return;
-    if (value instanceof NullExpression) {
-      this._cleared.push(path);
-      return;
-    }
+    if (!isRead || above.some((written) => startsWith(path, written))) return;
     if (value instanceof ObjectExpression) {
-      if (value.writtenFields?.isList) this._written.push(path);
+      const isList = value.writtenFields?.isList;
+      if (isList && this._tables.some((table) => startsWith(table, path))) return;
+      (isList ? this._written : this._tables).push(path);
       this.addEntries(value, path, above);
       return;
     }
+    if (value instanceof NullExpression) return;
     this._written.push(path);
-    if (above.cleared.some((cleared) => startsWith(this._field, cleared))) return;
+    if (above.some((written) => startsWith(written, path))) return;
     const alone = pathReadBy(value);
     this.reads.push(
       ...(alone ? [{ ...alone, path: [...alone.path, ...this._field.slice(path.length)] }] : startingReadsOf(value)),

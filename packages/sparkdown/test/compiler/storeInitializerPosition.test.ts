@@ -100,8 +100,8 @@ describe("store initialized from another variable", () => {
     ["a value past its last name, in place of the error it raises", { main: "store b = 1, a + 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
     ["a value past its last name, in an `or`", { main: "store b = 1, a or 0\nstore a = 10\n" }, `main.sd 0:13-0:14 ${early("a", "b")}`],
     ["a value past the last of several names", { main: "store b, d = 1, 2, 3, a or 0\nstore a = 10\n" }, `main.sd 0:22-0:23 ${early("a", "d")}`],
-    ["a field of a kind that an override's nil shows again", { main: "define tool { power = c }\ndefine tool.axe { power = 2 }\noverride tool.axe { power = nil }\nstore b = tool.axe.power\nstore c = 1\n" }, `main.sd 0:22-0:23 ${early("c", "tool")}`],
-    ["a field beside one that an override's nil removes", { main: "define note { page = { x = 1, y = c } }\noverride note { page = { x = nil } }\nstore b = note.page.y\nstore c = 1\n" }, `main.sd 0:34-0:35 ${early("c", "note")}`],
+    ["a field beside one that an override writes", { main: "define note { page = c, line = 1 }\noverride note { line = 2 }\nstore b = note.page\nstore c = 1\n" }, `main.sd 0:21-0:22 ${early("c", "note")}`],
+    ["a field of a definition that another holds", { main: "define inner { p = 1 }\ndefine inner.one { p = c }\ndefine note { page = inner.one }\nstore b = note.page.p\nstore c = 1\n" }, `main.sd 1:23-1:24 ${early("c", "inner.one")}`],
   ])("reports on a later store that a starting value reads in %s", (_, files, error) => {
     expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
   });
@@ -134,6 +134,20 @@ describe("store initialized from another variable", () => {
     ["a kind's field that an override's nil removes", `${IN_NOTE}override note { page = nil }\nstore b = note.page\nstore c = 1\n`],
     ["a definition of a kind whose field an override's nil removes", "define tool { power = c }\noverride tool { power = nil }\ndefine tool.axe { size = 1 }\nstore b = tool.axe\nstore c = 1\n"],
     ["a nested field that an override's nil removes", "define note { page = { x = c, y = 3 } }\noverride note { page = { x = nil } }\nstore b = note.page\nstore c = 1\n"],
+    ["a field of a kind that an override's nil shows again", "define tool { power = c }\ndefine tool.axe { power = 2 }\noverride tool.axe { power = nil }\nstore b = tool.axe.power\nstore c = 1\n"],
+    ["a field beside one that an override's nil removes", "define note { page = { x = 1, y = c } }\noverride note { page = { x = nil } }\nstore b = note.page.y\nstore c = 1\n"],
+    ["an item of a kind's list that an override replaces with a nil", "define bag { items: any = { c, 2 } }\noverride bag { items { [2] = nil } }\nstore b = bag.items[1]\nstore c = 1\n"],
+    ["an item of a kind's list that an override replaces with fewer items", "define bag { items: any = { 10, 20, c } }\noverride bag { items { [1] = nil, [2] = 25 } }\nstore b = bag.items[3]\nstore c = 1\n"],
+    ["an item of a definition's list that an override replaces with a nil", "define bag { items: any = { 1, 2 } }\ndefine bag.probe { items = { c, 20 } }\noverride bag.probe { items { [2] = nil } }\nstore b = bag.probe.items[1]\nstore c = 1\n"],
+    ["an item of a definition's list that an override replaces with fewer items", "define bag { items: any = { 1, 2 } }\ndefine bag.probe { items = { 10, 20, c } }\noverride bag.probe { items { [1] = nil, [2] = 25 } }\nstore b = bag.probe.items[3]\nstore c = 1\n"],
+    ["an item of a list that an override replaces with a named nil", "define bag { items: any = { c, 2 } }\noverride bag { items { a = nil } }\nstore b = bag.items[1]\nstore c = 1\n"],
+    ["an item of a list that an override replaces with a named field", "define bag { items: any = { c, 2 } }\noverride bag { items = { a = 1 } }\nstore b = bag.items[1]\nstore c = 1\n"],
+    ["a field that an override's nil removes from an inherited definition", "define weapon { power: any = c, weight = 3 }\ndefine weapon.axe { }\ndefine soldier { equipped = weapon.axe }\ndefine soldier.max { }\noverride soldier.max { equipped { power = nil } }\nstore b = soldier.max.equipped.power\nstore c = 1\n"],
+    ["a held definition from which an override's nil removes a field", "define weapon { power: any = c, weight = 3 }\ndefine weapon.axe { }\ndefine soldier { equipped = weapon.axe }\ndefine soldier.max { equipped = weapon.axe }\noverride soldier.max { equipped { power = nil } }\nstore b = soldier.max.equipped\nstore c = 1\n"],
+    ["a field of a held definition that an override fills again", "define weapon { power: any = c, weight = 3 }\ndefine weapon.axe { }\ndefine soldier { equipped = weapon.axe }\noverride weapon.axe { power = 2 }\nstore b = soldier.equipped.power\nstore c = 1\n"],
+    ["a field of a definition built on another, which is replaced", "define tool { power = 1 }\ndefine tool.axe { power = c }\ndefine tool.hatchet as axe { }\nreplace tool.hatchet { size = 2 }\nstore b = tool.hatchet.power\nstore c = 1\n"],
+    ["an item of a kind's list that a definition writes a table over", "define bag { items: any = { c, 2 } }\ndefine bag.probe { items = { a = 1 } }\nstore b = bag.probe.items[1]\nstore c = 1\n"],
+    ["a held definition whose late field a definition writes over", "define weapon { power: any = c, weight = 3 }\ndefine weapon.axe { }\ndefine soldier { equipped = weapon.axe }\ndefine soldier.max { equipped = { power = 2 } }\nstore b = soldier.max.equipped\nstore c = 1\n"],
   ])("does not report on a store that starts with %s", (_, source) => {
     expect(errorsOf({ main: `${source}\nscene start\n  Hi.\nend\n` })).toEqual([]);
   });
