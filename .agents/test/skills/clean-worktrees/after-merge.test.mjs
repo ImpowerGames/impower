@@ -55,6 +55,9 @@ const until = async (what, ready, ms = 120_000) => {
 const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
+const killIfRunning = (pid) => {
+  try { process.kill(pid, "SIGKILL"); } catch (err) { if (alive(pid)) throw err; }
+};
 const children = [];
 const node = (code, args = [], options = {}) => {
   const child = spawn(process.execPath, ["-e", code, "--", ...args], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"], ...options });
@@ -606,14 +609,14 @@ try {
     if (!fs.existsSync(root)) continue;
     for (const name of fs.readdirSync(root)) {
       const { state, pid } = holderOf(path.join(root, name));
-      if (state === "live" && pid !== process.pid) process.kill(pid, "SIGKILL");
+      if (state === "live" && pid !== process.pid) killIfRunning(pid);
     }
   }
   for (const child of children) await stop(child);
   await until("the check's after-merge programs end", () => {
     const { ok, list } = liveDeps.processes();
     const left = (list ?? []).filter((p) => p.pid !== process.pid && p.cmd.includes("after-merge.mjs") && p.cmd.includes(path.basename(path.dirname(scratch))) && p.cmd.includes("record.json"));
-    for (const p of left) if (alive(p.pid)) process.kill(p.pid, "SIGKILL");
+    for (const p of left) killIfRunning(p.pid);
     return ok && !left.length;
   }, 60_000);
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
