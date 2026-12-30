@@ -5,6 +5,7 @@ import {
   optionalValueAt,
   schemaOptionsAt,
 } from "../getExpectedSelectorTypes";
+import { getCssWideKeyword } from "../../../../../sparkle-style-transformer/src/utils/getCssWideKeyword";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
 import { sameStrings, WRITTEN_VALUES } from "../inputTables";
@@ -30,18 +31,25 @@ export interface AssignedValueType {
   typeOf: string;
   holdsNumber: boolean;
   storyText: boolean;
+  cssText: boolean;
 }
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
+
+// value-level: an already-read string value, a percentage or one CSS function
+const CSS_TEXT = /^\s*(?:[-+]?[\d.]+%|[\w-]+\(.*\))\s*$/s;
+
+const isCssText = (value: string) => getCssWideKeyword(value) !== null || CSS_TEXT.test(value);
 
 export const valueTypeOf = (value: unknown): AssignedValueType => ({
   typeOf: typeof value,
   holdsNumber: typeof value === "string" && holdsNumber(value),
   storyText: storyTextOf(value) !== undefined,
+  cssText: typeof value === "string" && isCssText(value),
 });
 
 const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
-  a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
+  a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText && a?.cssText === b?.cssText;
 
 export const WRITTEN_VALUE_TYPE: DerivedTable<
   readonly [...DeclarationKey, written: string],

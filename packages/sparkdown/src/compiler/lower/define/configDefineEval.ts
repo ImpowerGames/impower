@@ -76,6 +76,9 @@ export type ConfigValue =
       close: number;
     };
 
+export const fieldsInBlocks = (fields: readonly ConfigField[]): ConfigField[] =>
+  fields.flatMap((field) => (field.kind !== "pending" && field.value.kind === "table" ? [...field.value.fields, ...fieldsInBlocks(field.value.fields)] : []));
+
 export interface NumberKey {
   expr: AstExpr;
   span: SourceSpan;

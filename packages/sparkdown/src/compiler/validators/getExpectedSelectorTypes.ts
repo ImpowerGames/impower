@@ -39,8 +39,8 @@ export const schemaOptionsAt = (read: ProjectReadView, declared: DeclaredPropert
 export const optionalValueAt = (read: ProjectReadView, declared: DeclaredProperty, path: string): unknown =>
   readProperty(
     path,
-    read.get(DEFINED_ENTRY, [declared.type, "$default"]),
-    read.entry(declared.type, "$default"),
+    undefined,
+    ...(declared.type === "style" ? [] : [read.get(DEFINED_ENTRY, [declared.type, "$default"]), read.entry(declared.type, "$default")]),
     read.entry(declared.type, `$optional:${declared.name}`),
     read.entry(declared.type, "$optional"),
     read.get(CONFIGURED_DEFINITIONS, "optionals")?.[declared.type]?.["$optional"],

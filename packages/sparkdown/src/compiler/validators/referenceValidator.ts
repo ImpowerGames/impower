@@ -317,6 +317,7 @@ export function wrongPropertyType(
 ): { code: string; severity: DiagnosticSeverity; message: string } | undefined {
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
   if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
+  if (assigned.cssText && declaration[0] === "style") return undefined;
   if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
   return {
     code: REFERENCE_CODES.propertyType,

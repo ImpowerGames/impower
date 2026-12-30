@@ -65,10 +65,10 @@ describe("the hover on an `override` header prints values a script accepts (#428
     ]);
     const found = await boxes(program, targets);
     expect(found.size).toBeGreaterThan(500);
-    const withoutOverflow = [...found.values()].map((box) => box.replace(/^ {2}overflow(?:_[xy])? = .*\n/gm, ""));
+    const printed = [...found.values()];
     for (const isKind of [false, true]) {
       const chosen = [...found.keys()].flatMap((target, index) => (target.includes(".") !== isKind ? [index] : []));
-      const again = compile(chosen.map((index) => `override ${withoutOverflow[index]}`).join("\n\n"));
+      const again = compile(chosen.map((index) => `override ${printed[index]}`).join("\n\n"));
       expect(messages(again)).toEqual([]);
       for (const index of chosen) {
         const target = [...found.keys()][index]!;

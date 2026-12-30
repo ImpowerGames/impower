@@ -190,7 +190,8 @@ function writtenValuesByTarget(
   literals: VariableLiterals,
 ): Map<string, readonly WrittenValue[]> {
   const byTarget = new Map<string, readonly WrittenValue[]>();
-  for (const { type, name, values } of written) {
+  for (const { type, name, values: outer, inner } of written) {
+    const values = inner ? [...outer, ...inner] : outer;
     const resolved = holdsContextVariable(values)
       ? values.map((entry) => ({
           ...entry,

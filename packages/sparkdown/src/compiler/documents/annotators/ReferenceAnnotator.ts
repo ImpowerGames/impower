@@ -13,6 +13,7 @@ import { collectCueReference } from "./references/cueReferences";
 import {
   collectDefineHeaderNameReference,
   collectDefinePropertyReferences,
+  collectStyleValueReferences,
   createDefineTraversalState,
   enterDefineBlockHeader,
   leaveDefineBlock,
@@ -93,6 +94,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<SparkdownAnnotation<R
       return annotations;
     }
     if (enterDefineBlockHeader(nodeRef, this.defineState, read)) {
+      if (nodeRef.name === "LuauDefine") annotations.push(...collectStyleValueReferences(nodeRef.node, this.defineState, read));
       return annotations;
     }
     const defineNameRef = collectDefineHeaderNameReference(nodeRef, this.defineState, read);
