@@ -77,6 +77,7 @@ const SAME: readonly [kind: string, value: string, at: string][] = [
   ["style", "width = true", "true"],
   ["style", 'visible = "nope"', '"nope"'],
   ["style", "visible = 5", "5"],
+  ["style", "overflow = 5", "5"],
   ["style", "text_size = true", "true"],
   ["style", "opacity = {}", "{}"],
   ["style", "opacity = color.black", "color.black"],

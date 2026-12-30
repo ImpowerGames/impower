@@ -316,13 +316,16 @@ export function wrongPropertyType(
   read: ProjectReadView,
 ): { code: string; severity: DiagnosticSeverity; message: string } | undefined {
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
-  if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
-  if (assigned.cssText && declaration[0] === "style") return undefined;
-  if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
+  if (!expected || (assigned.cssText && declaration[0] === "style")) return undefined;
+  const taken = read.get(SCHEMA_SCALAR_TYPES, declaration);
+  const isNumberForWord = expected.words && assigned.holdsNumber && taken !== undefined;
+  if (!isNumberForWord && satisfiesExpectedType(assigned, expected)) return undefined;
+  const found = isNumberForWord ? "number" : assigned.typeOf;
+  if (taken?.includes(found)) return undefined;
   return {
     code: REFERENCE_CODES.propertyType,
     severity: DiagnosticSeverity.Error,
-    message: `Cannot assign '${assigned.typeOf}' to '${expected.label}' property`,
+    message: `Cannot assign '${found}' to '${expected.label}' property`,
   };
 }
 
