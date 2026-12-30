@@ -78,7 +78,7 @@ const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauComponentKeyword",
 ]);
 
-const SHOWN_PROPERTIES = 20;
+const SHOWN_PROPERTIES = 40;
 
 const fieldsOf = (value: unknown): [string, unknown][] =>
   Object.entries(value ?? {}).filter(([key]) => !key.startsWith("$"));

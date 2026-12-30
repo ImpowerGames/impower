@@ -32,8 +32,10 @@ function expectAuthoredKept(h: DOMHarness) {
   const builtin = [
     ...h.overlay.querySelectorAll<HTMLElement>(".speakername"),
   ].filter((el) => el.className === "speakername");
-  expect(builtin).toHaveLength(1);
-  expect(builtin[0]!.textContent, builtin[0]!.outerHTML).toContain("HERO");
+  const written = builtin.filter((el) => el.closest(".dialogue"));
+  expect(written).toHaveLength(1);
+  expect(written[0]!.textContent, written[0]!.outerHTML).toContain("HERO");
+  expect(builtin.filter((el) => el.textContent)).toEqual(written);
   expect((h.ui as any).findTargetElements("speakername")).toEqual(builtin);
 }
 
@@ -58,6 +60,39 @@ describe("an author's element whose class names a builtin target", () => {
     await flushMicrotasks(10);
     expectAuthoredKept(h);
   });
+
+  for (const target of ["note"]) {
+    test(`a write to \`${target}\` leaves the layout of that name as it is, with no stream on the screen`, async () => {
+      const source = `replace layout textbox {
+  content #kind=action #clear { text }
+}
+
+layout note {
+  text "Do not forget"
+  note #clear { text }
+}
+
+scene start
+  [[open note]]
+  @${target}: Bring the rope.
+  You leave.
+end
+`;
+      const h = createDOMHarness(source, 0, { reactive: true });
+      await h.ready;
+      h.jumpTo("start");
+      const shown: string[] = [];
+      let beat = h.nextBeat();
+      while (beat) {
+        await h.display(beat, true);
+        await flushMicrotasks(10);
+        const root = h.overlay.querySelector<HTMLElement>(".note[data-layout-root]");
+        shown.push([...(root?.children ?? [])].map((el) => `${el.className}: ${el.textContent}`).join(", "));
+        beat = h.nextBeat();
+      }
+      expect(shown.at(-1)).toBe("text: Do not forget, note: Bring the rope.");
+    });
+  }
 
   test("keeps its text in a layout that replaces `main` when the story writes a title", async () => {
     const source = `layout main {
