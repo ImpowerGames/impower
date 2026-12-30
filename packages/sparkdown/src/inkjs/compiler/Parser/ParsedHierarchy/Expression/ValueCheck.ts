@@ -1,11 +1,12 @@
 import type { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
+import type { Reported } from "../../../../../compiler/types/diagnosticTypes";
 import { Identifier } from "../Identifier";
 import type { Story } from "../Story";
 import { Expression } from "./Expression";
 
 export class ValueCheck extends Expression {
   constructor(
-    private readonly _problem: () => string | null,
+    private readonly _problem: () => Reported | null,
     at: DebugMetadata,
     unreadValue?: Expression,
   ) {
@@ -24,6 +25,6 @@ export class ValueCheck extends Expression {
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
     const problem = this._problem();
-    if (problem !== null) this.Error(problem, this.identifier!);
+    if (problem !== null) this.Report(problem, this.identifier!);
   }
 }

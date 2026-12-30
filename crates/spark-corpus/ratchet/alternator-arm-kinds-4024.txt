@@ -1,1 +1,16 @@
+in-a-function-s-body-kinds-1-to-32
 in-a-function-s-body-kinds-33-to-64
+in-an-arm-a-function-returns-kinds-1-to-32
+in-an-arm-a-function-returns-kinds-33-to-64
+in-an-arm-in-braces-kinds-1-to-32
+in-an-arm-in-braces-kinds-33-to-64
+in-an-arm-of-an-arm-in-braces-kinds-1-to-32
+in-an-arm-of-an-arm-in-braces-kinds-33-to-64
+in-an-arm-of-local-before-another-arm-kinds-1-to-32
+in-an-arm-of-local-before-another-arm-kinds-33-to-64
+in-an-arm-of-local-in-parentheses-kinds-1-to-32
+in-an-arm-of-local-in-parentheses-kinds-33-to-64
+in-an-arm-of-local-kinds-1-to-32
+in-an-arm-of-local-kinds-33-to-64
+in-an-arm-written-over-several-lines-kinds-1-to-32
+in-an-arm-written-over-several-lines-kinds-33-to-64

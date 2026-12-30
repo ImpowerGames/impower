@@ -124,7 +124,7 @@ test("`--` and `--[[ ]]` are comments in an interface body", () => {
 });
 
 describe("a `//` in a `define` body", () => {
-  const NOT_A_VALUE = "Initial value must be a number, string, boolean, or reference";
+  const NOT_A_VALUE = coded("unreadable-property-value");
 
   test("is floor division in a value, and takes no brace", () => {
     const { reports, program } = compiled("override style.card {\n  padding = {n // 2}\n  gap = 8\n}\n");
@@ -141,7 +141,7 @@ describe("a `//` in a `define` body", () => {
   test("is no comment on a line of its own", () => {
     const { reports, program } = compiled("override style.card {\n  // note\n  gap = 8\n}\n");
     expect(reports).toEqual([
-      { severity: 1, message: "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.", at: "// note" },
+      { severity: 1, message: coded("unread-define-line"), at: "// note" },
     ]);
     expect(program.styles.card.gap).toBe("8");
   });

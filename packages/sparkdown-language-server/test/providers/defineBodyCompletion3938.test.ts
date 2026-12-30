@@ -393,8 +393,7 @@ describe("a field starts only where the compiler reads one (I-4097)", () => {
   test("a comment that spans lines ends a list entry, and a field still needs a separator after it, as the compiler reads both (I-4099)", () => {
     const missingSeparators = (entries: string) => {
       const { diagnostics } = compileProject(`define spell {\n  aim { spread = 1, reach = 1 }\n}\ndefine spell.mine {\n  aim {\n${entries}\n  }\n}\n`);
-      const messages = Object.values(diagnostics ?? {}).flat().map(({ message }) => (typeof message === "string" ? message : message.value));
-      return messages.filter((message) => message.startsWith("Put `,`")).length;
+      return Object.values(diagnostics ?? {}).flat().filter(({ code }) => code === "unseparated-fields").length;
     };
     const aim = FORMS.find(([name]) => name === "a block in a define")!;
     expect(missingSeparators(`1 ${SPAN}spread = 2`)).toBe(0);

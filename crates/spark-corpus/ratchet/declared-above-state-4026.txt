@@ -5,6 +5,7 @@ calls-the-store-of-the-name
 from-a-block-beside-it-that-declares-the-name
 from-a-branch-beside-it-that-declares-the-name
 in-a-do-block-of-an-if-above-a-later-local-of-the-if
+in-a-story-alternator-s-arm-from-the-arm-beside-it
 in-an-if-above-a-later-local
 in-an-if-between-two-locals
 means-the-global-where-no-local-is-above-the-branch

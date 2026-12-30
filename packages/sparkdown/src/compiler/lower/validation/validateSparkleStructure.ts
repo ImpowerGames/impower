@@ -1,7 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { lineTextSpan } from "../../syntax/luauTreeHelpers";
@@ -11,22 +10,13 @@ import type { LowerContext } from "../context";
 import { sparkleBlockHasElement } from "../sparkle/sparkleBlockEntries";
 import { joinSparkleContinuations } from "../sparkle/sparkleContinuations";
 import { makeSource } from "../weave/debugMetadata";
+import diagnostics from "./validateSparkleStructure.diagnostics.ts";
 
-const UNCLOSED_SPARKLE_BLOCK =
-  "This block is missing its closing `}`. Without it, every line up to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
-
-const STRAY_SPARKLE_CONTINUATION =
-  "There is no element for this line to continue. A line that starts with `.`, `#`, `@` or a quote adds to the element just before it, and an `if`, `for` or `match` block, or the element's `{ … }` block ends that element.";
-
-const CONTROLS: Readonly<Record<string, string>> = {
-  LuauSparkleBlockIf: "`if` block",
-  LuauSparkleBlockFor: "`for` loop",
-  LuauSparkleBlockMatch: "`match` block",
+const UNCLOSED_CONTROLS: Readonly<Record<string, Reported>> = {
+  LuauSparkleBlockIf: report(diagnostics["unclosed-layout-control"], { keyword: "if" }),
+  LuauSparkleBlockFor: report(diagnostics["unclosed-layout-loop"]),
+  LuauSparkleBlockMatch: report(diagnostics["unclosed-layout-control"], { keyword: "match" }),
 };
-
-function missingEndMessage(label: string): string {
-  return `This ${label} is missing its closing \`end\` keyword. Without it, the lines below it are read as part of this ${label}, up to the \`}\` of the block around it, the next \`scene\` or \`branch\`, or the end of the file.`;
-}
 
 function controlEnd(node: SyntaxNode): SyntaxNode | null {
   switch (node.name) {
@@ -45,19 +35,15 @@ export function validateSparkleBlocks(
   contentNode: SyntaxNode | null,
   ctx: LowerContext,
 ): InkDiagnostic[] {
-  const diagnostics: InkDiagnostic[] = [];
-  if (!contentNode) return diagnostics;
-  const push = (message: string, from: number, to: number) => {
-    diagnostics.push({
-      message,
-      severity: ErrorType.Error,
-      source: makeSource(from, to, ctx),
-    });
+  const found: InkDiagnostic[] = [];
+  if (!contentNode) return found;
+  const push = (reported: Reported, from: number, to: number) => {
+    found.push({ report: reported, source: makeSource(from, to, ctx) });
   };
   const joins = joinSparkleContinuations(contentNode);
   for (const stray of joins.stray) {
     const line = lineTextSpan(stray.from, stray.to, ctx);
-    if (line) push(STRAY_SPARKLE_CONTINUATION, line.from, line.to);
+    if (line) push(report(diagnostics["stray-element-line"]), line.from, line.to);
   }
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -66,21 +52,21 @@ export function validateSparkleBlocks(
         const from = open?.from ?? child.from;
         const to = open?.to ?? child.from + 1;
         if (!sparkleBlockHasElement(child) && !joins.joined.has(child.from)) {
-          diagnostics.push({ report: report(unreadDiagnostics["invalid-syntax"]), source: makeSource(from, to, ctx) });
+          push(report(unreadDiagnostics["invalid-syntax"]), from, to);
         } else if (!blockIsClosed(child)) {
-          push(UNCLOSED_SPARKLE_BLOCK, from, to);
+          push(report(diagnostics["unclosed-layout-block"]), from, to);
         }
       } else {
-        const label = CONTROLS[child.name];
-        const end = label ? controlEnd(child) : null;
-        if (label && (!end || !getDescendent("LuauEndKeyword", end))) {
+        const unclosed = UNCLOSED_CONTROLS[child.name];
+        const end = unclosed ? controlEnd(child) : null;
+        if (unclosed && (!end || !getDescendent("LuauEndKeyword", end))) {
           const line = lineTextSpan(child.from, child.to, ctx);
-          if (line) push(missingEndMessage(label), line.from, line.to);
+          if (line) push(unclosed, line.from, line.to);
         }
       }
       walk(child);
     }
   };
   walk(contentNode);
-  return diagnostics;
+  return found;
 }

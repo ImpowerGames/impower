@@ -2,3 +2,4 @@ f-g-where-g-returns-n-spreads-into-f-s-n-regular-params
 f-g-where-g-returns-n-spreads-into-f-s-variadic-slot
 f-x-g-spreads-g-s-return-values-into-the-remaining-params
 non-last-multi-return-truncates-to-first-value
+table-unpack-spreads-into-a-non-variadic-receiving-function

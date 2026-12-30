@@ -16,7 +16,8 @@ use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, proptest};
 
 use spark_corpus::{
-    Area, Body, BodyKind, Code, Function, LineMark, Packed, Scene, Statement, Write, areas, program,
+    Area, Body, BodyKind, ChoiceMark, Code, Function, LineMark, Packed, Scene, Statement, Write,
+    areas, program,
 };
 use spark_program::{
     Address, CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments,
@@ -25,8 +26,8 @@ use spark_program::{
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget, Status, Stop,
-    TunnelAtBase, Vm, VmOptions,
+    CallError, ChooseError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget,
+    Status, Stop, TunnelAtBase, Vm, VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -232,8 +233,12 @@ fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if !context.join_line() {
         context.warn("no line to join");
     }
-    let copy = context.table(0).and_then(|table| context.copy_table(table));
-    context.push(copy.map_or(Value::Nil, Value::Table));
+    if let Some(table) = context.table(0) {
+        let copy = context.copy_table(table)?;
+        context.push(Value::Table(copy));
+        return Ok(1);
+    }
+    context.push(Value::Nil);
     Ok(1)
 }
 
@@ -302,9 +307,34 @@ fn assert_placed(diagnostics: &[Diagnostic]) {
     }
 }
 
-/// Runs `vm` until its story ends or it has had its runs, within the limits, and checks what each run says of itself.
-fn run_out(vm: &mut Vm<Impatient>) {
-    for _ in 0..RUNS {
+/// Calls a function while `vm` shows a menu, and then takes the choice at `index` of the menu, counted round, or leaves the story stopped where the call raised an error.
+fn call_and_choose(vm: &mut Vm<Impatient>, index: usize) {
+    let shown = vm.run(&limits()).stop;
+    let Stop::Choices { menu } = &shown else {
+        panic!("{shown:?}");
+    };
+    let choices = menu.choices.len();
+    assert_eq!(
+        vm.choose(choices),
+        Err(ChooseError::NoSuchChoice { choices })
+    );
+    match vm.call(FUNCTIONS[index % FUNCTIONS.len()], &[]) {
+        Err(CallError::Raised { .. }) => {
+            assert_eq!(vm.standing().status, Status::Stopped);
+            assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+        }
+        Ok(_) | Err(CallError::UnknownFunction | CallError::Paused) => {
+            assert_eq!(vm.standing().status, Status::Choosing);
+            assert_eq!(vm.choose(index % choices), Ok(()));
+            assert_eq!(vm.standing().status, Status::Ready);
+        }
+    }
+}
+
+/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. The answer is how many menus it showed.
+fn run_out(vm: &mut Vm<Impatient>) -> u32 {
+    let mut menus = 0;
+    for run in 0..RUNS {
         let ran = vm.run(&limits());
         assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
         assert_placed(&ran.diagnostics);
@@ -315,11 +345,23 @@ fn run_out(vm: &mut Vm<Impatient>) {
             assert!(vm.program().location_of(address).is_some());
         }
         assert_eq!(ran.standing, vm.standing());
-        if matches!(ran.stop, Stop::Ended { .. }) {
-            assert_eq!(ran.standing.status, Status::Stopped);
-            break;
+        match ran.stop {
+            Stop::Ended { .. } => {
+                assert_eq!(ran.standing.status, Status::Stopped);
+                break;
+            }
+            Stop::Choices { menu } => {
+                assert_eq!(ran.standing.status, Status::Choosing);
+                for choice in &menu.choices {
+                    assert!(vm.program().location_of(choice.address).is_some());
+                }
+                menus += 1;
+                call_and_choose(vm, run);
+            }
+            Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => {}
         }
     }
+    menus
 }
 
 /// Numbers that look arbitrary and are the same in every run.
@@ -525,7 +567,8 @@ fn pick<T: Copy>(from: &[T], number: u32) -> T {
 /// The instruction that `draw` makes at the place `at` of a statement of `length` instructions and `blocks` blocks.
 fn instruction(draw: Draw, at: u32, length: u32, blocks: u32) -> Code {
     let to = (draw.1 ^ at) % (length + 1);
-    match draw.0 % 80 {
+    match draw.0 % 88 {
+        kind @ 80.. => choice_instruction(kind, draw.1, draw.2, to),
         kind @ 64.. => divert_instruction(kind, draw.1, draw.2, to),
         kind @ 0..30 => value_instruction(kind, draw.1, draw.2, to),
         kind @ 30..44 => flow_instruction(kind, draw.1, draw.2, to, blocks),
@@ -551,6 +594,34 @@ fn divert_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
             Code::CountOf(pick(&forms, a))
         }
         _ => Code::End,
+    }
+}
+
+/// An instruction that raises a choice, stops for those that were raised, or says which arm an alternator is at.
+fn choice_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
+    let name = pick(&SYMBOLS, a).to_owned();
+    let forms: [&[ChoiceMark]; 8] = [
+        &[],
+        &[],
+        &[],
+        &[ChoiceMark::Fallback],
+        &[ChoiceMark::Start],
+        &[ChoiceMark::ChoiceOnly, ChoiceMark::Start],
+        &[ChoiceMark::Once],
+        &[
+            ChoiceMark::ChoiceOnly,
+            ChoiceMark::Fallback,
+            ChoiceMark::Once,
+        ],
+    ];
+    match kind {
+        80..=83 => Code::Choice {
+            to,
+            form: pick(&forms, b).to_vec(),
+        },
+        84 | 85 => Code::DoneForChoices,
+        86 => Code::VisitIndex(name),
+        _ => Code::ShuffleIndex(name),
     }
 }
 
@@ -761,11 +832,23 @@ fn any_program() -> impl Strategy<Value = DrawnProgram> {
     )
 }
 
+/// The statement that raises a choice which goes to `name` when it is taken, so that a story which runs out after it shows a menu.
+fn offer(name: &str) -> Statement {
+    let raise = Code::Choice {
+        to: 2,
+        form: Vec::new(),
+    };
+    Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
+}
+
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
     let mut body = statements(scene);
     body.insert(1, Statement::label("start.mark"));
+    if let Some((number, true, _)) = flows.first() {
+        body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
+    }
     packed.scene(&body);
     let names = ["a", "b", "c"];
     for ((parameters, variadic, body), (name, label)) in flows.iter().zip(FLOWS) {
@@ -843,11 +926,9 @@ fn start_everywhere(vm: &mut Vm<Impatient>) {
     }
 }
 
-/// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is whether a VM was made.
-fn play(packed: &Packed, library: &Arc<Library>) -> bool {
-    let Ok(program) = Program::from_bytes(&packed.pack()) else {
-        return false;
-    };
+/// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is how many menus it showed, or `None` where no VM was made.
+fn play(packed: &Packed, library: &Arc<Library>) -> Option<u32> {
+    let program = Program::from_bytes(&packed.pack()).ok()?;
     let options = VmOptions::default();
     let made = Vm::new(
         Arc::new(program),
@@ -855,9 +936,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
         Impatient::new(),
         options,
     );
-    let Ok((mut vm, declared)) = made else {
-        return false;
-    };
+    let (mut vm, declared) = made.ok()?;
     for raised in &declared.diagnostics {
         assert!(raised.diagnostic.address.is_some(), "{raised:?}");
     }
@@ -880,19 +959,20 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
             let _ = vm.global(global);
         }
     }
-    run_out(&mut vm);
+    let mut menus = run_out(&mut vm);
     start_everywhere(&mut vm);
-    vm.reset();
-    run_out(&mut vm);
+    vm.reset(None);
+    menus += run_out(&mut vm);
     let (mut sibling, _) = vm.sibling(Impatient::new(), options);
-    run_out(&mut sibling);
-    true
+    menus += run_out(&mut sibling);
+    Some(menus)
 }
 
 #[test]
 fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
     let library = library();
     let (made, finished) = (Cell::new(0_u32), Cell::new(0_u32));
+    let menus = Cell::new(0_u32);
     let config = ProptestConfig {
         cases: 1_500,
         failure_persistence: None,
@@ -902,8 +982,9 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
     proptest!(config, |(drawn in any_program())| {
         let packed = packed(&drawn);
         let done = finishes(|| {
-            if play(&packed, &library) {
+            if let Some(shown) = play(&packed, &library) {
                 made.set(made.get() + 1);
+                menus.set(menus.get() + shown);
             }
         });
         if done {
@@ -917,4 +998,6 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
         finished > 500,
         "only {finished} programs were played to the end"
     );
+    let menus = menus.get();
+    assert!(menus > 100, "the programs showed only {menus} menus");
 }

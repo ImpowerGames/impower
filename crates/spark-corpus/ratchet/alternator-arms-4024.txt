@@ -1,2 +1,6 @@
+a-name-read-after-an-until-condition-on-its-line-is-the-outer-one
+end-with-the-arm-when-the-part-is-read-to-its-end
 reads-the-arm-s-local-inside-a-conditional-one-and-the-scene-s-598466ef
+reads-the-arm-s-local-inside-a-sequential-one-and-the-scene-s-outside-it
 reads-the-store-above-a-scene-s-first-local-past-a-conditional-one
+reads-the-store-above-a-scene-s-first-local-past-a-sequential-one

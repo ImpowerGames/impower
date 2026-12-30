@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const SOUNDS = "file:///project/sounds.sd";
@@ -31,7 +32,7 @@ function compilerOf(main: string, sounds?: string, seedBuiltinsIntoStory = false
 
 const problems = (program: SparkProgram, uri = URI) =>
   (program.diagnostics?.[uri] ?? []).map(
-    ({ message, range }) => `${range.start.line}: ${typeof message === "string" ? message : message.value}`,
+    (diagnostic) => `${diagnostic.range.start.line}: ${reportText(diagnostic)}`,
   );
 
 const fieldProblems = (program: SparkProgram, uri = URI) =>

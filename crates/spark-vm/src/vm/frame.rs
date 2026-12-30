@@ -22,6 +22,17 @@ pub(crate) const MOST_FRAMES: usize = 20_000;
 /// How many scopes a call stack holds at the most when a frame opens one more. The scope each frame has of its own comes with the frame.
 pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
+/// Whether a local is a variable that a closure captured, which lives in a cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Captured {
+    /// It is none: it holds its value, or refers to a variable that is declared elsewhere.
+    No,
+    /// It is one, and a closure or a tunnel may refer to its cell.
+    Yes,
+    /// It is a fork's copy of one. A closure made before the fork refers to the cell of the thread that waits, and none was given the copy's yet.
+    Copied,
+}
+
 /// One local variable: the declaration it is, and its value or the reference to its cell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LocalSlot {
@@ -31,8 +42,8 @@ pub(crate) struct LocalSlot {
     pub(crate) number: u32,
     /// What the variable holds.
     pub(crate) value: Value,
-    /// Whether a capture moved the variable to a cell, which is then what `value` refers to. A local that refers to a variable declared elsewhere is not captured.
-    captured: bool,
+    /// Whether the variable lives in a cell, which is then what `value` refers to.
+    captured: Captured,
 }
 
 /// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
@@ -284,13 +295,46 @@ impl Frames {
     pub(crate) fn capture(&mut self, place: usize, cell: CellId) {
         if let Some(local) = self.locals.get_mut(place) {
             local.value = Value::VarPtr(cell);
-            local.captured = true;
+            local.captured = Captured::Yes;
+        }
+    }
+
+    /// Gives the captured variable at `place` among the locals of a fork's call stack the cell `copy`, which nothing else refers to.
+    pub(crate) fn copy_capture(&mut self, place: usize, copy: CellId) {
+        if let Some(local) = self.locals.get_mut(place) {
+            local.value = Value::VarPtr(copy);
+            local.captured = Captured::Copied;
+        }
+    }
+
+    /// Notes that the cell of the local at `place` among the call stack's locals was given out, so that something else may refer to it from now on.
+    pub(crate) fn give_out(&mut self, place: usize) {
+        if let Some(local) = self.locals.get_mut(place)
+            && local.captured == Captured::Copied
+        {
+            local.captured = Captured::Yes;
+        }
+    }
+
+    /// Whether anything but this call stack may refer to the cell of the captured variable at `place` among its locals.
+    pub(crate) fn is_given_out(&self, place: usize) -> bool {
+        let local = self.locals.get(place);
+        local.is_some_and(|local| local.captured == Captured::Yes)
+    }
+
+    /// Makes the local at `place` among the call stack's locals the one that `of`, a call stack this one is a copy of, has there.
+    pub(crate) fn take_back(&mut self, place: usize, of: &Self) {
+        if let (Some(local), Some(taken)) = (self.locals.get_mut(place), of.locals.get(place)) {
+            *local = *taken;
         }
     }
 
     /// The cell of the local at `place` among the call stack's locals, or `None` where the call stack holds no local there and where the local is no captured variable.
     pub(crate) fn captured(&self, place: usize) -> Option<CellId> {
-        let local = self.locals.get(place).filter(|local| local.captured)?;
+        let local = self.locals.get(place)?;
+        if local.captured == Captured::No {
+            return None;
+        }
         if let Value::VarPtr(cell) = local.value {
             Some(cell)
         } else {
@@ -311,13 +355,13 @@ impl Frames {
         match scope.iter_mut().rev().find(held) {
             Some(local) => {
                 local.value = value;
-                local.captured = false;
+                local.captured = Captured::No;
             }
             None => self.locals.push(LocalSlot {
                 name,
                 number,
                 value,
-                captured: false,
+                captured: Captured::No,
             }),
         }
     }

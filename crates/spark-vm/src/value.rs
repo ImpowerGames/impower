@@ -54,6 +54,8 @@ pub enum Value {
     Iterator(IteratorId),
     /// A userdata, which `newproxy` makes.
     Userdata(UserdataId),
+    /// A tag that a choice's text gave, by its text, on its way to the choice that takes it. No script holds one.
+    Tag(StringId),
     /// A reference to a variable: the cell of a variable that a closure captured or a call passed by reference.
     VarPtr(CellId),
 }

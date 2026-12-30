@@ -75,13 +75,13 @@ fn says(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> bool {
 }
 
 /// The table to write to in the place of `table`: itself, or a copy where it is frozen, which stands in the call's first slot from then on.
-fn writable(context: &mut NativeContext<'_>, table: TableId) -> TableId {
+fn writable(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId, NativeFault> {
     if !context.is_frozen(table) {
-        return table;
+        return Ok(table);
     }
-    let copy = context.copy_table(table).unwrap_or(table);
+    let copy = context.copy_table(table)?;
     context.set(0, Value::Table(copy));
-    copy
+    Ok(copy)
 }
 
 /// The values of `table`, in the order of their keys as numbers. A value whose key reads as no number comes after them.
@@ -109,7 +109,7 @@ fn join_parts(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId
             }
         }
     }
-    let table = writable(context, table);
+    let table = writable(context, table)?;
     let text = context.story_text(&parts);
     let key = context.string(b"text");
     context.raw_set(table, key, text)?;
@@ -130,7 +130,7 @@ fn join_line(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId,
         return Ok(table);
     }
     context.warn(NOT_JOINED);
-    let table = writable(context, table);
+    let table = writable(context, table)?;
     let key = context.string(b"continues");
     context.raw_set(table, key, Value::Nil)?;
     Ok(table)
@@ -215,7 +215,9 @@ mod tests {
                     beats.extend(last);
                     return (beats, warned);
                 }
-                Stop::StepLimit | Stop::DepthLimit => panic!("the run was given no limit"),
+                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                    panic!("{other:?}")
+                }
             }
         }
     }

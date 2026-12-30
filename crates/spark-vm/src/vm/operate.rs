@@ -140,7 +140,7 @@ impl Story {
     }
 
     /// Whether `left` and `right` are equal as `==` holds them.
-    pub(super) fn equals(
+    pub(crate) fn equals(
         &mut self,
         host: &mut dyn Host,
         left: Value,
@@ -199,6 +199,16 @@ impl Story {
         let holds = self.ordered(host, left, right, order)?;
         self.stack.push(Value::Bool(holds));
         Ok(())
+    }
+
+    /// Whether `left` is before `right` as `<` orders them.
+    pub(crate) fn less(
+        &mut self,
+        host: &mut dyn Host,
+        left: Value,
+        right: Value,
+    ) -> Result<bool, Fault> {
+        self.ordered(host, left, right, Order::Before)
     }
 
     /// Whether `left` and `right` stand in `order`.
@@ -271,6 +281,7 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
                 | Value::VarPtr(_) => return None,
             }
@@ -405,6 +416,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => "Object",
         };
         Err(Raised::StoryOperand { name, kind }.into())

@@ -139,13 +139,13 @@ describe("an `&` loop left open on its line keeps Luau's errors in its header", 
     expect(officialErrorList(luauOf(text)).slice(0, 2)).toEqual(header);
     const errors = diagnose(text).filter(isError).map(placed);
     for (const error of header) expect(errors).toContain(error);
-    expect(errors.filter((error) => error.includes("is missing its closing `end` keyword on this `&` line")).length).toBe(1);
+    expect(errors.filter((error) => error.includes("unclosed-loop-on-line")).length).toBe(1);
   });
 
   test("a well-formed header reports only the missing `end`", () => {
     const errors = diagnose(inScene("& for k, v in pairs({1,2}) do")).filter(isError).map(placed);
     expect(errors).toEqual([
-      "1:4-1:31 This `for` loop is missing its closing `end` keyword on this `&` line. The following line remains story text.",
+      `1:4-1:31 ${coded("unclosed-loop-on-line", { keyword: "for" })}`,
     ]);
   });
 });

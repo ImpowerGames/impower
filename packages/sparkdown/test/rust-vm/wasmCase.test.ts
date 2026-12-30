@@ -12,7 +12,7 @@ import {
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type { CreateVm, Host, RunResult, Standing, Vm } from "../../src/vm";
+import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -38,6 +38,8 @@ const LISTED: ReadonlyMap<string, readonly string[]> = new Map(
 const CALLS_AHEAD = 'store letter = utf8.char(65)\n';
 
 const PLAYS_TO_A_PROGRESS_CALL = 128;
+
+const SHUFFLES = 24;
 
 const DECLARES = [
   "function count(n)",
@@ -116,16 +118,12 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "end" | "reset" | "call" | "global"> = {
+    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
+      choose: (index) => created.vm.choose(index),
       end: () => created.vm.end(),
-      reset: (seed) => {
-        if (seed !== undefined) {
-          throw new Error("The Rust VM takes no seed yet.");
-        }
-        return created.vm.reset();
-      },
+      reset: (seed) => created.vm.reset(seed),
       run: (runOptions = {}) => {
         only(runOptions, RUN_OPTIONS);
         return created.vm.run(runOptions);
@@ -142,6 +140,13 @@ const surfaceOf =
     };
     return { ...created, vm: vm as Vm };
   };
+
+const vmOf = <T>(created: { readonly ok: true; readonly vm: T } | Failed<ProgramFailure>): T => {
+  if (!created.ok) {
+    throw new Error(created.failure.message);
+  }
+  return created.vm;
+};
 
 const onTypescript: PlayOn = (host) => {
   const created = createVmUnderTest(packedProgram(PLAIN_LINE), host);
@@ -244,6 +249,41 @@ describe.skipIf(!WASM_DIR)(
       const runs = (played: Played): RunResult[] => [played.run(), played.run(), played.run()];
 
       expect(runs(onRust(CORPUS_HOST))).toEqual(runs(onTypescript(CORPUS_HOST)));
+    });
+
+    test("takes a choice by an index of the menu alone, and says how many choices the menu has", () => {
+      const story = "scene start\n  choose\n    + One\n    + Two\n  end\nend\n";
+      const program = new CaseProgram(new Map([[MAIN_FILE, story]])).whole;
+      const answersOf = (vm: Pick<Vm, "choose" | "run">) => {
+        const before = vm.choose(0);
+        vm.run();
+        const refused = [-1, 0.5, 2, 2 ** 32, Number.NaN, Number.POSITIVE_INFINITY].map((index) => vm.choose(index));
+        return [before, ...refused, vm.choose(1), vm.choose(1)];
+      };
+
+      const byTheRustVm = answersOf(vmOf(createRustVm(program, CORPUS_HOST)));
+
+      const noMenu = { ok: false, failure: { kind: "noMenu" } };
+      const outside = { ok: false, failure: { kind: "noSuchChoice", choices: 2 } };
+      expect(byTheRustVm).toEqual([noMenu, ...new Array(6).fill(outside), { ok: true }, noMenu]);
+      expect(byTheRustVm).toEqual(answersOf(vmOf(createVmUnderTest(program, CORPUS_HOST))));
+    });
+
+    test("takes the floor of a seed that is not whole, as the TypeScript VM does", () => {
+      const lines = Array.from({ length: SHUFFLES }, () => '  {shuffle | "a" | "b" | "c" | "d" | "e" | "f"}');
+      const program = new CaseProgram(new Map([[MAIN_FILE, ["scene start", ...lines, "end", ""].join("\n")]])).whole;
+      const playedUnder = (vm: Pick<Vm, "reset" | "run">, seed: number): RunResult["stop"][] => {
+        vm.reset(seed);
+        return lines.map(() => vm.run().stop);
+      };
+      const rust = vmOf(createRustVm(program, CORPUS_HOST));
+      const typescript = vmOf(createVmUnderTest(program, CORPUS_HOST));
+
+      for (const [seed, whole] of [[5.9, 5], [-5.1, -6], [0.5, 0], [-0.5, -1]] as const) {
+        expect(playedUnder(rust, seed)).toEqual(playedUnder(rust, whole));
+        expect(playedUnder(rust, seed)).toEqual(playedUnder(typescript, seed));
+      }
+      expect(playedUnder(rust, -5.1)).not.toEqual(playedUnder(rust, -5));
     });
 
     test("answers bytes that are no packed program with a failure, and throws nothing", () => {
