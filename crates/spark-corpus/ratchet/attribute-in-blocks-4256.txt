@@ -1,5 +1,7 @@
 a-blank-line-before-the-function
 a-body-that-holds-blocks
+a-choose-before-its-options-declares-the-function
+a-choose-s-then-declares-the-function
 a-comment-before-the-function
 a-comment-line-before-the-function
 a-do-block-declares-the-function
@@ -16,7 +18,13 @@ an-if-before-its-else-declares-the-function
 an-if-declares-the-function
 an-if-in-a-do-block-declares-the-function
 an-line
+an-option-of-a-choose-declares-the-function
+an-option-of-a-choose-plays-its-writes-and-its-text
 an-option-of-a-match-declares-the-function
+an-option-of-a-queue-declares-the-function
+an-option-of-a-queue-plays-its-writes-and-its-text
+the-bar-of-an-option-is-followed-by-the-attribute
+the-function-is-the-last-statement-before-what-ends-each-block
 the-function-on-the-next-line
 two-attributes-on-a-line
 two-attributes-on-two-lines
