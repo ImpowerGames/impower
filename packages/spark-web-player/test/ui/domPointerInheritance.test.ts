@@ -85,10 +85,10 @@ describe("builtin pointer-events inheritance", () => {
   stroke "Outline"
   image
   mask
-  dropdown #disabled=true {
+  select #disabled=true {
     option "A"
   }
-  input.fileinput #type="file" #disabled=true
+  fileinput #disabled=true
 }
 `);
     const styles = (h.game.context as any)?.style;
@@ -157,10 +157,10 @@ layout hud {
     stroke.plain_stroke "S"
     stroke.handled_stroke "S" @click={ n = n + 1 }
     screen.handled_screen @click={ n = n + 1 }
-    dropdown.disabled_dropdown #disabled=true {
+    select.disabled_dropdown #disabled=true {
       option "Disabled opt"
     }
-    dropdown.enabled_dropdown {
+    select.enabled_dropdown {
       option "Enabled opt"
     }
   }
@@ -259,7 +259,7 @@ layout main {
     input.open_input "Open" @change={ s = event.value }
     input.bare_input @change={ s = event.value }
     input.disabled_bare_input #disabled=true
-    input.fileinput.disabled_file_input #type="file" #disabled=true
+    fileinput.disabled_file_input #disabled=true
 
     radio.prop_lock_radio "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
     radio.class_lock_radio.locked "CL" #tooltip="Tip" @change={ v = event.checked }

@@ -174,12 +174,12 @@ layout s {
     expect(wrappers).toHaveLength(0);
   });
 
-  test("dynamic dropdown options (a `for`) are DIRECT <select> children", async () => {
+  test("dynamic select options (a `for`) are DIRECT <select> children", async () => {
     const h = createDOMHarness(
       `store choice = "b"
 store opts = { "a", "b", "c" }
 layout s {
-  dropdown #value={choice} {
+  select #value={choice} {
     for o in opts do
       option "{o}"
     end

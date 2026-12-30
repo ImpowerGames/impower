@@ -495,7 +495,7 @@ templates. v1 builtins = the union the reactive layouts need.
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 
 **Interactive widgets (NEW — prototype-only today, need engine styles + templates):**
-`button`, `link`, `field`/`input` (text), `slider` (range), `checkbox`, `dropdown`/`option`.
+`button`, `link`, `field`/`input` (text), `slider` (range), `checkbox`, `select`/`option`.
 
 Each builtin declares its **surfaces**:
 
@@ -507,14 +507,14 @@ Each builtin declares its **surfaces**:
 | `field`/`input` | label text | `value` (one-way; write-back via `@input`) | |
 | `slider` | label text | `value`,`min`,`max` → `--_fill-percentage` (computed engine-side, **not** an inline `oninput`) | |
 | `checkbox` | label text | `checked` (write-back via `@change`) | |
-| `dropdown`/`option` | label / option text | selected value | |
+| `select`/`option` | label / option text | selected value | |
 | `box`,`row`,`column`,`stack`,`scroller`,`overlay` | — (children) | — | layout containers |
 
 > **[DECISION D8] Widget builtins source.** The new interactive widgets need engine-side
 > default styles (in `builtins.sd`) and structural templates. **Recommend**
 > porting the prototype's `builtins.ts` HTML templates into engine builtin *definitions*
 > (data, not DOM) so both web and Unity can realize them. Confirm scope for v1 (e.g. ship
-> `button`/`field`/`checkbox`/`slider` first; `dropdown` later).
+> `button`/`field`/`checkbox`/`slider` first; `select` later).
 
 ---
 

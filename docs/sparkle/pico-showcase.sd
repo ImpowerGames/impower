@@ -158,7 +158,7 @@ replace layout main {
     -- section's last child could no longer collapse its trailing margin out
     -- through the section's edge. Every section would end up one rhythm step
     -- too tall, for a reason visible nowhere near the section.
-    block.container {
+    container {
 
       -- Header -------------------------------------------------------------
       header #padding_bottom=18 {
@@ -170,12 +170,12 @@ replace layout main {
         -- The nav FOLLOWS the title in the reference, and there is no rule
         -- between the header and Preview. Pico's dropdown is a `foldout` styled
         -- as a menu — the same element as an accordion, so it opens with no JS.
-        block.nav #margin_top=18 {
+        nav #margin_top=18 {
           list {
             item {
               -- Pico calls this class `dropdown`; here that name is already the
               -- <select> ELEMENT, so the menu class is `menu`.
-              foldout.menu "Theme" #role="button" {
+              dropdown "Theme" #role="button" {
                 list {
                   item {
                     link "Auto" #href="#"
@@ -198,7 +198,7 @@ replace layout main {
         h2 "Preview"
         paragraph "Sed ultricies dolor non ante vulputate hendrerit. Vivamus sit amet suscipit sapien. Nulla iaculis eros a elit pharetra egestas."
         form {
-          row.grid {
+          grid {
             -- `#label` (an alias for `aria-label`) because these inputs have no
             -- visible label, and a placeholder is not an accessible name.
             input #value={first_name} #placeholder="First name" #label="First name" #required=true @input=set_first #margin_bottom=18
@@ -213,7 +213,7 @@ replace layout main {
           -- it; and a bare `row` is a layout primitive carrying no margin, so
           -- the block would otherwise end flush against the section below it.
           fieldset {
-            label.row #child_gap=8 #child_align=center {
+            label #child_arrangement=row #child_gap=8 #child_align=center {
               switch #checked={agreed} @change=set_agreed
               text "I agree to the "
               link "Privacy Policy" #href="#"
@@ -255,7 +255,7 @@ replace layout main {
         -- dump below serializes to HTML, so a `text` (a div) in here would
         -- re-parse into a different tree than the one that rendered.
         column {
-          row.grid {
+          grid {
             paragraph {
               link "Primary link" #href="#"
             }
@@ -268,7 +268,7 @@ replace layout main {
           }
           -- The reference marks these up semantically, so they are ELEMENTS.
           -- `<u>` is explicitly non-semantic in HTML, so underline stays a class.
-          row.grid {
+          grid {
             paragraph {
               strong "Bold"
             }
@@ -277,19 +277,19 @@ replace layout main {
             }
             paragraph.underline "Underline"
           }
-          row.grid {
+          grid {
             paragraph.deleted "Deleted"
             paragraph.inserted "Inserted"
             paragraph.strikethrough "Strikethrough"
           }
-          row.grid {
+          grid {
             paragraph {
               small "Small"
             }
             paragraph "Text <sub>Sub</sub>"
             paragraph "Text <sup>Sup</sup>"
           }
-          row.grid {
+          grid {
             -- `#tooltip` alone shows a bubble on hover and on focus, the way the
             -- reference page's `<abbr data-tooltip=…>` does.
             paragraph.abbreviation "Abbr." #tooltip="Abbreviation"
@@ -328,12 +328,12 @@ replace layout main {
         -- each other — the trailing step has to come from somewhere, and in
         -- document flow that somewhere is the element's own bottom margin.
         -- (`<button>` is phrasing content, so it is legal inside a <p>.)
-        paragraph.grid {
+        grid {
           button "Primary"
           button.secondary "Secondary"
           button.contrast "Contrast"
         }
-        paragraph.grid {
+        grid {
           button.outline "Primary outline"
           button.outline.secondary "Secondary outline"
           button.outline.contrast "Contrast outline"
@@ -346,7 +346,7 @@ replace layout main {
         -- Order and labels follow the reference exactly.
         form {
           label "Search"
-          input.search #type="search" #value={search_term} #placeholder="Search" @input=set_search #margin_bottom=18
+          search #value={search_term} #placeholder="Search" @input=set_search #margin_bottom=18
 
           label "Text"
           input #placeholder="Text" #margin_bottom=18
@@ -361,7 +361,7 @@ replace layout main {
           }
 
           label "File browser" {
-            input.fileinput #type="file" #margin_bottom=18
+            fileinput #margin_bottom=18
           }
 
           label "Range slider" {
@@ -369,7 +369,7 @@ replace layout main {
           }
 
           -- Validation states are Pico's `aria-invalid`, not a class.
-          row.grid {
+          grid {
             label "Valid" {
               input.valid #placeholder="Valid" #invalid=false #margin_bottom=18
             }
@@ -381,7 +381,7 @@ replace layout main {
             }
           }
 
-          row.grid {
+          grid {
             label "Date" {
               input #type="date" #value={when} #margin_bottom=18
             }
@@ -393,16 +393,16 @@ replace layout main {
             }
           }
 
-          row.grid {
+          grid {
             fieldset {
               legend {
                 strong "Checkboxes"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 checkbox #checked=true
                 text "Checkbox"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 checkbox
                 text "Checkbox 2"
               }
@@ -412,11 +412,11 @@ replace layout main {
               legend {
                 strong "Radio buttons"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 radio #name="radio" #checked=true
                 text "Radio button"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 radio #name="radio"
                 text "Radio button 2"
               }
@@ -426,11 +426,11 @@ replace layout main {
               legend {
                 strong "Switches"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 switch #checked=true
                 text "Switch"
               }
-              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
+              label #child_arrangement=row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 switch #checked={agreed} @change=set_agreed
                 text "Switch 2"
               }
@@ -549,7 +549,7 @@ replace layout main {
       section {
         h2 "Group"
         form {
-          row.group {
+          group {
             input #placeholder="Enter your email"
             button "Subscribe"
           }
