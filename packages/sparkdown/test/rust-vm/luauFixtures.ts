@@ -673,7 +673,7 @@ const OF_SEVERAL: readonly (readonly [name: string, operands: string])[] = [
   ...["0", "-5", "5 1", "1 2 3", "s:x", "1 s:x", "nil", "-2147483648 2147483647", "-inf inf", "5 nan"].map((operands) => ["math.random", operands] as const),
   ...["", "s:x", "nil"].map((operands) => ["math.randomseed", operands] as const),
   ...["", "nil", "false", "true", "1 2 3", "nil s:no", "false 5", "false t:", "false nil"].map((operands) => ["assert", operands] as const),
-  ...["", "s:no", "s:no 0", "s:no 1", "s:no 99", "s:no -1", "5", "5 0", "t:", "nil", "true", "s:no t:", "s:no s:0", "5 1", "5 -1", "nan 0", "-0 0", "x:c3a900 0", "x:c3a900", "s:nil 0", "s:true", "s:table 0", "true 1"].map(
+  ...["", "s:no", "s:no 0", "s:no 1", "s:no 99", "s:no -1", "5", "5 0", "t:", "nil", "true", "s:no t:", "s:no s:0", "5 1", "5 -1", "nan 0", "-0 0", "x:ff00 0", "x:ff00", "s:nil 0", "s:true", "s:table 0", "true 1"].map(
     (operands) => ["error", operands] as const,
   ),
   ...["-1", "99", "t:", "s:x"].map((operands) => ["getfenv", operands] as const),

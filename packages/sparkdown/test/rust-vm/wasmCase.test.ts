@@ -62,7 +62,7 @@ const PRINTS = [
   "",
   "scene start",
   '  & print("first")',
-  '  & warn("mind")',
+  '  & warn("mind", 2)',
   '  & print("second")',
   "  & print()",
   '  & warn("last")',
@@ -287,7 +287,7 @@ describe.skipIf(!WASM_DIR)(
       const onTheRustVm = printedOn(createRustVm);
 
       const [mind, last] = onTheRustVm.diagnostics;
-      expect([mind, last]).toMatchObject([{ message: "mind" }, { message: "last" }]);
+      expect([mind, last]).toMatchObject([{ message: "mind 2" }, { message: "last" }]);
       expect(onTheRustVm.heard).toEqual([
         ["info", "declared", expect.any(Number), []],
         ["info", "first", expect.any(Number), []],

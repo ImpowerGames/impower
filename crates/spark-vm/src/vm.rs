@@ -40,6 +40,7 @@ pub use flow::{Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use step::{ConditionTaken, Ending, RunOptions, RunResult, Stop};
 
+use call::Catch;
 use declare::Declaring;
 use flow::Position;
 use frame::Frames;
@@ -181,7 +182,7 @@ pub(crate) struct Story {
     callback_left: Option<u64>,
     waiting: Vec<usize>,
     callees: Vec<Callee>,
-    handler: Option<Value>,
+    catches: Vec<Catch>,
     handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
@@ -325,14 +326,14 @@ impl Story {
             callback_left: None,
             waiting: Vec::new(),
             callees: Vec::new(),
-            handler: None,
+            catches: Vec::new(),
             handling: false,
             conditions: Vec::new(),
             declaring: None,
         }
     }
 
-    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read and no draw counted, and no instruction is executing and no library function running.
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read and no draw counted, and no instruction is executing and no library function or protected call running.
     fn begin_operation(&mut self) {
         self.untouched = false;
         self.refs.begin_run();
@@ -347,7 +348,7 @@ impl Story {
         self.abort = None;
         self.aborted = None;
         self.callees.clear();
-        self.handler = None;
+        self.catches.clear();
         self.handling = false;
     }
 
@@ -386,6 +387,7 @@ impl Story {
                 refs: &self.refs,
                 stack: &self.stack,
                 callees: &self.callees,
+                catches: &self.catches,
                 line: &self.line,
                 frames: &self.frames,
                 globals: &self.globals,
@@ -398,7 +400,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames, its globals and the table it reads the library through.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, its globals and the table it reads the library through.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -408,6 +410,7 @@ struct Roots<'story> {
     refs: &'story Refs,
     stack: &'story [Value],
     callees: &'story [Callee],
+    catches: &'story [Catch],
     line: &'story Line,
     frames: &'story Frames,
     globals: &'story Globals,
@@ -433,6 +436,9 @@ impl Trace for Roots<'_> {
         self.stack.trace(marker);
         for callee in self.callees {
             marker.value(callee.value);
+        }
+        for handler in self.catches.iter().filter_map(|catch| catch.handler) {
+            marker.value(handler);
         }
         self.line.trace(marker);
         self.frames.trace(marker);

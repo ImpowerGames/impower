@@ -727,6 +727,19 @@ impl<'vm> NativeContext<'vm> {
         self.story.raw_set(table, key, value)
     }
 
+    /// Puts `value` under `key` of `table`, which holds something of the function's own that no script reaches, as an iterator's count. A story that goes back to a snapshot goes back in it too, and whoever asks what the story wrote does not hear of it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NativeContext::raw_set`].
+    pub fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
+        let (key, value) = (self.story.plain(key), self.story.plain(value));
+        let own = self.story.heap.own_table_mut(table);
+        let kept = own.map(|mut own| own.set(key, value));
+        kept.map_err(|error| self.error(error))?
+            .map_err(|error| self.error(error))
+    }
+
     /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived.
     #[must_use]
     pub fn entries(&mut self, table: TableId) -> Vec<(Value, Value)> {
@@ -814,7 +827,7 @@ impl<'vm> NativeContext<'vm> {
 
     /// Makes an iterator: a value that, when a script calls it, calls the library function `step` with the call's arguments, and gives that function the values of `state` through [`NativeContext::state`]. `None` when `step` is no library function.
     ///
-    /// An iterator never changes once it is made, so one that counts keeps its count in a table among its state.
+    /// An iterator never changes once it is made, so one that counts keeps its count in a table among its state, which it writes with [`NativeContext::keep`].
     pub fn new_iterator(&mut self, step: Value, state: &[Value]) -> Option<Value> {
         let Value::Builtin(step) = step else {
             return None;
@@ -878,7 +891,7 @@ impl<'vm> NativeContext<'vm> {
         story.call_back_protected(self.host, arguments, floor, None)
     }
 
-    /// Calls a function as [`NativeContext::call_protected`] does, and calls `handler`, a function in a slot that stays, with the value of a [`ScriptError`] it raises. The handler is called where the error is raised, before the calls that led there return, so a level counts to them. The first value it returns, or nil, is then on top of the slots. An error that the handler raises gives the message `error in error handling` in its place.
+    /// Calls a function as [`NativeContext::call_protected`] does, and calls `handler` with the value of a [`ScriptError`] it raises. The handler is called where the error is raised, before the calls that led there return, so a level counts to them. The first value it returns, or nil, is then on top of the slots. An error that the handler raises gives the message `error in error handling` in its place.
     ///
     /// # Errors
     ///
@@ -1383,6 +1396,67 @@ mod tests {
         assert_eq!(
             ignoring(&aborts),
             Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
+        );
+    }
+
+    fn raises_after(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.push(context.value(0));
+        let _ = context.call(0);
+        Err(context.error("after"))
+    }
+
+    #[test]
+    fn an_error_that_ends_the_story_is_not_caught_as_one_the_function_raised_after_it() {
+        let mut library = fixture::library();
+        library.define("raises_after", Builtin::new(raises_after));
+        library.define("overreaches", Builtin::new(overreaches));
+        let code = [
+            Code::get("raises_after"),
+            Code::get("aborts"),
+            Code::call_std("pcall", 2),
+            Code::Return,
+        ];
+        let aborts =
+            Function::named("aborts").body(&[Code::call_std("overreaches", 0), Code::Return]);
+        let story = fixture::story(&[aborts, fixture::main(&code)]);
+
+        assert_eq!(
+            fixture::called(&mut fixture::vm_with(&story, library), "main"),
+            Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
+        );
+    }
+
+    /// Calls its first argument with an iterator that no slot holds as the handler of its errors.
+    fn hands_over_its_handler(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let counts = context.function("counts").unwrap_or(Value::Nil);
+        let handler = context.new_iterator(counts, &[]).unwrap_or(Value::Nil);
+        context.push(context.value(0));
+        context.call_handled(0, handler)?;
+        Ok(1)
+    }
+
+    #[test]
+    fn a_handler_that_no_slot_holds_is_there_after_the_heap_collected() {
+        let mut library = fixture::library();
+        library.define("counts", Builtin::new(counts));
+        library.define(
+            "hands_over_its_handler",
+            Builtin::new(hands_over_its_handler),
+        );
+        let garbage = |_| [Code::MakeTable { pairs: 0 }, Code::Pop];
+        let mut wastes: Vec<Code> = (0..4096).flat_map(garbage).collect();
+        wastes.extend([Code::str("no"), Code::call_std("error", 1), Code::Return]);
+        let wastes = Function::named("wastes").body(&wastes);
+        let code = [
+            Code::get("wastes"),
+            Code::call_std("hands_over_its_handler", 1),
+            Code::Return,
+        ];
+        let story = fixture::story(&[wastes, fixture::main(&code)]);
+
+        assert_eq!(
+            fixture::called(&mut fixture::vm_with(&story, library), "main"),
+            Ok(Vec::from([number(1.0)]))
         );
     }
 

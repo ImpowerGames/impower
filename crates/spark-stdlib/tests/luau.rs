@@ -39,10 +39,10 @@ const CURVES: [&str; 14] = [
 ];
 
 /// The bytes that `digits` write in hexadecimal.
-fn bytes_of(digits: &str) -> String {
+fn bytes_of(digits: &str) -> Vec<u8> {
     let digits = digits.as_bytes().chunks(2);
-    let bytes = digits.map(|pair| u8::from_str_radix(core::str::from_utf8(pair).unwrap(), 16));
-    String::from_utf8(bytes.collect::<Result<_, _>>().unwrap()).unwrap()
+    let bytes = digits.map(|pair| u8::from_str_radix(str::from_utf8(pair).unwrap(), 16));
+    bytes.collect::<Result<_, _>>().unwrap()
 }
 
 /// The code that pushes the value a case writes as `token`.
@@ -56,7 +56,7 @@ fn operand(token: &str) -> Code {
             if let Some(text) = token.strip_prefix("s:") {
                 Code::str(text)
             } else if let Some(digits) = token.strip_prefix("x:") {
-                Code::str(&bytes_of(digits))
+                Code::Str(bytes_of(digits))
             } else if let Some(name) = token.strip_prefix("f:") {
                 Code::get(name)
             } else {

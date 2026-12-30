@@ -346,6 +346,27 @@ mod tests {
     }
 
     #[test]
+    fn a_write_of_a_library_function_s_own_is_a_change_for_the_next_snapshot_alone() {
+        let mut heap = Heap::new();
+        let place = heap.new_table(Table::new());
+        let _ = heap.take_dirty();
+        heap.track_writes(Tracking::On);
+        heap.track_changes(Tracking::On);
+        let before = heap.version_of(place).unwrap();
+        heap.retain_version(before);
+
+        let mut own = heap.own_table_mut(place).unwrap();
+        own.set(Value::Number(1.0), Value::Number(2.0)).unwrap();
+        drop(own);
+
+        assert_eq!(heap.take_dirty().tables, [place]);
+        assert_eq!(heap.take_written(), Written::default());
+        assert!(heap.take_changed().is_empty());
+        let kept = heap.version(before).unwrap();
+        assert_eq!(kept.get(Value::Number(1.0)), Value::Nil);
+    }
+
+    #[test]
     fn the_write_summary_holds_the_tables_and_counts_the_cells_the_story_wrote_while_tracked() {
         let mut heap = Heap::new();
         let table = heap.new_table(Table::new());

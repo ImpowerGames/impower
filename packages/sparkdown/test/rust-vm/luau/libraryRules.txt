@@ -1662,8 +1662,8 @@ error 5 1 ! 5
 error 5 -1 !! 5
 error nan 0 !! nan
 error -0 0 !! -0
-error x:c3a900 0 !! x:c3a900
-error x:c3a900 !! x:c3a900
+error x:ff00 0 !! x:ff00
+error x:ff00 !! x:ff00
 error s:nil 0 ! nil
 error s:true ! true
 error s:table 0 ! table

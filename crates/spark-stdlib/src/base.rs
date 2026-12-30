@@ -105,24 +105,24 @@ fn tonumber(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `print(...)` hands the host the text of its arguments, with a tab between them, as one line.
 fn print(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let line = joined(context)?;
+    let line = joined(context, b'\t')?;
     context.log(&line);
     Ok(0)
 }
 
-/// `warn(...)` raises a warning that says the text of its arguments, with a tab between them.
+/// `warn(...)` raises a warning that says the text of its arguments, with a space between them. Luau has no such function, so it says what the TypeScript VM's says.
 fn warn(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let line = joined(context)?;
+    let line = joined(context, b' ')?;
     context.warn(alloc::string::String::from_utf8_lossy(&line));
     Ok(0)
 }
 
-/// The text of each argument, as `tostring` writes it, with a tab between them.
-fn joined(context: &mut NativeContext<'_>) -> Result<Vec<u8>, NativeFault> {
+/// The text of each argument, as `tostring` writes it, with `between` between them.
+fn joined(context: &mut NativeContext<'_>, between: u8) -> Result<Vec<u8>, NativeFault> {
     let mut line = Vec::new();
     for index in 0..context.arguments() {
         if index > 0 {
-            line.push(b'\t');
+            line.push(between);
         }
         let text = context.text(context.value(index))?;
         line.extend(context.bytes(text).unwrap_or_default());
@@ -409,7 +409,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn loop_through(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
     let entries = context.entries(table);
     let next = context.new_table(1, 0)?;
-    context.raw_set(next, NEXT_KEY, Value::Number(1.0))?;
+    context.keep(next, NEXT_KEY, Value::Number(1.0))?;
     let keys = entries.iter().map(|(key, _)| *key);
     let state: Vec<Value> = iter::once(Value::Table(next)).chain(keys).collect();
     let step = context.function(LOOP_STEP).unwrap_or(Value::Nil);
@@ -437,7 +437,7 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         at = at.saturating_add(1);
         let value = context.raw_get(table, key);
         if !value.is_nil() {
-            context.raw_set(next, NEXT_KEY, Value::Number(at as f64))?;
+            context.keep(next, NEXT_KEY, Value::Number(at as f64))?;
             context.push(key);
             context.push(value);
             return Ok(2);
@@ -759,6 +759,6 @@ mod tests {
         let called = called(&[], &code).unwrap();
 
         assert_eq!(called.diagnostics.len(), 1);
-        assert_eq!(called.diagnostics[0].message, "a\t1e-07");
+        assert_eq!(called.diagnostics[0].message, "a 1e-07");
     }
 }

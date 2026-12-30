@@ -44,6 +44,15 @@ pub struct Called {
     pub ambient_reads: u32,
 }
 
+/// A protected call that is running.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Catch {
+    /// The function that answers an error the call raises, where it has one.
+    pub(super) handler: Option<Value>,
+    /// Whether that function is running, so that an error it raises itself asks no handler.
+    is_answering: bool,
+}
+
 /// A function of the script as a call enters it.
 #[derive(Clone, Copy, Debug)]
 struct Entered {
@@ -391,21 +400,19 @@ impl Story {
         });
         let mut context = NativeContext::new(self, host, base, arguments, callee);
         let returned = (builtin.function())(&mut context);
-        let returned = returned.map_err(|fault| match fault {
-            Fault::ScriptError(error) if for_library => {
-                self.answered(host, error.raised_for_library())
+        let returned = match (returned, &self.abort) {
+            (_, Some(abort)) => Err(abort.clone().into()),
+            (Err(Fault::ScriptError(error)), None) if for_library => {
+                Err(self.answered(host, error.raised_for_library()))
             }
-            Fault::ScriptError(error) => {
+            (Err(Fault::ScriptError(error)), None) => {
                 let error = error.raised_at(self.running);
-                self.answered(host, error)
+                Err(self.answered(host, error))
             }
-            Fault::VmAbort(abort) => Fault::VmAbort(abort),
-        });
+            (returned, None) => returned,
+        };
         self.callees.pop();
         let returned = returned?;
-        if let Some(abort) = &self.abort {
-            return Err(abort.clone().into());
-        }
         let first = self.stack.len().saturating_sub(returned).max(base);
         let result = match self.stack.get(first..).unwrap_or_default() {
             [] => Value::Void,
@@ -614,9 +621,13 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. A [`VmAbort`] ends the story whatever the caller makes of it.
+    /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. A [`VmAbort`] ends the story whatever the caller makes of it, so every call after it is given the same one and runs nothing.
     pub(crate) fn call_back(&mut self, host: &mut dyn Host, arguments: usize) -> Result<(), Fault> {
         let floor = self.floor(arguments.saturating_add(1))?;
+        if let Some(abort) = &self.abort {
+            self.stack.truncate(floor);
+            return Err(abort.clone().into());
+        }
         if self.waiting.len() >= self.most(MOST_WAITING) {
             self.stack.truncate(floor);
             let abort = VmAbort::CallbackDepth {
@@ -728,13 +739,16 @@ impl Story {
         floor: usize,
         handler: Option<Value>,
     ) -> Result<Protected, VmAbort> {
-        let around = mem::replace(&mut self.handler, handler);
+        self.catches.push(Catch {
+            handler,
+            is_answering: false,
+        });
         let done = self.call_back_for_library(host, arguments);
         let done = done.map_err(|fault| match fault {
             Fault::ScriptError(error) => self.answered(host, error),
             Fault::VmAbort(abort) => Fault::VmAbort(abort),
         });
-        self.handler = around;
+        self.catches.pop();
         match done {
             Ok(()) => Ok(Protected::Returned(self.spread(floor))),
             Err(Fault::ScriptError(error)) => {
@@ -750,15 +764,17 @@ impl Story {
     ///
     /// This runs where the error is raised, before anything that led there has returned, so a level that counts from the handler reaches those calls. Nothing waits for an error that the handler raises: Luau's message for that is caught in its place.
     pub(super) fn answered(&mut self, host: &mut dyn Host, error: ScriptError) -> Fault {
-        let Some(handler) = self.handler.filter(|_| !error.is_answered()) else {
+        let waiting = self.catches.last().filter(|catch| !catch.is_answering);
+        let handler = waiting.and_then(|catch| catch.handler);
+        let Some(handler) = handler.filter(|_| !error.is_answered()) else {
             return error.into();
         };
         let raised = self.raised_value(&error);
         let around = mem::replace(&mut self.handling, true);
-        self.handler = None;
+        self.answering(true);
         self.stack.extend([handler, raised]);
         let returned = self.call_for_value(host, 1);
-        self.handler = Some(handler);
+        self.answering(false);
         self.handling = around;
         let answer = match returned {
             Ok(answer) => answer,
@@ -768,6 +784,13 @@ impl Story {
             Err(Fault::VmAbort(abort)) => return abort.into(),
         };
         error.answered_with(answer).into()
+    }
+
+    /// Notes whether the handler of the newest protected call is running.
+    fn answering(&mut self, is_answering: bool) {
+        if let Some(catch) = self.catches.last_mut() {
+            catch.is_answering = is_answering;
+        }
     }
 
     /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line of the place the error names, as Luau writes the errors it raises.
