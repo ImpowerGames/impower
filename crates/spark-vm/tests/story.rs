@@ -10,7 +10,7 @@ mod story {
     use spark_program::{Address, ChunkId, Program};
     use spark_vm::{
         Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, Status,
-        Stop, Vm,
+        Stop, Vm, VmOptions,
     };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
@@ -53,7 +53,8 @@ mod story {
 
     fn vm_of<H: Host>(program: &[u8], host: H) -> Vm<H> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
-        Vm::new(program, Arc::new(spark_stdlib::library()), host)
+        let library = Arc::new(spark_stdlib::library());
+        Vm::new(program, library, host, VmOptions::default())
             .unwrap()
             .0
     }
@@ -221,6 +222,7 @@ mod story {
             program.clone(),
             Arc::new(spark_stdlib::library()),
             CorpusHost,
+            VmOptions::default(),
         );
 
         assert_eq!(

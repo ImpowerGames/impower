@@ -81,17 +81,19 @@ pub struct RunResult {
     pub standing: Standing,
     /// How many instructions the run executed.
     pub steps: u64,
-    /// The errors the run raised, in order. An error ends the story.
+    /// The errors and warnings the run raised, in order. An error ends the story.
     pub diagnostics: Vec<Diagnostic>,
     /// Each decision condition the run evaluated, in order.
     pub conditions: Vec<ConditionTaken>,
+    /// The address of each instruction that belongs to the beat the run ended with, in the order they ran, where the run was asked for them. An instruction that runs while a line's end waits is listed once it is known which beat it belongs to, so a run can list what an earlier run executed, and leave what it executed itself to a later one.
+    pub beat_addresses: Vec<Address>,
     /// How many times the run drew from the story's random generator.
     pub draws: u32,
-    /// How many times the run read something the story does not hold, such as the host's time.
+    /// How many times the run read something the story does not hold, such as the host's time or the identity that a table is written as.
     pub ambient_reads: u32,
 }
 
-/// The limits of one run. A run with none goes on to the next finished line or to the story's end.
+/// What one run is asked for: its limits, and what it records. A run with none of them goes on to the next finished line or to the story's end.
 ///
 /// ```
 /// use spark_vm::RunOptions;
@@ -110,6 +112,8 @@ pub struct RunOptions {
     pub callback_steps: Option<u64>,
     /// How many frames the call stack may hold after an instruction before the run stops with [`Stop::DepthLimit`]. A limit below 1 is taken as 1.
     pub call_depth: Option<u32>,
+    /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
+    pub record_beat_addresses: bool,
 }
 
 impl RunOptions {
@@ -139,8 +143,9 @@ impl<H: Host> Vm<H> {
     pub fn run(&mut self, options: &RunOptions) -> RunResult {
         let story = &mut self.story;
         let executed = story.executed;
-        let mut diagnostics = Vec::new();
+        let mut errors = Vec::new();
         story.begin_operation();
+        story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         let stop = if story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -157,54 +162,62 @@ impl<H: Host> Vm<H> {
                 callback_steps: options.callback_steps,
             };
             if options.is_instrumented() {
-                story.step_loop::<true>(&mut self.host, limits, &mut diagnostics)
+                story.step_loop::<true>(&mut self.host, limits, &mut errors)
             } else {
-                story.step_loop::<false>(&mut self.host, limits, &mut diagnostics)
+                story.step_loop::<false>(&mut self.host, limits, &mut errors)
             }
         };
         story.collect_when_wanted();
+        let mut diagnostics = mem::take(&mut story.warnings);
+        diagnostics.extend(errors);
         RunResult {
             stop,
             standing: story.standing(),
             steps: story.executed.saturating_sub(executed),
             diagnostics,
             conditions: mem::take(&mut story.conditions),
+            beat_addresses: story.beat_addresses.take().unwrap_or_default(),
             draws: 0,
-            ambient_reads: 0,
+            ambient_reads: story.ambient_reads,
         }
     }
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed.
+    /// Executes instructions until the line the story is writing ends, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed. A run that stands between two lines begins the next one, which is over already, with no instruction executed, where the output that the line before it kept for it is a whole line.
     ///
     /// `INSTRUMENTED` is whether the loop watches each instruction for the run. Both loops execute the same instructions and stop for the same reasons.
     pub(super) fn step_loop<const INSTRUMENTED: bool>(
         &mut self,
         host: &mut dyn Host,
         limits: Limits,
-        diagnostics: &mut Vec<Diagnostic>,
+        errors: &mut Vec<Diagnostic>,
     ) -> Stop {
+        if !self.paused {
+            self.begin_line();
+            if self.line.is_over() {
+                return self.finish_line();
+            }
+        }
         loop {
             self.callback_limit = limits.callback_steps;
             self.callback_left = limits.callback_steps;
-            if let Some(ending) = self.step(host, diagnostics) {
+            if let Some(ending) = self.step(host, errors) {
                 let address = match ending {
                     Ending::Out => self.previous,
                     Ending::Error => None,
                 };
+                self.release_addresses();
+                let last = self.line.take(&self.heap, self.reading);
                 return Stop::Ended {
                     ending: Some(ending),
-                    last: self.line.take(&self.heap),
+                    last: last.shows().then_some(last),
                     address,
                     tunnel_return: false,
                 };
             }
-            if self.line.has_ended()
-                && let Some(beat) = self.line.take(&self.heap)
-            {
-                self.paused = false;
-                return Stop::Beat { beat };
+            if self.line.is_over() {
+                return self.finish_line();
             }
             self.collect_when_wanted();
             if limits
@@ -221,8 +234,18 @@ impl Story {
         }
     }
 
+    /// Hands the line that is over to the run's caller, and leaves the story between it and the next one.
+    fn finish_line(&mut self) -> Stop {
+        self.carry_line();
+        self.release_addresses();
+        self.paused = false;
+        Stop::Beat {
+            beat: self.line.take(&self.heap, self.reading),
+        }
+    }
+
     /// Executes the story's next instruction, and says how the story ended when that ended it.
-    fn step(&mut self, host: &mut dyn Host, diagnostics: &mut Vec<Diagnostic>) -> Option<Ending> {
+    fn step(&mut self, host: &mut dyn Host, errors: &mut Vec<Diagnostic>) -> Option<Ending> {
         let next = self.fetch();
         self.count(host, next.map(|next| next.address));
         let done = match next {
@@ -236,8 +259,9 @@ impl Story {
         match done {
             Ok(()) => self.has_stopped().then_some(Ending::Out),
             Err(fault) => {
-                diagnostics.push(self.diagnostic_of(&fault));
+                errors.push(self.diagnostic_of(&fault));
                 self.stop();
+                self.line.abandon_end();
                 self.previous = None;
                 Some(Ending::Error)
             }
@@ -252,11 +276,12 @@ impl Story {
         }
     }
 
-    /// Moves the story past `next` and runs its handler.
+    /// Moves the story past `next` and runs its handler, and notes which beat the instruction belongs to.
     pub(super) fn perform(&mut self, host: &mut dyn Host, next: Next) -> Result<(), Fault> {
         self.advance(next.address, next.after);
         self.executing = Some(next.at);
         self.running = Some(next.address);
+        self.note_address(next.address);
         let done = self.execute(host, next.instruction);
         let done = done.and_then(|()| {
             if self.stack.len() > MOST_VALUES {
@@ -265,7 +290,13 @@ impl Story {
                 Ok(())
             }
         });
-        done.map_err(|fault| self.raised_by(next.address, fault))
+        match done {
+            Ok(()) => {
+                self.settle_addresses();
+                Ok(())
+            }
+            Err(fault) => Err(self.raised_by(next.address, fault)),
+        }
     }
 
     /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already.
@@ -340,6 +371,24 @@ impl Story {
     ) -> Result<(), Fault> {
         match instruction {
             Instruction::LineStart(_) => Ok(()),
+            Instruction::Text(string) => self.write_string(string),
+            Instruction::Newline => {
+                self.write_line_end();
+                Ok(())
+            }
+            Instruction::Out => self.write_value(host),
+            Instruction::BeginTag => {
+                self.open_tag();
+                Ok(())
+            }
+            Instruction::EndTag => self.close_tag(),
+            Instruction::Tag(string) => self.write_whole_tag(string),
+            Instruction::BeginString => {
+                self.begin_capture();
+                Ok(())
+            }
+            Instruction::EndString(form) => self.end_capture(form),
+            Instruction::Run(mark) => self.write_mark(mark),
             Instruction::Str { string, form } => self.push_string(string, form),
             Instruction::Int(number) => self.push(Value::Number(f64::from(number))),
             Instruction::Num(number) => self.push_number(number),
@@ -423,16 +472,7 @@ impl Story {
             Instruction::EnterBlock(block) => self.enter_block(block),
             Instruction::Leave(to) => self.leave(to),
             Instruction::Done(DoneForm::Always) => self.done(),
-            Instruction::Text(_)
-            | Instruction::Newline
-            | Instruction::Out
-            | Instruction::BeginTag
-            | Instruction::EndTag
-            | Instruction::Tag(_)
-            | Instruction::BeginString
-            | Instruction::EndString(_)
-            | Instruction::Run(_)
-            | Instruction::Const(Constant::Cleared)
+            Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
                 ..

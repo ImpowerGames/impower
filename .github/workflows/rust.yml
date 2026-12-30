@@ -129,7 +129,7 @@ jobs:
           tar --extract --gzip --file "$RUNNER_TEMP/wasm-bindgen.tar.gz" --directory "$RUNNER_TEMP/wasm-bindgen" --strip-components=1
       - name: Write the wasm layer's JavaScript
         run: $RUNNER_TEMP/wasm-bindgen/wasm-bindgen --target web --out-dir "$RUNNER_TEMP/spark-vm-wasm" target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
-      - name: Play the case through wasm
+      - name: Play the listed cases through wasm
         working-directory: packages/sparkdown
         env:
           NODE_OPTIONS: --max-old-space-size=1024

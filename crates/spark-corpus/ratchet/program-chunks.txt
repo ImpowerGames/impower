@@ -1,6 +1,13 @@
+shows-a-continuation-s-beats-after-a-break
+shows-a-glued-line-before-a-plain-one
 shows-a-line-with-a-comment
 shows-a-load-line
+shows-a-scene-with-a-block-dialogue
 shows-a-store-beside-the-lines
+shows-a-trailing-glue-before-a-break
+shows-a-trailing-glue-chain
 shows-action-and-dialogue
 shows-breaks
 shows-glue-inside-a-block-body
+shows-glued-dialogue
+shows-tags

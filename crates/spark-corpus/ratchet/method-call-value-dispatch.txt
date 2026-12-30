@@ -1,0 +1,1 @@
+colon-form-a-method-doesn-t-error-at-compile-time

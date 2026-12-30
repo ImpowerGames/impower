@@ -7,7 +7,7 @@ use core::fmt;
 
 use serde_json::Value;
 use spark_program::Program;
-use spark_vm::{RunOptions, SurfaceValue, Vm};
+use spark_vm::{RunOptions, SurfaceValue, Vm, VmOptions};
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
@@ -119,25 +119,32 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
         .map_or(0, |step| step.len().saturating_sub(1));
     let unsupported = |what: &str| Err(Stopped::Unsupported(what.to_owned()));
     match (op, arguments, vm.as_mut()) {
-        ("createVm", 0, None) => {
+        ("createVm", _, None) => {
+            let Some(options) = vm_options(step) else {
+                return unsupported(
+                    "createVm with an option other than processEscapes and collapseWhitespace",
+                );
+            };
             let program = Program::from_bytes(&case.program)
                 .map_err(|error| Stopped::Refused(error.to_string()))?;
             let made = Vm::new(
                 Arc::new(program),
                 Arc::new(spark_stdlib::library()),
                 CorpusHost,
+                options,
             );
             let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
             *vm = Some(made);
             Ok(record::created(&declared, case)?)
         }
-        ("createVm", _, _) => unsupported("createVm with options, or a second createVm"),
+        ("createVm", _, _) => unsupported("a second createVm"),
         (_, _, None) => unsupported("a step before createVm"),
         ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), case)?),
-        ("run", 0, Some(vm)) => Ok(record::ran(&vm.run(&RunOptions::default()), case)?),
-        ("run", 1, Some(vm)) => match run_options(step.get("options")) {
-            Some(options) => Ok(record::ran(&vm.run(&options), case)?),
-            None => unsupported("run with an option other than steps, callbackSteps and callDepth"),
+        ("run", _, Some(vm)) => match run_options(step) {
+            Some(options) => Ok(record::ran(&vm.run(&options), &options, case)?),
+            None => unsupported(
+                "run with an option other than steps, callbackSteps, callDepth and recordBeatAddresses",
+            ),
         },
         ("call", 2, Some(vm)) => {
             let name = step.get("name").and_then(Value::as_str);
@@ -168,19 +175,49 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
     }
 }
 
-/// The limits a `run` step sets, or `None` when it sets an option this runner does not perform.
-fn run_options(options: Option<&Value>) -> Option<RunOptions> {
-    let mut limits = RunOptions::default();
-    for (name, value) in options?.as_object()? {
-        let whole = value.as_f64().map(|number| number.max(0.0) as u64);
-        match name.as_str() {
-            "steps" => limits.steps = Some(whole?),
-            "callbackSteps" => limits.callback_steps = Some(whole?),
-            "callDepth" => limits.call_depth = Some(u32::try_from(whole?).unwrap_or(u32::MAX)),
+/// The options that `step` sets, by their names, or `None` when the step has a field that is not its `options`.
+fn options_of(step: &Value) -> Option<Vec<(&str, &Value)>> {
+    let mut options = Vec::new();
+    for (field, value) in step.as_object()? {
+        match field.as_str() {
+            "op" => {}
+            "options" => {
+                let set = value.as_object()?.iter();
+                options.extend(set.map(|(name, value)| (name.as_str(), value)));
+            }
             _ => return None,
         }
     }
-    Some(limits)
+    Some(options)
+}
+
+/// The options a `createVm` step sets, or `None` when it sets one this runner does not perform.
+fn vm_options(step: &Value) -> Option<VmOptions> {
+    let mut options = VmOptions::default();
+    for (name, value) in options_of(step)? {
+        match name {
+            "processEscapes" => options.process_escapes = value.as_bool()?,
+            "collapseWhitespace" => options.collapse_whitespace = value.as_bool()?,
+            _ => return None,
+        }
+    }
+    Some(options)
+}
+
+/// The options a `run` step sets, or `None` when it sets one this runner does not perform.
+fn run_options(step: &Value) -> Option<RunOptions> {
+    let mut options = RunOptions::default();
+    for (name, value) in options_of(step)? {
+        let whole = value.as_f64().map(|number| number.max(0.0) as u64);
+        match name {
+            "steps" => options.steps = Some(whole?),
+            "callbackSteps" => options.callback_steps = Some(whole?),
+            "callDepth" => options.call_depth = Some(u32::try_from(whole?).unwrap_or(u32::MAX)),
+            "recordBeatAddresses" => options.record_beat_addresses = value.as_bool()?,
+            _ => return None,
+        }
+    }
+    Some(options)
 }
 
 /// The value a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no value.

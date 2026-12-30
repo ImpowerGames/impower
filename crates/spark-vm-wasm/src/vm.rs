@@ -1,6 +1,6 @@
 //! The VM as a JavaScript caller holds it, and the function that makes one.
 //!
-//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. Making a VM is such a call too, since it runs the program's declarations: where a host function threw while they ran, [`create_vm`] throws what it threw and hands no VM over. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
+//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface, and takes its options and its arguments as such buffers. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws where the bytes it is given are not in that form, with nothing done, and in two more cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. Making a VM is such a call too, since it runs the program's declarations: where a host function threw while they ran, [`create_vm`] throws what it threw and hands no VM over. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
 
 #![expect(
     clippy::disallowed_types,
@@ -12,8 +12,8 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use spark_program::Program;
-use spark_vm::{RunOptions, Vm};
-use spark_wire::{ProgramFailure, result};
+use spark_vm::Vm;
+use spark_wire::{ProgramFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 
@@ -60,13 +60,34 @@ impl WasmVm {
         self.call(|vm| result::standing(&vm.standing()))
     }
 
-    /// Runs the story until it finishes a line or stops, and gives the run's result in wire form.
+    /// Runs the story as `options`, in wire form, ask, until it finishes a line, reaches a limit or stops, and gives the run's result in wire form. No bytes ask for a run with no limit.
     ///
     /// # Errors
     ///
-    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
-    pub fn run(&self) -> Result<Vec<u8>, JsValue> {
-        self.call(|vm| result::run(&vm.run(&RunOptions::default())))
+    /// Throws when `options` are not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
+    pub fn run(&self, options: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let options = input::run_options(options).map_err(JsError::from)?;
+        self.call(|vm| result::run(&vm.run(&options)))
+    }
+
+    /// Runs the function `name` to its return with `arguments`, a list of values in wire form, and gives what the call returned in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `arguments` are not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw during the call, once the call has returned.
+    #[wasm_bindgen(js_name = call)]
+    pub fn call_function(&self, name: &str, arguments: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let arguments = input::values(arguments).map_err(JsError::from)?;
+        self.call(|vm| result::called(&vm.call(name, &arguments)))
+    }
+
+    /// What the global `name` holds, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn global(&self, name: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::global(&vm.global(name)))
     }
 }
 
@@ -91,18 +112,19 @@ impl Made {
     }
 }
 
-/// Makes a VM that plays the packed program `program` and reaches its environment through `host`. Making a VM runs the program's declarations, which call the host as a run does: its `progress` once in every 1,024 instructions.
+/// Makes a VM that plays the packed program `program` as `options`, in wire form, ask, and reaches its environment through `host`. No bytes ask for a VM's defaults. Making a VM runs the program's declarations, which call the host as a run does: its `progress` once in every 1,024 instructions.
 ///
 /// # Errors
 ///
-/// Throws what a host function threw while the declarations ran, once they have run to their end. The VM that was made is then dropped, and the caller is handed none.
+/// Throws when `options` are not in wire form, and throws what a host function threw while the declarations ran, once they have run to their end. The VM that was made is then dropped, and the caller is handed none.
 #[wasm_bindgen(js_name = createVm)]
-pub fn create_vm(program: &[u8], host: JsHost) -> Result<Made, JsValue> {
+pub fn create_vm(program: &[u8], options: &[u8], host: JsHost) -> Result<Made, JsValue> {
+    let options = input::vm_options(options).map_err(JsError::from)?;
     let made = Program::from_bytes(program)
         .map_err(ProgramFailure::from)
         .and_then(|program| {
             let library = Arc::new(spark_stdlib::library());
-            Vm::new(Arc::new(program), library, CatchingHost::new(host))
+            Vm::new(Arc::new(program), library, CatchingHost::new(host), options)
                 .map_err(ProgramFailure::from)
         });
     match made {

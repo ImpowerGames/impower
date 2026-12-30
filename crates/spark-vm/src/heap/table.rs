@@ -336,6 +336,15 @@ impl Table {
         self.frozen = true;
     }
 
+    /// A table of the same entries, with no metatable and not frozen.
+    pub(crate) fn detached(&self) -> Self {
+        Self {
+            metatable: None,
+            frozen: false,
+            ..self.clone()
+        }
+    }
+
     /// How many bytes the table holds, counted towards a heap's debt.
     pub(super) const fn bytes(&self) -> usize {
         size_of::<Self>()

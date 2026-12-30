@@ -1,0 +1,2 @@
+explicit-string-number-conversion-via-concat-sparkdown-is-strictly-typed
+string-constants-flow-through-a-store-variable

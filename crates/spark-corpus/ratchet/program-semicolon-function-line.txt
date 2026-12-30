@@ -1,0 +1,3 @@
+runs-a-local-function-after-a-semicolon-with-build-checks-on-and-off
+runs-a-local-function-after-a-space-with-build-checks-on-and-off
+runs-a-local-function-on-the-line-below-with-build-checks-on-and-off

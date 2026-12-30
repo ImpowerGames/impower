@@ -1,0 +1,14 @@
+a-dialogue-line-with-no-interpolation-is-unaffected
+a-run-of-spaces-after-an-interpolation-survives-whole
+a-scene-level-line-with-an-interpolation-is-unaffected
+a-segment-spanning-two-lines-keeps-line-one-s-spacing-and-strip-83b53481
+a-segment-spanning-two-lines-keeps-line-one-s-spacing-and-strip-83b53481-2
+a-space-after-an-interpolation-survives-in-an-action-block
+a-space-after-an-interpolation-survives-in-dialogue
+a-string-valued-interpolation-keeps-the-space-after-it
+an-expression-interpolation-keeps-the-space-after-it
+an-inline-asset-directive-reaches-the-engine-with-its-spacing-intact
+an-inline-asset-directive-reaches-the-engine-with-its-spacing-intact-2
+an-interpolation-opening-the-line-keeps-the-space-after-it
+punctuation-directly-after-an-interpolation-is-unaffected
+several-interpolations-on-one-line-each-keep-their-spacing

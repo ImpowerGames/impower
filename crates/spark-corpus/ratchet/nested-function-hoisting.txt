@@ -1,0 +1,1 @@
+local-function-in-do-block-stays-local

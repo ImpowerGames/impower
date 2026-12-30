@@ -18,7 +18,7 @@ mod luau {
     use spark_vm::native::{Builtin, NativeContext, NativeFault};
     use spark_vm::num::{number_text, read_number};
     use spark_vm::value::{SurfaceValue, Value};
-    use spark_vm::{CallError, Vm};
+    use spark_vm::{CallError, Vm, VmOptions};
 
     const TABLE_RULES: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -704,7 +704,8 @@ mod luau {
         library.define("family", Builtin::new(family));
         library.define("shown", Builtin::new(shows));
         library.define("__method_gsub", Builtin::new(built_in));
-        let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost).unwrap();
+        let options = VmOptions::default();
+        let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost, options).unwrap();
         let given = match vm.call("main", &[]) {
             Ok(called) => match called.values.as_slice() {
                 [SurfaceValue::String(text)] => format!("= {}", String::from_utf8_lossy(text)),

@@ -1,0 +1,3 @@
+else-branch-scope-is-isolated-from-outer
+local-x-in-if-block-shadows-outer-local-x
+reassign-without-local-mutates-the-outer-binding
