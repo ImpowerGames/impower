@@ -120,6 +120,11 @@ const scriptSourceOf = (compiler: SparkdownCompiler): ScriptSource => ({
   alternator: (uri, line, column) => alternatorAt(compiler.documents, uri, line, column),
 });
 
+const sampleTrack = (track: Float32Array, count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+  );
+
 export function installPlayerWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   const player = {
     putAtStartPoint,
@@ -163,15 +168,11 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       }
       const samples = buffer.soundBuffer;
       const count = Math.min(TRACK_POINTS, buffer.length);
-      const sampleTrack = (track: Float32Array) =>
-        Array.from({ length: count }, (_, index) =>
-          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
-        );
       connection.sendResponse(message, {
         samples,
         sampleRate,
-        envelope: sampleTrack(buffer.volumeBuffer),
-        pitch: sampleTrack(buffer.pitchBuffer),
+        envelope: sampleTrack(buffer.volumeBuffer, count),
+        pitch: sampleTrack(buffer.pitchBuffer, count),
       }, [samples.buffer]);
       return;
     }
