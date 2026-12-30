@@ -116,7 +116,6 @@ import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
-import { pausableLimit } from "../utils/pausableLimit";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
@@ -1362,7 +1361,6 @@ export default class UIManager extends Manager {
   }
 
   override onPause() {
-    const starts = this._heldAt == null;
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
       this._bendClock.pause(this._heldAt);
@@ -1371,9 +1369,7 @@ export default class UIManager extends Manager {
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
-    if (starts) {
-      this._queue.catchPending();
-    }
+    this._queue.catchPending();
     this.pauseMovies();
   }
 
@@ -1786,6 +1782,8 @@ export default class UIManager extends Manager {
 
   protected _queue = new WaitingBatches({
     paused: () => this._heldAt != null,
+    now: () => this.documentNow(),
+    lag: (now) => this.lag(now),
     pending: () => this.ownPending()?.params,
     swapLimit: () => this.drawSeconds(),
     drain: () => this.drainWaiting(),
@@ -2707,18 +2705,10 @@ export default class UIManager extends Manager {
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
-    const outwaited = pausableLimit(this.drawSeconds() * 1000, {
-      now: () => this.documentNow(),
-      lag: (now) => this.lag(now),
-      paused: () => this._heldAt != null,
-    });
+    const outwaited = this._queue.pausableLimit(this.drawSeconds() * 1000);
     return new Promise((resolve) => {
       const check = () => {
         if (this._leaveCheck !== check) {
-          return;
-        }
-        if (this._queue.holdsPending()) {
-          view.requestAnimationFrame(check);
           return;
         }
         const hiding = waiting();
@@ -2729,7 +2719,7 @@ export default class UIManager extends Manager {
               ...hiding.map((el) => (this._presenceRequests.hiding.has(el) ? remainingMs(el, true) : Infinity)),
               ...layout().map((el) => remainingMs(el, false)),
             );
-        if (remaining > PREPARED_FRAME_MS && !outwaited()) {
+        if (this._queue.holdsPending() || (remaining > PREPARED_FRAME_MS && !outwaited())) {
           view.requestAnimationFrame(check);
           return;
         }
