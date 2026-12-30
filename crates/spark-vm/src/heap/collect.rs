@@ -126,7 +126,7 @@ impl<'heap> Marker<'heap> {
             | Value::Number(_)
             | Value::Symbol(_)
             | Value::Builtin(_) => {}
-            Value::String(string) => self.string(string),
+            Value::String(string) | Value::Tag(string) => self.string(string),
             Value::Text(text) => self.text(text),
             Value::Table(table) => self.table(table),
             Value::Closure(closure) => self.closure(closure),

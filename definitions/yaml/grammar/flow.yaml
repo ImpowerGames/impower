@@ -15,10 +15,6 @@ variables:
     - '{{SCENE_HEADER}}'
     - '{{BRANCH_HEADER}}'
 
-  DIVERT_OPEN_MARK:
-    - '[-][>][-][>]'
-    - '[-][>]'
-
   DIVERT_PATH_START:
     - '{{IDENTIFIER}}'
     - '[.^]'

@@ -425,7 +425,7 @@ mod tests {
         let first = played(|_| {});
         let second = played(|vm| vm.start(&StartTarget::Beginning).unwrap());
         let anew = played(|vm| {
-            vm.reset();
+            vm.reset(None);
         });
 
         assert_ne!(first, second);

@@ -76,8 +76,7 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
   });
 
   test("a duplicate named after a builtin type that is no global gives no warning beside the error", () => {
-    const warning =
-      "0:6-0:12 'script' is a reserved builtin type/namespace. The bare name now refers to this variable, which will break 'script.<member>' access — rename this variable.";
+    const warning = `0:6-0:12 ${coded("builtin-type-name", { name: "script" })}`;
     expect(compiled(`const script = 1\nconst script = 2\n${START}`, seeded).sort()).toEqual([
       warning,
       duplicate("1:6-1:12", "script", "const", 1),

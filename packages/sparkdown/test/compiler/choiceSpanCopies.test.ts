@@ -11,7 +11,6 @@ import { GRAMMAR_SOURCE_PATHS, readGrammarSource, readTopicSources } from "./gra
 
 const SOURCE = readGrammarSource();
 const repository = SOURCE.repository as Record<string, any>;
-const variables = SOURCE.variables as Record<string, string>;
 
 const TOPICS = readTopicSources();
 const TOPIC_VARIABLES = Object.assign({}, ...TOPICS.map((topic) => topic["variables"])) as Record<string, string | string[]>;
@@ -156,7 +155,7 @@ interface ArmCopies {
   variable: string;
   end: string;
   arm: string;
-  endsAt: string;
+  endsAt: string[];
 }
 
 const ARM_COPIES: ArmCopies[] = [
@@ -165,14 +164,14 @@ const ARM_COPIES: ArmCopies[] = [
     variable: "ARM_",
     end: "ARM_SPAN_END",
     arm: "LuauSparkdownAlternatorArm",
-    endsAt: "(?:{{SPAN_END}}|{{WS}}*[|]|{{END}}(?:$|{{WS}}))",
+    endsAt: ["{{SPAN_END}}", "{{WS}}*[|]", "{{ARM_END_WORD}}"],
   },
   {
     prefix: "GluedArm",
     variable: "GLUED_ARM_",
     end: "GLUED_ARM_SPAN_END",
     arm: "LuauSparkdownInlineGluedAlternatorArm",
-    endsAt: "(?:{{SPAN_END}}|{{WS}}*(?:[|]|{{ALTERNATOR_GLUE}}))",
+    endsAt: ["{{SPAN_END}}", "{{WS}}*{{BAR_OR_ALTERNATOR_GLUE}}"],
   },
 ];
 
@@ -194,14 +193,16 @@ describe("an alternator arm's span rules are the display span rules that also en
         include === "#Styling" ? includes("Styling") : include === "#Emphasis" ? includes("Emphasis") : [include],
       );
       const withCopies = display.map((include) => (ARM_SPANS.includes(include.slice(1)) ? `#${copies.prefix}${include.slice(1)}` : include));
-      expect(includes(`${copies.prefix}InlineText`)).toEqual(withCopies);
+      const marks = `${copies.prefix}Marks`;
+      const text = includes(`${copies.prefix}InlineText`).flatMap((include) => (include === `#${marks}` ? includes(marks) : [include]));
+      expect(text).toEqual(withCopies);
     },
   );
 
   test.each(ARM_COPIES.map((copies) => [copies.end, copies] as const))(
     "%s ends a span where display text does, and where its arm ends",
     (_end, copies) => {
-      expect(variables[copies.end]).toBe(copies.endsAt);
+      expect(TOPIC_VARIABLES[copies.end]).toEqual(copies.endsAt);
     },
   );
 

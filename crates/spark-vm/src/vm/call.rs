@@ -99,7 +99,7 @@ impl<H: Host> Vm<H> {
 
     /// Runs the function or the scene `name` to its return, on top of whatever the story is doing, and returns what it returned. A scene returns where its flow ends, or at a tunnel's return, and gives no value. Each argument is copied in.
     ///
-    /// What the call writes to the story's line is discarded, and the story stands where it stood. A call takes no limit: it runs to its end, and tells the host that it is still running as a run does. Afterwards the story is no longer untouched.
+    /// What the call writes to the story's line is discarded, and so are the choices it raises, and the story stands where it stood, with the menu it shows. A call takes no limit: it runs to its end, and tells the host that it is still running as a run does. Afterwards the story is no longer untouched.
     ///
     /// # Errors
     ///
@@ -148,7 +148,7 @@ impl<H: Host> Vm<H> {
             Err(fault) => {
                 diagnostics.push(story.diagnostic_of(&fault));
                 story.stop();
-                story.previous = None;
+                story.previous = previous;
                 story.line.clear();
                 Err(CallError::Raised {
                     diagnostics,
@@ -227,6 +227,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => None,
         });
         let cells: Option<Vec<_>> = cells.collect();
@@ -252,6 +253,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => return None,
         };
@@ -464,6 +466,7 @@ impl Story {
             | Value::Closure(_)
             | Value::Tuple(_)
             | Value::Symbol(_)
+            | Value::Tag(_)
             | Value::VarPtr(_) => Err(self.call_error(callee, base, method)),
         }
     }
@@ -725,7 +728,7 @@ impl Story {
         self.call(host, named.unwrap_or(called), base, Some(name), None)
     }
 
-    /// Calls the function that stands beneath the top `arguments` values with those values for `caller`, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
+    /// Calls the function that stands beneath the top `arguments` values with those values for `caller`, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. The choices it raises end with it. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
     ///
     /// # Errors
     ///
@@ -750,7 +753,7 @@ impl Story {
         let callee = self.heap.single(callee);
         let depth = self.frames.depth();
         let threads = self.threads.waiting();
-        let at = (self.executing, self.running);
+        let at = (self.executing, self.running, self.last_sequence);
         let around = if self.executing.is_some() {
             Around::Line
         } else {
@@ -758,6 +761,7 @@ impl Story {
         };
         let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
         let window = (!of_library).then(|| self.line.suspend(around));
+        let aside = self.choices.suspend();
         self.waiting.push(Waited {
             caller,
             depth,
@@ -772,10 +776,10 @@ impl Story {
         };
         let done = entered.and_then(|()| self.run_callback(host, depth));
         self.waiting.pop();
+        self.choices.resume(aside);
         if let Some(window) = window {
             self.line.resume(window);
         }
-        (self.executing, self.running) = at;
         if done.is_err() {
             while self.end_thread(threads) {}
             if let Some(frame) = self.frames.unwind(depth) {
@@ -783,6 +787,7 @@ impl Story {
             }
             self.stack.truncate(floor);
         }
+        (self.executing, self.running, self.last_sequence) = at;
         self.ended_by(done)
     }
 

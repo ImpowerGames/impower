@@ -5,6 +5,7 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_LOGIC, REFUSED_VALUE } from "./valueRefusals";
+import { reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -38,8 +39,8 @@ const typed = async (blocks: string): Promise<SparkProgram> => {
 const reports = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ message, severity, range }) => ({
-      message: typeof message === "string" ? message : message.value,
+    .map(({ code, data, message, severity, range }) => ({
+      message: reportText({ code, data, message }),
       severity,
       line: range.start.line - 3,
       from: range.start.character,

@@ -1,10 +1,11 @@
-import type { ProgramAddress } from "../compiler/types/programAddress";
+import { TOP_LEVEL_START, type ProgramAddress } from "../compiler/types/programAddress";
 import type { CompiledDirective, CompiledTag } from "../vm/StoryPart";
 import type {
   Beat,
   CallFailure,
   CallRecord,
   Called,
+  Choice,
   ConditionTaken,
   DeclarationDiagnostic,
   Declared,
@@ -13,6 +14,7 @@ import type {
   Ending,
   Failed,
   Literal,
+  Menu,
   ProgramFailure,
   RunOptions,
   RunResult,
@@ -25,11 +27,12 @@ import type {
   VmOptions,
 } from "../vm";
 
-const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused"];
+const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused", "choosing"];
 
 const ENDINGS: readonly (Ending | null | undefined)[] = [null, "fin", "out", "error"];
 
 const STOP_BEAT = 0;
+const STOP_CHOICES = 1;
 const STOP_ENDED = 3;
 const STOP_STEP_LIMIT = 4;
 const STOP_DEPTH_LIMIT = 5;
@@ -213,6 +216,18 @@ const readBeat = (wire: WireReader): Beat => ({
   display: wire.list(() => readValue(wire)),
 });
 
+const readChoice = (wire: WireReader): Omit<Choice, "index"> => ({
+  address: wire.address(),
+  parts: wire.list(() => readPart(wire)),
+  tags: wire.list(() => wire.text()),
+});
+
+const readMenu = (wire: WireReader): Menu => ({
+  site: wire.option(() => wire.address()) ?? TOP_LEVEL_START,
+  caption: wire.option(() => readBeat(wire)),
+  choices: wire.list(() => readChoice(wire)).map((choice, index) => ({ index, ...choice })),
+});
+
 const readDiagnostic = (wire: WireReader): Diagnostic => ({
   severity: wire.kind(SEVERITIES, "a severity"),
   message: wire.text(),
@@ -245,6 +260,9 @@ const readStop = (wire: WireReader): Stop => {
   const kind = wire.u8();
   if (kind === STOP_BEAT) {
     return { kind: "beat", beat: readBeat(wire) };
+  }
+  if (kind === STOP_CHOICES) {
+    return { kind: "choices", ...readMenu(wire) };
   }
   if (kind === STOP_ENDED) {
     return {

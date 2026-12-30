@@ -1,4 +1,7 @@
+a-caption-inside-the-block-returns-with-its-choices-from-one-continue
 a-host-function-called-between-two-lines-runs-once-in-the-conti-2a3c3e89
+a-line-before-a-choose-block-returns-alone-and-the-next-continu-09ba725e
+a-line-followed-by-a-fallback-choice-continues-into-the-fallback-s-body
 a-line-followed-by-end-returns-and-the-next-continue-ends-the-story
 a-table-written-between-two-lines-is-written-once
 a-variable-assigned-between-two-lines-holds-its-old-value-after-84ae377b

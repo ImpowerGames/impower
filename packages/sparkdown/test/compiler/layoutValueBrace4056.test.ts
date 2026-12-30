@@ -327,7 +327,7 @@ describe("a value that is still being typed (I-4056)", () => {
     ["row #gap={gap[1", ["Expected ']' (to close '[' at line 4), got 'text'"]],
     ["image #image={gap", ["Expected the end of the expression, got 'text'"]],
   ])("`%s` gives the lines after it the errors %j", (line, expected) => {
-    expect(compile(line).elsewhere.filter((message) => !/^unclosed-prop-value$|is missing its closing `}`\./.test(message))).toEqual(expected);
+    expect(compile(line).elsewhere.filter((message) => !/^unclosed-(?:prop-value|layout-block|element-body)/.test(message))).toEqual(expected);
   });
 
   test.each([

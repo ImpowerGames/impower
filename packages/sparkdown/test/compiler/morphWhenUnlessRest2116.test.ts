@@ -392,7 +392,7 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
       { offset: 2, mouth: { state: "open" } },
     ];
     expect(diagnosticsOf(text, undefined, { keyframes }).filter((d) => d.severity === 1 && d.text === "base").map((d) => d.message)).toEqual([
-      "Keyframe position `(200%)` must be between 0% and 100%.",
+      coded("keyframe-position-out-of-range", { position: "200%" }),
     ]);
   });
 

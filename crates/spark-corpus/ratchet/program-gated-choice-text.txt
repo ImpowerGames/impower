@@ -1,0 +1,8 @@
+echoes-a-chosen-gated-option-without-a-leading-space-2ac8dd3c
+echoes-a-chosen-gated-option-without-a-leading-space-9b29e7db
+gives-a-gated-option-the-same-text-as-an-ungated-one-99b6fa7d
+gives-a-gated-option-the-same-text-as-an-ungated-one-b88bd1e6
+gives-an-unbracketed-gated-option-the-same-text-as-an-ungated-o-a1c70463
+gives-an-unbracketed-gated-option-the-same-text-as-an-ungated-o-bfac9236
+keeps-the-inner-space-of-a-gated-option-with-start-text-150eaea3
+keeps-the-inner-space-of-a-gated-option-with-start-text-8901be16

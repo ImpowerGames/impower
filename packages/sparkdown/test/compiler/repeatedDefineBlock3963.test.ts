@@ -1,37 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { ErrorType } from "../../src/compiler/types/Error";
+import type { InkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { compileSource } from "./compileSnapshot";
+import { coded } from "../reportText";
 
-interface Reported {
-  message: string;
-  severity: number;
-  source: {
-    startLineNumber: number;
-    startCharacterNumber: number;
-    endLineNumber: number;
-    endCharacterNumber: number;
-  };
-}
-
-const REPEAT = "already written in this block";
-
-const diagnosticsOf = (kind: string, body: string): Reported[] =>
+const diagnosticsOf = (kind: string, body: string): InkDiagnostic[] =>
   compileSource(`define ${kind}.sway {\n${body}\n}\n`).flatMap(
-    ({ block }) => (block as { diagnostics?: Reported[] } | null)?.diagnostics ?? [],
+    ({ block }) => (block as { diagnostics?: InkDiagnostic[] } | null)?.diagnostics ?? [],
   );
+
+const codesOf = (kind: string, body: string) => diagnosticsOf(kind, body).map(({ report }) => report?.code);
 
 const repeatsOf = (kind: string, body: string): string[] =>
   diagnosticsOf(kind, body)
-    .filter((d) => d.message.includes(REPEAT) && d.severity === ErrorType.Error)
-    .map(({ message, source: s }) => {
-      expect(s.endLineNumber).toBe(s.startLineNumber);
-      return `${s.startLineNumber}:${s.startCharacterNumber}-${s.endCharacterNumber} ${message}`;
+    .flatMap(({ report, source }) => {
+      if (!report?.code.startsWith("repeated-field") || !source) return [];
+      expect(report.severity).toBe("error");
+      expect(source.endLineNumber).toBe(source.startLineNumber);
+      return [`${source.startLineNumber}:${source.startCharacterNumber}-${source.endCharacterNumber} ${coded(report.code, report.values)}`];
     });
 
 const block = (at: string, name: string) =>
-  `${at} \`${name}\` is ${REPEAT}. Write all of its fields in one \`${name}\` block.`;
+  `${at} ${coded("repeated-field-block", { field: name })}`;
 
-const once = (at: string, name: string) => `${at} \`${name}\` is ${REPEAT}. Write it once.`;
+const once = (at: string, name: string) => `${at} ${coded("repeated-field", { field: name })}`;
 
 const TIMING = `  timing {
     duration = "1s"
@@ -95,8 +86,7 @@ describe("a define that writes one block twice (I-3963)", () => {
     (from) { opacity = 1 }
   }`;
     expect(repeatsOf("animation", body)).toEqual([]);
-    const messages = diagnosticsOf("animation", body).map((d) => d.message);
-    expect(messages.filter((m) => m.includes("Duplicate keyframe position"))).toHaveLength(1);
+    expect(codesOf("animation", body).filter((code) => code === "duplicate-keyframe-position")).toHaveLength(1);
   });
 
   it("reports a repeated position in a keyframes block that is not read as positions", () => {
@@ -124,7 +114,7 @@ describe("a define that writes one block twice (I-3963)", () => {
   }`,
       ]) {
         expect(repeatsOf(kind, body)).toEqual([]);
-        expect(diagnosticsOf(kind, body).some((d) => d.message.includes("is ignored here"))).toBe(true);
+        expect(codesOf(kind, body)).toContain(body.includes("(from)") ? "ignored-field-beside-positions" : "ignored-list-field");
       }
     },
   );
@@ -169,10 +159,10 @@ define theme.sway as base {
   colors { b = "2" }
 }
 `;
-    const messages = compileSource(source).flatMap(({ block: compiled }) =>
-      ((compiled as { diagnostics?: Reported[] } | null)?.diagnostics ?? []).map((d) => d.message),
+    const codes = compileSource(source).flatMap(({ block: compiled }) =>
+      ((compiled as { diagnostics?: InkDiagnostic[] } | null)?.diagnostics ?? []).map(({ report }) => report?.code),
     );
-    expect(messages.filter((message) => message.includes(REPEAT))).toEqual([]);
+    expect(codes.filter((code) => code?.startsWith("repeated-field"))).toEqual([]);
   });
 
   it("accepts the same key in different blocks and in separate list items", () => {

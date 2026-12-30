@@ -1,11 +1,12 @@
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
-import { ErrorType } from "../../types/Error";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { LowerContext } from "../context";
 import type { InkDiagnostic } from "../types";
 import { makeSource } from "../weave/debugMetadata";
 import type { ConfigField } from "./configDefineEval";
 import { KEYFRAMES_KEY, OFFSET_KEY } from "./structSource";
+import ownDiagnostics from "./repeatedFields.diagnostics.ts";
 
 type NamedField = Extract<ConfigField, { kind: "field" }>;
 
@@ -58,13 +59,9 @@ export function reportRepeatedFields(
         continue;
       }
       const name = isPositionBlock(field, container) ? `(${key})` : key;
-      const advice =
-        isBlock(field) && isBlock(earlier)
-          ? `Write all of its fields in one \`${name}\` block.`
-          : "Write it once.";
+      const repeated = isBlock(field) && isBlock(earlier) ? "repeated-field-block" : "repeated-field";
       diagnostics.push({
-        message: `\`${name}\` is already written in this block. ${advice}`,
-        severity: ErrorType.Error,
+        report: report(ownDiagnostics[repeated], { field: name }),
         source: makeSource(keySpan.from, keySpan.to, ctx),
       });
     }

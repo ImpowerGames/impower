@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -34,7 +35,7 @@ function compile(source: string): {
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         startCharacter: d.range?.start?.character,
@@ -156,7 +157,7 @@ const SHAPES: Record<
 };
 
 const message = (keyword: string) =>
-  `'${keyword}' is a top-level declaration and cannot be written inside a function`;
+  coded("declaration-inside-body", { body: "function", declaration: keyword });
 
 describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
   for (const decl of DECLARATIONS) {

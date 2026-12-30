@@ -4,7 +4,7 @@ import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
-import { isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 function diagnostics(text: string) {
   const uri = "inmemory:///bounded.sd";
@@ -14,7 +14,11 @@ function diagnostics(text: string) {
 }
 const messageOf = reportText;
 const MISSING = /^unclosed-|is missing its closing `/;
-const missing = (label: string, closer = "end") => `This ${label} is missing ${`its closing \`${closer}\` keyword on this \`&\` line. The following line remains story text.`}`;
+const missing = (label: string) => {
+  const [, keyword, form] = label.split("`") as [string, string, string];
+  if (keyword === "repeat") return coded("unclosed-repeat-loop-on-line");
+  return coded(form === " loop" ? "unclosed-loop-on-line" : "unclosed-block-on-line", { keyword });
+};
 
 describe("bounded explicit blocks report missing closers without taking later story lines", () => {
   test.each([
@@ -29,9 +33,9 @@ describe("bounded explicit blocks report missing closers without taking later st
   ] as const)("%s", async (body, labels) => {
     const source = `scene start\n  & ${body}\n  return to the village\nend\n`;
     const errors = diagnostics(source).filter((d) => d.severity === 1);
-    expect(errors.map(messageOf).sort()).toEqual(labels.map((label) => missing(label, label === "`repeat` loop" ? "until" : "end")).sort());
+    expect(errors.map(messageOf).sort()).toEqual(labels.map((label) => missing(label)).sort());
     for (const error of errors) {
-      const label = labels.find((label) => messageOf(error) === missing(label, label === "`repeat` loop" ? "until" : "end"))!;
+      const label = labels.find((label) => messageOf(error) === missing(label))!;
       const keyword = label.split("`")[1]!;
       expect(error.range).toEqual({ start: { line: 1, character: 4 + body.indexOf(keyword) }, end: { line: 1, character: 4 + body.length } });
     }
@@ -45,7 +49,7 @@ describe("bounded explicit blocks report missing closers without taking later st
   });
 
   test.each(["", "return to the village\n"])("a later until cannot repair a bounded repeat: %s", (between) => {
-    expect(diagnostics(`& do repeat\n${between}until true\n`).map(messageOf)).toContain(missing("`repeat` loop", "until"));
+    expect(diagnostics(`& do repeat\n${between}until true\n`).map(messageOf)).toContain(missing("`repeat` loop"));
   });
 });
 

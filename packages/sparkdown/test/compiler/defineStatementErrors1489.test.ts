@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const HEADER = "define X {";
@@ -137,11 +138,11 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
 
   const BROKEN_BODY = "  t.f(1 +)\n  print(1 2 3)\n  t.a = f(x., 1)\n";
   const BROKEN: [form: string, text: string, header: string][] = [
-    ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
-    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
-    ["an unreadable header", `define X ) {\n${BROKEN_BODY}}\n`, "This define header cannot be read past"],
-    ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
-    ["a missing `}`", `define X {\n${BROKEN_BODY}`, "This define is missing its closing `}`"],
+    ["no name", `define {\n${BROKEN_BODY}}\n`, coded("unnamed-define")],
+    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, coded("invalid-define-name", { name: "2" })],
+    ["an unreadable header", `define X ) {\n${BROKEN_BODY}}\n`, coded("unread-define-header", { header: "define X" })],
+    ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, coded("invalid-define-parent", { parent: "true" })],
+    ["a missing `}`", `define X {\n${BROKEN_BODY}`, coded("unclosed-define")],
   ];
   for (const [form, text, header] of BROKEN) {
     test(`a define with ${form} reads its body`, () => {

@@ -408,8 +408,9 @@ function reportInitialValues(
     if (seen.has(name)) return;
     seen.add(name);
     if (definition.expression instanceof NullExpression) return;
-    definition.GetValue((message) => {
-      ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+    definition.GetValue((worded) => {
+      const source = makeSource(from, to, ctx);
+      ctx.diagnostics?.push(typeof worded === "string" ? { message: worded, severity: ErrorType.Error, source } : { report: worded, source });
     });
   });
 }

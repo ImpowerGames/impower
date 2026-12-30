@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent, programListing } from "../programListing";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -155,7 +156,7 @@ const errorsOf = (p: any): string[] =>
   Object.values(p.diagnostics ?? {}).flatMap((list) =>
     (list as any[])
       .filter((d) => d.severity === 1)
-      .map((d) => (typeof d.message === "string" ? d.message : d.message?.value)),
+      .map((d) => reportText(d)),
   );
 
 const posAt =(text: string, offset: number) => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TOP_LEVEL_START } from "../../src/compiler/types/programAddress";
 import {
   decodeCalled,
   decodeDeclared,
@@ -113,6 +114,36 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       beatAddresses: [],
       draws: 2,
       ambientReads: 3,
+    });
+  });
+
+  test("a run that shows a menu is its site, its caption and its choices", () => {
+    const caption = [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, ...text("?"), 0, 0, 0, 0, 0, 0, 0, 0];
+    const choices = [
+      ...[2, 0, 0, 0],
+      ...[...AT, 1, 0, 0, 0, 0, 2, 0, 0, 0, ...text("Go"), 1, 0, 0, 0, 1, 0, 0, 0, ...text("t")],
+      ...[...AT, 0, 0, 0, 0, 0, 0, 0, 0],
+    ];
+    const rest = [3, ...READY_BYTES.slice(1), ...new Array<number>(28).fill(0)];
+    const shown = [
+      { index: 0, address: ADDRESS, parts: [{ kind: "text", text: "Go" }], tags: ["t"] },
+      { index: 1, address: ADDRESS, parts: [], tags: [] },
+    ];
+
+    const run = decodeRun(bytes(1, 1, AT, caption, choices, rest));
+
+    expect(run.stop).toEqual({
+      kind: "choices",
+      site: ADDRESS,
+      caption: { parts: [{ kind: "text", text: "?" }], tags: [], display: [] },
+      choices: shown,
+    });
+    expect(run.standing.status).toBe("choosing");
+    expect(decodeRun(bytes(1, 0, 0, choices, rest)).stop).toEqual({
+      kind: "choices",
+      site: TOP_LEVEL_START,
+      caption: null,
+      choices: shown,
     });
   });
 

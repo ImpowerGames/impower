@@ -295,7 +295,7 @@ Runs the function or scene `name` to its return, on top of whatever the story is
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
-- **After `raised`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
+- **After `raised`:** the story is `stopped`, as after an error in a run, with no menu, and `previous` is what it was before the call. What the call wrote stays written.
 
 #### `standing()`
 
@@ -852,7 +852,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** the VM calls `Host.progress` once in every 1,024 instructions, in every operation that runs the script, with the address it is at. `call`, `callTracked` and the declarations take no limit.
 
-**Reason:** a function of the host belongs to one VM, so a worker running several stories hears each from its own host, with no listener shared by the worker that has to find its story by object identity or be switched off around a compile. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`).
+**Reason:** a function of the host belongs to one VM, so a worker running several stories hears each from its own host, with no listener shared by the worker that has to find its story by object identity or be switched off around a compile. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`), and the worker's count of busy time starts again whenever a route replay has passed another step of its route (`watchExecution.ts`), so a long replay that moves is not taken for a loop.
 
 **Alternative:** limits on calls and on the declarations, with the caller reading its clock between slices, which cannot tell a long call from a runaway one and ends both.
 

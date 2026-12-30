@@ -27,7 +27,7 @@ const compiled = (compiler: SparkdownCompiler): SparkProgram => compiler.compile
 const problems = (compiler: SparkdownCompiler): string[] => listed(compiled(compiler).diagnostics?.[MAIN]);
 
 const define = (head: string, ...lines: string[]): string => `define ${head} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${SCENE}`;
-const ignored = (at: string, severity = 2): string => `${severity} ${at} Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.`;
+const ignored = (at: string, severity = 2): string => `${severity} ${at} ${coded(severity === 1 ? "unread-define-line" : "ignored-statement")}`;
 const refused = (name: string, at: string): string => `1 ${at} ${coded("builtin-type-call", { name })}`;
 const unexpected = (at: string, got: string): string => `1 ${at} Expected identifier when parsing expression, got ${got}`;
 const incomplete = (at: string): string => `1 ${at} Incomplete statement: expected assignment or a function call`;
@@ -43,7 +43,7 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     ['return color("red")', [ignored("1:2-1:21")]],
     ['if color("red") then end', [ignored("1:2-1:26")]],
     ['= color("red")', [ignored("1:2-1:16", 1)]],
-    ['a.b = color("red")', ["2 1:2-1:20 Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`."]],
+    ['a.b = color("red")', [`2 1:2-1:20 ${coded("ignored-dotted-field", { field: "a { b = … }" })}`]],
     ["return not a == b", [ignored("1:2-1:19")]],
     ["return { x = 1, x = 2 }", [ignored("1:2-1:25")]],
     ["return function() local z = 1 end", [ignored("1:2-1:35")]],

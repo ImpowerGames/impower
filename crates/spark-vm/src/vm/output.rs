@@ -76,23 +76,25 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
-    /// The parts of a finished line as its beat shows them.
-    fn clean(self, parts: Vec<StoryPart>) -> Vec<StoryPart> {
+    /// The parts of a finished line as its beat shows them, and those of a choice as its menu does.
+    pub(super) fn clean(self, parts: Vec<StoryPart>) -> Vec<StoryPart> {
         cleaned(parts, self.escapes, self.space)
     }
 
     /// A tag of the beat whose text was written as `text`, or `None` where nothing was written.
     fn tag(self, text: Vec<u8>) -> Option<Box<[u8]>> {
-        if text.is_empty() {
-            return None;
-        }
+        (!text.is_empty()).then(|| self.tag_text(text))
+    }
+
+    /// The text of a tag that was written as `text`.
+    fn tag_text(self, text: Vec<u8>) -> Box<[u8]> {
         let text = text.into_boxed_slice();
         let cleaned = self.clean(Vec::from([StoryPart::Text { text }]));
         let texts = cleaned.into_iter().filter_map(|part| match part {
             StoryPart::Text { text } => Some(text),
             StoryPart::Raw { .. } | StoryPart::Tag { .. } | StoryPart::Directive { .. } => None,
         });
-        Some(texts.collect::<Vec<_>>().concat().into_boxed_slice())
+        texts.collect::<Vec<_>>().concat().into_boxed_slice()
     }
 }
 
@@ -168,6 +170,15 @@ impl Line {
     fn capture(&self) -> Option<usize> {
         let open = self.captures.get(self.window.captures..);
         open.unwrap_or_default().last().copied()
+    }
+
+    /// Where the tag that is open in the innermost open capture begins, or `None` where the capture has none open.
+    fn open_tag(&self) -> Option<usize> {
+        let capture = self.capture()?;
+        let is_edge = |piece: &Piece| matches!(piece, Piece::TagOpen | Piece::TagClose);
+        let edge = self.written().iter().rposition(is_edge)?;
+        let opens = matches!(self.written().get(edge), Some(Piece::TagOpen));
+        (opens && edge > capture).then_some(edge)
     }
 
     /// Whether the line is over: it has ended, or output that shows came after an end that waited.
@@ -316,7 +327,7 @@ impl Line {
     }
 
     /// What the line shows.
-    fn beat(&self, heap: &Heap, reading: Reading) -> Beat {
+    pub(super) fn beat(&self, heap: &Heap, reading: Reading) -> Beat {
         let mut shown = Vec::new();
         let mut display = Vec::new();
         let mut tags = Vec::new();
@@ -403,12 +414,32 @@ impl Story {
         self.put(Piece::TagOpen);
     }
 
-    /// `EndTag`: closes the open tag of the beat. In a capture it makes a value of the tag for a choice to take, which this VM does not run yet.
+    /// `EndTag`: closes the open tag of the beat. In a capture the tag is a choice's: it is taken out of what the capture took and pushed, for the choice to take from beneath its text.
     pub(super) fn close_tag(&mut self) -> Result<(), Fault> {
-        if self.line.capture().is_some() {
-            return Err(VmAbort::Unlinked.into());
+        if self.line.capture().is_none() {
+            self.put(Piece::TagClose);
+            return Ok(());
         }
-        self.put(Piece::TagClose);
+        let open = self.line.open_tag().ok_or(VmAbort::Misplaced)?;
+        let pieces = self.line.split_off(open);
+        self.line.recount();
+        let written = pieces.iter().filter_map(|piece| match piece {
+            Piece::Text { string, .. } => self.heap.string(*string),
+            Piece::Story(_)
+            | Piece::Table(_)
+            | Piece::Part(_)
+            | Piece::ValueOpen
+            | Piece::ValueClose
+            | Piece::DirectiveOpen(_)
+            | Piece::DirectiveClose
+            | Piece::TagOpen
+            | Piece::TagClose
+            | Piece::Tag(_)
+            | Piece::Capture => None,
+        });
+        let text = self.reading.tag_text(written.collect::<Vec<_>>().concat());
+        let text = self.heap.intern(&text);
+        self.stack.push(Value::Tag(text));
         Ok(())
     }
 
@@ -837,7 +868,9 @@ mod tests {
             match ran.stop {
                 Stop::Beat { beat } => beats.push(text(&beat)),
                 Stop::Ended { last, .. } => return (beats, last.as_ref().map(text)),
-                other @ (Stop::StepLimit | Stop::DepthLimit) => panic!("{other:?}"),
+                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                    panic!("{other:?}")
+                }
             }
         }
     }
@@ -1016,7 +1049,9 @@ mod tests {
                     shown.push(String::from_utf8(text.to_vec()).unwrap());
                 }
                 Stop::Ended { .. } => return (shown, warned),
-                Stop::StepLimit | Stop::DepthLimit => panic!("no limit was set"),
+                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                    panic!("{other:?}")
+                }
             }
         }
     }
@@ -1310,9 +1345,7 @@ mod tests {
         };
 
         assert!(message(&[Code::EndString(CaptureForm::String)]).ends_with("where none is open."));
-        assert!(
-            message(&[Code::BeginString, Code::BeginTag, Code::EndTag]).contains("did not link")
-        );
+        assert!(message(&[Code::BeginString, Code::EndTag]).ends_with("where none is open."));
     }
 
     /// A scene whose one line holds a call of the function `f`, whose body is `body`, between two texts.

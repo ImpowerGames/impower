@@ -12,7 +12,7 @@ import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { isBuiltInTagName } from "../../../display/storyTags";
-import { ErrorType } from "../../types/Error";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 import type { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ValueCheck";
 import {
@@ -32,6 +32,7 @@ import { poseContainers } from "../../syntax/morphPoseStates";
 import { validateFramingBody } from "../validation/validateConfigDefineBody";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
+import ownDiagnostics from "./configDefineDeclaration.diagnostics.ts";
 
 export type StructKind = ConfigDefineKind;
 
@@ -85,8 +86,7 @@ export function lowerStructDeclaration({
   if (type === "texteffect") {
     if (isBuiltInTagName(name)) {
       diagnostics.push({
-        message: `Text effect \`${name}\` shares its name with the built-in \`<${name.toLowerCase()}>\` tag; \`<${name}>\` will play the built-in tag, not this effect.`,
-        severity: ErrorType.Warning,
+        report: report(ownDiagnostics["text-effect-named-as-tag"], { name, tag: name.toLowerCase() }),
         source: makeSource(nameNode.from, nameNode.to, ctx),
       });
     }
