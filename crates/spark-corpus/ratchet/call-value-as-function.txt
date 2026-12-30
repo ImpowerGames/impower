@@ -1,0 +1,2 @@
+dispatches-to-the-function-the-value-holds
+throws-on-a-value-that-is-not-a-function

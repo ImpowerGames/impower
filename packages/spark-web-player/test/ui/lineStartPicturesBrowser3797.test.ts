@@ -42,10 +42,12 @@ define style.note {
   (@initial) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   backdrop {
     image
   }
+}
+layout main {
   content.said #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   location { text }

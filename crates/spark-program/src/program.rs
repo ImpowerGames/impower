@@ -36,6 +36,7 @@
 //! The rest of a chunk and of a sequence's row is taken as written: a fingerprint, a layout hash, lines and columns, a block's scope count, flags and lines, and a reference's hash.
 
 use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use crate::address::{Address, ChunkId};
 use crate::chunk::Chunk;
@@ -50,6 +51,19 @@ use crate::symbol::{Definition, SymbolId};
 use crate::table::{NumberTable, StringTable};
 use crate::update::UpdateError;
 use crate::validate::{self, Index};
+
+/// What a part of a label that the compiler made up is shown as.
+const ANONYMOUS: &[u8] = b"<anonymous>";
+
+/// Whether the compiler made `part` of a label up: it is two underscores, a letter, and more letters, digits and underscores up to a dollar sign.
+fn is_generated(part: &[u8]) -> bool {
+    let Some([first, rest @ ..]) = part.strip_prefix(b"__") else {
+        return false;
+    };
+    let is_word = |byte: &&u8| byte.is_ascii_alphanumeric() || **byte == b'_';
+    let after = rest.iter().find(|byte| !is_word(byte));
+    first.is_ascii_alphabetic() && after == Some(&b'$')
+}
 
 /// A compiled story, as [`Program::from_bytes`] and [`Program::with_update`] read it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,13 +207,42 @@ impl Program {
         self.contents.symbols.name(symbol)
     }
 
-    /// What a frame of a symbol shows as its name, or `None` when the program holds no such symbol.
+    /// The label of a symbol, which is its qualified name where the compiler gave it no other, or `None` when the program holds no such symbol. [`Program::shown_label`] is the one a reader is shown.
     #[must_use]
     pub fn symbol_label(&self, symbol: SymbolId) -> Option<&[u8]> {
         let label = self.contents.labels.get(symbol.get());
         label
             .map(AsRef::as_ref)
             .or_else(|| self.symbol_name(symbol))
+    }
+
+    /// The name that a symbol is shown by, or `None` when the program holds no such symbol: its label, in which each part that the compiler made up reads `<anonymous>`. The wrapper of a `run` statement is shown by the name of the file it runs, and so is the part of a label that names such a wrapper.
+    #[must_use]
+    pub fn shown_label(&self, symbol: SymbolId) -> Option<Vec<u8>> {
+        if let Some(file) = self.run_file(symbol) {
+            return Some(file.label().to_vec());
+        }
+        let parts = self.symbol_label(symbol)?.split(|byte| *byte == b'.');
+        let parts = parts.map(|part| if is_generated(part) { ANONYMOUS } else { part });
+        let label = parts.collect::<Vec<_>>().join(&b'.');
+        let wrapped = self.flow_around(symbol).and_then(|flow| {
+            let file = self.run_file(flow)?;
+            let inside = label.strip_prefix(self.symbol_name(flow)?)?;
+            inside
+                .starts_with(b".")
+                .then(|| [file.label(), inside].concat())
+        });
+        Some(wrapped.unwrap_or(label))
+    }
+
+    /// The flow whose body a symbol is defined in, or `None` for one the program defines in none.
+    fn flow_around(&self, symbol: SymbolId) -> Option<SymbolId> {
+        let entry = self.definition(symbol)?.entry?;
+        match self.holder(entry.chunk())?.0.place() {
+            Place::Flow { symbol, .. } => Some(symbol),
+            Place::Block { flow, .. } => flow,
+            Place::Declarations { .. } => None,
+        }
     }
 
     /// The id a symbol's visits are counted under, or `None` for a symbol that is not counted.
@@ -319,7 +362,7 @@ impl Program {
 
 #[cfg(test)]
 mod tests {
-    use alloc::string::ToString;
+    use alloc::string::{String, ToString};
     use alloc::sync::Arc;
     use alloc::vec::Vec;
 
@@ -427,6 +470,28 @@ mod tests {
         assert_eq!(program.remapped(0, symbol(1)), None);
         assert_eq!(program.remapped(1, symbol(0)), None);
         assert_eq!((program.tags().len(), program.directives().len()), (1, 1));
+    }
+
+    #[test]
+    fn a_symbol_is_shown_by_the_name_of_the_file_it_runs_and_without_the_names_the_compiler_made_up()
+     {
+        let shown = |program: &Program, id: u32| {
+            let label = program.shown_label(symbol(id)).unwrap();
+            String::from_utf8(label).unwrap()
+        };
+        let mut file = File::whole();
+        let mut run_file = text(b"scenes/main.sdm");
+        run_file.extend(text(b"main"));
+        file.run_files = keyed(&[(0, run_file)]);
+        file.labels = keyed(&[(2, text(b"f.__synth$f$0.__$.__a.__b_1$"))]);
+        let program = read(&file).unwrap();
+
+        assert_eq!(shown(&whole(), 2), "main");
+        assert_eq!(shown(&whole(), 3), "start.knock");
+        assert_eq!(shown(&program, 0), "main");
+        assert_eq!(shown(&program, 1), "start.inner");
+        assert_eq!(shown(&program, 3), "main.knock");
+        assert_eq!(shown(&program, 2), "f.<anonymous>.__$.__a.<anonymous>");
     }
 
     #[test]

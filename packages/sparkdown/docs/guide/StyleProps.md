@@ -237,11 +237,13 @@ The frame fades in over 280ms, takes 80ms for any later change of look, and goes
 An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
 
 ```sparkdown
-override style.portrait {
-  opacity = 1
-  transition_duration = "220ms"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition_duration = "220ms"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 ```
 

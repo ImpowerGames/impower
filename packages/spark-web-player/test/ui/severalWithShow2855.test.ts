@@ -31,11 +31,10 @@ define transition.uneven {
   on_hide = animation.shake
   on_show = animation.fadein
 }
+replace layout stage {
+  portrait { image }
+}
 layout main {
-  stage {
-    portrait { image }
-  }
-  screen { animation }
 }
 scene start
   [[show portrait P]]

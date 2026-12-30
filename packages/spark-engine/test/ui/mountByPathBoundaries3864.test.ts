@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
+import { besideStage } from "./harness/besideStage";
 import { connected, elementOf, hidden, keys, lines, next, open, scene, start, ui, waitingFor, type Harness } from "./harness/showings";
 import { compileUI, flushMicrotasks } from "./harness/uiTestHarness";
 
@@ -67,7 +68,7 @@ describe("a checkpoint that names a layout the script no longer has (I-3864)", (
     ).game.save();
     const h = await connected(left + scene("Hello."), { beforeConnect: (game) => game.load(saved) });
     expect(keys(h)).toEqual(shown);
-    expect([...ui(h)._mountedLayouts.keys()].sort()).toEqual(["main", ...shown, "textbox", "textbox/action"]);
+    expect(besideStage(ui(h)._mountedLayouts.keys()).sort()).toEqual(["main", ...shown, "textbox", "textbox/action"]);
   });
 });
 

@@ -7,7 +7,8 @@ use alloc::vec::Vec;
 
 use super::{Heap, Table, TableId};
 use crate::num::number_text;
-use crate::value::{PART_KIND, PART_TEXT, StoryPart, SurfaceValue, Value};
+use crate::story_part::StoryPart;
+use crate::value::{SurfaceValue, Value};
 
 /// How many tables inside each other a copy reads, and how many lists and maps inside each other a copy builds.
 const COPY_DEPTH: usize = 64;
@@ -91,7 +92,7 @@ impl Heap {
                 .string(string)
                 .map(|bytes| SurfaceValue::String(bytes.into())),
             Value::Text(text) => {
-                let parts = self.text(text)?.iter().map(copy_part);
+                let parts = self.text(text)?.iter().map(StoryPart::plain);
                 Some(SurfaceValue::List(parts.collect()))
             }
             Value::Table(table) => {
@@ -197,15 +198,6 @@ impl Heap {
     }
 }
 
-/// A copy of a story-text part: a map of its kind and what the kind holds.
-fn copy_part(part: &StoryPart) -> SurfaceValue {
-    let StoryPart::Text { text } = part;
-    SurfaceValue::Map(Vec::from([
-        (PART_KIND.into(), SurfaceValue::String(PART_TEXT.into())),
-        (PART_TEXT.into(), SurfaceValue::String(text.clone())),
-    ]))
-}
-
 #[cfg(test)]
 mod tests {
     use alloc::vec;
@@ -214,7 +206,8 @@ mod tests {
     use super::COPY_DEPTH;
     use crate::heap::{Closure, Heap, NativeIterator, Userdata};
     use crate::native::BuiltinId;
-    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
+    use crate::story_part::StoryPart;
+    use crate::value::{SurfaceValue, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> SurfaceValue {
         SurfaceValue::String(bytes.into())

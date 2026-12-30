@@ -209,11 +209,9 @@ end
   src = "https://example.com/hero.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
 }
 

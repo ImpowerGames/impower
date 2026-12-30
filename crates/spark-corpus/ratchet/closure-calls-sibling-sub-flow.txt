@@ -1,0 +1,14 @@
+a-closure-calling-a-variadic-function-that-calls-itself
+a-closure-reading-a-local-of-the-same-function-besides-the-function-s
+a-closure-s-call-writes-the-local-the-function-closes-over
+a-closure-whose-local-of-the-name-hides-the-function-calls-its-local
+a-function-value-calling-another-variadic-function-that-calls-i-562c5f6f
+a-function-value-calling-it-reads-the-local-it-closes-over
+a-function-value-in-a-do-block-calling-it-reads-the-local-it-closes-over
+a-function-value-nested-in-another-calling-it-reads-the-local-i-20f40678
+a-function-value-passing-it-arguments-reads-the-local-it-closes-over
+a-function-value-reading-it-as-a-value-reads-the-local-it-closes-over
+a-function-value-that-also-reads-the-local-reads-the-local-it-c-bdf58f63
+a-local-function-calling-it-reads-the-local-it-closes-over
+another-variadic-function-calling-it-reads-the-local-it-closes-over
+called-directly-reads-the-local-it-closes-over

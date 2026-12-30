@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StartingDisplayMode } from "../../src/game/core/types/StartingDisplayMode";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
+import { besideStage } from "./harness/besideStage";
 import { drawnElements } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
@@ -46,7 +47,7 @@ const LISTS: [string, OpenLayout[]][] = [
 
 const stored = (h: Harness): unknown[] => [...(h.game.module.ui.state.layout ?? [])];
 
-const mounted = (h: Harness): string[] => [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name).sort();
+const mounted = (h: Harness): string[] => besideStage([...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name)).sort();
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 

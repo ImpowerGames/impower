@@ -40,7 +40,8 @@ use changes::{Changes, Noted};
 use strings::Strings;
 use versions::{TableSlot, Version};
 
-use crate::value::{StoryPart, Value};
+use crate::story_part::StoryPart;
+use crate::value::Value;
 
 pub(crate) use arena::{Arena, Key};
 
@@ -344,8 +345,11 @@ impl Heap {
 /// How many bytes story text of `parts` holds.
 fn text_bytes(parts: &[StoryPart]) -> usize {
     let held = parts.iter().map(|part| {
-        let StoryPart::Text { text } = part;
-        size_of::<StoryPart>() + text.len()
+        let text = match part {
+            StoryPart::Text { text } | StoryPart::Raw { text } => text.len(),
+            StoryPart::Tag { .. } | StoryPart::Directive { .. } => 0,
+        };
+        size_of::<StoryPart>() + text
     });
     SLOT_BYTES + held.sum::<usize>()
 }
@@ -373,7 +377,8 @@ mod tests {
     use crate::literal::Literal;
     use crate::native::BuiltinId;
     use crate::refs::{Refs, Scalar, ValueRef};
-    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
+    use crate::story_part::StoryPart;
+    use crate::value::{SurfaceValue, SymbolRef, Value};
 
     #[test]
     fn a_string_is_held_once_and_found_by_its_bytes() {

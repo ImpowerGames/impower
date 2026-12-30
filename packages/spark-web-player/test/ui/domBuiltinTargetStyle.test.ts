@@ -7,8 +7,6 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const TARGETS = [
-  "backdrop",
-  "portrait",
   "speakername",
   "speakerparen",
 ];
@@ -85,6 +83,32 @@ end
     const row = h.overlay.querySelector<HTMLElement>(".panel > .row.speakername");
     expect(row, h.overlay.innerHTML).not.toBeNull();
     expect(row!.matches(styleSelector(css, "speakername"))).toBe(false);
+  });
+
+  test.each(["backdrop", "portrait"])("the stage's %s look reaches the built-in picture element and not an author's elements with its class", async (target) => {
+    const { h, css } = await play(`layout inventory {
+  column.panel {
+    text.${target} "Inventory"
+  }
+}
+
+scene start
+  [[open inventory]]
+  You rummage through your pack.
+end
+`);
+    const stage = ruleBody(css, ".stage");
+    expect(stage).toBeDefined();
+    const lines = stage!.split("\n").map((line) => line.trim());
+    const at = lines.findIndex((line) => line.startsWith("&") && line.includes(`.${target}`) && line.endsWith("{"));
+    expect(at, stage).toBeGreaterThanOrEqual(0);
+    const selector = [lines[at]!, lines[at + 1]!].reduce((outer, line) => line.slice(0, -1).trim().replaceAll("&", outer), ".stage");
+    const builtin = h.overlay.querySelector<HTMLElement>(`.stage > .${target}`);
+    expect(builtin, h.overlay.innerHTML).not.toBeNull();
+    expect(builtin!.matches(selector), selector).toBe(true);
+    const authored = h.overlay.querySelector<HTMLElement>(`.panel > .text.${target}`);
+    expect(authored, h.overlay.innerHTML).not.toBeNull();
+    expect(authored!.matches(selector), selector).toBe(false);
   });
 
   test("reaches a container that is the target's slot in a layout that replaces `main`", async () => {

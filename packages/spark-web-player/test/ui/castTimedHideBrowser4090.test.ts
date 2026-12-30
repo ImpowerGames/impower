@@ -47,8 +47,10 @@ define image.leo {
   src = "https://example.com/leo.png"
 }
 
-layout main {
+replace layout stage {
   ${portrait}
+}
+layout main {
   content #kind=dialogue #clear { text }
   content #kind=action #clear { text }
   speakername #clear { text }

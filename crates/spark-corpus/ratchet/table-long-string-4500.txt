@@ -1,0 +1,3 @@
+a-table-outside-a-function-keeps-its-long-strings
+each-entry-has-the-value-luau-gives-it
+the-script-of-the-ticket-plays

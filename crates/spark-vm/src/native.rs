@@ -19,8 +19,9 @@ use spark_program::Address;
 
 use crate::heap::{NativeIterator, Table, TableId, Userdata};
 use crate::host::Host;
+use crate::story_part::{append_part, value_part};
 use crate::value::Value;
-use crate::vm::Story;
+use crate::vm::{LineEnd, Story};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -125,13 +126,14 @@ impl Builtin {
 /// The functions a program may call by name.
 ///
 /// ```
+/// use spark_vm::LineEnd;
 /// use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
 ///
 /// fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 ///     if let Some(table) = context.table(0) {
 ///         context.show(table);
 ///     }
-///     context.end_line();
+///     context.end_line(LineEnd::Written);
 ///     Ok(0)
 /// }
 ///
@@ -183,6 +185,11 @@ impl Library {
         let place = functions.partition_point(|(held, _)| held.as_bytes() < dotted.as_slice());
         let first = functions.get(place);
         first.is_some_and(|(held, _)| held.as_bytes().starts_with(&dotted))
+    }
+
+    /// The name the library holds the function `id` under, or `None` when it holds no such function.
+    pub(crate) fn name(&self, id: BuiltinId) -> Option<&str> {
+        self.functions.get(id.index()).map(|(name, _)| &**name)
     }
 
     /// The function at the place that [`Library::find`] gave.
@@ -367,7 +374,7 @@ pub enum Protected {
 /// use spark_program::{IntrinsicOp, Program};
 /// use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
 /// use spark_vm::value::{SurfaceValue, Value};
-/// use spark_vm::Vm;
+/// use spark_vm::{Vm, VmOptions};
 ///
 /// fn collect(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 ///     let gathered = context.new_table(3, 0)?;
@@ -399,7 +406,7 @@ pub enum Protected {
 /// library.define("collect", Builtin::new(collect));
 ///
 /// let program = Arc::new(Program::from_bytes(&story.pack())?);
-/// let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost)?;
+/// let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost, VmOptions::default())?;
 /// let called = vm.call("main", &[])?;
 ///
 /// let doubles = [2.0, 4.0, 6.0].map(SurfaceValue::Number).to_vec();
@@ -583,6 +590,38 @@ impl<'vm> NativeContext<'vm> {
         self.story.raw_set(table, key, value)
     }
 
+    /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived.
+    #[must_use]
+    pub fn entries(&self, table: TableId) -> Vec<(Value, Value)> {
+        let held = self.story.heap.table(table);
+        let entries = held.map(|held| held.entries().collect::<Vec<_>>());
+        let entries = entries.unwrap_or_default().into_iter();
+        entries
+            .map(|(key, value)| (key, self.story.plain(value)))
+            .collect()
+    }
+
+    /// Makes a table of the entries of `table` itself, with no metatable and not frozen, or `None` when the heap holds no such table. It is the function's to keep alive, as a table it makes is.
+    pub fn copy_table(&mut self, table: TableId) -> Option<TableId> {
+        let copy = self.story.heap.table(table)?.detached();
+        Some(self.story.heap.new_table(copy))
+    }
+
+    /// Joins `values` into story text: the parts of a value that is story text, and one part that shows a string as it is written. Any other value adds nothing.
+    pub fn story_text(&mut self, values: &[Value]) -> Value {
+        let mut parts = Vec::new();
+        for value in values {
+            if let Value::Text(text) = value {
+                for part in self.story.heap.text(*text).unwrap_or_default() {
+                    append_part(&mut parts, part);
+                }
+            } else if let Some(string) = self.bytes(*value) {
+                append_part(&mut parts, &value_part(string));
+            }
+        }
+        Value::Text(self.story.heap.new_text(parts))
+    }
+
     /// Whether `table` is frozen, so that nothing writes to it.
     #[must_use]
     pub fn is_frozen(&self, table: TableId) -> bool {
@@ -692,14 +731,31 @@ impl<'vm> NativeContext<'vm> {
         NativeFault::ScriptError(ScriptError::message(message.to_string()))
     }
 
-    /// Writes `table` to the line the story is writing, as a display table: the table is shown with the line's beat, and its `text` is the line's text.
-    pub fn show(&mut self, table: TableId) {
-        self.story.line.show(table, &self.story.heap);
+    /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics.
+    pub fn warn(&mut self, message: impl fmt::Display) {
+        self.story.warn(message.to_string());
     }
 
-    /// Ends the line the story is writing, which a line that shows nothing does not have.
-    pub fn end_line(&mut self) {
-        self.story.line.end();
+    /// Says that what the function writes next joins the line before it, and whether it does: a line before it that is still open, one whose end was offered with [`LineEnd::Offered`], and one that ended with [`LineEnd::Extended`].
+    pub fn join_line(&mut self) -> bool {
+        self.story.line.join()
+    }
+
+    /// Writes a tag of the beat to the line the story is writing. `text` is the string that is the tag's text, and a value that is no string writes nothing.
+    pub fn show_tag(&mut self, text: Value) {
+        if let Value::String(text) = text {
+            self.story.show_tag(text);
+        }
+    }
+
+    /// Writes `table` to the line the story is writing, as a display table: the table is shown with the line's beat, and its `text`, story text or a string, is the line's text. The beat copies the table when the line ends, so it shows what the table then holds, except that a table whose `text` is a string is shown as it is now.
+    pub fn show(&mut self, table: TableId) {
+        self.story.show(table);
+    }
+
+    /// Ends the line the story is writing, as `end` says. A line that nothing is written to has no end, and a line ends once.
+    pub fn end_line(&mut self, end: LineEnd) {
+        self.story.end_line(end);
     }
 }
 
@@ -719,11 +775,12 @@ mod tests {
     use crate::error::CallError;
     use crate::fixture;
     use crate::value::{SurfaceValue, Value};
+    use crate::vm::LineEnd;
 
     type Returned = Result<Vec<SurfaceValue>, String>;
 
     fn ends_line(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-        context.end_line();
+        context.end_line(LineEnd::Written);
         Ok(0)
     }
 

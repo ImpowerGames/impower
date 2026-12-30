@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
     Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
-    GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
+    GlobalError, RunOptions, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::case::Case;
@@ -47,12 +47,12 @@ pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced>
     Ok(Value::Object(record))
 }
 
-/// The record of a `run` step that set no option.
+/// The record of a `run` step that set `options`. It holds the addresses of the run's beat where the step asked for them.
 ///
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn ran(run: &RunResult, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<Value, Unplaced> {
     let diagnostics = run
         .diagnostics
         .iter()
@@ -61,7 +61,7 @@ pub(crate) fn ran(run: &RunResult, case: &Case) -> Result<Value, Unplaced> {
         .conditions
         .iter()
         .map(|condition| condition_taken(condition, case));
-    Ok(json!({
+    let mut record = json!({
         "op": "run",
         "stop": stop(&run.stop, case)?,
         "standing": standing_fields(&run.standing, case)?,
@@ -69,7 +69,16 @@ pub(crate) fn ran(run: &RunResult, case: &Case) -> Result<Value, Unplaced> {
         "conditions": conditions.collect::<Result<Vec<_>, _>>()?,
         "draws": run.draws,
         "ambientReads": run.ambient_reads,
-    }))
+    });
+    if options.record_beat_addresses
+        && let Some(fields) = record.as_object_mut()
+    {
+        let addresses = run.beat_addresses.iter();
+        let addresses = addresses.map(|address| position(*address, case));
+        let addresses = addresses.collect::<Result<Vec<_>, _>>()?;
+        fields.insert("beatAddresses".to_owned(), Value::Array(addresses));
+    }
+    Ok(record)
 }
 
 /// The record of a `call` step.
@@ -186,15 +195,10 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
 
 fn beat(beat: &Beat) -> Value {
     json!({
-        "parts": beat.parts.iter().map(part).collect::<Vec<_>>(),
+        "parts": beat.parts.iter().map(StoryPart::plain).map(|part| value(&part)).collect::<Vec<_>>(),
         "tags": beat.tags.iter().map(|tag| text(tag)).collect::<Vec<_>>(),
         "display": beat.display.iter().map(value).collect::<Vec<_>>(),
     })
-}
-
-fn part(part: &StoryPart) -> Value {
-    let StoryPart::Text { text: shown } = part;
-    json!({ "kind": "text", "text": text(shown) })
 }
 
 /// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it, and a number JSON has no numeral for is the object `corpus/README.md` gives it.
@@ -244,6 +248,7 @@ fn text(bytes: &[u8]) -> Value {
 fn diagnostic_fields(diagnostic: &Diagnostic, case: &Case) -> Result<Map<String, Value>, Unplaced> {
     let severity = match diagnostic.severity {
         Severity::Error => "error",
+        Severity::Warning => "warning",
     };
     let mut fields = Map::new();
     fields.insert("severity".to_owned(), json!(severity));
