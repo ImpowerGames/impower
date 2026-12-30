@@ -1,11 +1,6 @@
 variables:
   LUAU_LONG_COMMENT_CLOSE: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])
 
-  LUAU_LONG_COMMENT_METHOD_REST:
-    - '{{WS}}'
-    - '{{LUAU_COMMENT_START}}'
-    - '{{LUAU_KEYWORD_ON_COLON_LINE_AHEAD}}'
-
   LUAU_CODE_AFTER_UNCALLABLE_VALUE:
     - '{{LUAU_STATEMENT_CODE_AHEAD}}'
     - '[(]'

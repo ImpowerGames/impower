@@ -38,6 +38,7 @@ export interface BeatMotionPort {
   moving(): boolean;
   transitionsLayout(): boolean;
   retiring(): Iterable<Retirement>;
+  endAnimations(elements: readonly Element[]): void;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
   retimeWords(time: number, clock: LineClock): void;

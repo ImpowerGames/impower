@@ -11,6 +11,7 @@ export interface AnimateElementsParams {
     removed?: boolean;
     stays?: boolean;
   }[];
+  settle?: boolean;
 }
 
 export class AnimateElementsMessage {

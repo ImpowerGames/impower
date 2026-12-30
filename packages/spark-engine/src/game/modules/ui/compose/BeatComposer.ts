@@ -14,7 +14,7 @@ import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMes
 import { ShowingMessage } from "../classes/messages/ShowingMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
 import type { WaitingText } from "../classes/messages/StartWordsMessage";
-import { StyleBendsMessage, type StyleBendsParams } from "../classes/messages/StyleBendsMessage";
+import { StyleBendsMessage } from "../classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
 import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../classes/messages/UpdateElementMessage";
@@ -232,7 +232,8 @@ export class BeatComposer {
 
   settleGroup(work: () => IMessage[]): void {
     this.flush();
-    this._uiBatch.push(...work());
+    const messages = work();
+    this._uiBatch.push(...messages);
     this.sendRetired(true);
   }
 
@@ -829,24 +830,9 @@ export class BeatComposer {
 
   protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
     if (settling) {
-      const carried = this.carriedBends(c);
-      return this._pictures.afterBeat(settling, (c.bending ?? []).filter((element) => !carried.has(element.id)));
+      return this._pictures.afterBeat(settling, c.bending ?? [], c.messages);
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
-  }
-
-  protected carriedBends(c: Composition): Set<string> {
-    return new Set(
-      c.messages.flatMap((message) => {
-        const request = message as RequestMessage<string, any>;
-        const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
-          ? request.params
-          : PresenceElementsMessage.type.isRequest(request)
-            ? request.params.bend
-            : undefined;
-        return bends?.choices.map(({ element }) => element) ?? [];
-      }),
-    );
   }
 
   protected settledStyleElements(c: Composition): Element[] {

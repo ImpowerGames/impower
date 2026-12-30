@@ -1,0 +1,57 @@
+text.source.sparkdown [0..81]
+ ├─ meta.function.luau [0..15]
+ │   ├─ keyword.control.luau [0..8]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
+ │   ├─ entity.name.function.luau [9..13]: "read"
+ │   └─ meta.parameter.luau [13..15]
+ │       ├─ punctuation.definition.template-expression.begin.sd [13..14]: "("
+ │       └─ punctuation.definition.template-expression.end.sd [14..15]: ")"
+ ├─ Newline [15..16]: "\n"
+ ├─ meta.function.luau [16..30]
+ │   └─ meta.function.body.luau [16..30]
+ │       └─ meta.embedded.block.luau [16..30]
+ │           ├─ punctuation.whitespace.optional.sd [16..18]: "  "
+ │           ├─ storage.modifier.scope.luau [18..23]: "local"
+ │           ├─ punctuation.whitespace.optional.sd [23..24]: " "
+ │           └─ meta.embedded.line.luau [24..30]
+ │               ├─ variable.other.readwrite.luau [24..25]: "y"
+ │               ├─ punctuation.whitespace.optional.sd [25..26]: " "
+ │               ├─ keyword.operator.assignment.luau [26..27]: "="
+ │               ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │               ├─ variable.other.readwrite.luau [28..29]: "b"
+ │               └─ meta.template.expression.accessor.sd [29..30]: ":"
+ ├─ Newline [30..31]: "\n"
+ ├─ meta.function.luau [31..42]
+ │   └─ meta.function.body.luau [31..42]
+ │       └─ meta.embedded.block.luau [31..42]
+ │           └─ meta.embedded.line.luau [31..42]
+ │               ├─ punctuation.whitespace.extra.sd [31..35]: "    "
+ │               ├─ entity.name.function.luau [35..40]: "upper"
+ │               ├─ punctuation.definition.template-expression.begin.sd [40..41]: "("
+ │               └─ punctuation.definition.template-expression.end.sd [41..42]: ")"
+ ├─ Newline [42..43]: "\n"
+ ├─ meta.function.luau [43..57]
+ │   └─ meta.function.body.luau [43..57]
+ │       └─ meta.embedded.block.luau [43..57]
+ │           ├─ punctuation.whitespace.optional.sd [43..45]: "  "
+ │           ├─ storage.modifier.scope.luau [45..50]: "local"
+ │           ├─ punctuation.whitespace.optional.sd [50..51]: " "
+ │           └─ meta.embedded.line.luau [51..57]
+ │               ├─ variable.other.readwrite.luau [51..52]: "x"
+ │               ├─ punctuation.whitespace.optional.sd [52..53]: " "
+ │               ├─ keyword.operator.assignment.luau [53..54]: "="
+ │               ├─ punctuation.whitespace.optional.sd [54..55]: " "
+ │               ├─ variable.other.readwrite.luau [55..56]: "a"
+ │               └─ meta.template.expression.accessor.sd [56..57]: ":"
+ ├─ Newline [57..58]: "\n"
+ ├─ keyword.control.scene.sd [58..63]: "scene"
+ ├─ punctuation.whitespace.required.sd [63..64]: " "
+ ├─ keyword.control.section.sd [64..67]: "Two"
+ ├─ Newline [67..68]: "\n"
+ ├─ punctuation.whitespace.optional.sd [68..70]: "  "
+ ├─ string.display.text.chunk.sd [70..76]
+ │   ├─ markup.raw.text.sd [70..75]: "Hello"
+ │   └─ markup.raw.punctuation.sd [75..76]: "."
+ ├─ Newline [76..77]: "\n"
+ ├─ keyword.control.end.luau [77..80]: "end"
+ └─ Newline [80..81]: "\n"
