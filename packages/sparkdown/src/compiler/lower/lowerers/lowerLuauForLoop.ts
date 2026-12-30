@@ -18,8 +18,8 @@ import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { declaredIdentifier } from "../expression/pathNames";
 import { lowerStatements } from "../lower";
-import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
-import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { readLoopBody, statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 import { syntheticId } from "../luau/functionBindings";
 import { openBody, recordLoop } from "../memo/statementShape";
 
@@ -79,7 +79,7 @@ export function lowerLuauForLoop(
 ): CompiledBlock {
   const node = statementNodeAt(stat, site, FOR_NODES, ctx);
   if (!node) return unreadStatement(stat, site, "for", ctx);
-  const doBlock = findLoopDoBlock(node, ctx);
+  const doBlock = readLoopBody(stat, node, site, "for", ctx);
   if (!doBlock) return {};
   const bodyContent = findChildByName(doBlock, `${doBlock.name}_content`);
   const bounds = lowerForBounds(stat, site, ctx);

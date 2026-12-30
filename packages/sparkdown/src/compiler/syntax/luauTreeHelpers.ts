@@ -165,10 +165,15 @@ export function followsDanglingDot(
   return findFrom(prev, (node) => node.name === "LuauDanglingAccessor" && read(node.to, to).trim() === "") !== null;
 }
 
+const LOOP_BODY_BLOCKS = nodeNameSet(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"]);
+
+export const isLoopBodyBlock = (node: { readonly name: string }): boolean => LOOP_BODY_BLOCKS.has(node.name);
+
 export function loopBodyBlock<N extends SyntaxNodeLike>(loop: N): NodeOf<N> | undefined {
-  return getDescendent(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"], loop as unknown as LinkedNode) as
-    | NodeOf<N>
-    | undefined;
+  const content = findChildByName<SyntaxNodeLike>(loop, `${loop.name}_content`);
+  let child = content?.firstChild;
+  while (child && !isLoopBodyBlock(child)) child = child.nextSibling;
+  return (child ?? undefined) as NodeOf<N> | undefined;
 }
 
 const SYNTAX_TRIVIA = new Set([

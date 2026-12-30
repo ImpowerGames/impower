@@ -35,7 +35,7 @@ try {
   fs.mkdirSync(`${main}.filer-jobs/job-1`, { recursive: true });
   fs.mkdirSync(at("unrelated.review-jobs"));
 
-  const allocated = spawnSync(process.execPath, [path.join(repoRoot, ".agents/skills/resolve-issue/writer-artifacts.mjs"), "--issue", "7", "--parent", pad, "--writer", "check", "--session", "check"], { cwd: main, encoding: "utf8", windowsHide: true });
+  const allocated = spawnSync(process.execPath, [path.join(repoRoot, ".agents/skills/resolve-issue/writer-artifacts.mjs"), "--issue", "7", "--scratch", pad, "--writer", "check", "--session", "check"], { cwd: main, encoding: "utf8", windowsHide: true });
   assert.equal(allocated.status, 0, `the allocator runs: ${allocated.stderr}`);
   const writer = JSON.parse(allocated.stdout).artifactDir.split(path.sep).join("/");
   assert.match(path.basename(writer), /^writer-7-/);
@@ -68,7 +68,7 @@ try {
     ["another repository by local path", `git clone '${other}' '${writer}/other'`],
     ["the review launcher", "node .agents/scripts/agent-handoff.mjs --plan 'C:/jobs/plan.json'"],
     ["the filing helper", "node .agents/scripts/filer-worktree.mjs create --owner session --tooling-only"],
-    ["the writer allocator", `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --parent '${pad}' --writer check --session check`],
+    ["the writer allocator", `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --scratch '${pad}' --writer check --session check`],
     ["the cleanup program after a merge", `node .agents/skills/clean-worktrees/after-merge.mjs start --pr 7 --artifacts '${writer}'`],
     ["the pickup of what that program left", "node .agents/skills/clean-worktrees/after-merge.mjs resume"],
   ];

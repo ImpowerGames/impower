@@ -95,7 +95,7 @@ try {
 
   const planFile12 = write("plan-12.json", plan12);
   const wt12 = path.join(f12.dir, "wt-12");
-  f12.change((r) => run.claim(r, { plan: planFile12, ticket: 12, worktree: wt12, branch: "feat/12-neon-writer", artifactParent: f12.artifacts }));
+  f12.change((r) => run.claim(r, { plan: planFile12, ticket: 12, worktree: wt12, branch: "feat/12-neon-writer" }));
   const prompt12 = write("prompt-12.txt", run.brief(run.readRecord(f12.file), planFile12, 12, [], defaults));
   assert.match(fs.readFileSync(prompt12, "utf8"), /Route: agy-cli, model gemini-4-neon at effort medium/);
   f12.change((r) => { r.coordinator.permissionMode = "auto"; });
@@ -106,7 +106,7 @@ try {
   f12.change((r) => { r.coordinator.permissionMode = "bypassPermissions"; });
   const noHooks = fresh("no-hooks", { withHooks: false, ticketWriter: ["12=neon:medium"] });
   const noHooksPlan = write("no-hooks-plan.json", run.planDispatch({ record: run.readRecord(noHooks.file), snapshot: snapFor(12), preflights: preFor("gemini-4-neon", 12), freeBytes: 100 * GB, defaults, env: {} }));
-  noHooks.change((r) => run.claim(r, { plan: noHooksPlan, ticket: 12, worktree: path.join(noHooks.dir, "wt-12"), branch: "feat/12-no-hooks", artifactParent: noHooks.artifacts }));
+  noHooks.change((r) => run.claim(r, { plan: noHooksPlan, ticket: 12, worktree: path.join(noHooks.dir, "wt-12"), branch: "feat/12-no-hooks" }));
   const noHooksPrompt = write("no-hooks-prompt.txt", run.brief(run.readRecord(noHooks.file), noHooksPlan, 12, [], defaults));
   assert.throws(
     () => noHooks.change((r) => run.launch(r, { ticket: 12, executable: process.execPath, args: agyArgs("gemini-4-neon", "medium"), prompt: noHooksPrompt })),
@@ -171,7 +171,7 @@ try {
 
   const fUnc = fresh("unconfirmed", { ticketWriter: ["12=neon:low"] });
   const planUnc = write("plan-unc.json", run.planDispatch({ record: run.readRecord(fUnc.file), snapshot: snapFor(12, "Low"), preflights: preFor("gemini-4-neon", 12, "low"), freeBytes: 100 * GB, defaults, env: {} }));
-  const pendingUnc = fUnc.change((r) => run.claim(r, { plan: planUnc, ticket: 12, worktree: path.join(fUnc.dir, "wt-12"), branch: "feat/12-unc", artifactParent: fUnc.artifacts }));
+  const pendingUnc = fUnc.change((r) => run.claim(r, { plan: planUnc, ticket: 12, worktree: path.join(fUnc.dir, "wt-12"), branch: "feat/12-unc" }));
   const launchDirUnc = run.launchDirOf(pendingUnc, 12);
   fs.mkdirSync(launchDirUnc, { recursive: true });
   fs.writeFileSync(path.join(launchDirUnc, "prompt.txt"), "prompt");

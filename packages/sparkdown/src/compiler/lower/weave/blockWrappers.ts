@@ -74,6 +74,8 @@ export function unwrapBlockContent(
 
 const LUAU_LOOPS = nodeNameSet(["LuauWhileLoop", "LuauForLoop"]);
 
+export const isReportedByReading = (loop: SyntaxNode): boolean => isStoryHeaderOnlyLoop(loop) || LUAU_LOOPS.has(loop.name);
+
 export function findLoopDoBlock(
   loop: SyntaxNode,
   ctx: LowerContext,
@@ -81,8 +83,7 @@ export function findLoopDoBlock(
   const node = loop as GrammarSyntaxNode<SparkdownNodeName>;
   const doBlock = loopBodyBlock(loop);
   if (doBlock) return doBlock as GrammarSyntaxNode<SparkdownNodeName>;
-  if (isStoryHeaderOnlyLoop(loop)) return undefined;
-  if (LUAU_LOOPS.has(loop.name)) return undefined;
+  if (isReportedByReading(loop)) return undefined;
   const keyword =
     getDescendent(["LuauWhileKeyword", "LuauForKeyword"], node) ?? node;
   const name = ctx.read(keyword.from, keyword.to);
