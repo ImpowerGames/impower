@@ -323,6 +323,18 @@ describe("composing a beat", () => {
     expect(beat.asks).toMatchObject([{ writes: [words], entry: true }]);
   });
 
+  test("what follows a group that failed is dropped, and does not go out after the next group (I-4855)", () => {
+    const t = composerOf();
+    expect(() =>
+      t.composer.enterGroup(() => {
+        t.composer.follow(7, () => t.composer.enqueue(update("stray")));
+        throw new Error("failed");
+      }, 500, 7),
+    ).toThrow("failed");
+    t.composer.enterGroup(() => [update("next")], 520, 8);
+    expect(t.sent.map(({ params }) => [params.beat, names(params.messages)])).toEqual([[8, ["ui/update next"]]]);
+  });
+
   test("an entry its words wait for, or that holds no words, does not wait for them (I-4855)", () => {
     const t = composerOf();
     const beat = beatOf(7);

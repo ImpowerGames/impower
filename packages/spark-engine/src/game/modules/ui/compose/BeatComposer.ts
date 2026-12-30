@@ -223,6 +223,7 @@ export class BeatComposer {
     }
     this.flush();
     const sent: IMessage[] = (this._alone = []);
+    this._groupFollowers = [];
     this._grouping = true;
     try {
       const messages = work();
