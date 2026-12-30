@@ -1,5 +1,6 @@
 import {
   SEED_KEY,
+  definedNameOf,
   fieldId,
   fieldKeyOf,
   formatLiteral,
@@ -13,6 +14,7 @@ import {
   placeLineMove,
   placeLinesOf,
   setOwnEntry,
+  type LiteralTable,
   type StartingValueItem,
   type StartingValueListing,
   type StartingValueSet,
@@ -43,19 +45,22 @@ const formattedText = (text: string): string => {
   return parsed.ok ? formatLiteral(parsed.value) : text;
 };
 
-const tableTexts = (text: string): Map<string, string> | undefined => {
-  const parsed = parseLiteral(text);
-  return parsed.ok && isLiteralTable(parsed.value)
-    ? new Map([...literalTableFields(parsed.value)].map(([id, { value }]) => [id, formatLiteral(value)]))
-    : undefined;
+const tableOf = (text: string | undefined): LiteralTable | undefined => {
+  const parsed = text === undefined ? undefined : parseLiteral(text);
+  return parsed?.ok && isLiteralTable(parsed.value) ? parsed.value : undefined;
 };
 
+const fieldTexts = (table: LiteralTable): Map<string, string> =>
+  new Map([...literalTableFields(table)].map(([id, { value }]) => [id, formatLiteral(value)]));
+
 const keepTableOnce = (values: StartingValueSet, item: StartingValueItem): void => {
-  const run = Object.hasOwn(values, item.key) ? tableTexts(values[item.key]!) : undefined;
-  const first = tableTexts(item.first);
-  if (!run || !first) {
+  const table = tableOf(ownEntry(values, item.key));
+  const firstTable = tableOf(item.first);
+  if (!table || !firstTable) {
     return;
   }
+  const run = fieldTexts(table);
+  const first = fieldTexts(firstTable);
   const listed = new Map(
     (item.fields ?? []).flatMap(({ key }) => {
       const field = fieldKeyOf(key.slice(item.key.length));
@@ -71,7 +76,7 @@ const keepTableOnce = (values: StartingValueSet, item: StartingValueItem): void 
     delete values[item.key];
     return;
   }
-  const absent = run.has(fieldId("$name")) ? undefined : "nil";
+  const absent = definedNameOf(table) ? undefined : "nil";
   for (const [id, key] of listed) {
     if (Object.hasOwn(values, key) && (run.get(id) ?? absent) === formattedText(values[key]!)) {
       delete values[key];

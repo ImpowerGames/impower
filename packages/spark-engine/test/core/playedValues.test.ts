@@ -475,6 +475,13 @@ describe("a scene started with its played values", () => {
     expect(previewing(lines, "Here", run.played, { cellar: { seed: "0" } }).shows).toBe(fresh);
   });
 
+  test("still reads the run's turn when no name the run brought is in the script now", () => {
+    const lines = ["scene start", "  Turn {count.turns()}.", "end"];
+    const played = { start: { values: { "store:gone": "1" }, draw: 0, turn: 3 } };
+    expect(previewing(lines, "Turn", played).shows).toBe("Turn 4.");
+    expect(previewing(lines, "Turn", {}).shows).toBe("Turn 0.");
+  });
+
   test.each([
     ["a changed field", "{coins = 1, keys = 0}", "bag.coins = 4", "{bag.coins} {bag.keys}", { "store:bag.coins": "4" }],
     ["two changed fields", "{coins = 1, keys = 0}", "bag = {coins = 4, keys = 2}", "{bag.coins} {bag.keys}", { "store:bag.coins": "4", "store:bag.keys": "2" }],

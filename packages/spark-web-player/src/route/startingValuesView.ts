@@ -126,13 +126,14 @@ const playedMark = (
 const badgeOf = (
   item: StartingValueItem,
   text: string | undefined,
+  first: string,
   state: StartingValuesViewState,
 ): ValueBadge | undefined => {
   const unsaved = state.unsaved[item.key];
   if (unsaved !== undefined) {
     return {
       status: "error",
-      message: `Your change was not saved, so this is back to ${unsaved}.`,
+      message: `Your change was not saved, so this is back to ${text === undefined ? first : unsaved}.`,
     };
   }
   if (text === undefined) {
@@ -190,6 +191,8 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
       const value = state.values[entry.key];
       const played = playedMark(state, entry.key);
       const text = draft ?? value ?? played?.value;
+      const first =
+        field && table !== undefined ? firstInTable(item, entry, table) : entry.first;
       rows.push({
         key: entry.key,
         name: entry.name,
@@ -198,12 +201,12 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
           : {}),
         field,
         text: text ?? "",
-        first: field && table !== undefined ? firstInTable(item, entry, table) : entry.first,
+        first,
         ...(value !== undefined ? { value } : {}),
         set: value !== undefined,
         typed: draft !== undefined,
         ...(played ? { played } : {}),
-        badge: badgeOf(entry, text, state),
+        badge: badgeOf(entry, text, first, state),
         item: entry,
         unresolved: false,
       });

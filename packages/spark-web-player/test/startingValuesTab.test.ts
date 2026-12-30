@@ -801,6 +801,24 @@ describe("the Starting values tab after a run", () => {
     expect(p.input("store:player.hp").placeholder).toBe("10");
   });
 
+  test("a change to a field of a played table that is not kept goes back to that table's value", async () => {
+    const p = await onValuesTab({}, { interrogation: { values: { "store:player": "{ hp = 4, mp = 2 }" } } });
+    p.type("store:player.hp", "9");
+    p.hostAnswers("preview/changeStartingValues", false);
+    await settle();
+    expect(p.badge("store:player.hp")!.getAttribute("aria-label")).toBe(
+      "Your change was not saved, so this is back to 4.",
+    );
+  });
+
+  test("played values whose names left the script have no row, and can still be forgotten", async () => {
+    const p = await onValuesTab({}, { interrogation: { values: { "store:gone": "1" }, draw: 0, turn: 3 } });
+    expect(p.rows().some((r) => r.hasAttribute("data-played"))).toBe(false);
+    expect(button(p, "Reset all")!.disabled).toBe(false);
+    button(p, "Forget played values")!.click();
+    expect(p.changes().at(-1).params).toMatchObject({ start: "interrogation", forgetAll: true });
+  });
+
   test("marks each played row, counts them, and leaves a row the run brought no value for as it was", async () => {
     const p = await onValuesTab({}, played());
     for (const [key, text] of Object.entries(played()["interrogation"]!.values)) {
