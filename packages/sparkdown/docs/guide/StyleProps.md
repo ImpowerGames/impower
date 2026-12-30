@@ -430,12 +430,16 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 ## Appearance
 
-| Prop Name   | What it does                                                           | Supported Values     |
-| ----------- | ---------------------------------------------------------------------- | -------------------- |
-| `displayed` | Controls if the element is displayed (and takes up space).             | `true`, `false`      |
-| `visible`   | Controls if the element is visible or invisible.                       | `true`, `false`      |
-| `overflow`  | Controls if content should overflow or be clipped to its bounding box. | `true`, `false`      |
-| `opacity`   | Controls how transparent the element is.                               | `1`, `0`, `<number>` |
+| Prop Name    | What it does                                                           | Supported Values                                                |
+| ------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `displayed`  | Controls if the element is displayed (and takes up space).             | `true`, `false`                                                 |
+| `visible`    | Controls if the element is visible or invisible.                       | `true`, `false`                                                 |
+| `overflow`   | Controls if content should overflow or be clipped to its bounding box. | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `overflow_x` | Like `overflow`, for the left and right sides only.                    | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `overflow_y` | Like `overflow`, for the top and bottom only.                          | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `opacity`    | Controls how transparent the element is.                               | `1`, `0`, `<number>`                                            |
+
+> For `overflow`, `true` is the same as `"visible"` and `false` the same as `"clip"`. Set `"auto"` to let the player scroll content that does not fit.
 
 > Setting `visible` to `false` hides the element, but still reserves space for it. To remove it entirely from the layout so that no space is reserved for it, set `displayed` to `false` instead.
 
