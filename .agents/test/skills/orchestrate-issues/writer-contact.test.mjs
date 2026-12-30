@@ -62,7 +62,7 @@ try {
     const snap = snapshotOf([ticket(number)]);
     const pre = [available("claude-cli", "claude-opus-5-6", [number])];
     const planFile = write(`${name}-plan.json`, planOf(f, snap, { preflights: pre }));
-    f.change((r) => run.claim(r, { plan: planFile, ticket: number, worktree: path.join(f.dir, `wt-${number}`), branch: `fix/${number}-thing`, artifactParent: f.artifacts }));
+    f.change((r) => run.claim(r, { plan: planFile, ticket: number, worktree: path.join(f.dir, `wt-${number}`), branch: `fix/${number}-thing` }));
     const prompt = write(`${name}-prompt.txt`, run.brief(run.readRecord(f.file), planFile, number, [], defaults));
     const stop = path.join(tmp, `stop-${name}`);
     const args = (mode) => [standIn, "-p", "--model", "claude-opus-5-6", "--effort", "medium", ...(mode ? ["--permission-mode", mode] : []), "--stop", stop];
@@ -154,7 +154,7 @@ try {
           const f = fresh(`brief-${harness}-${route.route}`, { harness, coordinator });
           const rec = run.readRecord(f.file);
           const planFile = write(`brief-${harness}-${route.route}.json`, { runId: rec.runId, repository: rec.repository, issue: rec.issue, revision: rec.revision, coordinator, concurrency: { limit: rec.concurrency.limit, active: 0, capacityNow: 1 }, tickets: [{ number: 321, title: "ticket 321", action: "dispatch", route: route.route, model, effort: "medium" }] });
-          f.change((r) => run.claim(r, { plan: planFile, ticket: 321, worktree: path.join(f.dir, "wt-321"), branch: "fix/321-thing", artifactParent: f.artifacts }));
+          f.change((r) => run.claim(r, { plan: planFile, ticket: 321, worktree: path.join(f.dir, "wt-321"), branch: "fix/321-thing" }));
           const text = run.brief(run.readRecord(f.file), planFile, 321, [], defaults);
           const how = route.reports[harness];
           const label = `${route.route} reporting to a ${harness} coordinator`;
@@ -743,7 +743,7 @@ try {
     const entry = entryOf(plan, 345);
     assert.deepEqual([entry.action, entry.route, entry.model, entry.effort], ["dispatch", "agy-cli", "gemini-4-neon", "medium"]);
     const planFile = write("antigravity-plan.json", plan);
-    run.updateRecord(record, { expectRevision: rec.revision, coordinator: ANTIGRAVITY_CONV }, (r) => run.claim(r, { plan: planFile, ticket: 345, worktree: path.join(dir, "wt-345"), branch: "feat/345-agy-coord", artifactParent: tmp }));
+    run.updateRecord(record, { expectRevision: rec.revision, coordinator: ANTIGRAVITY_CONV }, (r) => run.claim(r, { plan: planFile, ticket: 345, worktree: path.join(dir, "wt-345"), branch: "feat/345-agy-coord" }));
     const text = run.brief(run.readRecord(record), planFile, 345, [], defaults);
     assert.match(text, new RegExp(`coordinator session ${ANTIGRAVITY_CONV}`));
     assert.ok(text.includes(defaults.routes.gemini[0].reports.antigravity.unsupported), "agy-cli brief names the antigravity report fallback reason");

@@ -126,6 +126,7 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
+import { WaitingBatches, type Answer, type DirectOp, type Waiting } from "./WaitingBatches";
 import { MorphGroup, MorphPlayback, readElementImageSlice, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
 import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
@@ -237,15 +238,6 @@ interface PinnedPictures {
 }
 
 type OverlayWithBatch = HTMLElement & { __sdBatch?: PendingBatch; __sdStaged?: StagedSwap; __sdPinnedSrcs?: string[] };
-
-type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
-
-interface DirectOp {
-  msg: IMessage;
-  settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
-}
-
-type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number };
 
 interface StagedSwap {
   owner: UIManager;
@@ -886,7 +878,6 @@ export default class UIManager extends Manager {
 
   protected _fresh?: { made: Set<Element>; initial: Set<Element> };
 
-  protected _swapWait?: { batch: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
 
   readonly _batchMarks = new BatchMarks();
 
@@ -1376,6 +1367,7 @@ export default class UIManager extends Manager {
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
       this._bendClock.pause(this._heldAt);
+      this._queue.pause();
     }
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
@@ -1386,6 +1378,7 @@ export default class UIManager extends Manager {
   override onUnpause() {
     const now = this.presentNow();
     if (this._heldAt != null) {
+      this._queue.markHeld();
       this._lag += now - this._heldAt;
       this._heldAt = undefined;
       this._bendClock.resume(now);
@@ -1397,6 +1390,7 @@ export default class UIManager extends Manager {
     this.resumeMovies();
     this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
+    this.drainWaiting();
   }
 
   protected passesUnseen(): boolean {
@@ -1788,7 +1782,14 @@ export default class UIManager extends Manager {
     return found;
   }
 
-  protected _waitingBatches: Waiting[] = [];
+  protected _queue = new WaitingBatches({
+    paused: () => this._heldAt != null,
+    pending: () => this.ownPending()?.params,
+    swapLimit: () => this.drawSeconds(),
+    drain: () => this.drainWaiting(),
+  });
+
+  protected _waitingBatches = this._queue.list;
 
   protected _runningDirect = false;
 
@@ -1796,12 +1797,12 @@ export default class UIManager extends Manager {
 
   protected _applying = 0;
 
-  protected receiveBatch(params: BatchElementsParams) {
+  protected receiveBatch(params: BatchElementsParams, epoch?: number) {
     this._batchReceived = true;
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._batchMarks.received(params);
-    this._waitingBatches.push(Object.assign(params, { lag: this._lag }));
+    this._queue.pushBatch(params, this._lag, epoch);
     this.drainWaiting();
   }
 
@@ -1824,15 +1825,30 @@ export default class UIManager extends Manager {
     return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
   }
 
+  protected ownPending(): PendingBatch | undefined {
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    return pending?.owner === this ? pending : undefined;
+  }
+
   protected drainWaiting() {
     if (this._draining || this._applying > 0) {
       return;
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsPending()) {
+      while (this._waitingBatches.length > 0) {
+        const releases = this._queue.releases();
+        if (releases) {
+          this._unfired.fire();
+        }
+        if (this._unfired.pending || this.drawingPending() || this._queue.holdsBeat() || (!releases && this.followsPending())) {
+          break;
+        }
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
+        if (releases) {
+          this._unfired.fire();
+        }
         if (this._unfired.pending || this.drawingPending()) {
           this._waitingBatches.unshift(next);
           break;
@@ -1843,11 +1859,12 @@ export default class UIManager extends Manager {
         }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
-          if (!follower && this.awaitSwap(next)) {
+          const parked = this._heldAt != null && !releases;
+          if (parked || (!follower && this._queue.awaitSwap(next))) {
             this._waitingBatches.unshift(next);
             break;
           }
-          this.endSwapWait();
+          this._queue.endSwapWait();
           if (follower?.swap && !follower.direct) {
             this.stageSwap(follower, next);
           }
@@ -1874,40 +1891,6 @@ export default class UIManager extends Manager {
     }
     const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
     return (pending?.owner === this && pending.params.beat === follows) || this._waitingBatches.some(({ beat }) => beat === follows);
-  }
-
-  protected queueFollower(msg: NotificationMessage, follows: number): void {
-    const last = this._waitingBatches.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
-    this._waitingBatches.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
-  }
-
-  protected awaitSwap(batch: Waiting): boolean {
-    const waiting = this._swapWait;
-    if (waiting?.batch === batch) {
-      return !waiting.expired;
-    }
-    this.endSwapWait();
-    const seconds = this.drawSeconds();
-    const wait: NonNullable<UIManager["_swapWait"]> = {
-      batch,
-      expired: false,
-      timer:
-        seconds > 0
-          ? setTimeout(() => {
-              if (this._swapWait === wait) {
-                wait.expired = true;
-                this.drainWaiting();
-              }
-            }, seconds * 1000)
-          : undefined,
-    };
-    this._swapWait = wait;
-    return true;
-  }
-
-  protected endSwapWait(): void {
-    clearTimeout(this._swapWait?.timer);
-    this._swapWait = undefined;
   }
 
   protected staged(el: Element): boolean {
@@ -2455,7 +2438,7 @@ export default class UIManager extends Manager {
   }
 
   protected dropStaged(): void {
-    this.endSwapWait();
+    this._queue.endSwapWait();
     const staged = this.stagedSwap;
     if (staged?.owner !== this) {
       return;
@@ -2768,8 +2751,8 @@ export default class UIManager extends Manager {
     return (pending?.owner === this && pending.params.swap === true) || this._waitingBatches.some((waiting) => waiting.swap === true);
   }
 
-  protected holdsDirect(): boolean {
-    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending());
+  protected holdsDirect(msg: IMessage): boolean {
+    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending() || this._queue.holdsDirect(msg));
   }
 
   protected runDirect(direct: DirectOp): void {
@@ -3497,7 +3480,7 @@ export default class UIManager extends Manager {
     }
     this._veil?.overdue();
     this.applyPendingBatch(true);
-    this.endSwapWait();
+    this._queue.endSwapWait();
     for (let next = this._waitingBatches.shift(); next; next = this._waitingBatches.shift()) {
       if (next.direct) {
         this.runDirect(next.direct);
@@ -4615,9 +4598,9 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
-        this._waitingBatches.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+        this._queue.pushDirect({ msg, settle: { resolve, reject } });
       });
     }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
@@ -5006,7 +4989,7 @@ export default class UIManager extends Manager {
       return;
     }
     if (BatchElementsMessage.type.isNotification(msg) && !isPlainBatch(msg.params)) {
-      this.receiveBatch(msg.params);
+      this.receiveBatch(msg.params, (msg as StreamMessage).epoch);
       this.morphs?.requestRelayout();
       return;
     }
@@ -5020,11 +5003,11 @@ export default class UIManager extends Manager {
       return;
     }
     const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect(msg) : this.holdsFollower(follows))) {
       if (follows === undefined) {
-        this._waitingBatches.push({ messages: [], direct: { msg } });
+        this._queue.pushDirect({ msg });
       } else {
-        this.queueFollower(msg, follows);
+        this._queue.pushFollower(msg, follows);
       }
       return;
     }

@@ -239,7 +239,6 @@ try {
       ticket: 901,
       worktree: path.join(tmp, "wt-901"),
       branch: "fix/901-stabilize-timer",
-      artifactParent: coord1Dir,
       machine: observePlenty(r),
       freeBytes: 80 * 2 ** 30,
     });
@@ -496,7 +495,6 @@ try {
       ticket: 901,
       worktree: path.join(tmp, "wt-901"),
       branch: "fix/901-stabilize-timer",
-      artifactParent: coord1Dir,
       machine: observePlenty(r),
       freeBytes: 80 * 2 ** 30,
     });
