@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inScene, livingSession, reports, SCENE, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { unknownProperty, unknownPropertyInTable } from "../missingNames";
 
 const QUEST = lines(
   "type Point = { x: number, y: number }",
@@ -42,7 +44,7 @@ describe("a list item of a definition written with its number (I-4465)", () => {
     ["a negative number", "-1"],
     ["a fraction", "1.5"],
   ])("is held to the item's type where its number is out of the list's run: %s", async (_, number) => {
-    expect((await inBoth("shadow", "layers", `[${number}] = { opacity = "x" }`)).sort()).toEqual([OPACITY, `${number}: The numbers of a list must run from 1 without a gap.`].sort());
+    expect((await inBoth("shadow", "layers", `[${number}] = { opacity = "x" }`)).sort()).toEqual([OPACITY, `${number}: ${coded("list-gap")}`].sort());
   });
 
   it("is held to the item's type in a nested block that has no `=`", async () => {
@@ -55,12 +57,11 @@ describe("a list item of a definition written with its number (I-4465)", () => {
   });
 
   it("is checked for misspelt names", async () => {
-    const misspelt = (kind: string, name: string, meant: string, remedy: string) => [`${name}: Cannot add property \`${name}\` to ${kind} \`probe\`. Did you mean \`${meant}\`? To add it on purpose, ${remedy}.`];
-    const inBlock = (written: string) => `write it in a block instead of a table: \`${written}\``;
-    expect(await reports(QUEST + table("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("steps { [1] { declare gaol = … } }")));
-    expect(await reports(QUEST + block("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("[1] { declare gaol = … }")));
-    expect(await reports(QUEST + block("shadow", "layers", "[1] = { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", inBlock("[1] { declare opacty = … }")));
-    expect(await reports(QUEST + block("shadow", "layers", "[1] { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", "write `declare opacty`"));
+    const misspelt = (kind: string, name: string, meant: string, block: string) => [`${name}: ${unknownPropertyInTable(name, `${kind} \`probe\``, block, meant)}`];
+    expect(await reports(QUEST + table("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", "steps { [1] { declare gaol = … } }"));
+    expect(await reports(QUEST + block("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", "[1] { declare gaol = … }"));
+    expect(await reports(QUEST + block("shadow", "layers", "[1] = { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", "[1] { declare opacty = … }"));
+    expect(await reports(QUEST + block("shadow", "layers", "[1] { opacty = 1 }") + SCENE)).toEqual([`opacty: ${unknownProperty("opacty", "shadow `probe`", "opacty", "opacity")}`]);
   });
 
   it("has no report where the advice for a misspelt name is followed", async () => {

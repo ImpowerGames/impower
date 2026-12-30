@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { diagnoseDetailed, diagnosticMessage } from "./diagnosticTestHarness";
 import { testCompiler } from "../engineUnderTest";
+import { coded } from "../reportText";
 
 type Range = {
   start: { line: number; character: number };
@@ -25,7 +26,7 @@ function nameRange(source: string, line: number, name: string): Range {
   };
 }
 
-const FOO = "Cannot find variable named `foo`";
+const FOO = coded("unresolved-variable", { name: "foo" });
 
 describe("an unknown global read inside a function", () => {
   test.each([
@@ -117,7 +118,7 @@ describe("the reported name among others", () => {
 
   test("a dotted path whose root is unknown is reported on the path", () => {
     const source = "function run()\n  print(foo.bar)\nend\n";
-    expect(rangesOf(source, "Cannot find item or path named `foo.bar`")).toEqual([
+    expect(rangesOf(source, coded("unresolved-path", { path: "foo.bar" }))).toEqual([
       nameRange(source, 1, "foo.bar"),
     ]);
   });

@@ -17,6 +17,7 @@ const TABLE_FILE = /\.diagnostics\.ts$/;
 const SOURCE_FILE = /\.[cm]?tsx?$/;
 const TEST_PATH = /(?:^|\/)(?:test|tests|__tests__)\/|\.(?:test|spec)\.[^/]+$/;
 const TEST_FILE = /\.(?:[cm]?[jt]sx?|json|snap|sd|luau|txt|md)$/;
+const LUAU_CASES = "packages/sparkdown/test/luau-conformance/typecheck/";
 const HELPER_FILE = "packages/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts";
 const BLANK = /\{\{([^{}]*)\}\}/g;
 const BLANK_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
@@ -62,8 +63,8 @@ export function entryProblems(entries) {
   const repeatedCodes = groupsOf(entries, ({ code }) => code).map(
     (group) => `\`${group[0].code}\` is declared ${group.length} times: ${group.map(({ file }) => file).join(", ")}`,
   );
-  const repeatedTexts = groupsOf(entries, ({ severity, text }) => JSON.stringify([severity, text])).map(
-    (group) => `${group.map(place).join(" and ")} have the same severity and text; declare the diagnostic once and import its table`,
+  const repeatedTexts = groupsOf(entries, ({ severity, text, note }) => JSON.stringify([severity, text, note])).map(
+    (group) => `${group.map(place).join(" and ")} have the same severity, text and note; declare the diagnostic once and import its table`,
   );
   const blankNames = entries.flatMap((entry) =>
     [entry.text, entry.example, entry.note].flatMap((text) =>
@@ -94,7 +95,7 @@ export const wordingProblems = (entries) =>
   entries.flatMap((entry) => WORDING_RULES.filter(([, breaks]) => breaks(entry)).map(([problem]) => `${place(entry)} ${problem}`));
 
 export function quoteProblems(root, files, entries) {
-  const tests = files.filter((file) => TEST_PATH.test(file) && TEST_FILE.test(file) && !TABLE_FILE.test(file));
+  const tests = files.filter((file) => TEST_PATH.test(file) && TEST_FILE.test(file) && !TABLE_FILE.test(file) && !file.startsWith(LUAU_CASES));
   return quotedTexts(
     entries,
     tests.map((file) => ({ file, read: () => readFileSync(path.join(root, file), "utf8") })),

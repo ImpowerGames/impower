@@ -13,6 +13,12 @@ a-function-expression-keeps-its-multiline-code-body-8e7999c3
 a-function-expression-keeps-its-multiline-code-body-91907871
 a-real-function-keeps-its-multiline-do-block-do-comment-return-5-end
 a-real-function-keeps-its-multiline-do-block-do-return-5-end
+branch-displays-return-1-2-and-the-next-line
+branch-displays-return-5-and-the-next-line
+branch-displays-return-5-still-prose-and-the-next-line
+branch-displays-return-and-the-next-line-2456f58c
+branch-displays-return-and-the-next-line-bd87b575
+branch-displays-return-to-the-village-and-the-next-line
 conditional-displays-return-1-2-and-the-next-line
 conditional-displays-return-5-and-the-next-line
 conditional-displays-return-5-still-prose-and-the-next-line

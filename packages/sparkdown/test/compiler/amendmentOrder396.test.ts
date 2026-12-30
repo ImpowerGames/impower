@@ -7,6 +7,7 @@ import { Op } from "../../src/program/ProgramInstructions";
 import { errorsOf, MAIN_URI, programCompiler, programSession, rootChunks, warningsOf } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -205,7 +206,7 @@ const reportsIn = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
     .flat()
     .filter(({ severity, origin }) => severity === 1 || origin === "types" || origin === "definition-values")
-    .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
+    .map(({ code, data, message, range }) => ({ message: reportText({ code, message, data }), range }));
 
 const reports = (block: string) => reportsIn(projectOf(block).compile().program);
 
@@ -216,10 +217,10 @@ const typedReports = async (block: string) => {
 
 describe("a value a definition cannot hold", () => {
   test.each([
-    ["price = ware.lamp.prcie", "Cannot find item or path named `ware.lamp.prcie`. Did you mean `ware.lamp.price`?"],
+    ["price = ware.lamp.prcie", coded("refused-path-with-match", { path: "ware.lamp.prcie", match: "ware.lamp.price" })],
     ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Expected this to be 'number', but got 'string'"],
-    ["price = ware.stand", "Cannot find item or path named `ware.stand`"],
+    ["price = ware.stand", coded("unresolved-path", { path: "ware.stand" })],
     [
       "price = ...",
       "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",
@@ -281,7 +282,7 @@ describe("a name reported as a duplicate", () => {
     const [twice, ...rest] = reports(LAMP);
     expect(rest).toEqual([]);
     expect(twice!.message).toBe(
-      "Redefinition of ware `lamp`, previously defined at line 5. Use `override ware.lamp { … }` to change it.",
+      coded("redefinition", { definition: "ware `lamp`", line: 5, form: "override ware.lamp { … }" }),
     );
     const block = "override ware.lamp {\n  price = 2\n}";
     expect(reports([LAMP, block, block].join("\n"))).toEqual([twice]);

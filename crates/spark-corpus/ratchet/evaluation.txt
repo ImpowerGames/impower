@@ -2,6 +2,7 @@ arithmetic
 basic-string-literals-variable-inline-world-literal
 comparison-operators
 compound-assignment-all-variants
+evaluate-function-mid-narrative-preserves-call-stack-state-across-calls
 evaluate-function-returning-a-divert-target
 exponentiation-luau
 factorial-by-reference-table-param-as-pseudo-ref
@@ -10,3 +11,4 @@ floor-division-luau
 increment-decrement-compound-assignment
 literal-unary
 operator-associativity-and-precedence-luau
+string-concatenation-luau

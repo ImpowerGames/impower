@@ -12,7 +12,9 @@ import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
 import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { severityOf } from "../diagnostics/loweringDiagnostics";
+import { publishedDataField, wordingOfReport } from "../diagnostics/wordedDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
@@ -23,8 +25,10 @@ import {
   DiagnosticTag,
   type DeferredStoryDiagnostic,
   type DiagnosticOrigin,
+  type PlainText,
 } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
+import builtinNameDiagnostics from "../validators/script/builtinGlobalNames.diagnostics.ts";
 import {
   REPORTED_WHERE_WRITTEN,
   unsupportedConstructMessage,
@@ -146,6 +150,8 @@ export function reportUnreachableBranches(
   }
 }
 
+const reportedParts = (reported: Reported) => ({ ...wordingOfReport(reported), ...publishedDataField(undefined, reported) });
+
 export function reportBuiltinGlobalCollisions(
   parsedStory: Story,
   names: ReadonlySet<string>,
@@ -153,10 +159,10 @@ export function reportBuiltinGlobalCollisions(
   uri: string,
 ): void {
   const reported = new Set<string>();
-  const report = (
-    message: string,
+  const push = (
+    worded: Reported | PlainText,
     dm: DebugMetadata | null | undefined,
-    severity: DiagnosticSeverity = DiagnosticSeverity.Error,
+    unconvertedSeverity: DiagnosticSeverity = DiagnosticSeverity.Error,
   ): void => {
     if (!dm) {
       return;
@@ -164,6 +170,8 @@ export function reportBuiltinGlobalCollisions(
     const diagUri = dm.filePath || uri;
     const line = dm.startLineNumber - 1;
     const startCharacter = dm.startCharacterNumber - 1;
+    const { message, severity, ...published } =
+      typeof worded === "string" ? { message: worded, severity: unconvertedSeverity } : { ...reportedParts(worded), message: worded.message.value };
     const key = `${diagUri}:${line}:${startCharacter}:${message}`;
     if (reported.has(key)) {
       return;
@@ -176,7 +184,7 @@ export function reportBuiltinGlobalCollisions(
     if (diagnostic) {
       program.diagnostics ??= {};
       program.diagnostics[diagUri] ??= [];
-      program.diagnostics[diagUri].push(diagnostic);
+      program.diagnostics[diagUri].push({ ...diagnostic, ...published });
     }
   };
   for (const child of parsedStory.content ?? []) {
@@ -188,8 +196,8 @@ export function reportBuiltinGlobalCollisions(
     ) {
       const name = child.identifier?.name;
       if (name && names.has(name)) {
-        report(
-          `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
+        push(
+          report(builtinNameDiagnostics["builtin-global-name"], { name }),
           child.identifier?.debugMetadata,
         );
       }
@@ -197,7 +205,7 @@ export function reportBuiltinGlobalCollisions(
   }
   for (const { name, divert, warning } of parsedStory.builtinGlobalDiverts) {
     const target = divert instanceof Divert ? divert.pathIdentifiers?.[0] : null;
-    report(
+    push(
       warning
         ? `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``
         : `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``,

@@ -1,12 +1,12 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { type ConfigField, configDefineFields, readDefine } from "../../lower/define/configDefineReading";
 import { defineHeader, defineWrittenKindNode } from "../../syntax/defineSyntax";
 import { AstExprConstantString } from "../../typecheck/luau/Ast";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { LAYOUTS_LISTING } from "../tables/slotLists";
-
-export const INITIAL_LAYOUT_CODE = "initial-layout";
+import diagnostics from "./initialLayouts.diagnostics.ts";
 
 const SETTING = "layouts_initial";
 
@@ -44,21 +44,7 @@ export const INITIAL_LAYOUTS: StatementValidator<NodeView> = {
         .flatMap(({ field: { value } }) => (value.kind === "table" ? namesIn(value.fields) : []))
         .flatMap(({ name, from, to }): Outcome[] => {
           const [outer] = read.get(LAYOUTS_LISTING, name);
-          return outer
-            ? [
-                {
-                  kind: "diagnostic",
-                  from: base + from,
-                  to: base + to,
-                  code: INITIAL_LAYOUT_CODE,
-                  severity: DiagnosticSeverity.Warning,
-                  message: {
-                    kind: "markdown",
-                    value: `\`${name}\` shows inside \`${outer}\`: \`layouts_initial\` names layouts that open on their own`,
-                  },
-                },
-              ]
-            : [];
+          return outer ? [validationDiagnostic(report(diagnostics["initial-layout"], { layout: name, layout_outer: outer }), base + from, base + to)] : [];
         });
     });
   },

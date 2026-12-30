@@ -1,42 +1,35 @@
 import { blockCommentOpener, commentAt } from "../../syntax/codeComments";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { DiagnosticSeverity, KEYWORD_LINE_CODE, type KeywordLineData } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import type { KeywordLineData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import { KEYWORD_LINES, readKeywordLine, type KeywordLine } from "../../typecheck/bridge/keywordLineReading";
+import diagnostics from "./keywordLines.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
-const DOES: Readonly<Record<string, string>> = {
-  scene: "opens a scene",
-  branch: "opens a branch",
-  choose: "opens a menu",
-  for: "opens a loop",
-  while: "opens a loop",
-  repeat: "opens a loop",
-  elseif: "opens the next part of a block",
-  else: "opens the last part of a block",
-  then: "opens the last part of a menu",
-  end: "closes a block",
-  until: "closes a loop",
-  label: "names a place",
-  done: "ends the flow",
-  fin: "ends the story",
-};
+const ALTERNATORS: ReadonlySet<string> = new Set(["queue", "cycle", "chain", "shuffle"]);
 
-const TAKES: Readonly<Record<string, string>> = {
-  scene: "only a name, parameters and tags",
-  branch: "only a name, parameters and tags",
-  if: "only a condition and `then`",
-  elseif: "only a condition and `then`",
-  for: "only a loop's values and `do`",
-  while: "only a condition and `do`",
-  until: "only a condition",
-  match: "only a value",
-  plural: "only a value",
-  label: "only a name",
-};
+const STARTS_TEXT = {
+  scene: diagnostics["text-starts-with-scene"],
+  branch: diagnostics["text-starts-with-branch"],
+  choose: diagnostics["text-starts-with-choose"],
+  then: diagnostics["text-starts-with-then"],
+  if: diagnostics["text-starts-with-if"],
+  elseif: diagnostics["text-starts-with-elseif"],
+  else: diagnostics["text-starts-with-else"],
+  for: diagnostics["text-starts-with-for"],
+  while: diagnostics["text-starts-with-while"],
+  repeat: diagnostics["text-starts-with-repeat"],
+  until: diagnostics["text-starts-with-until"],
+  end: diagnostics["text-starts-with-end"],
+  label: diagnostics["text-starts-with-label"],
+  done: diagnostics["text-starts-with-done"],
+  fin: diagnostics["text-starts-with-fin"],
+} as const;
 
-const ALTERNATORS: ReadonlySet<string> = new Set(["queue", "cycle", "chain", "shuffle", "match", "plural"]);
-
-const VALUE: Readonly<Record<string, string>> = { until: "condition", match: "value", plural: "value" };
+const ON_ARM_LINE = {
+  scene: diagnostics["scene-on-arm-line"],
+  branch: diagnostics["branch-on-arm-line"],
+} as const;
 
 const LONGEST_QUOTE = 48;
 
@@ -53,41 +46,75 @@ function quote(text: string): string {
   return longest > 0 ? `${fence} ${short} ${fence}` : `${fence}${short}${fence}`;
 }
 
-function place({ keyword, part }: KeywordLine): string {
-  if (keyword === "label") return `\`label ${part}\``;
-  if (VALUE[keyword]) return `the ${VALUE[keyword]} of \`${keyword}\``;
-  return part === "then" || part === "do" ? `the \`${part}\` of this \`${keyword}\`` : `\`${part ?? keyword}\``;
-}
-
 const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
 
-function commentRemedy(text: string): string {
-  if (commentAt(text)?.isBlock === false) return `Write it as ${quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd())}.`;
+function commentWithSlashes(text: string): string | undefined {
+  if (commentAt(text)?.isBlock === false) return quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd());
   const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
   const after = text.replace(CLOSED_COMMENT, "").trim();
-  if (blockCommentOpener(after) || after.startsWith("/*")) return "Write it on a line of its own.";
-  return `Write it as ${quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd())}.`;
+  if (blockCommentOpener(after) || after.startsWith("/*")) return undefined;
+  return quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd());
 }
 
-function remedy({ keyword, is, rest }: KeywordLine): string {
-  if (is === "comment") return commentRemedy(rest.text);
-  if (is === "elseif") return "Write `elseif`, as one word, to test another condition.";
-  if (is === "block") return "Put each part of the block on a line of its own.";
-  if (!/[\p{L}\p{N}]/u.test(rest.text)) return `Remove ${quote(rest.text)}.`;
-  if (ALTERNATORS.has(keyword)) return "Write each arm on a line of its own, as `| ...`.";
-  const written = quote(rest.text.replace(/^[;\s]+/, ""));
-  return keyword === "done" || keyword === "fin" ? `Write ${written} on a line of its own.` : `Write ${written} on the next line.`;
+type After = { place: "keyword"; header: string } | { place: "part"; part: string; keyword: string } | { place: "condition"; keyword: string } | { place: "value"; keyword: string };
+
+function placeOf({ keyword, part }: KeywordLine): After {
+  if (keyword === "label") return { place: "keyword", header: `label ${part}` };
+  if (keyword === "until") return { place: "condition", keyword };
+  if (keyword === "match" || keyword === "plural") return { place: "value", keyword };
+  return part === "then" || part === "do" ? { place: "part", part, keyword } : { place: "keyword", header: part ?? keyword };
 }
 
-function messageOf(line: KeywordLine, written: string): string {
-  const { keyword, is } = line;
-  if (is === "flow") {
-    return `\`${keyword}\` opens a ${keyword}, and a ${keyword} can't start on an arm's line. To show this line as text, write ${quote(`\\${written}`)}.`;
+function commentReport(after: After, text: string): Reported {
+  const comment = commentWithSlashes(text);
+  if (after.place === "part") {
+    const { part, keyword } = after;
+    return comment === undefined
+      ? report(diagnostics["comment-over-lines-after-keyword-part"], { part, keyword })
+      : report(diagnostics["comment-after-keyword-part"], { part, keyword, comment });
   }
-  if (is === "prose") {
-    return `\`${keyword}\` ${DOES[keyword] ?? "opens a block"} here, and ${TAKES[keyword] ?? "nothing"} can follow it on its line. To show this line as text, write ${quote(`\\${written}`)}.`;
-  }
-  return `${is === "comment" ? "Only a `//` comment" : "Nothing"} can follow ${place(line)} on its line. ${remedy(line)}`;
+  const header = after.place === "keyword" ? after.header : after.keyword;
+  return comment === undefined ? report(diagnostics["comment-over-lines-after-keyword"], { header }) : report(diagnostics["comment-after-keyword"], { header, comment });
+}
+
+function symbolsReport(after: After, symbols: string): Reported {
+  const text = quote(symbols);
+  if (after.place === "keyword") return report(diagnostics["symbols-after-keyword"], { header: after.header, text });
+  if (after.place === "part") return report(diagnostics["symbols-after-keyword-part"], { part: after.part, keyword: after.keyword, text });
+  return report(diagnostics[`symbols-after-keyword-${after.place}`], { keyword: after.keyword, text });
+}
+
+function blockReport(after: After): Reported {
+  if (after.place === "part") return report(diagnostics["block-after-keyword-part"], { part: after.part, keyword: after.keyword });
+  if (after.place === "keyword") return report(diagnostics["block-after-keyword"], { header: after.header });
+  return report(diagnostics["block-after-keyword-value"], { keyword: after.keyword });
+}
+
+function textReport(after: After, keyword: string, written: string): Reported {
+  if (after.place === "value") return report(diagnostics["text-after-alternator-value"], { keyword });
+  const text = quote(written.replace(/^[;\s]+/, ""));
+  if (after.place === "condition") return report(diagnostics["text-after-keyword-condition"], { keyword, text });
+  if (after.place === "part") return report(diagnostics["text-after-keyword-part"], { part: after.part, keyword, text });
+  const { header } = after;
+  if (ALTERNATORS.has(keyword)) return report(diagnostics["text-after-alternator"], { header });
+  return report(diagnostics[keyword === "done" || keyword === "fin" ? "text-after-flow-end" : "text-after-keyword"], { header, text });
+}
+
+function startsTextReport(keyword: string, written: string): Reported {
+  const escaped = quote(`\\${written}`);
+  if (Object.hasOwn(STARTS_TEXT, keyword)) return report(STARTS_TEXT[keyword as keyof typeof STARTS_TEXT], { escaped });
+  return report(diagnostics[keyword === "match" || keyword === "plural" ? "text-starts-with-value-keyword" : "text-starts-with-block-keyword"], { keyword, escaped });
+}
+
+function reportOf(line: KeywordLine, written: string): Reported {
+  const { keyword, is, rest } = line;
+  if (is === "flow") return report(ON_ARM_LINE[keyword as keyof typeof ON_ARM_LINE], { escaped: quote(`\\${written}`) });
+  if (is === "prose") return startsTextReport(keyword, written);
+  if (is === "elseif") return report(diagnostics["if-after-else"]);
+  const after = placeOf(line);
+  if (is === "comment") return commentReport(after, rest.text);
+  if (is === "block") return blockReport(after);
+  return /[\p{L}\p{N}]/u.test(rest.text) ? textReport(after, keyword, rest.text) : symbolsReport(after, rest.text);
 }
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
@@ -114,12 +141,7 @@ export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
       const from = line.is === "prose" || line.is === "flow" ? line.from : line.rest.from;
       return [
         {
-          kind: "diagnostic",
-          from: from - start,
-          to: line.to - start,
-          code: KEYWORD_LINE_CODE,
-          severity: DiagnosticSeverity.Error,
-          message: diagnosticMarkup(messageOf(line, read(line.from, line.to))),
+          ...validationDiagnostic(reportOf(line, read(line.from, line.to)), from - start, line.to - start),
           ...dataOf(line, linesIn(read(line.from, from))),
         },
       ];

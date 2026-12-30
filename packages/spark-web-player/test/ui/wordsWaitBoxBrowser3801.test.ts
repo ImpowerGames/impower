@@ -278,14 +278,36 @@ end
     return { seen, told, typed, moves, moved, appears, heard, busy, at: (i: number) => seen[i]!.at };
   };
 
+  const SLIDES = {
+    bubble: 'transition = "translate 0.5s linear"\n  (@initial) { translate = "-40px 0" }',
+    lasts: 500,
+    done: (now: Place, end: Place) => 1 - (end.left - now.left) / (40 * (end.width / 300)),
+  };
+
+  const GROWS = {
+    bubble: 'transition = "width 0.15s linear"\n  (@initial) { width = "60px" }',
+    lasts: 150,
+    done: (now: Place, end: Place) => (now.width / end.width - 60 / 300) / (1 - 60 / 300),
+  };
+
+  const FRAME_MS = 17;
+
   test.each([
-    ["slides in", 'transition = "translate 0.5s linear"\n  (@initial) { translate = "-40px 0" }'],
-    ["grows for less than the sound takes to come out", 'transition = "width 0.15s linear"\n  (@initial) { width = "60px" }'],
-  ])("a new entry that %s waits for the sound's delay once", async (_, bubble) => {
-    const { seen, told, typed, moves, moved, heard, at } = read(await follow(PHONE({ thread: 'transition = "layout 0.2s linear"', bubble }), 250), 250);
-    expect(moved, told).toBeGreaterThan(100);
-    expect(typed, told).toBeGreaterThan(moves[0]!);
-    expect(shortest(seen, moves[0]!, typed - 1), told).toBeLessThan(250 + 50);
+    ["slides in", SLIDES, {}],
+    ["grows for less than the sound takes to come out", GROWS, {}],
+    ["slides in while the page is busy", SLIDES, { gap: { before: 0, after: 200 } }],
+    ["grows while the page is busy", GROWS, { gap: { before: 0, after: 200 } }],
+    ["is still growing after the page was busy", GROWS, { gap: { before: 70, after: 130 } }],
+  ])("a new entry that %s waits for the sound's delay once", async (_, { bubble, lasts, done }, fault) => {
+    const { seen, told, typed, moves, moved, heard, at } = read(await follow(PHONE({ thread: 'transition = "layout 0.2s linear"', bubble }), 250, undefined, fault), 250);
+    const came = seen.findIndex(({ places }) => places.length > 1);
+    const played = (i: number) => lasts * done(seen[i]!.places[1]!, seen.at(-1)!.places[1]!);
+    const unseen = moves.reduce((ms, i) => ms + Math.max(0, played(i) - played(i - 1) - longest(seen, i, i)), played(came));
+    const starts = moves[0] ?? came;
+    expect(unseen, told).toBeLessThan(longest(seen, came, came) + FRAME_MS);
+    expect(moved, told).toBeGreaterThan(lasts - unseen - 50);
+    expect(typed, told).toBeGreaterThan(starts);
+    expect(shortest(seen, starts, typed - 1), told).toBeLessThan(250 + 50);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);

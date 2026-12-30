@@ -1,1 +1,15 @@
+a-b-c-last-target-is-plain-divert
+a-b-c-trailing-arrow-makes-last-target-a-tunnel-too
+a-dotted-target-takes-its-arguments-as-a-relative-one-does-1642
+a-dotted-target-takes-its-arguments-as-a-relative-one-does-1642-2
+basic-tunnel-f-call-return
+compare-divert-targets-with-place-as-a-first-class-value
+complex-tunnels-chained-parameterized-tunnel-calls
+divert-in-conditional-rewrite-of-inkjs-divert-in-conditional-ink
+divert-targets-with-parameters-place-5
 done-stops-flow
+same-line-divert-is-inline
+tunnel-onwards-after-tunnel-x-chained-pop
+tunnel-onwards-divert-after-with-arg-b-5-3
+tunnel-onwards-divert-override-b-jumps-to-b-not-caller
+tunnel-onwards-to-a-divert-target-stored-in-a-function-parameter

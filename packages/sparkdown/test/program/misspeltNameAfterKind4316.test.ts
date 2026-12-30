@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
+import { coded } from "../reportText";
+import { refusedPath, unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -10,11 +12,7 @@ const messagesOf = (lines: string[], seedBuiltinsIntoStory = true) => {
   return [...errorsOf(program), ...warningsOf(program)];
 };
 
-const missing = (path: string, ...matches: string[]) => {
-  const names = matches.map((match) => `\`${match}\``).join(", ");
-  const question = matches.length > 0 ? `. Did you mean ${matches.length > 1 ? "one of " : ""}${names}?` : "";
-  return `Cannot find item or path named \`${path}\`${question}`;
-};
+const missing = unresolvedPath;
 
 const WARES = [
   "define ware { price = 1, box = { deep = 3 } }",
@@ -67,8 +65,8 @@ describe("a misspelt name after one of the script's own kinds (I-4316)", () => {
   test("keeps the one message a name nothing declares, a picture and an animation have", () => {
     const read = (value: string) => messagesOf([...WARES, `define tool { declare c = ${value} }`]);
     expect(read("nope.size")).toEqual([[WARES.length, missing("nope.size")]]);
-    expect(read("animation.spni")).toEqual([[WARES.length, "Cannot find animation named `spni`"]]);
-    expect(read("ware.lamp.prcie")).toEqual([[WARES.length, missing("ware.lamp.prcie", "ware.lamp.price")]]);
+    expect(read("animation.spni")).toEqual([[WARES.length, coded("unresolved-name", { type: "animation", name: "spni" })]]);
+    expect(read("ware.lamp.prcie")).toEqual([[WARES.length, refusedPath("ware.lamp.prcie", "ware.lamp.price")]]);
   });
 });
 

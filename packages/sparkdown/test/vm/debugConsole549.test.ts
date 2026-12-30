@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { fixedHost } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
 import { script, vmOf } from "./storyVmHarness";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const CALLS = script(
   "scene start",
@@ -75,9 +77,9 @@ describe("debug.console", () => {
   test("a name it does not have is reported by its whole path, and calls nil", () => {
     const unresolved = Object.values(compileScript(CALLS).program.diagnostics ?? {})
       .flat()
-      .map(({ message }) => (typeof message === "string" ? message : message.value))
-      .filter((message) => message.startsWith("Cannot find"));
-    expect(unresolved).toEqual(["Cannot find item or path named `debug.console.opne`"]);
+      .map(({ code, data, message }) => (reportText({ code, message, data })))
+      .filter((message) => isUnresolved(message));
+    expect(unresolved).toEqual([coded("unresolved-path", { path: "debug.console.opne" })]);
     const { result, toggles } = called("misspelled");
     expect(result).toMatchObject({ ok: false });
     expect(JSON.stringify(result)).toContain("attempt to call a nil value");

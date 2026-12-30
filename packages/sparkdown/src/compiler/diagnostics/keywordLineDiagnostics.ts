@@ -3,17 +3,18 @@ import { flowBlocksAt } from "../syntax/cstTraversal";
 import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import {
   DiagnosticSeverity,
-  KEYWORD_LINE_CODE,
   LOWERING_CODE,
   SYNTAX_ERROR_CODE,
-  UNCLOSED_BRANCH_CODE,
-  UNCLOSED_SCENE_CODE,
   VALIDATION_CODE,
   type KeywordLineData,
   type Position,
   type SparkDiagnostic,
 } from "../types/diagnosticTypes";
 import type { DiagnosticDocument } from "../types/documentTypes";
+import sceneStructure from "../validators/script/sceneStructure.diagnostics.ts";
+import keywordLines from "../validators/syntax/keywordLines.diagnostics.ts";
+
+export const KEYWORD_LINE_CODES: ReadonlySet<unknown> = new Set(Object.keys(keywordLines));
 
 const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE, LOWERING_CODE]);
 
@@ -24,7 +25,7 @@ export type KeywordLines = ReadonlyMap<number, { markWidth: number }>;
 export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): KeywordLines =>
   new Map(
     (diagnostics ?? []).flatMap((d) => {
-      if (d.code !== KEYWORD_LINE_CODE) return [];
+      if (!KEYWORD_LINE_CODES.has(d.code)) return [];
       const { headerLinesAbove = 0, markWidth = 0 } = dataOf(d);
       const first = d.range.start.line - headerLinesAbove;
       return Array.from({ length: headerLinesAbove + 1 }, (_, below) => [first + below, { markWidth: below === 0 ? markWidth : 0 }] as const);
@@ -57,14 +58,14 @@ interface Scene {
 
 const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
 
-const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([...UNCLOSED_BLOCK_CODES, UNCLOSED_SCENE_CODE, UNCLOSED_BRANCH_CODE]);
+const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([...UNCLOSED_BLOCK_CODES, sceneStructure["unclosed-scene"].code, sceneStructure["unclosed-branch"].code]);
 
 const goesOnFromAbove = ({ code, message }: SparkDiagnostic): boolean =>
   READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value);
 
 function scenesWithOpenedBlock(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree): Scene[] {
   return diagnostics.flatMap((d) => {
-    if (d.code !== KEYWORD_LINE_CODE || !dataOf(d).opensBlock) return [];
+    if (!KEYWORD_LINE_CODES.has(d.code) || !dataOf(d).opensBlock) return [];
     const blocks = flowBlocksAt(tree, document.offsetAt(d.range.start));
     return blocks.length > 0 ? [{ from: Math.min(...blocks.map(({ from }) => from)), to: Math.max(...blocks.map(({ to }) => to)) }] : [];
   });
@@ -82,7 +83,7 @@ export function oneReportPerKeywordLine(
   return diagnostics.filter((diagnostic) => {
     const { code, severity, range } = diagnostic;
     const { line, character } = range.start;
-    if (code === KEYWORD_LINE_CODE) return true;
+    if (KEYWORD_LINE_CODES.has(code)) return true;
     if (lines.has(line)) return !isOnKeywordLine(diagnostic, lines);
     if (severity !== DiagnosticSeverity.Error) return true;
     if (tokensAfter.get(line) === character && goesOnFromAbove(diagnostic)) return false;

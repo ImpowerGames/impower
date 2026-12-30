@@ -600,6 +600,121 @@ describe("the pictures of a line", () => {
     expect(t.said()).toEqual(["drop exits a", "ui/write-image a"]);
   });
 
+  describe("that is left before its motion ends", () => {
+    const left = (length: number, now: number) => {
+      const t = motionsOf();
+      t.beatOf(1000);
+      t.motions.notePicture([t.elements["a"]!], () => picture(), { length });
+      t.motions.settleBeat();
+      t.now.time = now;
+      t.beatOf(now);
+      t.said();
+      return t;
+    };
+
+    test("is written at once when a later line is shown whole, before that line's own", () => {
+      const t = left(5000, 2000);
+      t.beatOf(3000);
+      t.motions.notePicture([t.elements["b"]!], () => picture());
+      t.motions.settleBeatPictures();
+      expect(t.said()).toEqual(["drop exits a,b", "ui/write-image a", "ui/write-image b"]);
+      t.beatOf(3500);
+      t.motions.settleBeatPictures();
+      expect(t.said()).toEqual([]);
+    });
+
+    test("is left alone once its motion has ended, or when it has none that ends", () => {
+      const ended = left(5000, 2000);
+      ended.now.time = 7000;
+      ended.motions.settleBeatPictures();
+      expect(ended.said()).toEqual([]);
+      const looping = left(0, 2000);
+      looping.motions.settleBeatPictures();
+      expect(looping.said()).toEqual([]);
+    });
+
+    test("goes on for as long as the story has waited", () => {
+      const t = left(5000, 2000);
+      t.now.time = 7000;
+      t.now.settledStoryLag = 3000;
+      t.motions.settleBeatPictures();
+      expect(t.said()).toEqual(["drop exits a", "ui/write-image a"]);
+    });
+
+    test("is timed from when its line was left, when that line had not started", () => {
+      const t = motionsOf();
+      t.beatOf(1000);
+      t.motions.notePicture([t.elements["a"]!], () => picture(), { length: 500 });
+      t.beatOf(NOW);
+      t.said();
+      t.now.time = NOW + 400;
+      t.motions.settleBeatPictures();
+      expect(t.said()).toEqual(["drop exits a", "ui/write-image a"]);
+    });
+
+    test("ends no later for a pause that came before its line started", () => {
+      const pausedThenLeft = () => {
+        const t = motionsOf();
+        t.beatOf(1000);
+        t.motions.notePicture([t.elements["a"]!], () => picture(), { length: 1000 });
+        t.now.settledStoryLag = 5000;
+        t.now.time = 6000;
+        return t;
+      };
+      const settledAt = (t: ReturnType<typeof motionsOf>, time: number) => {
+        t.said();
+        t.now.time = time;
+        t.motions.settleBeatPictures();
+        return t.said();
+      };
+      const unstarted = (time: number) => {
+        const t = pausedThenLeft();
+        t.beatOf(6000);
+        return settledAt(t, time);
+      };
+      expect(unstarted(6900)).toEqual(["drop exits a", "ui/write-image a"]);
+      expect(unstarted(7100)).toEqual([]);
+      const startedLate = async (time: number) => {
+        const t = pausedThenLeft();
+        const beat = t.motions.beat!;
+        beat.asks.push({ writes: [], answer: Promise.resolve(undefined) } as never);
+        t.motions.beatSent(beat, true);
+        await answered();
+        expect(beat.started).toBe(true);
+        t.now.time = 6500;
+        t.beatOf(6500);
+        return settledAt(t, time);
+      };
+      return Promise.all([
+        expect(startedLate(6900)).resolves.toEqual(["drop exits a", "ui/write-image a"]),
+        expect(startedLate(7100)).resolves.toEqual([]),
+      ]);
+    });
+
+    test("gives way to a later line's picture, and comes before a later line's animation of it", () => {
+      const replaced = left(5000, 2000);
+      replaced.motions.notePicture([replaced.elements["a"]!], () => picture());
+      replaced.motions.settleBeatPictures();
+      expect(replaced.said()).toEqual(["drop exits a", "ui/write-image a"]);
+      const animated = left(5000, 2000);
+      animated.motions.notePicture([animated.elements["a"]!], () => picture(), { length: 100, replaces: false });
+      animated.beatOf(3000);
+      animated.motions.settleBeatPictures();
+      expect(animated.said()).toEqual(["drop exits a", "ui/write-image a", "ui/write-image a"]);
+    });
+
+    test("is forgotten when its element is written or gone", () => {
+      const written = left(5000, 2000);
+      written.motions.supersedeBeatPictures([written.elements["a"]!]);
+      written.motions.settleBeatPictures();
+      expect(written.said()).toEqual([]);
+      const gone = left(5000, 2000);
+      gone.now.gone.add(gone.elements["a"]!);
+      gone.motions.settleBeatPictures();
+      expect(gone.said()).toEqual([]);
+    });
+  });
+
   test("after the line has been shown whole, no picture is kept or built", () => {
     const t = motionsOf();
     t.beatOf();

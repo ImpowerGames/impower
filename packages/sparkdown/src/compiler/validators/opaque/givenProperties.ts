@@ -53,22 +53,24 @@ import {
 import { sparkdownValue } from "../../typecheck/luau/AstUtils";
 import { armFlowOf } from "../../typecheck/luau/DataFlowGraph";
 import type { Location } from "../../typecheck/luau/Location";
-import { DiagnosticSeverity, LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range, type SparkDiagnostic } from "../../types/diagnosticTypes";
+import type { Range, SparkDiagnostic } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { closeMatchOf } from "../../diagnostics/messageFormatting";
+import { publishedDataField, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 import { isLuauName } from "../../syntax/ruleNames";
 import { isRecursiveType, knownDefinitionProperties, writesProperty } from "../tables/definitionProperties";
 import { isDescribed, type Level, levelsInField, listedIn, namesKey, ownLevel, takesAnyKey, undeclaredIn } from "../tables/heldDefinitions";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
-import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
-import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
+import { listGaps } from "./definitionLists";
+import listDiagnostics from "./definitionLists.diagnostics.ts";
+import { numbersOutOfRange, outOfRangeReport, type Schemas } from "./definitionRanges";
+import diagnostics from "./givenProperties.diagnostics.ts";
 import { type CheckedDocument, type DefinitionWarning, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
 import { refusedGivenValues, withoutValuesAt } from "./givenValueRules";
 import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
 
-const UNUSED_CODE = "UnusedNewArgument";
-const UNKNOWN_NAME_CODE = "CannotExtendTable";
 const INIT = "init";
 const SELF = "self";
 
@@ -391,14 +393,14 @@ class GivenToNew {
     const { start } = rangeIn(part, unused[0]!.location);
     const { end } = rangeIn(part, unused.at(-1)!.location);
     const kind = writtenAs(target);
-    this.report({ start, end }, UNUSED_CODE, { message: `\`${kind}\` has no \`init\`, so this is not used. \`new\` takes only a table of its properties here: \`new ${kind} { … }\`.` });
+    this.push({ start, end }, report(diagnostics["unused-new-argument"], { kind }));
   }
 
   private unnamed(target: DefinedTarget, { items }: AstExprTable, part: ReadPart): void {
     const kind = writtenAs(target);
     for (const { kind: form, value } of items) {
       if (form !== TableItemKind.List || !holdsValue(value)) continue;
-      this.report(rangeIn(part, value.location), UNUSED_CODE, { message: `This has no name, so it sets no property of \`${kind}\`. Write the property's name before it: \`new ${kind} { NAME = … }\`.` });
+      this.push(rangeIn(part, value.location), report(diagnostics["unnamed-new-property"], { kind }));
     }
   }
 
@@ -426,13 +428,13 @@ class GivenToNew {
     return places;
   }
 
-  private report(range: Range, code: string, told: Pick<SparkDiagnostic, "message" | "data">): void {
+  private push(range: Range, reported: Reported, data?: object): void {
     if (this.hasError(range)) return;
-    this.diagnostics.push({ range, code, severity: DiagnosticSeverity.Warning, ...told, source: LANGUAGE_NAME, origin: "types" });
+    this.diagnostics.push({ range, ...wordingOfReport(reported), ...publishedDataField(data, reported), source: LANGUAGE_NAME, origin: "types" });
   }
 
-  private warn(range: Range, code: string, message: string): void {
-    if (!this.hasError(range)) this.warnings.push({ range, code, message });
+  private warn(range: Range, report: Reported): void {
+    if (!this.hasError(range)) this.warnings.push({ range, report });
   }
 
   private table(target: DefinedTarget, given: AstExprTable, part: ReadPart): void {
@@ -443,9 +445,9 @@ class GivenToNew {
     this.unnamed(target, given, part);
     this.names([ownLevel(this.definitions.view, target.type, target.name, true)], fields, (field) => rangeIn(part, keys.get(field)!));
     for (const found of numbersOutOfRange(fields, target, this.schemas)) {
-      this.warn(rangeIn(part, locations.get(found.field.value.span)!), OUT_OF_RANGE_CODE, outOfRangeMessage(found));
+      this.warn(rangeIn(part, locations.get(found.field.value.span)!), outOfRangeReport(found));
     }
-    for (const item of listGaps(fields, target, this.definitions.view)) this.warn(rangeIn(part, keys.get(item)!), LIST_GAP_CODE, LIST_GAP_MESSAGE);
+    for (const item of listGaps(fields, target, this.definitions.view)) this.warn(rangeIn(part, keys.get(item)!), report(listDiagnostics["list-gap"]));
     const units = givenValuesUnits(
       {
         target,
@@ -533,12 +535,12 @@ class GivenToNew {
   private unknownName(levels: readonly Level[], key: string, range: Range): void {
     const { starts } = this.document.cache.lineIndex(this.document.text);
     const text = this.document.text.slice(starts[range.start.line]! + range.start.character, starts[range.end.line]! + range.end.character);
-    const found = undeclaredIn(levels, key).flatMap((undeclared) => undeclaredProperty(this.definitions, undeclared, UNKNOWN_NAME_CODE, text) ?? []);
+    const found = undeclaredIn(levels, key).flatMap((undeclared) => undeclaredProperty(this.definitions, undeclared, "write", text) ?? []);
     const told = found.find(({ data }) => data) ?? found[0];
     if (!told) return;
     const match = closeMatchOf(told.data)?.match;
     const isKey = match !== undefined && (text !== key || isLuauName(match));
-    this.report(range, UNKNOWN_NAME_CODE, isKey ? told : { message: told.message });
+    this.push(range, told.report, isKey ? told.data : undefined);
   }
 }
 

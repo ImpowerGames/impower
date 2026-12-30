@@ -1,22 +1,25 @@
 //! Call frames, and the local variables, scopes and blocks each one holds.
 //!
-//! A [`Frames`] is the call stack of a story. The frame at its bottom is the one the story's flow runs in, and each call of a function of the script pushes one above it, which the function's return pops. Every frame's locals stand in one list, its scopes in another and the blocks it is inside in a third, and a frame knows where its own begin in each, so a call and a scope allocate nothing of their own and a return gives everything a frame held back at once.
+//! A [`Frames`] is the call stack of one thread of a story. The frame at its bottom is the one the thread's flow runs in, and each call of a function of the script and each tunnel pushes one above it, which the function's or the tunnel's return pops. The bottom frame stays for as long as the thread lives, and no other frame is the flow's. Every frame's locals stand in one list, its scopes in another and the blocks it is inside in a third, and a frame knows where its own begin in each, so a call and a scope allocate nothing of their own and a return gives everything a frame held back at once.
 //!
-//! A local is the declaration of a name: the name, which of the name's declarations in its frame it is, and its value. The compiler numbers the declarations of one name that a frame can hold at once, and the name an instruction reads or writes by says which of them it may mean ([`Mark`]). A name is read by asking each scope of the frame, the innermost first, for the declarations it may mean, so a local declared in an inner scope hides one outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell.
+//! A frame's scopes stand in the order they were opened. The first is the frame's own. In a frame that runs a scene, or a branch of one, the scene's scope is the second and the branch's the third, and the scopes of the blocks the frame is inside follow them (`super::land` says how many a position has).
+//!
+//! A local is the declaration of a name: the name, which of the name's declarations in its frame it is, and its value. The compiler numbers the declarations of one name that a frame can hold at once, and the name an instruction reads or writes by says which of them it may mean ([`Mark`]). A name is read by asking each scope of the frame, the innermost first, for the declarations it may mean, so a local declared in an inner scope hides one outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell. A local that is the captured variable itself is told from one that names another's, because a thread that forks gives its copy variables of its own and shares every other.
 
 use alloc::vec::Vec;
+use core::ops::Range;
 
-use spark_program::SequenceId;
+use spark_program::{SequenceId, SymbolId};
 
 use super::flow::Position;
 use super::place::Mark;
-use crate::heap::{Marker, StringId, Trace};
+use crate::heap::{CellId, Marker, StringId, Trace};
 use crate::value::Value;
 
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
 pub(crate) const MOST_FRAMES: usize = 20_000;
 
-/// The most scopes a call stack holds open at once.
+/// How many scopes a call stack holds at the most when a frame opens one more. The scope each frame has of its own comes with the frame.
 pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
 /// One local variable: the declaration it is, and its value or the reference to its cell.
@@ -28,6 +31,8 @@ pub(crate) struct LocalSlot {
     pub(crate) number: u32,
     /// What the variable holds.
     pub(crate) value: Value,
+    /// Whether a capture moved the variable to a cell, which is then what `value` refers to. A local that refers to a variable declared elsewhere is not captured.
+    captured: bool,
 }
 
 /// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
@@ -44,8 +49,12 @@ pub(crate) struct BlockEntry {
 /// What a frame runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameKind {
-    /// The story's flow, at the bottom of the call stack.
+    /// The thread's flow, at the bottom of the call stack.
     Flow,
+    /// A flow that a tunnel entered, which returns to where the tunnel was entered.
+    Tunnel,
+    /// A scene that a caller outside the VM called, which returns when its content ends.
+    Scene,
     /// A function of the script, which returns to where it was called.
     Function,
 }
@@ -55,6 +64,8 @@ pub(crate) enum FrameKind {
 pub(crate) struct Frame {
     /// What the frame runs.
     pub(crate) kind: FrameKind,
+    /// The function, the scene or the label that the frame was entered at, or `None` for the thread's flow and for a declaration.
+    pub(crate) symbol: Option<SymbolId>,
     /// Where the story goes on when the frame returns, or `None` where it then stands nowhere.
     pub(crate) return_to: Option<Position>,
     /// How many values the stack held below the frame's own.
@@ -66,7 +77,7 @@ pub(crate) struct Frame {
     blocks: usize,
 }
 
-/// The call stack of a story.
+/// The call stack of one thread of a story.
 #[derive(Clone, Debug)]
 pub(crate) struct Frames {
     frames: Vec<Frame>,
@@ -95,12 +106,17 @@ impl Frames {
         self.locals.clear();
         self.scopes.clear();
         self.blocks.clear();
-        self.push(FrameKind::Flow, None, 0, None);
+        self.push(FrameKind::Flow, None, None, 0, None);
     }
 
     /// How many frames the call stack holds.
     pub(crate) const fn depth(&self) -> usize {
         self.frames.len()
+    }
+
+    /// How many scopes the call stack holds, those of every frame.
+    pub(crate) const fn scopes(&self) -> usize {
+        self.scopes.len()
     }
 
     /// The newest frame.
@@ -134,16 +150,18 @@ impl Frames {
         }
     }
 
-    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. The frame has one scope, which is its own for as long as it lives.
+    /// Pushes a frame of `kind`, entered at `symbol`, that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. The frame has one scope, which is its own for as long as it lives.
     pub(crate) fn push(
         &mut self,
         kind: FrameKind,
+        symbol: Option<SymbolId>,
         return_to: Option<Position>,
         stack: usize,
         output: Option<usize>,
     ) {
         self.frames.push(Frame {
             kind,
+            symbol,
             return_to,
             stack,
             output,
@@ -194,13 +212,29 @@ impl Frames {
         }
     }
 
-    /// Closes every scope of the newest frame but its own.
-    pub(crate) fn end_scopes(&mut self) {
+    /// How many scopes of the newest frame are open, its own included.
+    pub(crate) fn open_scopes(&self) -> usize {
         let own = self.top().map_or(0, |frame| frame.scopes);
-        if let Some(base) = self.scopes.get(own.saturating_add(1)).copied() {
+        self.scopes.len().saturating_sub(own)
+    }
+
+    /// Closes every scope of the newest frame past its first `count`, and drops the locals declared in them. The frame's own scope stays, whatever `count` is.
+    pub(crate) fn keep_scopes(&mut self, count: usize) {
+        let own = self.top().map_or(0, |frame| frame.scopes);
+        let kept = own.saturating_add(count.max(1));
+        if let Some(base) = self.scopes.get(kept).copied() {
             self.locals.truncate(base);
-            self.scopes.truncate(own.saturating_add(1));
+            self.scopes.truncate(kept);
         }
+    }
+
+    /// The places, among the call stack's locals, of those that the scope `scope` of the newest frame holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
+    pub(crate) fn places_in(&self, scope: usize) -> Range<usize> {
+        let own = self.top().map_or(0, |frame| frame.scopes);
+        let at = own.saturating_add(scope);
+        let end = self.scopes.get(at.saturating_add(1)).copied();
+        let start = self.scopes.get(at).copied();
+        start.map_or(0..0, |start| start..end.unwrap_or(self.locals.len()))
     }
 
     /// The place, among the call stack's locals, of the local of the newest frame that the name `name` means where its mark is `mark`. Each scope of the frame is asked in turn, the innermost first, for the declarations the mark lists, in the mark's order, and the first one a scope holds answers. `None` where the frame holds none of them.
@@ -237,19 +271,64 @@ impl Frames {
         }
     }
 
-    /// Declares the declaration `number` of the local `name` in the innermost scope of the newest frame, holding `value`, where 0 is the declaration written with no number. A declaration the scope already holds is given the value in place.
+    /// Moves the local at `place` among the call stack's locals to `cell`, which holds its value from then on. The local is a captured variable.
+    pub(crate) fn capture(&mut self, place: usize, cell: CellId) {
+        if let Some(local) = self.locals.get_mut(place) {
+            local.value = Value::VarPtr(cell);
+            local.captured = true;
+        }
+    }
+
+    /// The cell of the local at `place` among the call stack's locals, or `None` where the call stack holds no local there and where the local is no captured variable.
+    pub(crate) fn captured(&self, place: usize) -> Option<CellId> {
+        let local = self.locals.get(place).filter(|local| local.captured)?;
+        if let Value::VarPtr(cell) = local.value {
+            Some(cell)
+        } else {
+            None
+        }
+    }
+
+    /// The place among the call stack's locals, and the cell, of each local that is a captured variable.
+    pub(crate) fn captures(&self) -> impl Iterator<Item = (usize, CellId)> {
+        (0..self.locals.len()).filter_map(|place| Some((place, self.captured(place)?)))
+    }
+
+    /// Declares the declaration `number` of the local `name` in the innermost scope of the newest frame, holding `value`, where 0 is the declaration written with no number. A declaration the scope already holds is given the value in place, and is a variable of its own again where a closure had captured the one before it.
     pub(crate) fn declare(&mut self, name: StringId, number: u32, value: Value) {
         let from = self.scopes.last().copied().unwrap_or(0);
         let scope = self.locals.get_mut(from..).unwrap_or_default();
         let held = |local: &&mut LocalSlot| local.name == name && local.number == number;
         match scope.iter_mut().rev().find(held) {
-            Some(local) => local.value = value,
+            Some(local) => {
+                local.value = value;
+                local.captured = false;
+            }
             None => self.locals.push(LocalSlot {
                 name,
                 number,
                 value,
+                captured: false,
             }),
         }
+    }
+
+    /// The blocks the newest frame is inside, the outermost first.
+    pub(crate) fn blocks(&self) -> &[BlockEntry] {
+        let own = self.top().map_or(0, |frame| frame.blocks);
+        self.blocks.get(own..).unwrap_or_default()
+    }
+
+    /// Puts the newest frame inside `blocks`, the outermost first, and no other.
+    pub(crate) fn set_blocks(&mut self, blocks: &[BlockEntry]) {
+        let own = self.top().map_or(0, |frame| frame.blocks);
+        self.blocks.truncate(own);
+        self.blocks.extend_from_slice(blocks);
+    }
+
+    /// The position each frame returns to, the oldest first, for each that returns to one.
+    pub(crate) fn returns(&self) -> impl Iterator<Item = Position> {
+        self.frames.iter().filter_map(|frame| frame.return_to)
     }
 
     /// Notes that the newest frame entered `block`.
@@ -355,7 +434,7 @@ mod tests {
         assert!(frames.holds(extras));
         assert!(!frames.holds(returned), "another value that holds none");
 
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, None, 0, None);
         assert!(!frames.holds(extras), "a local of the frame beneath");
         frames.declare(x, 0, returned);
         assert!(frames.holds(returned));
@@ -404,7 +483,7 @@ mod tests {
         frames.end_scope();
         assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
 
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, None, 0, None);
         assert_eq!(read(&frames, &Mark::Deepest(2)), None);
     }
 
@@ -430,7 +509,7 @@ mod tests {
         let mut frames = Frames::default();
         frames.declare(x, 0, Value::Number(1.0));
 
-        frames.push(FrameKind::Function, None, 3, None);
+        frames.push(FrameKind::Function, None, None, 3, None);
         frames.declare(y, 0, Value::Number(2.0));
         assert_eq!(held(&frames, x), None);
         assert!(!set(&mut frames, x, Value::Nil));
@@ -460,7 +539,7 @@ mod tests {
             block: 0,
         };
         frames.enter_block(block);
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, None, 0, None);
 
         assert_eq!(frames.leave_block(), None);
         frames.pop();
@@ -471,9 +550,9 @@ mod tests {
     #[test]
     fn unwinding_gives_back_the_frame_called_from_the_one_left_on_top() {
         let mut frames = Frames::default();
-        frames.push(FrameKind::Function, None, 1, None);
-        frames.push(FrameKind::Function, None, 2, None);
-        frames.push(FrameKind::Function, None, 3, None);
+        frames.push(FrameKind::Function, None, None, 1, None);
+        frames.push(FrameKind::Function, None, None, 2, None);
+        frames.push(FrameKind::Function, None, None, 3, None);
 
         let last = frames.unwind(2).unwrap();
 
@@ -490,13 +569,13 @@ mod tests {
         frames.declare(x, 0, Value::Bool(true));
 
         frames.end_scope();
-        frames.end_scopes();
+        frames.keep_scopes(0);
         assert_eq!(held(&frames, x), Some(Value::Bool(true)));
 
         frames.begin_scope();
         frames.begin_scope();
         frames.declare(y, 0, Value::Bool(false));
-        frames.end_scopes();
+        frames.keep_scopes(1);
 
         assert_eq!(held(&frames, x), Some(Value::Bool(true)));
         assert_eq!(held(&frames, y), None);

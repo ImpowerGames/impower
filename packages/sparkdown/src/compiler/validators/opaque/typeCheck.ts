@@ -4,7 +4,9 @@ import { rangeContains, rangesMeet, rangesStartTogether } from "../../diagnostic
 import { isOnKeywordLine, keywordLinesIn, type KeywordLines } from "../../diagnostics/keywordLineDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
-import { publishedReport, wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
+import type { Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { UNRESOLVED_NAME_CODES, UNRESOLVED_PATH_CODES } from "../../diagnostics/unresolvedNames";
+import { publishedDataField, publishedReport, wordedCode, wordedText, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
@@ -22,15 +24,12 @@ import { type TypecheckDiagnostic, UNEXPECTED_ITEM_CODE } from "../../typecheck/
 import {
   configTypecheckSettings,
   frontMatterTypecheckSetting,
-  unknownModeMessage,
 } from "../../typecheck/bridge/typecheckSettings";
 import {
   ARGUMENT_COUNT_CODE,
   type ArgumentCountData,
   type DiagnosticOrigin,
   DiagnosticSeverity,
-  UNRESOLVED_NAME_CODES,
-  UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
   type Range,
   type SparkDiagnostic,
@@ -40,7 +39,9 @@ import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
-import { REFERENCE_CODES } from "../referenceValidator";
+import { UNRESOLVED_REFERENCE_CODES } from "../referenceValidator";
+import { unknownModeReport } from "../script/frontMatterTypecheckMode";
+import modeDiagnostics from "../script/frontMatterTypecheckMode.diagnostics.ts";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
 import { type DefinitionCall, readDefinitionCalls, reworded } from "./definitionCalls";
 import { writtenSignatures } from "./definitionSignatures";
@@ -48,7 +49,7 @@ import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
 import { readHeldFields } from "./heldFields";
 import { readStoreFields, type StoreFields } from "./storeFields";
-import { isFilePropertyOfKind, programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
+import { isFilePropertyOfKind, programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions, type PropertyUse } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
@@ -93,12 +94,9 @@ export interface TypeCheckRequest {
 type TypeCheckReporter = (
   scriptUri: string,
   range: Range,
-  code: string,
-  message: string,
+  reported: Reported,
   origin?: DiagnosticOrigin,
 ) => void;
-
-const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
 
 const COUNT_CODES: ReadonlySet<string> = new Set(["CountMismatch", "CheckedFunctionIncorrectArgs"]);
 
@@ -144,7 +142,7 @@ function resolveProjectMode(
   host: TypeCheckHost,
   program: SparkProgram,
   userScripts: readonly string[],
-  report: TypeCheckReporter,
+  push: TypeCheckReporter,
 ): TypecheckModeName {
   const configured = (program.context?.["config"] as any)?.["typecheck"]?.["mode"];
   if (configured === undefined) {
@@ -154,7 +152,7 @@ function resolveProjectMode(
   if (mode !== undefined) {
     return mode;
   }
-  const message = unknownModeMessage(String(configured));
+  const unknown = unknownModeReport(String(configured));
   const scripts = userScripts.flatMap((uri) => {
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
@@ -164,19 +162,17 @@ function resolveProjectMode(
   });
   const settings = configTypecheckSettings(scripts);
   for (const { script, setting } of settings) {
-    report(
+    push(
       script.uri,
       script.doc.range(setting.from, setting.to),
-      UNKNOWN_MODE_CODE,
-      message,
+      unknown,
     );
   }
   if (settings.length === 0) {
-    report(
+    push(
       program.uri,
       { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      UNKNOWN_MODE_CODE,
-      message,
+      unknown,
     );
   }
   return "nonstrict";
@@ -188,12 +184,10 @@ function unresolvedReads(
 ): UnresolvedRead[] {
   const unresolved: UnresolvedRead[] = [];
   for (const d of program.diagnostics?.[scriptUri] ?? []) {
-    if (d.code === REFERENCE_CODES.unresolvedName) unresolved.push({ name: "", range: d.range, isPath: true });
-    const path =
-      typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
-        ? unresolvedNameOf(d.data)
-        : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isPath: d.code === UNRESOLVED_PATH_CODE });
+    if (typeof d.code !== "string") continue;
+    if (UNRESOLVED_REFERENCE_CODES.has(d.code)) unresolved.push({ name: "", range: d.range, isPath: true });
+    const path = UNRESOLVED_NAME_CODES.has(d.code) ? unresolvedNameOf(d.data) : undefined;
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isPath: UNRESOLVED_PATH_CODES.includes(d.code) });
   }
   return unresolved;
 }
@@ -275,20 +269,24 @@ function typeDiagnosticsOf(
       if (undeclared && isFilePropertyOfKind(undeclared)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
+      const use: PropertyUse = code === "CannotExtendTable" ? "write" : "read";
+      const told =
+        undeclared &&
+        (request.stores.isStore(undeclared.type)
+          ? request.stores.undeclared(undeclared, use, written)
+          : undeclared.path.length === 0
+            ? undeclaredName(request.definitions, request.stores.mayGiveName, undeclared, use, written)
+            : undeclaredProperty(request.definitions, undeclared, use, written));
       const call = COUNT_CODES.has(code) ? definitionCalls.find(({ judged }) => sameRange(judged, { start, end })) : undefined;
       if (call?.isReported) return [];
       const recounted = call && reworded(call, wordedText(diagnostic));
       const reported = recounted
         ? publishedReport(recounted, { uri, range: { start, end } })
         : !undeclared
-        ? diagnostic.report
-          ? publishedReport(diagnostic.report, { uri, range: { start, end } })
-          : { message: diagnostic.message }
-        : request.stores.isStore(undeclared.type)
-          ? request.stores.report(undeclared, code, written)
-          : undeclared.path.length === 0
-            ? undeclaredName(request.definitions, request.stores.mayGiveName, undeclared, code, written)
-            : undeclaredProperty(request.definitions, undeclared, code, written);
+          ? diagnostic.report
+            ? publishedReport(diagnostic.report, { uri, range: { start, end } })
+            : { message: diagnostic.message }
+          : told && { ...wordingOfReport(told.report), ...publishedDataField(told.data, told.report) };
       if (!reported) return [];
       return [
         {
@@ -318,7 +316,7 @@ export function placeTypeDiagnostics(
 }
 
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
-  (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
+  (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === modeDiagnostics["unknown-typecheck-mode"].code ? [range] : []));
 
 const publish = (program: SparkProgram, uri: string, diagnostic: SparkDiagnostic): void => void ((program.diagnostics ??= {})[uri] ??= []).push(diagnostic);
 
@@ -336,8 +334,8 @@ const otherNamesOf = ({ context = {}, functionLocations = {}, sceneLocations = {
 
 const warningsTo =
   (program: SparkProgram): TypeCheckReporter =>
-  (scriptUri, range, code, message, origin = "typecheck-mode") => {
-    publish(program, scriptUri, { range, code, severity: DiagnosticSeverity.Warning, message, source: LANGUAGE_NAME, origin });
+  (scriptUri, range, reported, origin = "typecheck-mode") => {
+    publish(program, scriptUri, { range, ...wordingOfReport(reported), ...publishedDataField(undefined, reported), source: LANGUAGE_NAME, origin });
   };
 
 export function checkTypes(
@@ -346,11 +344,11 @@ export function checkTypes(
 ): TypeCheckRequest {
   const uri = program.uri;
   profile("start", host.profilerId, "validateTypes", uri);
-  const report = warningsTo(program);
+  const push = warningsTo(program);
   const userScripts = Object.keys(program.scripts).filter(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
-  const projectMode = resolveProjectMode(host, program, userScripts, report);
+  const projectMode = resolveProjectMode(host, program, userScripts, push);
   const { globalNames, definitionNames } = typecheckGlobalNames(host, program);
   host.passWork.pass("typecheckGlobalNames", "keys").evaluated +=
     globalNames.length + definitionNames.length;
@@ -400,7 +398,7 @@ export function checkTypes(
     definitionCalls.set(input.uri, calls.calls);
     for (const { range, report } of calls.warnings) publish(program, input.uri, { range, ...publishedReport(report, { uri: input.uri, range }), source: LANGUAGE_NAME, origin: "definition-calls" });
     for (const refused of givenToNew.refused) publish(program, input.uri, refused);
-    for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
+    for (const { range, report } of [...values.warnings, ...givenToNew.warnings]) push(input.uri, range, report, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
   const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);

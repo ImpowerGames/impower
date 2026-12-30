@@ -4,11 +4,11 @@
 
 use alloc::collections::BTreeMap;
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 
 use super::Story;
 use super::meta::Event;
-use crate::error::{Fault, Raised};
+use crate::error::{Fault, Raised, Shown};
 use crate::heap::{Heap, StringId, TableId, UserdataId};
 use crate::host::Host;
 use crate::native::BuiltinId;
@@ -109,6 +109,30 @@ impl Story {
             }
         };
         Ok(self.heap.intern(text.as_bytes()))
+    }
+
+    /// What an error says of `value` where a divert or a count wants a scene, a function or a label.
+    pub(super) fn shown(&self, value: Value) -> Shown {
+        let value = self.plain(value);
+        match value {
+            Value::String(string) => {
+                let bytes = self.heap.string(string).unwrap_or_default();
+                Shown::String(String::from_utf8_lossy(bytes).into_owned())
+            }
+            Value::Number(number) if number % 1.0 == 0.0 => Shown::Whole(number_text(number)),
+            Value::Number(number) => Shown::Text(number_text(number)),
+            Value::Bool(boolean) => Shown::Text(boolean.to_string()),
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) => {
+                Shown::Text("nil".into())
+            }
+            Value::Text(_)
+            | Value::Table(_)
+            | Value::Closure(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Userdata(_) => Shown::Kind(self.type_name(value)),
+        }
     }
 
     /// The number that text names `object` by, read as something the story does not hold.

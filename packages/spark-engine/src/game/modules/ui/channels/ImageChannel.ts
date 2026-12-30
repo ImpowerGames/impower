@@ -19,10 +19,10 @@ import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { pictureLineAnimations, type AnimationContext } from "../utils/lineAnimations";
+import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
-import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
+import { nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
 import type { ImagePort } from "./ImagePort";
 import { SentPictures, type PictureRequest } from "./SentPictures";
 
@@ -561,7 +561,7 @@ export class ImageChannel {
     const plays = this.plays(write, writing, arriving);
     const requests = this.requests(write, writing, later, { exit, leaves, plays });
     sent?.(requests);
-    this.noteForBeat(write, targetEls, writing, plays);
+    this.noteForBeat(write, targetEls, writing, plays, requests);
     if (!write.instant) {
       this.noteAccompanying(requests);
     }
@@ -583,11 +583,7 @@ export class ImageChannel {
     if (instant) {
       this._parts.timeline.dropExits((el) => targetEls.includes(el));
     }
-    const animateOnly = Boolean(
-      sequence &&
-        sequence.length > 0 &&
-        sequence.every((e) => e.control === "animate" && !e.assets?.length),
-    );
+    const animateOnly = onlyAnimates(sequence);
     if (sequence?.length && !animateOnly) {
       for (const el of targetEls) {
         this.overwritten.add(el);
@@ -709,6 +705,7 @@ export class ImageChannel {
     targetEls: Element[],
     writing: Element[],
     plays: boolean,
+    requests: readonly PictureRequest[],
   ): void {
     if (this._parts.motions.collectingPictures && !plays) {
       this._parts.motions.supersedeBeatPictures(targetEls);
@@ -719,6 +716,10 @@ export class ImageChannel {
           instructions: sequence ? this.resolve(sequence, true, view, elementName, revealLayer) : [],
           instant: true,
         }),
+        {
+          length: Math.max(0, ...requests.map(({ params }) => pictureWriteLength(params.instructions))),
+          replaces: !onlyAnimates(sequence),
+        },
       );
     }
   }

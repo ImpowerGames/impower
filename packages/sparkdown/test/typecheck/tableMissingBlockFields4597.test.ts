@@ -174,7 +174,7 @@ describe("a misspelt name in a block in place keeps its one message (I-4597)", (
       const text = kind + lines(define) + inScene("Hi.");
       const found = await messagesOf(text);
       expect(found).toHaveLength(1);
-      expect(found[0]).toMatch(/^(strenght|onne) \| .*Did you mean .*(strength|one)/);
+      expect(found[0]).toMatch(/^(strenght|onne) \| unknown-property(-in-table)?-with-match .*"match":".*(strength|one)/);
     }
   });
 });
@@ -383,7 +383,7 @@ describe("a definition that adds to a block of its kind is still one of that kin
     const text = lines(`define tool { ${ITEMS} }`, "define tool.saw { steps { { x = 3, declare width = 4 } } }") + inScene("{tool.saw.steps[1].width} {tool.saw.steps[1].widht}");
     const found = await reports(text);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^widht: .*Did you mean .*width/);
+    expect(found[0]).toMatch(/^widht: undeclared-key-with-match .*"match":"width"/);
   });
 });
 

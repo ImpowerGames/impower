@@ -68,9 +68,9 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
     ["[[open menu to]]", `error to: ${coded("missing-inner-layout", { layout: "menu", line: "open menu to settings" })}`],
     ["[[close menu to settings]]", `error to settings: ${coded("to-on-close", { layout: "menu" })}`],
     ["[[clear textstream to settings]]", `error to settings: ${coded("to-on-clear", { layout: "textstream" })}`],
-    ["[[open menu to hud]]", "warning hud: `menu` does not list `hud` in its slot"],
-    ["[[open menu to attic]]", "warning attic: Cannot find layout named `attic`"],
-    ["[[open menu to settings to hud]]", "warning hud: `settings` does not list `hud` in its slot"],
+    ["[[open menu to hud]]", `warning hud: ${coded("open-path", { layout_outer: "menu", layout: "hud" })}`],
+    ["[[open menu to attic]]", `warning attic: ${coded("unresolved-name", { type: "layout", name: "attic" })}`],
+    ["[[open menu to settings to hud]]", `warning hud: ${coded("open-path", { layout_outer: "settings", layout: "hud" })}`],
     [
       "[[open menu settings]]",
       `error settings: ${coded("missing-to-between-layouts", { word: "settings", layout: "menu" })}`,
@@ -78,7 +78,7 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
     ...["[[open menu in settings]]", "[[open settings in menu]]"].map((line) => [
       line,
       `error in: ${coded("in-between-layouts")}`,
-      ...(line.includes("open settings") ? ["warning settings: `settings` shows inside `menu`: open it by its path, as `[[open menu to settings]]`"] : []),
+      ...(line.includes("open settings") ? [`warning settings: ${coded("listed-layout", { layout: "settings", layout_outer: "menu", directive: "[[open menu to settings]]" })}`] : []),
     ]),
     ["[[close menu settings]]", `error settings: ${coded("second-layout-name", { word: "settings", control: "close" })}`],
     ["[[open menu mia:happy]]", `error mia:happy: ${coded("unknown-clause", { word: "mia:happy" })}`],
@@ -111,7 +111,7 @@ describe("`navigate` is no command (I-3862)", () => {
 
   test("it is reported as any unknown command is, and compiles to no layout instruction", () => {
     expect(directives(LINE).map(({ kind, control }) => ({ kind, control }))).toEqual([{ kind: "image", control: undefined }]);
-    expect(reported(LINE)).toContain("warning navigate: Cannot find image named `navigate`");
+    expect(reported(LINE)).toContain(`warning navigate: ${coded("unresolved-name", { type: "image", name: "navigate" })}`);
     expect(reported(LINE)).toEqual(
       reported(command("teleport")).map((report) => report.replaceAll("teleport", "navigate")),
     );

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type TextEdit } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { compileProject, complete } from "./completionHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -42,8 +43,8 @@ const reportedModes = (text: string) => {
   } as never);
   const compiled = compiler.compile({ textDocument: { uri } } as never).program;
   return (compiled.diagnostics?.[uri] ?? [])
-    .filter((d) => d.code === "UnknownTypecheckMode")
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .filter((d) => d.code === "unknown-typecheck-mode")
+    .map((d) => (reportText(d)));
 };
 
 describe("completion of a front matter typecheck value (I-663)", () => {
@@ -102,7 +103,7 @@ describe("completion of a front matter typecheck value (I-663)", () => {
       expect(reportedModes(script(`typecheck: ${label}`))).toEqual([]);
     }
     expect(reportedModes(script("typecheck: bogus"))).toEqual([
-      `Unknown type checking mode "bogus"; the modes are ${labels.map((label) => `"${label}"`).join(", ")}`,
+      coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: labels.map((label) => `"${label}"`).join(", ") }),
     ]);
   });
 
