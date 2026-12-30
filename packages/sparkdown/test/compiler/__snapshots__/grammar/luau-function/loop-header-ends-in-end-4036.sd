@@ -1,0 +1,17 @@
+function run(f)
+  for a in f, function() return 1 end do print(a) end
+  while f(function() do return true end end) do
+    break
+  end
+  while cycle | true | false end do break end
+  for i = 1, if f then match f | 1 => 2 end else 3
+  do
+    print(i)
+  end
+end
+scene start
+  for i = 1, cycle | 2 | 3 end do
+    Line {i}.
+  end
+  & for a in f, function() end do print(a) end
+end

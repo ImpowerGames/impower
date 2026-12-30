@@ -254,7 +254,7 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
   for (let up = node.parent; up && !END_BLOCKS[up.name]; up = up.parent) {
     const loopKind = LOOPS[up.name];
     if (!loopKind) continue;
-    const body = loopBodyBlock(up);
+    const body = loopBodyBlock(up) ?? getDescendent(["LuauDoBlock", ...LOOP_DO_BLOCKS], up);
     if (body?.from === node.from && body.name === node.name) {
       const begin = findChildByName(up, `${up.name}_begin`);
       const isWhile = up.name === "LuauSparkdownExplicitLoop" && begin && getDescendent("LuauWhileKeyword", begin);

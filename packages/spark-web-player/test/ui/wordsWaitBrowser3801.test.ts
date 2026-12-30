@@ -6,7 +6,9 @@ import {
   BEFORE,
   boot,
   changed,
+  clickedAt,
   css,
+  expectShownByClick,
   fadedAt,
   FADES,
   heardAt,
@@ -230,11 +232,8 @@ layout ticker {
   test("one click while the words wait shows the whole line, and the next one moves on", async () => {
     const played = await play({ line: FADES + LONG }, { clicks: [200, 500], ms: 1600 });
     const told = tell(played);
-    const typed = typedAt(played);
-    const clicked = played.seen.findIndex(({ at }) => at >= 200);
-    expect(typed, told).toBeGreaterThanOrEqual(clicked);
-    expect(typed - clicked, told).toBeLessThanOrEqual(4);
-    expect(played.seen[typed]!.words, told).toBe(wholeOf(LONG));
+    expectShownByClick(played);
+    expect(played.seen[typedAt(played)]!.words, told).toBe(wholeOf(LONG));
     expect(played.seen.at(-1)!.words, told).toBe(wholeOf("The last line."));
   }, 120_000);
 });
@@ -251,7 +250,9 @@ describe("in Chromium, clicks around a line whose words wait (I-3801)", () => {
     const told = tell(played);
     expect(played.seen.at(-1)!.words, told).toBe(wholeOf(LONG));
     const whole = played.seen.findIndex(({ words }) => words === wholeOf(LONG));
-    const due = played.seen.findIndex((seen) => seen.at >= at + latency);
+    const clicked = clickedAt(played);
+    expect(clicked, told).toBeGreaterThan(0);
+    const due = played.seen.findIndex((seen, i) => i >= clicked && seen.at >= played.seen[clicked]!.at + latency);
     expect(whole - due, told).toBeLessThanOrEqual(6);
     expect(played.seen.slice(whole).every(({ words }) => words === wholeOf(LONG)), told).toBe(true);
   }, 120_000);
