@@ -5718,10 +5718,7 @@ export default class UIManager extends Manager {
     const keyframes = effect.getKeyframes();
     const last = keyframes[keyframes.length - 1] ?? {};
     for (const [prop, value] of Object.entries(last)) {
-      if (
-        value == null ||
-        NOT_STYLES.includes(prop)
-      ) {
+      if (value == null || NOT_STYLES.includes(prop)) {
         continue;
       }
       if (prop.startsWith("--")) {
