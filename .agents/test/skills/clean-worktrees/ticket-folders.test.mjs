@@ -26,7 +26,7 @@ const write = (file, text = "bytes") => {
 
 function fixture(name) {
   const at = path.join(base, name);
-  const f = { at, repo: path.join(at, "impower"), temp: path.join(at, "temp"), closed: new Set(), processes: [] };
+  const f = { at, repo: path.join(at, "impower"), temp: path.join(at, "temp"), closed: new Set(), processes: [], asked: [] };
   f.jobs = `${f.repo}.writer-jobs`;
   fs.mkdirSync(f.temp, { recursive: true });
   git(at, "init", "-q", f.repo);
@@ -53,6 +53,7 @@ function fixture(name) {
     return dir;
   };
   const gh = (args) => {
+    f.asked.push(args[1]);
     const issue = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
     if (!issue) return { status: 0, out: "", err: "" };
     const closedAt = args.join(" ").includes("closed_at") ? ` ${new Date(Date.now() - 48 * 3_600_000).toISOString()}` : "";
@@ -306,7 +307,9 @@ try {
     const strays = ["review", "filer"].map((kind) => [path.join(`${f.repo}.${kind}-jobs`, `misc-${kind}`), write(path.join(f.at, `elsewhere-${kind}`, `misc-${kind}`, "important.txt"))]);
     victims.push(...strays.map(([, file]) => file));
     for (const number of [7, 35]) f.closed.add(number);
-    const r = await f.apply();
+    const scanned = [];
+    const r = await f.apply({ scan: (p) => { scanned.push(p); return liveDeps.scan(p); } });
+    assert.deepEqual([scanned.filter((p) => /-jobs/.test(path.relative(f.at, p))), f.asked.filter((a) => a.endsWith("/issues/7"))], [[], []], "what lies behind a linked job folder is scanned or looked up");
     for (const name of ["pr-7", "filer-7-a", "misc-review", "misc-filer"]) assert.match(r.lines.find((l) => l.split(/\s+/)[1] === name) ?? r.out, /^kept [^;]*-jobs is a link, so what is in it lies somewhere else; left for a person$/);
     for (const [dir] of strays) await assert.rejects(f.run(["--apply", "--root", f.repo, "--remove", dir]), /-jobs is a link, so what is in it lies somewhere else; left for a person; nothing was touched/);
     assert.equal(r.lines.filter((l) => /^kept\s+keep-me\.txt\s.*job folder cannot be cleaned: .*-jobs is a link/.test(l)).length, 3, r.out);
@@ -410,7 +413,9 @@ try {
       fs.mkdirSync(path.dirname(at), { recursive: true });
       fs.symlinkSync(target, at, LINK);
       const pointerRow = (r) => r.lines.find((l) => /^\w+\s+acme\/tickets#74\s/.test(l)) ?? r.out;
-      const r = await f.apply();
+      const scanned = [];
+      const r = await f.apply({ scan: (p) => { scanned.push(p); return liveDeps.scan(p); } });
+      assert.deepEqual(scanned.filter((p) => p.startsWith(f.jobs)), []);
       assert.match(pointerRow(r), /^kept .* is a link, so what is in it lies somewhere else/);
       assert.deepEqual(files.filter((p) => !fs.existsSync(p)), [], r.out);
       fs.renameSync(target, `${target}-unmounted`);
@@ -461,6 +466,37 @@ try {
       assert.ok(r.rows.every((x) => x.decision === "kept") && r.rows[0].why.includes(`${f.jobs} is a link`), `${what}:\n${r.out}`);
       back(f.jobs);
     }
+    const once = (at) => (p, ...rest) => { liveDeps.removeFile(p, ...rest); if (path.dirname(p).startsWith(at) && !fs.existsSync(moved)) swap(at); };
+    const both = (dir) => ["a.md", "b.md"].map((name) => write(path.join(dir, name)));
+    const scratch = f.session("000000000046");
+    f.closed.add(46);
+    f.records(46, scratch);
+    for (const [at, inner] of [[f.jobs, "issue-45"], [scratch, "."]]) {
+      both(path.join(at, inner));
+      const behind = both(path.join(elsewhere, inner)), r = await f.sweep(true, { removeFile: once(at) });
+      assert.deepEqual([behind.filter((p) => !fs.existsSync(p)), fs.readdirSync(path.join(moved, inner))], [[], ["b.md"]], r.out);
+      assert.match(r.rows.find((x) => x.files?.length === 2 && x.decision === "failed")?.why ?? r.out, /is a link, so what is in it lies somewhere else.*; what was removed before the link was there is gone/);
+      back(at);
+      if (at === f.jobs) f.records(46, scratch);
+    }
+    const nested = path.join(f.session("000000000047"), "w"), launches = (dir) => ["launch-46-a", "launch-46-b"].map((name) => write(path.join(dir, name, "out.jsonl")));
+    launches(nested);
+    write(path.join(nested, "writer-46-c", "owner.json"), JSON.stringify({ issue: 46, worktree: f.repo }));
+    const streams = launches(elsewhere), swept = await f.sweep(true, { record: ({ decision, path: p }) => { if (decision === "removing" && p.startsWith(nested) && !fs.existsSync(moved)) swap(nested); } });
+    assert.deepEqual([fs.existsSync(moved), streams.filter((p) => !fs.existsSync(p))], [true, []], swept.out);
+    back(nested);
+    const run = path.join("issue-48", "writer-48-a"), fillRun = (at) => [
+      write(path.join(at, run, "run.json"), JSON.stringify({ version: 2, revision: 1, runId: "run-48", repository: "acme/code", ticketsRepository: "acme/tickets", issue: 48, checkout: f.repo, coordinator: { session: "local_48", host: "OTHERHOST" }, operations: [], log: [], tickets: {} })),
+      write(path.join(at, run, "owner.json"), JSON.stringify({ issue: 48, worktree: f.repo })), write(path.join(at, run, "dir-a", "x.txt")), write(path.join(at, run, "dir-b", "x.txt")),
+    ];
+    f.closed.add(48);
+    const [record] = fillRun(f.jobs), kept = fillRun(elsewhere);
+    kept.push(write(path.join(f.repo, ".git", "orchestrate-issues", "acme_tickets-48.json"), JSON.stringify({ record, coordinator: "local_48", host: "OTHERHOST", since: new Date(Date.now() - 72 * 3_600_000).toISOString() })));
+    const ran = await f.apply({ removeScratch: (p, guard) => { liveDeps.removeScratch(p, guard); if (p.startsWith(f.jobs) && !fs.existsSync(moved)) swap(f.jobs); } });
+    assert.deepEqual([fs.existsSync(moved), kept.filter((p) => !fs.existsSync(p))], [true, []], ran.out);
+    assert.match(ran.lines.find((l) => /^\w+\s+acme\/tickets#48\s/.test(l)) ?? ran.out, /^failed .* is a link, so what is in it lies somewhere else/);
+    fs.rmSync(kept.at(-1));
+    back(f.jobs);
     const old = new Date(Date.now() - 48 * 3_600_000);
     for (const kind of ["review", "filer", "writer"]) {
       const root = `${f.repo}.${kind}-jobs`;

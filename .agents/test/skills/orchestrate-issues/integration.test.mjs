@@ -1080,6 +1080,23 @@ try {
     } });
     assert.match(late ?? "", /run retired at .*takes no further changes/, "a claim during the retirement's save is refused");
     assert.deepEqual([result.retired, result.removed, fs.existsSync(claimedPointer), fs.readdirSync(claimed)], [true, true, false, ["owner.json"]]);
+    const swapped = path.join(tmp, "swapped-jobs"), target = path.join(tmp, "swapped-target"), run92 = path.join("issue-92", "writer-92-a"), names = ["dir-a", "dir-b", "owner.json", "run.json"];
+    for (const at of [swapped, target]) {
+      for (const name of names.slice(0, 2)) fs.mkdirSync(path.join(at, run92, name), { recursive: true });
+      fs.writeFileSync(path.join(at, run92, "owner.json"), JSON.stringify({ issue: 92 }));
+      fs.writeFileSync(path.join(at, run92, "run.json"), JSON.stringify({ version: run.RECORD_VERSION, revision: 1, repository: REPO, issue: 92, checkout: dst, coordinator: { session: "local_s" }, tickets: {}, operations: [], log: [] }));
+    }
+    const swappedRecord = path.join(swapped, run92, "run.json");
+    fs.writeFileSync(run.pointerFile(dst, REPO, 92), JSON.stringify({ record: swappedRecord, coordinator: "local_s", since: "t0" }));
+    const cut = ig.retireRun(swappedRecord, { coordinator: "local_s", expectRevision: 1, evidence: "done", snapshot: { repository: REPO, issue: { number: 92 }, tickets: [] }, removeDir: (dir) => {
+      fs.rmSync(dir, { recursive: true });
+      if (fs.existsSync(`${swapped}-moved`)) return;
+      fs.renameSync(swapped, `${swapped}-moved`);
+      fs.symlinkSync(target, swapped, "junction");
+    } });
+    assert.deepEqual([cut.retired, cut.removed, fs.readdirSync(path.join(target, run92))], [true, false, names], "a record folder that becomes a link during the retirement loses what the link leads to");
+    assert.match(cut.reason, /swapped-jobs is a link, so what is in it lies somewhere else/);
+    fs.unlinkSync(swapped);
   }
 
   assert.equal(gh.intentsSeen.length, gh.mergeCalls.length);

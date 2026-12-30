@@ -132,6 +132,20 @@ try {
     fs.rmSync(moved, { recursive: true });
   }
 
+  {
+    const target = path.join(outside, "late"), moved = `${folder}-moved`, name = "launch-101-late";
+    for (const at of [folder, target]) fs.mkdirSync(path.join(at, name), { recursive: true });
+    const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }), { remove: (dir, guard) => {
+      fs.renameSync(folder, moved);
+      fs.symlinkSync(target, folder, "junction");
+      guard?.();
+      fs.rmSync(dir, { recursive: true });
+    } });
+    assert.deepEqual([removed, kept.map((k) => [k.dir, "bytes" in k]), fs.readdirSync(target)], [[], [[path.join(folder, name), false]], [name]], "a folder that becomes a link as a removal starts loses what the link leads to");
+    fs.unlinkSync(folder);
+    fs.rmSync(moved, { recursive: true });
+  }
+
   for (const at of [folder, path.dirname(folder)]) {
     const target = path.join(outside, `behind-${path.basename(at)}`), behind = path.join(target, path.relative(at, folder), "launch-101-L4");
     fs.mkdirSync(behind, { recursive: true });
@@ -139,7 +153,7 @@ try {
     else fs.rmdirSync(at);
     fs.symlinkSync(target, at, "junction");
     const { removed, kept } = clean(recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) }));
-    assert.deepEqual([removed, kept.map((k) => [k.dir, k.reason.startsWith(`${at} is a link`)]), fs.existsSync(behind)], [[], [[folder, true]], true], `a linked ${path.basename(at)} loses what lies behind it`);
+    assert.deepEqual([removed, kept.map((k) => [k.dir, k.reason.startsWith(`${at} is a link`), "bytes" in k]), fs.existsSync(behind)], [[], [[folder, true, false]], true], `a linked ${path.basename(at)} loses what lies behind it, or it is sized`);
     fs.unlinkSync(at);
   }
 
@@ -184,6 +198,11 @@ try {
     const cut = plan(7 * GB, { artifactScanMs: 0 });
     assert.deepEqual([cut.disk.artifacts[0].bytes, cut.disk.artifacts[0].partial], [0, true], "a measuring cut short says so");
     assert.equal(watchFingerprint(cut), watchFingerprint(full));
+    const linkedParent = path.join(tmp, "linked-parent");
+    fs.symlinkSync(outside, linkedParent, "junction");
+    record.tickets[103].history = [released({ artifactParent: linkedParent })];
+    const { unlisted, bytes } = plan(7 * GB).disk.artifacts.find((a) => a.parent === linkedParent);
+    assert.deepEqual([unlisted?.startsWith(`${linkedParent} is a link`), bytes], [true, undefined], "what lies behind a linked parent is not measured");
     const roomy = plan(100 * GB);
     assert.equal(roomy.tickets.find((t) => t.number === 104).action, "dispatch");
     assert.equal(roomy.disk, undefined, "nothing is measured while disk admits a writer");

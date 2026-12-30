@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
+import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
-import { liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
+import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
@@ -760,6 +761,7 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   const dir = path.dirname(path.resolve(file));
   const problem = recordFolderProblem(file, record);
   if (problem) throw new Error(`${problem}; nothing was changed`);
+  const at = { mainRoot: mainCheckout(record.checkout) };
   const pointer = pointerFile(record.checkout, repositoriesOf(record).tickets, record.issue);
   let named = null;
   try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
@@ -795,8 +797,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
     } finally { release(); }
   }
   let removed = true, reason = null;
-  try { emptyRecordFolder(dir, removeDir); }
-  catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
+  try { emptyRecordFolder(dir, removeDir, [], linkGuard(dir, at, liveDeps)); }
+  catch (error) { removed = false; reason = behindLink(dir, at, liveDeps) ? error.message : `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
   return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
 }
 

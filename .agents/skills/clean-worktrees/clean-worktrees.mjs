@@ -247,7 +247,7 @@ export const liveDeps = {
       return null;
     }
   },
-  removeScratch: (p) => removeJobDir(p),
+  removeScratch: (p, guard) => removeJobDir(p, guard),
   unlinkLinks: (p) => unlinkLinksIn(p),
   isLink: (p) => fs.lstatSync(p).isSymbolicLink(),
   readFile: (p) => fs.readFileSync(p, "utf8"),
@@ -1824,6 +1824,15 @@ export function behindLink(p, ctx, deps) {
   return null;
 }
 
+export function linkGuard(p, ctx, deps) {
+  let begun = false;
+  return () => {
+    const link = behindLink(p, ctx, deps);
+    if (link) throw begun ? new Error(`${link}; what was removed before the link was there is gone`) : new Refusal(link);
+    begun = true;
+  };
+}
+
 function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps, fresh)) {
   if (nesting.unknown) return heldReason(nesting);
   if (nesting.self) return "it is itself a worktree git lists, and its own row says what becomes of it";
@@ -2407,11 +2416,10 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
   const log = deps.log;
   const rows = [];
   let failed = 0;
-  const link = behindLink(root, ctx, deps);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const dir = path.join(root, name);
-    const verdict = link ? { remove: false, reason: link } : verdicts[i];
+    const verdict = verdicts[i];
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (apply) {
@@ -2448,7 +2456,8 @@ export function cleanJobs(ctx, deps, apply, record) {
   deps.log("");
   deps.log(`review job directories under ${root}:`);
   const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
-  const verdicts = names.map((name) => classifyJob(name, path.join(root, name), deps, jobCtx));
+  const link = behindLink(root, ctx, deps);
+  const verdicts = names.map((name) => (link ? { remove: false, reason: link } : classifyJob(name, path.join(root, name), deps, jobCtx)));
   return settleJobs(root, names, verdicts, ctx, deps, apply, record);
 }
 
@@ -2459,7 +2468,8 @@ async function cleanJobsAsync(ctx, deps, apply, record, only = null) {
   deps.log("");
   deps.log(`review job directories under ${root}:`);
   const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
-  const verdicts = await mapLimit(names, GH_CONCURRENCY, (name) => classifyJobAsync(name, path.join(root, name), deps, jobCtx));
+  const link = behindLink(root, ctx, deps);
+  const verdicts = await mapLimit(names, GH_CONCURRENCY, async (name) => (link ? { remove: false, reason: link } : classifyJobAsync(name, path.join(root, name), deps, jobCtx)));
   return settleJobs(root, names, verdicts, ctx, deps, apply, record);
 }
 
@@ -2520,7 +2530,7 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
   for (const name of names) {
     const dir = path.join(root, name);
     const verdict = link ? { remove: false, reason: link } : classifyFilerJob(dir, deps, jobCtx);
-    const size = await deps.scan(dir).then((s) => s.bytes, () => null);
+    const size = link ? null : await deps.scan(dir).then((s) => s.bytes, () => null);
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (verdict.remove) {
@@ -3437,7 +3447,11 @@ const pointerLocks = (named, gone) => (gone ? [named.pointer] : [named.pointer, 
 
 function removeRunPointer(named, parent, scan, gone, ctx, deps) {
   const releases = [];
+  const dir = path.dirname(path.resolve(named.record));
+  const guard = linkGuard(dir, ctx, deps);
   try {
+    const link = gone ? null : behindLink(dir, ctx, deps);
+    if (link) throw new Refusal(link);
     for (const file of pointerLocks(named, gone)) {
       try { releases.unshift(acquire(file)); }
       catch (err) { throw err.code && err.code !== "ENOENT" ? err : new Refusal(err.code ? `${file} went during cleanup` : err.message); }
@@ -3451,9 +3465,10 @@ function removeRunPointer(named, parent, scan, gone, ctx, deps) {
     if (!again.remove || Boolean(again.gone) !== gone) throw new Refusal(again.remove ? "its record changed during cleanup" : again.reason);
     if (!gone) {
       const file = path.basename(named.record);
-      emptyRecordFolder(path.dirname(path.resolve(named.record)), deps.removeScratch, [file, `${file}.lock`]);
+      emptyRecordFolder(dir, deps.removeScratch, [file, `${file}.lock`], guard);
+      guard();
+      deps.removeFile(named.record);
     }
-    if (!gone) deps.removeFile(named.record);
     deps.removeFile(named.pointer);
   } finally {
     const stuck = [];
@@ -3505,7 +3520,7 @@ export async function cleanRunPointers(ctx, deps, apply, record) {
     const at = parentOf(named.pointer);
     const absent = isGone(named.record, deps);
     const dir = path.dirname(path.resolve(named.record));
-    const scan = absent ? null : await deps.scan(dir).catch(() => null);
+    const scan = absent || behindLink(dir, ctx, deps) ? null : await deps.scan(dir).catch(() => null);
     const verdict = classifyRunPointer(named, parent, scan, deps, ctx);
     const lockOf = (file) => {
       if (!isGone(`${file}.lock.recovery`, deps)) return `recovery of ${file}.lock is in progress or was interrupted`;
@@ -3798,7 +3813,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
     const foreign = foreignOf();
     const label = (dir) => path.relative(item.root, dir) || path.basename(dir);
-    const judgeDir = (dir, from, scan, fresh, judged) => unless(judge(dir, item.layout, from, scan, fresh, judged), linked);
+    const judgeDir = (dir, from, scan, fresh, judged) => unless(judge(dir, item.layout, from, scan, fresh, judged), () => behindLink(dir, ctx, deps));
     for (const dir of item.dirs) {
       const scan = await sizeOf(dir);
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
@@ -3828,7 +3843,11 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
         const again = judgeFiles([...verdicts.filter((v) => v.writer && v.remove), ...now], fresh, true, scratchWaits(item.key, jobsNow, fresh, deps));
         if (!again.remove) throw new Refusal(again.reason);
         if (now.length) throw new Refusal("a directory is still in it at removal time, so its session's work is not finished");
-        for (const name of item.files) deps.removeFile(path.join(item.scratch, name));
+        const guard = linkGuard(item.scratch, ctx, deps);
+        for (const name of item.files) {
+          guard();
+          deps.removeFile(path.join(item.scratch, name));
+        }
       }, { files: item.files, lasting: lasting || othersKeepIt });
       if (went) for (const name of item.files) goes(item, path.join(item.scratch, name));
     }
@@ -3862,7 +3881,11 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
       for (const file of folder.loose) { try { size += deps.lstat(file).size ?? 0; } catch {} }
       const went = await rest.settle(dir, path.join(name, `(${n(folder.loose.length, "file")})`), verdict("loose files"), size, () => {
         again();
-        for (const file of folder.loose) deps.removeFile(file);
+        const guard = linkGuard(dir, ctx, deps);
+        for (const file of folder.loose) {
+          guard();
+          deps.removeFile(file);
+        }
       }, { files: folder.loose.map((file) => path.basename(file)) });
       if (!went) {
         stays++;

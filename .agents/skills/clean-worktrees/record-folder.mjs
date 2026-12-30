@@ -50,12 +50,13 @@ export function recordFolderProblem(file, { issue, checkout }) {
 const fold = (name) => (process.platform === "win32" ? name.toLowerCase() : name);
 const entryRetry = { delays: [250, 500, 1000], retryCodes: new Set(["EBUSY", "EPERM"]) };
 
-export function emptyRecordFolder(dir, removeDir, keep = []) {
+export function emptyRecordFolder(dir, removeDir, keep = [], guard = () => {}) {
   const kept = new Set(["owner.json", ...keep].map(fold));
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (kept.has(fold(entry.name))) continue;
     const target = path.join(dir, entry.name);
-    if (entry.isDirectory() && !entry.isSymbolicLink()) removeDir(target);
+    guard();
+    if (entry.isDirectory() && !entry.isSymbolicLink()) removeDir(target, guard);
     else removeTreeEntries(target, entryRetry);
   }
 }

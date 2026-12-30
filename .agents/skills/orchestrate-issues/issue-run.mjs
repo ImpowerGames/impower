@@ -14,7 +14,7 @@ import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/nativ
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { ticketFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
-import { behindLink, liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { behindLink, linkGuard, liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { githubCacheDir } from "../drive-web-editor/scratch-locations.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
@@ -2332,7 +2332,10 @@ function treeSize(root, until) {
 function artifactUsage(record, scanMs) {
   const until = Date.now() + scanMs;
   const usage = [];
+  const mainRoot = mainCheckout(record.checkout);
   for (const parent of artifactParentsOf(record, Object.keys(record.tickets ?? {}))) {
+    const link = behindLink(parent, { mainRoot }, liveDeps);
+    if (link) { if (fs.existsSync(parent)) usage.push({ parent, unlisted: link }); continue; }
     let entries;
     try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
@@ -2397,12 +2400,12 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
       if (users.length) { kept.push({ dir, reason: `its path is on the command line of pid ${users.map((p) => p.pid).join(", ")}` }); continue; }
       const late = behindLink(dir, { mainRoot }, liveDeps);
       if (late) { kept.push({ dir, reason: late }); continue; }
-      try { remove(dir); removed.push(dir); }
+      try { remove(dir, linkGuard(dir, { mainRoot }, liveDeps)); removed.push(dir); }
       catch (error) { kept.push({ dir, reason: `removal failed (${error.code ?? error.message}); the directory is ${fs.existsSync(dir) ? "still there" : "gone"}` }); }
     }
   }
   const until = Date.now() + ARTIFACT_SCAN_MS;
-  for (const k of kept) if (fs.existsSync(k.dir)) { const size = treeSize(k.dir, until); Object.assign(k, { bytes: size.bytes, ...sizeNotes(size) }); }
+  for (const k of kept) if (fs.existsSync(k.dir) && !behindLink(k.dir, { mainRoot }, liveDeps)) { const size = treeSize(k.dir, until); Object.assign(k, { bytes: size.bytes, ...sizeNotes(size) }); }
   log(record, "artifacts-cleaned", { ticket: number, removed, kept, ...(unreported && { unreported, evidence }) });
   return { removed, kept };
 }
