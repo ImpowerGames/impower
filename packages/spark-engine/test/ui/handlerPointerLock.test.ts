@@ -89,7 +89,7 @@ layout main {
   button.forged_button "B" #data_ui_handler="x"
   checkbox #data_ui_handler="x"
   textarea #data_ui_handler="x"
-  dropdown #data_ui_handler="x" {
+  select #data_ui_handler="x" {
     option "A" #data_ui_handler="x"
   }
 }

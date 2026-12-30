@@ -217,7 +217,7 @@ const REPLACED_HUD = `replace layout hud {
 }
 `;
 
-const CARD = `component card(label) {
+const PANEL = `component panel(label) {
   column {
     text label
   }
@@ -249,18 +249,18 @@ describe("replace on layouts and components", () => {
 
   test("a component of another file, with its parameters", () => {
     const program = compile(
-      `replace component card(label) {
+      `replace component panel(label) {
   row {
     text label
   }
 }
 `,
-      CARD,
+      PANEL,
     );
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program)).toEqual([]);
-    expect(treeText(program, "component", "card")).toContain("row");
-    expect(treeText(program, "component", "card")).not.toContain("column");
+    expect(treeText(program, "component", "panel")).toContain("row");
+    expect(treeText(program, "component", "panel")).not.toContain("column");
   });
 });
 

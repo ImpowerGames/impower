@@ -8,8 +8,10 @@ const TINT_ALPHA = 0.1;
 const TINT = "&:where(:not(@busy)) @before";
 const TINT_ON = "@hovered @before, @pressed @before, @focused @before";
 
+const CUTSCENE = "layouts :has(> * > &) > cutscene";
+
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loading >> background", "loading >> bar", "loading >> level", "cutscene", "progress", "progressfill"].map((style) => ({
+  ...["loading >> background", "loading >> bar", "loading >> level", CUTSCENE, "progress"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),
@@ -110,14 +112,14 @@ const worstContrast = (ink: Rgba, background: Rgba) =>
 const prop = (block: any, name: string) => block[name] ?? block[name.replace(/_/g, "-")];
 const inkOf = (block: any) => prop(block, "text_color") ?? block.color;
 
-type Pair = { style: string; path: string; background: unknown; ink: unknown };
+type Pair = { style: string; path: string; block: any; background: unknown; ink: unknown };
 
 const backgroundPairs = (styles: Record<string, any>): Pair[] => {
   const pairs: Pair[] = [];
   const walk = (style: string, block: any, path: string, inheritedInk: unknown) => {
     const ink = inkOf(block) ?? inheritedInk;
     const background = prop(block, "background_color") ?? block.background;
-    if (background !== undefined) pairs.push({ style, path, background, ink });
+    if (background !== undefined) pairs.push({ style, path, block, background, ink });
     for (const [key, child] of Object.entries(block)) {
       if (child && typeof child === "object" && !key.startsWith("$")) {
         walk(style, child, `${path} ${key}`, ink);
@@ -136,6 +138,11 @@ const shownTint = (block: any): unknown =>
     .filter((child) => child && typeof child === "object")
     .map(shownTint)
     .find((opacity) => opacity !== undefined);
+
+const tintsShown = (block: any): unknown[] =>
+  Object.entries(block ?? {}).flatMap(([key, child]) =>
+    !child || typeof child !== "object" ? [] : key === TINT_ON ? [child] : tintsShown(child),
+  );
 
 describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme", (scheme) => {
   const styles = stylesIn(scheme);
@@ -191,15 +198,12 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("every hover and pressed tint is written the same", () => {
-    const tints = all
-      .filter((p) => p.path.endsWith(` ${TINT}`))
-      .map(({ style, path }) => {
-        const [holder] = TINT.split(" @before");
-        const inner = path.slice(style.length + 1, -TINT.length).trim();
-        return (inner ? styles[style][inner] : styles[style])[holder!];
-      });
+    const tints = all.filter((p) => p.path.endsWith(` ${TINT}`)).map(({ block }) => block);
+    const shown = Object.values(styles).flatMap(tintsShown);
     expect(tints).toHaveLength(7);
     for (const tint of tints) expect(tint).toEqual(tints[0]);
+    expect(shown).toHaveLength(7);
+    for (const tint of shown) expect(tint).toEqual(shown[0]);
   });
 
   test("each exclusion still matches a builtin background", () => {

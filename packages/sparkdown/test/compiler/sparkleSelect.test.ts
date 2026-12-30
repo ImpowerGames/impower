@@ -29,11 +29,11 @@ function diagnosticMessages(source: string): string[] {
   return out;
 }
 
-describe("dropdown dynamic option lists", () => {
-  test("`for` inside a dropdown compiles without a dynamic-options warning", () => {
+describe("select dynamic option lists", () => {
+  test("`for` inside a select compiles without a dynamic-options warning", () => {
     const src = `list opts = "a", "b"
 layout form {
-  dropdown {
+  select {
     for o in opts do
       option "{o}"
     end
@@ -45,10 +45,10 @@ layout form {
     ).toHaveLength(0);
   });
 
-  test("`if` inside a dropdown compiles without a dynamic-options warning", () => {
+  test("`if` inside a select compiles without a dynamic-options warning", () => {
     const src = `store unlocked = true
 layout form {
-  dropdown {
+  select {
     option "Easy" #value="easy"
     if unlocked then
       option "Hard" #value="hard"

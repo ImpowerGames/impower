@@ -3,7 +3,7 @@ import { layoutStreams } from "../../syntax/layoutStreams";
 import { ALWAYS_OPEN_LAYOUTS } from "../../syntax/slotLists";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
-import { componentsOf, LAYOUT_KINDS, layoutAlone, REACHED_COMPONENTS, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
+import { componentsOf, inUse, LAYOUT_KINDS, layoutAlone, REACHED_COMPONENTS, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
 import { LAYOUTS_LISTING, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotLists";
 
 
@@ -38,7 +38,7 @@ export const SUBJECT_HOLDS_IMAGE: DerivedTable<string, boolean | undefined> = {
   name: "subjectHoldsImage",
   compute: (subject, read) =>
     subjectHolds(
-      SPARKLE_KINDS.flatMap((kind) => read.get(SPARKLE_NAMES, kind).flatMap((name) => read.get(IMAGE_HOLDERS, [kind, name]))),
+      SPARKLE_KINDS.flatMap((kind) => inUse(read, kind, read.get(SPARKLE_NAMES, kind)).flatMap((name) => read.get(IMAGE_HOLDERS, [kind, name]))),
       subject,
     ),
 };

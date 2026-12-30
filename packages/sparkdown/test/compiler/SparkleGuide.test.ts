@@ -32,7 +32,7 @@ function lineOf(code: string, offset: number): number {
 
 const SELECTOR_NAME = String.raw`[_\p{L}][_\p{L}\p{N}-]*`;
 const ALLOWED_SELECTOR = new RegExp(
-  String.raw`^(?:(?:(?:>>?|\+)\s+)?(?:&|${SELECTOR_NAME})(?:\.${SELECTOR_NAME})*|@${SELECTOR_NAME}(?:\(${SELECTOR_NAME}\))?|#${SELECTOR_NAME}=${SELECTOR_NAME})`,
+  String.raw`^(?:(?:(?:>>?|\+)\s+)?(?:&|${SELECTOR_NAME})(?:\.${SELECTOR_NAME})*|@${SELECTOR_NAME}(?:\(${SELECTOR_NAME}\))?|#${SELECTOR_NAME}=${SELECTOR_NAME}|:has\(> \* > &\) > ${SELECTOR_NAME})`,
   "u",
 );
 const BARE_WORD = new RegExp(
@@ -253,6 +253,7 @@ describe("the guide's form check", () => {
     ["several dotted classes", style("> text.headline.large")],
     ["a non-ASCII dotted class", style("> text.заголовок")],
     ["a bare element name", style("text")],
+    ["an element beside the layouts", style(":has(> * > &) > cutscene")],
     [
       "dotted classes in a layout",
       layout(`row.hud { text.title "a"; text.заголовок "b" }`),

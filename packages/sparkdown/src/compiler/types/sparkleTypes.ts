@@ -53,6 +53,7 @@ export interface LayoutNode {
 
 export interface ComponentNode {
   kind: "component";
+  builtin?: true;
   name: string;
   extends?: string;
   params: string[];
