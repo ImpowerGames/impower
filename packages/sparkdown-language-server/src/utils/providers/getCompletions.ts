@@ -1620,6 +1620,9 @@ const addStructPropertyValueSchemaCompletions = (
                   }
                 }
               }
+            } else if (typeof option === "boolean") {
+              const keyword = String(option);
+              addKeywordCompletions(completions, LUAU_KEYWORD_DESCRIPTIONS[keyword]!, [keyword]);
             } else if (
               typeof option === "object" &&
               "$type" in option &&
@@ -1659,6 +1662,8 @@ const addStructPropertyValueContextCompletions = (
   }
 };
 
+const isBooleanValue = ({ kind, labelDetails }: CompletionItem): boolean =>
+  kind === CompletionItemKind.Constant && labelDetails?.description === LUAU_KEYWORD_DESCRIPTIONS["true"];
 
 const addConfigValueCompletions = (
   completions: Map<string, CompletionItem>,
@@ -1684,6 +1689,12 @@ const addConfigValueCompletions = (
     if (reference && type !== "style") {
       if (!quoted) {
         completions.set(label, { ...item, filterText: label, textEdit: { range, newText: `${spacing}${reference}.${label}` } });
+      }
+      continue;
+    }
+    if (isBooleanValue(item)) {
+      if (!quoted) {
+        completions.set(label, { ...item, filterText: label, insertText: undefined, textEdit: { range, newText: `${spacing}${label}` } });
       }
       continue;
     }
