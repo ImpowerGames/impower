@@ -60,10 +60,15 @@ export class PresenceRequests {
   protected show(element: HTMLElement, returns = false, continues?: string): Promise<void> {
     this.hidden.delete(element);
     this.hiding.delete(element);
+    const own = this._host.leaving.heldLook(element);
     this._host.leaving.restore(element);
     const old = continues ? this._host.element(continues) : undefined;
     const from = old ?? (returns ? element : undefined);
-    const presence = this._host.presence.play(element, "show", returns, undefined, from && { old: from, held: (el, name) => this._host.leaving.lookOf(el, name) });
+    const presence = this._host.presence.play(element, "show", returns, undefined, from && {
+      old: from,
+      held: (el, name) => (el === element ? own.get(name) : this._host.leaving.lookOf(el, name)),
+      own: [...own.keys()],
+    });
     if (old) {
       this._host.remove(continues!);
     }
