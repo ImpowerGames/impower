@@ -28,6 +28,7 @@ import type { DocumentLocation } from "../types/DocumentLocation";
 import type { GameSave } from "../types/GameSave";
 import type { Instructions } from "../types/Instructions";
 import type { SaveData } from "../types/SaveData";
+import type { SceneArrival } from "../types/SceneArrival";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import { saveRefusal } from "./saveRefusal";
 
@@ -286,12 +287,24 @@ export class GameSaveStore {
     return out;
   }
 
-  protected formKeyedStoryValues(): SaveValues {
-    return listedSaveValues(
-      this._view.root,
-      this._vm.saveValues(),
-      (key) => this._vm.savedKey(key) ?? key,
-    );
+  protected formKeyOf(key: string): string {
+    return this._vm.savedKey(key) ?? key;
+  }
+
+  protected formKeyedStoryValues(read = this._vm.saveValues()): SaveValues {
+    return listedSaveValues(this._view.root, read, (key) => this.formKeyOf(key));
+  }
+
+  sceneArrival(): SceneArrival {
+    const read = this._vm.saveValues();
+    return {
+      entry: this.formKeyedStoryValues(read),
+      draw: read.draw,
+      turn: read.turn,
+      visitedAt: Object.fromEntries(
+        Object.entries(read.visitedAt).map(([key, turn]) => [this.formKeyOf(key), turn]),
+      ),
+    };
   }
 
   storyAt(snapshot: SnapshotId, standing: "reached" | "beat"): string | null {
