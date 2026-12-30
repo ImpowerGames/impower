@@ -345,8 +345,6 @@ interface ImageEffect {
   after?: AnimationPlayer;
 }
 
-const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
-
 const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
   const css = view?.CSS as { registerProperty?: (definition: { name: string; syntax: string; inherits: boolean }) => void } | undefined;
   if (typeof css?.registerProperty !== "function") {
@@ -360,6 +358,8 @@ const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | 
     }
   }
 };
+
+const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
 
 function singleFileSlicePicture(
   content: NonNullable<WriteImageInstruction["content"]>,
