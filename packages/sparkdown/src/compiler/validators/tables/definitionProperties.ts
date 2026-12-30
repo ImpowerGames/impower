@@ -504,6 +504,9 @@ const entriesOf = (layers: readonly Layer[]): string[] => {
   return [...keys].filter((key) => !known.has(key) && isWritable(key) && declaresInside(stepInto(layers, key)));
 };
 
+const isAddedByDefinition = (layers: readonly Layer[], key: string): boolean =>
+  layers.some(({ shape, owner, amended }) => (owner.name !== undefined || amended) && ownValue(ownValue(shape.keys, key), "declares") === "own");
+
 const writeEntriesAndItems = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[], isWritten: boolean): void => {
   for (const key of isWritten ? entriesOf(layers) : []) {
     lines.push(`A${key}`);
@@ -537,11 +540,12 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (written) lines.push(`T${written}`);
     const changes = nested ? [] : changesToHeld(types.read, type, name, at, written);
     if (mayLack(types, type, property, path, nested)) lines.push("Q");
+    if (isWritten && isAddedByDefinition(layers, key)) lines.push("W");
     lines.push(`${nested || changes.length > 0 ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at, isWritten || written.startsWith("a"));
     if (changes.length > 0) writeFields(lines, changes);
   }
-  writeEntriesAndItems(lines, types, layers, type, name, path, isWritten);
+  writeEntriesAndItems(lines, types, layers, type, name, path, isWritten || open !== undefined);
   lines.push("E");
 };
 

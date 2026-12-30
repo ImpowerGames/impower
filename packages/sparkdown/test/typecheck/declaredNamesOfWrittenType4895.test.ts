@@ -48,6 +48,11 @@ describe("a name added with `declare` below a property of a written type (I-4895
     ["a type that names itself", "n: Node = { v = 1 }", "n { next { v = 2, declare yy = 3 } }", ["& if hero.bob.n.next then print(hero.bob.n.next.yy) end"]],
     ["`typeof`", "p: typeof({ x = 1 }) = { x = 1 }", DECLARED, LOOSE_READS],
     ["`...: Type`", "...: Point", "declare q { x = 1, declare yy = 2 }", ["Got {hero.bob.q.yy}."]],
+    ["`...: Type` without `declare` on the property", "...: Point", "q { x = 1, declare yy = 2 }", ["Got {hero.bob.q.yy}.", "& hero.bob.q = nil", "& hero.bob.q = { x = 2 }"]],
+    ["`...: Type` in a block", "bag { ...: Point }", "bag { b { x = 1, declare yy = 2 } }", ["Got {hero.bob.bag.b.yy}."]],
+    ["a table beside a map", "p: Point | { [string]: number } = { x = 1 }", DECLARED, ["& print(hero.bob.p.yy)", "& if hero.bob.p.x then print(hero.bob.p.yy) end"]],
+    ["an entry of a map beside a table", "p: { at: Point } | { [string]: Point } = { at = { x = 1 } }", "p { at { declare yy = 2 } }", ["& print(hero.bob.p.at.yy)"]],
+    ["an entry that is itself declared", "points: { [string]: Point } = {}", "points { declare b { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
     ["a kind", "held: weapon = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
     ["a union of kinds", "held: weapon | hero = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
     ["a kind beside a table", "held: weapon | Point = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
@@ -58,6 +63,21 @@ describe("a name added with `declare` below a property of a written type (I-4895
     ["a write", POINT, DECLARED, ["& hero.bob.p.yy = 3", "& hero.bob.p.yy += 1", "& hero.bob.p.x = 3"]],
   ])("is known in both modes: %s", async (_, declared, given, body) => {
     expect(await inEachMode(holding(declared, given, ...body))).toEqual(silent);
+  });
+
+  test.each([
+    ["the held definition", ["define weapon.axe {", "  o { inner { x = 1, declare yy = 2 } }", "}", "define hero {", "  held: weapon = weapon.axe", "}", "define hero.bob {}"]],
+    ["the block over the held definition", ["define weapon.axe {}", "define hero {", "  held: weapon = weapon.axe", "}", "define hero.bob {", "  held { o { inner { x = 1, declare yy = 2 } } }", "}"]],
+  ])("is known in both modes in a table that the held kind leaves out, declared in %s", async (_, given) => {
+    const text = lines("type Point = { x: number, y: number? }", "type Outer = { inner: Point? }", "define weapon {", "  o: Outer = {}", "}", ...given);
+    expect(await inEachMode(text + inScene("& if hero.bob.held.o.inner then print(hero.bob.held.o.inner.yy) end"))).toEqual(silent);
+  });
+
+  test("is known on a value that may hold any definition of the kind, and a misspelt one is not", async () => {
+    const held = lines("define hero {", `  ${POINT}`, "  pts: { Point } = { { x = 1 } }", "}", "define hero.bob {", `  ${DECLARED}`, "  pts { { x = 1, declare zz = 2 } }", "}", "define hero.ann {}", "define team {", "  leader: hero = hero.bob", "}", "define team.red {}");
+    const read = (at: string) => inEachMode(TYPES + held + inScene(`& print(team.red.leader.${at})`));
+    expect([await read("p.yy"), await read("pts[1].zz")]).toEqual([silent, silent]);
+    expect([await read("p.yz"), await read("pts[1].yy")]).toEqual([{ nonstrict: ["yz"], strict: ["yz"] }, { nonstrict: ["yy"], strict: ["yy"] }]);
   });
 
   test.each([
@@ -114,6 +134,18 @@ describe("a property with a declared name and its written type take each other's
     expect(await reports(text(...body))).toEqual([]);
   });
 
+  test("an entry of a map can be cleared, and one of a read-only map cannot be set", async () => {
+    const points = (type: string, ...body: string[]) => STRICT + holding(`points: ${type} = {}`, "points { a { x = 1, declare yy = 2 } }", ...body);
+    expect(await reports(points("{ [string]: Point }", "& hero.bob.points.a = nil", "& hero.ann.points.a = nil"))).toEqual([]);
+    expect(await names(points("{ [string]: Point }", '& hero.bob.points.a = "a"', '& hero.bob.points.a = { x = "a" }'))).toEqual(['"a"', '"a"']);
+    expect(await names(points("{ read [string]: Point }", "& hero.bob.points.a = { x = 2 }", "& hero.ann.points.a = { x = 2 }"))).toEqual(["hero.bob.points.a", "hero.ann.points.a"]);
+  });
+
+  test("a definition that declares nothing keeps the type as it is written", async () => {
+    const text = STRICT + holding("p: Point = { x = 1, zz = 2 }", "p { x = 2 }", "Got {hero.bob.p.zz}.");
+    expect(await names(text)).toEqual(["hero.bob.p.zz"]);
+  });
+
   test("a wrong value is still reported", async () => {
     expect(await names(text("& local s: string = hero.bob.p.x", '& hero.bob.p.x = "a"', '& hero.bob.p = { x = "a" }', "& print(s)"))).toEqual(["hero.bob.p.x", '"a"', '"a"']);
   });
@@ -133,7 +165,7 @@ describe("the editor's lists and types with a declared name (I-4895)", { timeout
       const answer = await askType(STRICT + text(at));
       return answer.status === "ok" ? answer.type : answer.status;
     };
-    expect([await typeAt("hero.bob.¦p"), await typeAt("hero.ann.¦p"), await typeAt("hero.bob.p.¦yy")]).toEqual(["{ x: number, yy: any }", "{ x: number }", "any"]);
+    expect([await typeAt("hero.bob.¦p"), await typeAt("hero.ann.¦p"), await typeAt("hero.¦ann"), await typeAt("hero.bob.p.¦yy")]).toEqual(["{ x: number, yy: any }", "{ x: number }", "hero", "any"]);
   });
 });
 
