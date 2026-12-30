@@ -5,12 +5,15 @@
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
-    Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
-    GlobalError, RunOptions, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart,
-    SurfaceValue,
+    Beat, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic, Declared,
+    Diagnostic, Ending, GlobalError, RunOptions, RunResult, Severity, Standing, StartError, Status,
+    Stop, StoryPart, SurfaceValue,
 };
 
 use crate::case::Case;
+
+/// What a record writes for the site of a menu that shows before the story executed anything.
+const BEFORE_ANYTHING: &str = "start";
 
 /// An address the VM returned that the case's positions file gives no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +59,19 @@ pub(crate) fn started(started: &Result<(), StartError>) -> Result<Value, Unplace
         Err(StartError::UnknownAddress { address }) => return Err(Unplaced(*address)),
     };
     Ok(json!({ "op": "start", "ok": false, "failure": failure }))
+}
+
+/// The record of a `choose` step.
+#[must_use]
+pub(crate) fn chose(chose: Result<(), ChooseError>) -> Value {
+    let failed = |failure: Value| json!({ "op": "choose", "ok": false, "failure": failure });
+    match chose {
+        Ok(()) => json!({ "op": "choose", "ok": true }),
+        Err(ChooseError::NoMenu) => failed(json!({ "kind": "noMenu" })),
+        Err(ChooseError::NoSuchChoice { choices }) => {
+            failed(json!({ "kind": "noSuchChoice", "choices": choices }))
+        }
+    }
 }
 
 /// The record of a `stack` step.
@@ -185,6 +201,7 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
         Status::Stopped => "stopped",
         Status::Ready => "ready",
         Status::Paused => "paused",
+        Status::Choosing => "choosing",
     };
     let mut fields = Map::new();
     fields.insert("status".to_owned(), json!(status));
@@ -205,6 +222,23 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
 fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
     Ok(match stop {
         Stop::Beat { beat: shown } => json!({ "kind": "beat", "beat": beat(shown) }),
+        Stop::Choices { menu } => {
+            let choices = menu.choices.iter().enumerate().map(|(index, choice)| {
+                Ok(json!({
+                    "index": index,
+                    "address": position(choice.address, case)?,
+                    "parts": parts(&choice.parts),
+                    "tags": tags(&choice.tags),
+                }))
+            });
+            let site = menu.site.map(|site| position(site, case)).transpose()?;
+            json!({
+                "kind": "choices",
+                "site": site.unwrap_or_else(|| json!(BEFORE_ANYTHING)),
+                "caption": menu.caption.as_ref().map(beat),
+                "choices": choices.collect::<Result<Vec<_>, _>>()?,
+            })
+        }
         Stop::Ended {
             ending,
             last,
@@ -228,10 +262,19 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
 
 fn beat(beat: &Beat) -> Value {
     json!({
-        "parts": beat.parts.iter().map(StoryPart::plain).map(|part| value(&part)).collect::<Vec<_>>(),
-        "tags": beat.tags.iter().map(|tag| text(tag)).collect::<Vec<_>>(),
+        "parts": parts(&beat.parts),
+        "tags": tags(&beat.tags),
         "display": beat.display.iter().map(value).collect::<Vec<_>>(),
     })
+}
+
+fn parts(parts: &[StoryPart]) -> Vec<Value> {
+    let plain = parts.iter().map(StoryPart::plain);
+    plain.map(|part| value(&part)).collect()
+}
+
+fn tags(tags: &[Box<[u8]>]) -> Vec<Value> {
+    tags.iter().map(|tag| text(tag)).collect()
 }
 
 /// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it, and a number JSON has no numeral for is the object `corpus/README.md` gives it.

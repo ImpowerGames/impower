@@ -17,14 +17,16 @@
 //! | made | a flag: 1 and then the declared, or 0 and then the failure |
 //! | failure | kind (0 malformed, 1 unknown function), message as bytes, and for an unknown function its name as bytes |
 //! | declared | list of declaration diagnostics, list of conditions |
-//! | standing | status (0 stopped, 1 ready, 2 paused), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
+//! | standing | status (0 stopped, 1 ready, 2 paused, 3 choosing), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
 //! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, list of the beat's addresses, draws and ambient reads as `u32`s |
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
 //! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
 //! | stack | a list of addresses |
-//! | stop | kind 0 for a beat, then the beat; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
+//! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
+//! | menu | site as an optional address, which is none for a story that has executed nothing since it was placed, caption as an optional beat, list of choices |
+//! | choice | address as an address, list of parts, list of tags as bytes. Its index is its place in the list |
 //! | beat | list of parts, list of tags as bytes, list of values |
 //! | part | kind 0 for text and 1 for raw text, then the text as bytes; kind 2 for a tag and 3 for a directive, then its fields as a value, which is a map |
 //! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
@@ -38,8 +40,9 @@ use alloc::vec::Vec;
 
 use spark_program::Address;
 use spark_vm::{
-    Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
-    GlobalError, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    Beat, CallError, Called, Choice, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic,
+    Ending, GlobalError, Menu, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart,
+    SurfaceValue,
 };
 
 use crate::failure::ProgramFailure;
@@ -188,6 +191,7 @@ fn write_standing(writer: &mut Writer, standing: &Standing) {
         Status::Stopped => 0,
         Status::Ready => 1,
         Status::Paused => 2,
+        Status::Choosing => 3,
     });
     writer.flag(standing.untouched);
     writer.option(standing.at, Writer::address);
@@ -201,6 +205,10 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
         Stop::Beat { beat } => {
             writer.u8(0);
             write_beat(writer, beat);
+        }
+        Stop::Choices { menu } => {
+            writer.u8(1);
+            write_menu(writer, menu);
         }
         Stop::Ended {
             ending,
@@ -222,6 +230,18 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
         Stop::StepLimit => writer.u8(4),
         Stop::DepthLimit => writer.u8(5),
     }
+}
+
+fn write_menu(writer: &mut Writer, menu: &Menu) {
+    writer.option(menu.site, Writer::address);
+    writer.option(menu.caption.as_ref(), write_beat);
+    writer.list(&menu.choices, write_choice);
+}
+
+fn write_choice(writer: &mut Writer, choice: &Choice) {
+    writer.address(choice.address);
+    writer.list(&choice.parts, write_part);
+    writer.list(&choice.tags, |writer, tag| writer.bytes(tag));
 }
 
 fn write_beat(writer: &mut Writer, beat: &Beat) {
@@ -307,9 +327,9 @@ mod tests {
 
     use spark_program::{Address, ChunkId};
     use spark_vm::{
-        Beat, CallError, Called, CompiledTag, ConditionTaken, DeclarationDiagnostic, Declared,
-        Diagnostic, Ending, GlobalError, RunResult, Severity, Standing, StartError, Status, Stop,
-        StoryPart, SurfaceValue,
+        Beat, CallError, Called, Choice, CompiledTag, ConditionTaken, DeclarationDiagnostic,
+        Declared, Diagnostic, Ending, GlobalError, Menu, RunResult, Severity, Standing, StartError,
+        Status, Stop, StoryPart, SurfaceValue,
     };
 
     use super::{called, declared, global, made, run, stack, standing, started};
@@ -709,6 +729,66 @@ mod tests {
     fn a_global_is_its_value_or_none() {
         assert_eq!(global(&Ok(SurfaceValue::Nil)), [1, 0]);
         assert_eq!(global(&Err(GlobalError::UnknownGlobal)), [0]);
+    }
+
+    #[test]
+    fn a_run_that_shows_a_menu_is_its_site_its_caption_and_its_choices() {
+        let words = |text: &[u8]| StoryPart::Text { text: text.into() };
+        let shown = |site, caption| RunResult {
+            stop: Stop::Choices {
+                menu: Menu {
+                    site,
+                    caption,
+                    choices: vec![
+                        Choice {
+                            address: at(),
+                            parts: vec![words(b"Go")],
+                            tags: vec![b"t"[..].into()],
+                        },
+                        Choice {
+                            address: at(),
+                            parts: Vec::new(),
+                            tags: Vec::new(),
+                        },
+                    ],
+                },
+            },
+            standing: Standing {
+                status: Status::Choosing,
+                ..ready()
+            },
+            steps: 0,
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            beat_addresses: Vec::new(),
+            draws: 0,
+            ambient_reads: 0,
+        };
+        let caption = Beat {
+            parts: vec![words(b"?")],
+            tags: Vec::new(),
+            display: Vec::new(),
+        };
+
+        let caption_bytes = [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, b'?', 0, 0, 0, 0, 0, 0, 0, 0];
+        let choices = [
+            &[2, 0, 0, 0][..],
+            &AT,
+            &[1, 0, 0, 0, 0, 2, 0, 0, 0, b'G', b'o'],
+            &[1, 0, 0, 0, 1, 0, 0, 0, b't'],
+            &AT,
+            &[0; 8],
+        ]
+        .concat();
+        let rest = [&[3, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0], &[0; 28]].concat();
+        assert_eq!(
+            run(&shown(Some(at()), Some(caption))),
+            [&[1, 1][..], &AT, &caption_bytes, &choices, &rest].concat()
+        );
+        assert_eq!(
+            run(&shown(None, None)),
+            [&[1, 0, 0][..], &choices, &rest].concat()
+        );
     }
 
     #[test]

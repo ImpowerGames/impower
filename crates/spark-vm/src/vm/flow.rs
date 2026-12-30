@@ -4,12 +4,13 @@
 //!
 //! While an instruction runs, the story stands right after it in the same statement, which is where a call or a tunnel returns to and where a forked thread's statement goes on. The story moves on to the next statement once the instruction is done. How it goes to a place elsewhere is the concern of `divert` and `land`.
 //!
-//! A flow ends at an instruction that says so, or where it runs out. The end of a forked thread's is the end of that thread alone. The end of one that the VM waits for, as it waits for a scene that a caller outside the VM called, ends the wait. Any other is the end of the story, which an [`Ended`] describes.
+//! A flow ends at an instruction that says so, or where it runs out. The end of a forked thread's is the end of that thread alone. The end of one that the VM waits for, as it waits for a scene that a caller outside the VM called, ends the wait. Any other stops the story: it shows the choices that were raised as a menu where there are any, or goes on by itself with a fallback among them ([`super::choice`]), and otherwise that is its end, which an [`Ended`] describes.
 
 use alloc::vec::Vec;
 
 use spark_program::{Address, Block, Chunk, Instruction, Program, SequenceId};
 
+use super::call::Caller;
 use super::frame::{BlockEntry, FrameKind};
 use super::{Story, Vm};
 use crate::error::Fault;
@@ -89,6 +90,8 @@ pub enum Status {
     Ready,
     /// The story stands inside a line, where a limit stopped a run, and a run goes on with the line.
     Paused,
+    /// The story shows a menu, and nothing runs until one of its choices is taken.
+    Choosing,
 }
 
 /// Where a story stands.
@@ -98,7 +101,7 @@ pub struct Standing {
     pub status: Status,
     /// Whether the story is as its declarations left it: not started, run or called since.
     pub untouched: bool,
-    /// The instruction the next run executes first, or `None` when the story is stopped or stands at the end of a body.
+    /// The instruction the next run executes first, or `None` when the story is stopped, shows a menu or stands at the end of a body.
     pub at: Option<Address>,
     /// The instruction executed last, or `None` when the story has executed none since it was last placed.
     pub previous: Option<Address>,
@@ -136,10 +139,11 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Takes the story off its program: it stands nowhere, its stack holds nothing, no function is being called and no thread waits, and nothing runs until it is placed. Every thread ends, so a closure that outlives the story's flow keeps what the thread that made it held.
+    /// Takes the story off its program: it stands nowhere, its stack holds nothing, no function is being called, no thread waits and no choice is raised, and nothing runs until it is placed. Every thread ends, so a closure that outlives the story's flow keeps what the thread that made it held.
     pub(super) fn stop(&mut self) {
         while self.end_thread(0) {}
         self.halt();
+        self.choices.clear();
         self.frames.reset();
     }
 
@@ -150,16 +154,25 @@ impl Story {
         self.stack.clear();
     }
 
-    /// Ends the flow that is running, where `ended` is what that is for the story where the flow is the story's own. A forked thread ends alone, and the thread it was forked from goes on. A flow that the VM waits for ends the wait. The call stack of a story that ended this way stays as the end found it, so a caller sees the tunnels the story ended inside.
+    /// Ends the flow that is running, where `ended` is what that is for the story where the flow is the story's own and raised no choice. A forked thread ends alone, and the thread it was forked from goes on. A flow that the VM waits for ends the wait, unless it goes on with a fallback: a scene that a caller outside the VM called does so inside a tunnel of its own. The call stack of a story that ended this way, or that shows a menu, stays as the end found it, so a caller sees the tunnels the story is inside.
     pub(super) fn end_flow(&mut self, ended: Ended) -> Result<(), Fault> {
         let floor = self.waiting.last().map_or(0, |waited| waited.threads);
         if self.end_thread(floor) {
             self.settle();
             return Ok(());
         }
-        if self.waiting.is_empty() {
-            self.ended = Some(ended);
-            self.halt();
+        let Some(waited) = self.waiting.last().copied() else {
+            if !self.take_fallback() {
+                if !self.open_menu() {
+                    self.ended = Some(ended);
+                }
+                self.halt();
+            }
+            return Ok(());
+        };
+        let own = waited.depth.saturating_add(1);
+        let in_tunnel = waited.caller == Caller::Outside && self.frames.depth() > own;
+        if in_tunnel && self.take_fallback() {
             return Ok(());
         }
         self.finish_waited()
@@ -269,7 +282,9 @@ impl Story {
     }
 
     pub(super) fn standing(&self) -> Standing {
-        let status = if self.has_stopped() {
+        let status = if self.choices.is_menu() {
+            Status::Choosing
+        } else if self.has_stopped() {
             Status::Stopped
         } else if self.paused {
             Status::Paused

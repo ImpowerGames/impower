@@ -17,6 +17,8 @@ pub use compare::Difference;
 pub use error::CorpusError;
 pub use faulting::faulting;
 pub use host::CorpusHost;
-pub use pack::{Body, BodyKind, Code, Function, LineMark, Packed, Scene, Statement, Write};
+pub use pack::{
+    Body, BodyKind, ChoiceMark, Code, Function, LineMark, Packed, Scene, Statement, Write,
+};
 pub use play::{Failure, play};
 pub use ratchet::{Violation, judge};

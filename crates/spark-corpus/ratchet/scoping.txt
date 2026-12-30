@@ -1,3 +1,10 @@
+a-local-of-a-do-block-before-the-choices-ends-with-the-block
+a-local-of-a-do-block-before-the-choices-ends-with-the-block-2
+a-local-of-an-if-that-gates-choices-ends-with-the-if
+a-local-of-an-if-that-gates-choices-ends-with-the-if-2
+a-local-of-an-if-that-gates-choices-ends-with-the-if-3
+a-statement-after-a-do-block-that-offers-a-choice-does-not-see-b05114ee
+a-statement-after-a-do-block-that-offers-a-choice-does-not-see-b05114ee-2
 else-branch-scope-is-isolated-from-outer
 local-x-in-if-block-shadows-outer-local-x
 reassign-without-local-mutates-the-outer-binding

@@ -136,6 +136,7 @@ impl Globals {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => None,
         };
         let held = value.or_nil();
@@ -258,6 +259,7 @@ const fn assigned(held: Value) -> Option<Value> {
         | Value::Symbol(_)
         | Value::Builtin(_)
         | Value::Iterator(_)
+        | Value::Tag(_)
         | Value::Userdata(_) => Some(held),
     }
 }

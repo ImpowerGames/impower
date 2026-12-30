@@ -1,3 +1,9 @@
+count-visited-t-boolean-has-the-reader-been-here-shorthand
+read-count-across-threads
 read-count-dot-separated-path
 read-count-survives-across-tunnel-callstack
 read-count-via-variable-divert-target-store-x-knot-x-arg
+turns-since-nested-choice-depth-driven-turns-since
+turns-since-rewrite-of-inkjs-turns-since-ink
+turns-since-with-variable-target
+visit-count-bug-due-to-nested-containers

@@ -10,5 +10,6 @@ in-the-condition-of-a-repeat-whose-body-redeclares-the-name
 in-the-text-of-a-line
 in-the-text-of-a-line-in-a-block
 past-a-jump-back-above-it-and-in-a-scene-entered-again
+reads-and-writes-the-first
 reads-its-own-scene-s-local-when-a-tunnel-enters-the-scene
 tunnels-to-the-one-above

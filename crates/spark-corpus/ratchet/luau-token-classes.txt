@@ -46,6 +46,8 @@ after-a-reassignment-s-line-comment
 after-two-block-comments
 an-if-expression-there-is-the-declared-value
 an-if-statement-after-a-complete-assignment-stays-a-statement
+an-inline-alternator-whose-head-is-a-long-string-still-alternat-17358915
+an-inline-alternator-whose-head-is-a-long-string-still-alternat-897dd367
 an-inside-a-comment-after-a-complete-declaration-is-not-one-a-note
 an-inside-a-comment-after-a-complete-declaration-is-not-one-not-6e07e0fe
 an-inside-a-comment-after-a-complete-declaration-is-not-one-not-f593ec4b

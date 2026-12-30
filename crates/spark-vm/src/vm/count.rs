@@ -94,6 +94,12 @@ impl Story {
         self.stack.push(Value::Number(f64::from(visits)));
     }
 
+    /// `VisitIndex`: pushes how many times the story visited `symbol` before the visit it is making, which is where an alternator is in its arms.
+    pub(super) fn push_visit_index(&mut self, symbol: SymbolId) {
+        let visits = self.visits(symbol);
+        self.stack.push(Value::Number(f64::from(visits) - 1.0));
+    }
+
     /// `CountOf`: pops the value that names a symbol and pushes how many times the story visited it, or how many turns began since it last did, which is -1 for one it never visited. A symbol the program defines nowhere was never visited, and the story warns of it.
     ///
     /// # Errors

@@ -170,6 +170,12 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             None => unsupported("a start at a target this runner does not read"),
         },
         ("start", _, Some(_)) => unsupported("a start with a preset"),
+        ("choose", 1, Some(vm)) => match step.get("index").and_then(Value::as_u64) {
+            Some(index) => Ok(record::chose(
+                vm.choose(usize::try_from(index).unwrap_or(usize::MAX)),
+            )),
+            None => unsupported("a choose at an index that is no whole number from 0"),
+        },
         ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), case)?),
         ("end", 0, Some(vm)) => {
             vm.end();

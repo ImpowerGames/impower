@@ -1,1 +1,10 @@
 a-divert-target-value-compared-in-an-if-condition-still-parses
+a-divert-target-value-may-name-a-label-called-end
+a-divert-target-value-may-name-a-label-called-then
+a-last-arm-with-a-target-still-diverts-and-reports-no-warning
+a-table-value-may-hold-a-divert-target-to-a-label-called-end
+a-target-whose-name-begins-with-a-keyword-still-diverts
+an-arm-with-a-target-still-diverts-and-reports-no-warning
+the-arm-outputs-nothing-and-the-next-visit-takes-the-next-arm
+written-end-the-arm-outputs-nothing-when-it-runs-b8468f92
+written-end-the-arm-outputs-nothing-when-it-runs-db83b66e

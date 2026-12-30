@@ -31,6 +31,7 @@ a-define-s-method-and-a-sparkle-handler-s-closure-report-luau-s-23b9e7d5
 a-define-s-method-and-a-sparkle-handler-s-closure-report-luau-s-23b9e7d5-3
 a-line-in-a-function-that-is-not-luau-reports-what-luau-reports-for-it
 a-sparkle-closure-s-body-and-an-alternator-s-arm-are-each-one-r-b23261cc
+a-sparkle-closure-s-body-and-an-alternator-s-arm-are-each-one-r-b23261cc-2
 a-sparkle-closure-s-body-is-read-as-a-function-s-body
 a-sparkle-closure-s-body-is-read-as-a-function-s-body-2
 a-statement-after-luau-s-recovery-has-ended-keeps-its-own-errors
@@ -38,6 +39,9 @@ a-statement-after-luau-s-recovery-has-ended-keeps-its-own-errors-2
 a-statement-after-luau-s-recovery-has-ended-keeps-its-own-errors-3
 a-token-no-rule-of-a-define-s-body-reads-is-reported-2
 a-token-no-rule-of-a-define-s-body-reads-is-reported-4
+an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125
+an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-2
+an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-3
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-10
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-12

@@ -38,12 +38,14 @@ use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
+pub use choice::{Choice, ChooseError, Menu};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 
 use call::Waited;
+use choice::Choices;
 use count::Counts;
 use declare::Declaring;
 use flow::{Ended, Position};
@@ -146,7 +148,7 @@ pub struct Declared {
     pub conditions: Vec<ConditionTaken>,
 }
 
-/// What a VM holds for its program: where the story stands, its threads and its call stack, its counts, its globals, its objects and the line it is writing.
+/// What a VM holds for its program: where the story stands, its threads and its call stack, the choices it raised, its counts, its globals, its objects and the line it is writing.
 #[derive(Debug)]
 pub(crate) struct Story {
     program: Arc<Program>,
@@ -168,6 +170,7 @@ pub(crate) struct Story {
     ambient_reads: u32,
     frames: Frames,
     threads: Threads,
+    choices: Choices,
     globals: Globals,
     counts: Counts,
     beginning: Option<Beginning>,
@@ -327,6 +330,7 @@ impl Story {
             ambient_reads: 0,
             frames: Frames::default(),
             threads: Threads::default(),
+            choices: Choices::default(),
             counts,
             beginning,
             position: None,
@@ -403,6 +407,7 @@ impl Story {
                 line: &self.line,
                 frames: &self.frames,
                 threads: &self.threads,
+                choices: &self.choices,
                 globals: &self.globals,
             };
             self.heap.collect(&roots);
@@ -412,7 +417,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and of those of the threads that wait, and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, and its globals.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -425,6 +430,7 @@ struct Roots<'story> {
     line: &'story Line,
     frames: &'story Frames,
     threads: &'story Threads,
+    choices: &'story Choices,
     globals: &'story Globals,
 }
 
@@ -449,6 +455,7 @@ impl Trace for Roots<'_> {
         self.line.trace(marker);
         self.frames.trace(marker);
         self.threads.trace(marker);
+        self.choices.trace(marker);
         self.globals.trace(marker);
     }
 }
@@ -478,8 +485,9 @@ mod tests {
     use crate::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
     use crate::value::{SurfaceValue, Value};
 
-    /// The opcode of `Choice`, an instruction this VM does not run.
-    const CHOICE: u8 = 49;
+    /// The opcode of `VarPtr`, and the flag of a reference to a variable kept in a root slot, which this VM does not run.
+    const VAR_PTR: u8 = 35;
+    const ROOT_SLOT: u8 = 1;
 
     /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
     const CONST: u8 = 9;
@@ -950,10 +958,10 @@ mod tests {
         let unknown = Packed::of_scene(&[Code::call_std("nowhere", 0), Code::Done]);
         let unread = Packed::of_scene(&[Code::get("nowhere"), Code::Pop, Code::Done]);
         let refused = Packed::of_scene(&[
-            Code::Int(1),
+            Code::str("held"),
             Code::Raw {
-                opcode: CHOICE,
-                flags: 0,
+                opcode: VAR_PTR,
+                flags: ROOT_SLOT,
                 aux: 0,
                 arg: 0,
             },

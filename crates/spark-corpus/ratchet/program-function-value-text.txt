@@ -1,1 +1,2 @@
+prints-a-function-value-in-a-choice-s-text
 prints-the-first-of-several-returned-values-as-a-function

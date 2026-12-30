@@ -16,6 +16,7 @@ a-line-of-text-that-starts-with-repeat-is-one-error-and-shows-it
 a-line-of-text-that-starts-with-shuffle-is-one-error-and-shows-it
 a-line-of-text-that-starts-with-until-is-one-error-and-shows-it
 a-line-of-text-that-starts-with-while-is-one-error-and-shows-it
+a-sentence-that-starts-with-then-in-a-menu-and-the-same-line-escaped
 every-line-of-a-block-that-guide-opens-is-text
 every-line-of-a-block-that-opens-is-text
 its-examples-have-no-error-and-show-what-it-says

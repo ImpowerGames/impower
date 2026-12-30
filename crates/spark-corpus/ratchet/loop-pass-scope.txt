@@ -1,3 +1,7 @@
+a-choose-block-in-a-numeric-for-reads-the-outer-local-on-every-pass
+a-choose-block-in-a-numeric-for-that-counts-down-reads-the-oute-6f1d3844
+a-choose-block-in-a-repeat-reads-the-outer-local-on-every-pass
+a-choose-block-in-a-while-reads-the-outer-local-on-every-pass
 a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-nume-43b9470c
 a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-numeric-for
 a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-repeat

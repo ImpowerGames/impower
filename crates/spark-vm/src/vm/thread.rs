@@ -70,6 +70,19 @@ impl Threads {
         links.into_iter().any(|link| link.original == cell)
     }
 
+    /// Each variable of a thread that waits which leads, through the forks after it, to one of `cells`, the captured variables of the thread that runs, with the variable of its fork that it refers to. The newest fork's come first.
+    pub(crate) fn links_to(&self, cells: &[CellId]) -> Vec<(CellId, CellId)> {
+        let mut reached = cells.to_vec();
+        let mut links = Vec::new();
+        for link in self.waiting.iter().rev().flat_map(|thread| &thread.links) {
+            if reached.contains(&link.copy) {
+                reached.push(link.original);
+                links.push((link.original, link.copy));
+            }
+        }
+        links
+    }
+
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
     fn has_room_for(&self, frames: &Frames) -> bool {
         let twice = |held: usize, own: usize| held.saturating_add(own.saturating_mul(2));
@@ -145,7 +158,7 @@ impl Story {
         Ok(())
     }
 
-    /// Ends the thread that runs and goes on with the one it was forked from. `false`, with nothing done, where no thread waits past the first `floor`.
+    /// Ends the thread that runs and goes on with the one it was forked from, which the story is then as far in as when it forked. `false`, with nothing done, where no thread waits past the first `floor`.
     pub(super) fn end_thread(&mut self, floor: usize) -> bool {
         if self.threads.waiting() <= floor {
             return false;
@@ -158,6 +171,7 @@ impl Story {
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
+        self.executing = self.position;
         true
     }
 

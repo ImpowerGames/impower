@@ -15,6 +15,7 @@ use spark_program::{
     NumberIndex, PointerScope, StrForm, StringIndex, SymbolId, TableForm, Truth,
 };
 
+use super::choice::Menu;
 use super::flow::{Ended, Ending, Next, Position, Standing};
 use super::frame::BlockEntry;
 use super::output::Beat;
@@ -36,6 +37,11 @@ pub enum Stop {
     Beat {
         /// What the line shows.
         beat: Beat,
+    },
+    /// The story shows a menu, and waits for [`Vm::choose`] to take one of its choices.
+    Choices {
+        /// The menu.
+        menu: Menu,
     },
     /// The story has stopped.
     Ended {
@@ -138,9 +144,9 @@ pub(super) struct Limits {
 }
 
 impl<H: Host> Vm<H> {
-    /// Runs the story until it finishes a line, reaches a limit of `options` or stops, and says which.
+    /// Runs the story until it finishes a line, shows a menu, reaches a limit of `options` or stops, and says which.
     ///
-    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending. After any run the story is no longer untouched.
+    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self, options: &RunOptions) -> RunResult {
@@ -150,7 +156,9 @@ impl<H: Host> Vm<H> {
         story.begin_operation();
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
-        let stop = if story.has_stopped() {
+        let stop = if story.choices.is_menu() {
+            Stop::Choices { menu: story.menu() }
+        } else if story.has_stopped() {
             Stop::Ended {
                 ending: None,
                 last: None,
@@ -188,7 +196,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed. A run that stands between two lines begins the next one, which is over already, with no instruction executed, where the output that the line before it kept for it is a whole line.
+    /// Executes instructions until the line the story is writing ends, the story shows a menu, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed, except that the story keeps the caption of a menu for as long as the menu shows. A run that stands between two lines begins the next one, which is over already, with no instruction executed, where the output that the line before it kept for it is a whole line.
     ///
     /// `INSTRUMENTED` is whether the loop watches each instruction for the run. Both loops execute the same instructions and stop for the same reasons.
     pub(super) fn step_loop<const INSTRUMENTED: bool>(
@@ -215,6 +223,10 @@ impl Story {
                     address: ended.address,
                     tunnel_return: ended.tunnel_return,
                 };
+            }
+            if self.choices.is_menu() {
+                self.release_addresses();
+                return Stop::Choices { menu: self.menu() };
             }
             if self.line.is_over() {
                 return self.finish_line();
@@ -362,6 +374,7 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
                 | Value::VarPtr(_)) => {
                     alloc::format!("(error object is a {} value)", self.type_name(other))
@@ -482,7 +495,9 @@ impl Story {
             Instruction::Return => self.return_from_function(),
             Instruction::EnterBlock(block) => self.enter_block(block),
             Instruction::Leave(to) => self.leave(to),
+            Instruction::Choice { to, form } => self.raise_choice(to, form),
             Instruction::Done(DoneForm::Always) => self.done(),
+            Instruction::Done(DoneForm::WhenChoicesWait) => self.done_for_choices(),
             Instruction::End => self.end_story(),
             Instruction::JumpSym { symbol, arguments } => self.jump_to_symbol(symbol, arguments),
             Instruction::JumpVar(name) => self.jump_to_variable(name),
@@ -498,6 +513,10 @@ impl Story {
                 self.push_visits(symbol);
                 Ok(())
             }
+            Instruction::VisitIndex(symbol) => {
+                self.push_visit_index(symbol);
+                Ok(())
+            }
             Instruction::CountOf(form) => self.count_of(form),
             Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
@@ -509,10 +528,7 @@ impl Story {
                 ..
             }
             | Instruction::SetVar { .. }
-            | Instruction::VisitIndex(_)
-            | Instruction::ShuffleIndex(_)
-            | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait) => Err(VmAbort::Unlinked.into()),
+            | Instruction::ShuffleIndex(_) => Err(VmAbort::Unlinked.into()),
         }
     }
 
@@ -598,6 +614,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => core::slice::from_ref(&value),
         };
@@ -779,6 +796,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => Ok(true),
         }
@@ -840,6 +858,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_)) => values.push(last),
         }
@@ -928,7 +947,7 @@ mod tests {
     fn ended(stop: &Stop) -> Option<Ending> {
         match stop {
             Stop::Ended { ending, .. } => *ending,
-            Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => None,
+            Stop::Beat { .. } | Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit => None,
         }
     }
 

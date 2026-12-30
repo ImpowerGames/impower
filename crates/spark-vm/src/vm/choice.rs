@@ -1,1 +1,864 @@
-//! The menu a story offers and the choice taken from it.
+//! Choices: what a story offers a player, the menu that shows them, and taking one.
+//!
+//! An instruction raises a choice with the text and the tags that the code before it captured. The flow then runs on, so a menu is every choice that was raised by the time the flow stops, by whichever thread raised it. [`Choices`] holds them in the order they were raised, until one is taken or the story ends. A choice that is a fallback is never shown: the story takes it by itself where the flow stops and nothing but fallbacks was raised, and shows a [`Menu`] where anything else was.
+//!
+//! # The thread a choice holds
+//!
+//! A choice goes on in the flow that raised it as that flow stood when it did, whatever ran since. So each holds a copy of the call stack, as a fork of the thread does, and taking it puts that copy in the place of the story's own. A local that a closure captured lives in a cell that the copy refers to as well, and the story writes the cell as it runs on, so a choice keeps what each such cell held. Where the choice was raised in a forked thread, the cells of the threads that waited refer to the fork's, and that ends with the fork: the choice keeps which cell referred to which. Taking the choice puts both back, so a closure made before the menu reads and writes the variable of the flow that goes on.
+
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::fmt;
+use core::mem;
+
+use spark_program::{Address, ChoiceForm, ChunkId, Instruction, SymbolId};
+
+use super::flow::Position;
+use super::frame::{Frames, MOST_FRAMES, MOST_SCOPES};
+use super::land::flow_symbol;
+use super::output::Beat;
+use super::{Story, Vm};
+use crate::error::{Fault, Raised};
+use crate::heap::{CellId, Marker, Trace};
+use crate::host::Host;
+use crate::native::VmAbort;
+use crate::story_part::{StoryPart, append_part};
+use crate::value::Value;
+
+/// One choice of a menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    /// The address of the instruction that raised the choice, which is what identifies it.
+    pub address: Address,
+    /// The choice's text, as its parts.
+    pub parts: Vec<StoryPart>,
+    /// The choice's tags, in the order its line gives them.
+    pub tags: Vec<Box<[u8]>>,
+}
+
+/// The choices a story shows while it waits for one of them to be taken.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Menu {
+    /// The instruction the story executed last before the menu showed, or `None` when it has executed none since it was placed.
+    pub site: Option<Address>,
+    /// What the story wrote since its last line end, or `None` when it wrote nothing.
+    pub caption: Option<Beat>,
+    /// The choices, in the order they were raised. There is always one.
+    pub choices: Vec<Choice>,
+}
+
+/// Why [`Vm::choose`] takes no choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChooseError {
+    /// The story shows no menu.
+    NoMenu,
+    /// The menu has no choice of that index.
+    NoSuchChoice {
+        /// How many choices the menu has.
+        choices: usize,
+    },
+}
+
+impl fmt::Display for ChooseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoMenu => f.write_str("The story shows no menu."),
+            Self::NoSuchChoice { choices } => write!(
+                f,
+                "The menu has no choice of that index: it has {choices}, and the first is at index 0."
+            ),
+        }
+    }
+}
+
+impl core::error::Error for ChooseError {}
+
+/// A choice that was raised, with the flow that goes on when it is taken.
+#[derive(Clone, Debug)]
+struct Offer {
+    choice: Choice,
+    /// Whether the story takes the choice by itself where nothing else was raised.
+    fallback: bool,
+    /// Where the flow goes on.
+    target: Position,
+    /// The call stack of the thread that raised the choice.
+    frames: Frames,
+    /// What each captured variable of that call stack held.
+    kept: Vec<(CellId, Value)>,
+    /// Each captured variable of a thread that waited, with the one of its fork that it referred to, the newest fork's first.
+    links: Vec<(CellId, CellId)>,
+}
+
+/// The choices a story has raised since one was last taken.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Choices {
+    offers: Vec<Offer>,
+    /// How many of them, the oldest first, belong to the story while a caller outside the VM calls a scene, whose own choices follow them.
+    aside: usize,
+    /// How many frames their call stacks hold together.
+    frames: usize,
+    /// How many scopes they hold together.
+    scopes: usize,
+    /// The menu, where the story shows one.
+    menu: Option<Opened>,
+}
+
+/// A menu that shows.
+#[derive(Clone, Copy, Debug)]
+struct Opened {
+    /// The flow the story was in when it stopped for the menu, or `None` for one in no flow.
+    left: Option<SymbolId>,
+}
+
+impl Choices {
+    /// The choices that were raised by the code that is running: the story's own, or those of the scene that a caller outside the VM called.
+    fn own(&self) -> &[Offer] {
+        self.offers.get(self.aside..).unwrap_or_default()
+    }
+
+    /// The choices that a menu shows.
+    fn shown(&self) -> impl Iterator<Item = &Offer> {
+        self.own().iter().filter(|offer| !offer.fallback)
+    }
+
+    /// Whether the story shows a menu.
+    pub(crate) const fn is_menu(&self) -> bool {
+        self.menu.is_some()
+    }
+
+    /// Whether the statement `chunk` raised one of the choices.
+    fn raised_by(&self, chunk: ChunkId) -> bool {
+        let addresses = self.own().iter().map(|offer| offer.choice.address);
+        addresses
+            .into_iter()
+            .any(|address| address.chunk() == chunk)
+    }
+
+    /// Whether the call stacks the choices hold can take that of `frames` beside them, as one call stack holds its own frames and scopes.
+    const fn has_room_for(&self, frames: &Frames) -> bool {
+        self.frames.saturating_add(frames.depth()) <= MOST_FRAMES
+            && self.scopes.saturating_add(frames.scopes()) <= MOST_SCOPES
+    }
+
+    fn push(&mut self, offer: Offer) {
+        self.frames = self.frames.saturating_add(offer.frames.depth());
+        self.scopes = self.scopes.saturating_add(offer.frames.scopes());
+        self.offers.push(offer);
+    }
+
+    /// Drops every choice, and the menu with them.
+    pub(super) fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Sets the choices aside for a call from outside the VM, which raises choices of its own. The answer is what [`Choices::resume`] takes.
+    pub(super) const fn suspend(&mut self) -> usize {
+        mem::replace(&mut self.aside, self.offers.len())
+    }
+
+    /// Drops the choices raised since [`Choices::suspend`] gave `aside`, and goes on with those it set aside.
+    pub(super) fn resume(&mut self, aside: usize) {
+        for dropped in self.offers.drain(self.aside.min(self.offers.len())..) {
+            self.frames = self.frames.saturating_sub(dropped.frames.depth());
+            self.scopes = self.scopes.saturating_sub(dropped.frames.scopes());
+        }
+        self.aside = aside;
+    }
+}
+
+impl Trace for Choices {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for offer in &self.offers {
+            offer.frames.trace(marker);
+            for (cell, held) in &offer.kept {
+                marker.cell(*cell);
+                marker.value(*held);
+            }
+            for (cell, copy) in &offer.links {
+                marker.cell(*cell);
+                marker.cell(*copy);
+            }
+        }
+    }
+}
+
+impl<H: Host> Vm<H> {
+    /// Takes the choice at `index` of the menu that the story shows, counted from 0, and begins a turn. The next run goes on in the choice's body, in the flow that raised the choice as it stood then.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    ///
+    /// use spark_corpus::CorpusHost;
+    /// use spark_program::Program;
+    /// use spark_vm::{ChooseError, RunOptions, Status, Stop, Vm, VmOptions};
+    ///
+    /// let program = spark_corpus::program("choices", "has-correct-choice-count")?;
+    /// let program = Arc::new(Program::from_bytes(&program)?);
+    /// let library = Arc::new(spark_stdlib::library());
+    /// let (mut vm, _) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
+    /// assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+    ///
+    /// let options = RunOptions::default();
+    /// let menu = loop {
+    ///     match vm.run(&options).stop {
+    ///         Stop::Beat { .. } => {}
+    ///         Stop::Choices { menu } => break menu,
+    ///         other => panic!("the story shows a menu, and not {other:?}"),
+    ///     }
+    /// };
+    /// assert_eq!(vm.standing().status, Status::Choosing);
+    /// assert_eq!(vm.run(&options).stop, Stop::Choices { menu: menu.clone() });
+    ///
+    /// let choices = menu.choices.len();
+    /// assert_eq!(vm.choose(choices), Err(ChooseError::NoSuchChoice { choices }));
+    /// vm.choose(0)?;
+    /// assert_eq!(vm.standing().status, Status::Ready);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ChooseError::NoMenu`] when the story shows no menu, and [`ChooseError::NoSuchChoice`] when the menu has no choice at `index`. The story then stands as it stood.
+    pub fn choose(&mut self, index: usize) -> Result<(), ChooseError> {
+        let story = &mut self.story;
+        let menu = story.choices.menu.ok_or(ChooseError::NoMenu)?;
+        let chosen = story.choices.shown().nth(index).cloned();
+        let choices = story.choices.shown().count();
+        let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
+        let target = chosen.target.sequence();
+        story.line.end_joining();
+        story.take(chosen);
+        story.choices.menu = None;
+        story.counts.begin_turn();
+        story.count_entered(target, menu.left);
+        story.untouched = false;
+        story.collect_when_wanted();
+        Ok(())
+    }
+}
+
+impl Story {
+    /// `Choice`: pops the text that only the menu shows and the text that the choice's line shows, as `form` says, each with the tags beneath it, and raises the choice they make, which goes on at the instruction `to` of the statement that is executing. A choice that is offered once is not raised where it was taken before: the first instruction it goes on at counts it.
+    ///
+    /// # Errors
+    ///
+    /// A stack overflow when the choices raised would hold more frames or scopes together than one call stack can.
+    pub(super) fn raise_choice(&mut self, to: u32, form: ChoiceForm) -> Result<(), Fault> {
+        let at = self.executing.ok_or(VmAbort::Unlinked)?;
+        let mut tags = Vec::new();
+        let only = self.pop_choice_text(form.has_choice_only_text(), &mut tags)?;
+        let mut parts = self.pop_choice_text(form.has_start_text(), &mut tags)?;
+        tags.reverse();
+        if form.is_once_only() {
+            let chunk = self.chunk(at.sequence(), at.entry());
+            let entry = chunk.and_then(|chunk| chunk.code().get(to as usize));
+            let Some(Instruction::Visit(counted)) = entry else {
+                return Err(VmAbort::Unlinked.into());
+            };
+            if self.visits(*counted) > 0 {
+                return Ok(());
+            }
+        }
+        if !self.choices.has_room_for(&self.frames) {
+            return Err(Raised::StackOverflow.into());
+        }
+        for part in &only {
+            append_part(&mut parts, part);
+        }
+        let captures: Vec<CellId> = self.frames.captures().map(|(_, cell)| cell).collect();
+        let kept = captures.iter().map(|cell| {
+            let held = self.heap.cell(*cell).unwrap_or(Value::Nil);
+            (*cell, held)
+        });
+        let offer = Offer {
+            choice: Choice {
+                address: self.running.ok_or(VmAbort::Unlinked)?,
+                parts: self.reading.clean(parts),
+                tags,
+            },
+            fallback: form.is_invisible_default(),
+            target: at.at(to),
+            frames: self.frames.clone(),
+            kept: kept.collect(),
+            links: self.threads.links_to(&captures),
+        };
+        self.choices.push(offer);
+        Ok(())
+    }
+
+    /// Takes one text of a choice off the stack where the choice `has` one, and the tags beneath it, which are added to `tags`, the last one first.
+    fn pop_choice_text(
+        &mut self,
+        has: bool,
+        tags: &mut Vec<Box<[u8]>>,
+    ) -> Result<Vec<StoryPart>, Fault> {
+        let mut parts = Vec::new();
+        if !has {
+            return Ok(parts);
+        }
+        let text = self.pop_one()?;
+        while let Some(Value::Tag(tag)) = self.own().last().copied() {
+            self.stack.pop();
+            tags.push(self.heap.string(tag).unwrap_or_default().into());
+        }
+        match text {
+            Value::Text(text) => parts = self.heap.text(text).unwrap_or_default().to_vec(),
+            Value::String(text) => {
+                let text = self.heap.string(text).unwrap_or_default().into();
+                append_part(&mut parts, &StoryPart::Text { text });
+            }
+            Value::Nil
+            | Value::Void
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::Table(_)
+            | Value::Closure(_)
+            | Value::Tuple(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Tag(_)
+            | Value::Userdata(_)
+            | Value::VarPtr(_) => return Err(VmAbort::Unlinked.into()),
+        }
+        Ok(parts)
+    }
+
+    /// `Done` with its hold: ends the flow that is running, as [`Story::done`] does, where the statement that is executing raised a choice that waits to be taken, and otherwise goes on.
+    pub(super) fn done_for_choices(&mut self) -> Result<(), Fault> {
+        let chunk = self.running.ok_or(VmAbort::Unlinked)?.chunk();
+        if self.choices.raised_by(chunk) {
+            self.done()
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Goes on with the first fallback where the flow that ended raised nothing else, and says whether it did. It begins no turn, and enters no flow that the choice was not raised in.
+    pub(super) fn take_fallback(&mut self) -> bool {
+        let raised = self.choices.own();
+        if raised.iter().any(|offer| !offer.fallback) {
+            return false;
+        }
+        let Some(fallback) = raised.first().cloned() else {
+            return false;
+        };
+        self.take(fallback);
+        true
+    }
+
+    /// Shows the choices that were raised as a menu, where there is any, and says whether it did.
+    pub(super) fn open_menu(&mut self) -> bool {
+        if self.choices.own().is_empty() {
+            return false;
+        }
+        let at = self.executing.map(Position::sequence);
+        let left = at.and_then(|at| flow_symbol(&self.program, at));
+        self.choices.menu = Some(Opened { left });
+        true
+    }
+
+    /// The menu the story shows, as plain data.
+    pub(super) fn menu(&self) -> Menu {
+        let caption = self.line.beat(&self.heap, self.reading);
+        let choices = self.choices.shown();
+        Menu {
+            site: self.previous,
+            caption: caption.shows().then_some(caption),
+            choices: choices.map(|offer| offer.choice.clone()).collect(),
+        }
+    }
+
+    /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
+    fn take(&mut self, offer: Offer) {
+        for (cell, copy) in offer.links {
+            self.heap.set_cell(cell, Value::VarPtr(copy));
+        }
+        for (cell, held) in offer.kept {
+            self.heap.set_cell(cell, held);
+        }
+        self.frames = offer.frames;
+        self.position = Some(offer.target);
+        self.settle();
+        let aside = self.choices.aside;
+        self.choices.resume(aside);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::boxed::Box;
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{ChoiceMark, Code, Function, Packed, Scene, Statement};
+    use spark_program::{CaptureForm, CountForm, Instruction};
+
+    use super::{ChooseError, Menu};
+    use crate::error::CallError;
+    use crate::fixture::{Silent, address_where, local_function, number, run, text, vm};
+    use crate::heap::Table;
+    use crate::story_part::StoryPart;
+    use crate::value::SurfaceValue;
+    use crate::vm::{Ending, RunOptions, Status, Stop, Vm};
+
+    /// The code that captures `words` as one text of a choice, with each of `tags` in it.
+    fn captured(words: &str, tags: &[&str]) -> Vec<Code> {
+        let mut code = Vec::from([Code::BeginString, Code::text(words)]);
+        for tag in tags {
+            code.extend([Code::BeginTag, Code::text(tag), Code::EndTag]);
+        }
+        code.push(Code::EndString(CaptureForm::StoryText));
+        code
+    }
+
+    /// The statement of a `choose` block that raises one choice for each of `choices`, whose texts are its words. A choice that is taken counts itself, assigns its place among them to the global `taken`, and the story goes on after the statement.
+    fn choose(choices: &[(&str, &[ChoiceMark])]) -> Statement {
+        let raising: usize = choices.iter().map(|(words, _)| raise_length(words)).sum();
+        let mut code = Vec::new();
+        let mut labels = Vec::new();
+        let end = raising + 2 + choices.len() * 4;
+        for (index, (words, marks)) in choices.iter().enumerate() {
+            let mut form = marks.to_vec();
+            if !words.is_empty() {
+                code.extend(captured(words, &[]));
+                form.push(ChoiceMark::Start);
+            }
+            let to = u32::try_from(raising + 2 + index * 4).unwrap();
+            code.push(Code::Choice { to, form });
+        }
+        let end = u32::try_from(end).unwrap();
+        code.extend([Code::DoneForChoices, Code::Jump { to: end }]);
+        for (index, (words, _)) in choices.iter().enumerate() {
+            let name = alloc::format!("start.choice{index}{words}");
+            labels.push((name.clone(), u32::try_from(code.len()).unwrap()));
+            code.extend([
+                Code::Visit(name),
+                Code::Int(i32::try_from(index).unwrap()),
+                Code::set("taken"),
+                Code::Jump { to: end },
+            ]);
+        }
+        let mut statement = Statement::new(&code);
+        statement.labels = labels;
+        statement
+    }
+
+    fn raise_length(words: &str) -> usize {
+        if words.is_empty() { 1 } else { 4 }
+    }
+
+    const STICKY: &[ChoiceMark] = &[];
+    const ONCE: &[ChoiceMark] = &[ChoiceMark::Once];
+    const FALLBACK: &[ChoiceMark] = &[ChoiceMark::Fallback];
+
+    fn scene(statements: &[Statement]) -> Vm<Silent> {
+        let mut packed = Packed::new();
+        packed.scene(statements);
+        vm(&packed)
+    }
+
+    fn menu(vm: &mut Vm<Silent>) -> Menu {
+        let stop = run(vm);
+        let Stop::Choices { menu } = stop else {
+            panic!("{stop:?}");
+        };
+        menu
+    }
+
+    fn texts(menu: &Menu) -> Vec<String> {
+        let shown = |parts: &[StoryPart]| {
+            let texts = parts.iter().map(|part| {
+                let StoryPart::Text { text } = part else {
+                    panic!("{part:?}");
+                };
+                String::from_utf8(text.to_vec()).unwrap()
+            });
+            texts.collect::<String>()
+        };
+        let choices = menu.choices.iter();
+        choices.map(|choice| shown(&choice.parts)).collect()
+    }
+
+    fn message(vm: &mut Vm<Silent>) -> String {
+        let ran = vm.run(&RunOptions::default());
+        let error = Some(Ending::Error);
+        assert!(matches!(ran.stop, Stop::Ended { ending, .. } if ending == error));
+        ran.diagnostics[0].message.clone()
+    }
+
+    #[test]
+    fn a_choice_shows_its_line_s_text_and_then_its_own_with_the_tags_of_both() {
+        let code = [
+            captured(" Open  the", &["a", " b  c "]),
+            captured(" door ", &["d"]),
+            Vec::from([
+                Code::Choice {
+                    to: 16,
+                    form: Vec::from([ChoiceMark::Start, ChoiceMark::ChoiceOnly]),
+                },
+                Code::Done,
+            ]),
+        ]
+        .concat();
+        let mut vm = scene(&[Statement::new(&code)]);
+
+        let menu = menu(&mut vm);
+
+        assert_eq!(texts(&menu), ["Open the door"]);
+        let tags = &menu.choices[0].tags;
+        assert_eq!(
+            tags[..],
+            [b"a"[..].into(), b"b c"[..].into(), b"d"[..].into()] as [Box<[u8]>; 3]
+        );
+        let raised = address_where(&vm, |code| matches!(code, Instruction::Choice { .. }));
+        assert_eq!(menu.choices[0].address, raised);
+    }
+
+    #[test]
+    fn a_story_that_shows_a_menu_waits_for_a_choice_and_shows_the_same_menu_until_then() {
+        let caption = Statement::new(&[Code::text("Where to?")]);
+        let mut vm = scene(&[caption, choose(&[("In", STICKY), ("Out", STICKY)])]);
+
+        let first = vm.run(&RunOptions::default());
+        let again = vm.run(&RunOptions::default());
+
+        let Stop::Choices { menu } = &first.stop else {
+            panic!("{:?}", first.stop)
+        };
+        assert_eq!(texts(menu), ["In", "Out"]);
+        let caption = menu.caption.as_ref().unwrap();
+        let parts = StoryPart::Text {
+            text: b"Where to?"[..].into(),
+        };
+        assert_eq!(caption.parts, [parts]);
+        assert_eq!(menu.site, first.standing.previous);
+        assert_eq!(
+            (first.standing.status, first.standing.at),
+            (Status::Choosing, None)
+        );
+        assert_eq!((&again.stop, again.steps), (&first.stop, 0));
+        assert_eq!(again.standing, first.standing);
+    }
+
+    #[test]
+    fn taking_a_choice_goes_on_at_its_body_in_a_new_turn_and_drops_the_others() {
+        let mut vm = scene(&[
+            choose(&[("In", STICKY), ("Out", STICKY)]),
+            Statement::new(&[
+                Code::sym("start"),
+                Code::CountOf(CountForm::TurnsSince),
+                Code::set("turns"),
+                Code::Done,
+            ]),
+        ]);
+        menu(&mut vm);
+
+        assert_eq!(vm.choose(2), Err(ChooseError::NoSuchChoice { choices: 2 }));
+        assert_eq!(vm.standing().status, Status::Choosing);
+        assert_eq!(vm.choose(1), Ok(()));
+
+        assert_eq!(vm.standing().status, Status::Ready);
+        assert!(vm.standing().at.is_some());
+        assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+        assert!(matches!(run(&mut vm), Stop::Ended { last: None, .. }));
+        assert_eq!(vm.global("taken"), Ok(number(1.0)));
+        assert_eq!(vm.global("turns"), Ok(number(1.0)));
+    }
+
+    #[test]
+    fn a_choice_raised_once_is_gone_when_it_was_taken_and_a_sticky_one_comes_back() {
+        let again = Statement::new(&[Code::jump_sym("start.again")]);
+        let mut vm = scene(&[
+            Statement::label("start.again"),
+            choose(&[("Once", ONCE), ("Always", STICKY)]),
+            again,
+        ]);
+
+        assert_eq!(texts(&menu(&mut vm)), ["Once", "Always"]);
+        vm.choose(1).unwrap();
+        assert_eq!(texts(&menu(&mut vm)), ["Once", "Always"]);
+        vm.choose(0).unwrap();
+        assert_eq!(texts(&menu(&mut vm)), ["Always"]);
+    }
+
+    #[test]
+    fn a_fallback_is_taken_by_itself_where_nothing_else_was_raised_and_begins_no_turn() {
+        let after = Statement::new(&[
+            Code::sym("start"),
+            Code::CountOf(CountForm::TurnsSince),
+            Code::set("turns"),
+            Code::Done,
+        ]);
+        let mut alone = scene(&[choose(&[("", FALLBACK), ("", FALLBACK)]), after.clone()]);
+        let mut beside = scene(&[choose(&[("", FALLBACK), ("Go", STICKY)]), after]);
+
+        assert!(matches!(run(&mut alone), Stop::Ended { .. }));
+        assert_eq!(alone.global("taken"), Ok(number(0.0)));
+        assert_eq!(alone.global("turns"), Ok(number(0.0)));
+
+        assert_eq!(texts(&menu(&mut beside)), ["Go"]);
+        assert_eq!(
+            beside.choose(1),
+            Err(ChooseError::NoSuchChoice { choices: 1 })
+        );
+        beside.choose(0).unwrap();
+        run(&mut beside);
+        assert_eq!(beside.global("taken"), Ok(number(1.0)));
+    }
+
+    #[test]
+    fn a_block_that_raised_nothing_does_not_stop_the_flow_and_one_whose_statement_did_does() {
+        let hold = Statement::new(&[Code::DoneForChoices, Code::Int(1), Code::set("passed")]);
+        let mut vm = scene(&[
+            Statement::new(&[Code::Choice {
+                to: 1,
+                form: Vec::new(),
+            }]),
+            hold,
+        ]);
+
+        assert_eq!(menu(&mut vm).choices.len(), 1);
+        assert_eq!(vm.global("passed"), Ok(number(1.0)));
+    }
+
+    /// A story whose closure `get`, made before the menu, reads the local `x`, which is 1 when the first choice is raised, 2 when the second is, and 3 when the menu shows. Taking a choice assigns `x` and what `get` returns to globals.
+    fn with_a_captured_local(raising: &[Statement]) -> Vm<Silent> {
+        let reads = [Code::get("x"), Code::Return];
+        let mut packed = Packed::new();
+        let mut statements = Vec::from([
+            Statement::new(&[Code::Int(1), Code::local("x")]),
+            local_function("get", "\0get", &[], &["x"], &reads),
+            Statement::new(&[Code::get("get"), Code::set("getter")]),
+        ]);
+        statements.extend_from_slice(raising);
+        packed.scene(&statements);
+        packed.function(Function::named("read").body(&[
+            Code::get("getter"),
+            Code::call_value(0),
+            Code::Return,
+        ]));
+        vm(&packed)
+    }
+
+    /// The statement that raises a choice whose body assigns the globals `x` and `got`, and ends the story.
+    fn reading_choice() -> Statement {
+        Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::new(),
+            },
+            Code::Jump { to: 9 },
+            Code::Int(10),
+            Code::get("x"),
+            Code::Pack(2),
+            Code::global("held"),
+            Code::call("read", 0),
+            Code::global("got"),
+            Code::Done,
+        ])
+    }
+
+    fn assign(value: i32) -> Statement {
+        Statement::new(&[Code::Int(value), Code::set("x")])
+    }
+
+    #[test]
+    fn a_choice_goes_on_with_the_locals_as_they_were_when_it_was_raised_and_so_does_a_closure() {
+        let raising = [
+            reading_choice(),
+            assign(2),
+            reading_choice(),
+            assign(3),
+            Statement::new(&[Code::Done]),
+        ];
+        for (index, held) in [(0, 1.0), (1, 2.0)] {
+            let mut vm = with_a_captured_local(&raising);
+            menu(&mut vm);
+            assert_eq!(vm.call("read", &[]).unwrap().values, [number(3.0)]);
+
+            vm.choose(index).unwrap();
+
+            assert_eq!(vm.call("read", &[]).unwrap().values, [number(held)]);
+            run(&mut vm);
+            assert_eq!(vm.global("got"), Ok(number(held)));
+        }
+    }
+
+    #[test]
+    fn a_choice_of_a_forked_thread_goes_on_with_the_fork_s_variables_and_closures_read_those() {
+        let fork = Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]);
+        let mut vm = with_a_captured_local(&[
+            fork,
+            assign(5),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            assign(2),
+            reading_choice(),
+            assign(4),
+            Statement::new(&[Code::Done]),
+        ]);
+        menu(&mut vm);
+        assert_eq!(vm.call("read", &[]).unwrap().values, [number(5.0)]);
+
+        vm.choose(0).unwrap();
+
+        assert_eq!(vm.call("read", &[]).unwrap().values, [number(2.0)]);
+        run(&mut vm);
+        assert_eq!(vm.global("got"), Ok(number(2.0)));
+    }
+
+    #[test]
+    fn a_collection_while_a_menu_shows_keeps_what_its_choices_go_on_with() {
+        let raising = [
+            Statement::new(&[
+                Code::Int(1),
+                Code::True,
+                Code::MakeTable { pairs: 1 },
+                Code::Dup,
+                Code::call_std("watch", 1),
+                Code::Pop,
+                Code::Dup,
+                Code::set("x"),
+                Code::local("plain"),
+            ]),
+            Statement::new(&[
+                Code::Choice {
+                    to: 2,
+                    form: Vec::new(),
+                },
+                Code::Jump { to: 7 },
+                Code::get("x"),
+                Code::set("kept"),
+                Code::get("plain"),
+                Code::set("kept_plain"),
+                Code::Done,
+            ]),
+            assign(0),
+            Statement::new(&[Code::Int(0), Code::set("plain")]),
+            Statement::new(&[Code::Done]),
+        ];
+        let mut vm = with_a_captured_local(&raising);
+        menu(&mut vm);
+        while !vm.story.heap.wants_collection() {
+            let table = Table::with_capacity(4096, 0).unwrap();
+            vm.story.heap.new_table(table);
+        }
+
+        vm.story.collect_when_wanted();
+
+        assert!(!vm.story.heap.wants_collection());
+        vm.choose(0).unwrap();
+        run(&mut vm);
+        let held = SurfaceValue::List(Vec::from([SurfaceValue::Bool(true)]));
+        assert_eq!(vm.global("kept"), Ok(held.clone()));
+        assert_eq!(vm.global("kept_plain"), Ok(held));
+    }
+
+    #[test]
+    fn a_call_from_outside_leaves_the_menu_with_its_own_choices_and_none_of_the_call_s() {
+        let mut packed = Packed::new();
+        packed.scene(&[choose(&[("In", STICKY)])]);
+        packed.add_scene(Scene::named(
+            "other",
+            &[choose(&[("X", STICKY), ("Y", STICKY)])],
+        ));
+        packed.function(Function::named("broken").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]));
+        let mut vm = vm(&packed);
+        let shown = menu(&mut vm);
+
+        assert_eq!(vm.call("other", &[]).unwrap().values, []);
+        assert_eq!(menu(&mut vm), shown);
+
+        assert!(matches!(
+            vm.call("broken", &[]),
+            Err(CallError::Raised { .. })
+        ));
+        assert_eq!(vm.standing().status, Status::Stopped);
+        assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+    }
+
+    #[test]
+    fn a_scene_called_from_outside_takes_a_fallback_inside_its_tunnel_and_not_in_itself() {
+        let mut packed = Packed::new();
+        packed.scene(&[choose(&[("In", STICKY)])]);
+        let fallback = Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::from([ChoiceMark::Fallback]),
+            },
+            Code::Done,
+            Code::str("taken"),
+            Code::set("log"),
+        ]);
+        let returns = Statement::new(&[Code::Void, Code::TunnelReturn]);
+        packed.add_scene(Scene::named("alone", core::slice::from_ref(&fallback)));
+        packed.add_scene(Scene::named(
+            "deep",
+            &[Statement::new(&[Code::tunnel("inner")])],
+        ));
+        packed.add_scene(Scene::named("inner", &[fallback, returns]));
+        let mut vm = vm(&packed);
+        let shown = menu(&mut vm);
+
+        vm.call("alone", &[]).unwrap();
+        assert!(vm.global("log").is_err());
+        vm.call("deep", &[]).unwrap();
+        assert_eq!(vm.global("log"), Ok(text("taken")));
+        assert_eq!(menu(&mut vm), shown);
+        vm.choose(0).unwrap();
+        assert!(matches!(run(&mut vm), Stop::Ended { .. }));
+    }
+
+    #[test]
+    fn starting_or_stopping_the_story_drops_its_menu() {
+        let mut vm = scene(&[choose(&[("In", STICKY)])]);
+        menu(&mut vm);
+
+        vm.end();
+        assert_eq!(vm.standing().status, Status::Stopped);
+        assert!(matches!(run(&mut vm), Stop::Ended { ending: None, .. }));
+
+        vm.reset();
+        assert_eq!(texts(&menu(&mut vm)), ["In"]);
+    }
+
+    #[test]
+    fn a_choice_that_no_compiler_writes_ends_the_story_with_an_error() {
+        let once = Code::Choice {
+            to: 1,
+            form: Vec::from([ChoiceMark::Once]),
+        };
+        let texted = Code::Choice {
+            to: 2,
+            form: Vec::from([ChoiceMark::Start]),
+        };
+        let refused = |code: &[Code]| message(&mut scene(&[Statement::new(code)]));
+
+        assert!(refused(&[once, Code::Done]).contains("did not link"));
+        assert!(refused(&[Code::Int(1), texted.clone(), Code::Done]).contains("did not link"));
+        assert!(refused(&[texted, Code::Done, Code::Done]).contains("holds 0"));
+        let tag_outside_the_capture = [Code::BeginTag, Code::BeginString, Code::EndTag];
+        assert!(refused(&tag_outside_the_capture).ends_with("where none is open."));
+    }
+
+    #[test]
+    fn a_statement_that_raises_choices_without_end_raises_an_overflow() {
+        let forever = [
+            Code::Choice {
+                to: 2,
+                form: Vec::new(),
+            },
+            Code::Jump { to: 0 },
+            Code::Done,
+        ];
+        let mut vm = scene(&[Statement::new(&forever)]);
+
+        assert_eq!(message(&mut vm), "stack overflow");
+        assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+    }
+}

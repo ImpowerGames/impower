@@ -12,3 +12,4 @@ an-inline-asset-directive-reaches-the-engine-with-its-spacing-intact-2
 an-interpolation-opening-the-line-keeps-the-space-after-it
 punctuation-directly-after-an-interpolation-is-unaffected
 several-interpolations-on-one-line-each-keep-their-spacing
+text-after-an-inline-glued-alternator-keeps-its-leading-space

@@ -87,7 +87,7 @@ impl<H: Host> Vm<H> {
 
     /// Runs the function or the scene `name` to its return, on top of whatever the story is doing, and returns what it returned. A scene returns where its flow ends, or at a tunnel's return, and gives no value. Each argument is copied in.
     ///
-    /// What the call writes to the story's line is discarded, and the story stands where it stood. A call takes no limit: it runs to its end, and tells the host that it is still running as a run does. Afterwards the story is no longer untouched.
+    /// What the call writes to the story's line is discarded, and so are the choices it raises, and the story stands where it stood, with the menu it shows. A call takes no limit: it runs to its end, and tells the host that it is still running as a run does. Afterwards the story is no longer untouched.
     ///
     /// # Errors
     ///
@@ -104,6 +104,7 @@ impl<H: Host> Vm<H> {
         story.callback_left = None;
         let previous = story.previous;
         let floor = story.stack.len();
+        let aside = story.choices.suspend();
         let symbol = SymbolRef::new(function.get(), story.program.generation());
         story.stack.push(Value::Symbol(symbol));
         for argument in arguments {
@@ -117,6 +118,7 @@ impl<H: Host> Vm<H> {
         story.line.forget_addresses();
         let called = match done {
             Ok(()) => {
+                story.choices.resume(aside);
                 let mut returned = Vec::new();
                 story.gather(floor, &mut returned);
                 story.stack.truncate(floor);
@@ -135,7 +137,7 @@ impl<H: Host> Vm<H> {
             Err(fault) => {
                 diagnostics.push(story.diagnostic_of(&fault));
                 story.stop();
-                story.previous = None;
+                story.previous = previous;
                 story.line.clear();
                 Err(CallError::Raised {
                     diagnostics,
@@ -214,6 +216,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => None,
         });
         let cells: Option<Vec<_>> = cells.collect();
@@ -239,6 +242,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => return None,
         };
@@ -439,6 +443,7 @@ impl Story {
             | Value::Closure(_)
             | Value::Tuple(_)
             | Value::Symbol(_)
+            | Value::Tag(_)
             | Value::VarPtr(_) => Err(self.call_error(callee, base, method)),
         }
     }

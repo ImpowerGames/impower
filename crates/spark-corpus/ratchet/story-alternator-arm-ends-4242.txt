@@ -1,1 +1,5 @@
+in-the-condition-of-a-repeat-around-a-chain
+in-the-condition-of-a-repeat-around-a-cycle
 in-the-condition-of-a-repeat-around-a-match
+in-the-condition-of-a-repeat-around-an-arm-whose-local-is-on-an-line
+in-the-condition-of-a-repeat-around-an-arm-written-below-its

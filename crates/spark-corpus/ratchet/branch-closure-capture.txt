@@ -1,3 +1,14 @@
+a-closure-after-a-choose-block-in-the-branch-reads-the-taken-ch-cd29ee9d
+a-closure-after-a-choose-block-in-the-branch-reads-the-taken-ch-d0bdebdf
+a-closure-after-a-choose-block-in-the-scene-reads-the-taken-cho-4235b847
+a-closure-after-a-choose-block-in-the-scene-reads-the-taken-cho-bb0f0a45
+a-closure-after-a-choose-block-reads-the-local-its-then-clause-declared
+a-closure-after-a-choose-block-reads-the-local-of-the-choice-ta-59c1badc
+a-closure-in-the-outer-then-clause-reads-the-local-of-a-choice-66e22d07
+a-closure-in-the-then-clause-reads-an-earlier-choice-s-local-of-08660978
+a-closure-in-the-then-clause-reads-an-earlier-choice-s-local-of-17fcee76
+a-closure-in-the-then-clause-reads-an-earlier-choice-s-local-of-4d6499b9
+a-closure-in-the-then-clause-reads-the-last-choice-s-local-when-d2280b1c
 a-closure-inside-a-block-calls-the-scene-s-local-named-like-a-s-fcf4c6dc
 a-function-stored-on-a-table-reads-the-scene-s-local
 a-function-value-inside-a-block-reads-the-scene-s-local
@@ -7,9 +18,12 @@ a-local-function-reads-the-scene-s-local
 inside-a-block-calls-the-scene-s-local-named-like-a-stdlib-namespace
 reads-the-branch-s-own-local-over-the-scene-s
 reads-the-scene-s-local-after-a-divert-from-a-sibling-branch
+reads-the-scene-s-local-declared-in-a-choose-block-s-then-clause
+reads-the-scene-s-local-declared-in-the-body-of-the-choice-taken
 reads-the-scene-s-local-named-like-a-stdlib-namespace
 reads-the-scene-s-newest-declaration-of-the-name
 reads-the-scene-s-parameter
 reads-the-scene-s-parameter-and-local-after-a-divert-that-follows-a-line
+the-then-clause-calls-the-last-choice-s-stdlib-named-local-when-b2c3eba8
 writes-the-scene-s-local-the-branch-then-reads
 writes-the-scene-s-local-through-a-tunnel-which-the-scene-reads-after

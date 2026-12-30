@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use spark_program::Program;
-use spark_vm::Vm;
+use spark_vm::{ChooseError, Vm};
 use spark_wire::{ProgramFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -50,6 +50,21 @@ impl WasmVm {
     pub fn start(&self, target: &[u8]) -> Result<Vec<u8>, JsValue> {
         let target = input::start_target(target).map_err(JsError::from)?;
         self.call(|vm| result::started(&vm.start(&target.target())))
+    }
+
+    /// Takes the choice at `index` of the menu that the story shows, and gives -1. Where it takes none it gives how many choices the menu has, which is 0 where the story shows no menu, since a menu always has one.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn choose(&self, index: u32) -> Result<i32, JsValue> {
+        self.call(|vm| match vm.choose(index as usize) {
+            Ok(()) => -1,
+            Err(ChooseError::NoMenu) => 0,
+            Err(ChooseError::NoSuchChoice { choices }) => {
+                i32::try_from(choices).unwrap_or(i32::MAX)
+            }
+        })
     }
 
     /// Stops the story where it stands.

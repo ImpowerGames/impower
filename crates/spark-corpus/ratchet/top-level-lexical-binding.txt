@@ -5,6 +5,7 @@ keeps-the-scene-s-local-over-a-const-of-its-name-across-the-sce-14893525
 keeps-the-scene-s-local-over-a-store-of-its-name-across-the-sce-d1190e17
 keeps-the-scene-s-local-over-a-top-level-function-of-its-name-a-41ba14fe
 keeps-the-scene-s-local-over-nothing-of-its-name-across-the-sce-8f3e1fd8
+keeps-the-scene-s-local-where-a-choice-s-body-declares-the-name
 reads-a-numeric-loop-s-variable-over-a-redeclared-local-of-the-scene
 reads-a-numeric-loop-s-variable-where-only-a-scene-below-declar-a9ceea04
 reads-a-stdlib-named-local-declared-above-it
