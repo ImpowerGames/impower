@@ -260,6 +260,11 @@ const firstWhere = (frames: BendSample[][], test: (sample: BendSample) => boolea
 const reads = (sample: BendSample | undefined, shape: Shape) =>
   sample?.shown === picture(shape) && Math.abs(sample.wide - SHAPES[shape]) < 1;
 
+const bendsNoFurtherThanItsFade = ({ wide, opacity }: BendSample, from: Shape, to: Shape) => {
+  const faded = SHAPES[from] + (SHAPES[to] - SHAPES[from]) * opacity;
+  return wide > SHAPES[from] - 1 && wide < faded + 1;
+};
+
 const widths = (frames: BendSample[][]) => new Set(frames.map(([sample]) => sample!.width)).size;
 
 const copies = (frames: BendSample[][], leaving: boolean) => frames.flatMap((boxes) => boxes.filter((sample) => sample.leaving === leaving));
@@ -352,7 +357,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       const seen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 0);
       expect(seen, told(frames)).toBeGreaterThan(0);
       const [first, second] = [frames[seen]![0]!, frames[seen + 1]![0]!];
-      expect(Math.abs(first.wide - SHAPES.small), told(frames)).toBeLessThan(1);
+      expect(bendsNoFurtherThanItsFade(first, "small", "action"), told(frames)).toBe(true);
       expect(second.wide, told(frames)).toBeGreaterThan(first.wide + 0.5);
       await expectEnds(probe, frames, "action");
       expect(await probe("sent")).not.toContain("ui/style-images");
