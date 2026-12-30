@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LOG_NAME, liveDeps, main, readLogRows } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
+import { LOG_NAME, liveDeps, main, readLogRows, strandedBranches } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const STATES = ["git-gone", "git-kept", "record-gone", "both-gone"];
@@ -260,6 +260,44 @@ for (const state of ["git-gone", "git-kept"]) {
     assert.ok(f.hasBranch(), "the unmerged branch went too");
   });
 }
+
+for (const [what, leave] of [
+  ["a directory that is no worktree", (f) => {
+    git(f.repo, "worktree", "remove", "--force", f.tree);
+    fs.mkdirSync(f.tree, { recursive: true });
+    fs.writeFileSync(path.join(f.tree, "x.txt"), "x\n");
+  }],
+  ["what is left of a detached worktree", (f) => {
+    git(f.tree, "checkout", "-q", "--detach");
+    f.kill("record-gone", "name");
+    fs.appendFileSync(path.join(f.repo, ".git", LOG_NAME), JSON.stringify({ ...f.rows().at(-1), branch: null }) + os.EOL);
+  }],
+  ["what is left of another branch's worktree", (f) => f.kill("record-gone", "name")],
+]) {
+  await check(`record-gone: removing ${what} keeps the branch an earlier directory at that path stranded on the list`, async () => {
+    const f = fixture();
+    const log = path.join(f.repo, ".git", LOG_NAME);
+    git(f.repo, "branch", "fix/9-old", "main");
+    fs.appendFileSync(log, `${JSON.stringify({ at: "2026-01-01T00:00:00.000Z", decision: "failed", path: f.tree, branch: "fix/9-old", worktree: true, dir: "1:2:3", why: "held" })}\n`);
+    leave(f);
+    const r = await f.run("name");
+    assert.deepEqual([r.status, fs.existsSync(f.tree)], [0, false], r.out);
+    assert.deepEqual(strandedBranches(fs.readFileSync(log, "utf8")).map((s) => s.branch), ["fix/9-old"], r.out);
+  });
+}
+
+await check("record-gone: a removal by name that was stopped too, over a stopped full run, settles that run's branch", async () => {
+  const f = fixture();
+  f.kill("git-kept");
+  const removeDir = () => {
+    throw Object.assign(new Error("busy"), { code: "EBUSY" });
+  };
+  assert.equal((await f.run("name", { removeDir })).status, 1);
+  fs.rmSync(f.record, { recursive: true });
+  const r = await f.run("name");
+  f.finished(r);
+  assert.deepEqual(strandedBranches(fs.readFileSync(path.join(f.repo, ".git", LOG_NAME), "utf8")), [], r.out);
+});
 
 await check("git-gone: the .git that git's record stands in for is read from the disk once one is there", async () => {
   const f = fixture();
