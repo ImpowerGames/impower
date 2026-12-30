@@ -1,7 +1,7 @@
 # 5. Interactive Widgets
 
 Some elements are **controls** the player operates: buttons, text fields,
-sliders, checkboxes, dropdowns. They ship with default styling and behavior;
+sliders, checkboxes, selects. They ship with default styling and behavior;
 your job is wiring them to your state.
 
 ---

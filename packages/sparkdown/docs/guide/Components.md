@@ -73,7 +73,7 @@ end
 ```
 
 Quoted text after the component's name is its **first argument**, so
-`stat_name "Strength"` means `stat_name("Strength")`, and any `{…}` in it is
+`name_tag "Mia"` means `name_tag("Mia")`, and any `{…}` in it is
 read in the caller's scope:
 
 ```sparkdown
@@ -283,8 +283,10 @@ layout library {
   }
   search #placeholder="Find a book" #value={query} @input={ query = event.value }
   card.wide #child_gap=8 {
-    h3 "Shelves"
-    badge "3"
+    row #child_gap=8 #child_align=center {
+      h3 "Shelves"
+      badge "3"
+    }
   }
 }
 ```

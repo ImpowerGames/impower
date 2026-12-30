@@ -8,7 +8,7 @@ Read in order:
 2. **[Basic Concepts](./Structure.md)** — layouts, elements, blocks, classes, content, props, events, and how scripts make up a project.
 3. **[Control Flow](./ControlFlow.md)** — `if` / `for` / `match` for dynamic UI.
 4. **[Components](./Components.md)** — reusable UI with parameters and slots.
-5. **[Interactive Widgets](./Widgets.md)** — buttons, fields, sliders, checkboxes, dropdowns.
+5. **[Interactive Widgets](./Widgets.md)** — buttons, fields, sliders, checkboxes, selects.
 6. **[Layouts & Navigation](./Layouts.md)** — `open` and `close`, and `[[open menu to settings]]` for the pages of a menu.
 7. **[Styling](./StyleProps.md)** — styles, selectors, breakpoints, and the full style-prop reference.
 8. **[Animation & Theme](./AnimationTheme.md)** — movement and shared design values.

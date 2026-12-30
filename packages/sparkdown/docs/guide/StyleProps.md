@@ -99,7 +99,7 @@ define style.inventory {
 
 #### The hover and pressed tint
 
-A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
+A built-in button, link, choice, reply or `dropdown` label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, selects and sliders show a thin outline.
 
 The tint is the element's `@before`. Change its strength or colour, or take it away, there:
 
