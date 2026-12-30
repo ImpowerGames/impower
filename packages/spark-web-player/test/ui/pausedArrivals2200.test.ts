@@ -322,6 +322,62 @@ describe("a page paused while a beat waits (#2200)", () => {
     expect(answered).toBe(true);
   });
 
+  test.each([
+    ["its swap", undefined, { swap: true }],
+    ["another beat", 1400, {}],
+  ])("a beat that waits for its swap stays off a paused page when %s arrives", async (_, time, kind) => {
+    const page = await makePage();
+    page.ui.onReceiveNotification(beat(NEXT, undefined, { waitsForSwap: true }));
+    page.ui.onPause();
+    page.ui.onReceiveNotification(beat(LATER, time, kind));
+    await page.runTo(2000);
+    expect(page.seen).toEqual([`${SHOWN}|`]);
+    page.ui.onUnpause();
+    await page.runTo(4000);
+    expect(page.text()).toBe(LATER);
+  });
+
+  test.each([
+    ["before", true],
+    ["during", false],
+  ])("a pause does not use up the time a beat that came %s it may wait for its swap", async (_, early) => {
+    const page = await makePage();
+    const limit = (page.ui as any).drawSeconds() * 1000;
+    const waits = beat(NEXT, undefined, { waitsForSwap: true });
+    if (early) {
+      page.ui.onReceiveNotification(waits);
+    }
+    page.ui.onPause();
+    if (!early) {
+      page.ui.onReceiveNotification(waits);
+    }
+    await page.runTo(1000 + limit + 500);
+    page.ui.onUnpause();
+    await page.runTo(1000 + limit + 700);
+    expect(page.text()).toBe(SHOWN);
+    await page.runTo(1000 + 2 * limit + 700);
+    expect(page.text()).toBe(NEXT);
+  });
+
+  test("a swap queued behind a line that has just started stays off the page when the pause comes first", async () => {
+    const page = await makePage();
+    vi.spyOn((page.ui as any)._layoutMotion, "play").mockReturnValueOnce(true);
+    page.ui.onReceiveNotification(beat(NEXT, undefined, { waitsForSwap: true }));
+    await page.runTo(1060);
+    page.ui.onReceiveNotification(beat(LATER, undefined, { swap: true }));
+    await page.runTo(1080);
+    expect((page.ui as any)._unfired.pending).toBe(false);
+    page.ui.onPause();
+    page.ui.onReceiveNotification(beat(SHOWN, 1090));
+    await page.runTo(1500);
+    expect(page.text()).toBe(NEXT);
+    page.ui.onUnpause();
+    await page.runTo(1505);
+    expect(page.text()).toBe(LATER);
+    await page.runTo(2000);
+    expect(page.text()).toBe(SHOWN);
+  });
+
   test("a page disposed during the pause draws none of what it held back", async () => {
     const page = await pausedWithBeatWaiting();
     const held = page.ui.onReceiveRequest(mark("a"));

@@ -1378,19 +1378,21 @@ export default class UIManager extends Manager {
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
       this._bendClock.pause(this._heldAt);
+      this.markHeld();
     }
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
     this.pauseMovies();
+    if (!this.pauseReleases()) {
+      this.endSwapWait();
+    }
   }
 
   override onUnpause() {
     const now = this.presentNow();
     if (this._heldAt != null) {
-      for (const waiting of this._waitingBatches) {
-        waiting.heldByPause = true;
-      }
+      this.markHeld();
       this._lag += now - this._heldAt;
       this._heldAt = undefined;
       this._bendClock.resume(now);
@@ -1847,8 +1849,15 @@ export default class UIManager extends Manager {
     return this._heldAt != null && this._waitingBatches.some(({ endsHold }) => endsHold);
   }
 
+  protected markHeld(): void {
+    for (const waiting of this._waitingBatches) {
+      waiting.heldByPause = true;
+    }
+  }
+
   protected pauseHoldsBeat(): boolean {
-    return this.ownPending() !== undefined && this.pauseHolds();
+    const queued = this._heldAt != null && this._waitingBatches.some(({ heldByPause }) => heldByPause);
+    return (queued || this.ownPending() !== undefined) && this.pauseHolds();
   }
 
   protected pauseHoldsDirect(msg: IMessage): boolean {
@@ -1909,8 +1918,8 @@ export default class UIManager extends Manager {
         }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
-          const parked = this._heldAt != null && !releases && (!follower || follower.direct !== undefined);
-          if ((!follower && this.awaitSwap(next)) || parked) {
+          const parked = this._heldAt != null && !releases;
+          if (parked || (!follower && this.awaitSwap(next))) {
             this._waitingBatches.unshift(next);
             break;
           }
