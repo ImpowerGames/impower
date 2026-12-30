@@ -149,13 +149,17 @@ impl Story {
             self.running,
         );
         if shares && !self.frames.begin_scope(self.most(MOST_SCOPES)) {
+            self.frames.pop();
             return Err(Raised::StackOverflow.into());
         }
         for (local, cell) in shared {
             self.frames
                 .declare(local.name, local.number, Value::VarPtr(cell));
         }
-        self.land(place.position, usize::from(shares))?;
+        if let Err(fault) = self.land(place.position, usize::from(shares)) {
+            self.frames.pop();
+            return Err(fault);
+        }
         self.count_entered(place.position.sequence(), left);
         self.count_labels_above(place.position);
         Ok(())
@@ -247,12 +251,14 @@ fn wrong_end(expected: FlowEnd) -> Fault {
 
 #[cfg(test)]
 mod tests {
-    use spark_corpus::{Code, Packed, Scene, Statement};
+    use spark_corpus::{Code, Function, Packed, Scene, Statement};
     use spark_program::{Address, DivertArguments, Instruction};
 
-    use crate::fixture::{address_where, number, run, vm};
+    use super::MOST_SCOPES;
+    use crate::fixture::{address_where, library, number, run, vm, vm_with};
     use crate::literal::Literal;
-    use crate::value::SurfaceValue;
+    use crate::native::{Builtin, NativeContext, NativeFault};
+    use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, RunOptions, StartTarget, Stop};
 
     #[test]
@@ -271,6 +277,42 @@ mod tests {
             }
         ));
         assert_eq!(ran.diagnostics[0].message, "stack overflow");
+    }
+
+    /// How many calls run when the scopes of a scene that enters itself as a tunnel have filled the call stack, in the story of the test below: the scene the story is in, `handles`, `dives`, each tunnel but the one that found no room, and the handler.
+    const CALLS: usize = MOST_SCOPES / 64 + 3;
+
+    /// Pushes whether as many calls run as `CALLS` says.
+    fn counts_the_calls(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let last = context.running(CALLS - 1).is_some();
+        let past = context.running(CALLS).is_some();
+        context.push(Value::Bool(last && !past));
+        Ok(1)
+    }
+
+    #[test]
+    fn a_tunnel_that_finds_no_room_for_its_scopes_leaves_no_call_behind() {
+        let dive = |scopes: usize| {
+            let mut code = alloc::vec![Code::BeginScope; scopes];
+            code.push(Code::tunnel("deep"));
+            Statement::new(&code)
+        };
+        let mut packed = Packed::of_scene(&[
+            Code::get("dives"),
+            Code::get("counts_the_calls"),
+            Code::call_std("handles", 2),
+            Code::global("exact"),
+            Code::Done,
+        ]);
+        packed.function(Function::named("dives").statements(&[dive(61)]));
+        packed.add_scene(Scene::named("deep", &[dive(62)]));
+        let mut library = library();
+        library.define("counts_the_calls", Builtin::new(counts_the_calls));
+        let mut vm = vm_with(&packed, library);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("exact"), Ok(SurfaceValue::Bool(true)));
     }
 
     #[test]

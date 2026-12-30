@@ -243,32 +243,30 @@ mod tests {
 
     #[test]
     fn a_handler_that_the_library_calls_for_an_error_is_counted_as_its_callbacks_are() {
-        let mut packed = Packed::new();
-        packed.function(Function::named("fails").body(&[
+        let fails = Function::named("fails").body(&[
             Code::str("no"),
             Code::call_std("error", 1),
             Code::Return,
-        ]));
-        packed.function(Function::named("answers").body(&[Code::Nil, Code::Return]));
-        let counted = |name: &str, global: &str| {
-            Statement::new(&[Code::GetCount(name.into()), Code::global(global)])
-        };
-        packed.scene(&[
-            Statement::new(&[
-                Code::get("fails"),
-                Code::get("answers"),
-                Code::call_std("handles", 2),
-                Code::Pop,
-            ]),
-            counted("fails", "called"),
-            counted("answers", "answered"),
-            Statement::new(&[Code::Done]),
         ]);
-        let mut vm = vm(&packed);
+        let answers = Function::named("answers").body(&[Code::Nil, Code::Return]);
+        let main = Function::named("main").body(&[
+            Code::get("fails"),
+            Code::get("answers"),
+            Code::call_std("handles", 2),
+            Code::Pop,
+            Code::GetCount("fails".into()),
+            Code::GetCount("answers".into()),
+            Code::Pack(2),
+            Code::Return,
+        ]);
+        let mut packed = Packed::new();
+        for function in [fails, answers, main] {
+            packed.function(function);
+        }
 
-        run(&mut vm);
-
-        assert_eq!(vm.global("called"), Ok(number(1.0)));
-        assert_eq!(vm.global("answered"), Ok(number(1.0)));
+        assert_eq!(
+            called(&mut vm(&packed), "main"),
+            Ok([number(1.0), number(1.0)].into())
+        );
     }
 }

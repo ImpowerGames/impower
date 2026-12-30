@@ -51,6 +51,8 @@ pub(super) struct Catch {
     pub(super) handler: Option<Value>,
     /// Whether that function is running, so that an error it raises itself asks no handler.
     is_answering: bool,
+    /// How many threads waited when the call began. A thread that the call forks waits above them.
+    threads: usize,
 }
 
 /// What calls a function that the VM waits for.
@@ -870,6 +872,7 @@ impl Story {
         self.catches.push(Catch {
             handler,
             is_answering: false,
+            threads: self.threads.waiting(),
         });
         let done = self.call_back_for_library(host, arguments);
         let done = done.map_err(|fault| match fault {
@@ -890,18 +893,20 @@ impl Story {
 
     /// The fault of the script error `error`, once the handler of the protected call that will catch it has answered it: the first value the handler returns for the error's value is from then on what is caught. An error that a handler answered already, and one that no handler waits for, is passed on as it is.
     ///
-    /// This runs where the error is raised, before anything that led there has returned, so a level that counts from the handler reaches those calls. Nothing waits for an error that the handler raises: Luau's message for that is caught in its place.
+    /// This runs where the error is raised, before anything that led there has returned, so a level that counts from the handler reaches those calls. The threads they forked end with the error, so the handler reads and writes the variables of the thread that made the protected call. Nothing waits for an error that the handler raises: Luau's message for that is caught in its place.
     pub(super) fn answered(&mut self, host: &mut dyn Host, error: ScriptError) -> Fault {
         let waiting = self.catches.last().filter(|catch| !catch.is_answering);
-        let handler = waiting.and_then(|catch| catch.handler);
-        let Some(handler) = handler.filter(|_| !error.is_answered()) else {
+        let waiting = waiting.and_then(|catch| Some((catch.handler?, catch.threads)));
+        let Some((handler, threads)) = waiting.filter(|_| !error.is_answered()) else {
             return error.into();
         };
         let raised = self.raised_value(&error);
         let around = mem::replace(&mut self.handling, true);
         self.answering(true);
         self.stack.extend([handler, raised]);
+        self.hand_back(threads);
         let returned = self.call_back(host, 1, Caller::Library);
+        self.lend_again(threads);
         let returned = returned.and_then(|()| self.pop_one());
         self.answering(false);
         self.handling = around;
