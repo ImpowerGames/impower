@@ -27,12 +27,10 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
     }
   }
 }
@@ -61,7 +59,7 @@ function play(story: string, header = HEADER) {
   } as never);
   const ui: any = game.module.ui;
   const text = () => beatText(game.vm).trim();
-  const entries = () => ui.casts.entries("main") as CastEntry[];
+  const entries = () => ui.casts.entries("stage") as CastEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
       game.clickedToContinue();
@@ -81,7 +79,7 @@ function play(story: string, header = HEADER) {
 
 const speakers = (entries: CastEntry[]) => entries.map((entry) => entry.speaker);
 
-const withActor = (actor: string) => HEADER.replace("        portrait { image }", actor);
+const withActor = (actor: string) => HEADER.replace("      portrait { image }", actor);
 
 describe("hide names one character in a cast (#2748)", () => {
   const STORY = `scene start
@@ -132,10 +130,10 @@ end
     };
     game.start();
     tapTo("Narration.");
-    expect(speakers(ui.casts.entries("main"))).toEqual(["mia"]);
-    expect(ui.casts.entries("main")[0].image).toEqual({});
+    expect(speakers(ui.casts.entries("stage"))).toEqual(["mia"]);
+    expect(ui.casts.entries("stage")[0].image).toEqual({});
     tapTo("More narration.");
-    expect(ui.casts.entries("main")).toEqual([]);
+    expect(ui.casts.entries("stage")).toEqual([]);
   });
 
   test("hiding the layer removes every entry", () => {
@@ -400,8 +398,8 @@ end
       const portraits = new Map<string, string>(
         (ui.findElements("actor") as any[]).map((actor) => [
           actor.children.find((child: any) => child.name === "portrait").id,
-          ui.casts.entries("main").find((entry: CastEntry) =>
-            (ui.findElements("actor") as any[]).indexOf(actor) === ui.casts.entries("main").indexOf(entry),
+          ui.casts.entries("stage").find((entry: CastEntry) =>
+            (ui.findElements("actor") as any[]).indexOf(actor) === ui.casts.entries("stage").indexOf(entry),
           )?.speaker,
         ]),
       );

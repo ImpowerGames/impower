@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { besideStage } from "./harness/besideStage";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -71,7 +72,7 @@ const ui = (h: Harness): any => h.game.module.ui;
 
 const rootOf = (h: Harness, key: string): string | undefined => ui(h)._mountedLayouts.get(key)?.element.id;
 
-const mounted = (h: Harness): string[] => [...ui(h)._mountedLayouts.keys()].sort();
+const mounted = (h: Harness): string[] => besideStage(ui(h)._mountedLayouts.keys()).sort();
 
 const wordsOf = (beat: any): string => (beat?.text?.dialogue ?? []).map((event: any) => event.text).join("");
 

@@ -8,7 +8,7 @@ Navigation directives are written in your **story flow** (the same `[[ … ]]` d
 
 ## 6.1 The `main` layout
 
-A layout named `main` is shown from the start and stays up. It holds what is always visible: the HUD, the world. You don't have to open it. Sparkdown has a `main` layout of its own, so write `replace` before `layout main` to put yours in its place.
+A layout named `main` is shown from the start and stays up. It holds what is always visible over the story, such as the HUD. You don't have to open it. Sparkdown has an empty `main` layout of its own, so write `replace` before `layout main` to put yours in its place.
 
 ```sparkdown
 store player = { hp = 8, max_hp = 10, gold = 20 }
@@ -21,9 +21,38 @@ replace layout main {
 }
 ```
 
+### The stage and the curtain
+
+Two more built-in layouts are shown from the start and stay up. `stage` holds the pictures the story shows, in its `backdrop` and `portrait` elements. `curtain` holds the `screen` element, the layer a fade or a flash covers the game with. Neither is part of `main`, so a `main` of your own keeps both. A `backdrop`, `portrait` or `screen` written in `main` as well would be a second one, and gets a warning.
+
+From back to front, the game draws `stage`, the text box, `main`, `curtain` and then the layouts you open. A `screenfade` therefore covers the pictures, the words and the HUD, and leaves an open menu uncovered.
+
+To arrange the pictures yourself, replace `stage`:
+
+```sparkdown
+replace layout stage {
+  backdrop { image }
+  emblem { image }
+  portrait #clear { image }
+}
+```
+
+Here `[[show emblem crest]]` shows a picture in a place of its own, between the backdrop and the portrait.
+
+To change only how they look, override its style. The looks of `backdrop` and `portrait` are nested in it:
+
+```sparkdown
+override style.stage {
+  background_color = "#46536a"
+  (>> portrait) { top = 0 }
+}
+```
+
+Write `backdrop` and `portrait` in `stage`, not in `main`: the pictures of a story go to every element with the name, so a second one in `main` can show each picture twice. The editor warns about it.
+
 ### A layout for each kind of text
 
-The built-in `main` layout holds the stage. The text box is a layout of its own, `textbox`. Its body holds the box's background and the continue indicator, and its `slot` lists a layout for each kind of text: `dialogue`, `action`, `title`, `heading`, `transitional` and `exchange` ([6.3](#63-layouts-inside-a-layout) explains the list). A menu's option buttons are in a layout of their own, `choices` (see [Menus](#menus-the-choices-layout)).
+The text box is a layout of its own, `textbox`. Its body holds the box's background and the continue indicator, and its `slot` lists a layout for each kind of text: `dialogue`, `action`, `title`, `heading`, `transitional` and `exchange` ([6.3](#63-layouts-inside-a-layout) explains the list). A menu's option buttons are in a layout of their own, `choices` (see [Menus](#menus-the-choices-layout)).
 
 You don't have to open the box: a line opens it by itself. Three rules decide where a line shows:
 
@@ -158,7 +187,7 @@ end
 - A line labelled with a variant that one of your own layouts is limited to opens that layout beside the box, and the box shows none of the line's words ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
 - A layout of your own that lists `dialogue` takes the dialogue lines while it is open, and the box closes. While your layout is closed, the box takes them.
 
-`ui.layouts_initial` names the layouts that are open when a run or a preview starts, besides `main`. It is empty unless you fill it. With `"textbox"` in it, the box is up from the start, as if the story began with `[[open textbox]]`:
+`ui.layouts_initial` names the layouts that are open when a run or a preview starts, besides `stage`, `main` and `curtain`, which are always open. It is empty unless you fill it. With `"textbox"` in it, the box is up from the start, as if the story began with `[[open textbox]]`:
 
 ```sparkdown
 override config.ui {
@@ -229,7 +258,7 @@ override style.dialogue {
 
 That `content` rule reaches only the text of the `dialogue` layout. A `content #kind=dialogue` in another layout takes its look from that layout's own style.
 
-The box stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers it. The other layouts you open stack above them both.
+The box stacks above `stage` and below `main` and `curtain`, so a `screen` animation such as a fade or flash covers it. The other layouts you open stack above them all.
 
 ### A box that bends between kinds of text
 
@@ -574,7 +603,7 @@ A colour you set on one of the five styles replaces its dark value too, so the p
 
 The scheme is not part of a save or a checkpoint. Loading a save shows the same page in the scheme the reader has now. An exported game uses `ui.color_scheme` and the reader's device the same way.
 
-The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `main`'s `stage` and below `main`'s `screen`.
+The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `stage` and below `main` and `curtain`.
 
 ---
 
@@ -716,7 +745,7 @@ end
 
 A layout that is in a list opens by its full path. When you write `[[open controls]]`, the editor reports "`controls` shows inside `settings`: open it by its path, as `[[open menu to settings to controls]]`", and a quick fix writes that path for you, one fix for each way to the layout, with the line's other clauses kept. `[[close controls]]` is reported too: close the outer layout, or open another of its layouts.
 
-The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `main`, `loading` or `ending` in a list, because those three open by themselves.
+The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `stage`, `main`, `curtain`, `loading` or `ending` in a list, because those five open by themselves.
 
 **Beside or in place of:**
 
@@ -784,7 +813,7 @@ end
 
 `using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `[[open menu to settings]]`, the layouts that close and the layout that opens play their halves at the same time, each lasting as long as the stretched transition makes it: `using fade over 2s` fades the old page out and the new one in over the same 2 seconds, and `using screenfade over 2s` changes the pages after 1 second, while the screen is black. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
-A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every layout that shows others in a `slot` and outside the layouts the line opens or closes: a layer in the body of `menu`, or in a layout showing inside it, never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line, beside both halves, so `[[open menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every layout that shows others in a `slot` and outside the layouts the line opens or closes: a layer in the body of `menu`, or in a layout showing inside it, never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `stage`, `main` and `curtain`, such as the `screen` layer in `curtain`, do. They start with the line, beside both halves, so `[[open menu to settings using screenfade]]` pulses the `screen` layer while the pages change.
 
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 

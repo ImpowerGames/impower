@@ -1,0 +1,9 @@
+a-named-function-directly-after-a-comma-is-the-slot-s-value-and-an-error
+a-named-function-on-the-same-line-stays-a-trailing-statement
+local-earlier-slot-untouched
+local-function-first
+local-middle-of-three
+local-parenthesized-control
+local-two-values
+store-parenthesized-control
+store-two-values

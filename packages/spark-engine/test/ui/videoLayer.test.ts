@@ -16,14 +16,12 @@ const ASSETS: File[] = [
   asset("image", "room", "png"),
 ];
 
-const DEFS = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const DEFS = `replace layout stage {
+  backdrop #clear {
+    image
+  }
+  portrait #clear {
+    image
   }
 }
 `;

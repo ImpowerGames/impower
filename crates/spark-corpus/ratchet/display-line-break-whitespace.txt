@@ -1,0 +1,13 @@
+a-break-and-an-interpolation-each-keep-their-own-spacing
+a-continuation-line-in-a-dialogue-body-keeps-no-leading-space
+a-multi-line-body-still-breaks-where-the-author-broke-it
+a-single-line-body-renders-exactly-as-written
+an-escaped-break-after-an-interpolation-in-a-block-body
+an-escaped-break-before-an-interpolation-in-a-block-body
+an-escaped-line-ending-break-keeps-no-leading-space
+an-escaped-space-break-keeps-no-leading-space
+an-escaped-tab-break-keeps-no-leading-space
+every-continuation-line-in-an-action-body-keeps-no-leading-space
+interior-spacing-the-author-wrote-is-preserved-verbatim
+touching-glue-joins-the-two-lines-with-no-space
+trailing-glue-joins-the-two-lines-with-a-single-space

@@ -15,12 +15,12 @@ define image.SPRITE_B {
   src = "https://example.com/b.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     speakername #clear {
       text

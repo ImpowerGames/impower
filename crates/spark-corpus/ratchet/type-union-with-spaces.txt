@@ -1,0 +1,1 @@
+the-annotated-local-still-gets-its-value

@@ -1,0 +1,17 @@
+a-closure-assigns-the-local
+a-definition-that-calls-itself-reads-the-local
+a-local-of-the-function-of-that-name-is-assigned-instead
+a-name-declared-nowhere-defined-in-a-nested-function-is-the-same-global
+a-parameter-of-the-function-of-that-name-is-assigned-instead
+a-recursive-call-reaches-a-scene-s-local-the-statement-assigns
+assigns-a-local-holding-a-value
+assigns-a-store
+assigns-a-store-declared-in-another-script
+assigns-a-top-level-function
+assigns-an-store
+assigns-the-declaration-in-scope-of-a-name-declared-twice
+assigns-the-local
+assigns-the-local-from-a-block-inside-the-function
+assigns-the-local-from-a-local-function-inside-the-function
+assigns-the-local-from-an-if-inside-the-function
+the-defining-function-other-functions-and-closures-see-the-new-value

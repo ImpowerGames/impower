@@ -55,9 +55,11 @@ impl core::error::Error for LinkError {}
 pub enum Severity {
     /// The story could not go on, and has stopped.
     Error,
+    /// Something is not as the script says it is, and the story went on.
+    Warning,
 }
 
-/// An error the story raised while an operation ran it.
+/// An error or a warning the story raised while an operation ran it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     /// Whether the story could go on.
@@ -216,6 +218,8 @@ pub(crate) enum Raised {
         /// What the TypeScript VM calls the operand's kind.
         kind: &'static str,
     },
+    /// A `__tostring` metamethod returned a value that is neither a string nor a number.
+    TextResult,
     /// More functions were being called at once, or more values held, than the VM has room for.
     StackOverflow,
     /// A call names a function the program does not define.
@@ -275,6 +279,7 @@ impl fmt::Display for Raised {
             Self::StoryOperand { name, kind } => {
                 write!(f, "Cannot perform operation {name} on {kind}")
             }
+            Self::TextResult => f.write_str("'__tostring' must return a string"),
             Self::StackOverflow => f.write_str("stack overflow"),
             Self::NoTarget => f.write_str("Divert target not found."),
             Self::ConditionTarget { label } => write!(

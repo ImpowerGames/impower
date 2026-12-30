@@ -1,0 +1,12 @@
+a-complete-opaque-comment-retains-its-closing-line-code-suffix
+a-marked-anonymous-function-retains-multiline-parameters-and-body
+genuine-function-headers-and-bodies-keep-multiline-ownership-fu-02d0336e
+genuine-function-headers-and-bodies-keep-multiline-ownership-fu-0310349a
+genuine-function-headers-and-bodies-keep-multiline-ownership-fu-157020e7
+opaque-string-next-retains-ownership-f8016763
+opaque-string-next-retains-ownership-fe4a6007
+same-line-local-n-number-5-x-n-retains-effects-and-engine-parity
+same-line-local-t-5-x-t-1-retains-effects-and-engine-parity
+same-line-local-t-n-5-x-t-n-retains-effects-and-engine-parity
+same-line-x-5-number-retains-effects-and-engine-parity
+same-line-x-if-false-then-1-else-5-retains-effects-and-engine-parity

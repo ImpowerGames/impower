@@ -30,6 +30,9 @@ export interface SavedFrame {
 export interface SaveValues {
   readonly values: readonly SaveValue[];
   readonly frames: readonly SavedFrame[];
+  readonly draw: number;
+  readonly turn: number;
+  readonly visitedAt: Readonly<Record<string, number>>;
 }
 
 export interface SkippedValue {
@@ -44,6 +47,9 @@ export interface ValuesApplied {
 export interface StartPreset {
   readonly seed: number;
   readonly values: readonly SaveValue[];
+  readonly draw?: number;
+  readonly turn?: number;
+  readonly visitedAt?: Readonly<Record<string, number>>;
 }
 
 export interface VmSaveValues {

@@ -1,0 +1,13 @@
+a-function-in-a-table-in-column-0
+a-function-in-a-table-indented
+a-local-s-function-in-column-0
+a-local-s-function-indented
+a-reassigned-function-in-column-0
+a-reassigned-function-indented
+an-attributed-function-in-column-0
+an-attributed-function-indented
+function-end-in-column-0
+in-column-0-51413e87
+in-column-0-7f4bf57a
+indented-b2abcec7
+indented-cd6631f8

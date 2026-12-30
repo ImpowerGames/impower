@@ -1,5 +1,9 @@
+a-closed-condition-reports-nothing-for-i-1-2-do-n-in-the-loop-nend
 a-closed-condition-reports-nothing-if-a-2-then-n-no-nelseif-a-1-4f3d6e4d
 a-closed-condition-reports-nothing-if-a-then-n-in-the-if-nend
+a-closed-condition-reports-nothing-repeat-n-in-the-repeat-nuntil-a-1
+a-closed-condition-reports-nothing-while-a-2-do-n-in-the-loop-n-fe30f0e3
+a-for-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
 a-while-in-an-if-reports-luau-s-error-keeps-its-end-and-shows-n-00168817
 a-while-reports-luau-s-error-keeps-its-end-and-shows-none-of-its-line
 a-while-with-no-open-bracket-reports-luau-s-error-keeps-its-end-064392ad

@@ -1,0 +1,17 @@
+a-call-before-the-rebind-runs-the-original
+a-call-need-not-pass-the-original-s-parameters
+a-call-passes-the-rebound-function-the-parameters-it-takes
+a-function-that-calls-f-sees-the-rebind-when-it-runs
+a-local-function-value-rebinds-control
+a-local-of-the-name-declared-after-the-assignment-does-not-hide-529f05c4
+a-local-of-the-name-in-a-block-that-has-closed-does-not-hide-the-global
+a-nested-function-s-write-to-a-captured-local-keeps-the-call-he-2596d7d7
+a-nested-function-s-write-to-a-captured-local-leaves-the-function-alone
+a-nested-function-written-after-a-closed-block-s-local-assigns-5cf4d89f
+a-same-named-function-nested-elsewhere-is-no-site-of-the-functi-2f7079a8
+a-value-read-before-the-rebind-keeps-the-original
+an-assignment-inside-a-function-rebinds-the-global
+an-assignment-rebinds-a-top-level-function
+an-assignment-to-a-local-of-the-name-in-scope-leaves-the-function-alone
+an-assignment-to-a-parameter-of-the-name-leaves-the-function-alone
+the-function-s-own-recursive-call-reaches-the-rebound-value

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
 const run = (context: RecordingContext, text: string) => {
@@ -51,7 +52,9 @@ describe("the other unary operators on nil", () => {
     }).not.toThrow();
     expect(result!.errors).toHaveLength(1);
     expect(result!.errors[0]).toContain(
-      "attempt to perform arithmetic (unm) on a nil value",
+      OVER_TYPESCRIPT_VM
+        ? "attempt to perform arithmetic (unm) on a nil value"
+        : "attempt to perform arithmetic (unm) on nil",
     );
   });
 

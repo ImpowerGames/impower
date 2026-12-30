@@ -19,14 +19,19 @@ pub mod refs;
 mod save;
 mod search;
 mod snapshot;
+mod story_part;
 pub mod value;
 mod vm;
 
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
 pub use host::{Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
-pub use value::{StoryPart, SurfaceValue};
+pub use story_part::{
+    ClauseValue, Clauses, CompiledDirective, CompiledTag, CompiledWith, DirectiveKind, StoryPart,
+    Styles,
+};
+pub use value::SurfaceValue;
 pub use vm::{
-    Beat, Called, ConditionTaken, Declared, Ending, RunOptions, RunResult, Standing, Status, Stop,
-    Vm,
+    Beat, Called, ConditionTaken, Declared, Ending, LineEnd, RunOptions, RunResult, Standing,
+    Status, Stop, Vm, VmOptions,
 };

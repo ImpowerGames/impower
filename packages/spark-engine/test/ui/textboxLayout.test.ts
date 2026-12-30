@@ -9,6 +9,7 @@ import {
   MAIN_URI,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { besideStage } from "./harness/besideStage";
 import { typed } from "./harness/reactiveDrivers";
 import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
@@ -75,7 +76,7 @@ function lineOf(source: string, text: string): number {
 }
 
 function mounted(h: UIHarness): string[] {
-  return [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name);
+  return besideStage([...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name));
 }
 
 async function previewAt(source: string, line: number, loadCheckpoint?: string) {
@@ -341,12 +342,14 @@ end
   src = "https://example.com/red.png"
 }
 
+replace layout stage {
+  portrait #clear {
+    image
+  }
+}
 layout main {
   content #kind=action #clear {
     text
-  }
-  portrait #clear {
-    image
   }
 }
 
@@ -768,7 +771,7 @@ end
       source,
       lineOf(source, "Hi there."),
     );
-    expect(initialLayouts(h.game)).toEqual(["main"]);
+    expect(initialLayouts(h.game)).toEqual(["stage", "main", "curtain"]);
     expect(mounted(h)).toEqual(["main"]);
     expect(shown(h, "speakername")).toBe("HERO");
     expect(shown(h, "dialogue")).toBe("Hi there.");
@@ -776,7 +779,7 @@ end
 
   test("the default project opens main alone at the start", async () => {
     const { h } = await previewAt(`scene start\n  Hello.\nend\n`, 1);
-    expect(initialLayouts(h.game)).toEqual(["main"]);
+    expect(initialLayouts(h.game)).toEqual(["stage", "main", "curtain"]);
   });
 
   test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
@@ -795,7 +798,7 @@ scene start
 end
 `;
     const { h } = await previewAt(source, lineOf(source, "Hello."));
-    expect(initialLayouts(h.game)).toEqual(["main", "inventory"]);
+    expect(initialLayouts(h.game)).toEqual(["stage", "main", "curtain", "inventory"]);
     expect(mounted(h)).toEqual(["main", "inventory", "textbox", "action"]);
   });
 
@@ -816,7 +819,7 @@ scene start
 end
 `;
     const { h } = await previewAt(source, lineOf(source, "HERO: Hello."));
-    expect(initialLayouts(h.game)).toEqual(["main", "inventory"]);
+    expect(initialLayouts(h.game)).toEqual(["stage", "main", "curtain", "inventory"]);
     expect(mounted(h)).toEqual(["main", "inventory"]);
     expect(shown(h, "dialogue")).toBe("Hello.");
   });

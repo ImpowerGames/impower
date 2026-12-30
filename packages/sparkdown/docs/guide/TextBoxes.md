@@ -344,12 +344,10 @@ The thread fills from the top, as a stream does without `#stack`. Each run's roo
 A `cast` keeps one entry per character, so a character's picture is one element that moves between spots ([A cast keeps one entry per character](./Streams.md#a-cast-keeps-one-entry-per-character)):
 
 ```sparkdown
-replace layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }
@@ -375,10 +373,12 @@ define style.actor {
   (@latest) { (> portrait) { filter = "none" } }
 }
 
-override style.portrait {
-  filter = "brightness(55%) saturate(85%)"
-  transition_property = "filter"
-  transition_duration = "0.26s"
+override style.stage {
+  (>> portrait) {
+    filter = "brightness(55%) saturate(85%)"
+    transition_property = "filter"
+    transition_duration = "0.26s"
+  }
 }
 ```
 
