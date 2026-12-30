@@ -14,6 +14,7 @@ import {
   TableItemKind,
   visitAst,
   type AstNode,
+  type AstVisitor,
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, OPTION_HOLDERS, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
@@ -171,7 +172,11 @@ function unplacedMention(tree: Tree, text: string, placed: ReadonlySet<number>, 
 function fieldNames(roots: NameRoot[]): Set<number> {
   const found = new Set<number>();
   for (const { root, offsets } of roots) {
-    visitAst(root, {
+    const visitor: AstVisitor = {
+      visitSparkdownPicture({ base }) {
+        visitAst(base, visitor);
+        return true;
+      },
       visit(node) {
         if (node instanceof AstExprIndexName) {
           let receiver = node.expr;
@@ -184,7 +189,8 @@ function fieldNames(roots: NameRoot[]): Set<number> {
         }
         return true;
       },
-    });
+    };
+    visitAst(root, visitor);
   }
   return found;
 }

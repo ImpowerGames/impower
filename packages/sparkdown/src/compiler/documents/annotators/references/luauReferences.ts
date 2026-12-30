@@ -275,6 +275,9 @@ export function collectLuauHeaderReference(
 function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] {
   const name = read(nodeRef.from, nodeRef.to);
   if (isPropertyAssignmentName(nodeRef.node)) return [];
+  if (pictureReferenceAround(nodeRef.node)) {
+    return [SparkdownAnnotation.mark<Reference>({ symbolIds: ["." + name], kind: "read", linkable: true }).range(nodeRef.from, nodeRef.to)];
+  }
   const definition = declaredVariableDefinition(nodeRef.node);
   if (definition) {
     const scopeNode = getDescendent("LuauScopeModifier", definition);

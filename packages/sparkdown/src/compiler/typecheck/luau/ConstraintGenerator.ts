@@ -472,6 +472,11 @@ class GlobalPrepopulator implements AstVisitor {
     readonly dfg: DataFlowGraph,
   ) {}
 
+  visitSparkdownPicture(node: AstExprSparkdownPicture): boolean {
+    visitAst(node.base, this);
+    return true;
+  }
+
   visit(node: AstNode): boolean {
     if (node instanceof AstExprGlobal) {
       const ty = this.globalScope.lookup(node.name);

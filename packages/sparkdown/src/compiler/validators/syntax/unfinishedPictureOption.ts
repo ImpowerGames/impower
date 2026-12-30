@@ -1,4 +1,5 @@
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { pictureReferenceAround, pictureReferenceParts } from "../../syntax/luauTreeHelpers";
 import type { LocalSyntaxRule } from "../contracts";
 import diagnostics from "./unfinishedPictureOption.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
@@ -7,6 +8,15 @@ export const UNFINISHED_PICTURE_OPTION: LocalSyntaxRule = {
   name: "unfinishedPictureOption",
   nodes: ["LuauUnfinishedPictureOption"],
   check(node) {
-    return [validationDiagnostic(report(diagnostics["unfinished-picture-option"], { mark: node.text() }), node.from, node.to)];
+    const mark = node.text();
+    const option = node.inTree((tree, text) => {
+      const last = pictureReferenceParts(pictureReferenceAround(tree))?.options.at(-1);
+      return last ? text(last.from, last.to) : "";
+    });
+    const reported =
+      mark === "." && option.includes(".")
+        ? report(diagnostics["second-dot-in-picture-option"], { option })
+        : report(diagnostics["unfinished-picture-option"], { mark });
+    return [validationDiagnostic(reported, node.from, node.to)];
   },
 };

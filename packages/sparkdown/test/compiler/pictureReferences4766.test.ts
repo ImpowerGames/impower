@@ -159,6 +159,19 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     }
   });
 
+  test("a second dot left after an option is told from an option that is missing", () => {
+    for (const written of ["image.mia:face.sad.", "image.mia:sad:face.sad."]) {
+      const text = lines("define character.MIA {", `  avatar = ${written}`, '  name = "Mia"', "}") + SCENE;
+      const program = compile(text);
+      const errors = (program.diagnostics?.[uri] ?? []).filter(({ severity }) => severity === 1);
+      expect(errors.map(reportText), written).toEqual([coded("second-dot-in-picture-option", { option: "face.sad" })]);
+      const end = `  avatar = ${written}`.length;
+      expect(errors[0]!.range, written).toEqual({ start: { line: 1, character: end - 1 }, end: { line: 1, character: end } });
+      const look = written.slice("image.".length, -1);
+      expect(program.context?.["character"]?.["MIA"], written).toMatchObject({ name: "Mia", avatar: { $type: "filteredimage", $name: look } });
+    }
+  });
+
   test("a mark left after the last option takes nothing of the statement below, or of the table around it", () => {
     for (const text of [
       lines("scene start", "  & local pic = image.mia:sad:", "  & local other = 1", "  Hello {pic} {other}.", "end"),
@@ -197,9 +210,11 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
 
 describe("Luau keeps the forms it already reads (I-4766)", () => {
   test("a colon with call arguments on its line stays a method call", () => {
+    const textOf = (call: string) => lines("function pick()", `  return ${call}`, "end") + SCENE;
     for (const call of ['image.mia:sad("x")', 'image.mia:sad "x"', "image.mia:sad { }", 'image.mia:sad --[[ c ]] ("x")']) {
-      const program = compile(lines("function pick()", `  return ${call}`, "end") + SCENE);
+      const program = compile(textOf(call));
       expect(looksOf(program), call).toEqual([]);
+      expect(reportsOf(textOf(call), program).filter(({ severity }) => severity === 1), call).toEqual([]);
     }
   });
 
@@ -208,6 +223,23 @@ describe("Luau keeps the forms it already reads (I-4766)", () => {
       reportsOf(lines("function pick()", "  local image = 1", `  return ${value}`, "end") + lines("scene start", "  Hello {pick()}.", "end")).map(({ written }) => written);
     expect(reported("image.mia:sad")).toEqual(["image"]);
     expect(reported("image")).toEqual([]);
+  });
+
+  test("a local named `image` stays unused where a definition in its function, or a method there, writes a picture", () => {
+    const reported = (...rows: string[]) =>
+      reportsOf(lines("function pick()", "  local image = 1", "  define character.MIA {", ...rows, "  }", "end") + SCENE).filter(({ written }) => written === "image").map(({ message }) => message);
+    const unused = [expect.stringContaining("'image'")];
+    expect(reported("    avatar = image.mia:sad")).toEqual(unused);
+    expect(reported("    function look()", "      return image.mia:sad", "    end")).toEqual(unused);
+    expect(reported("    portraits = { image.mia:sad }")).toEqual(unused);
+    expect(reported("    level = image")).toEqual([]);
+  });
+
+  test("a variable named as the picture is no more read by a picture with options than by the plain picture", () => {
+    const reported = (value: string) =>
+      reportsOf(lines("function pick()", "  mia = 1", "  local size = mia + 1", `  return size, ${value}`, "end") + lines("scene start", "  Hello {pick()}.", "end"));
+    expect(reported("image.mia")).toEqual([{ written: "mia", message: expect.stringContaining("'mia'"), severity: 2 }]);
+    expect(reported("image.mia:sad")).toEqual(reported("image.mia"));
   });
 
   test("two colons stay a type cast of the plain picture", () => {

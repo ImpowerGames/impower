@@ -406,7 +406,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
       return;
     }
-    this.emitIdentifierAnnotation(annotations, nodeRef);
+    if (!pictureReferenceAround(nodeRef.node)) this.emitIdentifierAnnotation(annotations, nodeRef);
     if (
       nodeRef.name === "SceneDeclarationName" ||
       nodeRef.name === "BranchDeclarationName" ||

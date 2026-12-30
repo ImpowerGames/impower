@@ -5,4 +5,8 @@ export default defineDiagnostics({
     severity: "error",
     text: "Expected a picture option after `{{mark}}`.",
   },
+  "second-dot-in-picture-option": {
+    severity: "error",
+    text: "The picture option `{{option}}` takes no second `.`. Another option starts with `:`.",
+  },
 });
