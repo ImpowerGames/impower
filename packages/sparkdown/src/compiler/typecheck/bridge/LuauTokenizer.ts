@@ -1,6 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName, nodeBefore } from "../../syntax/cstTraversal";
 import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { commentAt, hotCommentContent } from "../../syntax/codeComments";
 import {
   continuesPastLine,
   enclosingUnclosedIslandEnd,
@@ -35,7 +36,6 @@ import {
   readsFromTree,
   returnSuffixSpan,
   sectionEnd,
-  skipComment,
   trimmedRange,
   utf8Encoder,
   type LineIndex,
@@ -573,12 +573,12 @@ export class LuauTokenizer {
     }
     if (!LINE_COMMENT.test(node.name)) return;
     const [from, to] = trimmedRange(this.text, node.from, node.to);
-    const text = this.text.slice(from, to);
-    if (!text.startsWith("--!")) return;
+    const content = hotCommentContent(this.text.slice(from, to));
+    if (content === undefined) return;
     this.hotcomments.push({
       header: this.tokens.length === 0,
       location: this.location(from, to),
-      content: byteString(utf8Encoder.encode(text.slice(3).trimEnd())),
+      content: byteString(utf8Encoder.encode(content.trimEnd())),
     });
   }
 
@@ -631,7 +631,8 @@ export class LuauTokenizer {
     const text = this.text;
     const ch = text[i]!;
     if (/\s/.test(ch)) return i + 1;
-    if (text.startsWith("--", i)) return skipComment(text, i, to);
+    const comment = commentAt(text, i, to);
+    if (comment) return comment.to;
     const long = /^\[(=*)\[/.exec(text.slice(i, i + 64));
     if (long) {
       const close = text.indexOf(`]${long[1]}]`, i + long[0].length);

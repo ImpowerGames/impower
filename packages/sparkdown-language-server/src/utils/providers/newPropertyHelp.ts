@@ -10,7 +10,7 @@ import {
   type ProgramScript,
 } from "@impower/sparkdown/src/compiler/validators";
 import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower";
-import { KIND_DEFAULTS } from "@impower/sparkdown/src/compiler/syntax";
+import { KIND_DEFAULTS, textBeforeComment } from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, InsertTextFormat, MarkupKind, type Position } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
@@ -28,8 +28,6 @@ import { defineStyleImageText } from "./styleImageHelp";
 import { synthFieldsAt, synthFieldText } from "./synthFieldHelp";
 
 type Scripts = ReadonlyMap<string, AnnotatedScript>;
-
-const TEXT_BEFORE_COMMENT = /^(?:(?!--)[^\r\n])*/;
 
 const CUSTOM_PROPERTY_BEFORE = /_[\p{L}\p{N}_]*$/u;
 
@@ -100,7 +98,7 @@ const declaredProperties = (
   if (holdsKeyframes(type, path)) return KEYFRAME_POSITION_KEYWORDS.map(keyframePosition);
   const line = document.getLineText(position.line);
   const before = line.slice(0, position.character);
-  const after = TEXT_BEFORE_COMMENT.exec(line.slice(position.character))![0];
+  const after = textBeforeComment(line.slice(position.character));
   const customProperty = type === "style" ? CUSTOM_PROPERTY_BEFORE.exec(before)?.[0] : undefined;
   if (customProperty) {
     const typing = { typed: customProperty, start: document.offsetAt(position) - customProperty.length };

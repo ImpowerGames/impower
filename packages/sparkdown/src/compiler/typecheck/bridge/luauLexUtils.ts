@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { commentAt } from "../../syntax/codeComments";
 import { findChildByName, isErrorNode } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import {
@@ -67,8 +68,7 @@ export const isNeutral = nameTest(NEUTRAL);
 export const isWhitespace = nameTest(/^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace)$/);
 
 export function isUnfinishedLongComment(node: SyntaxNodeLike, text: string): boolean {
-  const long = /^--\[(=*)\[/.exec(text.slice(node.from, node.to));
-  return long !== null && text.indexOf(`]${long[1]}]`, node.from + long[0].length) < 0;
+  return commentAt(text, node.from)?.isClosed === false;
 }
 
 export const readsNoValueToken = (node: SyntaxNodeLike, text: string): boolean =>
@@ -92,15 +92,13 @@ export function returnSuffixSpan(text: string, index: LineIndex, from: number): 
       at++;
       continue;
     }
-    const long = /^--\[(=*)\[/.exec(text.slice(at, to));
-    if (!long) {
-      if (text.startsWith("--", at)) at = to;
+    const comment = commentAt(text, at);
+    if (!comment?.isBlock) {
+      if (comment) at = to;
       break;
     }
-    const delimiter = `]${long[1]}]`;
-    const close = text.indexOf(delimiter, at + long[0].length);
-    if (close < 0) return { to: text.length, triviaEnd: text.length, unfinished: at };
-    at = close + delimiter.length;
+    if (!comment.isClosed) return { to: text.length, triviaEnd: text.length, unfinished: at };
+    at = comment.to;
     to = index.lineEnd(index.lineAt(at));
   }
   return { to, triviaEnd: at };
@@ -123,16 +121,6 @@ export function sectionEnd(text: string, at: number, to: number): { end: number;
 
 export function appendAll<T>(target: T[], items: readonly T[]): void {
   for (const item of items) target.push(item);
-}
-
-export function skipComment(text: string, at: number, to: number): number {
-  const long = /^--\[(=*)\[/.exec(text.slice(at, at + 64));
-  if (long) {
-    const close = text.indexOf(`]${long[1]}]`, at + long[0].length);
-    return close < 0 || close >= to ? to : close + long[1]!.length + 2;
-  }
-  const end = text.indexOf("\n", at);
-  return end < 0 || end > to ? to : end;
 }
 
 export function firstLexeme(token: Token): string {
