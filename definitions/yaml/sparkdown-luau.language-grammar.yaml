@@ -133,7 +133,7 @@ variables:
   # open; and the excluded starts cannot be folded into a tighter positive
   # variable, since a positive alternative cannot name "any other line".
   LUAU_COLUMN_0_LINE_START: ^(?=\S)(?!{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_EXPRESSION_LINE_CONTINUATION}}|{{LUAU_COMMENT_START}}|[)}\],;])
-  LUAU_REASSIGNMENT_END: "(?={{BEAT}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?=\\]=*\\](?:{{LUAU_STATEMENT_CODE_AHEAD}}|[(]))|(?={{WS}}*;)|(?={{WS}}*[)\\]}])|(?={{WS}}+{{LUAU_NAME_START}}(?:if|while|for|repeat|do|function|end|return|local|break|continue|elseif|else|then|until){{LUAU_NAME_END}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|{{LUAU_COLUMN_0_LINE_START}}"
+  LUAU_REASSIGNMENT_END: "(?={{BEAT}})|{{LUAU_COMMENTS_THEN_STATEMENT_LINE}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?=\\]=*\\](?:{{LUAU_STATEMENT_CODE_AHEAD}}|[(]))|(?={{WS}}*;)|(?={{WS}}*[)\\]}])|(?={{WS}}+{{LUAU_NAME_START}}(?:if|while|for|repeat|do|function|end|return|local|break|continue|elseif|else|then|until){{LUAU_NAME_END}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|{{LUAU_COLUMN_0_LINE_START}}"
   # lookaround: LuauAssignmentLineBreak begins here, before the line end or
   # a comment, and LuauAssignmentOperation ends at them anywhere else. The
   # second lookbehind keeps a comment that ends in `=` from being taken for
@@ -944,6 +944,7 @@ repository:
       - { include: "#LuauCommaLineBreak" }
       - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
+      - { include: "#LuauLineStartTypeTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauAccessPath" }
@@ -3950,7 +3951,20 @@ repository:
     # read, LuauQualifiedTypeFinalName owns the identifier after dot trivia;
     # only a completed name may return another token to the statement.
     # A missing final name must also leave the type's closer to its parent.
-    end: (?={{BEAT}})|(?<=[>]{{WS}}*)|(?<={{LUAU_NAME_BEHIND}}{{WS}}*)(?={{LUAU_NAMED_TYPE_FOLLOW}})|(?={{WS}}*{{LUAU_TYPE_QUALIFICATION_RECOVERY}})|$
+    # The name is the qualification's last part unless a dot or arguments
+    # follow it, so the end takes it there, as LuauNamedTypeQualification's
+    # does.
+    end: (?={{BEAT}})|({{LUAU_IDENTIFIER}}{{LUAU_NAME_END}})(?!{{WS}}*[.<]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?<=[>]{{WS}}*)|(?<={{LUAU_NAME_BEHIND}}{{WS}}*)(?={{LUAU_NAMED_TYPE_FOLLOW}})|(?={{WS}}*{{LUAU_TYPE_QUALIFICATION_RECOVERY}})|$
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauQualifiedTypeFinalName" }
+      2:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      3:
+        patterns:
+          - { include: "#ExtraWhitespace" }
 
   LuauSparkdownExplicitTypeGenerics:
     brackets: true

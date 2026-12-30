@@ -4,6 +4,7 @@ import type { DiagnosticDocument } from "../types/documentTypes";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstantString, AstExprTable, AstExprUnary, AstExprVarargs, TableItemKind, UnaryOp, type AstExpr } from "../typecheck/luau/Ast";
 import { LuauDocumentCache, readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
+import { startsComment } from "../syntax/codeComments";
 import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
@@ -478,7 +479,7 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
     return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
-  const beforeComment = /^[ \t]*--/.test(text.slice(entry.to, end));
+  const beforeComment = startsComment(text.slice(entry.to, end).trimStart());
   const previous = entries[index - 1];
   if (!previous) return [{ from: entry.from, to: beforeComment ? spaces(entry.to) : entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);

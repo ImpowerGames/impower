@@ -1,0 +1,1 @@
+{"case":"unary-minus-raises-luau-s-arithmetic-error","step":3,"field":"diagnostics[0].message","reason":"The TypeScript VM differs from Luau: at step 3, field diagnostics[0].message, Luau gives \"attempt to perform arithmetic (unm) on nil\" and the TypeScript VM gives \"attempt to perform arithmetic (unm) on a nil value\".","ticket":"I-3880"}

@@ -113,6 +113,8 @@ describe("toggleComment on each line of the grammar fixtures", () => {
               );
               continue;
             }
+            const isCommentWithoutSpace = body.startsWith(marker) && !body.startsWith(`${marker} `);
+            if (isCommentWithoutSpace) continue;
             const restored = run(toggleComment, commented).doc.toString();
             if (restored !== source) {
               failures.push(

@@ -50,6 +50,7 @@ interface Asked {
 interface Foreseen {
   texts: readonly WaitingText[];
   after: number;
+  behind: number;
 }
 
 const resizes = (animation: globalThis.Animation): boolean =>
@@ -75,14 +76,15 @@ export class WordStarts {
     this._read.add(batch);
     const { texts, line: asked } = (op && askOf(op)?.params) ?? { texts: [] };
     const line = batch.time === undefined ? undefined : batch.time + lag;
-    if (!op || line === undefined || asked !== undefined || batch.sweep || !texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
+    if (!op || line === undefined || batch.sweep || !texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
       return;
     }
     if (this._host.keepsSize(texts, ops, plan)) {
       const after = Math.max(0, this.soonest() - this._host.displayTime(line)!);
-      this._foreseen.set(batch, { texts, after });
+      const shown = asked === undefined ? line : asked + lag;
+      this._foreseen.set(batch, { texts, after, behind: line - shown });
       plan.set(op, "skip");
-      this._host.answer(op as RequestMessage, { line, resize: line + after });
+      this._host.answer(op as RequestMessage, { line: shown, resize: line + after });
     }
   }
 
@@ -97,7 +99,7 @@ export class WordStarts {
       const line = this._host.displayTime(batch.time!)!;
       for (const text of foreseen.texts) {
         if (!text.told) {
-          this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
+          this.reveal(text, line + Math.max(foreseen.after, (text.hold ?? 0) - foreseen.behind));
         }
       }
     }

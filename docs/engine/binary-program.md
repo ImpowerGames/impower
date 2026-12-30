@@ -156,7 +156,7 @@ Values are the engine's value classes, and a pushed constant is a value object c
 | `BeginTag`, `EndTag` | | inside a capture `EndTag` pushes the tag for the next `Choice` | otherwise the tag markers | | |
 | `BeginString` | | | opens a capture | | |
 | `EndString` | flag: runs | pushes the captured text, or with the flag the captured parts (`PartsValue`) | closes the capture | | |
-| `Run` | aux: tag 0, directive 1, raw 2, value open 3, value close 4; arg: tag id, directive id or string id | | appends a part mark (`PartMark`): the pooled tag or directive, the raw text, or the edge of a value, which a capture with the runs flag reads into parts | | |
+| `Run` | aux: tag 0, directive 1, raw 2, value open 3, value close 4, directive open 5, directive close 6; arg: tag id, directive id or string id | | appends a part mark (`PartMark`): the pooled tag or directive, the raw text, or the edge of a value or of a directive's text, which a capture with the runs flag reads into parts | | |
 | `Int` | arg: the value | pushes | | | |
 | `Num` | arg: number id; flag: float | pushes | | | |
 | `Str` | arg: string id, a text or a byte string (section 11); flag: runs | pushes the string, or with the flag a part list holding the text as its one text part (`PartsValue`) | | | |

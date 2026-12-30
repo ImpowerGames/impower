@@ -1,0 +1,277 @@
+//! The wire form of what a caller gives an operation of the VM: its options and its arguments.
+//!
+//! What one call is given crosses the boundary as buffers, each of which one function here reads. A buffer is written in the shapes that [`crate::result`] lists, one field after another:
+//!
+//! | Input | Fields |
+//! | --- | --- |
+//! | VM options | process escapes as a flag, collapse whitespace as a flag |
+//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag |
+//! | values | a list of values |
+//!
+//! Options of no bytes are the defaults, and no bytes are no values. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::fmt;
+
+use spark_vm::{RunOptions, SurfaceValue, VmOptions};
+
+/// How many lists and maps inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
+const MOST_NESTED: usize = 128;
+
+/// Why the bytes a call was given were refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InputError;
+
+impl fmt::Display for InputError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("The bytes are not what this call takes, in the VM's wire form.")
+    }
+}
+
+impl core::error::Error for InputError {}
+
+/// The options of a VM that `bytes` write.
+///
+/// ```
+/// use spark_wire::input;
+///
+/// let options = input::vm_options(&[1, 0])?;
+/// assert!(options.process_escapes && !options.collapse_whitespace);
+/// assert_eq!(input::vm_options(&[])?, spark_vm::VmOptions::default());
+/// # Ok::<(), input::InputError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form.
+pub fn vm_options(bytes: &[u8]) -> Result<VmOptions, InputError> {
+    let mut options = VmOptions::default();
+    read(bytes, |reader| {
+        options.process_escapes = reader.flag()?;
+        options.collapse_whitespace = reader.flag()?;
+        Some(())
+    })?;
+    Ok(options)
+}
+
+/// The options of a run that `bytes` write.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form.
+pub fn run_options(bytes: &[u8]) -> Result<RunOptions, InputError> {
+    let mut options = RunOptions::default();
+    read(bytes, |reader| {
+        options.steps = reader.option(Reader::u64)?;
+        options.callback_steps = reader.option(Reader::u64)?;
+        options.call_depth = reader.option(Reader::u32)?;
+        options.record_beat_addresses = reader.flag()?;
+        Some(())
+    })?;
+    Ok(options)
+}
+
+/// The values that `bytes` write, as a call from outside the VM takes its arguments.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, and when a value nests more than 128 lists and maps inside each other.
+pub fn values(bytes: &[u8]) -> Result<Vec<SurfaceValue>, InputError> {
+    let mut values = Vec::new();
+    read(bytes, |reader| {
+        values = reader.list(|reader| reader.value(MOST_NESTED))?;
+        Some(())
+    })?;
+    Ok(values)
+}
+
+/// Reads all of `bytes` with `fields`, unless there are none.
+fn read(
+    bytes: &[u8],
+    fields: impl FnOnce(&mut Reader<'_>) -> Option<()>,
+) -> Result<(), InputError> {
+    if bytes.is_empty() {
+        return Ok(());
+    }
+    let mut reader = Reader { bytes };
+    fields(&mut reader)
+        .filter(|()| reader.bytes.is_empty())
+        .ok_or(InputError)
+}
+
+/// The bytes of a buffer that are still to be read. Each read gives `None` where the bytes left are not what it reads.
+struct Reader<'bytes> {
+    bytes: &'bytes [u8],
+}
+
+impl Reader<'_> {
+    fn take<const SIZE: usize>(&mut self) -> Option<[u8; SIZE]> {
+        let (taken, left) = self.bytes.split_first_chunk::<SIZE>()?;
+        self.bytes = left;
+        Some(*taken)
+    }
+
+    fn u8(&mut self) -> Option<u8> {
+        self.take().map(u8::from_le_bytes)
+    }
+
+    fn flag(&mut self) -> Option<bool> {
+        match self.u8()? {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }
+    }
+
+    fn u32(&mut self) -> Option<u32> {
+        self.take().map(u32::from_le_bytes)
+    }
+
+    fn u64(&mut self) -> Option<u64> {
+        self.take().map(u64::from_le_bytes)
+    }
+
+    fn bytes(&mut self) -> Option<Box<[u8]>> {
+        let length = self.u32()?;
+        let (taken, left) = self.bytes.split_at_checked(length as usize)?;
+        self.bytes = left;
+        Some(taken.into())
+    }
+
+    fn option<T>(&mut self, some: impl FnOnce(&mut Self) -> Option<T>) -> Option<Option<T>> {
+        if self.flag()? {
+            some(self).map(Some)
+        } else {
+            Some(None)
+        }
+    }
+
+    /// Reads a list, whose every entry takes a byte or more: a count past the bytes that are left is refused before anything is read.
+    fn list<T>(&mut self, mut entry: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
+        let count = self.u32()? as usize;
+        if count > self.bytes.len() {
+            return None;
+        }
+        (0..count).map(|_| entry(self)).collect()
+    }
+
+    /// Reads a value in which `depth` more lists and maps may nest.
+    fn value(&mut self, depth: usize) -> Option<SurfaceValue> {
+        Some(match self.u8()? {
+            0 => SurfaceValue::Nil,
+            1 => SurfaceValue::Bool(false),
+            2 => SurfaceValue::Bool(true),
+            3 => SurfaceValue::Number(f64::from_bits(self.u64()?)),
+            4 => SurfaceValue::String(self.bytes()?),
+            5 => {
+                let inside = depth.checked_sub(1)?;
+                SurfaceValue::List(self.list(|reader| reader.value(inside))?)
+            }
+            6 => {
+                let inside = depth.checked_sub(1)?;
+                SurfaceValue::Map(
+                    self.list(|reader| Some((reader.bytes()?, reader.value(inside)?)))?,
+                )
+            }
+            _ => return None,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+
+    use spark_vm::{RunOptions, SurfaceValue, VmOptions};
+
+    use super::{InputError, MOST_NESTED, run_options, values, vm_options};
+
+    #[test]
+    fn a_run_s_options_are_its_fields_in_order() {
+        let mut every = RunOptions::default();
+        every.steps = Some(9);
+        every.callback_steps = Some(0);
+        every.call_depth = Some(2);
+        every.record_beat_addresses = true;
+        let bytes = [
+            &[1, 9, 0, 0, 0, 0, 0, 0, 0][..],
+            &[1, 0, 0, 0, 0, 0, 0, 0, 0],
+            &[1, 2, 0, 0, 0],
+            &[1],
+        ]
+        .concat();
+
+        assert_eq!(run_options(&bytes), Ok(every));
+        assert_eq!(run_options(&[0, 0, 0, 0]), Ok(RunOptions::default()));
+        assert_eq!(run_options(&[]), Ok(RunOptions::default()));
+    }
+
+    #[test]
+    fn a_vm_s_options_are_its_two_flags() {
+        let mut kept = VmOptions::default();
+        kept.process_escapes = false;
+
+        assert_eq!(vm_options(&[0, 1]), Ok(kept));
+        assert_eq!(vm_options(&[1, 1]), Ok(VmOptions::default()));
+        assert_eq!(vm_options(&[]), Ok(VmOptions::default()));
+    }
+
+    #[test]
+    fn values_are_a_list_of_each_value_s_kind_and_what_the_kind_holds() {
+        let bytes = [
+            &[4, 0, 0, 0, 0, 2][..],
+            &[3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+            &[6, 1, 0, 0, 0, 1, 0, 0, 0, b'k'],
+            &[5, 1, 0, 0, 0, 4, 2, 0, 0, 0, b'h', b'i'],
+        ]
+        .concat();
+
+        let text = SurfaceValue::String(b"hi"[..].into());
+        let list = SurfaceValue::List(vec![text]);
+        assert_eq!(
+            values(&bytes),
+            Ok(vec![
+                SurfaceValue::Nil,
+                SurfaceValue::Bool(true),
+                SurfaceValue::Number(1.5),
+                SurfaceValue::Map(vec![(b"k"[..].into(), list)]),
+            ])
+        );
+        assert_eq!(values(&[]), Ok(vec![]));
+    }
+
+    #[test]
+    fn bytes_that_are_cut_short_or_go_on_or_hold_no_flag_are_refused() {
+        for bytes in [&[1][..], &[1, 1, 0], &[2, 1], &[0, 7]] {
+            assert_eq!(vm_options(bytes), Err(InputError), "{bytes:?}");
+        }
+        for bytes in [&[0][..], &[1, 9], &[0, 0, 0, 0, 0], &[0, 0, 2, 0]] {
+            assert_eq!(run_options(bytes), Err(InputError), "{bytes:?}");
+        }
+        for bytes in [
+            &[1, 0, 0, 0][..],
+            &[0xff, 0xff, 0xff, 0xff],
+            &[1, 0, 0, 0, 7],
+            &[1, 0, 0, 0, 4, 9, 0, 0, 0, b'a'],
+        ] {
+            assert_eq!(values(bytes), Err(InputError), "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn a_value_that_nests_too_deep_is_refused() {
+        let nested = |depth: usize| {
+            let mut bytes = vec![1, 0, 0, 0];
+            for _ in 0..depth {
+                bytes.extend([5, 1, 0, 0, 0]);
+            }
+            bytes.push(0);
+            values(&bytes)
+        };
+
+        assert!(nested(MOST_NESTED).is_ok());
+        assert_eq!(nested(MOST_NESTED + 1), Err(InputError));
+        assert_eq!(nested(100_000), Err(InputError));
+    }
+}

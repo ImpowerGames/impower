@@ -1,6 +1,7 @@
 import type { Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
+import { commentAt } from "../../../syntax/codeComments";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { findExplicitChild, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
 import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
@@ -35,8 +36,6 @@ export const MISSING_TYPE = "Expected type";
 
 const LUAU_WHITESPACE_RUN = /^[ \t\r\n\v\f]+$/;
 const LUAU_NAME_START = /[A-Za-z_]/;
-const LUAU_TRIVIA = /\s+|--\[(=*)\[[\s\S]*?\]\1\]|--(?!\[=*\[)[^\n]*/y;
-const LUAU_BLOCK_COMMENT_OPENER = /--\[=*\[/y;
 const LUAU_TOKEN = new RegExp(
   String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/%^]=|\S`,
   "y",
@@ -177,13 +176,12 @@ function findLuauToken(
   const rest = host.read(pos, to);
   let i = 0;
   for (;;) {
-    LUAU_TRIVIA.lastIndex = i;
-    const trivia = LUAU_TRIVIA.exec(rest);
-    if (!trivia || !trivia[0]) break;
-    i += trivia[0].length;
+    while (i < rest.length && /\s/.test(rest[i]!)) i += 1;
+    const comment = commentAt(rest, i);
+    if (!comment) break;
+    if (!comment.isClosed) return undefined;
+    i = comment.to;
   }
-  LUAU_BLOCK_COMMENT_OPENER.lastIndex = i;
-  if (LUAU_BLOCK_COMMENT_OPENER.test(rest)) return undefined;
   LUAU_TOKEN.lastIndex = i;
   const token = LUAU_TOKEN.exec(rest);
   return token ? { text: token[0], from: pos + i } : null;

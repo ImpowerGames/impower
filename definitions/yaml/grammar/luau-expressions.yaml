@@ -54,6 +54,9 @@ variables:
   # lookaround: LuauTypeTrailingBlockCommentClose reads the closer of a comment after the return type, and LuauFunctionDeclarationName what follows the header's word.
   LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE: (?<!{{LUAU_FUNCTION_HEADER}})(?=\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
 
+  # lookaround: `LuauTypeTrailingBlockComment` reads its closing brackets before a `do`, which is a loop's in a condition, so `LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE` does not see them. After a return type the `do` begins the body.
+  LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT: (?<=\]=*\])(?<!{{LUAU_FUNCTION_HEADER}})(?=do{{LUAU_NAME_END}})
+
   # lookaround: LuauFunctionReturnType reads the header's type to its end, and LuauFunctionDeclarationName what follows the header's word, so the body opens only after a complete type.
   LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT: (?<={{LUAU_TYPE_END}})(?<!{{LUAU_FUNCTION_HEADER}})(?={{WS}}+{{LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD}}\S)
 
@@ -254,6 +257,7 @@ repository:
     contentName: meta.embedded.block.luau
     begin:
       - '{{LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE}}'
+      - '{{LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT}}'
       - '{{LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT}}'
       - '{{LUAU_FUNCTION_BODY_AFTER_PARAMETERS}}'
       - '{{LUAU_FUNCTION_BODY_AT_ADJACENT_STATEMENT}}'

@@ -1,6 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { configKindOf } from "../../syntax/amendSyntax";
+import { withBlockCommentsBlank } from "../../syntax/codeComments";
 import { defineBody, type ConfigDefineKind } from "../../syntax/defineSyntax";
 import {
   AstExprConstantBool,
@@ -211,9 +212,6 @@ function scalarAt(
   };
 }
 
-// value-level: the text between the last read entry and the cursor
-const BLOCK_COMMENT = /--\[(=*)\[[^]*?\]\1\]/g;
-
 // value-level: the text between a read key and the cursor
 const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
 
@@ -331,8 +329,7 @@ export function configDefineCursor<Reading extends DefineFields>(
     for (const field of container.fields) {
       if (field.line.to < offset && field.line.to > entryFrom) entryFrom = field.line.to;
     }
-    // value-level: the text between the last read entry and the cursor
-    const between = read(entryFrom, offset).replace(BLOCK_COMMENT, (comment) => " ".repeat(comment.length));
+    const between = withBlockCommentsBlank(read(entryFrom, offset));
     // value-level: the text between the last read entry and the cursor
     const lineStart = between.lastIndexOf("\n") + 1;
     const rest = between.slice(lineStart);

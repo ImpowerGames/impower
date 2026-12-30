@@ -182,6 +182,12 @@ variables:
   # lookaround: as LUAU_STATEMENT_AFTER_CLOSE_AHEAD, after a type. LuauArithmeticOperation or another operation reads a value operator after the comment, and the type before it ends there as it does with no comment.
   LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD: (?!{{LUAU_GLUED_KEYWORD}})(?!{{LUAU_VALUE_OPERATOR_AFTER_TYPE}}){{LUAU_TYPE_CODE_AHEAD}}
 
+  # lookaround: as LUAU_COMMENTS_THEN_STATEMENT_LINE; LuauArithmeticOperation or another operation reads the operator.
+  LUAU_STATEMENT_PAST_TYPE_AHEAD: (?!{{LUAU_VALUE_OPERATOR_AFTER_TYPE}}){{LUAU_TYPE_CODE_AHEAD}}
+
+  # lookaround: LuauNamedTypeReference and LuauQualifiedTypeReference go on over a line's end, since a later line may hold the type's arguments, and LuauComment among their patterns reads a comment there. Past that comment the start of the line is behind them, and LUAU_TYPE_LINE_BREAK can no longer end the types around them, so they end at the start of a line whose comments a statement follows. An operator that goes on with the type, or with a value cast to it, leaves the line to them.
+  LUAU_COMMENTS_THEN_STATEMENT_LINE: ^(?={{WS}}*{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}+{{LUAU_STATEMENT_PAST_TYPE_AHEAD}})
+
   # lookaround: LuauTypeTrailingBlockComment takes the whitespace after its closer only where LuauTypeLiteral reads no code after it.
   LUAU_SPACE_AFTER_TYPE_COMMENT:
     - '{{WS}}*(?!{{WS}})(?!{{LUAU_TYPE_CODE_AHEAD}})'
@@ -611,13 +617,14 @@ repository:
   LuauNamedTypeReference:
     begin: (?<#LuauPrimitiveType|#LuauTypeName>{{LUAU_NAME_OR_CONSTANT}}){{LUAU_TYPE_OPERATOR_AHEAD}}
     patterns: [
-      LuauNamedTypeQualification, LuauPrimitiveType, LuauTypeName, LuauTypeTrailingBlockComment, LuauComment,
-      LuauNamedTypeArguments, ExtraWhitespace, Newline
+      LuauNamedTypeQualification, LuauPrimitiveType, LuauTypeName, LuauTypeTrailingBlockComment,
+      LuauLineStartTypeTrailingBlockComment, LuauComment, LuauNamedTypeArguments, ExtraWhitespace, Newline
     ]
     # lookaround: LuauNamedTypeArguments owns the close; the reference must
     # end immediately when that child returns, before another `<` can open.
     # LuauComment owns trivia until an argument list or another token follows.
     end:
+      - '{{LUAU_COMMENTS_THEN_STATEMENT_LINE}}'
       - (?<=[>]{{WS}}*)
       - (?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_TYPE_CODE_AHEAD}})
     stopBefore:
@@ -639,14 +646,15 @@ repository:
   LuauQualifiedTypeReference:
     begin: (?<#LuauTypeName>{{LUAU_IDENTIFIER}}{{LUAU_TYPE_QUALIFIED_NAME_SEGMENT}}+){{LUAU_TYPE_OPERATOR_AHEAD}}
     patterns: [
-      LuauTypeTrailingBlockComment, LuauComment, LuauNamedTypeArguments, LuauExtraTypeQualification,
-      LuauTypeNameExtraQualifierContinuation, ExtraWhitespace, Newline
+      LuauTypeTrailingBlockComment, LuauLineStartTypeTrailingBlockComment, LuauComment, LuauNamedTypeArguments,
+      LuauExtraTypeQualification, LuauTypeNameExtraQualifierContinuation, ExtraWhitespace, Newline
     ]
     # lookaround: LuauNamedTypeArguments consumes the close and its whitespace;
     # this wrapper must yield to LuauCompareOperation before a second `<`.
     # LuauTypeTrailingBlockComment owns comments while the type continues;
     # code after a completed type must return to its surrounding statement.
     end:
+      - '{{LUAU_COMMENTS_THEN_STATEMENT_LINE}}'
       - (?<=[>]{{WS}}*)
       - (?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_TYPE_CODE_AHEAD}})
     stopBefore:
@@ -664,7 +672,11 @@ repository:
     # read, LuauQualifiedTypeFinalName owns the identifier after dot trivia;
     # only a completed name may return another token to the statement.
     # A missing final name must also leave the type's closer to its parent.
+    # The name is the qualification's last part unless a dot or arguments
+    # follow it, so the end takes it there: on a later line nothing before
+    # the next token shows whether the name has come.
     end:
+      - (?!{{BEAT}})(?<#LuauQualifiedTypeFinalName>{{LUAU_IDENTIFIER}}{{LUAU_NAME_END}})(?!{{WS}}*[.<]){{LUAU_TYPE_OPERATOR_AHEAD}}
       - (?<=[>]{{WS}}*)
       - (?<={{LUAU_NAME_BEHIND}}{{WS}}*)(?={{LUAU_NAMED_TYPE_FOLLOW}})
     stopBefore:
@@ -784,3 +796,11 @@ repository:
     tag: typeOperator
     name: keyword.operator.type.luau
     match: '[:]'
+
+variants:
+  # lookaround: LuauComment begins at the same comment and would take the closing brackets that a statement follows. LuauTypeTrailingBlockComment reads a comment after a type on its line, and its lookbehind cannot see the type's name on an earlier line.
+  LuauLineStart:
+    from: Luau
+    node: $original
+    of: [LuauTypeTrailingBlockComment]
+    begin: ^(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>[=]*)(?<#LuauCommentMark>\[)

@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { commentAt } from "../../syntax/codeComments";
 import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
@@ -523,10 +524,8 @@ function nextTokenAfter(
   pos: number,
   ctx: LowerContext,
 ): { text: string; from: number } | null {
-  const islandEnd = authoredIslandEnd(
-    anyNode,
-    wholeDocument(anyNode, (from, to) => ctx.read(from, to), ctx.documentText),
-  );
+  const text = wholeDocument(anyNode, (from, to) => ctx.read(from, to), ctx.documentText);
+  const islandEnd = authoredIslandEnd(anyNode, text);
   let top = anyNode;
   while (top.parent) top = top.parent;
   let node: SyntaxNode | null = top.resolveInner(pos, 1);
@@ -534,42 +533,14 @@ function nextTokenAfter(
     const token = firstTokenIn(node, pos, ctx);
     if (token && islandEnd !== undefined && token.from >= islandEnd) return null;
     if (token) {
-      if (token.text !== "-" || ctx.read(token.from, token.from + 2) !== "--") {
-        return token;
-      }
-      const bracket = longBracketAt(top, token.from + 2, ctx);
-      if (bracket) {
-        pos = bracket.to;
-      } else {
-        const lineEnd = newlineAfter(top, token.from);
-        if (!lineEnd) return null;
-        pos = lineEnd.to;
-      }
+      const comment = commentAt(text, token.from);
+      if (!comment) return token;
+      pos = comment.to;
       node = top.resolveInner(pos, 1);
       continue;
     }
     node = nodePast(node);
   }
-  return null;
-}
-
-function longBracketAt(top: SyntaxNode, pos: number, ctx: LowerContext): SyntaxNode | null {
-  const open = ctx.read(pos, pos + 2);
-  if (open !== "[[" && open !== "[=") return null;
-  let node: SyntaxNode | null = top.resolveInner(pos, 1);
-  if (!node || node.from !== pos) return null;
-  while (node.parent && node.parent.from === pos && node.parent !== top) {
-    node = node.parent;
-  }
-  return node;
-}
-
-function newlineAfter(top: SyntaxNode, pos: number): SyntaxNode | null {
-  const cursor = top.cursor();
-  cursor.moveTo(pos, 1);
-  do {
-    if (cursor.name === "Newline" && cursor.from >= pos) return cursor.node;
-  } while (cursor.next());
   return null;
 }
 
