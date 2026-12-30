@@ -616,8 +616,16 @@ export class ImageChannel {
     return (!hides || later.opens) && (revealLayer || !this._parts.timeline.waitsToArrive(targetEl)) && this._parts.timeline.arrives(targetEl, "image", moving, turns);
   }
 
+  protected mark(targetEl: Element, { revealLayer, moving, hides }: PictureReveal, { arrives, waits, turns, settles }: Record<"arrives" | "waits" | "turns" | "settles", boolean>): Record<string, string | null> {
+    const { timeline } = this._parts;
+    if (!settles) {
+      return timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined, turns);
+    }
+    return timeline.contentsOf(targetEl).size === 0 ? timeline.settleMark(targetEl, moving && hides === "timed") : {};
+  }
+
   protected reveal(writing: Element[], write: PictureReveal): Pick<PictureDraw, "arriving" | "returning"> {
-    const { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later } = write;
+    const { sequence, animateOnly, revealLayer, keepsHidden, hides, later } = write;
     const arriving: Element[] = [];
     const returning: Element[] = [];
     for (const targetEl of writing) {
@@ -639,16 +647,10 @@ export class ImageChannel {
         if (hides) {
           contents.delete("image");
         }
-        const settles = hides && !arrives && !waits;
+        const settles = Boolean(hides) && !arrives && !waits;
         this._port.updateElementUncounted(targetEl, {
           ...(keepsHidden ? {} : { style: { display: settles && unseen ? "none" : null } }),
-          ...presenceAttributes(
-            !settles
-              ? this._parts.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined, turns)
-              : contents.size === 0
-                ? this._parts.timeline.settleMark(targetEl, moving && hides === "timed")
-                : {},
-          ),
+          ...presenceAttributes(this.mark(targetEl, write, { arrives, waits, turns, settles })),
         });
       } else if (!sequence && this._parts.timeline.contentsOf(targetEl).size === 0 && !this._port.holdsRoom(targetEl)) {
         this._port.noteHidden(targetEl, true);

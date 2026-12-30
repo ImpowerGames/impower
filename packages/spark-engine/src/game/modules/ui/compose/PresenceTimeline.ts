@@ -12,7 +12,8 @@ import { departsTogether, grouped, joined, motionFlags } from "../utils/together
 import type { BeatMotions } from "./BeatMotions";
 import type { SettlingElements } from "./ComposePort";
 import type { BeatWait } from "./Composition";
-import { cutExits, exitsIn, onceGone, outermostIn, returnsWithin } from "./departures";
+import { onceGone, outermostIn, returnsWithin } from "./departures";
+import { PictureExits } from "./PictureExits";
 import type {
   ContentKind,
   Departure,
@@ -63,9 +64,7 @@ export class PresenceTimeline {
 
   protected _leavingRoots = new WeakSet<Element>();
 
-  protected _exits = new Set<PictureExit>();
-
-  protected readonly _fading = new WeakMap<Element, PictureExit>();
+  protected readonly _exits: PictureExits;
 
   protected readonly _returns: Returns;
 
@@ -77,6 +76,7 @@ export class PresenceTimeline {
     protected readonly _swaps: Pick<SwapGroups, "afterEntry" | "arrive" | "forget" | "hold" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
     protected readonly _port: PresencePort,
   ) {
+    this._exits = new PictureExits(() => _port.epoch());
     this._returns = new Returns(_composer, _swaps, {
       leaving: () => [...this._retiring].filter(({ root, epoch }) => root === _tree.root && !this.superseded(epoch)),
       end: (retiring) => this.endNow(retiring),
@@ -360,7 +360,7 @@ export class PresenceTimeline {
   }
 
   leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
-    this._fading.delete(element);
+    this._exits.settle(element);
     const departing =
       this._leaving.get(element) ?? this._presence.get(element)?.leave;
     if (this.moving() && departing) {
@@ -413,7 +413,7 @@ export class PresenceTimeline {
     turns = false,
   ): Record<string, string | null> {
     this._leaving.delete(element);
-    this._fading.delete(element);
+    this._exits.settle(element);
     this._styleBends.askSoon();
     if (arrives) {
       const leave = this._presence.get(element)?.leave;
@@ -443,7 +443,7 @@ export class PresenceTimeline {
 
   settleMark(element: Element, fading = false): Record<string, string | null> {
     this._leaving.delete(element);
-    this._fading.delete(element);
+    this._exits.settle(element);
     this._styleBends.askSoon();
     if (fading && this._presence.running(element)?.presence === "show") {
       return {};
@@ -648,62 +648,39 @@ export class PresenceTimeline {
   }
 
   beginExit(elements: Element[]): PictureExit {
-    const exit = { elements, epoch: this._port.epoch() };
-    this._exits.add(exit);
-    elements.forEach((element) => this._fading.set(element, exit));
-    return exit;
+    return this._exits.begin(elements);
   }
 
   fadesOut(element: Element): boolean {
-    const exit = this._fading.get(element);
-    return exit !== undefined && this._exits.has(exit) && exit.elements.includes(element) && !this.superseded(exit.epoch);
+    return this._exits.fades(element);
   }
 
   exitsWithin(roots: readonly Element[]): boolean {
-    return exitsIn(this._exits, roots).length > 0;
+    return this._exits.within(roots);
   }
 
   afterExits(roots: readonly Element[], work: (cut?: boolean) => void): boolean {
-    const exits = exitsIn(this._exits, roots);
-    onceGone(exits, work);
-    return exits.length > 0;
+    return this._exits.after(roots, work);
   }
 
   exiting(target: string): boolean {
-    if (this._exits.size === 0) {
-      return false;
-    }
-    const elements = new Set(this._tree.findElements(target, true, undefined, "all"));
-    return [...this._exits].some((exit) => exit.elements.some((el) => elements.has(el)));
+    return this._exits.holds(() => this._tree.findElements(target, true, undefined, "all"));
   }
 
   exitingElements(): Element[] {
-    for (const exit of this._exits) {
-      if (this.superseded(exit.epoch)) {
-        this._exits.delete(exit);
-      }
-    }
-    return [...this._exits].flatMap((exit) => exit.elements);
+    return this._exits.elements();
   }
 
   dropExits(drops: (element: Element) => boolean): void {
-    if (cutExits(this._exits, drops)) {
+    if (this._exits.cut(drops)) {
       this._composer.schedule();
     }
   }
 
   endExit(exit: PictureExit): void {
-    if (!this._exits.has(exit)) {
-      return;
+    if (this._exits.end(exit, () => this._composer.flush())) {
+      this._composer.sendRetired(true);
     }
-    if (this.superseded(exit.epoch)) {
-      this._exits.delete(exit);
-      return;
-    }
-    this._composer.flush();
-    this._exits.delete(exit);
-    exit.gone?.forEach((work) => work());
-    this._composer.sendRetired(true);
   }
 
   protected holdFor(retiring: Retirement, inside: readonly Departure[]): void {
