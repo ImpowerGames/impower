@@ -45,7 +45,7 @@ Then a stand-alone session, for each worktree row the dry run marks `remove`, on
 
 3. Read its rows before the next one. A directory that no longer exists was removed by another session: go on.
 
-Act on worktree rows only. `--remove` does not ask whether a branch has merged, so never name a `keep` row, a directory that is not a worktree, or anything the run lists under other locations. A refusal or failure stays a recovery blocker for that worktree: leave it and never force it. Report in the handoff what was removed and what a guard kept, with its reason.
+Act on worktree rows only. `--remove` does not ask whether a branch has merged, so never name a `keep` row, a directory that is not a worktree (unless its row says `remove`: a killed run left it), or anything the run lists under other locations. A refusal or failure stays a recovery blocker for that worktree: leave it and never force it. Report in the handoff what was removed and what a guard kept, with its reason.
 
 ---
 

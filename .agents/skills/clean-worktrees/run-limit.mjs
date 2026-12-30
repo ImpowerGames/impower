@@ -21,10 +21,10 @@ export function limitRun(deps, runAsync, limitMs = RUN_LIMIT_MS) {
     if (cut && result.status === null && /ETIMEDOUT/.test(result.err)) spent = true;
     return over() ? stopped() : result;
   };
-  const exec = (cmd, args, cwd, timeout) => {
+  const exec = (cmd, args, cwd, timeout, input) => {
     if (over()) return stopped();
     const { ms, cut } = share(timeout);
-    return settled(deps.exec(cmd, args, cwd, ms), cut);
+    return settled(deps.exec(cmd, args, cwd, ms, input), cut);
   };
   const execAsync = async (cmd, args, cwd, timeout) => {
     if (over()) return stopped();
