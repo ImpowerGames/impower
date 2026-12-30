@@ -42,6 +42,13 @@ describe("an element in `main` that `stage` or `curtain` holds too (I-3606)", ()
       "component scenery {\n  backdrop { image }\n}\nreplace layout stage {\n  scenery\n}\nreplace layout main {\n  scenery\n}\n",
       [doubled("backdrop", "scenery")],
     ],
+    [
+      "when it is a cast's template",
+      "replace layout main {\n  cast {\n    template.portrait #clear { image }\n  }\n}\n",
+      [doubled("portrait", "template.portrait #clear { image }")],
+    ],
+    ["when another element takes its name for a picture", "replace layout main {\n  box.backdrop { image }\n}\n", [doubled("backdrop", "box.backdrop { image }")]],
+    ["when an image takes its name", "replace layout main {\n  image.portrait\n}\n", [doubled("portrait", "image.portrait")]],
     ["when it is the layer of the fades", "replace layout main {\n  screen { animation }\n}\n", [doubledScreen("screen { animation }")]],
     [
       "beside a picture",
@@ -53,6 +60,8 @@ describe("an element in `main` that `stage` or `curtain` holds too (I-3606)", ()
   });
 
   test.each([
+    ["the name is on an element that takes no picture from the story", 'replace layout main {\n  row.portrait { text "Level 3" }\n  row.screen { text "On air" }\n}\n'],
+    ["the name is on an element with a picture of its own", 'define image.face {\n  src = "https://example.com/face.png"\n}\nreplace layout main {\n  box.portrait { image "face" }\n  frame.portrait #image=face { image }\n  image.portrait "face"\n}\n'],
     ["`main` holds other pictures", "replace layout main {\n  map { image }\n}\n"],
     ["the story's own `stage` has no such element", "replace layout stage {\n  map { image }\n}\nreplace layout main {\n  portrait { image }\n}\n"],
     ["it is written in the story's own `stage`", "replace layout stage {\n  backdrop { image }\n  portrait #clear { image }\n}\n"],

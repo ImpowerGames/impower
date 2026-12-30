@@ -1,7 +1,7 @@
 import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
-import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { animations, useTimedAnimations } from "./timedAnimation";
 
 const source = `define image.P {
   src = "https://example.com/p.png"
@@ -17,18 +17,21 @@ scene start
 end
 `;
 
+let restore: (() => void) | undefined;
+
+afterEach(() => {
+  restore?.();
+  restore = undefined;
+  vi.useRealTimers();
+});
+
 async function play(line: string, target: string) {
   const h = createDOMHarness(source, 0, { reactive: true });
   await h.ready;
   h.jumpTo("start");
   await h.display(h.nextBeat()!, true);
   await flushMicrotasks(30);
-  h.game.context.system.previewing = undefined;
-  timeline.currentTime = 100;
-  animations.length = 0;
-  (globalThis as any).Animation = TimedAnimation;
-  (globalThis as any).KeyframeEffect = TimedEffect;
-  Object.defineProperty(document, "timeline", { configurable: true, value: timeline });
+  restore = useTimedAnimations(h);
   h.ui.morphs?.configure({ requestFrame: () => 0, cancelFrame: () => {} });
   const beat = h.game.module.interpreter.parse(partsOf(line), "main", {} as any);
   void h.game.module.ui.image.write(target, beat.image![target]!, false);

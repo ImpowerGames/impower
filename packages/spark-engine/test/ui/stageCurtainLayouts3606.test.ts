@@ -40,6 +40,30 @@ describe("the pictures in `stage` and the fade in `curtain` (I-3606)", () => {
     expect(stored(h)).toEqual([{ path: ["textbox", "action"], auto: true }]);
   });
 
+  test("`@showing` finds the layouts always open while a route is searched, as it does in play, and the pictures they always hold", async () => {
+    const conditions = ["stage", "main", "curtain", "emblem", "compass"].map((name) => `  (@showing(${name})) { image = "NIGHT" }\n`).join("");
+    const h = await start(
+      story(
+        `replace layout stage {
+  portrait #clear { image }
+  emblem #image=DAY { image }
+}
+replace layout main {
+  compass #image=DAY { image }
+}
+define style.portrait {
+${conditions}}
+`,
+        "Hello.",
+      ),
+    );
+    const { styleImages } = ui(h);
+    const open = { "showing:stage": true, "showing:main": true, "showing:curtain": true };
+    expect(styleImages.styleConditionTruth()).toMatchObject(open);
+    h.game.context.system.simulating = "start";
+    expect(styleImages.styleConditionTruth()).toEqual({ ...open, "showing:emblem": true, "showing:compass": true });
+  });
+
   test("a story's own `main` keeps the pictures and the fade", async () => {
     const h = await start(
       story(HUD, "[[show backdrop DAY]]", "[[show portrait HERO]]", "One.", "[[show backdrop NIGHT using screenfade over 1s]]", "Two."),
