@@ -647,6 +647,8 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 
 When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream trade places by the same rule (see [Replacing at each run](#replacing-at-each-run)).
 
+A character who speaks again while their old entry is still leaving turns round. When a player clicks quickly from Mia to Sam and back to Mia, her entry goes on from the look it has at that moment, with the picture of the new line, and she is never on screen twice (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)). A cast with `#swap=wait` does the same, and her return does not wait for the entry it goes on from.
+
 With `#swap=wait` on the cast, the new entry arrives once the old one is gone, and the old one keeps its room until then:
 
 ```sparkdown

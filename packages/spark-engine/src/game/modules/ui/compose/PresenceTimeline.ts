@@ -12,7 +12,7 @@ import { departsTogether, grouped, joined, motionFlags } from "../utils/together
 import type { BeatMotions } from "./BeatMotions";
 import type { SettlingElements } from "./ComposePort";
 import type { BeatWait } from "./Composition";
-import { cutExits, exitsIn, onceGone } from "./departures";
+import { cutExits, exitsIn, onceGone, outermostIn, returnsWithin } from "./departures";
 import type {
   ContentKind,
   Departure,
@@ -25,8 +25,10 @@ import type {
   Retirement,
   RetirementHolder,
   RetirementOptions,
+  StandingPlace,
 } from "./Presence";
 import type { PresenceComposer, PresencePort } from "./PresencePort";
+import { Returns } from "./Returns";
 import type { SwapGroups } from "./SwapGroups";
 
 const namesLayout = (value: string): boolean =>
@@ -63,14 +65,21 @@ export class PresenceTimeline {
 
   protected _exits = new Set<PictureExit>();
 
+  protected readonly _returns: Returns;
+
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
     protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "moving" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
-    protected readonly _swaps: Pick<SwapGroups, "arrive" | "forget" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
+    protected readonly _swaps: Pick<SwapGroups, "afterEntry" | "arrive" | "forget" | "hold" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
     protected readonly _port: PresencePort,
-  ) {}
+  ) {
+    this._returns = new Returns(_composer, _swaps, {
+      leaving: () => [...this._retiring].filter(({ root, epoch }) => root === _tree.root && !this.superseded(epoch)),
+      end: (retiring) => this.endNow(retiring),
+    });
+  }
 
   get still(): boolean {
     return this._still;
@@ -136,6 +145,7 @@ export class PresenceTimeline {
 
   dropRetired(): void {
     this._swaps.forget();
+    this._returns.forget();
     for (const r of [...this._retiring]) {
       this._retiring.delete(r);
       this._port.destroyElement(r.element, false);
@@ -218,6 +228,10 @@ export class PresenceTimeline {
     }
   }
 
+  comesBack(place: StandingPlace, elements: readonly Element[], byStyle: boolean): void {
+    this._returns.comesBack(place, elements, byStyle);
+  }
+
   heldBack(element: Element): boolean {
     return this._swaps.waits(element);
   }
@@ -231,8 +245,11 @@ export class PresenceTimeline {
   }
 
   dropHeldBack(elements: readonly Element[]): boolean {
-    const waiting = elements.filter((element) => this._swaps.waits(element));
-    waiting.forEach((element) => this._swaps.release(element));
+    const waiting = elements.filter((element) => this._swaps.waits(element) || this._returns.has(element));
+    waiting.forEach((element) => {
+      this._returns.release(element);
+      this._swaps.release(element);
+    });
     return elements.length > 0 && waiting.length === elements.length;
   }
 
@@ -304,17 +321,7 @@ export class PresenceTimeline {
   }
 
   settlingElements(beat: BeatWait): SettlingElements {
-    const leaving: Element[] = [];
-    const visit = (element: Element) => {
-      if (this._leavingRoots.has(element)) {
-        leaving.push(element);
-        return;
-      }
-      element.children.forEach(visit);
-    };
-    if (this._tree.root) {
-      visit(this._tree.root);
-    }
+    const leaving = this._tree.root ? outermostIn(this._tree.root, this._leavingRoots) : [];
     const retired = [...this._retiring].filter((retiring) => retiring.root === this._tree.root).map((retiring) => retiring.element);
     const gone = [...retired, ...leaving];
     const goneRoots = new WeakSet(gone);
@@ -533,12 +540,13 @@ export class PresenceTimeline {
     }
   }
 
-  beginRetirement(element: Element, { pins = [], holders, swaps, closes, moves = true }: RetirementOptions = {}): Retirement {
+  beginRetirement(element: Element, { pins = [], holders, swaps, closes, moves = true, place }: RetirementOptions = {}): Retirement {
     const turn = moves && !swaps ? this._swaps.leave(element) : undefined;
     const retiring: Retirement = {
       ...(swaps ? { swaps, stays: true } : {}),
       ...(closes ? { closes } : {}),
       ...(turn ? { turn, stays: true } : {}),
+      ...(place ? { place } : {}),
       held: this._port.namesIn(element),
       element,
       epoch: this._port.epoch(),
@@ -551,22 +559,22 @@ export class PresenceTimeline {
     return retiring;
   }
 
-  retireElement(element: Element, swaps = false): void {
-    this.leaveByStyle(this.beginRetirement(element, { swaps }));
+  retireElement(element: Element, swaps = false, place?: StandingPlace): void {
+    this.leaveByStyle(this.beginRetirement(element, { swaps, place }));
   }
 
   layoutsLeavingWithin(element: Element): Departure[] {
     return [...this._retiring].filter(({ closes, element: { parent } }) => closes && parent !== null && isWithin(parent, element));
   }
 
-  retireLayout(element: Element, { pins, styled, effects, after, inside = [] }: LayoutDeparture): void {
+  retireLayout(element: Element, { place, pins, styled, effects, after, inside = [] }: LayoutDeparture): void {
     const beat = this._composer.composingBeat();
     const holders: RetirementHolder[] = [
       ...(styled ? ["presence" as const] : []),
       ...(effects.length > 0 || (after && beat) ? ["beside" as const] : []),
       ...(inside.length > 0 ? ["inside" as const] : []),
     ];
-    const retiring = this.beginRetirement(element, { pins, holders, closes: true, moves: styled || effects.length > 0 || inside.length > 0 });
+    const retiring = this.beginRetirement(element, { place, pins, holders, closes: true, moves: styled || effects.length > 0 || inside.length > 0 });
     this.holdFor(retiring, inside);
     if (after && beat) {
       this.leaveAfter(beat, retiring, after, styled, effects);
@@ -609,8 +617,19 @@ export class PresenceTimeline {
       this._port.destroyElement(r.element, true);
       this._composer.sendRetired(Boolean(r.stays) || !departsTogether({ retiring: r }));
     }
+    this.letGo(r);
+  }
+
+  protected letGo(r: Retirement): void {
     r.pins.forEach((pin) => this._port.releaseRetiredLayout(pin));
     r.gone?.forEach((work) => work());
+  }
+
+  protected endNow(r: Retirement): void {
+    this._retiring.delete(r);
+    this._presence.delete(r.element);
+    this._port.destroyElement(r.element, false);
+    this.letGo(r);
   }
 
   retireNow(r: Retirement): void {
@@ -808,6 +827,7 @@ export class PresenceTimeline {
       }
       this._swaps.settle();
     });
+    this._returns.forget();
   }
 
   protected endLeaving(element: Element, leave: Leave): void {
@@ -939,16 +959,6 @@ export class PresenceTimeline {
     });
   }
 
-  protected returnsWithin(element: Element, motions: ReadonlyMap<Element, PresenceRecord>): boolean {
-    for (let node: Element | null = element; node; node = node.parent) {
-      const motion = motions.get(node);
-      if (motion) {
-        return Boolean(motion.returns);
-      }
-    }
-    return false;
-  }
-
   protected emitPresence(
     elements: Element[],
     presence: PresenceMotion,
@@ -962,12 +972,13 @@ export class PresenceTimeline {
       this._composer.flush();
     }
     const flags = motionFlags(elements, motions, presence, (element) => this._port.keepsRoom(element));
-    let carried = bend && !bend.settled ? this._styleBends.carried(bend, (element) => this.returnsWithin(element, motions)) : undefined;
+    const continued = new Map(elements.map((element) => [element.id, this._returns.continues(element)]));
+    let carried = bend && !bend.settled ? this._styleBends.carried(bend, (element) => returnsWithin(element, motions)) : undefined;
     const played = this._presence.play(elements, motions, (effects) => {
       const carries = carried;
       carried = undefined;
       const request = PresenceElementsMessage.type.request({
-        effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element) })),
+        effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element), ...continued.get(element) })),
         ...(carries ? { bend: carries } : {}),
       });
       if (joins) {
@@ -977,6 +988,7 @@ export class PresenceTimeline {
         ? this._port.settled(request.method, this._composer.sendBend(request, bend!.number ?? bend!.beat?.number))
         : this._port.emitSettled(request);
     });
+    this._returns.takeOver(elements);
     const bent = bend ? played.then(() => this._styleBends.ended(bend)) : undefined;
     return Promise.all([played, bent]).then(() => {
       const ended = new Set<Element>();

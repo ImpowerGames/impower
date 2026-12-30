@@ -571,6 +571,15 @@ export class ElementTree {
   }
 }
 
+export function madeWithin(element: Element | null | undefined, ancestor: Element): boolean {
+  for (let at = element; at; at = at.parent) {
+    if (at === ancestor) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isWithin(element: Element, ancestor: Element): boolean {
   for (let node = element; node !== ancestor; ) {
     const parent = node.parent;
