@@ -26,6 +26,14 @@ const styleDriven = (animation: Animation) =>
 export const finite = (animation: Animation): boolean =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
 
+const playingOver = (element: Element): Animation[] => {
+  const over: Animation[] = [];
+  for (let at: Animated | null = element; at; at = at.parentElement) {
+    over.push(...(at.getAnimations?.() ?? []));
+  }
+  return over.filter(finite);
+};
+
 const playStates = (animations: Animation[]) =>
   new Map(animations.map((animation) => [animation, animation.playState] as const));
 
@@ -157,7 +165,7 @@ export default class PresencePlayer {
     ];
     const timed = started.filter(finite);
     if (turned) {
-      timed.forEach(tickWithPage);
+      [...timed, ...playingOver(element)].forEach(tickWithPage);
     }
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),

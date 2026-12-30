@@ -4,7 +4,9 @@ const TICK_FROM = "1";
 
 const TICK_TO = "0";
 
-const COMPOSITED = new Set(["opacity", "transform", "translate", "rotate", "scale", "filter", "backdropFilter"]);
+const ticking = new WeakSet<Animation>();
+
+const COMPOSITED = new Set(["opacity", "transform", "translate", "rotate", "scale", "filter", "backdropFilter", "backgroundColor"]);
 
 type View = Window & typeof globalThis;
 
@@ -30,6 +32,7 @@ const register = (view: View): boolean => {
 };
 
 export const tickWithPage = (animation: Animation): void => {
+  ticking.add(animation);
   const effect = animation.effect as KeyframeEffect | null;
   const view = effect?.target?.ownerDocument.defaultView;
   const keyframes = effect?.getKeyframes?.() ?? [];
@@ -37,5 +40,12 @@ export const tickWithPage = (animation: Animation): void => {
   if (!effect || !view || properties.has(PAGE_TICK_PROPERTY) || ![...properties].some((property) => COMPOSITED.has(property)) || !register(view)) {
     return;
   }
-  effect.setKeyframes(keyframes.map(({ computedOffset: _, ...keyframe }, i) => ({ ...keyframe, [PAGE_TICK_PROPERTY]: i === 0 ? TICK_FROM : TICK_TO }) as Keyframe));
+  const ticked = keyframes.map(({ computedOffset, ...keyframe }): Keyframe => ({ ...keyframe, [PAGE_TICK_PROPERTY]: String(1 - computedOffset) }));
+  effect.setKeyframes(keyframes[0]!.computedOffset === 0 ? ticked : [{ offset: 0, [PAGE_TICK_PROPERTY]: TICK_FROM }, ...ticked]);
+};
+
+export const keepTicking = (animation: Animation): void => {
+  if (ticking.has(animation)) {
+    tickWithPage(animation);
+  }
 };

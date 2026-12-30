@@ -196,7 +196,7 @@ function numberFrames(box: string, sized: string) {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
     if (holder && el) {
-      numbered[data] = { opacity: Number(getComputedStyle(el).opacity), wide: wideness(holder) };
+      numbered[data] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
     }
   };
   const mark = () => {
