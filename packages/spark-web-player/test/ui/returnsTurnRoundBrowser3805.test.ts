@@ -382,6 +382,8 @@ ${scene(lines)}`;
     });
   }, 60_000);
 
+  const HIDE_MS = 600;
+
   const arrives = (initial: string, transition = "opacity") => `opacity = 1
   transition = "${transition} ${ARRIVE_MS}ms linear"
   (@initial) { ${initial} }`;
@@ -419,6 +421,10 @@ ${back}
       const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
       const at = own.findIndex(({ shown }, i) => i >= turns[1]! && shown > own[i - 1]!.shown);
       expect(at, told).toBeGreaterThan(0);
+      own.slice(turns[1]!).forEach((is, i) => {
+        const was = own[turns[1]! + i - 1]!;
+        expect(was.shown - is.shown, told).toBeLessThan((is.at - was.at) / HIDE_MS + 0.05);
+      });
       const old = own[at - 1]!;
       expect(old.shown, told).toBeGreaterThan(0.05);
       expect(old.shown, told).toBeLessThan(0.7);
