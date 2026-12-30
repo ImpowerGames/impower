@@ -9,7 +9,7 @@ use core::{ptr, slice};
 use std::panic::catch_unwind;
 
 use spark_program::Program;
-use spark_vm::{RunOptions, Vm};
+use spark_vm::{RunOptions, Vm, VmOptions};
 use spark_wire::{ProgramFailure, result};
 
 use crate::bytes::{SparkBytes, SparkErrorBuffer};
@@ -178,6 +178,7 @@ unsafe fn make(
         Arc::new(program),
         Arc::new(spark_stdlib::library()),
         callbacks,
+        VmOptions::default(),
     );
     let (vm, declared) = made.map_err(|error| Unmade::Failed(error.into()))?;
     Ok(State {
@@ -213,7 +214,7 @@ mod tests {
 
     use spark_corpus::{Code, CorpusHost, Packed, Statement};
     use spark_program::{IntrinsicOp, Program};
-    use spark_vm::{RunOptions, Vm};
+    use spark_vm::{RunOptions, Vm, VmOptions};
     use spark_wire::result;
 
     use super::{SparkVm, call, spark_vm_free, spark_vm_new, spark_vm_run, spark_vm_start};
@@ -226,10 +227,6 @@ mod tests {
         "smoke",
         "scenes-without-explicit-done-auto-terminate-cleanly",
     );
-    const CALLS_UNJOINED: (&str, &str) = (
-        "leading-glue-intent",
-        "in-a-block-body-where-the-line-break-stays-834a73d8",
-    );
 
     fn program((area, name): (&str, &str)) -> Vec<u8> {
         spark_corpus::program(area, name).unwrap()
@@ -237,7 +234,8 @@ mod tests {
 
     fn native(program: &[u8]) -> Vm<CorpusHost> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
-        Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost)
+        let library = Arc::new(spark_stdlib::library());
+        Vm::new(program, library, CorpusHost, VmOptions::default())
             .unwrap()
             .0
     }
@@ -358,7 +356,8 @@ mod tests {
         let program = declaring();
         let heard = Heard::new();
         let packed = Arc::new(Program::from_bytes(&program).unwrap());
-        let (_, declared) = Vm::new(packed, Arc::new(spark_stdlib::library()), CorpusHost).unwrap();
+        let library = Arc::new(spark_stdlib::library());
+        let (_, declared) = Vm::new(packed, library, CorpusHost, VmOptions::default()).unwrap();
         assert_eq!(declared.diagnostics.len(), 1);
 
         let made = make(&program, &host(heard), 0);
@@ -393,13 +392,14 @@ mod tests {
     fn a_program_that_calls_a_function_the_vm_lacks_makes_no_vm() {
         let heard = Heard::new();
 
-        let made = make(&program(CALLS_UNJOINED), &host(heard), 200);
+        let calls_unknown = Packed::of_scene(&[Code::call_std("nowhere", 0), Code::Done]);
+        let made = make(&calls_unknown.pack(), &host(heard), 200);
 
         assert_eq!(made.status, SparkStatus::UnknownFunction);
         assert!(made.vm.is_null());
         assert_eq!(
             made.message,
-            b"The program calls the library function `__unjoined`, which this VM does not have."
+            b"The program calls the library function `nowhere`, which this VM does not have."
         );
         Heard::take(heard);
     }

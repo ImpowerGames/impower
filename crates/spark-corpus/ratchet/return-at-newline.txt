@@ -1,1 +1,3 @@
 a-host-function-called-between-two-lines-runs-once-in-the-conti-2a3c3e89
+a-table-written-between-two-lines-is-written-once
+a-variable-assigned-between-two-lines-holds-its-old-value-after-84ae377b

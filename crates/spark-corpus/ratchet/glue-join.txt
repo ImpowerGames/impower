@@ -1,2 +1,17 @@
+a-bare-interpolation-line-as-the-continuation-reads-as-the-flat-text-did
+a-table-with-empty-text-still-ends-its-own-step
+a-tag-on-an-empty-continuation-does-not-move-the-step-boundary
+a-touching-glue-chain-is-one-step-of-three-tables
 a-trailing-break-on-its-own-reads-as-the-flat-text-did
+a-trailing-break-the-next-line-carries-on-after-reads-as-the-fl-179b4c4c
+a-trailing-glue-chain-is-one-step-of-three-tables
+a-whitespace-only-continuation-keeps-the-step-open
+an-empty-continuation-keeps-the-step-open-for-the-next-line-only
+continuation-inside-an-if-branch-reads-as-the-flat-text-did
+glued-dialogue-keeps-the-cue-on-the-first-table-only
+glued-dialogue-reads-as-the-flat-text-did
 mid-body-glue-in-a-block-dialogue-reads-as-the-flat-text-did
+the-line-after-a-glued-pair-starts-its-own-step
+three-trailing-glue-dialogue-lines-reads-as-the-flat-text-did
+touching-glue-reads-as-the-flat-text-did
+trailing-glue-reads-as-the-flat-text-did

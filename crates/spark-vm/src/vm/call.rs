@@ -15,6 +15,7 @@ use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolI
 use super::frame::{FrameKind, MOST_FRAMES};
 use super::link::{Linkage, Target};
 use super::meta::Event;
+use super::output::Around;
 use super::{Story, Vm};
 use crate::error::{CallError, Diagnostic, Fault, Raised};
 use crate::heap::{Closure, ClosureId};
@@ -32,7 +33,7 @@ pub(super) const MOST_WAITING: usize = 100;
 pub struct Called {
     /// A copy of every value the function returned, in order.
     pub values: Vec<SurfaceValue>,
-    /// What the call raised and went on from. An error is no such thing: it is the call's failure.
+    /// The warnings the call raised. An error is none of them: it is the call's failure.
     pub diagnostics: Vec<Diagnostic>,
     /// Each decision condition the call evaluated, in order.
     pub conditions: Vec<super::ConditionTaken>,
@@ -77,7 +78,7 @@ impl<H: Host> Vm<H> {
         story.begin_operation();
         story.callback_limit = None;
         story.callback_left = None;
-        let (line, previous) = (mem::take(&mut story.line), story.previous);
+        let previous = story.previous;
         let floor = story.stack.len();
         let symbol = SymbolRef::new(function.get(), story.program.generation());
         story.stack.push(Value::Symbol(symbol));
@@ -87,34 +88,36 @@ impl<H: Host> Vm<H> {
         }
         let done = story.call_back(&mut self.host, arguments.len());
         let conditions = mem::take(&mut story.conditions);
+        let mut diagnostics = mem::take(&mut story.warnings);
+        let ambient_reads = story.ambient_reads;
+        story.line.forget_addresses();
         let called = match done {
             Ok(()) => {
                 let mut returned = Vec::new();
                 story.gather(floor, &mut returned);
                 story.stack.truncate(floor);
-                story.line = line;
                 story.previous = previous;
                 Ok(Called {
                     values: returned
                         .iter()
                         .map(|value| story.returned(*value))
                         .collect(),
-                    diagnostics: Vec::new(),
+                    diagnostics,
                     conditions,
                     draws: 0,
-                    ambient_reads: 0,
+                    ambient_reads,
                 })
             }
             Err(fault) => {
-                let diagnostic = story.diagnostic_of(&fault);
+                diagnostics.push(story.diagnostic_of(&fault));
                 story.stop();
                 story.previous = None;
                 story.line.clear();
                 Err(CallError::Raised {
-                    diagnostics: Vec::from([diagnostic]),
+                    diagnostics,
                     conditions,
                     draws: 0,
-                    ambient_reads: 0,
+                    ambient_reads,
                 })
             }
         };
@@ -248,7 +251,7 @@ impl Story {
         self.stack.len().saturating_sub(base)
     }
 
-    /// Enters a function of the script with the arguments that stand on the stack from `base` on: the arguments are cut or filled with nil to the function's own number, those past it are held at once for a `...`, the variables a closure captured are put beneath them, and a frame is pushed that returns to where the story stands.
+    /// Enters a function of the script with the arguments that stand on the stack from `base` on: the arguments are cut or filled with nil to the function's own number, those past it are held at once for a `...`, the variables a closure captured are put beneath them, and a frame is pushed that returns to where the story stands. The line trims what the function writes, except where a caller outside the VM called it.
     fn enter(&mut self, entered: Entered, base: usize) -> Result<(), Fault> {
         if self.frames.depth() >= MOST_FRAMES {
             return Err(Raised::StackOverflow.into());
@@ -274,15 +277,18 @@ impl Story {
             let cells = closure.captures().iter().map(|cell| Value::VarPtr(*cell));
             self.stack.splice(base..base, cells);
         }
-        self.frames.push(FrameKind::Function, self.position, base);
+        let output = self.executing.map(|_| self.line.length());
+        self.frames
+            .push(FrameKind::Function, self.position, base, output);
         self.position = Some(entered.target.position);
         Ok(())
     }
 
-    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned.
+    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned. The blank text and the line ends that the function wrote last are taken off the line.
     pub(super) fn return_from_function(&mut self) -> Result<(), Fault> {
         let result = self.pop_one()?;
         let frame = self.frames.pop().ok_or(VmAbort::Misplaced)?;
+        self.trim_output(frame.output);
         self.stack.truncate(frame.stack);
         self.stack.push(result);
         self.position = frame.return_to;
@@ -565,7 +571,7 @@ impl Story {
         self.call(host, named.unwrap_or(called), base, Some(name))
     }
 
-    /// Calls the function that stands beneath the top `arguments` values with those values, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments.
+    /// Calls the function that stands beneath the top `arguments` values with those values, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
     ///
     /// # Errors
     ///
@@ -583,10 +589,20 @@ impl Story {
         let callee = self.heap.single(callee);
         let depth = self.frames.depth();
         let at = (self.executing, self.running);
+        let around = if self.executing.is_some() {
+            Around::Line
+        } else {
+            Around::Call
+        };
+        let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
+        let window = (!of_library).then(|| self.line.suspend(around));
         self.waiting.push(depth);
         let entered = self.call(host, callee, floor, None);
         let done = entered.and_then(|()| self.run_callback(host, depth));
         self.waiting.pop();
+        if let Some(window) = window {
+            self.line.resume(window);
+        }
         (self.executing, self.running) = at;
         if done.is_err() {
             if let Some(frame) = self.frames.unwind(depth) {

@@ -1,0 +1,2 @@
+runs-a-run-line-at-the-top-level-of-a-script-other-than-main-wi-86c3900b
+runs-a-run-line-at-the-top-level-of-a-script-with-the-declarations

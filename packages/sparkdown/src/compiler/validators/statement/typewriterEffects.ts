@@ -1,12 +1,18 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineMemberContent, defineWrittenKindNode, propertyAssignment } from "../../syntax/defineSyntax";
-import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import { stringLiteralValue } from "../../syntax/literals";
+import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import diagnostics from "./typewriterEffects.diagnostics.ts";
 
 const EFFECT_PROPERTIES = new Set(["tilde_effect", "colon_effect"]);
+
+export function refusedEffectName(property: string, name: string, read: Pick<ProjectReadView, "has">): Reported | undefined {
+  if (!EFFECT_PROPERTIES.has(property) || read.has("texteffect", name)) return undefined;
+  return name ? report(diagnostics["typewriter-effect"], { name }) : report(diagnostics["unnamed-typewriter-effect"], { property });
+}
 
 function unquoteStringLiteral(raw: string): string | undefined {
   const trimmed = raw.trim();
@@ -14,7 +20,7 @@ function unquoteStringLiteral(raw: string): string | undefined {
     const first = trimmed[0];
     const last = trimmed[trimmed.length - 1];
     if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return trimmed.slice(1, -1);
+      return stringLiteralValue(trimmed, false);
     }
   }
   return undefined;
@@ -59,11 +65,8 @@ export const TYPEWRITER_EFFECTS: StatementValidator<NodeView> = {
       if (!valueNode) continue;
       const effectName = unquoteStringLiteral(valueNode.text());
       if (effectName === undefined) continue;
-      if (effectName && read.has("texteffect", effectName)) continue;
-      const refused = effectName
-        ? report(diagnostics["typewriter-effect"], { name: effectName })
-        : report(diagnostics["unnamed-typewriter-effect"], { property: propName });
-      outcomes.push(validationDiagnostic(refused, valueNode.from, valueNode.to));
+      const refused = refusedEffectName(propName, effectName, read);
+      if (refused) outcomes.push(validationDiagnostic(refused, valueNode.from, valueNode.to));
     }
     return outcomes;
   },

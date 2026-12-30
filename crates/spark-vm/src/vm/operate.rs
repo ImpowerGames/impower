@@ -17,7 +17,8 @@ use crate::error::{Fault, Raised};
 use crate::heap::TextId;
 use crate::host::Host;
 use crate::num::number_text;
-use crate::value::{StoryPart, Value, append_part, shown_parts, shown_text, value_part};
+use crate::story_part::{StoryPart, append_part, shown_parts, shown_text, value_part};
+use crate::value::Value;
 
 impl Story {
     /// `Intrinsic`: pops the operands of `operator` and pushes what it gives.
@@ -325,12 +326,7 @@ impl Story {
         let handler = self.metamethod(operand, Event::Length);
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
-            (Value::Text(text), _) => self.heap.text(text).map(|parts| {
-                let shown = parts
-                    .iter()
-                    .map(|StoryPart::Text { text }| shown_text(text).len());
-                shown.sum()
-            }),
+            (Value::Text(text), _) => self.heap.text(text).map(|parts| shown_text(parts).len()),
             (Value::Table(table), None) => self.heap.length(table),
             _ => None,
         };
@@ -497,7 +493,8 @@ fn compute(event: Event, a: f64, b: f64) -> f64 {
         | Event::Length
         | Event::Equal
         | Event::Less
-        | Event::LessOrEqual => f64::NAN,
+        | Event::LessOrEqual
+        | Event::ToString => f64::NAN,
     }
 }
 

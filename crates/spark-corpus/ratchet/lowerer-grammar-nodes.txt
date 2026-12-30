@@ -2,6 +2,7 @@ a-load-after-a-break-is-a-directive-but-dialogue-and-mid-line-w-9fbb5980
 a-load-word-without-arguments-remains-literal-text
 before-load-forest-keeps-a-load-directive-after-spaced-glue-3d62b79a
 before-load-forest-keeps-a-load-directive-after-spaced-glue-a73e8241
+before-load-forest-keeps-a-load-directive-after-spaced-glue-d0af3356
 load-forest-keeps-a-load-directive-after-spaced-glue-38c88a66
 load-forest-keeps-a-load-directive-after-spaced-glue-8219418d
 load-forest-remains-a-load-directive-768e3303
@@ -11,3 +12,4 @@ load-forest-remains-a-load-directive-a46b8b31
 load-forest-remains-a-load-directive-aac714eb
 load-forest-remains-a-load-directive-d80f158b
 preload-the-next-scene-load-forest-remains-a-load-directive
+tags-substitute-only-lone-variables

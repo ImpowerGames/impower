@@ -16,15 +16,17 @@ use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, proptest};
 
 use spark_corpus::{
-    Area, Body, BodyKind, Code, Function, Packed, Statement, Write, areas, program,
+    Area, Body, BodyKind, Code, Function, LineMark, Packed, Statement, Write, areas, program,
 };
 use spark_program::{
-    Address, CallResult, CalleePlace, Decision, IntrinsicOp, Keep, LeaveTo, NativeForm, Program,
-    ReceiverPlace, Truth,
+    Address, CallResult, CalleePlace, CaptureForm, Decision, IntrinsicOp, Keep, LeaveTo,
+    NativeForm, Program, ReceiverPlace, Truth,
 };
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
-use spark_vm::{CallError, Diagnostic, Host, LogLevel, RunOptions, Status, Stop, Vm};
+use spark_vm::{
+    CallError, Diagnostic, Host, LineEnd, LogLevel, RunOptions, Status, Stop, Vm, VmOptions,
+};
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
 const PATIENCE: u32 = 96;
@@ -172,16 +174,39 @@ fn overreach(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     context.call(context.slots())
 }
 
+/// Shows its first argument where it is a table, and ends the line as the number of its arguments says.
 fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if let Some(table) = context.table(0) {
         context.show(table);
     }
-    context.end_line();
+    match context.arguments() {
+        0 | 1 => context.end_line(LineEnd::Written),
+        2 => context.end_line(LineEnd::Offered),
+        3 => context.end_line(LineEnd::Extended),
+        _ => {}
+    }
     Ok(0)
 }
 
+fn hold(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let text = context.story_text(&[context.value(0), context.value(1)]);
+    context.push(text);
+    context.show_tag(context.value(0));
+    context.end_line(LineEnd::Held);
+    Ok(1)
+}
+
+fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    if !context.join_line() {
+        context.warn("no line to join");
+    }
+    let copy = context.table(0).and_then(|table| context.copy_table(table));
+    context.push(copy.map_or(Value::Nil, Value::Table));
+    Ok(1)
+}
+
 /// The library functions a packed program of these tests calls by name.
-const LIBRARY: [&str; 14] = [
+const LIBRARY: [&str; 16] = [
     "pcall",
     "error",
     "setmetatable",
@@ -194,6 +219,8 @@ const LIBRARY: [&str; 14] = [
     "iterate",
     "overreach",
     "display",
+    "hold",
+    "join",
     "math.floor",
     "string.len",
 ];
@@ -212,6 +239,8 @@ fn library() -> Arc<Library> {
         Builtin::new(iterate),
         Builtin::new(overreach),
         Builtin::new(show).uncounted(),
+        Builtin::new(hold),
+        Builtin::new(join),
         Builtin::new(every).taking(1),
         Builtin::new(every).taking(1),
     ];
@@ -227,6 +256,7 @@ fn limits() -> RunOptions {
     let mut options = RunOptions::default();
     options.steps = Some(STEPS);
     options.callback_steps = Some(STEPS);
+    options.record_beat_addresses = true;
     options
 }
 
@@ -242,6 +272,9 @@ fn run_out(vm: &mut Vm<Impatient>) {
         let ran = vm.run(&limits());
         assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
         assert_placed(&ran.diagnostics);
+        for address in &ran.beat_addresses {
+            assert!(vm.program().location_of(*address).is_some());
+        }
         assert_eq!(ran.standing, vm.standing());
         if matches!(ran.stop, Stop::Ended { .. }) {
             assert_eq!(ran.standing.status, Status::Stopped);
@@ -289,7 +322,8 @@ fn no_program_of_the_corpus_with_a_bit_changed_makes_the_vm_panic() {
                                 };
                                 let (program, library) = (Arc::new(program), Arc::clone(&library));
                                 finishes(|| {
-                                    let made = Vm::new(program, library, Impatient::new());
+                                    let options = VmOptions::default();
+                                    let made = Vm::new(program, library, Impatient::new(), options);
                                     if let Ok((mut vm, declared)) = made {
                                         for raised in &declared.diagnostics {
                                             assert!(raised.diagnostic.address.is_some());
@@ -327,7 +361,7 @@ const NAMES: [&str; 12] = [
     "__varargs$",
 ];
 
-const STRINGS: [&str; 16] = [
+const STRINGS: [&str; 18] = [
     "__index",
     "__newindex",
     "__call",
@@ -339,6 +373,8 @@ const STRINGS: [&str; 16] = [
     "__len",
     "__unm",
     "__namecall",
+    "__tostring",
+    "text",
     "x",
     "",
     "10",
@@ -402,6 +438,26 @@ const OPERATORS: [IntrinsicOp; 26] = [
     IntrinsicOp::Float,
 ];
 
+const TEXTS: [&str; 9] = [
+    "",
+    " ",
+    "\n",
+    "a",
+    " a \\* b\n",
+    "\n \nb",
+    "c\n\t\n ",
+    "\\",
+    "\u{e9}\n",
+];
+
+const TAGS: [&str; 2] = [r#"{"name":"b"}"#, r#"{"name":"b","closes":true}"#];
+
+const DIRECTIVES: [&str; 3] = [
+    r#"{"kind":"load","assets":["a"],"clauses":{"after":1}}"#,
+    r#"{"kind":"text","assets":[],"clauses":{},"inline":true}"#,
+    r#"{"kind":"text","assets":[],"clauses":{},"text":[{"kind":"text","text":"a "}],"inline":true}"#,
+];
+
 /// What one instruction is drawn from: which instruction, and two numbers its operands are taken from.
 type Draw = (u8, u32, u32);
 
@@ -412,9 +468,37 @@ fn pick<T: Copy>(from: &[T], number: u32) -> T {
 /// The instruction that `draw` makes at the place `at` of a statement of `length` instructions and `blocks` blocks.
 fn instruction(draw: Draw, at: u32, length: u32, blocks: u32) -> Code {
     let to = (draw.1 ^ at) % (length + 1);
-    match draw.0 % 44 {
+    match draw.0 % 64 {
         kind @ 0..30 => value_instruction(kind, draw.1, draw.2, to),
-        kind => flow_instruction(kind, draw.1, draw.2, to, blocks),
+        kind @ 30..44 => flow_instruction(kind, draw.1, draw.2, to, blocks),
+        kind => output_instruction(kind, draw.1),
+    }
+}
+
+/// An instruction that writes to the line the story is writing.
+fn output_instruction(kind: u8, a: u32) -> Code {
+    let form = pick(&[CaptureForm::String, CaptureForm::StoryText], a);
+    let directive = || pick(&DIRECTIVES, a).to_owned();
+    match kind {
+        44..=46 => Code::text(pick(&TEXTS, a)),
+        47 | 48 => Code::Newline,
+        49..=51 => Code::Out,
+        52 => Code::BeginTag,
+        53 => Code::EndTag,
+        54 => Code::Tag(pick(&TEXTS, a).into()),
+        55 | 56 => Code::BeginString,
+        57 | 58 => Code::EndString(form),
+        59 => Code::Run(LineMark::Tag(pick(&TAGS, a).into())),
+        60 => Code::Run(match a % 2 {
+            0 => LineMark::Directive(directive()),
+            _ => LineMark::Raw(pick(&TEXTS, a >> 1).into()),
+        }),
+        61 => Code::Run(LineMark::DirectiveOpen(directive())),
+        62 => Code::Run(LineMark::DirectiveClose),
+        _ => Code::Run(match a % 2 {
+            0 => LineMark::ValueOpen,
+            _ => LineMark::ValueClose,
+        }),
     }
 }
 
@@ -638,7 +722,13 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
     let Ok(program) = Program::from_bytes(&packed.pack()) else {
         return false;
     };
-    let made = Vm::new(Arc::new(program), Arc::clone(library), Impatient::new());
+    let options = VmOptions::default();
+    let made = Vm::new(
+        Arc::new(program),
+        Arc::clone(library),
+        Impatient::new(),
+        options,
+    );
     let Ok((mut vm, declared)) = made else {
         return false;
     };
@@ -665,7 +755,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
         }
     }
     run_out(&mut vm);
-    let (mut sibling, _) = vm.sibling(Impatient::new());
+    let (mut sibling, _) = vm.sibling(Impatient::new(), options);
     run_out(&mut sibling);
     true
 }

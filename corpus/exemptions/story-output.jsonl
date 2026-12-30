@@ -1,0 +1,1 @@
+{"case":"the-length-of-story-text-is-the-bytes-of-the-text-it-shows","step":2,"field":"stop.beat.display[0].text[0].text","reason":"The TypeScript VM counts UTF-16 code units where Luau counts bytes: at step 2, field stop.beat.display[0].text[0].text, the case expects \"11 0\", the bytes of the text the story text shows, and the TypeScript VM gives \"8 0\".","ticket":"I-4894"}

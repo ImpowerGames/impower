@@ -1,0 +1,8 @@
+holds-a-function-of-another-script
+holds-the-function-a-store-of-a-type
+holds-the-function-a-store-of-several-names
+holds-the-function-the-function-above-the-store
+holds-the-function-the-function-below-the-store
+holds-the-function-the-name-in-parentheses
+holds-the-function-the-store-below-the-scene
+keeps-the-function-when-a-scene-assigns-the-function-s-own-name

@@ -27,6 +27,7 @@ import { Location, Position } from "../../typecheck/luau/Location";
 import { publishedReport, severityOfLevel } from "../../diagnostics/wordedDiagnostics";
 import type { Range, SparkDiagnostic } from "../../types/diagnosticTypes";
 import { wrongPropertyType } from "../referenceValidator";
+import { refusedEffectName } from "../statement/typewriterEffects";
 import { valueTypeOf } from "../tables/declarationExpectations";
 import { isRecursiveType } from "../tables/definitionProperties";
 import type { DefinedTarget } from "./definitionReadings";
@@ -34,6 +35,8 @@ import { typeNamed, valueOfType } from "./definitionValueTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 
 const MORPH = "morph";
+
+const TYPEWRITER = "typewriter";
 
 const NOWHERE: SourceSpan = { from: -1, to: -1 };
 
@@ -156,9 +159,19 @@ function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigFiel
   });
 }
 
+const refusedEffects = (fields: readonly ConfigField[], { view }: Definitions, isConstant: (value: SourceSpan) => boolean): RefusedValue[] =>
+  fields.flatMap((field) => {
+    if (field.kind !== "field" || field.value.kind !== "scalar") return [];
+    const { expr, span, reported } = field.value;
+    if (reported || isConstant(span) || !(expr instanceof AstExprConstantString)) return [];
+    const refused = refusedEffectName(field.key, stringText(expr), view);
+    return refused ? [{ span, told: (at) => publishedReport(refused, at) }] : [];
+  });
+
 export function refusedGivenValues(target: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions, isConstant: (value: SourceSpan) => boolean): RefusedValue[] {
   const values = new KnownValues(definitions, isConstant);
   if (isRecursiveType(definitions.view, target.type)) return refusedTypes(target, fields, definitions, values);
+  if (target.type === TYPEWRITER) return refusedEffects(fields, definitions, isConstant);
   return target.type === MORPH ? refusedInMorph(fields, values) : [];
 }
 

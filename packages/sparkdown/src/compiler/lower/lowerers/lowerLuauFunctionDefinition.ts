@@ -39,6 +39,7 @@ import {
   functionArguments,
   lowerFunctionBody,
   parameterNames,
+  reportStatementsInHeader,
   capturedPlaces,
   type BodyLocalRead,
   type CapturePlaces,
@@ -62,6 +63,7 @@ export function lowerLuauFunctionDefinition(
   const node = statementNodeAt(stat, site, FUNCTION_NODES, ctx);
   if (!node) return {};
   const func = stat.func;
+  reportStatementsInHeader(func, node, site.source, ctx);
   if (stat instanceof AstStatFunction && stat.name instanceof AstExprIndexName) {
     return lowerPropertyTargetFunctionDefinition(stat.name, func, node, site, ctx);
   }

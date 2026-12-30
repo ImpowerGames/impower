@@ -4,3 +4,4 @@ lines-after-a-function-declared-below-a-store-play-from-the-top
 lines-after-a-function-declared-first-play-from-the-top
 lines-after-a-function-declared-inside-a-scene-stay-in-the-scene
 lines-around-a-function-declared-between-story-lines-all-play-f-6edfb50f
+the-function-can-be-called-from-the-lines-after-it

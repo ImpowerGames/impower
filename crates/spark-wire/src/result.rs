@@ -18,12 +18,15 @@
 //! | failure | kind (0 malformed, 1 unknown function), message as bytes, and for an unknown function its name as bytes |
 //! | declared | list of declaration diagnostics, list of conditions |
 //! | standing | status (0 stopped, 1 ready, 2 paused), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
-//! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
+//! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, list of the beat's addresses, draws and ambient reads as `u32`s |
+//! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
+//! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
+//! | global | an optional value, which is none for a global the story does not hold |
 //! | stop | kind 0 for a beat, then the beat; kind 3 for ended, then ending (0 none, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
 //! | beat | list of parts, list of tags as bytes, list of values |
-//! | part | kind 0 for text, then the text as bytes |
+//! | part | kind 0 for text and 1 for raw text, then the text as bytes; kind 2 for a tag and 3 for a directive, then its fields as a value, which is a map |
 //! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
-//! | diagnostic | severity (0 error), message as bytes, address as an optional address |
+//! | diagnostic | severity (0 error, 1 warning), message as bytes, address as an optional address |
 //! | declaration diagnostic | a diagnostic, then declaration as an address and global as a `u32` |
 //! | condition | site as an address, value as a flag |
 //!
@@ -32,8 +35,8 @@
 use alloc::vec::Vec;
 
 use spark_vm::{
-    Beat, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending, RunResult, Severity,
-    Standing, Status, Stop, StoryPart, SurfaceValue,
+    Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
+    GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::failure::ProgramFailure;
@@ -84,8 +87,64 @@ pub fn run(run: &RunResult) -> Vec<u8> {
     writer.u64(run.steps);
     writer.list(&run.diagnostics, write_diagnostic);
     writer.list(&run.conditions, write_condition);
+    writer.list(&run.beat_addresses, |writer, address| {
+        writer.address(*address);
+    });
     writer.u32(run.draws);
     writer.u32(run.ambient_reads);
+    writer.finish()
+}
+
+/// The wire form of what a call from outside the VM returned, or of why it returned nothing.
+#[must_use]
+pub fn called(called: &Result<Called, CallError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(called.is_ok());
+    match called {
+        Ok(called) => {
+            writer.list(&called.values, write_value);
+            write_record(
+                &mut writer,
+                &called.diagnostics,
+                &called.conditions,
+                [called.draws, called.ambient_reads],
+            );
+        }
+        Err(CallError::UnknownFunction) => writer.u8(0),
+        Err(CallError::Paused) => writer.u8(1),
+        Err(CallError::Raised {
+            diagnostics,
+            conditions,
+            draws,
+            ambient_reads,
+        }) => {
+            writer.u8(2);
+            let counts = [*draws, *ambient_reads];
+            write_record(&mut writer, diagnostics, conditions, counts);
+        }
+    }
+    writer.finish()
+}
+
+/// Writes what a call did beside returning: what it raised, the conditions it took, and how often it drew and read something outside the story.
+fn write_record(
+    writer: &mut Writer,
+    diagnostics: &[Diagnostic],
+    conditions: &[ConditionTaken],
+    counts: [u32; 2],
+) {
+    writer.list(diagnostics, write_diagnostic);
+    writer.list(conditions, write_condition);
+    for count in counts {
+        writer.u32(count);
+    }
+}
+
+/// The wire form of what a global holds, or of a global the story does not hold.
+#[must_use]
+pub fn global(read: &Result<SurfaceValue, GlobalError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(read.as_ref().ok(), write_value);
     writer.finish()
 }
 
@@ -135,13 +194,30 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
 }
 
 fn write_beat(writer: &mut Writer, beat: &Beat) {
-    writer.list(&beat.parts, |writer, part| {
-        let StoryPart::Text { text } = part;
-        writer.u8(0);
-        writer.bytes(text);
-    });
+    writer.list(&beat.parts, write_part);
     writer.list(&beat.tags, |writer, tag| writer.bytes(tag));
     writer.list(&beat.display, write_value);
+}
+
+fn write_part(writer: &mut Writer, part: &StoryPart) {
+    match part {
+        StoryPart::Text { text } => {
+            writer.u8(0);
+            writer.bytes(text);
+        }
+        StoryPart::Raw { text } => {
+            writer.u8(1);
+            writer.bytes(text);
+        }
+        StoryPart::Tag { tag } => {
+            writer.u8(2);
+            write_value(writer, &tag.plain());
+        }
+        StoryPart::Directive { directive } => {
+            writer.u8(3);
+            write_value(writer, &directive.plain());
+        }
+    }
 }
 
 fn write_value(writer: &mut Writer, value: &SurfaceValue) {
@@ -174,6 +250,7 @@ fn write_value(writer: &mut Writer, value: &SurfaceValue) {
 fn write_diagnostic(writer: &mut Writer, diagnostic: &Diagnostic) {
     writer.u8(match diagnostic.severity {
         Severity::Error => 0,
+        Severity::Warning => 1,
     });
     writer.bytes(diagnostic.message.as_bytes());
     writer.option(diagnostic.address, Writer::address);
@@ -193,16 +270,18 @@ fn write_condition(writer: &mut Writer, condition: &ConditionTaken) {
 #[cfg(test)]
 mod tests {
     use alloc::borrow::ToOwned;
+    use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
 
     use spark_program::{Address, ChunkId};
     use spark_vm::{
-        Beat, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending, RunResult,
-        Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
+        Beat, CallError, Called, CompiledTag, ConditionTaken, DeclarationDiagnostic, Declared,
+        Diagnostic, Ending, GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart,
+        SurfaceValue,
     };
 
-    use super::{declared, made, run, standing};
+    use super::{called, declared, global, made, run, standing};
     use crate::failure::ProgramFailure;
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
@@ -319,6 +398,7 @@ mod tests {
             steps: 7,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            beat_addresses: Vec::new(),
             draws: 2,
             ambient_reads: 3,
         };
@@ -334,13 +414,73 @@ mod tests {
         .concat();
         let rest = [
             &[7, 0, 0, 0, 0, 0, 0, 0][..],
-            &[0; 8],
+            &[0; 12],
             &[2, 0, 0, 0, 3, 0, 0, 0],
         ]
         .concat();
         assert_eq!(
             run(&result),
             [&[0][..], &parts, &tags, &display, &ready_bytes(), &rest].concat()
+        );
+    }
+
+    #[test]
+    fn a_part_of_each_kind_is_its_kind_and_what_the_kind_holds() {
+        let tag = CompiledTag::Closing {
+            name: b"b"[..].into(),
+        };
+        let string = |text: &[u8]| SurfaceValue::String(text.into());
+        let load = SurfaceValue::Map(vec![
+            (b"kind"[..].into(), string(b"load")),
+            (b"assets"[..].into(), SurfaceValue::List(Vec::new())),
+            (b"clauses"[..].into(), SurfaceValue::Map(Vec::new())),
+        ]);
+        let directive = StoryPart::read(&SurfaceValue::Map(vec![
+            (b"kind"[..].into(), string(b"directive")),
+            (b"directive"[..].into(), load),
+        ]));
+        let beat = Beat {
+            parts: vec![
+                StoryPart::Raw {
+                    text: b"r"[..].into(),
+                },
+                StoryPart::Tag { tag: Arc::new(tag) },
+                directive.unwrap(),
+            ],
+            tags: Vec::new(),
+            display: Vec::new(),
+        };
+        let result = RunResult {
+            stop: Stop::Beat { beat },
+            standing: ready(),
+            steps: 0,
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            beat_addresses: Vec::new(),
+            draws: 0,
+            ambient_reads: 0,
+        };
+
+        let parts = [
+            &[3, 0, 0, 0, 1, 1, 0, 0, 0, b'r'][..],
+            &[2, 6, 2, 0, 0, 0, 4, 0, 0, 0],
+            b"name",
+            &[4, 1, 0, 0, 0, b'b', 6, 0, 0, 0],
+            b"closes",
+            &[2, 3, 6, 3, 0, 0, 0, 4, 0, 0, 0],
+            b"kind",
+            &[4, 4, 0, 0, 0],
+            b"load",
+            &[6, 0, 0, 0],
+            b"assets",
+            &[5, 0, 0, 0, 0, 7, 0, 0, 0],
+            b"clauses",
+            &[6, 0, 0, 0, 0],
+        ]
+        .concat();
+        assert_eq!(
+            run(&result),
+            [&[0][..], &parts, &[0; 8], &ready_bytes(), &[0; 28]].concat()
         );
     }
 
@@ -365,6 +505,7 @@ mod tests {
             steps: 0,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
         };
@@ -378,7 +519,7 @@ mod tests {
         .concat();
         assert_eq!(
             run(&result),
-            [&[0][..], &[0; 8], &display, &ready_bytes(), &[0; 24]].concat()
+            [&[0][..], &[0; 8], &display, &ready_bytes(), &[0; 28]].concat()
         );
     }
 
@@ -400,15 +541,23 @@ mod tests {
             },
             standing: ready(),
             steps: 9,
-            diagnostics: vec![Diagnostic {
-                severity: Severity::Error,
-                message: "No.".to_owned(),
-                address: Some(at()),
-            }],
+            diagnostics: vec![
+                Diagnostic {
+                    severity: Severity::Warning,
+                    message: "Hm.".to_owned(),
+                    address: None,
+                },
+                Diagnostic {
+                    severity: Severity::Error,
+                    message: "No.".to_owned(),
+                    address: Some(at()),
+                },
+            ],
             conditions: vec![ConditionTaken {
                 site: at(),
                 value: false,
             }],
+            beat_addresses: vec![at()],
             draws: 0,
             ambient_reads: 0,
         };
@@ -416,8 +565,14 @@ mod tests {
         let last = [
             1, 1, 0, 0, 0, 0, 3, 0, 0, 0, b'H', b'i', b'.', 0, 0, 0, 0, 0, 0, 0, 0,
         ];
-        let diagnostics = [&[1, 0, 0, 0, 0, 3, 0, 0, 0, b'N', b'o', b'.', 1][..], &AT].concat();
+        let diagnostics = [
+            &[2, 0, 0, 0, 1, 3, 0, 0, 0, b'H', b'm', b'.', 0][..],
+            &[0, 3, 0, 0, 0, b'N', b'o', b'.', 1],
+            &AT,
+        ]
+        .concat();
         let conditions = [&[1, 0, 0, 0][..], &AT, &[0]].concat();
+        let addresses = [&[1, 0, 0, 0][..], &AT].concat();
         assert_eq!(
             run(&result),
             [
@@ -428,6 +583,7 @@ mod tests {
                 &[9, 0, 0, 0, 0, 0, 0, 0],
                 &diagnostics,
                 &conditions,
+                &addresses,
                 &[0; 8]
             ]
             .concat()
@@ -447,10 +603,11 @@ mod tests {
             steps: 1,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
         };
-        let rest = [&ready_bytes()[..], &[1, 0, 0, 0, 0, 0, 0, 0], &[0; 16]].concat();
+        let rest = [&ready_bytes()[..], &[1, 0, 0, 0, 0, 0, 0, 0], &[0; 20]].concat();
 
         assert_eq!(
             run(&ended(Some(Ending::Out), Some(at()))),
@@ -467,6 +624,49 @@ mod tests {
     }
 
     #[test]
+    fn a_call_is_what_it_returned_or_why_it_returned_nothing_and_what_it_raised() {
+        let raised = |severity| Diagnostic {
+            severity,
+            message: "No.".to_owned(),
+            address: None,
+        };
+        let returned = Called {
+            values: vec![SurfaceValue::Bool(true)],
+            diagnostics: vec![raised(Severity::Warning)],
+            conditions: Vec::new(),
+            draws: 1,
+            ambient_reads: 2,
+        };
+        let failed = CallError::Raised {
+            diagnostics: vec![raised(Severity::Error)],
+            conditions: Vec::new(),
+            draws: 1,
+            ambient_reads: 2,
+        };
+        let record = |severity: u8| {
+            [
+                &[1, 0, 0, 0, severity, 3, 0, 0, 0, b'N', b'o', b'.', 0][..],
+                &[0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0],
+            ]
+            .concat()
+        };
+
+        assert_eq!(
+            called(&Ok(returned)),
+            [&[1, 1, 0, 0, 0, 2][..], &record(1)].concat()
+        );
+        assert_eq!(called(&Err(failed)), [&[0, 2][..], &record(0)].concat());
+        assert_eq!(called(&Err(CallError::UnknownFunction)), [0, 0]);
+        assert_eq!(called(&Err(CallError::Paused)), [0, 1]);
+    }
+
+    #[test]
+    fn a_global_is_its_value_or_none() {
+        assert_eq!(global(&Ok(SurfaceValue::Nil)), [1, 0]);
+        assert_eq!(global(&Err(GlobalError::UnknownGlobal)), [0]);
+    }
+
+    #[test]
     fn a_run_that_a_limit_stopped_is_the_limit_s_kind_and_a_paused_standing() {
         let paused = Standing {
             status: Status::Paused,
@@ -478,11 +678,12 @@ mod tests {
             steps: 5,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
         };
         let paused_bytes = [&[2, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0]].concat();
-        let rest = [&paused_bytes[..], &[5, 0, 0, 0, 0, 0, 0, 0], &[0; 16]].concat();
+        let rest = [&paused_bytes[..], &[5, 0, 0, 0, 0, 0, 0, 0], &[0; 20]].concat();
 
         assert_eq!(standing(&paused), paused_bytes);
         assert_eq!(

@@ -59,6 +59,8 @@ pub(crate) struct Frame {
     pub(crate) return_to: Option<Position>,
     /// How many values the stack held below the frame's own.
     pub(crate) stack: usize,
+    /// Where in the line a function began to write, until it shows something. `None` from then on, and for a frame whose line ends are the line's own.
+    pub(crate) output: Option<usize>,
     locals: usize,
     scopes: usize,
     blocks: usize,
@@ -93,7 +95,7 @@ impl Frames {
         self.locals.clear();
         self.scopes.clear();
         self.blocks.clear();
-        self.push(FrameKind::Flow, None, 0);
+        self.push(FrameKind::Flow, None, 0, None);
     }
 
     /// How many frames the call stack holds.
@@ -111,12 +113,40 @@ impl Frames {
         self.frames.last().map_or(0, |frame| frame.stack)
     }
 
-    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values. The frame has one scope, which is its own for as long as it lives.
-    pub(crate) fn push(&mut self, kind: FrameKind, return_to: Option<Position>, stack: usize) {
+    /// Where in the line the function that the newest frame runs began to write, or `None` once it has shown something and where the frame's line ends are the line's own.
+    pub(crate) fn output_start(&self) -> Option<usize> {
+        self.top()?.output
+    }
+
+    /// Notes that the running function shows something, and with it each function that is waiting for it to return: none of them drops a line end from then on.
+    pub(crate) fn mark_shown(&mut self) {
+        for frame in self.frames.iter_mut().rev() {
+            if frame.output.take().is_none() {
+                break;
+            }
+        }
+    }
+
+    /// Notes that the first `cut` pieces of the line are the line's before, so that a function which began to write after them did so that much nearer to the start of the line.
+    pub(crate) fn move_output(&mut self, cut: usize) {
+        for frame in &mut self.frames {
+            frame.output = frame.output.map(|start| start.saturating_sub(cut));
+        }
+    }
+
+    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. The frame has one scope, which is its own for as long as it lives.
+    pub(crate) fn push(
+        &mut self,
+        kind: FrameKind,
+        return_to: Option<Position>,
+        stack: usize,
+        output: Option<usize>,
+    ) {
         self.frames.push(Frame {
             kind,
             return_to,
             stack,
+            output,
             locals: self.locals.len(),
             scopes: self.scopes.len(),
             blocks: self.blocks.len(),
@@ -325,7 +355,7 @@ mod tests {
         assert!(frames.holds(extras));
         assert!(!frames.holds(returned), "another value that holds none");
 
-        frames.push(FrameKind::Function, None, 0);
+        frames.push(FrameKind::Function, None, 0, None);
         assert!(!frames.holds(extras), "a local of the frame beneath");
         frames.declare(x, 0, returned);
         assert!(frames.holds(returned));
@@ -374,7 +404,7 @@ mod tests {
         frames.end_scope();
         assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
 
-        frames.push(FrameKind::Function, None, 0);
+        frames.push(FrameKind::Function, None, 0, None);
         assert_eq!(read(&frames, &Mark::Deepest(2)), None);
     }
 
@@ -400,7 +430,7 @@ mod tests {
         let mut frames = Frames::default();
         frames.declare(x, 0, Value::Number(1.0));
 
-        frames.push(FrameKind::Function, None, 3);
+        frames.push(FrameKind::Function, None, 3, None);
         frames.declare(y, 0, Value::Number(2.0));
         assert_eq!(held(&frames, x), None);
         assert!(!set(&mut frames, x, Value::Nil));
@@ -430,7 +460,7 @@ mod tests {
             block: 0,
         };
         frames.enter_block(block);
-        frames.push(FrameKind::Function, None, 0);
+        frames.push(FrameKind::Function, None, 0, None);
 
         assert_eq!(frames.leave_block(), None);
         frames.pop();
@@ -441,9 +471,9 @@ mod tests {
     #[test]
     fn unwinding_gives_back_the_frame_called_from_the_one_left_on_top() {
         let mut frames = Frames::default();
-        frames.push(FrameKind::Function, None, 1);
-        frames.push(FrameKind::Function, None, 2);
-        frames.push(FrameKind::Function, None, 3);
+        frames.push(FrameKind::Function, None, 1, None);
+        frames.push(FrameKind::Function, None, 2, None);
+        frames.push(FrameKind::Function, None, 3, None);
 
         let last = frames.unwind(2).unwrap();
 

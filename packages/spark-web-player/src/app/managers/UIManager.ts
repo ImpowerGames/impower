@@ -114,6 +114,7 @@ import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
+import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
@@ -1398,6 +1399,10 @@ export default class UIManager extends Manager {
     this.resumeMovies();
     this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
+  }
+
+  protected passesUnseen(): boolean {
+    return this._heldAt == null && pageHidden(this.app.overlay?.ownerDocument);
   }
 
   protected documentNow(): number {
@@ -3460,8 +3465,8 @@ export default class UIManager extends Manager {
 
   protected _inFrame = false;
 
-  protected inFrame(run: () => void) {
-    this._inFrame = true;
+  protected inFrame(run: () => void, framed = true) {
+    this._inFrame = framed;
     try {
       run();
     } finally {
@@ -3476,8 +3481,8 @@ export default class UIManager extends Manager {
     }
     const view = overlay.ownerDocument.defaultView;
     const now = this.documentNow();
-    if (view?.requestAnimationFrame && now < this.dueAt(pending, now)) {
-      view.requestAnimationFrame(() => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending)));
+    if (view?.requestAnimationFrame && !this.passesUnseen() && now < this.dueAt(pending, now)) {
+      onPageFrame(overlay.ownerDocument, (framed) => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending), framed));
       return;
     }
     this.flushPendingBatch();
@@ -3562,8 +3567,8 @@ export default class UIManager extends Manager {
     }
     const shown = this.getDisplayTime(params.time);
     const painted = this.documentNow();
-    const missed = this._heldAt != null || this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
-    if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
+    const missed = this._heldAt != null ? 0 : this.preciseNow(painted) - painted;
+    if (!Number.isFinite(now) || shown == null || this.passesUnseen() || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
     let first = ops.some((op) => StartWordsMessage.type.isRequest(op as RequestMessage) || (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine)

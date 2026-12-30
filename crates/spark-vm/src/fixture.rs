@@ -17,7 +17,7 @@ use crate::heap::TableId;
 use crate::host::{Host, LogLevel};
 use crate::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use crate::value::{SurfaceValue, Value};
-use crate::vm::{Declared, RunOptions, Stop, Vm};
+use crate::vm::{Declared, RunOptions, Stop, Vm, VmOptions};
 
 /// A host that answers with zeros and keeps each address it is told the VM is at.
 #[derive(Debug, Default)]
@@ -206,7 +206,8 @@ pub(crate) fn library() -> Library {
 /// A VM of `story`, linked against `library`.
 pub(crate) fn vm_with(story: &Packed, library: Library) -> Vm<Silent> {
     let program = Arc::new(Program::from_bytes(&story.pack()).unwrap());
-    Vm::new(program, Arc::new(library), Silent::default())
+    let options = VmOptions::default();
+    Vm::new(program, Arc::new(library), Silent::default(), options)
         .unwrap()
         .0
 }
@@ -214,7 +215,8 @@ pub(crate) fn vm_with(story: &Packed, library: Library) -> Vm<Silent> {
 /// A VM of `story`, linked against the tests' library, and what its declarations raised and decided.
 pub(crate) fn declared(story: &Packed) -> (Vm<Silent>, Declared) {
     let program = Arc::new(Program::from_bytes(&story.pack()).unwrap());
-    Vm::new(program, Arc::new(library()), Silent::default()).unwrap()
+    let options = VmOptions::default();
+    Vm::new(program, Arc::new(library()), Silent::default(), options).unwrap()
 }
 
 /// A VM of `story`, linked against the tests' library.
