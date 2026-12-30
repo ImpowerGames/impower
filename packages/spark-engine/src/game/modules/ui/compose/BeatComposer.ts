@@ -225,7 +225,7 @@ export class BeatComposer {
     sent.push(...this.takeBatch());
     if (sent.length > 0) {
       this._uiOps += 1;
-      this.sendBatch({ messages: sent, time }, number);
+      this.sendBatch({ messages: sent, time, ...this.openingPictures(sent) }, number);
     }
     this.group.runFollowers();
   }
@@ -234,10 +234,10 @@ export class BeatComposer {
     this.flush();
     const messages = work();
     this._uiBatch.push(...messages);
-    this.sendRetired(true);
+    this.sendRetired(true, this.openingPictures(messages));
   }
 
-  sendRetired(names: boolean): void {
+  sendRetired(names: boolean, pictures: Pick<BatchElementsParams, "openingPictures"> = {}): void {
     if (this._alone) {
       this._alone.push(...this.takeBatch());
       return;
@@ -247,7 +247,7 @@ export class BeatComposer {
     }
     const messages = this.takeBatch();
     if (messages.length > 0) {
-      const batch = this.directBatch(messages);
+      const batch = this.directBatch(messages, pictures);
       if (this._beatRemovals) {
         this.emit(batch);
       } else {
@@ -493,7 +493,7 @@ export class BeatComposer {
       this._uiBatch = waiting;
     }
     if (messages.length > 0) {
-      this.emit(this.directBatch(messages, number));
+      this.emit(this.directBatch(messages, { follows: number }));
     }
   }
 
@@ -686,10 +686,10 @@ export class BeatComposer {
     return messages;
   }
 
-  protected directBatch(messages: IMessage[], follows?: number): IMessage {
+  protected directBatch(messages: IMessage[], more: Pick<BatchElementsParams, "follows" | "openingPictures"> = {}): IMessage {
     return BatchElementsMessage.type.notification({
       messages,
-      ...(follows === undefined ? {} : { follows }),
+      ...more,
       ...(this._port.endsTransitions() ? { settled: true } : {}),
     });
   }
@@ -822,7 +822,7 @@ export class BeatComposer {
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),
-      ...this.openingPictures(c, settled, settling),
+      ...this.openingPictures(c.messages, settled && !settling),
       ...(settledBy ? { settledBy } : {}),
       ...(settledPictures.length > 0 ? { settledPictures } : {}),
       ...(c.source ? { source: this._port.locate(c.source) } : {}),
@@ -831,17 +831,14 @@ export class BeatComposer {
 
   protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
     if (settling) {
-      return this._pictures.afterBeat(settling, c.bending ?? [], c.messages);
+      const waiting = this._styleImages.unreportedStyleElements().filter((element) => this._port.swaps().waits(element));
+      return this._pictures.afterBeat(settling, [...(c.bending ?? []), ...waiting], c.messages);
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
   }
 
-  protected openingPictures(
-    { messages }: Composition,
-    settled: boolean,
-    settling: BeatWait | undefined,
-  ): Pick<BatchElementsParams, "openingPictures"> {
-    const unreported = settled && !settling ? [] : this._styleImages.unreportedStyleElements();
+  protected openingPictures(messages: readonly IMessage[], settled = false): Pick<BatchElementsParams, "openingPictures"> {
+    const unreported = settled ? [] : this._styleImages.unreportedStyleElements().filter((element) => !this._port.swaps().waits(element));
     const carried = carriedBends(unreported.length > 0 ? messages : []);
     const openingPictures = this._pictures.now(unreported.filter((element) => !carried.has(element.id)));
     return openingPictures.length > 0 ? { openingPictures } : {};
