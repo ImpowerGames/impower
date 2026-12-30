@@ -156,6 +156,21 @@ describe("a debugger step while a pause holds the next line (#4930)", () => {
     expect(page.whole()).toBe(true);
   });
 
+  test("completes a line the pause caught while it was typing", async () => {
+    const page = await play(script(LOGIC));
+    page.h.game.clickedToContinue();
+    await page.settle();
+    await page.run(90);
+    page.pause();
+    await page.settle();
+    expect(page.text()).toContain("line two");
+    expect(page.whole()).toBe(false);
+    await page.step();
+    expect(page.steps).toEqual(["none"]);
+    expect(page.text()).toContain("line two");
+    expect(page.whole()).toBe(true);
+  });
+
   test("shows a held line that is the last of the story when the step ends the story", async () => {
     const page = await pausedBeforeLineTwo(script([], true));
     for (let i = 0; i < 3 && !page.h.game.ending; i += 1) {

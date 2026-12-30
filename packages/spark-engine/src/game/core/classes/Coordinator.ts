@@ -561,7 +561,9 @@ export class Coordinator<G extends Game> {
       this.showWhole();
     } else if (drawsSettled(this._instructions)) {
       this._shownWhole = true;
-      this.onSettle(false);
+      this._startedExecution = true;
+      this._onTick = () => {};
+      this.display({ instant: true, presented: true });
     }
   }
 
