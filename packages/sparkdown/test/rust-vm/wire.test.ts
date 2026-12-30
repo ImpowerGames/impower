@@ -9,7 +9,7 @@ import {
   encodeValues,
   encodeVmOptions,
 } from "../../src/rust-vm/wire";
-import type { Standing } from "../../src/vm";
+import type { Standing, Value } from "../../src/vm";
 
 const ADDRESS = 2 ** 21 + 12;
 
@@ -146,6 +146,26 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         [5, 1, 0, 0, 0, 4, 2, 0, 0, 0, ...text("hi")],
       ),
     );
+  });
+
+  test("a limit that is no number is no limit", () => {
+    expect(encodeRunOptions({ steps: NaN, callbackSteps: NaN, callDepth: NaN })).toEqual(encodeRunOptions({}));
+  });
+
+  test("a list or a map nested deeper than the VM copies is written as nil", () => {
+    const nested = (depth: number, inside: Value): Value => {
+      let value = inside;
+      for (let at = 0; at < depth; at += 1) value = at % 2 ? { k: value } : [value];
+      return value;
+    };
+    const cyclic: Value[] = [];
+    cyclic.push(cyclic);
+
+    for (const past of [nested(1, 1), nested(200, 1), {}]) {
+      expect(encodeValues([nested(64, past)])).toEqual(encodeValues([nested(64, null)]));
+    }
+    expect(encodeValues([nested(64, true)])).not.toEqual(encodeValues([nested(64, null)]));
+    expect(encodeValues([cyclic]).length).toBe(4 + 64 * 5 + 1);
   });
 
   test("a value of each kind is its kind and what the kind holds", () => {

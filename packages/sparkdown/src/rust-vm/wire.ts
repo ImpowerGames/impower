@@ -46,6 +46,8 @@ const VALUE_MAP = 6;
 const FAILURE_MALFORMED = 0;
 const FAILURE_UNKNOWN_FUNCTION = 1;
 
+const MOST_NESTED = 64;
+
 const CALL_UNKNOWN_FUNCTION = 0;
 const CALL_PAUSED = 1;
 const CALL_RAISED = 2;
@@ -366,8 +368,8 @@ class WireWriter {
   }
 }
 
-const writeValue = (wire: WireWriter, value: Value): void => {
-  if (value === null) {
+const writeValue = (wire: WireWriter, value: Value, depth = MOST_NESTED): void => {
+  if (value === null || (depth === 0 && typeof value === "object")) {
     wire.u8(VALUE_NIL);
   } else if (typeof value === "boolean") {
     wire.u8(value ? VALUE_TRUE : VALUE_FALSE);
@@ -379,21 +381,18 @@ const writeValue = (wire: WireWriter, value: Value): void => {
     wire.text(value);
   } else if (Array.isArray(value)) {
     wire.u8(VALUE_LIST);
-    wire.list(value as readonly Value[], (item) => writeValue(wire, item));
+    wire.list(value as readonly Value[], (item) => writeValue(wire, item, depth - 1));
   } else {
     wire.u8(VALUE_MAP);
     wire.list(Object.entries(value), ([key, entry]) => {
       wire.text(key);
-      writeValue(wire, entry);
+      writeValue(wire, entry, depth - 1);
     });
   }
 };
 
-const whole64 = (value: number | undefined): number | undefined =>
-  value === undefined ? undefined : Math.min(Math.max(Math.floor(value), 0), Number.MAX_SAFE_INTEGER);
-
-const whole32 = (value: number | undefined): number | undefined =>
-  value === undefined ? undefined : Math.min(Math.max(Math.floor(value), 0), 2 ** 32 - 1);
+const limit = (value: number | undefined, most: number): number | undefined =>
+  value === undefined || Number.isNaN(value) ? undefined : Math.min(Math.max(Math.floor(value), 0), most);
 
 const writing = (write: (wire: WireWriter) => void): Uint8Array => {
   const wire = new WireWriter();
@@ -409,9 +408,9 @@ export const encodeVmOptions = ({ processEscapes = true, collapseWhitespace = tr
 
 export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
   writing((wire) => {
-    wire.option(whole64(options.steps), (steps) => wire.u64(steps));
-    wire.option(whole64(options.callbackSteps), (steps) => wire.u64(steps));
-    wire.option(whole32(options.callDepth), (depth) => wire.u32(depth));
+    wire.option(limit(options.steps, Number.MAX_SAFE_INTEGER), (steps) => wire.u64(steps));
+    wire.option(limit(options.callbackSteps, Number.MAX_SAFE_INTEGER), (steps) => wire.u64(steps));
+    wire.option(limit(options.callDepth, 2 ** 32 - 1), (depth) => wire.u32(depth));
     wire.flag(options.recordBeatAddresses ?? false);
   });
 

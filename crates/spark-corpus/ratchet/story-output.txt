@@ -1,10 +1,10 @@
 a-beat-lists-what-ran-since-the-beat-before-it
 a-call-between-two-lines-shows-nothing-and-the-line-kept-for-th-4752e1b0
 a-call-that-returned-its-own-empty-varargs-shows-nil-and-one-th-5cfb4342
-a-call-that-shows-a-line-of-its-own-inside-a-line-adds-nothing-019e9224
 a-function-shows-as-its-name-and-one-with-no-name-as-anonymous
 a-line-s-tags-are-read-as-its-text-is-and-are-none-of-its-parts
 a-line-stays-as-written-where-both-are-off
+a-line-that-a-function-shows-joins-the-line-that-calls-it-and-i-47978554
 a-line-that-a-limit-pauses-goes-on-listing-its-addresses
 a-number-shows-as-luau-writes-it-and-a-string-as-it-is-written
 a-parenthetical-that-prints-a-value-holds-the-value-among-its-own-parts

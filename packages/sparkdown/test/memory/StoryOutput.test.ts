@@ -60,19 +60,39 @@ describe("what a printed call shows (I-3038)", () => {
     ]);
   });
 
-  test("a call that shows a line of its own inside a line adds nothing to it but what it returned", (context) => {
+  test("a line that a function shows joins the line that calls it and is a line of its own elsewhere", (context) => {
     const source = lines(
       "function aside()",
-      "  local seen = 1",
-      "  if seen == 1 then",
-      "    seen = 2",
-      "  end",
-      "  return seen",
+      '  display({ text = " Aside. " })',
+      "  return 2",
       "end",
       "",
       "scene start",
       "  Before {aside()} after.",
       "  & aside()",
+      "  Next.",
+      "end",
+    );
+
+    expect(beatsOf(source, context)).toEqual([
+      [text("Before Aside. 2 after.\n")],
+      [text("Aside.\n")],
+      [text("Next.\n")],
+    ]);
+  });
+
+  test("what a metamethod shows and what a function that pcall calls shows is dropped", (context) => {
+    const source = lines(
+      "function shows()",
+      '  display({ text = "Aside." })',
+      "  return 2",
+      "end",
+      "",
+      "store box = setmetatable({}, { __add = shows })",
+      "",
+      "scene start",
+      "  Before {box + 1} after.",
+      "  & pcall(shows)",
       "  Next.",
       "end",
     );
