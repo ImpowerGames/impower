@@ -6,6 +6,9 @@ as-a-statement-calls-a-field-of-what-a-method-call-returns
 as-a-statement-calls-through-every-part-of-a-link-after-a-method-call
 as-a-statement-calls-what-a-bracket-call-returns
 as-a-statement-calls-what-a-method-call-returns
+called-with-no-arguments-as-an-operand
+called-with-no-arguments-in-a-table
+called-with-two-arguments
 calls-its-first-value
 calls-through-the-links-after-a-call-in-a-function-body
 calls-what-a-field-call-returns
@@ -31,6 +34,7 @@ gives-a-field-nil-when-it-returns-none
 gives-a-global-nil-when-it-returns-none
 gives-a-local-nil-when-it-returns-none
 gives-a-reassigned-local-nil-when-it-returns-none
+gives-a-string-s-method-its-values-as-a-call-s
 gives-a-variadic-function-nil-for-an-earlier-argument-that-returns-none
 gives-a-variadic-function-s-fixed-parameter-the-first-argument
 gives-a-variadic-function-the-first-value-of-an-earlier-argumen-77319f08
@@ -44,6 +48,7 @@ in-a-global-drops-an-argument-past-the-parameters-73524ba1
 in-a-global-drops-an-argument-past-the-parameters-a852275f
 in-a-global-passes-nil-for-a-parameter-past-the-arguments-2438c7ae
 in-a-global-passes-nil-for-a-parameter-past-the-arguments-9cf0507c
+in-a-local-called-with-no-arguments-in-a-table
 in-a-local-drops-an-argument-past-its-parameters
 in-a-local-drops-an-argument-past-the-parameters
 in-a-local-drops-an-argument-to-a-function-with-no-parameters-w-804fa906
@@ -54,6 +59,8 @@ in-a-table-field-drops-an-argument-past-its-parameters
 in-a-table-field-drops-an-argument-past-the-parameters
 in-a-table-field-gives-a-variadic-function-nil-for-an-earlier-a-a856c149
 in-a-table-field-passes-nil-for-a-parameter-past-the-arguments
+in-a-table-field-raises-a-missing-argument-for-a-last-argument-e62dc5cb
+in-a-table-field-raises-a-missing-argument-for-a-last-argument-e62dc5cb-2
 in-a-top-level-local-drops-an-argument-past-its-parameters
 in-a-top-level-local-drops-an-argument-past-the-parameters-b2c29589
 in-a-top-level-local-drops-an-argument-past-the-parameters-c356dc33
@@ -69,12 +76,14 @@ is-indexed-by-its-first-value
 is-nil-as-the-left-side-an-and-keeps
 is-nil-for-an-index-function-that-returns-none
 is-nil-through-an-and-in-an-if-expression-s-arm-and-a-backtick-string
+is-one-value-as-a-length-metamethod-s-or-luau-s-error-when-it-r-8d67616b
 is-one-value-as-a-table-s-computed-key
 is-one-value-as-a-table-s-keyed-field-even-the-last
 is-one-value-as-an-arithmetic-or-concatenation-metamethod-s
 is-one-value-as-an-if-expression-s-arm
 is-one-value-as-an-index-function-s
 is-one-value-as-an-index-function-s-reached-through-an-index-table
+is-one-value-as-the-index-function-a-gsub-table-replacement-reads-or-nil
 is-what-a-generic-for-loop-s-body-calls-when-a-loop-variable-ha-98989ce6
 is-what-a-numeric-for-loop-s-body-reads-when-its-variable-has-the-name
 is-what-a-repeat-loop-s-until-condition-calls-when-its-body-declares-it

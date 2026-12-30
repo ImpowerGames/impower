@@ -26,6 +26,8 @@ match-1-other-t-name-in-story-braces-63d876af
 match-1-other-t-name-in-story-braces-adf4bdc4
 match-1-other-t-name-in-story-braces-b0c371cd
 match-1-other-t-name-in-story-braces-fb38a145
+match-1-other-t-name-lower-in-story-braces
+match-1-other-t-name-lower-returned-by-a-function
 match-1-other-t-name-returned-by-a-function-173ce514
 match-1-other-t-name-returned-by-a-function-26a848ac
 match-1-other-t-name-returned-by-a-function-bef1890b

@@ -16,6 +16,7 @@ reads-a-name-after-a-block-comment-naming-a-keyword-as-a-value
 reads-a-name-after-a-cast-as-a-value
 reads-a-name-after-a-field-named-store-as-a-value
 reads-a-name-after-a-long-string-naming-a-keyword-as-a-value
+reads-a-name-after-a-method-call-as-a-value
 reads-a-name-after-a-method-named-store-as-a-value
 reads-a-name-after-a-semicolon-ended-local-as-a-value
 reads-a-name-after-a-string-naming-a-keyword-and-an-escaped-quo-5065b6ab

@@ -1,5 +1,10 @@
 constructs
 explicit-type-instantiations
 ifelseexpr
+interrupt
+iter
+iter-fenv
+math
 safeenv
 strconv
+tmerror

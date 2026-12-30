@@ -1,4 +1,5 @@
 a-call-before-the-multiple-assignment-reaches-the-function
+a-call-before-the-statement-runs-fails-as-luau-s-does
 a-call-from-a-scope-without-the-name-passes-the-local
 a-function-statement-after-the-multiple-assignment-defines-the-017f92bd
 a-local-function-with-reads-itself-as-a-value

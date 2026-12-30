@@ -2,6 +2,7 @@ a-builtin-set-as-eq-on-two-metatables-is-one-handler
 a-call-inside-a-fixed-redefinition-of-a-variadic-function-reach-fde7a9d8
 a-closure-that-captured-a-local-sees-its-variadic-redefinition
 a-fixed-redefinition-after-a-variadic-one-is-the-value-and-the-ac141257
+a-len-that-is-no-function-or-returns-no-number-raises-luau-s-errors
 a-na-n-handler-matches-no-handler-unless-one-metatable-holds-it-as-eq
 a-nil-or-na-n-key-reaches-a-newindex-function-and-fails-a-raw-write
 a-redefinition-of-a-parameter-assigns-the-parameter
@@ -9,8 +10,12 @@ a-tostring-that-returns-no-string-raises-luau-s-error
 a-variadic-redefinition-after-a-fixed-one-is-the-value-after-it
 a-variadic-redefinition-of-a-local-function
 an-assignment-after-a-variadic-redefinition-replaces-it
+an-equal-handler-that-is-no-function-is-shared-and-calling-it-raises
 an-index-function-receives-the-key-as-written
+an-index-or-newindex-that-is-a-number-is-indexed-which-raises
 an-order-metamethod-fires-only-when-both-operands-share-it
 eq-fires-for-a-table-compared-with-itself
 getmetatable-with-no-argument-raises
+rawlen-reads-a-table-s-and-a-string-s-length-without-len
+rawlen-rejects-a-function-a-closure-and-a-userdata
 with-no-le-is-not-b-a-through-lt

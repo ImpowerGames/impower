@@ -12,8 +12,8 @@ use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
 use super::buffer::Buffer;
-use super::pattern::{ESCAPE, Given, Match, Work, raised};
-use super::{Search, give, is_anchored, matched, push_captures, take_string};
+use super::pattern::{ESCAPE, Given, Match, Work};
+use super::{Search, give, is_anchored, matched, push_captures, raised, take_string};
 use crate::arguments;
 
 /// The place of the subject among the arguments.

@@ -1,1 +1,14 @@
+a-string-s-member-is-its-string-library-function
 a-table-receiver-calls-its-own-field-of-the-same-name
+abc-byte-1-2-gives-what-string-byte-abc-1-2-gives
+abc-byte-1-2-gives-what-string-byte-abc-1-2-gives-2
+abc-contains-b-gives-what-string-contains-abc-b-gives
+abc-contains-b-gives-what-string-contains-abc-b-gives-2
+d-s-format-5-x-gives-what-string-format-d-s-5-x-gives
+d-s-format-5-x-gives-what-string-format-d-s-5-x-gives-2
+i-4-pack-1-len-gives-what-string-pack-i-4-1-len-gives
+i-4-pack-1-len-gives-what-string-pack-i-4-1-len-gives-2
+i-4-packsize-gives-what-string-packsize-i-4-gives
+i-4-packsize-gives-what-string-packsize-i-4-gives-2
+i-4-unpack-abcd-gives-what-string-unpack-i-4-abcd-gives
+i-4-unpack-abcd-gives-what-string-unpack-i-4-abcd-gives-2

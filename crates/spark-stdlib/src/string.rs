@@ -17,7 +17,7 @@ mod replace;
 use alloc::vec::Vec;
 use core::ops::Range;
 
-use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
+use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction, ScriptError};
 use spark_vm::value::Value;
 
 use crate::arguments;
@@ -97,6 +97,11 @@ fn method(context: &mut NativeContext<'_>, function: NativeFunction) -> Result<u
     } else {
         alloc::format!("attempt to index {kind} with '{name}'")
     }))
+}
+
+/// The error that says `message`, for a function that has no context to make it with.
+fn raised(message: impl Into<Vec<u8>>) -> NativeFault {
+    ScriptError::message(message).into()
 }
 
 /// Pushes the string of `bytes` as the one result.

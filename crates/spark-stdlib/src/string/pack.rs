@@ -13,8 +13,7 @@ use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
 use super::buffer::{Buffer, LONGEST};
-use super::pattern::raised;
-use super::{give, placed};
+use super::{give, placed, raised};
 use crate::arguments;
 
 /// The most bytes a whole number takes.

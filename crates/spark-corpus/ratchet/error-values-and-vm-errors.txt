@@ -8,5 +8,6 @@ error-through-a-local-alias-returns-the-table
 error-with-no-argument-raises-nil
 pcall-error-t-returns-the-table
 pcall-returns-the-table-error-raised
+string-format-raises-for-a-table-under-s-before-its-tostring-runs
 xpcall-returns-error-in-error-handling-when-its-handler-fails
 xpcall-s-handler-receives-the-value

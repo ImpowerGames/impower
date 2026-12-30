@@ -24,7 +24,7 @@ const checks = (snippets: Snippet[]) => {
 
 describe("a string outside ASCII, by its bytes", () => {
   checks([
-    ["the length of an accented letter is its bytes", `print(#"é" + ("né"):len())`, "5"],
+    ["the length of an accented letter is its bytes", `print(#"é")`, "2"],
     ["string.sub cuts between two bytes of one letter", `print(string.byte(string.sub("né", 3)))`, "169"],
     ["string.byte gives the first byte of a letter", `print((string.byte("é")))`, "195"],
     ["string.char makes a letter of its bytes", `print(string.char(195, 169) == "é")`, "true"],

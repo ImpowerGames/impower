@@ -7,6 +7,8 @@ calls-the-builtin-again-once-a-scene-sets-the-name-to-nil
 calls-the-builtin-when-a-store-through-another-name-writes-some-7d560cb4
 calls-the-field-of-a-nested-table
 calls-the-member-of-a-declared-global
+calls-the-member-of-a-library-stored-in-the-globals-table-and-l-a057467e
+calls-the-member-of-a-parameter-and-of-a-local
 calls-the-new-value-a-scene-stores-in-the-globals-table
 calls-the-new-value-a-scene-stores-through-another-name-of-the-5ce76fc8
 calls-the-new-value-a-scene-stores-under-a-computed-key
@@ -15,6 +17,7 @@ calls-the-new-value-from-a-closure-written-above-the-assignment
 calls-the-new-value-from-another-function
 calls-the-new-value-later-in-the-same-function
 calls-the-new-value-on-the-next-line-of-a-scene
+calls-the-string-library-on-a-string
 does-not-measure-its-argument
 gives-a-library-its-constants-and-functions-back
 is-not-the-builtin-when-the-value-is-false
@@ -39,8 +42,10 @@ is-the-builtin-in-a-closure-written-above
 is-the-builtin-later-in-the-same-function
 is-the-library-s-inside-the-declaration-that-takes-the-library-s-name
 is-the-library-s-when-nothing-hides-it
+leaves-a-colon-call-on-a-string-as-it-was
 passes-exactly-the-arguments-written
 passes-the-arguments-the-new-value-takes
+raises-an-error-when-the-field-is-missing
 takes-and-gives-as-many-values-as-the-builtin-does
 writes-a-builtin-s-name
 writes-the-library-s-own-value-when-nothing-hides-it

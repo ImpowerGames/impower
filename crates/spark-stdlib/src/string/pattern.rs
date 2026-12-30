@@ -13,7 +13,9 @@ use core::mem;
 use core::ops::Range;
 
 use spark_vm::Meter;
-use spark_vm::native::{NativeFault, ScriptError};
+use spark_vm::native::NativeFault;
+
+use super::raised;
 
 /// The most choices the matcher keeps at once. Luau's matcher may be in 200 calls of itself (`LUAI_MAXCCALLS`), the first of which goes back to nothing.
 const MOST_CHOICES: usize = 199;
@@ -29,11 +31,6 @@ pub(super) const ESCAPE: u8 = b'%';
 
 /// The characters that mean something else than themselves in a pattern.
 const SPECIALS: &[u8] = b"^$*+?.([%-";
-
-/// The error that says `message`.
-pub(super) fn raised(message: impl Into<Vec<u8>>) -> NativeFault {
-    ScriptError::message(message).into()
-}
 
 /// The steps of work one call of a library function has taken, a step for each byte it looked at.
 ///

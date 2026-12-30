@@ -13,8 +13,8 @@ use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
 use super::buffer::Buffer;
-use super::give;
-use super::pattern::{ESCAPE, raised};
+use super::pattern::ESCAPE;
+use super::{give, raised};
 use crate::arguments;
 
 /// The most flags a directive has, which is one of each kind.

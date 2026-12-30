@@ -1,12 +1,12 @@
 //! A string that a library function puts together piece by piece.
 //!
-//! A [`Buffer`] holds the bytes so far. A piece that would make it longer than a string can be, or that the machine has no memory for, raises Luau's error and is not added, so a script that asks for a huge string is told so and the VM goes on.
+//! A [`Buffer`] holds the bytes so far. A piece that would make it longer than a string can be, or that the machine has no memory for, raises Luau's error and is not added, so a script that asks for a huge string is told so.
 
 use alloc::vec::Vec;
 
 use spark_vm::native::NativeFault;
 
-use super::pattern::raised;
+use super::raised;
 
 /// The most bytes a string has, which is Luau's limit (`MAXSSIZE`).
 pub(super) const LONGEST: usize = 1 << 30;
