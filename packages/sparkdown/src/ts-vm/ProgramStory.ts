@@ -1221,10 +1221,10 @@ export class ProgramStory {
     this._chosenAt = null;
     this._currentBeat = null;
     this._state.DiscardLineEnd();
-    this.passArguments(args);
     const entry = this.flowEntryTarget(target);
     if (entry) {
-      arrangeArgsFor(this, entry, args?.length ?? 0);
+      this.passArguments(args);
+      arrangeArgsFor(this, entry, args.length);
     }
     this._stateIsPristine = false;
     this._state.currentTurnIndex += 1;
@@ -1326,9 +1326,9 @@ export class ProgramStory {
     if (scene && target.entry.sequence !== scene) {
       this.countEntered(target.entry.sequence, scene.flow);
     }
-    this.passArguments(args);
     if (target.bindings > 0) {
-      arrangeArgsFor(this, target, args?.length ?? 0);
+      this.passArguments(args);
+      arrangeArgsFor(this, target, args.length);
     }
 
     const beat = this.currentBeat();
@@ -2331,8 +2331,6 @@ export class ProgramStory {
     const w0 = chunk[at]!;
     const arg = chunk[at + 1]!;
     const flags = flagsOf(w0);
-    const thread = this._threadEntry;
-    this._threadEntry = false;
     position.offset += 2;
     switch (opOf(w0)) {
       case Op.LineStart:
@@ -2579,7 +2577,7 @@ export class ProgramStory {
           if (!(flags & JUMP_ARGUMENTS)) {
             this.padVariadicFlow(arg);
           }
-          this.callTunnel(arg, thread);
+          this.callTunnel(arg, this.beginsThread(chunk, position));
           break;
         }
         const target = this.targetOf(arg);
@@ -2595,7 +2593,7 @@ export class ProgramStory {
         if (flags & CALL_TUNNEL) {
           this.callTunnel(
             this.symbolOfVariable(this.root.table.strings[arg]!),
-            thread,
+            this.beginsThread(chunk, position),
           );
           break;
         }
@@ -2668,13 +2666,13 @@ export class ProgramStory {
         if (!(flags & JUMP_ARGUMENTS)) {
           this.padVariadicFlow(arg);
         }
-        this.jumpTo(arg, undefined, thread);
+        this.jumpTo(arg, undefined, this.beginsThread(chunk, position));
         break;
       case Op.JumpVar:
         this.jumpTo(
           this.symbolOfVariable(this.root.table.strings[arg]!),
           undefined,
-          thread,
+          this.beginsThread(chunk, position),
         );
         break;
       case Op.TunnelReturn:
@@ -2686,7 +2684,6 @@ export class ProgramStory {
           entry: position.entry,
           offset: position.offset + arg,
         });
-        this._threadEntry = true;
         break;
       case Op.Visit:
         state.Visit(this.countId(arg));
@@ -3036,7 +3033,9 @@ export class ProgramStory {
       return;
     }
     this.stopFlow();
-    this.ending = "out";
+    if (!this._evaluating) {
+      this.ending = "out";
+    }
   }
 
   protected stopFlow(): void {
@@ -3104,6 +3103,15 @@ export class ProgramStory {
     );
     this.countEntered(place.sequence, left?.flow ?? -1);
     this.countLabelsAbove(place);
+  }
+
+  protected beginsThread(chunk: ProgramChunk, next: ProgramPosition): boolean {
+    const before = next.offset - 4;
+    return (
+      before >= 0 &&
+      opOf(chunk[HEADER_WORDS + before]!) === Op.Thread &&
+      this._state.forkedIn(next)
+    );
   }
 
   protected keptFlowScopes(
@@ -3625,7 +3633,6 @@ export class ProgramStory {
   }
 
   protected _running: RunningInstruction | null = null;
-  protected _threadEntry = false;
   protected _evaluating = false;
 
   endedAt: number | null = null;

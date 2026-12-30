@@ -19,7 +19,7 @@ use crate::value::Value;
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
 pub(crate) const MOST_FRAMES: usize = 20_000;
 
-/// The most scopes a call stack holds open at once.
+/// How many scopes a call stack holds at the most when a frame opens one more. The scope each frame has of its own comes with the frame.
 pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
 /// One local variable: the declaration it is, and its value or the reference to its cell.

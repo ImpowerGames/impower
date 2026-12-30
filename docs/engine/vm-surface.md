@@ -193,7 +193,7 @@ A story that construction or `reset` left at its beginning needs no start: a run
 `target` is one of:
 
 - `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`.
-- `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
+- `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments. An argument past its parameters is dropped, and a label takes none.
 - `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in, and the address of a flow's first instruction enters the flow with them.
 
 Without `preset`, the story is placed with the globals, counts and seed it has. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
@@ -283,7 +283,7 @@ Takes the choice at `index` of the menu showing, begins a new turn and leaves th
 
 #### `end()`
 
-Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay. The story is no longer untouched. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
+Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay, and a closure that a global holds keeps the variables it captured. The story is no longer untouched. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
 
 #### `hasFunction(name)`
 
@@ -291,7 +291,7 @@ Whether `name` is the qualified name of a function or scene that `call` can run.
 
 #### `call(name, args)`
 
-Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one. Any other script function that the function calls, itself or through a library function that is given one, as `table.sort` is given a comparator, counts its visit as in a run. The threads and the tunnels of a scene run to their end as part of the call, and an end statement in it ends the call and not the story.
+Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in, and one past its parameters is dropped unless it takes a `...`. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one. Any other script function that the function calls, itself or through a library function that is given one, as `table.sort` is given a comparator, counts its visit as in a run. The threads and the tunnels of a scene run to their end as part of the call, and an end statement in it ends the call and not the story.
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.

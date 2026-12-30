@@ -136,10 +136,10 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Takes the story off its program: it stands nowhere, its stack holds nothing, no function is being called and no thread waits, and nothing runs until it is placed.
+    /// Takes the story off its program: it stands nowhere, its stack holds nothing, no function is being called and no thread waits, and nothing runs until it is placed. Every thread ends, so a closure that outlives the story's flow keeps what the thread that made it held.
     pub(super) fn stop(&mut self) {
+        while self.end_thread(0) {}
         self.halt();
-        self.threads.clear();
         self.frames.reset();
     }
 

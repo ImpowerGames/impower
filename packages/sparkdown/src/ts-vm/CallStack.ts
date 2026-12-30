@@ -78,6 +78,13 @@ export class CallStack {
     );
   }
 
+  public End() {
+    for (const thread of this._threads) {
+      thread.CloseOpenUpvalues(this.cellBarrier);
+    }
+    this.Reset();
+  }
+
   public PushThread() {
     let newThread = this.currentThread.Copy();
     this._threadCounter++;

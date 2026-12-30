@@ -160,9 +160,13 @@ impl Story {
         flow_symbol(&self.program, self.executing?.sequence())
     }
 
-    /// Whether the instruction that is executing is the first of a forked thread, which is the one right after a `Thread` in its statement.
+    /// Whether the instruction that is executing is the first of a forked thread, which is the one right after a `Thread` in the statement that the waiting thread goes on in.
     fn forked_here(&self) -> Forked {
         let forks = self.executing.is_some_and(|at| {
+            let resumes = self.threads.resume();
+            if resumes.is_none_or(|resume| resume.at(0) != at.at(0)) {
+                return false;
+            }
             let before = at.instruction().checked_sub(1);
             let chunk = self.chunk(at.sequence(), at.entry());
             let before = before.and_then(|before| chunk?.code().get(before as usize));
@@ -238,11 +242,12 @@ fn wrong_end(expected: FlowEnd) -> Fault {
 #[cfg(test)]
 mod tests {
     use spark_corpus::{Code, Packed, Scene, Statement};
-    use spark_program::DivertArguments;
+    use spark_program::{Address, DivertArguments, Instruction};
 
-    use crate::fixture::{number, run, vm};
+    use crate::fixture::{address_where, number, run, vm};
+    use crate::literal::Literal;
     use crate::value::SurfaceValue;
-    use crate::vm::{Ending, RunOptions, Stop};
+    use crate::vm::{Ending, RunOptions, StartTarget, Stop};
 
     #[test]
     fn a_tunnel_that_enters_itself_without_end_raises_an_overflow() {
@@ -260,6 +265,29 @@ mod tests {
             }
         ));
         assert_eq!(ran.diagnostics[0].message, "stack overflow");
+    }
+
+    #[test]
+    fn a_start_at_the_divert_of_a_thread_statement_forks_no_thread() {
+        let fork = Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.inner")]);
+        let mut packed = Packed::new();
+        packed.add_scene(Scene::named("start", &[fork]).parameters(&["a"]));
+        let inner = Statement::new(&[Code::get("a"), Code::global("seen"), Code::Done]);
+        packed.add_scene(Scene::named("start.inner", &[inner]));
+        let mut vm = vm(&packed);
+        let thread = address_where(&vm, |code| matches!(code, Instruction::Thread { .. }));
+        let start = |offset: u32| StartTarget::Address {
+            address: Address::new(thread.chunk(), offset),
+            arguments: Some(&[Literal::Number(5.0)]),
+        };
+
+        vm.start(&start(0)).unwrap();
+        run(&mut vm);
+        assert_eq!(vm.global("seen"), Ok(SurfaceValue::Nil));
+
+        vm.start(&start(2)).unwrap();
+        run(&mut vm);
+        assert_eq!(vm.global("seen"), Ok(number(5.0)));
     }
 
     #[test]

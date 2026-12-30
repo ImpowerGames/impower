@@ -59,11 +59,9 @@ impl Threads {
         self.waiting.len()
     }
 
-    /// Drops every thread that waits.
-    pub(crate) fn clear(&mut self) {
-        self.waiting.clear();
-        self.frames = 0;
-        self.scopes = 0;
+    /// Where the thread that waits for the one that runs goes on, or `None` where none waits.
+    pub(crate) fn resume(&self) -> Option<Position> {
+        self.waiting.last().map(|thread| thread.resume)
     }
 
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
@@ -113,7 +111,7 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// A stack overflow when the call stacks of the threads would hold more frames or scopes at once than one call stack can.
+    /// A stack overflow when the call stacks of the threads that wait and that of the fork would hold more frames or scopes together than one call stack can.
     pub(super) fn fork_thread(&mut self, to: u32) -> Result<(), Fault> {
         let at = self.executing.ok_or(VmAbort::Unlinked)?;
         if !self.threads.has_room_for(&self.frames) {

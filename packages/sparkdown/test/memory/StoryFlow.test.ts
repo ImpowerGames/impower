@@ -470,6 +470,80 @@ describe("threads", () => {
     ]);
   });
 
+  const OUTLIVED = (...last: readonly string[]) =>
+    lines(
+      "store get = nil",
+      "function held()",
+      "  return get()",
+      "end",
+      "scene start",
+      "  local x = 1",
+      "  & get = function() return x end",
+      "  & x = 2",
+      "  <- aside",
+      "  Start {x}.",
+      "  -> DONE",
+      "  label aside",
+      "  & x = 3",
+      "  Aside {get()}.",
+      ...last,
+      "end",
+      "scene other",
+      "  local x = 9",
+      "  Other {x} {get()}.",
+      "end",
+    );
+
+  const heldBy = (story: CorpusStory) => story.perform({ op: "call", name: "held", args: [] });
+
+  test.for([
+    ["an end statement in the fork", "  -> END"],
+    ["an error in the fork", "  {x + true}"],
+  ] as const)("a closure keeps its flow's variable, and not the fork's, once %s stops the story", ([, last], context) => {
+    const story = memoryStory(OUTLIVED(last), context);
+    expect(beatsOf(story)).toEqual(["Aside 3."]);
+    expect(heldBy(story)).toMatchObject({ ok: true, values: [2] });
+    start(story, "other");
+    expect(runText(story)).toBe("Other 9 2.");
+  });
+
+  test("a closure keeps its flow's variable once the story is stopped from outside or placed elsewhere", (context) => {
+    const story = memoryStory(OUTLIVED(), context);
+    expect(runText(story)).toBe("Aside 3.");
+    story.perform({ op: "end" });
+    expect(heldBy(story)).toMatchObject({ ok: true, values: [2] });
+    startOver(story);
+    expect(runText(story)).toBe("Aside 3.");
+    start(story, "other");
+    expect(runText(story)).toBe("Other 9 2.");
+  });
+
+  test("a start from inside a fork that has gone nowhere yet begins no thread", (context) => {
+    const story = memoryStory(
+      lines(
+        "scene start",
+        "  <- side",
+        "  Start.",
+        "end",
+        "scene side",
+        "  Side.",
+        "end",
+        "scene other(a)",
+        "  Other.",
+        "  -> .inner",
+        "branch inner",
+        "  Inner {a}.",
+        "end",
+        "end",
+      ),
+      context,
+    );
+    expect(story.perform({ op: "run", options: { steps: 1 } }).stop).toMatchObject({ kind: "stepLimit" });
+    expect(stackOf(story)).toEqual(["main.sd:2:3", "main.sd:2:3"]);
+    startAt(story, "main.sd:10:3", [5]);
+    expect(beatsOf(story)).toEqual(["Inner 5."]);
+  });
+
   test("an end inside a thread ends the story, and the flow it was forked from never goes on", (context) => {
     const story = memoryStory(
       lines("scene start", "  <- side", "  Never.", "end", "scene side", "  Side.", "  -> END", "end"),
@@ -579,17 +653,16 @@ describe("counts of visits and turns", () => {
   });
 
   test.for([
-    ["a table", "{ 1 }", "a table value."],
-    ["a function that returned nothing", "nothing()", "nil."],
-  ])("a count of %s is an error that says what it was given", ([, value, saw], context) => {
+    ["a table", ["  local x = { 1 }", "  Count {count.visits(x)}."], "a table value."],
+    ["what a function that returned nothing gives", ["  Count {count.visits(nothing())}."], "nil."],
+  ] as const)("a count of %s is an error that says what it was given", ([, written, saw], context) => {
     const story = memoryStory(
       lines(
         "function nothing()",
         "  return",
         "end",
         "scene start",
-        `  local x = ${value}`,
-        "  Count {count.visits(x)}.",
+        ...written,
         "end",
       ),
       context,
@@ -682,6 +755,36 @@ describe("where a story starts", () => {
     start(story, "tell", [8, 9, 10]);
     run(story);
     expect(story.perform({ op: "global", name: "took" })).toEqual({ op: "global", ok: true, value: 8 });
+  });
+});
+
+describe("arguments that a flow has no parameter for", () => {
+  const TAKES_NONE = lines(
+    "store seen = nil",
+    "scene start",
+    "  local to = -> pair",
+    "  label late",
+    "  & to = -> pair",
+    "  -> to",
+    "end",
+    "scene pair(a)",
+    "  & seen = a",
+    "end",
+    "scene leaves",
+    "  -> DONE",
+    "end",
+  );
+
+  test.for(["start", "start.late"])("a start at %s drops them", (name, context) => {
+    const story = memoryStory(TAKES_NONE, context);
+    start(story, name, [42]);
+    expect(beatsOf(story)).toEqual([]);
+    expect(story.perform({ op: "global", name: "seen" })).toEqual({ op: "global", ok: true, value: null });
+  });
+
+  test("a call of a scene from outside drops them and returns nothing", (context) => {
+    const story = memoryStory(TAKES_NONE, context);
+    expect(story.perform({ op: "call", name: "leaves", args: [42] })).toMatchObject({ ok: true, values: [] });
   });
 });
 
