@@ -161,6 +161,29 @@ describe("a text given to a written table type (I-4869)", { timeout: LIMIT }, ()
       expect(await inBothModes(text("Opt", "mixed"), { [OTHER]: stores })).toEqual(await inBothModes(stores.replace(TYPES, "") + text("Opt", "mixed")));
     });
 
+    test.each([
+      ["string | number", "Opt | number", '"slow"'],
+      ["Mood | number", "Opt | number", '"calm"'],
+      ["string | boolean", "Opt | boolean", '"slow"'],
+      ["string | number | nil", "Opt | number", '"slow"'],
+    ])("the text in `%s` does not fit `%s`", async (written, type, value) => {
+      const store = lines(`store some: ${written} = ${value}`);
+      const text = kind(`timing: ${type} = nil :: any`) + inScene("& print(new hero({ timing = some }))");
+      for (const found of [await inBothModes(store + text), await inBothModes(text, { [OTHER]: TYPES + store })]) expect(found.map((report) => report.split(": ")[0])).toEqual(["some"]);
+      expect(await inBothModes(giving(`timing: ${type} = nil :: any`, `timing = ${value} :: (${written})`))).toHaveLength(1);
+      expect(await inBothModes(store + text.replace(type, `${type} | string`))).toHaveLength(written.includes("nil") ? 1 : 0);
+    });
+
+    test.each(["number?", "boolean?", "number | boolean"])("a store of `%s` in another file is checked as one in the same file", async (written) => {
+      const store = lines(`store some: ${written} = ${written.startsWith("n") ? "5" : "true"}`);
+      for (const type of ["string", "Mood", "number | boolean | nil"]) {
+        const text = kind(`mood: ${type} = nil :: any`) + inScene("& print(new hero({ mood = some }))");
+        const found = await inBothModes(store + text);
+        expect(found).toHaveLength(type.endsWith("nil") ? 0 : 1);
+        expect(await inBothModes(text, { [OTHER]: store })).toEqual(found);
+      }
+    });
+
     test("a field of a store in brackets", async () => {
       const held = lines('store held = { tone = "calm", word = "slow" }');
       expect(await inBothModes(held + kind('mood: Mood = "calm"') + inScene("& print(new hero({ mood = (held).tone }))"))).toEqual([]);
@@ -278,6 +301,17 @@ describe("a store or a constant that starts with a word (I-4871)", { timeout: LI
     const text = (value: string) => giving(`mood: ${type} = ${right}`, "mood = tone", lines(`store tone = ${value}`));
     expect(await inBothModes(text(right))).toEqual([]);
     expect(await inBothModes(text(bad))).toEqual([wrong("tone", type, bad)]);
+  });
+
+  test("a number, whatever type the store is written with", async () => {
+    for (const written of ["number?", "number | boolean", "string | number"]) {
+      const store = lines(`store many: ${written} = 5`);
+      const text = (type: string) => giving(`size: ${type} = nil :: any`, "size = many");
+      for (const [own, files] of [[store, {}], ["", { [OTHER]: store }]] as const) {
+        expect(await inBothModes(own + text("number"), files)).toEqual([]);
+        expect(await inBothModes(own + text("Mood"), files)).toEqual([wrong("many", WORDS, "number")]);
+      }
+    }
   });
 
   test("a wrong kind of value keeps its message", async () => {

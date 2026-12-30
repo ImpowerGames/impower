@@ -498,12 +498,12 @@ class DefinitionValues {
     const place = this.typeGiven(expr, expected, path);
     const given = this.withKnownValues(expr);
     const isLiteral = literalType(given) !== undefined;
-    const elsewhere = given === expr ? this.typeOfValue(expr, path, written) : undefined;
+    const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : !isLiteral && (this.assigned(path, written)?.storyText ?? true);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
-    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(given, keepsWords);
+    const value = isEmpty ? new AstExprTable(expr.location, []) : elsewhere && given === expr ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(given, keepsWords);
     const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
     if (annotation === undefined || takesNoTable(expected)) return;
@@ -524,8 +524,8 @@ class DefinitionValues {
   }
 
   private textGiven(expr: AstExpr): AstExpr | undefined {
-    const types = this.startingTypes(expr)?.filter((type) => !(type instanceof AstTypeOptional));
-    return types && types.length > 0 && types.every(isTextType) ? valueOfTypes(expr.location, types) : undefined;
+    const types = this.startingTypes(expr)?.filter(isTextType) ?? [];
+    return types.length > 0 ? valueOfTypes(expr.location, types) : undefined;
   }
 
   private withKnownValues(expr: AstExpr): AstExpr {
@@ -535,7 +535,7 @@ class DefinitionValues {
   private knownValue(expr: AstExpr): AstExpr | undefined {
     if (globalAt(expr) === undefined) return undefined;
     const types = this.startingTypes(expr);
-    if (!types?.some((type) => isTextType(type) || type instanceof AstTypeSingletonBool)) return undefined;
+    if (!types || types.every((type) => type instanceof AstTypeOptional)) return undefined;
     const value = valueOfTypes(expr.location, types);
     return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
   }
