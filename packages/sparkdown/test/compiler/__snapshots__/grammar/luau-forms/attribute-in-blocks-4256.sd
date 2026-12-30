@@ -13,7 +13,7 @@ scene start
   elseif true then
     @native --[[c]] local function f() return 7 end
   else
-    @native local x = 1
+    @native local function f() return 7 end
   end
   repeat
     @native local function f() return 7 end
