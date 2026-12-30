@@ -7,6 +7,7 @@ code-that-follows-a-story-s-block-comment-is-read
 in-a-function-s-body
 in-a-scene-and-a-declaration-outside-a-function
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-1136ff68
+is-read-function-local-v-if-c-then-1-else-2-return-v-end-1c31538f
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-9530b675
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-b1b53dd3
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-b4a5c34a
@@ -14,6 +15,7 @@ is-read-function-local-v-if-c-then-1-else-2-return-v-end-d1ccd02e
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-d4bcf137
 is-read-function-local-v-if-c-then-1-else-2-return-v-end-f7ead8bd
 is-read-if-c-then-1-else-2-0e5e64c4
+is-read-if-c-then-1-else-2-406bd030
 is-read-if-c-then-1-else-2-45818fc5
 is-read-if-c-then-1-else-2-6edc38c3
 is-read-if-c-then-1-else-2-d92d8f2e
