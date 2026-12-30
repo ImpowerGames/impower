@@ -102,6 +102,7 @@ export interface WriteImageParams {
   reportsExit?: boolean;
   bends?: boolean;
   startsWithLine?: true;
+  returns?: string[];
   settles?: true;
 }
 
