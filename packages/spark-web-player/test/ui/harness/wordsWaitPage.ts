@@ -578,20 +578,42 @@ const answersWhileHidden = (ms: number): Promise<boolean> =>
     return holds(answered);
   });
 
-const answersOnceHidden = (paused: boolean): Promise<{ seen: boolean; hidden: boolean; resumed: boolean }> =>
+export type PausedWhen = "never" | "before the line is due" | "before the line comes";
+
+export interface OnceHidden {
+  before: boolean;
+  hidden: boolean;
+  resumed: boolean;
+  answered: boolean;
+}
+
+const shownOnceHidden = (paused: PausedWhen): Promise<OnceHidden> =>
   withoutFrames(async (hide) => {
+    const ui = player().ui;
+    const old = text();
+    const shown = () => text() !== old;
+    if (paused === "before the line comes") {
+      hide();
+      ui.onPause();
+    }
     click();
-    await holds(() => player().ui.batchWaiting);
-    if (paused) {
+    if (!(await holds(() => told.some(({ method }) => method === "ui/start-words")))) {
+      throw new Error("no line came");
+    }
+    if (paused === "before the line is due") {
       holdGame(true);
     }
-    const seen = await holds(answered, 400);
-    hide();
-    const hidden = await holds(answered, 400);
-    if (paused) {
+    const before = await holds(shown, 400);
+    if (paused !== "before the line comes") {
+      hide();
+    }
+    const hidden = await holds(shown, 400);
+    if (paused === "before the line comes") {
+      ui.onUnpause();
+    } else if (paused !== "never") {
       holdGame(false);
     }
-    return { seen, hidden, resumed: await holds(answered) };
+    return { before, hidden, resumed: await holds(shown), answered: await holds(answered) };
   });
 
 async function heldMotion(busyBefore: number, busyAfter: number): Promise<{ held: number; frames: number[] }> {
@@ -639,7 +661,7 @@ const text = (): string => letters(".box .content").text;
   soundsFrom,
   askAloneWhileGrowing,
   answersWhileHidden,
-  answersOnceHidden,
+  shownOnceHidden,
   breakWith,
   giveBack,
   lateStarts: () => lateStarts,

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { boot, FADES, LONG, onPage, openWordsPage, SOURCE } from "./harness/wordsWaitBrowser";
+import type { PausedWhen } from "./harness/wordsWaitPage";
 
 openWordsPage();
 
@@ -14,13 +15,24 @@ describe("in Chromium, a page that is hidden paints no frame, and a line does no
     });
   }, 120_000);
 
-  test.each([
-    ["a line that waits for a frame is applied and answered when the page hides", false, { seen: false, hidden: true, resumed: true }],
-    ["a line that waits while the game is paused stays off the hidden page until the game goes on", true, { seen: false, hidden: false, resumed: true }],
-  ])("%s", async (_, paused, answers) => {
+  const shownOnceHidden = async (paused: PausedWhen) => {
+    let line: unknown;
     await onPage(async (page) => {
       await boot(page, LINE, 40);
-      expect(await page.evaluate((paused) => (window as any).wordsProbe.answersOnceHidden(paused), paused)).toEqual(answers);
+      line = await page.evaluate((paused) => (window as any).wordsProbe.shownOnceHidden(paused), paused);
     });
+    return line;
+  };
+
+  test("a line that waits for a frame is applied and answered when the page hides", async () => {
+    expect(await shownOnceHidden("never")).toEqual({ before: false, hidden: true, resumed: true, answered: true });
   }, 120_000);
+
+  test.each<PausedWhen>(["before the line is due", "before the line comes"])(
+    "a game paused %s keeps the line off the hidden page until the game goes on",
+    async (paused) => {
+      expect(await shownOnceHidden(paused)).toEqual({ before: false, hidden: false, resumed: true, answered: true });
+    },
+    120_000,
+  );
 });
