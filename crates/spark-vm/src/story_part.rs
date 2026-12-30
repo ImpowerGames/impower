@@ -5,6 +5,7 @@
 //! Outside the VM a part is a map of its kind and what the kind holds, as `docs/engine/vm-surface.md` gives it. [`StoryPart::plain`] writes that map, and [`StoryPart::read`] reads one back.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -318,7 +319,7 @@ impl StoryPart {
         fields.finish()
     }
 
-    /// The part that `plain` is the plain form of, or `None` where it is the form of none. A field that a part of the kind does not have is passed over.
+    /// The part that `plain` is the plain form of, or `None` where it is the form of none. A field that a part of the kind does not have is passed over. Where a map names a key twice, the later entry stands, and a later nil entry clears the earlier one.
     #[must_use]
     pub fn read(plain: &SurfaceValue) -> Option<Self> {
         read_part(plain, MOST_NESTED)
@@ -453,9 +454,26 @@ fn texts_of(value: &SurfaceValue) -> Option<Vec<Box<[u8]>>> {
     values_of(value)?.iter().map(text_of).collect()
 }
 
+/// The entries of `entries` that stand, in the order of their keys: the last one of each key, unless that is nil.
+fn standing(entries: &[Entry]) -> Vec<&Entry> {
+    let mut places: BTreeMap<&[u8], usize> = BTreeMap::new();
+    let mut kept: Vec<&Entry> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let place = places.get(&*entry.0).copied();
+        if let Some(held) = place.and_then(|place| kept.get_mut(place)) {
+            *held = entry;
+        } else {
+            places.insert(&entry.0, kept.len());
+            kept.push(entry);
+        }
+    }
+    kept.retain(|(_, value)| *value != SurfaceValue::Nil);
+    kept
+}
+
 /// The field `name` of `fields`, which nil leaves out.
 fn field<'plain>(fields: &'plain [Entry], name: &[u8]) -> Option<&'plain SurfaceValue> {
-    let held = fields.iter().find(|(key, _)| **key == *name);
+    let held = fields.iter().rev().find(|(key, _)| **key == *name);
     held.map(|(_, value)| value)
         .filter(|value| **value != SurfaceValue::Nil)
 }
@@ -504,7 +522,7 @@ fn read_tag(plain: &SurfaceValue) -> Option<CompiledTag> {
         return closing.then_some(CompiledTag::Closing { name });
     }
     let read_look = |look: &SurfaceValue| {
-        let styles = entries_of(look)?.iter();
+        let styles = standing(entries_of(look)?).into_iter();
         styles
             .map(|(key, style)| Some((key.clone(), text_of(style)?)))
             .collect()
@@ -520,7 +538,7 @@ fn read_tag(plain: &SurfaceValue) -> Option<CompiledTag> {
 }
 
 fn read_clauses(plain: &SurfaceValue) -> Option<Clauses> {
-    let clauses = entries_of(plain)?.iter();
+    let clauses = standing(entries_of(plain)?).into_iter();
     let clauses = clauses.map(|(word, value)| {
         let value = match value {
             SurfaceValue::String(text) => ClauseValue::Text(text.clone()),
@@ -1119,6 +1137,59 @@ mod tests {
         let open = [("name", string("b")), ("closes", SurfaceValue::Bool(false))];
         assert_eq!(part("tag", "tag", map(&open)), None);
         assert_eq!(StoryPart::read(&string("a")), None);
+    }
+
+    #[test]
+    fn the_later_of_two_entries_for_a_key_stands_and_a_nil_one_clears_it() {
+        let string = |text: &str| SurfaceValue::String(text.as_bytes().into());
+        let map = |entries: &[(&str, SurfaceValue)]| {
+            let entries = entries.iter();
+            let entries = entries.map(|(key, value)| (key.as_bytes().into(), value.clone()));
+            SurfaceValue::Map(entries.collect())
+        };
+        let (one, two) = (SurfaceValue::Number(1.0), SurfaceValue::Number(2.0));
+        let part = |entry| map(&[("kind", string("text")), ("text", string("a")), entry]);
+        let tag = |entries: &[(&str, SurfaceValue)]| {
+            map(&[("kind", string("tag")), ("tag", map(entries))])
+        };
+        let load = |clauses: &[(&str, SurfaceValue)]| {
+            let assets = ("assets", SurfaceValue::List(Vec::new()));
+            let load = [("kind", string("load")), assets, ("clauses", map(clauses))];
+            map(&[("kind", string("directive")), ("directive", map(&load))])
+        };
+        let same = |twice: &SurfaceValue, once: &SurfaceValue| {
+            let read = StoryPart::read(once);
+            assert!(read.is_some(), "{once:?}");
+            assert_eq!(StoryPart::read(twice), read);
+        };
+
+        same(
+            &part(("text", string("b"))),
+            &map(&[("kind", string("text")), ("text", string("b"))]),
+        );
+        assert_eq!(StoryPart::read(&part(("text", SurfaceValue::Nil))), None);
+        let closes = [("name", string("b")), ("closes", SurfaceValue::Bool(true))];
+        let [name, closes] = closes;
+        let opens = ("closes", SurfaceValue::Bool(false));
+        assert_eq!(StoryPart::read(&tag(&[name.clone(), closes, opens])), None);
+        let looks = [("x", string("1")), ("y", string("2")), ("x", string("3"))];
+        same(
+            &tag(&[name.clone(), ("look", map(&looks))]),
+            &tag(&[
+                name,
+                ("look", map(&[("x", string("3")), ("y", string("2"))])),
+            ]),
+        );
+        let cleared = ("on", SurfaceValue::Nil);
+        same(
+            &load(&[
+                ("after", one.clone()),
+                ("on", one),
+                ("after", two.clone()),
+                cleared,
+            ]),
+            &load(&[("after", two)]),
+        );
     }
 
     #[test]

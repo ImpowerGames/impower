@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use crate::heap::{Heap, Table};
+use crate::num::number_text;
 use crate::story_part::{MOST_LEVELS, StoryPart, append_part};
 use crate::value::{SurfaceValue, Value};
 
@@ -271,7 +272,7 @@ fn literal_of_plain(plain: &SurfaceValue) -> Literal {
     }
 }
 
-/// The plain data that `literal` writes, where `depth` more tables may nest: a table whose entries all have string keys as a map, and one whose entries have none as a list. `None` for any other table, and for one nested deeper, which a list that holds it leaves out.
+/// The plain data that `literal` writes: a table whose entries have no keys as a list, and one whose entries all have keys as a map, under the text of each key. `None` where a table inside it is neither, or has a key that is nil or a table. `depth` more tables may nest, and a table nested deeper is written as false, which no field of a part takes: only a directive that story text leaves out for its depth is written past that.
 fn plain_of_literal(literal: &Literal, depth: usize) -> Option<SurfaceValue> {
     let table = match literal {
         Literal::Nil => return Some(SurfaceValue::Nil),
@@ -280,17 +281,23 @@ fn plain_of_literal(literal: &Literal, depth: usize) -> Option<SurfaceValue> {
         Literal::String(string) => return Some(SurfaceValue::String(string.clone())),
         Literal::Table(table) => table,
     };
-    let inside = depth.checked_sub(1)?;
+    let Some(inside) = depth.checked_sub(1) else {
+        return Some(SurfaceValue::Bool(false));
+    };
     if table.entries.iter().all(|entry| entry.key.is_none()) {
         let values = table.entries.iter();
-        let values = values.filter_map(|entry| plain_of_literal(&entry.value, inside));
-        return Some(SurfaceValue::List(values.collect()));
+        let values = values.map(|entry| plain_of_literal(&entry.value, inside));
+        return Some(SurfaceValue::List(values.collect::<Option<_>>()?));
     }
-    let entries = table.entries.iter().map(|entry| match &entry.key {
-        Some(Literal::String(key)) => Some((key.clone(), plain_of_literal(&entry.value, inside)?)),
-        None | Some(Literal::Nil | Literal::Bool(_) | Literal::Number(_) | Literal::Table(_)) => {
-            None
-        }
+    let entries = table.entries.iter().map(|entry| {
+        let key = match &entry.key {
+            Some(Literal::String(key)) => key.clone(),
+            Some(Literal::Number(key)) => number_text(*key).into_bytes().into(),
+            Some(Literal::Bool(true)) => b"true"[..].into(),
+            Some(Literal::Bool(false)) => b"false"[..].into(),
+            None | Some(Literal::Nil | Literal::Table(_)) => return None,
+        };
+        Some((key, plain_of_literal(&entry.value, inside)?))
     });
     Some(SurfaceValue::Map(entries.collect::<Option<_>>()?))
 }
@@ -326,8 +333,8 @@ mod tests {
     use super::{Literal, LiteralEntry, LiteralTable, READ_DEPTH, WRITE_DEPTH};
     use crate::heap::{Closure, Heap, NativeIterator, NextError, Userdata};
     use crate::native::BuiltinId;
-    use crate::story_part::{CompiledTag, StoryPart};
-    use crate::value::{SymbolRef, Value};
+    use crate::story_part::{CompiledTag, MOST_NESTED, StoryPart};
+    use crate::value::{SurfaceValue, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> Literal {
         Literal::String(bytes.into())
@@ -532,6 +539,89 @@ mod tests {
         let literal = whole(vec![keyed(string(b"$parts"), whole(vec![item(unknown)]))]);
 
         assert!(matches!(heap.value_of_literal(&literal), Value::Table(_)));
+    }
+
+    /// The literal of story text whose one part is a `load` directive that has `fields` too.
+    fn load(fields: Vec<LiteralEntry>) -> Literal {
+        let mut directive = vec![keyed(string(b"kind"), string(b"load"))];
+        directive.extend(fields);
+        let part = whole(vec![
+            keyed(string(b"kind"), string(b"directive")),
+            keyed(string(b"directive"), whole(directive)),
+        ]);
+        whole(vec![keyed(string(b"$parts"), whole(vec![item(part)]))])
+    }
+
+    #[test]
+    fn a_literal_whose_parts_hold_a_value_that_no_part_takes_is_written_as_a_table() {
+        let field = |name: &[u8], value: Literal| keyed(string(name), value);
+        let assets =
+            |values: Vec<Literal>| field(b"assets", whole(values.into_iter().map(item).collect()));
+        let clauses = |entries| field(b"clauses", whole(entries));
+        let numbered = || whole(vec![keyed(Literal::Number(1.0), Literal::Number(1.0))]);
+        let mixed = || whole(vec![item(string(b"a")), field(b"b", Literal::Bool(true))]);
+        let mut deep = whole(vec![]);
+        for _ in 0..300 {
+            deep = whole(vec![item(deep)]);
+        }
+        let park = || string(b"park");
+        let named = |clauses| whole(vec![field(b"name", string(b"fade")), clauses]);
+        let effects = whole(vec![item(numbered()), item(named(clauses(vec![])))]);
+        let text = whole(vec![item(mixed())]);
+
+        let is_text =
+            |literal: &Literal| matches!(Heap::new().value_of_literal(literal), Value::Text(_));
+        assert!(is_text(&load(vec![assets(vec![park()]), clauses(vec![])])));
+        let word = keyed(Literal::Number(1.0), Literal::Number(2.0));
+        assert!(is_text(&load(vec![assets(vec![]), clauses(vec![word])])));
+        for refused in [
+            vec![assets(vec![park(), numbered()]), clauses(vec![])],
+            vec![assets(vec![park(), mixed()]), clauses(vec![])],
+            vec![assets(vec![park(), deep]), clauses(vec![])],
+            vec![assets(vec![]), clauses(vec![]), field(b"with", effects)],
+            vec![assets(vec![]), clauses(vec![]), field(b"text", text)],
+        ] {
+            assert!(!is_text(&load(refused.clone())), "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn the_most_deeply_nested_directive_is_written_with_all_it_holds() {
+        let looks = [(b"color"[..].into(), b"red"[..].into())];
+        let mut part = StoryPart::Tag {
+            tag: Arc::new(CompiledTag::Opening {
+                name: b"b"[..].into(),
+                argument: None,
+                level: None,
+                value: None,
+                class_name: None,
+                look: Some(looks.to_vec()),
+            }),
+        };
+        for _ in 0..MOST_NESTED {
+            let directive = SurfaceValue::Map(vec![
+                (b"kind"[..].into(), SurfaceValue::String(b"load"[..].into())),
+                (b"assets"[..].into(), SurfaceValue::List(vec![])),
+                (b"clauses"[..].into(), SurfaceValue::Map(vec![])),
+                (b"text"[..].into(), SurfaceValue::List(vec![part.plain()])),
+            ]);
+            let plain = SurfaceValue::Map(vec![
+                (
+                    b"kind"[..].into(),
+                    SurfaceValue::String(b"directive"[..].into()),
+                ),
+                (b"directive"[..].into(), directive),
+            ]);
+            part = StoryPart::read(&plain).unwrap();
+        }
+        let mut heap = Heap::new();
+        let text = Value::Text(heap.new_text(vec![part]));
+
+        let literal = heap.literal_of(text).unwrap();
+        let written = heap.value_of_literal(&literal);
+
+        assert!(matches!(written, Value::Text(_)));
+        assert_eq!(heap.literal_of(written), Some(literal));
     }
 
     #[test]

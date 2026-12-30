@@ -10,6 +10,7 @@ import {
   type RustVmModule,
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
+import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
 import type { CreateVm, Host, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
@@ -192,6 +193,8 @@ describe.skipIf(!WASM_DIR)(
       const handle = glue.createVm(program, noBytes, CORPUS_HOST).vm()!;
       expect(() => handle.run(Uint8Array.of(9))).toThrow(unread);
       expect(() => handle.call("twice", Uint8Array.of(9))).toThrow(unread);
+      expect(decodeCalled(handle.call("twice", encodeValues([2])))).toMatchObject({ ok: true, values: [4] });
+      expect(decodeRun(handle.run(noBytes)).stop.kind).toBe("beat");
 
       const created = createRustVm(program, CORPUS_HOST);
       if (!created.ok) {
