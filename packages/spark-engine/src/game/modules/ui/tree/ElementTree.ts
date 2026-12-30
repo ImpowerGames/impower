@@ -464,6 +464,10 @@ export class ElementTree {
     return found;
   }
 
+  elementsCalled(name: string): Element[] {
+    return this._root ? this.searchForAll(this._root, name).filter((el) => el.name === name) : [];
+  }
+
   textElements(target: string, names: NamesRead = "line"): Element[] {
     if (target.includes("#")) {
       return this.findElements(target, true, undefined, names);
@@ -514,12 +518,14 @@ export class ElementTree {
     admit?: (el: Element) => boolean,
   ): Element[] {
     if (!writes) {
-      const own = matches.filter((el) => !this._contentKinds.has(el));
-      const sharing = own.filter((el) => this.isNamed(el, name));
-      const elements = sharing.filter((el) => this.lineName(el) !== "");
-      const named = elements.length > 0 ? elements : sharing;
-      const exact = named.length > 0 ? named : matches.filter((el) => this.isNamed(el, name));
-      return exact.length > 0 ? exact : matches;
+      const elements = matches.filter((el) => !this._contentKinds.has(el));
+      const yields = (root: Element) =>
+        this._layoutRoots.has(root) && elements.some((el) => el !== root && this._layoutOf(el)?.element === root);
+      const reached = matches.filter((el) => !yields(el));
+      const own = reached.filter((el) => !this._contentKinds.has(el));
+      const named = own.filter((el) => this.isNamed(el, name));
+      const exact = named.length > 0 ? named : reached.filter((el) => this.isNamed(el, name));
+      return exact.length > 0 ? exact : reached;
     }
     const pool = admit ? matches.filter(admit) : matches;
     const named = pool.filter((el) => this.isNamed(el, name));

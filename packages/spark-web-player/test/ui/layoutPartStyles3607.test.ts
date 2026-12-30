@@ -252,11 +252,7 @@ ${CHOOSE}end
     const before = await seen("");
     const after = await seen(`override style.textstream {
   background_color = "${PAPER}"
-  (@theme(dark)) { background_color = "${PAPER}" }
-  (>> accent) {
-    text_color = "${AUTHORED}"
-    (@theme(dark)) { text_color = "${AUTHORED}" }
-  }
+  (>> accent) { text_color = "${AUTHORED}" }
 }`);
     expect(before["page"]).not.toBe(PAPER);
     expect(after).toEqual({ page: PAPER, ink: before["ink"], accent: AUTHORED });

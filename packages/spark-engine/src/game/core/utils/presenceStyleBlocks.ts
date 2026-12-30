@@ -1,6 +1,6 @@
 import { mayResizeBox, namesTransition, resizesBox, timesTransition } from "./boxSizeStyles";
 import { innerTargets, styleParts } from "./styleParts";
-import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutsReached, listedLayouts, walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
 export type PresenceStyleMotion = "show" | "hide";
@@ -26,24 +26,25 @@ const NO_LOOKS: PresenceLooks = { show: false, hide: false, layout: false, resiz
 
 const NAMES_LAYOUT = /(^|[\s,])layout([\s,]|$)/;
 
-const styleLooksCache = new WeakMap<object, Map<string, PresenceLooks>>();
-
 const scopeLooksCache = new WeakMap<object, WeakMap<object, Map<string, PresenceLooks>>>();
 
 const WAITING_INDICATOR = "continuemark";
 
-const looksOfStyle = (name: string, style: unknown): PresenceLooks => {
+const reachesNone = (name: string, keys: readonly string[], held: ReadonlySet<string>): boolean =>
+  innerTargets(name, keys)?.every((words) => words.some((word) => !held.has(word))) === true;
+
+const looksOfStyle = (name: string, style: unknown, held: ReadonlySet<string>): PresenceLooks => {
   const looks: PresenceLooks = { ...NO_LOOKS };
   let timesPresence = false;
   let sizesPresence = false;
-  const visit = (value: unknown, presence = false, within = false, keys: readonly string[] = []) => {
+  const visit = (value: unknown, presence: boolean, within: boolean, keys: readonly string[]) => {
     if (value == null || typeof value !== "object") {
       return;
     }
     const named = within || namesTransition(value);
     for (const [key, inner] of Object.entries(value)) {
       const path = [...keys, key];
-      if (key.includes(WAITING_INDICATOR) && innerTargets(name, path)?.every((words) => words.includes(WAITING_INDICATOR))) {
+      if (inner != null && typeof inner === "object" && reachesNone(name, path, held)) {
         continue;
       }
       if (typeof inner === "string" && key.includes("transition") && NAMES_LAYOUT.test(inner)) {
@@ -68,23 +69,9 @@ const looksOfStyle = (name: string, style: unknown): PresenceLooks => {
       visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key), named, path);
     }
   };
-  visit(style);
+  visit(style, false, false, []);
   looks.resize ||= timesPresence && sizesPresence;
   looks.arrivalResize ||= sizesPresence;
-  return looks;
-};
-
-const styleLooks = (styles: Record<string, unknown>, name: string): PresenceLooks => {
-  let cache = styleLooksCache.get(styles);
-  if (!cache) {
-    cache = new Map();
-    styleLooksCache.set(styles, cache);
-  }
-  let looks = cache.get(name);
-  if (!looks) {
-    looks = name.startsWith("$") || !Object.hasOwn(styles, name) ? NO_LOOKS : looksOfStyle(name, styles[name]);
-    cache.set(name, looks);
-  }
   return looks;
 };
 
@@ -98,6 +85,12 @@ const layoutNames = (sparkle: Sparkle, layout: string): Set<string> => {
     }
   });
   return names;
+};
+
+const namesUnder = (sparkle: NonNullable<Sparkle>, layout: string): Set<string> => {
+  const layouts = sparkle.layouts ?? {};
+  const listOf = (name: string) => listedLayouts(name, layouts[name]?.children, (entry) => Object.hasOwn(layouts, entry));
+  return new Set([layout, ...layoutsReached(listOf, layout)].flatMap((name) => [...layoutNames(sparkle, name)]));
 };
 
 export const presenceLooks = (
@@ -121,8 +114,12 @@ export const presenceLooks = (
   let looks = cache.get(layout);
   if (!looks) {
     looks = { ...NO_LOOKS };
+    const held = namesUnder(sparkle, layout);
     for (const name of layoutNames(sparkle, layout)) {
-      const own = styleLooks(styles, name);
+      if (name.startsWith("$") || !Object.hasOwn(styles, name)) {
+        continue;
+      }
+      const own = looksOfStyle(name, styles[name], held);
       looks.show ||= own.show;
       looks.hide ||= own.hide;
       looks.layout ||= own.layout;

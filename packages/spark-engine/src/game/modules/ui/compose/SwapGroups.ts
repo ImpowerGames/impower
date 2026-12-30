@@ -182,7 +182,7 @@ export class SwapGroups {
     return (
       this.holdsBack(element) &&
       !this.isTimed(element) &&
-      !hasFiniteHideMotion(this._port.styles(), [...new Set([...namesWithin(element), ...namesAround(element.parent)])])
+      !hasFiniteHideMotion(this._port.styles(), [...new Set(namesWithin(element))], namesAround(element.parent))
     );
   }
 

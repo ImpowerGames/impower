@@ -181,9 +181,11 @@ describe("the searches", () => {
     expect(ids(tree.textElements("line"))).toEqual([authoredLine.id]);
   });
 
-  test("a root that takes no line gives way to the element of its name, and answers to the name without one", () => {
-    const { tree, root, add, ids } = treeOf();
+  test("a root gives way to the element of its name inside it, and answers to the name without one", () => {
+    const layouts = new Map<Element, string>();
+    const { tree, root, add, ids } = treeOf(layouts);
     const hud = add(root, "hud");
+    layouts.set(hud, "hud");
     tree.noteLayoutRoot(hud, "");
     expect(ids(tree.findElements("hud"))).toEqual([hud.id]);
     expect(ids(tree.findElements("hud", true))).toEqual([]);
@@ -191,8 +193,14 @@ describe("the searches", () => {
     expect(ids(tree.findElements("hud"))).toEqual([element.id]);
     expect(ids(tree.findElements("hud", true))).toEqual([element.id]);
     const menu = add(root, "menu");
+    layouts.set(menu, "menu");
     tree.noteLayoutRoot(menu, "menu");
+    add(root, "row menu");
     expect(ids(tree.findElements("menu", true))).toEqual([menu.id]);
+    expect(ids(tree.findElements("menu"))).toEqual([menu.id]);
+    const classed = add(menu, "row menu");
+    expect(ids(tree.findElements("menu"))).toContain(classed.id);
+    expect(ids(tree.findElements("menu"))).not.toContain(menu.id);
   });
 
   test("a line takes the elements its labels admit, and a clear reaches them by their marks", () => {

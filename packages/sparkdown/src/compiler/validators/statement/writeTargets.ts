@@ -5,7 +5,7 @@ import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { lineTargetKey } from "../inputTables";
-import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
+import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS, LINE_ELEMENT_NAMED } from "../tables/layoutElements";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
 import diagnostics from "./writeTargets.diagnostics.ts";
@@ -211,7 +211,7 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
       emit(target, true);
       emit(lineTargetKey(target), true);
     }
-    if (!target || read.get(ELEMENT_NAMED, target)) return [];
+    if (!target || read.get(LINE_ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
     const hint = hintFor(target, read);
     if (!hint) {

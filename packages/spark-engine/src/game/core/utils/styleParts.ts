@@ -22,7 +22,12 @@ export const innerTargets = (name: string, keys: readonly string[]): string[][] 
 
 const hasConditions = (key: string): boolean => {
   const reading = readSelectorPath([key])?.[0];
-  return !reading || reading.atRules.length > 0 || reading.items.some((item) => /[:[]/.test(item));
+  return (
+    !reading ||
+    reading.atRules.length > 0 ||
+    reading.gameWideStates.length > 0 ||
+    reading.items.some((item) => /[:[]/.test(item))
+  );
 };
 
 const readParts = (name: string, style: Block): StylePart[] => {
@@ -50,17 +55,22 @@ const readParts = (name: string, style: Block): StylePart[] => {
   return [{ targets: [[name]], block: own }, ...parts];
 };
 
-const partsCache = new WeakMap<object, readonly StylePart[]>();
+const partsCache = new WeakMap<object, Map<string, readonly StylePart[]>>();
 
 export const styleParts = (styles: Record<string, unknown>, name: string): readonly StylePart[] => {
   const style = name && !name.startsWith("$") && Object.hasOwn(styles, name) ? styles[name] : undefined;
   if (!isBlock(style)) {
     return [];
   }
-  let parts = partsCache.get(style);
+  let cache = partsCache.get(style);
+  if (!cache) {
+    cache = new Map();
+    partsCache.set(style, cache);
+  }
+  let parts = cache.get(name);
   if (!parts) {
     parts = readParts(name, style);
-    partsCache.set(style, parts);
+    cache.set(name, parts);
   }
   return parts;
 };

@@ -212,6 +212,29 @@ end
     expect(missing("badge { image }")).toEqual([]);
   });
 
+  test("a picture in a layout's style is checked against that layout's own parts", () => {
+    const text = (badge: string) => `layout gallery {
+  ${badge}
+}
+
+define style.gallery {
+  (> badge) { image = "ui_box" }
+}
+
+override style.textbox {
+  (> background) { image = "ui_box" }
+}
+
+scene start
+  Hello.
+end
+`;
+    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => report.includes("no `image`"));
+    const background = "`textbox > background` has no `image` to show a picture in.";
+    expect(missing("badge")).toEqual(["`gallery > badge` has no `image` to show a picture in.", background]);
+    expect(missing("badge { image }")).toEqual([background]);
+  });
+
   test("a style's picture is checked again when the slot that lists its element moves or lists another layout", () => {
     const text = (subject: string) => `layout menu {
   panel {
@@ -224,7 +247,7 @@ layout gallery {
 }
 
 layout other {
-  badge
+  badge { image }
 }
 
 define style.${subject} {
@@ -245,11 +268,11 @@ end
     expect(missing(nested.edit(outside, inside))).toEqual(["`panel badge` has no `image` to show a picture in."]);
     expect(missing(nested.edit(inside, outside))).toEqual([]);
 
-    const listed = project(text("gallery"));
-    expect(missing(listed.compile())).toEqual(["`gallery badge` has no `image` to show a picture in."]);
+    const listed = project(text("menu"));
+    expect(missing(listed.compile())).toEqual(["`menu badge` has no `image` to show a picture in."]);
     expect(missing(listed.edit("slot { gallery }", "slot { other }"))).toEqual([]);
     expect(missing(listed.edit("slot { other }", "slot { gallery }"))).toEqual([
-      "`gallery badge` has no `image` to show a picture in.",
+      "`menu badge` has no `image` to show a picture in.",
     ]);
   });
 });

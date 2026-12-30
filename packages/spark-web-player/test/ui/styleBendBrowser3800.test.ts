@@ -61,6 +61,10 @@ replace layout action {
   content #clear { text }
 }
 
+override style.textbox {
+  top = 0
+}
+
 define style.frame {
   position = "absolute"
   left = 0

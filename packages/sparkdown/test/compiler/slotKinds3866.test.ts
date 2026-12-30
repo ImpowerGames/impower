@@ -96,9 +96,13 @@ describe("a kind of text whose layout is listed in several places, none under `t
     ["no line goes to it", LISTS("page", "page")],
     ["only a write goes to it", WRITTEN("(write status 80%)")],
     ["only an erase goes to it", WRITTEN("(erase status)")],
-    ["a line goes to it and it is a layout that no line opens", LISTS("textstream", "textstream").replace("@note:", "@textstream:")],
   ])("nothing is reported where %s", (_, text) => {
     expect(reports(text)).toEqual([]);
+  });
+
+  test("a line to a layout that no line opens is reported on the line alone", () => {
+    const text = LISTS("textstream", "textstream").replace("@note:", "@textstream:");
+    expect(reports(text)).toEqual([expect.stringMatching(/^warning 21:textstream: No layout shows `@textstream:` lines/)]);
   });
 });
 

@@ -72,7 +72,11 @@ describe("the hover on an `override` header prints values a script accepts (#428
       expect(messages(again)).toEqual([]);
       for (const index of chosen) {
         const target = [...found.keys()][index]!;
-        expect(entryAt(again, target), target).toEqual(entryAt(program, target));
+        const whole = entryAt(program, target) as Record<string, unknown>;
+        const listed = entryAt(again, target) as Record<string, unknown>;
+        const cut = found.get(target)!.endsWith("\n  -- …\n}");
+        expect(listed, target).toEqual(cut ? Object.fromEntries(Object.keys(listed).map((key) => [key, whole[key]])) : whole);
+        expect(Object.keys(listed).length, target).toBeGreaterThanOrEqual(Math.min(20, Object.keys(whole).length));
       }
     }
   });

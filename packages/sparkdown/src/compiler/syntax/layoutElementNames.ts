@@ -12,6 +12,7 @@ const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set([CONTENT_TAG, "text", "i
 
 export interface SparkleElementNames {
   named: string[];
+  filled: string[];
   classed: [word: string, label: string][];
   content: string[];
   labels: string[];
@@ -23,8 +24,12 @@ export interface StructElementNames {
   content: string[];
 }
 
+const holdsWritten = (node: ElementNode): boolean =>
+  directChildElements(node.children).some(({ tag }) => WRITE_CONTENT_TAGS.has(tag));
+
 export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
   const named = new Set<string>();
+  const filled = new Set<string>();
   const classed = new Map<string, string>();
   const content = new Set<string>();
   const labels = new Set<string>();
@@ -32,19 +37,21 @@ export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
   const add = (name: string) => {
     (WRITE_CONTENT_TAGS.has(name) ? content : named).add(name);
   };
-  const visit = (value: unknown): void => {
+  const visit = (value: unknown, templated: boolean): void => {
     if (Array.isArray(value)) {
-      value.forEach(visit);
+      value.forEach((item) => visit(item, templated));
       return;
     }
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
+    const inside = templated || (node["kind"] === "element" && node["tag"] === TEMPLATE_TAG);
     if (node["kind"] === "element") {
       const { tag, name } = node;
       const classes = Array.isArray(node["classes"]) ? node["classes"].filter((c): c is string => typeof c === "string") : [];
       for (const word of [tag, name]) {
         if (typeof word === "string") add(word);
       }
+      if (typeof tag === "string" && !inside && holdsWritten(value as ElementNode)) filled.add(tag);
       const kind = takesKindProp(value as ElementNode) ? writtenKind(value as ElementNode) : undefined;
       if (kind) add(kind);
       if (typeof tag === "string") {
@@ -56,10 +63,10 @@ export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
         else if (!classed.has(word)) classed.set(word, `${tag}.${classes.join(".")}`);
       }
     }
-    Object.values(node).forEach(visit);
+    Object.values(node).forEach((item) => visit(item, inside));
   };
-  visit(tree);
-  return { named: [...named], classed: [...classed], content: [...content], labels: [...labels], tags: [...tags] };
+  visit(tree, false);
+  return { named: [...named], filled: [...filled], classed: [...classed], content: [...content], labels: [...labels], tags: [...tags] };
 };
 
 export const structElementNames = (struct: unknown): StructElementNames => {
@@ -200,6 +207,15 @@ export const imageHoldersIn = (
   layoutNamed: (name: string) => unknown,
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
+  const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry): ImageHolderEntry => ({
+    words: [layout],
+    ...(parent ? { parent } : {}),
+    siblings: [],
+    index: 0,
+    holds: false,
+    root: `layouts:${layout}`,
+    branch,
+  });
   const bodyOf = (node: ElementNode, seen: ReadonlySet<string>): BodyNode[] | undefined => {
     const component = seen.has(node.tag) ? undefined : ownEntry(components, node.tag);
     return component && typeof component === "object" ? componentBody(component as ComponentNode, node) : undefined;
@@ -222,15 +238,7 @@ export const imageHoldersIn = (
     const visitListed = (layout: string, layouts: readonly string[]): void => {
       const tree = MANAGED_LAYOUTS.has(layout) || layouts.includes(layout) ? undefined : layoutNamed(layout);
       if (!tree || typeof tree !== "object") return;
-      const place: ImageHolderEntry = {
-        words: [layout],
-        ...(parent ? { parent } : {}),
-        siblings: [],
-        index: 0,
-        holds: false,
-        root: `layouts:${layout}`,
-        branch: true,
-      };
+      const place = layoutPlace(layout, true, parent);
       visit((tree as { children?: BodyNode[] }).children, place, place.root, true, {
         seen: new Set(),
         layouts: [...layouts, layout],
@@ -281,10 +289,12 @@ export const imageHoldersIn = (
     walk(children, branch, context);
   };
   const root = tree as { children?: BodyNode[] } | undefined;
-  visit(kind === "components" && root ? componentBody(root as ComponentNode) : root?.children, undefined, `${kind}:${name}`, false, {
-    seen: kind === "components" ? new Set([name]) : new Set(),
-    layouts: kind === "layouts" ? [name] : [],
-  });
+  if (kind === "layouts") {
+    const place = layoutPlace(name, false);
+    visit(root?.children, place, place.root, false, { seen: new Set(), layouts: [name] });
+  } else {
+    visit(root && componentBody(root as ComponentNode), undefined, `components:${name}`, false, { seen: new Set([name]), layouts: [] });
+  }
   return holders;
 };
 
