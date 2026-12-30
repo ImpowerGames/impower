@@ -7,7 +7,7 @@ text.source.sparkdown [0..165]
  │       ├─ meta.parameter.luau [14..31]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [14..15]: "("
  │       │   ├─ meta.embedded.block.luau [15..30]
- │       │   │   ├─ variable.parameter.function.luau [15..20]: "title"
+ │       │   │   ├─ variable.parameter.function.luau [15..20]: "label"
  │       │   │   ├─ keyword.operator.comma.luau [20..21]: ","
  │       │   │   ├─ punctuation.whitespace.optional.sd [21..22]: " "
  │       │   │   └─ variable.parameter.function.luau [22..30]: "subtitle"
@@ -33,7 +33,7 @@ text.source.sparkdown [0..165]
  │       ├─ punctuation.whitespace.sd [54..58]: "    "
  │       ├─ keyword.other.component.builtin.name.sd [58..62]: "text"
  │       ├─ punctuation.whitespace.sd [62..63]: " "
- │       └─ entity.name.type.class.view.sd [63..68]: "title"
+ │       └─ keyword.other.component.builtin.name.sd [63..68]: "label"
  ├─ Newline [68..69]: "\n"
  ├─ meta.component.luau [69..90]
  │   └─ meta.embedded.block.luau [69..90]

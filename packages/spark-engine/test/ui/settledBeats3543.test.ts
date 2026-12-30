@@ -22,11 +22,11 @@ const LEAVING = `replace layout textbox {
 
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 
 define style.frame {
@@ -34,15 +34,19 @@ define style.frame {
 }
 
 define style.dialogue {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.action {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@hide) { opacity = 0 }
+  (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

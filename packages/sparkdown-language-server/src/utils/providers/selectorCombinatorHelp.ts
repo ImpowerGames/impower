@@ -1,5 +1,5 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { configKindAt, isBlankOrComment } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type Tree } from "@lezer/common";
@@ -47,7 +47,7 @@ const documentationOf = (text: string) => ({
 
 const COMBINATOR_BEFORE = /^\s*(>{1,2}|[+])$/;
 
-const NOTHING_WRITTEN_AFTER = /^\s*(?:$|[},;]|--)/;
+const ENDS_ENTRY = /^\s*[},;]/;
 
 export const typedCombinator = (keyBefore: string) => COMBINATOR_BEFORE.exec(keyBefore)?.[1];
 
@@ -57,7 +57,7 @@ export const selectorCombinatorCompletions = (
   range: Range,
 ): CompletionItem[] => {
   const closed = parenthesised && /^\s*\)/.test(after);
-  const unwritten = NOTHING_WRITTEN_AFTER.test(after);
+  const unwritten = isBlankOrComment(after) || ENDS_ENTRY.test(after);
   return [...COMBINATORS].map(([combinator, { matches, text }]) => {
     const block = `${combinator} $1) { $0 }`;
     const newText = unwritten

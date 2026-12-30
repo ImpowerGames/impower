@@ -30,8 +30,8 @@ replace layout dialogue {
   }
 }
 
-replace component card(title, size) {
+replace component card(label, size) {
   row {
-    text title
+    text label
   }
 }

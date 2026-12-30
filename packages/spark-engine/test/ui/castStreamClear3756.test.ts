@@ -94,7 +94,7 @@ const EXCHANGE = `  [[mia@happy]]
 
 describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", () => {
   test("stays while the entry of its line stays, and leaves at the beat the stream empties", () => {
-    const h = play(story("  stream #clear { template.dialogue.line { text } }", EXCHANGE));
+    const h = play(story("  stream #clear { template.line #kind=dialogue { text } }", EXCHANGE));
     h.tapTo("Two.");
     expect(h.pictures()).toEqual({ mia: ["mia@happy"], sam: ["sam@calm"] });
     h.tapTo("The room is quiet.");
@@ -102,7 +102,7 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
   });
 
   test("stays over a line that goes elsewhere when the stream has no `#clear`", () => {
-    const h = play(story("  stream { template.dialogue.line { text } }", EXCHANGE));
+    const h = play(story("  stream { template.line #kind=dialogue { text } }", EXCHANGE));
     h.tapTo("The room is quiet.");
     expect(h.pictures()).toEqual({ mia: ["mia@happy"], sam: ["sam@calm"] });
   });
@@ -113,7 +113,7 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
   ])("shown with an `#add=after` line of a `$head`, stays once that line's entry joins", ({ head, last }) => {
     const h = play(
       story(
-        `  ${head} { template.dialogue.line #add=after { text } }`,
+        `  ${head} { template.line #kind=dialogue #add=after { text } }`,
         `  [[sam@calm]]
   SAM: One.
   MIA: Two.
@@ -132,8 +132,8 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
   test("shown with one stream's line of a gathered run, leaves when that stream empties and not with the other stream's next line", async () => {
     const h = createHarness(
       story(
-        `  stream.left #advance=auto #clear { template.dialogue.line #speaker=mia { text } }
-  stream.right #advance=auto #clear { template.dialogue.line #speaker=sam { text } }`,
+        `  stream.left #advance=auto #clear { template.line #kind=dialogue #speaker=mia { text } }
+  stream.right #advance=auto #clear { template.line #kind=dialogue #speaker=sam { text } }`,
         `  MIA: One.
   [[sam@calm]]
   SAM: Two.

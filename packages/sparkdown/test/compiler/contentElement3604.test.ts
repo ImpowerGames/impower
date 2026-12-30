@@ -86,8 +86,8 @@ describe("a content takes the lines of one kind (I-3604)", () => {
   });
 
   test("never the kind that a class or the name of a component names", () => {
-    const component = "component dialogue {\n  content #kind=action { text }\n}\n\n";
-    expect(taken(`${component}layout phone {\n  dialogue\n}\n`, "phone")).toEqual(["action"]);
+    const source = "component dialogue {\n  content #kind=action { text }\n}\n\nlayout phone {\n  dialogue\n}\n";
+    expect(taken(source, "phone")).toEqual(["action"]);
     expect(taken("layout phone {\n  content.dialogue { text }\n}\n", "phone")).toEqual(["phone"]);
   });
 
@@ -105,7 +105,7 @@ describe("a content takes the lines of one kind (I-3604)", () => {
     const { sparkle } = compile(`layout phone {
   stream {
     template.plain #kind=action { text }
-    template.dialogue #variant=receive { text }
+    template #kind=dialogue #variant=receive { text }
     template #kind=dialogue { content { text } }
   }
 }
@@ -132,7 +132,10 @@ describe("the guide's examples of content (I-3604)", () => {
   });
 
   test.each(examples.map(({ chapter, line, code }) => [`${chapter}:${line}`, code] as const))("%s compiles without a warning", (_at, code) => {
-    const people = 'define character.RAFFLES {\n  name = "RAFFLES"\n}\n\ndefine character.BUNNY {\n  name = "BUNNY"\n}\n\n';
+    const people = ["RAFFLES", "BUNNY", "MIA", "SAM"]
+      .filter((name) => !code.includes(`define character.${name}`))
+      .map((name) => `define character.${name} {\n  name = "${name}"\n}\n\n`)
+      .join("");
     expect(found(`${people}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
   });
 });
@@ -242,11 +245,11 @@ ${START}`;
     const codes = (source: string) => found(source + START).map(({ code, at }) => `${code} ${at}`).sort();
     expect(codes(DUEL)).toEqual([]);
     expect(codes("layout phone {\n  content #kind=dialogue #variant=receive { text }\n}\n")).toEqual([]);
-    expect(codes(`${DUEL}\nlayout pair {\n  dialogue #variant=left { text }\n}\n`)).toEqual([
+    expect(codes(`${DUEL}\nlayout pair {\n  content #kind=dialogue #variant=left { text }\n}\n`)).toEqual([
       "variant-layouts 2 #variant=left",
       "variant-layouts 6 #variant=left",
     ]);
-    expect(codes(`${DUEL}\nreplace layout exchange {\n  dialogue #variant=left { text }\n}\n`)).toEqual([
+    expect(codes(`${DUEL}\nreplace layout exchange {\n  content #kind=dialogue #variant=left { text }\n}\n`)).toEqual([
       "variant-layouts 2 #variant=left",
       "variant-layouts 6 #variant=left",
     ]);

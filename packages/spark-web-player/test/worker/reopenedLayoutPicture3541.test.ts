@@ -67,7 +67,7 @@ replace layout dialogue {
   bare {
     image
   }
-  dialogue #clear {
+  content #clear {
     text
   }
 }

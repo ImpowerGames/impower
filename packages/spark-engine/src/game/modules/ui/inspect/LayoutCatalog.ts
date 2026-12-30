@@ -9,11 +9,11 @@ import {
   clearMarkOf,
   componentBody,
   kindWithin,
+  lineName,
   matchesSelector,
   namesElement,
   walkLayoutTree,
   writtenKind,
-  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { pathKey } from "../navigation/layoutPaths";
@@ -48,7 +48,7 @@ export interface ElementPlace {
 }
 
 export const placeName = (node: ElementNode, around: string): string =>
-  isContent(node) ? writtenName(node, around) : [node.tag, ...node.classes].join(" ");
+  isContent(node) ? lineName(node, around) : [node.tag, ...node.classes].join(" ");
 
 export const slotPlace = (slot: SlotNode): ElementPlace => ({
   certain: true,
@@ -379,7 +379,7 @@ export class LayoutCatalog {
             );
           }
         } else {
-          const name = writtenName(node, around);
+          const name = lineName(node, around);
           const outside = this.placementOf(node, around, calls)?.outside;
           if (node.children.some(isEmptyContent)) {
             this._slotPaths.add(`${base}${here}`);
@@ -392,7 +392,7 @@ export class LayoutCatalog {
               this._ownPaths[kind].add(`${base}${here}`);
             }
           }
-          const mark = clearMarkOf(node);
+          const mark = name ? clearMarkOf(node) : undefined;
           if (mark === true && outside !== false) {
             this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
           }
@@ -458,7 +458,7 @@ export class LayoutCatalog {
       return [
         {
           name: placeName(node, around),
-          written: writtenName(node, around),
+          written: lineName(node, around),
           ...(base === undefined || placement?.outside === false ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),

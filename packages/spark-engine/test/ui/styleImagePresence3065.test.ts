@@ -53,7 +53,7 @@ layout frame {
 }
 
 layout main {
-  dialogue #clear {
+  content #kind=dialogue #clear {
     text
   }
 }

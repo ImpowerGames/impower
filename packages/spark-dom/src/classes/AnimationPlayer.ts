@@ -296,8 +296,12 @@ export default class AnimationPlayer {
   }
 
   retime(startTime: number): void {
-    for (const instance of this._instances) {
-      instance.animation.startTime = startTime;
+    for (const { animation } of this._instances) {
+      if (this._hold) {
+        this._hold.retime(animation, startTime);
+      } else {
+        animation.startTime = startTime;
+      }
     }
   }
 }

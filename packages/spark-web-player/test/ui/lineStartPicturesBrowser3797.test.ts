@@ -46,18 +46,18 @@ layout main {
   backdrop {
     image
   }
-  dialogue #clear { text }
-  action #clear { text }
+  content.said #kind=dialogue #clear { text }
+  content.told #kind=action #clear { text }
   location { text }
   caption { text }
   speakername #clear { text }
 }
 
-define style.dialogue {
+define style.said {
   color = "rgb(255, 255, 255)"
 }
 
-define style.action {
+define style.told {
   color = "rgb(255, 255, 255)"
   opacity = 1
   transition = "opacity ${arrival} linear"

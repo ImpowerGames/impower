@@ -96,7 +96,7 @@ const lineOf = (entry: StreamEntry) =>
 
 describe("a stream's entries come from its template elements (#3206)", () => {
   test("a template that wraps the kind element in another element takes lines of that kind", () => {
-    const h = play(phone("      template.bubble { framed { dialogue { text } } }"));
+    const h = play(phone("      template.bubble { framed { content #kind=dialogue { text } } }"));
     h.tapTo("Hello?");
     expect(h.entries().map(lineOf)).toEqual([
       "dialogue: slight problem",
@@ -106,7 +106,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
   });
 
   test("a template holding a dialogue element and an action element takes lines of both kinds", () => {
-    const h = play(phone("      template.note { dialogue { text }; action { text } }"));
+    const h = play(phone("      template.note { content #kind=dialogue { text }; content #kind=action { text } }"));
     h.tapTo("Hello?");
     expect(h.entries().map(lineOf)).toEqual([
       "dialogue: slight problem",
@@ -117,7 +117,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
   });
 
   test("a template carrying the kind as a class takes lines of that kind", () => {
-    const h = play(phone("      template.dialogue.bubble { text }"));
+    const h = play(phone("      template.bubble #kind=dialogue { text }"));
     h.tapTo("Hello?");
     expect(h.entries().map(lineOf)).toEqual([
       "dialogue: slight problem",
@@ -127,16 +127,16 @@ describe("a stream's entries come from its template elements (#3206)", () => {
   });
 
   test("a child of the stream that is not a template makes no entries", () => {
-    const h = play(phone("      dialogue.bubble { dialogue { text } }"));
+    const h = play(phone("      content.bubble #kind=dialogue { content #kind=dialogue { text } }"));
     h.tapTo("Hello?");
     expect(h.entries()).toEqual([]);
   });
 
   test("templates limited by #variant are preferred for their variant, and the unlimited template takes the rest", () => {
     const h = play(
-      phone(`      template.bubble.incoming #variant=receive { dialogue { text } }
-      template.bubble.outgoing #variant=send { dialogue { text } }
-      template.bubble { dialogue { text } }`),
+      phone(`      template.bubble.incoming #variant=receive { content #kind=dialogue { text } }
+      template.bubble.outgoing #variant=send { content #kind=dialogue { text } }
+      template.bubble { content #kind=dialogue { text } }`),
     );
     h.tapTo("Hello?");
     expect(h.entries().map((entry) => [lineOf(entry), entry.template])).toEqual([
@@ -148,8 +148,8 @@ describe("a stream's entries come from its template elements (#3206)", () => {
 
   test("a template whose component has no slot for the kind element does not take the line ahead of the fallback", () => {
     const h = play(
-      phone(`      template.incoming #variant=receive { badge { dialogue { text } } }
-      template.dialogue.fallback { text }`).replace(
+      phone(`      template.incoming #variant=receive { badge { content #kind=dialogue { text } } }
+      template.fallback #kind=dialogue { text }`).replace(
         "layout phone {",
         `component badge {
   box { slot caption }
@@ -168,10 +168,10 @@ layout phone {`,
 
   test("a template limited by #speaker takes that character's lines, and one matching #variant ranks ahead of it", () => {
     const h = play(
-      phone(`      template.bubble.bunny #speaker=bunny { dialogue { text } }
-      template.bubble.raffles #speaker=raffles { dialogue { text } }
-      template.bubble.received #variant=receive { dialogue { text } }
-      template.bubble { dialogue { text } }`),
+      phone(`      template.bubble.bunny #speaker=bunny { content #kind=dialogue { text } }
+      template.bubble.raffles #speaker=raffles { content #kind=dialogue { text } }
+      template.bubble.received #variant=receive { content #kind=dialogue { text } }
+      template.bubble { content #kind=dialogue { text } }`),
     );
     h.tapTo("Hello?");
     expect(h.entries().map((entry) => [lineOf(entry), entry.template])).toEqual([
@@ -183,9 +183,9 @@ layout phone {`,
 
   test("a template limited by both #variant and #speaker is preferred over one limited by #variant alone", () => {
     const h = play(
-      phone(`      template.bubble.received #variant=receive { dialogue { text } }
-      template.bubble.raffles_received #variant=receive #speaker=raffles { dialogue { text } }
-      template.bubble { dialogue { text } }`),
+      phone(`      template.bubble.received #variant=receive { content #kind=dialogue { text } }
+      template.bubble.raffles_received #variant=receive #speaker=raffles { content #kind=dialogue { text } }
+      template.bubble { content #kind=dialogue { text } }`),
     );
     h.tapTo("Hello?");
     expect(h.entries().map((entry) => [lineOf(entry), entry.template])).toEqual([
@@ -314,11 +314,11 @@ component feed {
 }
 
 layout conversation {
-  feed { fill message { dialogue { text } } }
+  feed { fill message { content #kind=dialogue { text } } }
 }
 
 layout narration {
-  feed { fill message { action { text } } }
+  feed { fill message { content #kind=action { text } } }
 }
 
 scene start
@@ -405,9 +405,9 @@ component feed {
 
 layout journal {
   if conversationMode then
-    feed { fill message { dialogue { text } } }
+    feed { fill message { content #kind=dialogue { text } } }
   else
-    feed { fill message { action { text } } }
+    feed { fill message { content #kind=action { text } } }
   end
 }
 
@@ -495,8 +495,8 @@ end
     expect(miaPortrait(loaded)).toEqual(["mia@sad"]);
   });
 
-  const ALPHA = "    template.dialogue.alpha #variant=a { text }";
-  const BETA = "    template.dialogue.beta { text }";
+  const ALPHA = "    template.alpha #kind=dialogue #variant=a { text }";
+  const BETA = "    template.beta #kind=dialogue { text }";
   const reorderable = (templates: string[]) => `${CHARACTERS}
 layout phone {
   stream {
@@ -533,7 +533,7 @@ end
       children: Node[];
     }
     const visit = (node: Node): string[] => {
-      const [tag, , name] = node.name.split(" ");
+      const [tag, name] = node.name.split(" ");
       return tag === "template" ? [name ?? ""] : node.children.flatMap(visit);
     };
     return visit((h.game.module.ui as unknown as { _root: Node })._root);
@@ -551,7 +551,7 @@ end
 
   test.each([
     ["the templates reordered", [BETA, ALPHA]],
-    ["the templates reordered and one restyled inside", [BETA, "    template.dialogue.alpha #variant=a { text #opacity=0.5 }"]],
+    ["the templates reordered and one restyled inside", [BETA, "    template.alpha #kind=dialogue #variant=a { text #opacity=0.5 }"]],
   ])("a saved stream's entries mount the templates they were made from after loading into %s", async (_, after) => {
     const h = await resume(reorderable(after as string[]), await savedAfterThree());
     expect(mountedTemplates(h)).toEqual(["alpha", "beta", "beta"]);
@@ -563,7 +563,7 @@ store selected = "mia"
 
 layout phone {
   stream {
-    template.dialogue.alpha #speaker={selected} { text }
+    template.alpha #kind=dialogue #speaker={selected} { text }
   }
 }
 
@@ -589,7 +589,7 @@ component template {
 
 layout phone {
   stream {
-    template.dialogue.alpha { text }
+    template.alpha #kind=dialogue { text }
   }
 }
 
@@ -644,7 +644,7 @@ describe("routing and resuming read a template the way the stream that holds it 
   test("a line that opens its stream's layout on the same beat is read with the component's argument", async () => {
     const h = await begin(`${CHARACTERS}
 component feed(who) {
-  stream { template.dialogue #speaker={who} { text } }
+  stream { template #kind=dialogue #speaker={who} { text } }
 }
 
 layout phone { feed("mia") }
@@ -666,12 +666,12 @@ end
 
   test.each([
     ["alone", ""],
-    ["beside an unlimited template", "template.dialogue.fallback { text }"],
+    ["beside an unlimited template", "template.fallback #kind=dialogue { text }"],
   ])("a variant template limited to another speaker does not claim the line's layout %s", async (_, fallback) => {
     const h = await begin(`${CHARACTERS}
 layout phone {
   stream {
-    template.dialogue #variant=side #speaker=mia { text }
+    template #kind=dialogue #variant=side #speaker=mia { text }
     ${fallback}
   }
 }
@@ -691,7 +691,7 @@ end
   });
 
   const FEED = `component feed(who) {
-  stream { template.dialogue #speaker={who} { text } }
+  stream { template #kind=dialogue #speaker={who} { text } }
 }`;
   test.each([
     ["an enclosing component passes its own parameter on", `${FEED}
@@ -718,7 +718,7 @@ function count_arg()
 end
 
 component feed(who, unused) {
-  stream { template.dialogue #speaker={who} { text } }
+  stream { template #kind=dialogue #speaker={who} { text } }
 }`, `feed("mia", count_arg())`],
     ["the argument is a loop variable", `${FEED}
 
@@ -888,12 +888,12 @@ function count_arg()
 end
 
 component feed(who) {
-  stream { template.dialogue #variant=side #speaker={who} { text } }
+  stream { template #kind=dialogue #variant=side #speaker={who} { text } }
 }
 
 layout phone { feed(count_arg()) }
 
-layout receiver { dialogue { text } }
+layout receiver { content #kind=dialogue { text } }
 
 scene start
   [[open receiver]] MIA [side]: Already received.
@@ -913,7 +913,7 @@ end
     const h = await begin(`${CHARACTERS}
 component feed(who) {
   stream {
-    template.dialogue.alpha #speaker={who} { text }
+    template.alpha #kind=dialogue #speaker={who} { text }
   }
 }
 
@@ -934,8 +934,8 @@ end
     expect(report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message))).toEqual([]);
   });
 
-  const MIA_TEMPLATE = "    template.dialogue.alpha #speaker=mia { text }";
-  const OTHER = "    template.dialogue.beta { text }";
+  const MIA_TEMPLATE = "    template.alpha #kind=dialogue #speaker=mia { text }";
+  const OTHER = "    template.beta #kind=dialogue { text }";
   test.each([
     ["move", [OTHER, MIA_TEMPLATE]],
     ["restyle in place", [MIA_TEMPLATE.replace("{ text }", "{ text #opacity=0.5 }"), OTHER]],

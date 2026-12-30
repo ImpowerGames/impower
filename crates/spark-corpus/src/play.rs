@@ -7,7 +7,7 @@ use core::fmt;
 
 use serde_json::Value;
 use spark_program::Program;
-use spark_vm::Vm;
+use spark_vm::{RunOptions, SurfaceValue, Vm};
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
@@ -134,8 +134,27 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
         ("createVm", _, _) => unsupported("createVm with options, or a second createVm"),
         (_, _, None) => unsupported("a step before createVm"),
         ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), case)?),
-        ("run", 0, Some(vm)) => Ok(record::ran(&vm.run(), case)?),
-        ("run", _, Some(_)) => unsupported("run with options"),
+        ("run", 0, Some(vm)) => Ok(record::ran(&vm.run(&RunOptions::default()), case)?),
+        ("run", 1, Some(vm)) => match run_options(step.get("options")) {
+            Some(options) => Ok(record::ran(&vm.run(&options), case)?),
+            None => unsupported("run with an option other than steps, callbackSteps and callDepth"),
+        },
+        ("call", 2, Some(vm)) => {
+            let name = step.get("name").and_then(Value::as_str);
+            let arguments = step.get("args").and_then(Value::as_array);
+            let arguments = arguments.map(|arguments| arguments.iter().map(surface_value));
+            let arguments: Option<Vec<SurfaceValue>> = arguments.and_then(Iterator::collect);
+            match (name, arguments) {
+                (Some(name), Some(arguments)) => {
+                    Ok(record::called(&vm.call(name, &arguments), case)?)
+                }
+                _ => unsupported("a call whose name or arguments this runner does not read"),
+            }
+        }
+        ("global", 1, Some(vm)) => match step.get("name").and_then(Value::as_str) {
+            Some(name) => Ok(record::global(&vm.global(name))),
+            None => unsupported("a global with no name"),
+        },
         ("start", 1, Some(vm))
             if step.pointer("/target/kind").and_then(Value::as_str) == Some("beginning") =>
         {
@@ -147,4 +166,50 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
         }
         (op, _, Some(_)) => unsupported(&format!("the operation {op}")),
     }
+}
+
+/// The limits a `run` step sets, or `None` when it sets an option this runner does not perform.
+fn run_options(options: Option<&Value>) -> Option<RunOptions> {
+    let mut limits = RunOptions::default();
+    for (name, value) in options?.as_object()? {
+        let whole = value.as_f64().map(|number| number.max(0.0) as u64);
+        match name.as_str() {
+            "steps" => limits.steps = Some(whole?),
+            "callbackSteps" => limits.callback_steps = Some(whole?),
+            "callDepth" => limits.call_depth = Some(u32::try_from(whole?).unwrap_or(u32::MAX)),
+            _ => return None,
+        }
+    }
+    Some(limits)
+}
+
+/// The value a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no value.
+fn surface_value(json: &Value) -> Option<SurfaceValue> {
+    Some(match json {
+        Value::Null => SurfaceValue::Nil,
+        Value::Bool(boolean) => SurfaceValue::Bool(*boolean),
+        Value::Number(number) => SurfaceValue::Number(number.as_f64()?),
+        Value::String(string) => SurfaceValue::String(string.as_bytes().into()),
+        Value::Array(items) => {
+            SurfaceValue::List(items.iter().map(surface_value).collect::<Option<_>>()?)
+        }
+        Value::Object(entries) => {
+            if let Some(Value::String(named)) =
+                entries.get("$number").filter(|_| entries.len() == 1)
+            {
+                return Some(SurfaceValue::Number(match named.as_str() {
+                    "nan" => f64::NAN,
+                    "inf" => f64::INFINITY,
+                    "-inf" => f64::NEG_INFINITY,
+                    "-0" => -0.0,
+                    _ => return None,
+                }));
+            }
+            let entries = entries.iter().map(|(key, value)| {
+                let key = key.strip_prefix('$').unwrap_or(key);
+                Some((key.as_bytes().into(), surface_value(value)?))
+            });
+            SurfaceValue::Map(entries.collect::<Option<_>>()?)
+        }
+    })
 }

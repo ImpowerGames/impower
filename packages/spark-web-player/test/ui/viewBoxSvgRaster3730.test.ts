@@ -33,7 +33,7 @@ const SOURCE = `layout main {
     ear {
       image
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

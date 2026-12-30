@@ -30,7 +30,7 @@ define character.SAM {
 layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s {
-      template.dialogue.bubble #variant=receive { text }
+      template.bubble #kind=dialogue #variant=receive { text }
     }
     compose {
 ${phone}
@@ -41,7 +41,7 @@ ${phone}
 layout notification {
   notification_slab {
     speakername.sender_name #variant=notify #clear { text }
-    dialogue.message #variant=notify #clear { text }
+    content.message #kind=dialogue #variant=notify #clear { text }
   }
 }
 
@@ -55,19 +55,19 @@ ${indent(lines, "  ")}
 end
 `;
 
-const DRAFTS = `      dialogue.draft #variant=send #clear { text }
-      dialogue.draft #variant=unsent #clear { text }`;
+const DRAFTS = `      content.draft #kind=dialogue #variant=send #clear { text }
+      content.draft #kind=dialogue #variant=unsent #clear { text }`;
 
 const joining = (late: string, line: string) => `define character.SAM {
   name = "SAM"
 }
 
 layout box {
-  dialogue.near #clear { text }
+  content.near #kind=dialogue #clear { text }
 }
 
 layout other {
-  dialogue.kept #clear { text }
+  content.kept #kind=dialogue #clear { text }
 }
 
 layout aside {
@@ -149,36 +149,36 @@ describe("a line whose layout mounts after its font loads", () => {
   test.each([
     ["no element of its kind is open", ""],
     ["only elements limited to other variants are open", DRAFTS],
-    ["only an element named after its kind, limited to another variant, is open", "      dialogue #variant=send #clear { text }"],
+    ["only an element named after its kind, limited to another variant, is open", "      content #kind=dialogue #variant=send #clear { text }"],
   ])("shows in that layout when %s", async (_, phone) => {
     const h = await play(source(phone, "MIA [receive]: one\nSAM [notify]: hello there"));
     expect(shownIn(h, idOf(h, "speakername sender_name"))).toBe("SAM");
-    expect(shownIn(h, idOf(h, "dialogue message"))).toBe("hello there");
+    expect(shownIn(h, idOf(h, "content message"))).toBe("hello there");
   });
 
   test.each([
-    ["joins plain elements already showing it", "dialogue.far #clear { text }", "[[open aside]]\nhello there", "dialogue far"],
+    ["joins plain elements already showing it", "content.far #kind=dialogue #clear { text }", "[[open aside]]\nhello there", "content far"],
     [
       "is named after its kind and joins plain elements already showing it",
-      "dialogue #variant=notify #clear { text }",
+      "content #kind=dialogue #variant=notify #clear { text }",
       "[[open aside]]\nhello there",
-      "dialogue",
+      "content",
     ],
     [
       "replaces one element showing it while another stays",
-      "dialogue.far #clear { text }",
+      "content.far #kind=dialogue #clear { text }",
       "[[close box]]\n[[open aside]]\nhello there",
-      "dialogue far",
+      "content far",
     ],
   ])("shows in an element that %s, without writing the one that stays again", async (_, late, line, arriving) => {
     const h = await play(joining(late, line));
     expect(shownIn(h, idOf(h, arriving))).toBe("hello there");
-    expect(writesTo(h, idOf(h, "dialogue kept")).filter((text) => text !== "")).toEqual(["hello there"]);
+    expect(writesTo(h, idOf(h, "content kept")).filter((text) => text !== "")).toEqual(["hello there"]);
   });
 
   test("leaves an arriving element that carries its own text alone", async () => {
-    const h = await play(joining(`dialogue.far { text "Label" }`, "[[open aside]]\nhello there"));
-    expect(writesTo(h, idOf(h, "dialogue far"))).not.toContain("hello there");
-    expect(writesTo(h, idOf(h, "dialogue kept")).filter((text) => text !== "")).toEqual(["hello there"]);
+    const h = await play(joining(`content.far #kind=dialogue { text "Label" }`, "[[open aside]]\nhello there"));
+    expect(writesTo(h, idOf(h, "content far"))).not.toContain("hello there");
+    expect(writesTo(h, idOf(h, "content kept")).filter((text) => text !== "")).toEqual(["hello there"]);
   });
 });

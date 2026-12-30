@@ -30,7 +30,7 @@ const FADING_BOX = `define config.ui {
   layouts_initial = { }
 }
 
-define style.dialogue {
+define style.said {
   opacity = 1
   transition_duration = "80ms"
   (@initial) { opacity = 0 }
@@ -39,10 +39,10 @@ define style.dialogue {
 }
 
 layout main {
-  dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -87,7 +87,7 @@ afterEach(() => {
 describe("the player plays an element's @initial, @show and @hide (#2733)", () => {
   test("an appearing element takes its @initial look, then its @show properties until its arrival ends", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     expect(box.style.display).toBe("none");
     const recorded = marks(box);
     await play(h, { text: { dialogue: [{ text: "Hi." }] } });
@@ -104,7 +104,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("a leaving element stays mounted with its text until its transition ends", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     await play(h, { text: { dialogue: [{ text: "Hi." }] } });
     motionOf(box, "show")!.finish();
     await flushMicrotasks(20);
@@ -124,7 +124,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("the game's pause holds a running arrival", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     await play(h, { text: { dialogue: [{ text: "Hi." }] } });
     const arrival = motionOf(box, "show")!;
     expect(arrival.playState).toBe("running");
@@ -142,7 +142,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
     const h = await playing(FADING_BOX);
     const fade = new FakeTransition(h.overlay, "opacity", 200);
     const spin = new FakeTransition(h.overlay, "rotate", Infinity);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     box.setAttribute(PRESENCE, "initial");
     box.getAnimations = (() =>
       box.getAttribute(PRESENCE) === "show" ? [fade, spin] : []) as any;
@@ -160,7 +160,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
   test("an animation started by @initial and kept by @show is part of the arrival", async () => {
     const h = await playing(FADING_BOX);
     const pop = new FakeTransition(h.overlay, "opacity", 600);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     box.getAnimations = (() =>
       box.getAttribute(PRESENCE) === "initial" || box.getAttribute(PRESENCE) === "show"
         ? [pop]
@@ -182,7 +182,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("an animation set only in @initial plays out as part of the arrival", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     const pop = Object.assign(new FakeTransition(box, "opacity", 2000), {
       animationName: "pop",
       currentTime: 120,
@@ -244,7 +244,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("an @initial animation on a pseudo-element is handed over on that pseudo-element", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     const pop = Object.assign(new FakeTransition(box, "opacity", 2000), {
       animationName: "pop",
     });
@@ -272,7 +272,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("an arrival that ends after a newer one has started leaves the newer one's mark alone", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     const first = new FakeTransition(box, "opacity", 200);
     const second = new FakeTransition(box, "opacity", 200);
     let current = first;
@@ -312,7 +312,7 @@ layout main {
       text "Badge"
     }
   end
-  dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
   }
 }
@@ -339,7 +339,7 @@ layout main {
 
   test("a redisplay during an arrival shows the settled look", async () => {
     const h = await playing(FADING_BOX);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     const line = { end: 0, text: { dialogue: [{ text: "Hi." }] } };
     await play(h, line);
     expect(box.getAttribute(PRESENCE)).toBe("show");
@@ -360,12 +360,12 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.dialogue {
+define style.said {
   (@hide) { opacity = 0 }
 }
 
 layout main {
-  dialogue #clear {
+  content.said #kind=dialogue #clear {
     text
     image
   }
@@ -376,7 +376,7 @@ scene picture
 end
 `);
     await play(h, { text: { dialogue: [{ text: "Old caption." }] } });
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
+    const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     expect(box.textContent).toContain("Old caption.");
     h.jumpTo("picture");
     await play(h, h.nextBeat() as any);

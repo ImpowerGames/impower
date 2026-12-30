@@ -99,8 +99,8 @@ const PLACES: Place[] = [
     template.actor { portrait #clear { image } }
   }
   below { text "Below" }
-  action #clear { text }
-  dialogue #clear { text }
+  content #kind=action #clear { text }
+  content #kind=dialogue #clear { text }
 }`,
         `${look("actor", 120, looks)}
 define style.portrait {
@@ -119,7 +119,7 @@ MIA: <speed=0>Three.`,
     source: (swap, looks) =>
       story(
         `layout main {
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 layout menu {
@@ -159,7 +159,7 @@ ${look("settings", 60, looks)}`,
     end
   }
   below { text "Below" }
-  action #clear { text }
+  content #kind=action #clear { text }
 }`,
         `${look("plate", 120, looks)}
 ${look("badge", 60, looks)}`,
@@ -181,7 +181,7 @@ ${LINE}
     aside #clear { text }
   }
   below { text "Below" }
-  action #clear { text }
+  content #kind=action #clear { text }
 }`,
         `${look("thought", 120, looks)}
 ${look("aside", 60, looks)}`,
@@ -242,10 +242,10 @@ const inPage = async (source: string, first: string | undefined, run: (page: Pag
   }
 };
 
-const WORDS = ".action";
+const WORDS = ".content[data-kind=action]";
 
 const press = (page: Page, { old, next }: Pick<Place, "old" | "next">, ms: number) =>
-  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".action, #game-ui .dialogue"], ms);
+  call<Moment[]>(page, "press", [old, next, ".frame", ".below", ".content[data-kind=action], #game-ui .content[data-kind=dialogue]"], ms);
 
 const shown = (seen: readonly Seen[] | undefined) => Math.max(0, ...(seen ?? []).map((each) => each.shown));
 

@@ -40,19 +40,19 @@ MIA: three`;
 
 const stage = (stream: string) => `layout stage_ui {
   ${stream}
-  dialogue.draft { text }
-  action #clear { text }
+  content.draft #kind=dialogue { text }
+  content #kind=action #clear { text }
 }`;
 
 const guarded = (props: string, template = "") => `if cfg then
-    stream ${props} { template.dialogue ${template} { text } }
+    stream ${props} { template #kind=dialogue ${template} { text } }
   end`;
 
 const PLACES: Record<string, (props: string, template?: string) => string> = {
   "an `if`": (props, template) => stage(guarded(props, template)),
   "an empty `for`": (props, template = "") =>
     stage(`for item in none do
-    stream ${props} { template.dialogue ${template} { text } }
+    stream ${props} { template #kind=dialogue ${template} { text } }
   end`),
   "a component": (props, template) => `component thread {
   ${guarded(props, template)}
@@ -60,7 +60,7 @@ const PLACES: Record<string, (props: string, template?: string) => string> = {
 
 ${stage("thread")}`,
   "a component that is not drawn": (props, template = "") => `component thread {
-  stream ${props} { template.dialogue ${template} { text } }
+  stream ${props} { template #kind=dialogue ${template} { text } }
 }
 
 ${stage(`if cfg then
@@ -169,7 +169,7 @@ describe("a live prop of a stream that shows", () => {
     "reports a value that raises: #%s on the %s",
     async (prop, on) => {
       const live = `#${prop}={cfg.${prop}}`;
-      const stream = `stream ${on === "stream" ? live : ""} { template.dialogue ${on === "template" ? live : ""} { text } }`;
+      const stream = `stream ${on === "stream" ? live : ""} { template #kind=dialogue ${on === "template" ? live : ""} { text } }`;
       const h = await started(story(stage(stream), LINES));
       await settle(h);
       expect(errors(h)[0]).toContain(`attempt to index nil with '${prop}'`);
@@ -179,7 +179,7 @@ describe("a live prop of a stream that shows", () => {
   );
 
   test("reports it in the preview", async () => {
-    const source = story(stage("stream #pause={cfg.pause} { template.dialogue { text } }"), LINES);
+    const source = story(stage("stream #pause={cfg.pause} { template #kind=dialogue { text } }"), LINES);
     await expect(previewed(source, "two")).rejects.toThrow("to be 'success'");
   });
 });

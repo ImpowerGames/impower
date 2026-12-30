@@ -1,3 +1,4 @@
+import { startsComment } from "../compiler/syntax/codeComments";
 import { RESERVED } from "../compiler/syntax/ruleNames";
 import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/syntax/ruleNames";
 import { numberLiteralValue } from "../compiler/syntax/literals";
@@ -321,7 +322,7 @@ class LiteralReader {
     while (this.at < this.text.length && /\s/.test(this.text[this.at]!)) {
       this.at += 1;
     }
-    if (this.text.startsWith("--", this.at)) {
+    if (startsComment(this.text, this.at)) {
       this.fail("expected a value, not a comment");
     }
   }

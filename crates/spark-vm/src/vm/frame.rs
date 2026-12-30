@@ -1,0 +1,474 @@
+//! Call frames, and the local variables, scopes and blocks each one holds.
+//!
+//! A [`Frames`] is the call stack of a story. The frame at its bottom is the one the story's flow runs in, and each call of a function of the script pushes one above it, which the function's return pops. Every frame's locals stand in one list, its scopes in another and the blocks it is inside in a third, and a frame knows where its own begin in each, so a call and a scope allocate nothing of their own and a return gives everything a frame held back at once.
+//!
+//! A local is the declaration of a name: the name, which of the name's declarations in its frame it is, and its value. The compiler numbers the declarations of one name that a frame can hold at once, and the name an instruction reads or writes by says which of them it may mean ([`Mark`]). A name is read by asking each scope of the frame, the innermost first, for the declarations it may mean, so a local declared in an inner scope hides one outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell.
+
+use alloc::vec::Vec;
+
+use spark_program::SequenceId;
+
+use super::flow::Position;
+use super::place::Mark;
+use crate::heap::{Marker, StringId, Trace};
+use crate::value::Value;
+
+/// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
+pub(crate) const MOST_FRAMES: usize = 20_000;
+
+/// The most scopes a call stack holds open at once.
+pub(crate) const MOST_SCOPES: usize = 1_000_000;
+
+/// One local variable: the declaration it is, and its value or the reference to its cell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LocalSlot {
+    /// The variable's name, without the number of its declaration.
+    pub(crate) name: StringId,
+    /// Which declaration of the name it is among those its frame can hold at once: 0 for the one written with no number.
+    pub(crate) number: u32,
+    /// What the variable holds.
+    pub(crate) value: Value,
+}
+
+/// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct BlockEntry {
+    /// The sequence that holds the statement.
+    pub(crate) sequence: SequenceId,
+    /// The statement's place in that sequence.
+    pub(crate) entry: usize,
+    /// The block's index among the statement's blocks.
+    pub(crate) block: u32,
+}
+
+/// What a frame runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FrameKind {
+    /// The story's flow, at the bottom of the call stack.
+    Flow,
+    /// A function of the script, which returns to where it was called.
+    Function,
+}
+
+/// One call: where it returns to, and where its own locals, scopes, blocks and values begin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Frame {
+    /// What the frame runs.
+    pub(crate) kind: FrameKind,
+    /// Where the story goes on when the frame returns, or `None` where it then stands nowhere.
+    pub(crate) return_to: Option<Position>,
+    /// How many values the stack held below the frame's own.
+    pub(crate) stack: usize,
+    locals: usize,
+    scopes: usize,
+    blocks: usize,
+}
+
+/// The call stack of a story.
+#[derive(Clone, Debug)]
+pub(crate) struct Frames {
+    frames: Vec<Frame>,
+    locals: Vec<LocalSlot>,
+    scopes: Vec<usize>,
+    blocks: Vec<BlockEntry>,
+}
+
+impl Default for Frames {
+    fn default() -> Self {
+        let mut frames = Self {
+            frames: Vec::new(),
+            locals: Vec::new(),
+            scopes: Vec::new(),
+            blocks: Vec::new(),
+        };
+        frames.reset();
+        frames
+    }
+}
+
+impl Frames {
+    /// Drops every frame, and leaves the one the story's flow runs in, with no local, one scope and no block.
+    pub(crate) fn reset(&mut self) {
+        self.frames.clear();
+        self.locals.clear();
+        self.scopes.clear();
+        self.blocks.clear();
+        self.push(FrameKind::Flow, None, 0);
+    }
+
+    /// How many frames the call stack holds.
+    pub(crate) const fn depth(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// The newest frame.
+    pub(crate) fn top(&self) -> Option<&Frame> {
+        self.frames.last()
+    }
+
+    /// How many values the stack held below the newest frame's own, which is as far down the stack as the code that frame runs reaches.
+    pub(crate) fn bottom(&self) -> usize {
+        self.frames.last().map_or(0, |frame| frame.stack)
+    }
+
+    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values. The frame has one scope, which is its own for as long as it lives.
+    pub(crate) fn push(&mut self, kind: FrameKind, return_to: Option<Position>, stack: usize) {
+        self.frames.push(Frame {
+            kind,
+            return_to,
+            stack,
+            locals: self.locals.len(),
+            scopes: self.scopes.len(),
+            blocks: self.blocks.len(),
+        });
+        self.scopes.push(self.locals.len());
+    }
+
+    /// Pops the newest frame with its locals, scopes and blocks, and gives it back. The frame the flow runs in stays, and popping it gives `None`.
+    pub(crate) fn pop(&mut self) -> Option<Frame> {
+        if self.frames.len() <= 1 {
+            return None;
+        }
+        let frame = self.frames.pop()?;
+        self.locals.truncate(frame.locals);
+        self.scopes.truncate(frame.scopes);
+        self.blocks.truncate(frame.blocks);
+        Some(frame)
+    }
+
+    /// Pops frames until `depth` are left, and gives back the last one popped: the frame that was called from the frame now on top.
+    pub(crate) fn unwind(&mut self, depth: usize) -> Option<Frame> {
+        let mut last = None;
+        while self.frames.len() > depth.max(1) {
+            last = self.pop();
+        }
+        last
+    }
+
+    /// Opens a scope in the newest frame. `false` when the call stack holds as many scopes as it can.
+    pub(crate) fn begin_scope(&mut self) -> bool {
+        if self.scopes.len() >= MOST_SCOPES {
+            return false;
+        }
+        self.scopes.push(self.locals.len());
+        true
+    }
+
+    /// Closes the innermost scope of the newest frame, and drops the locals declared in it. A frame's own scope stays: closing it does nothing.
+    pub(crate) fn end_scope(&mut self) {
+        let own = self.top().map_or(0, |frame| frame.scopes);
+        if self.scopes.len() > own.saturating_add(1)
+            && let Some(base) = self.scopes.pop()
+        {
+            self.locals.truncate(base);
+        }
+    }
+
+    /// Closes every scope of the newest frame but its own.
+    pub(crate) fn end_scopes(&mut self) {
+        let own = self.top().map_or(0, |frame| frame.scopes);
+        if let Some(base) = self.scopes.get(own.saturating_add(1)).copied() {
+            self.locals.truncate(base);
+            self.scopes.truncate(own.saturating_add(1));
+        }
+    }
+
+    /// The place, among the call stack's locals, of the local of the newest frame that the name `name` means where its mark is `mark`. Each scope of the frame is asked in turn, the innermost first, for the declarations the mark lists, in the mark's order, and the first one a scope holds answers. `None` where the frame holds none of them.
+    pub(crate) fn find(&self, name: StringId, mark: &Mark) -> Option<usize> {
+        let frame = self.top()?;
+        let starts = self.scopes.get(frame.scopes..).unwrap_or_default();
+        let mut end = self.locals.len();
+        for start in starts.iter().rev() {
+            let scope = self.locals.get(*start..end).unwrap_or_default();
+            if let Some(found) = meant(scope, name, mark) {
+                return Some(start.saturating_add(found));
+            }
+            end = *start;
+        }
+        None
+    }
+
+    /// Whether a local of the newest frame holds `value` itself, as the local that a variadic function's `...` reads holds the multiple value of the function's extra arguments.
+    pub(crate) fn holds(&self, value: Value) -> bool {
+        let from = self.top().map_or(0, |frame| frame.locals);
+        let locals = self.locals.get(from..).unwrap_or_default();
+        locals.iter().any(|local| local.value == value)
+    }
+
+    /// The local at `place` among the call stack's locals.
+    pub(crate) fn at(&self, place: usize) -> Option<LocalSlot> {
+        self.locals.get(place).copied()
+    }
+
+    /// Writes `value` to the local at `place` among the call stack's locals.
+    pub(crate) fn set_at(&mut self, place: usize, value: Value) {
+        if let Some(local) = self.locals.get_mut(place) {
+            local.value = value;
+        }
+    }
+
+    /// Declares the declaration `number` of the local `name` in the innermost scope of the newest frame, holding `value`, where 0 is the declaration written with no number. A declaration the scope already holds is given the value in place.
+    pub(crate) fn declare(&mut self, name: StringId, number: u32, value: Value) {
+        let from = self.scopes.last().copied().unwrap_or(0);
+        let scope = self.locals.get_mut(from..).unwrap_or_default();
+        let held = |local: &&mut LocalSlot| local.name == name && local.number == number;
+        match scope.iter_mut().rev().find(held) {
+            Some(local) => local.value = value,
+            None => self.locals.push(LocalSlot {
+                name,
+                number,
+                value,
+            }),
+        }
+    }
+
+    /// Notes that the newest frame entered `block`.
+    pub(crate) fn enter_block(&mut self, block: BlockEntry) {
+        self.blocks.push(block);
+    }
+
+    /// Takes the innermost block the newest frame is inside off its blocks, or gives `None` when it is inside none.
+    pub(crate) fn leave_block(&mut self) -> Option<BlockEntry> {
+        let own = self.top().map_or(0, |frame| frame.blocks);
+        if self.blocks.len() > own {
+            self.blocks.pop()
+        } else {
+            None
+        }
+    }
+}
+
+/// The place in `scope` of the declaration of `name` that `mark` means there, or `None` where the scope holds none the mark lists.
+fn meant(scope: &[LocalSlot], name: StringId, mark: &Mark) -> Option<usize> {
+    let numbered = |number: u32| {
+        let held = |local: &LocalSlot| local.name == name && local.number == number;
+        scope.iter().rposition(held)
+    };
+    match mark {
+        Mark::Unmarked => numbered(0),
+        Mark::Global => None,
+        Mark::Deepest(deepest) => {
+            let own =
+                |(_, local): &(usize, &LocalSlot)| local.name == name && local.number <= *deepest;
+            let newest = scope.iter().enumerate().filter(own);
+            let newest = newest.max_by_key(|(_, local)| local.number);
+            newest.map(|(place, _)| place)
+        }
+        Mark::Listed(numbers) => numbers.iter().find_map(|number| numbered(*number)),
+    }
+}
+
+impl Trace for Frames {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for local in &self.locals {
+            marker.string(local.name);
+            marker.value(local.value);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::boxed::Box;
+    use alloc::vec::Vec;
+
+    use super::{BlockEntry, FrameKind, Frames};
+    use crate::heap::{Heap, StringId};
+    use crate::value::Value;
+    use crate::vm::place::Mark;
+
+    fn names(heap: &mut Heap) -> [StringId; 2] {
+        [heap.intern(b"x"), heap.intern(b"y")]
+    }
+
+    fn held(frames: &Frames, name: StringId) -> Option<Value> {
+        let place = frames.find(name, &Mark::Unmarked)?;
+        frames.at(place).map(|local| local.value)
+    }
+
+    fn set(frames: &mut Frames, name: StringId, value: Value) -> bool {
+        let place = frames.find(name, &Mark::Unmarked);
+        place.is_some_and(|place| {
+            frames.set_at(place, value);
+            true
+        })
+    }
+
+    #[test]
+    fn a_name_reads_the_newest_local_declared_under_it_and_a_scope_s_end_drops_its_locals() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+
+        frames.declare(x, 0, Value::Number(1.0));
+        assert!(frames.begin_scope());
+        frames.declare(x, 0, Value::Number(2.0));
+        frames.declare(y, 0, Value::Bool(true));
+        assert_eq!(held(&frames, x), Some(Value::Number(2.0)));
+
+        frames.end_scope();
+        assert_eq!(held(&frames, x), Some(Value::Number(1.0)));
+        assert_eq!(held(&frames, y), None);
+    }
+
+    #[test]
+    fn a_value_is_held_by_the_newest_frame_where_one_of_that_frame_s_locals_holds_it() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+        let extras = Value::Tuple(heap.new_tuple(Vec::new()));
+        let returned = Value::Tuple(heap.new_tuple(Vec::new()));
+
+        frames.declare(x, 0, extras);
+        assert!(frames.begin_scope());
+        frames.declare(y, 0, Value::Nil);
+        assert!(frames.holds(extras));
+        assert!(!frames.holds(returned), "another value that holds none");
+
+        frames.push(FrameKind::Function, None, 0);
+        assert!(!frames.holds(extras), "a local of the frame beneath");
+        frames.declare(x, 0, returned);
+        assert!(frames.holds(returned));
+
+        frames.pop();
+        assert!(frames.holds(extras) && !frames.holds(returned));
+    }
+
+    #[test]
+    fn a_marked_name_reads_the_first_declaration_its_mark_lists_that_the_innermost_scope_holds() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+        let number = |value: f64| Value::Number(value);
+        let read = |frames: &Frames, mark: &Mark| {
+            let place = frames.find(x, mark);
+            place
+                .and_then(|place| frames.at(place))
+                .map(|local| local.value)
+        };
+        let listed = |numbers: &[u32]| Mark::Listed(Box::from(numbers));
+        frames.declare(x, 0, number(10.0));
+        frames.declare(x, 2, number(12.0));
+        frames.declare(y, 1, number(99.0));
+
+        assert_eq!(read(&frames, &Mark::Unmarked), Some(number(10.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(1)), Some(number(10.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(7)), Some(number(12.0)));
+        assert_eq!(read(&frames, &listed(&[1])), None);
+        assert_eq!(read(&frames, &listed(&[1, 0])), Some(number(10.0)));
+        assert_eq!(read(&frames, &listed(&[2, 0])), Some(number(12.0)));
+        assert_eq!(read(&frames, &Mark::Global), None);
+
+        assert!(frames.begin_scope());
+        frames.declare(x, 1, number(21.0));
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(21.0)));
+        assert_eq!(read(&frames, &Mark::Deepest(1)), Some(number(21.0)));
+        assert_eq!(read(&frames, &Mark::Unmarked), Some(number(10.0)));
+        assert_eq!(read(&frames, &listed(&[2, 0])), Some(number(12.0)));
+
+        let place = frames.find(x, &Mark::Deepest(2)).unwrap();
+        frames.set_at(place, number(22.0));
+        frames.declare(x, 1, number(23.0));
+        assert_eq!(read(&frames, &listed(&[1])), Some(number(23.0)));
+        frames.end_scope();
+        assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
+
+        frames.push(FrameKind::Function, None, 0);
+        assert_eq!(read(&frames, &Mark::Deepest(2)), None);
+    }
+
+    #[test]
+    fn a_local_declared_again_in_its_scope_is_one_local() {
+        let mut heap = Heap::new();
+        let [x, _] = names(&mut heap);
+        let mut frames = Frames::default();
+
+        frames.declare(x, 0, Value::Number(1.0));
+        frames.declare(x, 0, Value::Number(2.0));
+        frames.end_scope();
+
+        assert_eq!(held(&frames, x), Some(Value::Number(2.0)));
+        assert!(set(&mut frames, x, Value::Nil));
+        assert_eq!(held(&frames, x), Some(Value::Nil));
+    }
+
+    #[test]
+    fn a_frame_reads_its_own_locals_and_gives_them_back_when_it_returns() {
+        let mut heap = Heap::new();
+        let [x, y] = names(&mut heap);
+        let mut frames = Frames::default();
+        frames.declare(x, 0, Value::Number(1.0));
+
+        frames.push(FrameKind::Function, None, 3);
+        frames.declare(y, 0, Value::Number(2.0));
+        assert_eq!(held(&frames, x), None);
+        assert!(!set(&mut frames, x, Value::Nil));
+        assert_eq!(frames.depth(), 2);
+
+        let returned = frames.pop().unwrap();
+        assert_eq!((returned.kind, returned.stack), (FrameKind::Function, 3));
+        assert_eq!(held(&frames, x), Some(Value::Number(1.0)));
+        assert_eq!(held(&frames, y), None);
+        assert_eq!(frames.pop(), None);
+    }
+
+    #[test]
+    fn a_frame_leaves_only_the_blocks_it_entered() {
+        let mut frames = Frames::default();
+        let sequence = spark_corpus::program(
+            "smoke",
+            "scenes-without-explicit-done-auto-terminate-cleanly",
+        )
+        .ok()
+        .and_then(|bytes| spark_program::Program::from_bytes(&bytes).ok())
+        .and_then(|program| program.beginning())
+        .unwrap();
+        let block = BlockEntry {
+            sequence,
+            entry: 0,
+            block: 0,
+        };
+        frames.enter_block(block);
+        frames.push(FrameKind::Function, None, 0);
+
+        assert_eq!(frames.leave_block(), None);
+        frames.pop();
+        assert_eq!(frames.leave_block(), Some(block));
+        assert_eq!(frames.leave_block(), None);
+    }
+
+    #[test]
+    fn unwinding_gives_back_the_frame_called_from_the_one_left_on_top() {
+        let mut frames = Frames::default();
+        frames.push(FrameKind::Function, None, 1);
+        frames.push(FrameKind::Function, None, 2);
+        frames.push(FrameKind::Function, None, 3);
+
+        let last = frames.unwind(2).unwrap();
+
+        assert_eq!((frames.depth(), last.stack), (2, 2));
+        assert_eq!(frames.unwind(2), None);
+    }
+
+    #[test]
+    fn the_flow_s_frame_keeps_its_own_scope() {
+        let mut heap = Heap::new();
+        let [x, _] = names(&mut heap);
+        let mut frames = Frames::default();
+        let [x, y] = [x, heap.intern(b"y")];
+        frames.declare(x, 0, Value::Bool(true));
+
+        frames.end_scope();
+        frames.end_scopes();
+        assert_eq!(held(&frames, x), Some(Value::Bool(true)));
+
+        frames.begin_scope();
+        frames.begin_scope();
+        frames.declare(y, 0, Value::Bool(false));
+        frames.end_scopes();
+
+        assert_eq!(held(&frames, x), Some(Value::Bool(true)));
+        assert_eq!(held(&frames, y), None);
+    }
+}

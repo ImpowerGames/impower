@@ -1,1 +1,8 @@
 a-block-whose-body-is-only-adds-no-beat-that-waits
+a-lone-after-a-dialogue-line-is-a-beat-with-no-text-that-pauses
+a-lone-inside-a-block-splits-it-without-an-empty-beat
+a-mid-line-break-splits-a-dialogue-line-into-two-beats-with-the-same-cue
+a-mid-line-break-splits-every-display-line-type
+each-of-and-the-of-is-a-break
+hello-is-a-lone-followed-by-a-hello-line
+two-breaks-in-a-row-keep-the-empty-beat-between-them

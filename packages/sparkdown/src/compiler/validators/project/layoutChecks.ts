@@ -1,8 +1,10 @@
 import { DiagnosticSeverity, type Reported } from "../../types/diagnosticTypes";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
-import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
+import { isBuiltInLineKind } from "../../syntax/contentKinds";
+import { entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { componentUseWarnings } from "../../syntax/componentUses";
+import { kindNamedElements } from "../../syntax/kindNames";
 import { kindPropProblems } from "../../syntax/kindProps";
 import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
@@ -131,6 +133,17 @@ export const KIND_PROPS: ProjectCheck<SparkleRootKey> = {
     ),
 };
 
+const KIND_NAME_REPORTS = { element: diagnostics["kind-named-element"], template: diagnostics["kind-named-template"] } as const;
+
+export const KIND_NAMES: ProjectCheck<SparkleRootKey> = {
+  name: "kind-names",
+  keys: sparkleRoots,
+  check: (key, read) =>
+    kindNamedElements(rootOf(read, key)?.children, sparkleRecord(read).components ?? {}).map(({ at, named, kind }) =>
+      outcomeOf({ at, report: report(KIND_NAME_REPORTS[named], { kind }) }),
+    ),
+};
+
 export const SWAP_PLACES: ProjectCheck<SparkleRootKey> = {
   name: "swap-places",
   keys: sparkleRoots,
@@ -147,7 +160,7 @@ export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {
       { name: key[1], ...(root?.children ? { children: root.children } : {}) },
       {
         components: sparkle.components,
-        takesKind: (kind) => BUILT_IN_LINE_KINDS.includes(kind) || read.get(WRITTEN_TARGET, kind),
+        takesKind: (kind) => isBuiltInLineKind(kind) || read.get(WRITTEN_TARGET, kind),
         callersOf: templateCallers(sparkle),
       },
     );

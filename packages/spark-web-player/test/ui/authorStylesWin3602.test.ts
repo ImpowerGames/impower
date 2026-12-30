@@ -432,7 +432,7 @@ end
   test("covers the stage, or fills its slot, with no style of its own", async () => {
     await showing(ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".layoutaction"];
+      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".action"];
       for (const selector of roots) {
         const written = await page.evaluate((wanted) => window.styleRanks.inline(wanted), root(selector));
         expect(written, selector).toHaveLength(1);
@@ -566,10 +566,10 @@ replace layout textbox {
 }
 replace layout dialogue {
   speakername #clear { text }
-  dialogue #clear { text }
+  content #clear { text }
 }
 replace layout action {
-  action #clear { text }
+  content #clear { text }
 }
 define style.box {
   image = "plain_box"
@@ -585,7 +585,7 @@ end
     await showing(source, DESKTOP, async (page) => {
       const before = (await page.evaluate(() => window.styleRanks.chosen())).length;
       await page.evaluate(() => window.styleRanks.click());
-      await page.evaluate(() => window.styleRanks.until(".action"));
+      await page.evaluate(() => window.styleRanks.until(".action > .content"));
       await page.waitForFunction(async (count) => {
         await window.styleRanks.run(1);
         return window.styleRanks.chosen().length > count;
@@ -639,6 +639,39 @@ end
         return document.querySelector("#game-ui .second") && !document.querySelector("#game-ui .first");
       });
       expect((await page.evaluate(() => window.styleRanks.chosen())).slice(before)).toEqual(expected);
+    });
+  }, 120_000);
+});
+
+describe("a style named after a layout of one kind of line (I-3605)", () => {
+  test("colours that layout and its text, and no `content` in another layout", async () => {
+    const source = `define character.mia {
+  name = "MIA"
+}
+override style.dialogue {
+  background_color = "${AUTHORED}"
+  (> content) { color = "${AUTHORED}" }
+}
+layout postcard {
+  frame { content #kind=dialogue #variant=aside { text } }
+}
+scene start
+  MIA: In the dialogue layout.
+  MIA [aside]: On the postcard.
+end
+`;
+    await showing(source, DESKTOP, async (page) => {
+      await page.evaluate(() => window.styleRanks.until(".dialogue > .content"));
+      expect((await look(page, ".dialogue")).background).toBe(AUTHORED);
+      const spoken = await look(page, ".dialogue > .content");
+      expect(spoken.color).toBe(AUTHORED);
+      expect(spoken.background).not.toBe(AUTHORED);
+      await page.evaluate(() => window.styleRanks.click());
+      await page.evaluate(() => window.styleRanks.click());
+      await page.evaluate(() => window.styleRanks.until(".postcard .content"));
+      const written = await look(page, ".postcard .content");
+      expect(written.background).not.toBe(AUTHORED);
+      expect(written.color).not.toBe(AUTHORED);
     });
   }, 120_000);
 });

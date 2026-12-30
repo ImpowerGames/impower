@@ -32,7 +32,7 @@ replace layout dialogue {
     }
   }
   page {
-    dialogue #clear {
+    content #clear {
       text
     }
   }
@@ -40,7 +40,7 @@ replace layout dialogue {
 
 replace layout action {
   page {
-    action #clear {
+    content #clear {
       text
     }
   }
@@ -54,9 +54,11 @@ define style.frame {
 }
 
 define style.dialogue {
-  (@hide) {
-    opacity = 0
-    transition_duration = "80ms"
+  (> content) {
+    (@hide) {
+      opacity = 0
+      transition_duration = "80ms"
+    }
   }
 }
 
@@ -110,7 +112,7 @@ replace layout dialogue {
     }
   }
   page {
-    dialogue #clear {
+    content #clear {
       text
     }
   }
@@ -118,7 +120,7 @@ replace layout dialogue {
 
 replace layout action {
   page {
-    action #clear {
+    content #clear {
       text
     }
   }

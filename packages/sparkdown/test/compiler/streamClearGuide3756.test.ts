@@ -36,8 +36,8 @@ test("the guide's example of `#clear` on an element compiles with no diagnostics
 });
 
 test.each([
-  ["a stream", "stream.thread PROP { template.dialogue.bubble { text } }"],
-  ["a template", "stream.thread { template.dialogue.bubble PROP { text } }"],
+  ["a stream", "stream.thread PROP { template.bubble #kind=dialogue { text } }"],
+  ["a template", "stream.thread { template.bubble #kind=dialogue PROP { text } }"],
   ["an element", "title PROP { text }"],
 ])("a value `#clear` does not take is warned about on %s (I-3756)", (_place, body) => {
   const messages = (prop: string) =>
@@ -59,7 +59,7 @@ test("a `#clear=` with nothing after it is warned about (I-3756)", () => {
 
 test.each(["#clear", "#clear=true", "#clear=false"])("`%s` on a stream's own head has no warning, and on an element inside its template keeps its warning (I-3756)", (prop) => {
   const layout = (head: string, inner: string) =>
-    `layout phone {\n  stream.thread ${head} {\n    template.bubble { dialogue ${inner} { text } }\n  }\n}\n`;
+    `layout phone {\n  stream.thread ${head} {\n    template.bubble { content #kind=dialogue ${inner} { text } }\n  }\n}\n`;
   expect(diagnosticsOf(layout(prop, ""))).toEqual([]);
   expect(JSON.stringify(diagnosticsOf(layout("", "#clear")))).toContain("#clear");
 });
