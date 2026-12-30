@@ -9,6 +9,7 @@ use core::fmt;
 use spark_program::{Address, Instruction, Place, SymbolId};
 
 use super::flow::Position;
+use super::frame::MOST_SCOPES;
 use super::land::{flow_symbol, scopes_of_flows};
 use super::link::Target;
 use super::{Story, Vm};
@@ -96,7 +97,7 @@ impl<H: Host> Vm<H> {
     /// let program = spark_corpus::program("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
     /// let program = Arc::new(Program::from_bytes(&program)?);
     /// let library = Arc::new(spark_stdlib::library());
-    /// let (mut vm, _) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
+    /// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
     /// let first = vm.run(&RunOptions::default()).stop;
     ///
     /// vm.start(&StartTarget::Flow { name: "start", arguments: &[] })?;
@@ -250,7 +251,7 @@ impl Story {
         if let Some(own) = own.filter(|_| !bound.is_empty()) {
             open = own.saturating_add(1);
             for _ in 0..open {
-                self.frames.begin_scope();
+                self.frames.begin_scope(MOST_SCOPES);
             }
             declare(self);
         }
@@ -406,5 +407,28 @@ mod tests {
 
         assert_eq!(vm.standing().status, Status::Stopped);
         assert_eq!(vm.stack(), []);
+    }
+
+    #[test]
+    fn a_start_goes_on_drawing_and_a_reset_draws_from_the_beginning_again() {
+        let mut vm = vm(&Packed::of_scene(&[
+            Code::call_std("draw", 0),
+            Code::global("drawn"),
+            Code::Done,
+        ]));
+        let mut played = |place: fn(&mut Vm<Silent>)| {
+            place(&mut vm);
+            run(&mut vm);
+            vm.global("drawn").unwrap()
+        };
+
+        let first = played(|_| {});
+        let second = played(|vm| vm.start(&StartTarget::Beginning).unwrap());
+        let anew = played(|vm| {
+            vm.reset(None);
+        });
+
+        assert_ne!(first, second);
+        assert_eq!(first, anew);
     }
 }

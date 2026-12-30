@@ -57,7 +57,14 @@ impl Impatient {
 }
 
 impl Host for Impatient {
-    fn log(&mut self, _level: LogLevel, _text: &str) {}
+    fn log(
+        &mut self,
+        _level: LogLevel,
+        _text: &str,
+        _at: Option<Address>,
+        _warned_before: &[Diagnostic],
+    ) {
+    }
 
     fn unix_time(&mut self) -> f64 {
         0.0
@@ -98,6 +105,30 @@ fn protect(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     };
     context.insert(0, Value::Bool(true));
     Ok(returned + 1)
+}
+
+/// Calls its first argument with those after the second, which handles the error it raises.
+fn handle(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let Some(arguments) = context.arguments().checked_sub(2) else {
+        return Err(context.error("missing argument #2"));
+    };
+    let (function, handler) = (context.value(0), context.value(1));
+    context.set(0, handler);
+    context.set(1, function);
+    let returned = match context.call_handled(arguments, handler)? {
+        Protected::Returned(returned) => returned,
+        Protected::Raised => 1,
+    };
+    Ok(returned + 1)
+}
+
+/// Calls its first argument, and goes on whether or not it raised an error.
+fn ignore(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.push(context.value(0));
+    let _ = context.call(0);
+    context.push(context.value(0));
+    let returned = context.call(0).unwrap_or(0);
+    Ok(returned)
 }
 
 fn raise(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
@@ -208,8 +239,10 @@ fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// The library functions a packed program of these tests calls by name.
-const LIBRARY: [&str; 16] = [
+const LIBRARY: [&str; 18] = [
     "pcall",
+    "xpcall",
+    "ignore",
     "error",
     "setmetatable",
     "getmetatable",
@@ -230,6 +263,8 @@ const LIBRARY: [&str; 16] = [
 fn library() -> Arc<Library> {
     let functions = [
         Builtin::new(protect),
+        Builtin::new(handle),
+        Builtin::new(ignore),
         Builtin::new(raise),
         Builtin::new(give_metatable),
         Builtin::new(metatable_of),
@@ -793,11 +828,23 @@ fn any_program() -> impl Strategy<Value = DrawnProgram> {
     )
 }
 
+/// The statement that raises a choice which goes to `name` when it is taken, so that a story which runs out after it shows a menu.
+fn offer(name: &str) -> Statement {
+    let raise = Code::Choice {
+        to: 2,
+        form: Vec::new(),
+    };
+    Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
+}
+
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
     let mut body = statements(scene);
     body.insert(1, Statement::label("start.mark"));
+    if let Some((number, true, _)) = flows.first() {
+        body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
+    }
     packed.scene(&body);
     let names = ["a", "b", "c"];
     for ((parameters, variadic, body), (name, label)) in flows.iter().zip(FLOWS) {
@@ -910,7 +957,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> Option<u32> {
     }
     let mut menus = run_out(&mut vm);
     start_everywhere(&mut vm);
-    vm.reset();
+    vm.reset(None);
     menus += run_out(&mut vm);
     let (mut sibling, _) = vm.sibling(Impatient::new(), options);
     menus += run_out(&mut sibling);

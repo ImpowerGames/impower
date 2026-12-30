@@ -41,6 +41,9 @@ in-a-top-level-store-s-value-and-a-scene-s-local-s-value
 in-a-top-level-store-s-value-and-a-scene-s-local-s-value-with-i-9794955d
 in-a-value-alternator-s-arm-reported-once
 in-story-braces-and-as-a-story-block
+match-a-call-s-values-are-cut-to-its-first-and-none-is-nil
+match-a-call-s-values-are-cut-to-its-first-and-none-is-nil-2
+match-as-a-value-an-arm-s-local-is-gone-after-the-alternator
 match-gives-the-matching-arm-s-value-and-nil-where-none-matches
 match-runs-the-matching-arm-and-nothing-where-none-matches
 match-s-other-takes-what-no-arm-before-it-matches

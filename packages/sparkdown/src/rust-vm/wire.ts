@@ -367,6 +367,9 @@ export const decodeCalled = (bytes: Uint8Array): Called | Failed<CallFailure> =>
       : { ok: false, failure: readCallFailure(wire) },
   );
 
+export const decodeDiagnostics = (bytes: Uint8Array): Diagnostic[] =>
+  whole(bytes, (wire) => wire.list(() => readDiagnostic(wire)));
+
 export const decodeGlobal = (bytes: Uint8Array): { readonly value: Value } | null =>
   whole(bytes, (wire) => wire.option(() => ({ value: readValue(wire) })));
 

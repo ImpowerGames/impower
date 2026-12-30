@@ -4,9 +4,11 @@ a-closing-bracket
 a-comment-only-line-then-a-blank-line
 a-double-quoted-key-holding-an-apostrophe
 a-field-target
+a-for-header-that-breaks-after-a-comma-reads-as-before
 a-length-value-on-the-next-line
 a-name-continued-by-an-operator-line
 a-negative-value-on-the-next-line
+a-not-value-on-the-next-line
 a-number-with-a-leading-point-on-the-next-line
 a-return-list-that-breaks-after-a-comma-reads-as-before
 a-table-that-breaks-after-a-comma-reads-as-before
@@ -28,6 +30,7 @@ an-if-expression-on-an-unindented-line
 an-if-expression-on-the-next-line
 before-continue-continue-is-the-second-value
 blank-and-comment-lines-between
+call-on-the-next-line
 continued-after-a-trailing-comma
 earlier-slot-untouched
 ends-the-reassignment-before-it-on-the-same-line

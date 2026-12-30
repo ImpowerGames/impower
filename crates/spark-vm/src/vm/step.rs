@@ -17,7 +17,7 @@ use spark_program::{
 
 use super::choice::Menu;
 use super::flow::{Ended, Ending, Next, Position, Standing};
-use super::frame::BlockEntry;
+use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Raised, Severity};
@@ -189,7 +189,7 @@ impl<H: Host> Vm<H> {
             diagnostics,
             conditions: mem::take(&mut story.conditions),
             beat_addresses: story.beat_addresses.take().unwrap_or_default(),
-            draws: 0,
+            draws: story.random.draws(),
             ambient_reads: story.ambient_reads,
         }
     }
@@ -303,7 +303,7 @@ impl Story {
         self.note_address(next.address);
         let done = self.execute(host, next.instruction);
         let done = done.and_then(|()| {
-            if self.stack.len() > MOST_VALUES {
+            if self.stack.len() > self.most(MOST_VALUES) {
                 Err(Raised::StackOverflow.into())
             } else {
                 Ok(())
@@ -318,14 +318,14 @@ impl Story {
                 self.release_links();
                 Ok(())
             }
-            Err(fault) => Err(self.raised_by(next.address, fault)),
+            Err(fault) => Err(self.raised_by(host, next.address, fault)),
         }
     }
 
-    /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already.
-    fn raised_by(&mut self, address: Address, fault: Fault) -> Fault {
+    /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already. The handler that waits for the fault answers it here, unless it did already.
+    fn raised_by(&mut self, host: &mut dyn Host, address: Address, fault: Fault) -> Fault {
         match fault {
-            Fault::ScriptError(error) => Fault::ScriptError(error.raised_at(Some(address))),
+            Fault::ScriptError(error) => self.answered(host, error.raised_at(Some(address))),
             Fault::VmAbort(abort) => {
                 self.aborted = self.aborted.or(Some(address));
                 Fault::VmAbort(abort)
@@ -357,7 +357,7 @@ impl Story {
     /// What the diagnostic of a script error that ends the story says: the message, or the value that was raised when it is a string or a number, or what kind of value it is.
     fn message_of(&self, error: &ScriptError) -> String {
         match error.payload() {
-            Payload::Message(message) => message.clone(),
+            Payload::Message(message) => String::from_utf8_lossy(message).into_owned(),
             Payload::Value(value) => match self.plain(*value) {
                 Value::String(string) => {
                     let bytes = self.heap.string(string).unwrap_or_default();
@@ -517,6 +517,7 @@ impl Story {
                 self.push_visit_index(symbol);
                 Ok(())
             }
+            Instruction::ShuffleIndex(symbol) => self.push_shuffled(symbol),
             Instruction::CountOf(form) => self.count_of(form),
             Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
@@ -527,8 +528,7 @@ impl Story {
                 form: TableForm::Written,
                 ..
             }
-            | Instruction::SetVar { .. }
-            | Instruction::ShuffleIndex(_) => Err(VmAbort::Unlinked.into()),
+            | Instruction::SetVar { .. } => Err(VmAbort::Unlinked.into()),
         }
     }
 
@@ -677,7 +677,7 @@ impl Story {
 
     /// `BeginScope`: opens a scope of local variables.
     fn begin_scope(&mut self) -> Result<(), Fault> {
-        if self.frames.begin_scope() {
+        if self.frames.begin_scope(self.most(MOST_SCOPES)) {
             Ok(())
         } else {
             Err(Raised::StackOverflow.into())

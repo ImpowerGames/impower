@@ -5,7 +5,8 @@
 use core::ffi::c_void;
 
 use spark_program::Address;
-use spark_vm::{Host, LogLevel};
+use spark_vm::{Diagnostic, Host, LogLevel};
+use spark_wire::result;
 
 use crate::bytes::SparkBytes;
 
@@ -20,9 +21,15 @@ pub const SPARK_LOG_INFO: u32 = 0;
 pub struct SparkHost {
     /// The caller's own pointer, which the VM hands back and never reads.
     pub user_data: *mut c_void,
-    /// Takes a line the script printed: its level, and its text as `text_len` bytes of UTF-8 that are the VM's and last for the call. `text` is null when the line is empty.
+    /// Takes a line the script printed: its level, its text as UTF-8, the address of the instruction that printed it, and the warnings raised since the line before it, as a list of diagnostics in wire form. The bytes and the address are the VM's and last for the call. `text` has no bytes when the line is empty, `at` is null when no instruction printed the line, and `warned_before` has no bytes when there was no warning.
     pub log: Option<
-        unsafe extern "C" fn(user_data: *mut c_void, level: u32, text: *const u8, text_len: usize),
+        unsafe extern "C" fn(
+            user_data: *mut c_void,
+            level: u32,
+            text: SparkBytes,
+            at: *const i64,
+            warned_before: SparkBytes,
+        ),
     >,
     /// Seconds since the Unix epoch.
     pub unix_time: Option<unsafe extern "C" fn(user_data: *mut c_void) -> f64>,
@@ -38,7 +45,7 @@ pub struct SparkHost {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Callbacks {
     user_data: *mut c_void,
-    log: unsafe extern "C" fn(*mut c_void, u32, *const u8, usize),
+    log: unsafe extern "C" fn(*mut c_void, u32, SparkBytes, *const i64, SparkBytes),
     unix_time: unsafe extern "C" fn(*mut c_void) -> f64,
     clock: unsafe extern "C" fn(*mut c_void) -> f64,
     local_offset: unsafe extern "C" fn(*mut c_void, f64) -> i32,
@@ -64,13 +71,27 @@ impl Callbacks {
 }
 
 impl Host for Callbacks {
-    fn log(&mut self, level: LogLevel, text: &str) {
+    fn log(
+        &mut self,
+        level: LogLevel,
+        text: &str,
+        at: Option<Address>,
+        warned_before: &[Diagnostic],
+    ) {
         let level = match level {
             LogLevel::Info => SPARK_LOG_INFO,
         };
         let text = SparkBytes::of(text.as_bytes());
-        // SAFETY: whoever made these callbacks promised that each may be called with `user_data`, and the text is `text.len` bytes that live for the call, or null and none.
-        unsafe { (self.log)(self.user_data, level, text.data, text.len) }
+        let at = at.map(Address::to_number);
+        let at = at.as_ref().map_or(core::ptr::null(), core::ptr::from_ref);
+        let warned = if warned_before.is_empty() {
+            Vec::new()
+        } else {
+            result::diagnostics(warned_before)
+        };
+        let warned = SparkBytes::of(&warned);
+        // SAFETY: whoever made these callbacks promised that each may be called with `user_data`. The text and the warnings are each `len` bytes that live for the call, or null and none, and `at` is null or points to a number that lives for the call.
+        unsafe { (self.log)(self.user_data, level, text, at, warned) }
     }
 
     fn unix_time(&mut self) -> f64 {
@@ -102,10 +123,12 @@ mod tests {
     use core::ptr;
 
     use spark_program::{Address, ChunkId};
-    use spark_vm::{Host, LogLevel};
+    use spark_vm::{Diagnostic, Host, LogLevel, Severity};
+    use spark_wire::result;
 
     use super::{Callbacks, SPARK_LOG_INFO, SparkHost};
-    use crate::fixture::{Heard, host};
+    use crate::bytes::SparkBytes;
+    use crate::fixture::{Heard, host, is_empty};
 
     #[test]
     fn each_function_is_called_with_the_host_s_pointer_and_its_answer_comes_back() {
@@ -113,7 +136,13 @@ mod tests {
         // SAFETY: the functions of the fixture's host may be called with `heard` until it is taken back.
         let mut callbacks = unsafe { Callbacks::of(&host(heard)) }.unwrap();
 
-        callbacks.log(LogLevel::Info, "a line");
+        let warnings = [Diagnostic {
+            severity: Severity::Warning,
+            message: "mind".to_owned(),
+            address: None,
+        }];
+        let at = Address::new(ChunkId::new(1), 4);
+        callbacks.log(LogLevel::Info, "a line", Some(at), &warnings);
         let answers = (
             callbacks.unix_time(),
             callbacks.clock(),
@@ -124,19 +153,28 @@ mod tests {
 
         let heard = Heard::take(heard);
         assert_eq!(answers, (1_779_148_800.0, 12.5, 3600));
-        assert_eq!(heard.logged, [(SPARK_LOG_INFO, "a line".to_owned())]);
+        let warned = result::diagnostics(&warnings);
+        let line = (SPARK_LOG_INFO, "a line".to_owned(), Some(2_097_156), warned);
+        assert_eq!(heard.logged, [line]);
         assert_eq!(heard.offsets_asked, [86_400.0]);
         assert_eq!(heard.progress, [Some(2 * 2_097_152), None]);
     }
 
     #[test]
-    fn an_empty_line_is_handed_over_as_no_bytes() {
-        type Kept = (bool, usize);
-        unsafe extern "C" fn keep(place: *mut c_void, _level: u32, text: *const u8, len: usize) {
-            // SAFETY: the test gives its own pair as the host's pointer.
-            unsafe { place.cast::<Kept>().write((text.is_null(), len)) };
+    fn an_empty_line_no_instruction_and_no_warning_are_each_handed_over_as_nothing() {
+        type Kept = [bool; 3];
+        unsafe extern "C" fn keep(
+            place: *mut c_void,
+            _level: u32,
+            text: SparkBytes,
+            at: *const i64,
+            warned: SparkBytes,
+        ) {
+            let empty = [is_empty(text), at.is_null(), is_empty(warned)];
+            // SAFETY: the test gives its own array as the host's pointer.
+            unsafe { place.cast::<Kept>().write(empty) };
         }
-        let mut kept: Kept = (false, 99);
+        let mut kept: Kept = [false; 3];
         let host = SparkHost {
             user_data: (&raw mut kept).cast(),
             log: Some(keep),
@@ -145,9 +183,9 @@ mod tests {
         // SAFETY: `keep` may be called with `kept` for as long as this test runs.
         let mut callbacks = unsafe { Callbacks::of(&host) }.unwrap();
 
-        callbacks.log(LogLevel::Info, "");
+        callbacks.log(LogLevel::Info, "", None, &[]);
 
-        assert_eq!(kept, (true, 0));
+        assert_eq!(kept, [true; 3]);
     }
 
     #[test]

@@ -1,18 +1,22 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { choicesOf, lines, memoryStory, playOn, run } from "./memoryRecordingHarness";
 
 const reset = (story: CorpusStory, seed: number) => story.perform({ op: "reset", seed });
 
 const DRAWS = 1200;
 
-const picking = (head: string, passes: number): string =>
+const SHUFFLE_NAME_SUM = 3174;
+
+const picking = (head: string, passes: number, ...before: string[]): string =>
   lines(
     'store picks = ""',
     "function pick()",
     `  return ${head} | "a" | "b" | "c" | "d" | "e" end`,
     "end",
     "scene start",
+    ...before,
     `  for i = 1, ${passes} do`,
     '    & picks = picks .. (pick() or "-")',
     "  end",
@@ -90,6 +94,17 @@ describe("a shuffle under a seed", () => {
     const { stop, draws } = run(story);
     expect(stop.kind).toBe("beat");
     expect(draws).toBe(DRAWS);
+  });
+
+  test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {
+    const story = memoryStory(picking("shuffle", 5), context);
+    reset(story, -2_147_483_646 - SHUFFLE_NAME_SUM);
+    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "abcde" : "bcdae");
+  });
+
+  test("each round deals each arm once after a seed with a fraction, whose whole part is the seed", (context) => {
+    const story = memoryStory(picking("shuffle", 10, "  & math.randomseed(1.5)"), context);
+    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "aedcaaedca" : "aedcbaedcb");
   });
 
   test("a story made with no seed takes one from the host's time", (context) => {

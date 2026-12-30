@@ -1,6 +1,7 @@
 a-break-leaves-the-loop
 a-display-line-in-the-body-is-shown-on-every-iteration
 a-do-block-runs-its-body-once
+a-generic-for-loop-runs-once-per-entry
 a-loop-nested-in-a-loop-runs-its-body-on-every-outer-iteration
 a-numeric-for-loop-runs-once-per-value-in-its-range
 a-repeat-loop-runs-its-body-until-its-condition-is-true

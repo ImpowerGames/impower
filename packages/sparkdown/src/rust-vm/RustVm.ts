@@ -19,6 +19,7 @@ import type {
 import {
   decodeCalled,
   decodeDeclared,
+  decodeDiagnostics,
   decodeGlobal,
   decodeMade,
   decodeRun,
@@ -36,6 +37,10 @@ import {
 export type { RustRunOptions, RustVmOptions } from "./wire";
 
 export type RustHost = Pick<Host, "log" | "unixTime" | "clock" | "localOffset" | "progress">;
+
+export interface WireHost extends Pick<Host, "unixTime" | "clock" | "localOffset" | "progress"> {
+  log(level: string, text: string, at: number | null, warnedBefore: Uint8Array): void;
+}
 
 interface VmHandle {
   start(target: Uint8Array): Uint8Array;
@@ -56,7 +61,7 @@ interface MadeHandle {
 }
 
 export interface RustVmModule {
-  createVm(program: Uint8Array, options: Uint8Array, host: RustHost): MadeHandle;
+  createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
 export interface RustVm {
@@ -93,6 +98,14 @@ const chosen = (answer: number): Done | Failed<ChooseFailure> => {
   return { ok: false, failure: answer === NO_MENU ? { kind: "noMenu" } : { kind: "noSuchChoice", choices: answer } };
 };
 
+export const wireHostOver = (host: RustHost): WireHost => ({
+  log: (_level, text, at, warnedBefore) => host.log("info", text, at, decodeDiagnostics(warnedBefore)),
+  unixTime: () => host.unixTime(),
+  clock: () => host.clock(),
+  localOffset: (unixTime) => host.localOffset(unixTime),
+  progress: (at) => host.progress(at),
+});
+
 const vmOver = (handle: VmHandle): RustVm => ({
   start: (target) => {
     if (target.kind === "address" && !(Number.isSafeInteger(target.address) && target.address >= 0)) {
@@ -121,7 +134,7 @@ const vmOver = (handle: VmHandle): RustVm => ({
 export const rustVmOver =
   (module: RustVmModule): CreateRustVm =>
   (program, host, options = {}) => {
-    const made = module.createVm(program, encodeVmOptions(options), host);
+    const made = module.createVm(program, encodeVmOptions(options), wireHostOver(host));
     try {
       const answer = decodeMade(made.answer());
       const handle = made.vm();

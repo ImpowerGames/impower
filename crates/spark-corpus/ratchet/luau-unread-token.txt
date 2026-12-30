@@ -1,5 +1,8 @@
 1199-an-if-condition-ending-in-a-method-colon-in-a-function
+1248-two-calls-on-one-line-leave-no-unfinished-node
 1248-two-calls-on-one-line-leave-no-unfinished-node-2
+1258-a-semicolon-inside-a-call-s-parentheses
+1258-reports-the-missing-parenthesis-at-the-semicolon
 1261-a-table-type-field-written-as-an-assignment
 1261-reports-the-table-type-s-error-and-luau-s-cascade-after-it
 1290-a-closing-parenthesis-after-a-semicolon
@@ -27,6 +30,7 @@
 921-an-attribute-list-with-an-argument
 921-reads-the-attribute-list-in-the-function-s-body-the-as-an-a-3d68867a
 a-comment-before-the-unread-token-that-follows-a-statement-and-6df6128a
+a-comment-before-the-unread-token-that-follows-a-statement-and-6df6128a-2
 a-define-s-method-and-a-sparkle-handler-s-closure-report-luau-s-23b9e7d5
 a-define-s-method-and-a-sparkle-handler-s-closure-report-luau-s-23b9e7d5-3
 a-line-in-a-function-that-is-not-luau-reports-what-luau-reports-for-it
@@ -42,6 +46,7 @@ a-token-no-rule-of-a-define-s-body-reads-is-reported-4
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-2
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-3
+an-end-inside-a-bracket-closes-the-bracket-and-the-block-the-en-5d761422
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-10
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-12
@@ -63,4 +68,5 @@ takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-2
 takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-3
 takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-4
 takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-5
+takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-6
 takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket-7

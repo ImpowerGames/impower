@@ -1,0 +1,6 @@
+calls-luau-line-21-31-shape-fact-false-local-function-fact
+local-function-self-recursion-with-same-named-outer-global
+local-function-shadows-global-of-same-name-no-recursion
+regression-temps-with-no-same-named-global-still-work
+regression-write-to-existing-global-no-local-in-scope-still-hits-global
+simple-shadow-local-x-1-over-global-x-2

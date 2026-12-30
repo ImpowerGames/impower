@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import {
   rustVmOver,
+  wireHostOver,
   type CreateRustVm,
   type RustRunOptions,
   type RustVmModule,
@@ -50,6 +51,25 @@ const DECLARES = [
   "",
   "store total = count(400)",
   "store missing = nothing.field",
+  "",
+].join("\n");
+
+const PRINTS = [
+  "function announce()",
+  '  print("declared")',
+  "  return 1",
+  "end",
+  "",
+  "store announced = announce()",
+  "",
+  "scene start",
+  '  & print("first")',
+  '  & warn("mind", 2)',
+  '  & print("second")',
+  "  & print()",
+  '  & warn("last")',
+  "  Hi.",
+  "end",
   "",
 ].join("\n");
 
@@ -209,8 +229,8 @@ describe.skipIf(!WASM_DIR)(
       const unread = "The bytes are not what this call takes, in the VM's wire form.";
       const noBytes = new Uint8Array(0);
 
-      expect(() => glue.createVm(program, Uint8Array.of(9), CORPUS_HOST)).toThrow(unread);
-      const handle = glue.createVm(program, noBytes, CORPUS_HOST).vm()!;
+      expect(() => glue.createVm(program, Uint8Array.of(9), wireHostOver(CORPUS_HOST))).toThrow(unread);
+      const handle = glue.createVm(program, noBytes, wireHostOver(CORPUS_HOST)).vm()!;
       expect(() => handle.run(Uint8Array.of(9))).toThrow(unread);
       expect(() => handle.call("twice", Uint8Array.of(9))).toThrow(unread);
       expect(decodeCalled(handle.call("twice", encodeValues([2])))).toMatchObject({ ok: true, values: [4] });
@@ -305,6 +325,31 @@ describe.skipIf(!WASM_DIR)(
 
       expect(onTheRustVm).toEqual([2 * 2 ** 21]);
       expect(onTheRustVm).toEqual(heardOn(onTypescript));
+    });
+
+    test("tells its host of each printed line with its place and the warnings before it, as the TypeScript VM does", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, PRINTS]])).whole;
+      const printedOn = (create: CreateVm | CreateRustVm) => {
+        const heard: unknown[] = [];
+        const created = create(program, { ...CORPUS_HOST, log: (...line) => heard.push(line) });
+        if (!created.ok) {
+          throw new Error(created.failure.message);
+        }
+        const { diagnostics } = created.vm.run();
+        return { heard, diagnostics };
+      };
+
+      const onTheRustVm = printedOn(createRustVm);
+
+      const [mind, last] = onTheRustVm.diagnostics;
+      expect([mind, last]).toMatchObject([{ message: "mind 2" }, { message: "last" }]);
+      expect(onTheRustVm.heard).toEqual([
+        ["info", "declared", expect.any(Number), []],
+        ["info", "first", expect.any(Number), []],
+        ["info", "second", expect.any(Number), [mind]],
+        ["info", "", expect.any(Number), []],
+      ]);
+      expect(onTheRustVm).toEqual(printedOn(createVmUnderTest));
     });
 
     test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {

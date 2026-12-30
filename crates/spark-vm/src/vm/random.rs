@@ -1,0 +1,173 @@
+//! The story's random generator.
+//!
+//! A [`Random`] is two whole numbers, the seed and the last draw, and a save holds both, so a story that is loaded goes on drawing as the one that was saved. Each draw is one step of the generator `x * 48271 mod (2^31 - 1)` from the sum of the two, in whole-number arithmetic, so every machine draws the same. The generator also counts the draws of the operation that is running, which its result reports.
+
+use alloc::vec::Vec;
+
+/// What each step of the generator is taken modulo, 2^31 - 1.
+const MODULUS: i64 = 2_147_483_647;
+
+/// What each step of the generator multiplies by.
+const MULTIPLIER: i64 = 48_271;
+
+/// How many seeds a story that was given none can begin with.
+const FRESH_SEEDS: u32 = 100;
+
+/// A story's random generator: its seed, the last draw, and how often the running operation drew.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Random {
+    seed: i64,
+    previous: u32,
+    draws: u32,
+}
+
+impl Random {
+    /// The generator of a story that begins with the seed `seed`.
+    pub(crate) const fn new(seed: i64) -> Self {
+        Self {
+            seed,
+            previous: 0,
+            draws: 0,
+        }
+    }
+
+    /// The seed of a story that is given none and begins `unix_time` seconds after the Unix epoch: one of a hundred, by the millisecond.
+    pub(crate) fn fresh_seed(unix_time: f64) -> i64 {
+        let milliseconds = libm::floor(unix_time * 1000.0) as i64;
+        (step_from(milliseconds as i128) % FRESH_SEEDS) as i64
+    }
+
+    /// Draws the next number, from 1 to 2^31 - 2.
+    pub(crate) const fn draw(&mut self) -> u32 {
+        self.draws = self.draws.saturating_add(1);
+        self.previous = step_from(self.seed as i128 + self.previous as i128);
+        self.previous
+    }
+
+    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the sum of the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. It counts as one draw. A shuffle of no arms deals the arm 0.
+    pub(crate) fn deal(&mut self, name: u64, place: u64, arms: usize) -> usize {
+        self.draws = self.draws.saturating_add(1);
+        let in_round = (arms as u64).max(1);
+        let round = place / in_round;
+        let mut left: Vec<usize> = (0..arms).collect();
+        let mut state = i128::from(name) + i128::from(round) + i128::from(self.seed);
+        let mut arm = 0;
+        for _ in 0..=place % in_round {
+            let step = step_from(state);
+            let picked = step as usize % left.len().max(1);
+            if picked < left.len() {
+                arm = left.remove(picked);
+            }
+            state = i128::from(step);
+        }
+        arm
+    }
+
+    /// Begins again from `seed`, as if nothing had been drawn.
+    pub(crate) const fn seed(&mut self, seed: i64) {
+        self.seed = seed;
+        self.previous = 0;
+    }
+
+    /// Begins an operation, whose draws are counted from none.
+    pub(crate) const fn begin_count(&mut self) {
+        self.draws = 0;
+    }
+
+    /// How often the running operation drew.
+    pub(crate) const fn draws(&self) -> u32 {
+        self.draws
+    }
+}
+
+/// The step of the generator from `state`, which is first brought into the generator's own range, from 1 to 2^31 - 2. No step leaves the state 0, so where the state comes to 0 the last number of the range stands in for it.
+const fn step_from(state: i128) -> u32 {
+    let remainder = (state % MODULUS as i128) as i64;
+    let within = if remainder < 0 {
+        remainder + MODULUS - 1
+    } else {
+        remainder
+    };
+    let within = if within == 0 { MODULUS - 1 } else { within };
+    (within * MULTIPLIER % MODULUS) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{MODULUS, Random};
+
+    #[test]
+    fn a_draw_follows_from_the_seed_and_the_last_draw() {
+        let mut random = Random::new(1);
+
+        assert_eq!([random.draw(), random.draw()], [48_271, 182_654_065]);
+        assert_eq!(random.draws(), 2);
+
+        random.seed(1);
+        assert_eq!(random.draw(), 48_271);
+        random.begin_count();
+        assert_eq!(random.draws(), 0);
+    }
+
+    #[test]
+    fn a_seed_of_any_size_draws_other_numbers_of_the_generator_s_range_each_time() {
+        let edges = [MODULUS - 1, MODULUS, MODULUS + 1, 2 * MODULUS - 1];
+        let edges = edges.into_iter().flat_map(|edge| [edge, -edge]);
+        for seed in edges.chain([0, -1, i64::MAX, i64::MAX - 1023, i64::MIN]) {
+            let mut random = Random::new(seed);
+            let draws = [(); 100].map(|()| random.draw());
+            assert!(draws.iter().all(|draw| (1..=2_147_483_646).contains(draw)));
+            assert!(draws.windows(2).all(|pair| pair[0] != pair[1]), "{seed}");
+        }
+    }
+
+    #[test]
+    fn a_seed_that_comes_to_0_draws_as_a_seed_of_0_does() {
+        let first = |seed: i64| Random::new(seed).draw();
+
+        assert_eq!(first(1 - MODULUS), first(0));
+        assert_eq!(first(0), first(MODULUS - 1));
+        assert_eq!(first(-1), first(MODULUS - 2));
+    }
+
+    #[test]
+    fn a_shuffle_deals_what_the_generator_s_steps_pick_and_leaves_the_story_s_own_draws() {
+        let mut random = Random::new(1);
+        let round = |random: &mut Random, first: u64| {
+            let places = first..first + 3;
+            places
+                .map(|place| random.deal(9, place, 3))
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(round(&mut random, 0), [1, 0, 2]);
+        assert_eq!(round(&mut random, 3), [2, 0, 1]);
+        assert_eq!(random.draws(), 6);
+        assert_eq!(random.draw(), Random::new(1).draw());
+        assert_eq!(random.deal(9, 7, 0), 0);
+    }
+
+    #[test]
+    fn a_shuffle_whose_sum_comes_to_0_is_dealt_as_one_whose_sum_is_the_range_s_last_number() {
+        let round = |seed: i64| {
+            let mut random = Random::new(seed);
+            [0, 1, 2, 3, 4].map(|place| random.deal(9, place, 5))
+        };
+
+        assert_eq!(round(1 - MODULUS - 9), round(MODULUS - 1 - 9));
+        assert_ne!(round(1 - MODULUS - 9), [0, 1, 2, 3, 4]);
+        for seed in [i64::MAX, i64::MIN] {
+            let mut dealt = round(seed);
+            dealt.sort_unstable();
+            assert_eq!(dealt, [0, 1, 2, 3, 4]);
+        }
+    }
+
+    #[test]
+    fn a_story_given_no_seed_takes_one_from_the_time() {
+        assert_eq!(Random::fresh_seed(1_779_148_800.0), 76);
+        assert_eq!(Random::fresh_seed(f64::NAN), Random::fresh_seed(0.0));
+    }
+}

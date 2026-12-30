@@ -76,13 +76,14 @@ impl WasmVm {
         self.call(Vm::end)
     }
 
-    /// Makes the story anew, and gives what the program's declarations raised in wire form.
+    /// Makes the story anew under `seed`, or under a seed taken from the host's time where it is given none, and gives what the program's declarations raised in wire form. A seed is a whole number, and one past 64 bits is the last on its side.
     ///
     /// # Errors
     ///
     /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw while the declarations ran, once they have run to their end.
-    pub fn reset(&self) -> Result<Vec<u8>, JsValue> {
-        self.call(|vm| result::declared(&vm.reset()))
+    pub fn reset(&self, seed: Option<f64>) -> Result<Vec<u8>, JsValue> {
+        let seed = seed.map(|seed| seed as i64);
+        self.call(|vm| result::declared(&vm.reset(seed)))
     }
 
     /// The addresses at which the frames of the story's threads go on, in wire form.

@@ -16,6 +16,9 @@ a-function-value-nested-in-a-function-value-reads-the-scene-s-local
 a-function-value-reads-the-scene-s-local
 a-local-function-reads-the-scene-s-local
 inside-a-block-calls-the-scene-s-local-named-like-a-stdlib-namespace
+reads-nil-for-a-sibling-branch-s-local
+reads-nil-for-the-scene-s-local
+reads-nil-for-the-scene-s-local-after-the-scene-ran-before
 reads-the-branch-s-own-local-over-the-scene-s
 reads-the-scene-s-local-after-a-divert-from-a-sibling-branch
 reads-the-scene-s-local-declared-in-a-choose-block-s-then-clause

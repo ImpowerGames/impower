@@ -1,3 +1,4 @@
 any-other-repeated-name-holds-the-last-argument
+is-diverted-to-and-calls-still-reach-the-builtin
 may-repeat
 needs-no-divert-target-annotation

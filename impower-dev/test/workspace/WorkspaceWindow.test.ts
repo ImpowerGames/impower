@@ -1930,7 +1930,7 @@ describe("Starting values", () => {
   const freshPage = () => {
     workspace.current = {
       ...workspace.current,
-      debug: { ...workspace.current.debug, startingValues: undefined },
+      debug: { ...workspace.current.debug, startingValues: undefined, playedValues: undefined },
     };
   };
 
@@ -1949,11 +1949,11 @@ describe("Starting values", () => {
 
   it("keeps a change, sends every start's values to the player and the option lines to the editor", () => {
     const win = load();
-    win.changeStartingValues("interrogation", {
-      "param:hour": '"nine"',
-      [OPTION]: "1",
+    win.changeStartingValues({
+      start: "interrogation",
+      changes: { "param:hour": '"nine"', [OPTION]: "1" },
     });
-    win.changeStartingValues("interrogation", { "param:hour": null });
+    win.changeStartingValues({ start: "interrogation", changes: { "param:hour": null } });
     expect(win.startingValues).toEqual({ interrogation: { [OPTION]: "1" } });
     const toPlayer = sent.filter((m) => m.method === "preview/setStartingValues");
     expect(toPlayer.at(-1)!.params.values).toEqual({
@@ -1969,7 +1969,7 @@ describe("Starting values", () => {
 
   it("survives an editor reload, and is kept per project", async () => {
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
-    load().changeStartingValues("s", { "store:trust": "2" });
+    load().changeStartingValues({ start: "s", changes: { "store:trust": "2" } });
     await new Promise((resolve) => setTimeout(resolve, 400));
     workspace.current = savedWorkspaceState();
     expect(load().startingValues).toEqual({ s: { "store:trust": "2" } });
@@ -1980,9 +1980,9 @@ describe("Starting values", () => {
 
   it("moves an option's value with its line when an edit moves the line, and detaches it when the line is deleted", () => {
     const win = load();
-    win.changeStartingValues("s", {
-      [OPTION]: "1",
-      "place:0:14:file:///main.sd": "2",
+    win.changeStartingValues({
+      start: "s",
+      changes: { [OPTION]: "1", "place:0:14:file:///main.sd": "2" },
     });
     sent = [];
     window.dispatchEvent(
@@ -2013,7 +2013,7 @@ describe("Starting values", () => {
   });
 
   it("is what a connecting player hears, with the route panel's tab", () => {
-    load().changeStartingValues("s", { seed: "7" });
+    load().changeStartingValues({ start: "s", changes: { seed: "7" } });
     const posted: { method: string; params: any }[] = [];
     const sync = createPlayerPreferenceSync((m) => posted.push(m as any));
     sync.received({
@@ -2033,6 +2033,128 @@ describe("Starting values", () => {
     expect(
       posted.find((m) => m.method === "preview/setRouteToggles")!.params.tab,
     ).toBe("values");
+  });
+
+  const INTERROGATION = {
+    values: { "param:hour": '"nine"', "visits:start": "1", [OPTION]: "1" },
+    draw: 3,
+    turn: 4,
+    visitedAt: { "visits:start": 1, [OPTION]: 2 },
+  };
+  const MARKET = { values: { "store:gold": "5" }, draw: 0, turn: 1 };
+  const toPlayer = () =>
+    sent.filter((m) => m.method === "preview/setStartingValues").at(-1)!.params;
+  const linesTold = () =>
+    sent
+      .filter((m) => m.method === "editor/setStartingValueLines")
+      .at(-1)!
+      .params.scripts.find((script: { uri: string }) => script.uri === "file:///main.sd").lines;
+
+  it("keeps a run's played values apart from the values set, replacing only the scenes the run arrived at", () => {
+    const win = load();
+    win.changeStartingValues({ start: "interrogation", changes: { "store:trust": "5" } });
+    win.recordPlayedValues({ interrogation: INTERROGATION, market: MARKET });
+    expect(win.startingValues).toEqual({ interrogation: { "store:trust": "5" } });
+    expect(win.playedValues).toEqual({ interrogation: INTERROGATION, market: MARKET });
+    expect(toPlayer()).toEqual({
+      values: { interrogation: { "store:trust": "5" } },
+      played: { interrogation: INTERROGATION, market: MARKET },
+    });
+    expect(linesTold()).toEqual([12]);
+    const again = { values: { "param:hour": '"ten"' }, draw: 0, turn: 0 };
+    win.recordPlayedValues({ interrogation: again });
+    expect(win.playedValues).toEqual({ interrogation: again, market: MARKET });
+    win.recordPlayedValues({ interrogation: { values: {}, draw: 0, turn: 0 } });
+    expect(win.playedValues).toEqual({ market: MARKET });
+    expect(win.startingValues).toEqual({ interrogation: { "store:trust": "5" } });
+  });
+
+  it("forgets played values by key and by scene, with the clears they travel with, and tells the player", () => {
+    const win = load();
+    win.recordPlayedValues({ interrogation: INTERROGATION, market: MARKET });
+    win.changeStartingValues({ start: "interrogation", changes: {}, forget: ["visits:start"] });
+    expect(win.playedValues["interrogation"]).toEqual({
+      values: { "param:hour": '"nine"', [OPTION]: "1" },
+      draw: 3,
+      turn: 4,
+      visitedAt: { [OPTION]: 2 },
+    });
+    win.changeStartingValues({ start: "interrogation", changes: { "store:trust": "5" } });
+    win.changeStartingValues({
+      start: "interrogation",
+      changes: { "store:trust": null },
+      forgetAll: true,
+    });
+    expect(toPlayer()).toEqual({ values: {}, played: { market: MARKET } });
+    win.changeStartingValues({ start: "market", changes: {}, forget: ["store:gold"] });
+    expect(win.playedValues).toEqual({});
+  });
+
+  it("moves played values and values set with their lines, and drops the played one whose line is deleted", () => {
+    const win = load();
+    const LATER = "place:0:14:file:///main.sd";
+    win.changeStartingValues({ start: "s", changes: { [LATER]: "2" } });
+    win.recordPlayedValues({
+      s: { values: { [OPTION]: "1", [LATER]: "1" }, draw: 0, turn: 3, visitedAt: { [OPTION]: 2, [LATER]: 1 } },
+    });
+    expect(linesTold()).toEqual([12, 14]);
+    const edit = (moves: [number, number | null][]) =>
+      window.dispatchEvent(
+        new CustomEvent(MessageProtocol.event, {
+          detail: {
+            jsonrpc: "2.0",
+            method: "editor/startingValueLinesChanged",
+            params: { textDocument: { uri: "file:///main.sd" }, moves },
+          },
+        }),
+      );
+    edit([[12, 13]]);
+    const MOVED = "place:0:13:file:///main.sd";
+    expect(win.startingValues).toEqual({ s: { [LATER]: "2" } });
+    expect(win.playedValues).toEqual({
+      s: { values: { [MOVED]: "1", [LATER]: "1" }, draw: 0, turn: 3, visitedAt: { [MOVED]: 2, [LATER]: 1 } },
+    });
+    edit([[14, null]]);
+    expect(win.playedValues).toEqual({
+      s: { values: { [MOVED]: "1" }, draw: 0, turn: 3, visitedAt: { [MOVED]: 2 } },
+    });
+    expect(toPlayer()).toEqual({
+      values: { s: { "place:0:~14:file:///main.sd": "2" } },
+      played: win.playedValues,
+    });
+  });
+
+  it("gives an opened script the lines of its played values, and a connecting player the played values after its choices", async () => {
+    localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
+    const first = load();
+    first.recordPlayedValues({ interrogation: INTERROGATION });
+    await vi.waitFor(
+      () =>
+        expect(savedWorkspaceState().debug.playedValues).toEqual({
+          interrogation: INTERROGATION,
+        }),
+      { timeout: 10_000 },
+    );
+    workspace.current = savedWorkspaceState();
+    const win = load();
+    expect(win.playedValues).toEqual({ interrogation: INTERROGATION });
+    win.openFileEditor("main.sd");
+    const uri = win.getActiveEditorForFile("main.sd")!.uri;
+    win.recordPlayedValues({
+      interrogation: { values: { [`place:0:9:${uri}`]: "1" }, draw: 0, turn: 0 },
+    });
+    expect(win.getActiveEditorForFile("main.sd")!.startingValueLines).toEqual([9]);
+    const posted: { method: string; params: any }[] = [];
+    const sync = createPlayerPreferenceSync((m) => posted.push(m as any));
+    sync.received({
+      jsonrpc: "2.0",
+      method: "preview/connected",
+      params: { type: "game" },
+    });
+    sync.dispose();
+    const values = posted.findIndex((m) => m.method === "preview/setStartingValues");
+    expect(posted[values]!.params.played).toEqual(win.playedValues);
+    expect(posted.findIndex((m) => m.method === "preview/setRoutePins")).toBeLessThan(values);
   });
 });
 
@@ -3552,7 +3674,7 @@ describe("The preview's top bar", () => {
       ]);
     expect(names()).toEqual([
       ["Game preview follows cursor", "true"],
-      ["Game preview follows played choices", "true"],
+      ["Game preview follows played choices and values", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "false"],
       ["Play inspector audio", "true"],
@@ -3573,7 +3695,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
-      ["Game preview follows played choices", "true"],
+      ["Game preview follows played choices and values", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],
@@ -3584,7 +3706,7 @@ describe("The preview's top bar", () => {
     render(h(PreviewTopBar, {}), container);
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
-      ["Game preview follows played choices", "true"],
+      ["Game preview follows played choices and values", "true"],
       ["Auto-play beats", "false"],
       ["Play beat audio", "true"],
       ["Play inspector audio", "true"],

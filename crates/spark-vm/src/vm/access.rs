@@ -17,7 +17,7 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{CellId, StringId, Table, TableId, WriteError};
+use crate::heap::{CellId, StringId, Table, TableId, TableMut, WriteError};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -106,7 +106,7 @@ impl Story {
         Ok(())
     }
 
-    /// The value of the variable that `name` names, as Luau reads a name. A local of the function that is running comes first. A name that linking found imported is the library's function of that name whatever the table of globals holds, as Luau reads a library's name once, when a script that never assigns it loads. Any other name is read through the table of globals: the global of the name where it holds a value, the table itself under its own name, the scene or function of the script of that name unless the global holds nil, as an assignment of nil removes a function a Luau script defined, and then what stands behind the table.
+    /// The value of the variable that `name` names, as Luau reads a name. A local of the function that is running comes first. A name that linking found imported is what the library holds under it whatever the table of globals holds, as Luau reads a library's name once, when a script that never assigns it loads. Any other name is read through the table of globals: the global of the name where it holds a value, the table itself under its own name, the scene or function of the script of that name unless the global holds nil, as an assignment of nil removes a function a Luau script defined, and then what stands behind the table.
     fn read_variable(&mut self, host: &mut dyn Host, name: StringIndex) -> Result<Value, Fault> {
         let link = self.linked.name(name);
         let string = self.name_of(name)?;
@@ -117,35 +117,46 @@ impl Story {
         if let Some(value) = self.local_value(local, link.global) {
             return Ok(value);
         }
-        let library = link
-            .function
-            .map_or(Value::Nil, |function| Value::Builtin(function.id));
-        if link.imported {
-            return Ok(library);
+        if self.is_imported(link) {
+            return Ok(self.library_named(link, string));
         }
         match link
             .global
             .and_then(|slot| self.globals.get(slot, &self.heap))
         {
-            Some(Value::Nil) => self.behind_globals(host, string, library),
+            Some(Value::Nil) => self.behind_globals(host, link, string),
             Some(value) => Ok(value),
-            None if link.globals_table => Ok(Value::Table(self.globals.table(&mut self.heap))),
+            None if link.globals_table => Ok(Value::Table(self.globals_table())),
             None => match link.flow {
                 Some(flow) => Ok(self.flow_value(flow)),
-                None => self.behind_globals(host, string, library),
+                None => self.behind_globals(host, link, string),
             },
         }
     }
 
-    /// What stands behind the table of globals for the name `name`, under which the table holds nothing of its own: the library's function of that name, which is `library`, until a script sets the table's metatable, and from then on what that metatable gives.
+    /// Whether a read of a name that linking resolved as `link` is what the library holds under it, whatever the table of globals holds.
+    pub(super) const fn is_imported(&self, link: Name) -> bool {
+        link.imported && self.globals.keeps_imports()
+    }
+
+    /// What the library holds under the name `name`, which linking resolved as `link`: a function, a constant, the table of a namespace, or nil where it holds nothing.
+    fn library_named(&mut self, link: Name, name: StringId) -> Value {
+        match link.function {
+            Some(function) => Value::Builtin(function.id),
+            None if link.library_value => self.library_value(name),
+            None => Value::Nil,
+        }
+    }
+
+    /// What stands behind the table of globals for the name `name`, which linking resolved as `link` and under which the table holds nothing of its own: what the library holds under it until a script sets the table's metatable, and from then on what that metatable gives.
     fn behind_globals(
         &mut self,
         host: &mut dyn Host,
+        link: Name,
         name: StringId,
-        library: Value,
     ) -> Result<Value, Fault> {
         if self.globals.gives_library() {
-            Ok(library)
+            Ok(self.library_named(link, name))
         } else {
             self.asked_of_globals(host, name)
         }
@@ -156,11 +167,11 @@ impl Story {
         if !self.globals.is_guarded(&self.heap) {
             return Ok(Value::Nil);
         }
-        let table = self.globals.table(&mut self.heap);
+        let table = self.globals_table();
         self.index_value(host, Value::Table(table), Value::String(name))
     }
 
-    /// The value the dotted name `string` leads to, which the program writes as the string `written`, as Luau reads `a.b.c`: what its first part names, indexed by each part after it. A local of the first part's name comes first, which is one of the declarations the mark on that part lists. A whole name that linking found imported is the library's function, whatever the table of globals holds. Otherwise the first part is read through the table of globals: the global of that name where it holds a value, the table itself for its own name, and what the script and what stands behind the table give where the global holds nothing.
+    /// The value the dotted name `string` leads to, which the program writes as the string `written`, as Luau reads `a.b.c`: what its first part names, indexed by each part after it. A local of the first part's name comes first, which is one of the declarations the mark on that part lists. A whole name that linking found imported is what the library holds under it, whatever the table of globals holds. Otherwise the first part is read through the table of globals: the global of that name where it holds a value, the table itself for its own name, and what the script and what stands behind the table give where the global holds nothing.
     fn read_dotted(
         &mut self,
         host: &mut dyn Host,
@@ -179,14 +190,14 @@ impl Story {
         if let Some(value) = self.local_value(local, slot) {
             return self.index_by_each(host, value, rest);
         }
-        if let (Some(function), true) = (link.function, link.imported) {
-            return Ok(Value::Builtin(function.id));
+        if self.is_imported(link) {
+            return Ok(self.library_named(link, string));
         }
         match slot.and_then(|slot| self.globals.get(slot, &self.heap)) {
             Some(Value::Nil) => self.read_behind(host, &path, Root::HoldsNil),
             Some(value) => self.index_by_each(host, value, rest),
             None if first == GLOBALS_TABLE => {
-                let table = Value::Table(self.globals.table(&mut self.heap));
+                let table = Value::Table(self.globals_table());
                 self.index_by_each(host, table, rest)
             }
             None => self.read_behind(host, &path, Root::Unheld),
@@ -208,48 +219,35 @@ impl Story {
         Ok(value)
     }
 
-    /// The value a dotted name leads to where the global of its first part holds no value, which `root` tells from one that holds nil. The longest run of leading parts that names a scene or a function of the script is that function, indexed by each part after it; a first part alone names none where its global holds nil. Then what stands behind the table of globals answers. Until a script sets the table's metatable that is the library: the longest run of leading parts that names a library function is that function, indexed by each part after it, which raises Luau's error for indexing a function; and where no run names one, the parts that name a library's namespace lead to nil at the part after them, so that the name gives nil where it ends there and the part after that raises Luau's error for indexing nil. Once a script set the metatable, and for a first part the library holds nothing under, the first part is what the table of globals gives for it, indexed by each part after it.
+    /// The value a dotted name leads to where the global of its first part holds no value, which `root` tells from one that holds nil. The longest run of leading parts that names a scene or a function of the script is that function, indexed by each part after it; a first part alone names none where its global holds nil. Then what stands behind the table of globals answers for the first part, and is indexed by each part after it: what the library holds under that part until a script sets the table's metatable, and from then on what the table gives for it.
     fn read_behind(
         &mut self,
         host: &mut dyn Host,
         path: &[Vec<u8>],
         root: Root,
     ) -> Result<Value, Fault> {
-        let library = self.globals.gives_library();
         let shortest = match root {
             Root::Unheld => 1,
             Root::HoldsNil => 2,
         };
-        for parts in (1..=path.len()).rev() {
+        for parts in (shortest..=path.len()).rev() {
             let Some((named, rest)) = path.split_at_checked(parts) else {
                 continue;
             };
-            let name = named.join(&b'.');
-            let flow = self.linked.function(&name).filter(|_| parts >= shortest);
-            let function = flow.map(|flow| self.flow_value(flow));
-            let behind = self.library.find(&name).filter(|_| library);
-            let function = function.or(behind.map(Value::Builtin));
-            if let Some(function) = function {
-                return self.index_by_each(host, function, rest);
+            if let Some(flow) = self.linked.function(&named.join(&b'.')) {
+                return self.index_by_each(host, self.flow_value(flow), rest);
             }
         }
-        let namespaces = (1..=path.len()).take_while(|parts| {
-            let name = path.get(..*parts).unwrap_or_default().join(&b'.');
-            library && self.library.has_namespace(&name)
-        });
-        let missing = namespaces.last().unwrap_or(0);
-        if let (0, Some((first, rest))) = (missing, path.split_first()) {
-            let first = self.heap.intern(first);
-            let held = self.asked_of_globals(host, first)?;
-            return self.index_by_each(host, held, rest);
-        }
-        match path.get(missing.saturating_add(1)) {
-            Some(part) => {
-                let key = Value::String(self.heap.intern(part));
-                Err(self.index_error(Value::Nil, key))
-            }
-            None => Ok(Value::Nil),
-        }
+        let Some((first, rest)) = path.split_first() else {
+            return Ok(Value::Nil);
+        };
+        let first = self.heap.intern(first);
+        let held = if self.globals.gives_library() {
+            self.library_value(first)
+        } else {
+            self.asked_of_globals(host, first)?
+        };
+        self.index_by_each(host, held, rest)
     }
 
     /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one: to the variable that [`Story::bound_to`] gives, as it stands when the write runs. Any other write goes to the declaration the name's mark means, follows the references that variable holds to the variable at their end, and gives that one what a reference holds. A write that reaches a global goes through the table of globals once a script froze that table or gave it a metatable, whether it named the global or a variable that refers to it, and a declaration of a global is refused by a frozen table.
@@ -341,7 +339,7 @@ impl Story {
         name: StringId,
         value: Value,
     ) -> Result<(), Fault> {
-        let table = self.globals.table(&mut self.heap);
+        let table = self.globals_table();
         self.store_value(host, Value::Table(table), Value::String(name), value)
     }
 
@@ -451,13 +449,10 @@ impl Story {
         Err(Raised::IndexChain.into())
     }
 
-    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next. The table of globals gives the library function of the key's name, which stands behind a script's globals as Luau's library stands behind its own, until a script sets the table's metatable.
+    /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next.
     fn index_handler(&mut self, base: Value, key: Value) -> Result<Indexed, Fault> {
         match base {
-            Value::Table(table) => {
-                if let Some(function) = self.library_global(table, key) {
-                    return Ok(Indexed::Value(function));
-                }
+            Value::Table(_) => {
                 let handler = self.metamethod(base, Event::Index);
                 Ok(handler.map_or(Indexed::Value(Value::Nil), Indexed::Handler))
             }
@@ -502,18 +497,6 @@ impl Story {
         }
         let held = self.heap.table(table);
         held.map_or(Value::Nil, |held| held.get(key))
-    }
-
-    /// The library function that the table of globals gives under `key`, where `table` is that table, the library stands behind it and holds a function of the key's name.
-    fn library_global(&self, table: TableId, key: Value) -> Option<Value> {
-        if !self.globals.is_table(table) || !self.globals.gives_library() {
-            return None;
-        }
-        let Value::String(name) = key else {
-            return None;
-        };
-        let function = self.library.find(self.heap.string(name)?);
-        function.map(Value::Builtin)
     }
 
     /// The function of the string library that a string gives under `key`, or nil when the library holds none of that name.
@@ -618,23 +601,28 @@ impl Story {
             self.globals.set(slot, value, &mut self.heap);
             return Ok(());
         }
+        self.check_write(table, key)?;
+        set_in(self.heap.table_mut(table), key, value)
+    }
+
+    /// Puts `value` under `key` of `table`, in which a library function keeps something of its own that no script reaches. A key the table does not take is refused before the write is noted, as [`Story::raw_set`] refuses it.
+    pub(crate) fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
+        self.check_write(table, key)?;
+        set_in(self.heap.own_table_mut(table), key, value)
+    }
+
+    /// The error Luau raises for a write under `key` of `table` where the table is frozen or the key is none that a table holds.
+    fn check_write(&self, table: TableId, key: Value) -> Result<(), Fault> {
         let frozen = self.heap.table(table).is_some_and(Table::is_frozen);
         let refused = if frozen {
             Some(Raised::Readonly)
         } else {
             key_refusal(key)
         };
-        if let Some(refused) = refused {
-            return Err(refused.into());
-        }
-        match self.heap.table_mut(table) {
-            Ok(mut held) => Ok(held.set(key, value)?),
-            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
-            Err(WriteError::Stale) => Ok(()),
-        }
+        refused.map_or(Ok(()), |refused| Err(refused.into()))
     }
 
-    /// Gives `table` the metatable `metatable`, or none. The table of globals gives no library function of its own from then on: Luau's reaches its library through the metatable it begins with, which the script's takes the place of.
+    /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of.
     pub(crate) fn set_metatable(
         &mut self,
         table: TableId,
@@ -670,6 +658,15 @@ enum Indexed {
     Value(Value),
     /// The `__index` to ask next.
     Handler(Value),
+}
+
+/// Puts `value` under `key` of a table handed out to be written, which takes the key. A table that is gone takes nothing.
+fn set_in(table: Result<TableMut<'_>, WriteError>, key: Value, value: Value) -> Result<(), Fault> {
+    match table {
+        Ok(mut held) => Ok(held.set(key, value)?),
+        Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+        Err(WriteError::Stale) => Ok(()),
+    }
 }
 
 /// Why a table takes no value under `key`, which is no key. Luau refuses a frozen table before it looks at the key, and so does the caller.

@@ -116,7 +116,11 @@ const sceneHost = (
     return !internals.game.destroyed && !parts.planner.simulating;
   },
   get recordsArrivals() {
-    return recordsSceneArrivals && playsStory(internals);
+    return (
+      recordsSceneArrivals &&
+      !internals.game.destroyed &&
+      (parts.planner.simulating ? parts.planner.onLastStep : playsStory(internals))
+    );
   },
   get positions() {
     return parts.runner.positions;
@@ -127,7 +131,13 @@ const sceneHost = (
       parts.saves.noteSceneEntry(scene);
     }
   },
-  arrived: (scene) => parts.history.noteArrival(scene, parts.saves.sceneArrival()),
+  arrived: (scene) => {
+    if (!parts.planner.simulating) {
+      parts.history.noteArrival(scene, parts.saves.sceneArrival());
+    } else if (parts.planner.pastTarget) {
+      parts.history.noteStartArrival(scene, parts.saves.sceneArrival());
+    }
+  },
 });
 
 const beatHost = (
@@ -284,8 +294,11 @@ const plannerHost = (
   startPlanKey: (from) => parts.saveValues.startPlanKey(from),
   resetModules: () =>
     eachModule((module) => void module.load({})),
-  replayStarted: () =>
-    eachModule((module) => module.onReplay()),
+  replayStarted: () => {
+    parts.history.forgetStartArrivals();
+    parts.scenes.forgetEntering();
+    eachModule((module) => module.onReplay());
+  },
   replayEnded: () =>
     eachModule((module) => module.onReplayEnd()),
   restoreCheckpoint: (index) => game.restoreCheckpoint(index),

@@ -41,6 +41,8 @@ export type RouteViewAction =
 export type HostedValuesEvent =
   | { kind: "set"; key: string; value: string }
   | { kind: "clear"; key: string }
+  | { kind: "forget"; key: string }
+  | { kind: "forgetAll" }
   | { kind: "draft"; key: string; text: string | null }
   | { kind: "resetAll" }
   | { kind: "search"; search: string }

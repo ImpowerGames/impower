@@ -823,7 +823,7 @@ mod tests {
         assert_eq!(vm.standing().status, Status::Stopped);
         assert!(matches!(run(&mut vm), Stop::Ended { ending: None, .. }));
 
-        vm.reset();
+        vm.reset(None);
         assert_eq!(texts(&menu(&mut vm)), ["In"]);
     }
 

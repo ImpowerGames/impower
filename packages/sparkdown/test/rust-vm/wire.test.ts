@@ -3,6 +3,7 @@ import { TOP_LEVEL_START } from "../../src/compiler/types/programAddress";
 import {
   decodeCalled,
   decodeDeclared,
+  decodeDiagnostics,
   decodeGlobal,
   decodeMade,
   decodeRun,
@@ -84,6 +85,15 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       ok: false,
       failure: { kind: "unknownFunction", name: "f", message: "No f." },
     });
+  });
+
+  test("the warnings before a printed line are a list of diagnostics", () => {
+    const warning = [1, 5, 0, 0, 0, ...text("Mind."), 1, ...AT];
+
+    expect(decodeDiagnostics(bytes(0, 0, 0, 0))).toEqual([]);
+    expect(decodeDiagnostics(bytes(1, 0, 0, 0, warning))).toEqual([
+      { severity: "warning", message: "Mind.", address: ADDRESS },
+    ]);
   });
 
   test("a run that finished a line is the beat and the rest of the result", () => {

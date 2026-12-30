@@ -4,6 +4,15 @@
 922-an-until-glued-to-an-operand-closes-its-repeat
 922-do-local-y-1-end-keeps-the-function-s-end
 924-local-x-if-a-then-2-else-3-end-keeps-its-block-s-end
+a-call-queue-a-b-with-a-in-its-string-is-a-call-11ddc0cf
+a-call-queue-a-b-with-a-in-its-string-is-a-call-295de515
+a-call-queue-a-b-with-a-in-its-string-is-a-call-3f42f5c6
+a-call-queue-a-b-with-a-in-its-string-is-a-call-4537c40f
+a-call-queue-a-b-with-a-in-its-string-is-a-call-68973f06
+a-call-queue-a-b-with-a-in-its-string-is-a-call-b523df98
+a-call-queue-a-b-with-a-in-its-string-is-a-call-f818a322
+a-cycle-with-a-later-on-its-line-is-a-name-local-s-tostring-cycle
+a-function-that-calls-require-keeps-its-shape-and-reports-nothing
 a-local-named-animation-is-read-inside-a-function
 a-local-named-chain-is-read-inside-a-function
 a-local-named-component-is-read-inside-a-function

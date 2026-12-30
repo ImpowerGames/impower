@@ -4,7 +4,7 @@
 //!
 //! # Captured variables
 //!
-//! A local that a closure captured lives in a cell, which the closure refers to. The fork has a variable of its own for such a local too, so it gets a cell of its own, and for as long as the fork holds that local the first cell refers to the fork's: a closure made before the fork then reads and writes the fork's variable while the fork runs, as it reads and writes the variable of whichever thread runs. A [`Link`] is that pair of cells with what the first one held, and what it held is put back when the fork ends, or as soon as the fork drops the local. A closure made in the fork captures the fork's own cell and keeps that variable after the fork has ended. One that a function made before the fork returns there captures what that function did, the first cell, so a declaration that is given the function's reference binds its name to that cell and not to the fork's.
+//! A local that a closure captured lives in a cell, which the closure refers to. The fork has a variable of its own for such a local too, so it gets a cell of its own, and for as long as the fork holds that local the first cell refers to the fork's: a closure made before the fork then reads and writes the fork's variable while the fork runs, as it reads and writes the variable of whichever thread runs. A [`Link`] is that pair of cells with what the first one held, and what it held is put back when the fork ends, or as soon as the fork drops the local. It is also put back while a handler answers an error that ends the fork, since the handler is called for the thread that goes on. A closure made in the fork captures the fork's own cell and keeps that variable after the fork has ended. One that a function made before the fork returns there captures what that function did, the first cell, so a declaration that is given the function's reference binds its name to that cell and not to the fork's.
 //!
 //! A variable that no frame of the thread declares, as a global and one of a function that has returned, is the same in every thread.
 
@@ -175,6 +175,23 @@ impl Story {
         true
     }
 
+    /// Gives the captured variables of each thread that waits past the first `floor` back to it, so that what runs next reads and writes those of the thread that ran when `floor` threads waited, until [`Story::lend_again`].
+    pub(super) fn hand_back(&mut self, floor: usize) {
+        let threads = self.threads.waiting.iter().skip(floor).rev();
+        for link in threads.flat_map(|thread| &thread.links) {
+            self.heap.set_cell(link.original, link.kept);
+        }
+    }
+
+    /// Makes the variables that [`Story::hand_back`] gave back refer to the forks' again, and keeps what each of them holds by now for when its fork ends.
+    pub(super) fn lend_again(&mut self, floor: usize) {
+        let threads = self.threads.waiting.iter_mut().skip(floor);
+        for link in threads.flat_map(|thread| &mut thread.links) {
+            link.kept = self.heap.cell(link.original).unwrap_or(Value::Nil);
+            self.heap.set_cell(link.original, Value::VarPtr(link.copy));
+        }
+    }
+
     /// Gives each captured variable back to the thread that waits where the fork no longer holds the local that stood in its place. It is called wherever the fork may have dropped a local, and costs a look at one length where no thread waits.
     pub(super) fn release_links(&mut self) {
         let Some(thread) = self.threads.waiting.last_mut() else {
@@ -201,11 +218,12 @@ impl Story {
 mod tests {
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Packed, Scene, Statement};
+    use spark_corpus::{Code, Function, Packed, Scene, Statement};
     use spark_program::{Address, Instruction, IntrinsicOp};
 
-    use crate::fixture::{address_where, number, run, vm};
-    use crate::value::SurfaceValue;
+    use crate::fixture::{address_where, library, local_function, number, run, vm, vm_with};
+    use crate::native::{Builtin, NativeContext, NativeFault};
+    use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, RunOptions, Status, Stop};
 
     /// The statement `<- <name>`.
@@ -249,6 +267,142 @@ mod tests {
 
         assert_eq!(vm.global("kept"), Ok(SurfaceValue::Bool(true)));
         assert_eq!(vm.global("freed"), Ok(SurfaceValue::Bool(false)));
+    }
+
+    /// Pushes how many calls are running, itself among them.
+    fn counts_calls(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let running = (0..9).take_while(|level| context.running(*level).is_some());
+        let running = running.count();
+        context.push(Value::Number(running as f64));
+        Ok(1)
+    }
+
+    #[test]
+    fn a_level_counts_the_calls_of_the_thread_that_runs() {
+        let mut packed = Packed::new();
+        packed.function(
+            Function::named("asks").body(&[Code::call_std("counts_calls", 0), Code::Return]),
+        );
+        let counts_into =
+            |name: &str| Statement::new(&[Code::call_std("counts_calls", 0), Code::global(name)]);
+        packed.scene(&[
+            counts_into("before"),
+            fork("side"),
+            counts_into("after"),
+            Statement::new(&[Code::Done]),
+        ]);
+        let asks = Statement::new(&[Code::call("asks", 0), Code::global("inside")]);
+        packed.add_scene(Scene::named("side", &[asks]));
+        let mut library = library();
+        library.define("counts_calls", Builtin::new(counts_calls));
+        let mut vm = vm_with(&packed, library);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("before"), Ok(number(2.0)));
+        assert_eq!(vm.global("inside"), Ok(number(3.0)));
+        assert_eq!(vm.global("after"), Ok(number(2.0)));
+    }
+
+    #[test]
+    fn a_handler_runs_inside_the_fork_that_raised_the_error_and_the_thread_then_goes_on() {
+        let mut packed = Packed::new();
+        packed.function(
+            Function::named("forks")
+                .statements(&[fork("side"), Statement::new(&[Code::Nil, Code::Return])]),
+        );
+        packed.scene(&[
+            Statement::new(&[
+                Code::get("forks"),
+                Code::get("counts_calls"),
+                Code::call_std("handles", 2),
+                Code::global("handled"),
+            ]),
+            Statement::new(&[Code::call_std("counts_calls", 0), Code::global("after")]),
+            Statement::new(&[Code::Done]),
+        ]);
+        packed.function(Function::named("raises").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]));
+        let raises = Statement::new(&[Code::call("raises", 0), Code::Pop]);
+        packed.add_scene(Scene::named("side", &[raises]));
+        let mut library = library();
+        library.define("counts_calls", Builtin::new(counts_calls));
+        let mut vm = vm_with(&packed, library);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("handled"), Ok(number(6.0)));
+        assert_eq!(vm.global("after"), Ok(number(2.0)));
+        assert_eq!(vm.story.threads.waiting(), 0);
+    }
+
+    /// The code that calls the function `forks`, whose errors the local function `handler` handles.
+    fn guarded() -> [Code; 4] {
+        [
+            Code::get("forks"),
+            Code::get("handler"),
+            Code::call_std("handles", 2),
+            Code::Pop,
+        ]
+    }
+
+    /// A story whose function `forks` forks the scene `deep`, which forks `deeper`, which raises an error. Its first scene declares the local `caught` as 1 and the local function `handler`, which adds 1 to it, and goes on with `statements`.
+    fn catching(statements: &[Statement]) -> Packed {
+        let mut packed = Packed::new();
+        packed.function(
+            Function::named("forks")
+                .statements(&[fork("deep"), Statement::new(&[Code::Nil, Code::Return])]),
+        );
+        let adds = [
+            Code::get("caught"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::set("caught"),
+            Code::Nil,
+            Code::Return,
+        ];
+        let mut scene = Vec::from([
+            Statement::new(&[Code::Int(1), Code::local("caught")]),
+            local_function("handler", "\0handler", &["raised"], &["caught"], &adds),
+        ]);
+        scene.extend_from_slice(statements);
+        packed.scene(&scene);
+        packed.add_scene(Scene::named("deep", &[fork("deeper")]));
+        let raises = Statement::new(&[Code::str("no"), Code::call_std("error", 1), Code::Pop]);
+        packed.add_scene(Scene::named("deeper", &[raises]));
+        packed
+    }
+
+    #[test]
+    fn what_a_handler_writes_to_its_thread_s_variable_outlives_the_forks_that_the_error_ends() {
+        let mut vm = vm(&catching(&[
+            Statement::new(&guarded()),
+            Statement::new(&guarded()),
+            Statement::new(&[Code::get("caught"), Code::global("kept"), Code::Done]),
+        ]));
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("kept"), Ok(number(3.0)));
+    }
+
+    #[test]
+    fn a_handler_called_in_a_fork_writes_the_fork_s_variable_and_not_the_waiting_thread_s() {
+        let mut inside = Vec::from([Code::Thread { to: 8 }]);
+        inside.extend(guarded());
+        inside.extend([Code::get("caught"), Code::global("inside"), Code::Done]);
+        let mut vm = vm(&catching(&[
+            Statement::new(&inside),
+            Statement::new(&[Code::get("caught"), Code::global("after"), Code::Done]),
+        ]));
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("inside"), Ok(number(2.0)));
+        assert_eq!(vm.global("after"), Ok(number(1.0)));
     }
 
     #[test]
