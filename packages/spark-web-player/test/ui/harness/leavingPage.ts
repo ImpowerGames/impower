@@ -1,4 +1,4 @@
-import { boot, click, holdLines, letGo, loadSave, pause, preview, rest, save, step, stepBack } from "./pictureOpacityPage";
+import { boot, click, holdLines, letGo, loadSave, pause, player, preview, rest, save, step, stepBack } from "./pictureOpacityPage";
 import { uiScale } from "./playerBoot";
 import { findTargets } from "../../../src/app/managers/BatchPage";
 
@@ -133,14 +133,16 @@ async function pressInParts(selectors: string[], old: string, next: string, part
   return { moments, starts };
 }
 
+const unfinished = () =>
+  document
+    .getAnimations()
+    .some((animation) => animation.playState !== "finished" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+
 async function settled(): Promise<void> {
   await rest(1);
-  for (let i = 0; i < 600; i += 1) {
-    const unfinished = document
-      .getAnimations()
-      .some((animation) => animation.playState !== "finished" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
-    if (!unfinished) {
-      break;
+  for (let i = 0; player().ui.batchWaiting || unfinished(); i += 1) {
+    if (i === 600) {
+      throw new Error("the page never came to rest");
     }
     await step(16);
   }
