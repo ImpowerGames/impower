@@ -74,6 +74,12 @@ function expectNoJump(frames: BendSample[][], perMs: number) {
   expect(jumps, told(frames)).toEqual([]);
 }
 
+function expectWordsWait(frames: BendSample[][], to: Shape) {
+  const typed = firstTyped(frames);
+  expect(typed, told(frames)).toBeGreaterThan(0);
+  expect(frames.slice(typed).every(([sample]) => reads(sample, to)), told(frames)).toBe(true);
+}
+
 describe("in Chromium, a box's picture bends on beside the line that follows the one that changed it (#4966)", () => {
   test.each([
     ["a directive on a row of its own", [OPENS, LONG]],
@@ -86,9 +92,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
       expectBends(frames, "speech", "action");
       expectBendsWithSize(frames);
       expectNoJump(frames, 0.1);
-      const typed = firstTyped(frames);
-      expect(typed, told(frames)).toBeGreaterThan(0);
-      expect(frames.slice(typed).every(([sample]) => reads(sample, "action")), told(frames)).toBe(true);
+      expectWordsWait(frames, "action");
       await expectEnds(probe, frames, "action");
     });
   }, 60_000);
@@ -103,8 +107,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 1300);
       expectBends(frames, "speech", "action");
       expectNoJump(frames, 0.1);
-      const typed = firstTyped(frames);
-      expect(frames.slice(typed).every(([sample]) => reads(sample, "action")), told(frames)).toBe(true);
+      expectWordsWait(frames, "action");
       await expectEnds(probe, frames, "action");
     });
   }, 60_000);
@@ -130,8 +133,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
       const third = frames.slice(firstWhere(frames, ({ shown }) => shown === picture("small")));
       expectBends(third, "action", "small");
       expectNoJump(third, 0.05);
-      const typed = firstTyped(frames);
-      expect(frames.slice(typed).every(([sample]) => reads(sample, "small")), told(frames)).toBe(true);
+      expectWordsWait(frames, "small");
       await expectEnds(probe, frames, "small");
     });
   }, 60_000);
@@ -171,6 +173,7 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
       await midway(probe);
       await probe("stepBack");
       const back: BendSample[][] = await probe("watch", ".box", ".frame", 200);
+      expect(back.length).toBeGreaterThan(2);
       expect(back.every(([sample]) => reads(sample, "action") && sample!.letters === 0), told(back)).toBe(true);
     });
   }, 60_000);
@@ -181,7 +184,9 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
       const save = await probe("save");
       await probe("boot", SOURCE, stage.css, PICTURES, save);
       const loaded: BendSample[][] = await probe("watch", ".box", ".frame", 400);
-      expect(loaded.filter(([sample]) => sample!.at > 150).every(([sample]) => reads(sample, "action")), told(loaded)).toBe(true);
+      const late = loaded.filter(([sample]) => sample!.at > 150);
+      expect(late.length, told(loaded)).toBeGreaterThan(2);
+      expect(late.every(([sample]) => reads(sample, "action")), told(loaded)).toBe(true);
       await expectEnds(probe, loaded, "action");
     });
   }, 60_000);
@@ -195,6 +200,7 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
         expect(frames.length).toBeGreaterThan(2);
         await probe("preview", lineOf(LONG));
         const settled: BendSample[][] = await probe("watch", ".box", ".frame", 200);
+        expect(settled.length).toBeGreaterThan(2);
         expect(settled.every(([sample]) => reads(sample, "action") && sample!.letters > 0), told(settled)).toBe(true);
       },
       false,

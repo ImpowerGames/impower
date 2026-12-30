@@ -207,16 +207,17 @@ describe("a box's picture goes on bending when its line moves on before the page
     expect(p.moving).toBe(false);
   });
 
-  test("a save holds the picture, and loading one or connecting a page again ends the bend", async () => {
+  test.each([
+    ["loading it", (p: BendingPage, save: string) => p.page.h.game.load(save)],
+    ["connecting a page again", (p: BendingPage) => p.page.h.reconnect()],
+  ])("a save holds the picture, and %s ends the bend", async (_, returns) => {
     const p = await BendingPage.open(OPENS, LEAVE);
     await p.page.runTo(LEAVE);
     await p.report(0, ACTION);
     expect(p.moving).toBe(true);
     const save = p.page.h.game.save();
     expect(p.recordIn(JSON.parse(save).modules.ui)).toBe(ACTION);
-    p.page.h.game.load(save);
-    await p.page.h.reconnect();
-    await flushMicrotasks(30);
+    await returns(p, save);
     expect(p.moving).toBe(false);
   });
 });
