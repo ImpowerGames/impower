@@ -162,10 +162,6 @@ variables:
     - '{{LUAU_LINE_END_OR_COMMENT}}'
     - '[)\]},;]'
 
-  LUAU_BOOLEAN_WORD:
-    - 'true'
-    - 'false'
-
   LUAU_OPERAND_WORD_BEHIND:
     - '[\w.]'
     - '[\w]@'
