@@ -64,6 +64,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PictureSwaps } from "./PictureSwaps";
 import { PREPARED_FRAME_MS, PreparedStart } from "./PreparedStart";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
@@ -841,7 +842,9 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.changingPictures());
+
+  protected _swaps = new PictureSwaps((layer) => this.picturesIn(layer as HTMLElement));
 
   protected _heldAt?: number;
 
@@ -1432,6 +1435,7 @@ export default class UIManager extends Manager {
     this._layoutMotion.settle();
     this._presence.endAll();
     this._styleBends.dispose();
+    this._swaps.clear();
     this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
     leaveToNext(this._elements.values());
@@ -3784,6 +3788,7 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
+    changing: () => this.changingPictures(),
     view: () => this.app.overlay?.ownerDocument.defaultView,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -6008,6 +6013,14 @@ export default class UIManager extends Manager {
     return write && kept.size === write.count ? kept : undefined;
   }
 
+  protected picturesIn(layer: HTMLElement): Element[] {
+    return this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children)));
+  }
+
+  protected changingPictures(): Element[] {
+    return [...(this.morphs?.bending() ?? []), ...this._swaps.swapping()];
+  }
+
   protected keepImages(targetEls: HTMLElement[], instructions: WriteImageInstruction[]) {
     if (
       instructions.some((i) => i.content?.video && !i.content.video.preview)
@@ -6096,6 +6109,7 @@ export default class UIManager extends Manager {
     const accompanied = new Set<HTMLElement>();
     const toDestroy: HTMLElement[] = [];
     const outgoing: HTMLElement[] = [];
+    const layerHides: globalThis.Animation[] = [];
     const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
     const starting: { pictureEl: HTMLElement; animation: globalThis.Animation; start: () => void }[] = [];
     const newMovies: { video: HTMLVideoElement; after: AnimationPlayer }[] = [];
@@ -6197,6 +6211,7 @@ export default class UIManager extends Manager {
             this.morphs?.requestRelayout();
           }
           if (instruction.control === "hide") {
+            layerHides.push(...targetAnimations);
             for (const pictureEl of pictureEls) {
               hiding.push({ pictureEl, exits: targetAnimations });
             }
@@ -6433,6 +6448,15 @@ export default class UIManager extends Manager {
       ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
+    for (const layer of targetEls) {
+      const pictures = this.picturesIn(layer);
+      this._swaps.note({
+        layer,
+        pictures,
+        steps: [...targetPlayers.flatMap(({ animations }) => animations), ...pictures.flatMap((el) => [...(entering.get(el as HTMLElement) ?? []), ...(exiting.get(el as HTMLElement) ?? [])])],
+        hides: layerHides,
+      });
+    }
     for (const el of accompanied) {
       this._presence.follow(el, entering.get(el) ?? []);
     }

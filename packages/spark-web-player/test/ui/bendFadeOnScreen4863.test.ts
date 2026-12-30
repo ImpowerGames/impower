@@ -44,7 +44,20 @@ const GUEST = `guest {
     box { image }
   }`;
 
-const STORY = (...lines: string[]) => `store on = true
+type Box = "bends" | "swaps" | "restyles";
+
+const MORPH = (duration: number) => `define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = ${duration}
+    easing = "linear"
+  }
+}
+
+`;
+
+const STORY = (lines: readonly string[], box: Box) => `store on = true
 
 define config.ui {
   layouts_initial = { "main", "stage" }
@@ -78,20 +91,11 @@ define style.box {
   width = "100px"
   height = "100px"
   image = "ui_box:shape.full"
-  (@initial) { image = "ui_box:shape.small" }
-  (@hide) { image = "ui_box:shape.small" }
+  ${box === "swaps" ? "" : `(@initial) { image = "ui_box:shape.small" }
+  (@hide) { image = "ui_box:shape.small" }`}
 }
 
-define morph.box_shape {
-  method = "match"
-  timing {
-    trigger = "change"
-    duration = ${comesBack(lines) ? 2 : 0.3}
-    easing = "linear"
-  }
-}
-
-define animation.slow {
+${box === "bends" ? MORPH(comesBack(lines) ? 2 : 0.3) : ""}define animation.slow {
   keyframes = { { opacity = 0 } }
   timing {
     duration = 1
@@ -142,7 +146,7 @@ type How = "click" | "preview" | "hurry" | "return";
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 
-async function filmed(lines: string[], hides: boolean, how: How): Promise<FilmedFrame[]> {
+async function filmed(lines: string[], hides: boolean, how: How, box: Box = "bends"): Promise<FilmedFrame[]> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -154,7 +158,7 @@ async function filmed(lines: string[], hides: boolean, how: How): Promise<Filmed
         ([name, args]) => (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => unknown> }).styleBendProbe[name as string]!(...(args as unknown[])),
         [name, args] as const,
       );
-    const story = STORY(...lines);
+    const story = STORY(lines, box);
     await probe("boot", story, css, PICTURES, undefined, how !== "preview");
     if (how === "preview") {
       await probe("preview", lineOf(story, lines[0]!));
@@ -218,5 +222,30 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
       expect(drawnIn(fading.filter((frame) => film.indexOf(frame) < turn)), told(film)).toBeGreaterThan(3);
       expect(drawnIn(fading.filter((frame) => film.indexOf(frame) > turn)), told(film)).toBeGreaterThan(3);
     }
+  }, 60_000);
+});
+
+const SLOW_FADE_STEPS = 60;
+
+describe("in Chromium, each frame on screen shows the fade the page drew for it from a picture's change in one frame on, while the page is busy (I-4942)", () => {
+  test.each([
+    ["a picture swapped as its element's fade starts", [SHOWN, "[[hide guest with gone]] [[show box ui_box:shape.small]] >"], SMALL],
+    ["a picture swapped during its element's fade", [SHOWN, "[[hide guest with gone]] [[show box ui_box:shape.small after 0.12s]] >"], SMALL],
+    ["a picture swapped while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[show box ui_box:shape.small]] >"], SMALL, "hurry" as const],
+    ["a picture hidden while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[hide box]] >"], 0, "hurry" as const],
+    ["a fade that starts while the line before still has a swap to come", [SHOWN, "[[show box ui_box:shape.small after 0.4s]] >", "[[hide guest with slow]] >"], SMALL, "hurry" as const],
+    ["a picture its element's style swaps as the element hides", [SHOWN, "[[hide guest]] >"], SMALL, "click" as const, "restyles" as const],
+  ])("%s", async (_, lines, becomes, how: How = "click", box: Box = "swaps") => {
+    const film = await filmed(lines, true, how, box);
+    const changed = ({ page }: FilmedFrame) => Math.abs(page.wide - becomes) < 0.5;
+    const swapped = film.findIndex(changed);
+    expect(swapped, told(film)).toBeGreaterThan(0);
+    const visible = film.filter(({ shown }, i) => (how === "click" || i >= swapped) && shown.opacity > 0.1 && shown.opacity < 0.97);
+    expect(drawnIn(visible.filter(changed)), told(film)).toBeGreaterThan(2);
+    const steps = lines.some((line) => line.includes("with slow")) ? SLOW_FADE_STEPS : STEPS;
+    const ahead = visible.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / steps);
+    expect(ahead.length, told(visible)).toBe(0);
+    const behind = visible.filter(({ shown, page }) => Math.abs(shown.wide - page.wide) > 1);
+    expect(behind.length, told(visible)).toBe(0);
   }, 60_000);
 });

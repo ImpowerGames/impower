@@ -143,8 +143,8 @@ const context = canvas.getContext("2d", { willReadFrequently: true })!;
 const spanOf = (holder: Element): HTMLElement | undefined =>
   Array.from(holder.querySelectorAll<HTMLElement>(":scope > .image > .instance")).at(-1);
 
-function wideness(holder: Element): number {
-  const drawn = Array.from(spanOf(holder)?.querySelector(":scope > .morph")?.shadowRoot?.querySelectorAll("canvas") ?? []);
+function wideness(holder: Element, span: Element | undefined = spanOf(holder)): number {
+  const drawn = Array.from(span?.querySelector(":scope > .morph")?.shadowRoot?.querySelectorAll("canvas") ?? []);
   if (drawn.length === 0) {
     return -1;
   }
@@ -183,6 +183,14 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   unfitted: (booted.ui as unknown as { _adopted: unknown[] })._adopted.length,
 });
 
+const widest = (holder: Element): number =>
+  Math.max(
+    0,
+    ...Array.from(holder.querySelectorAll(":scope > .image > .instance"))
+      .filter((span) => Number(getComputedStyle(span).opacity) > 0)
+      .map((span) => wideness(holder, span)),
+  );
+
 let numbered: NumberedSample[] = [];
 
 function numberFrames(box: string, sized: string, busy = 0) {
@@ -197,7 +205,7 @@ function numberFrames(box: string, sized: string, busy = 0) {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
     if (holder && el && number > 0) {
-      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
+      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0 };
     }
   }).observe(pulse);
   const { port1, port2 } = new MessageChannel();
