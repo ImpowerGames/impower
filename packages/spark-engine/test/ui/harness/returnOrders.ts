@@ -71,7 +71,7 @@ store items = {1, 2}
 
 ${fades("said", "told", "actor", "player", "badge", "plate", "lamp", "moon", "flag", "bare", "item", "piece", "home", "settings", "card")}
 
-layout main {
+replace layout stage {
   cast {
     template.actor {
       portrait #clear { image }
@@ -84,6 +84,9 @@ layout main {
       }
     }
   }
+}
+
+layout main {
   box {
     said #kind=dialogue #clear { text }
     told #kind=action #clear { text }

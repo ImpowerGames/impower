@@ -130,7 +130,7 @@ layout second {
 `;
 
 const WITHIN = `define config.ui {
-  layouts_initial = { "main", "stage", "menu", "home" }
+  layouts_initial = { "main", "shell", "menu", "home" }
 }
 
 store shown = true
@@ -141,7 +141,7 @@ layout main {
   caption #clear { text }
 }
 
-layout stage {
+layout shell {
   frame #swap=wait {
     slot { menu | other }
     if shown then
@@ -204,13 +204,16 @@ define image.BUNNY {
 
 ${fades("actor")}
 
-layout main {
+replace layout stage {
   cast {
     template.actor {
       portrait #clear { image }
       speakername #clear { text }
     }
   }
+}
+
+layout main {
   content #kind=dialogue #clear { text }
 }
 
@@ -677,7 +680,7 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
 
   test("what comes back in a group that enters while another group is entering takes over in that batch", async () => {
     const h = await openStage(WITHIN);
-    const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "stage", to }));
+    const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "shell", to }));
     await one(h);
     await settle(h);
     const [menu, home, badge] = ["menu", "home", "badge"].map((name) => ids(h, name)[0]!);
@@ -852,7 +855,7 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
   test("a step back, a loaded save, a resumed game and a preview show the settled cast", async () => {
     const { everyWay } = storyWays();
     const drawn = (h: UIHarness) =>
-      (h.game.module.ui as any).casts.entries("main").map(({ speaker }: any) => speaker);
+      (h.game.module.ui as any).casts.entries("stage").map(({ speaker }: any) => speaker);
     const { play: played, after } = await everyWay(STORY, "Through the window.", "Mind the ivy.", (h) => [drawn(h), ids(h, "actor").length]);
     expect([played, after]).toEqual([
       [["RAFFLES"], 1],

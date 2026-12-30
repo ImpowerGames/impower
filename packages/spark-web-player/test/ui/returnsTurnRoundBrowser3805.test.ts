@@ -49,13 +49,17 @@ ${lines
 end
 `;
 
-const stage = ({ swap = "", inside = "portrait #clear { image }", look = FADE, extra = "", lines = "" }) => `${PEOPLE}
-layout main {
+const stage = ({ swap = "", inside = "portrait #clear { image }", look = FADE, extra = "", lines = "", beside = "" }) => `${PEOPLE}
+replace layout stage {
   cast ${swap} {
     template.actor {
       ${inside}
     }
   }
+}
+
+layout main {
+  ${beside}
 }
 
 define style.cast {
@@ -240,8 +244,8 @@ describe("in Chromium, what comes back while it is leaving turns round from the 
     const lines = `mia: [[show portrait mia@happy]] <speed=0>Follow me.
 sam: [[show portrait sam@calm]] <speed=0>Where to?
 mia: [[show portrait mia@angry]] Through the window.`;
-    const source = stage({ swap: "#swap=wait", lines, inside: `portrait #clear { image }${words === "within" ? `\n      ${said}` : ""}` });
-    await inPage(words === "within" ? source : source.replace("\n}\n\ndefine style.cast", `\n  ${said}\n}\n\ndefine style.cast`), async (page) => {
+    const inside = `portrait #clear { image }${words === "within" ? `\n      ${said}` : ""}`;
+    await inPage(stage({ swap: "#swap=wait", lines, inside, beside: words === "beside" ? said : "" }), async (page) => {
       await call(page, "holdLines", latency);
       const { shots, turns, told } = await quickly(page, ".actor");
       const { back } = turnsRound(shots, "mia", told);
