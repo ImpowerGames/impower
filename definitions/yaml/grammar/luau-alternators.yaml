@@ -1,0 +1,683 @@
+variables:
+  GLUED_ARM_END: '{{WS}}+{{ALTERNATOR_GLUE}}'
+
+  ARM_END_WORD: '{{END}}{{SPACE_OR_LINE_END}}'
+
+  ARM_TEXT_END:
+    - '{{WS}}*[|]'
+    - '{{GLUED_ARM_END}}'
+    - '{{WS}}*{{LUAU_NAME_START}}end{{SPACE_OR_LINE_END}}'
+    - '{{WS}}*$'
+
+  # lookaround: the `|`, the `end` and the glue after an arm belong to the
+  # alternator block around it, so what ArmUnknown and ArmLineComment read
+  # after an arm's target stops before them. ArmDivert stops at the same
+  # places, but no stop is tried inside a child's match.
+  ARM_CHARACTER: (?!{{ARM_TEXT_END}})[^\r\n]
+
+  # lookaround: ArmBlockComment stops before the alternator block's own `|`,
+  # `end` and glue for the reason ARM_CHARACTER gives.
+  ARM_BLOCK_COMMENT_CHARACTER: (?!{{ARM_TEXT_END}}){{BLOCK_COMMENT_CHARACTER}}
+
+  ARM_COMMENT_START:
+    - '{{WS}}*{{COMMENT_START}}'
+    - '{{STORY_COMMENT_START}}'
+
+  # lookaround: ArmLineComment and ArmBlockComment read a comment after an arm's
+  # stray text, so ArmUnknown stops at its opener. Ordering cannot do this:
+  # stray text read one character at a time would let ArmDivert's own
+  # DivertTarget and ArmTunnel read a word or an arrow inside it as a target.
+  ARM_STRAY_CHARACTER: (?!{{ARM_COMMENT_START}}){{ARM_CHARACTER}}
+
+  ARM_LINE_COMMENT_MARK:
+    - '{{COMMENT_START}}'
+    - '{{LINE_COMMENT_MARK}}'
+
+  ARM_END_ON_LINE:
+    - '[|]'
+    - '{{ARM_END_WORD}}'
+    - $
+
+  ARM_DIVERT_END:
+    - '{{ARM_END_ON_LINE}}'
+    - '{{NL}}'
+    - '{{GLUED_ARM_END}}'
+
+  ARM_TAG_END:
+    - '{{ARM_END_ON_LINE}}'
+    - '{{GLUED_ARM_END}}'
+
+  # lookaround: where a styled span's text ends in an alternator's arm: where
+  # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
+  # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued
+  # alternator's arm (LuauSparkdownInlineGluedAlternatorArm) at its bar and
+  # the closing glue. The arm's end is not tried while a span inside it is
+  # open, so each arm reads its spans through copies (ArmInlineText,
+  # GluedArmInlineText) whose own end stops where the arm does. A block
+  # alternator's arm lines are display lines, and a bar, an `end` or a `..`
+  # there, as anywhere outside an arm, stays text inside a span.
+  ARM_SPAN_END:
+    - '{{SPAN_END}}'
+    - '{{WS}}*[|]'
+    - '{{ARM_END_WORD}}'
+
+  BAR_OR_ALTERNATOR_GLUE:
+    - '[|]'
+    - '{{ALTERNATOR_GLUE}}'
+
+  GLUED_ARM_SPAN_END:
+    - '{{SPAN_END}}'
+    - '{{WS}}*{{BAR_OR_ALTERNATOR_GLUE}}'
+
+  LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS:
+    words: [match, plural]
+
+  LUAU_CONDITIONAL_ALTERNATOR_WORD: '{{#OptionalWhitespace}}(?<#LuauControlKeyword>{{LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS}}){{#OptionalWhitespace}}'
+
+  LUAU_SEQUENTIAL_MODIFIER_PREFIX: (?<#LuauControlKeyword>{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}}){{#OptionalWhitespace}}
+
+  LUAU_SEQUENTIAL_ALTERNATOR_WORDS: '{{LUAU_SEQUENTIAL_MODIFIER_PREFIX}}?(?<#LuauControlKeyword>{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}})?'
+
+  # lookaround: LuauAccessPath owns dotted and indexed keyword members; the sequential alternators open only at a standalone keyword. The check for the head makes one of the two optional keywords present.
+  LUAU_STANDALONE_SEQUENTIAL_WORDS: '{{#OptionalWhitespace}}(?={{LUAU_SHARED_SEQUENTIAL_HEAD}}{{LUAU_NAME_END}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}){{LUAU_SEQUENTIAL_ALTERNATOR_WORDS}}'
+
+  # lookaround: a head that read no word leaves the word to LuauAccessPath.
+  LUAU_AFTER_SEQUENTIAL_HEAD: (?<=[a-zA-Z0-9_])
+
+  LUAU_MEMBER_OR_INDEX:
+    - '[.]'
+    - '{{LUAU_INDEXER_START}}'
+
+  # lookaround: LuauAccessPath owns dotted and indexed keyword members; LuauSequentialAlternatorBlock accepts only standalone keywords.
+  LUAU_SHARED_ALTERNATOR_NON_MEMBER: (?!{{WS}}*{{LUAU_MEMBER_OR_INDEX}})
+
+  # lookaround: `LuauNumericDecimal` reads a `.` that begins a number (`plural .5`).
+  LUAU_STORY_MEMBER_DOT: '[.](?![0-9])'
+
+  LUAU_STORY_MEMBER_OR_INDEX:
+    - '{{LUAU_STORY_MEMBER_DOT}}'
+    - '{{LUAU_INDEXER_START}}'
+
+  # lookaround: `LuauAccessPath` reads a story `match` or `plural` followed by a member's `.` or an index's `[`.
+  LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER: (?!{{WS}}*{{LUAU_STORY_MEMBER_OR_INDEX}})
+
+  LUAU_NO_CANDIDATE_VALUE:
+    - '{{LUAU_EXPRESSION_GOES_ON}}'
+    - '{{LUAU_LINE_END_OR_COMMENT}}'
+
+  # lookaround: anywhere else `LuauAccessPath` reads the word as a name; it
+  # comes after the alternators in `LuauExpression`.
+  LUAU_ALTERNATOR_CANDIDATE_AHEAD: (?!{{WS}}*{{LUAU_NO_CANDIDATE_VALUE}})
+
+  # lookaround: a token that carries a name on leaves the word to
+  # `LuauAccessPath` (`queue = 5`, `match.x = 1`).
+  LUAU_ALTERNATOR_LINE_START_AHEAD: (?!{{WS}}*{{LUAU_EXPRESSION_GOES_ON}})
+
+  # lookaround: as for `LUAU_ALTERNATOR_LINE_START_AHEAD`; an operator that
+  # only goes on from a name (`match + 1`, `match = 1`) leaves it a name.
+  LUAU_CONDITIONAL_LINE_START_AHEAD:
+    - '{{LUAU_ALTERNATOR_LINE_START_AHEAD}}'
+    - (?={{WS}}*{{LUAU_EXPRESSION_START}})
+
+  # lookaround: `LuauAlternatorArms` consumes the `end` this follows.
+  LUAU_AFTER_ALTERNATOR_ARMS: (?<={{LUAU_NAME_START_BEHIND}}end)
+
+  LUAU_ALTERNATOR_KEY_NUMBER_FRACTION: '[.][0-9_]*'
+
+  LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT: '[eE][\+\-]?_*[0-9][0-9_]*{{LUAU_ALTERNATOR_KEY_NUMBER_FRACTION}}?'
+
+  LUAU_ALTERNATOR_KEY_NUMBER_DECIMAL:
+    - '[0-9][0-9_]*{{LUAU_ALTERNATOR_KEY_NUMBER_FRACTION}}?'
+    - '[.][0-9][0-9_]*'
+
+  LUAU_ALTERNATOR_KEY_NUMBER_DIGITS:
+    - 0_*[xX]_*[0-9a-fA-F_]*
+    - 0_*[bB][01_]+
+    - '{{LUAU_ALTERNATOR_KEY_NUMBER_DECIMAL}}'
+
+  # lookaround: a whole Luau number, as LuauNumericHex, LuauNumericBinary and LuauNumericDecimal read it, so no key ends inside a longer number or a name.
+  LUAU_ALTERNATOR_KEY_NUMBER: '{{LUAU_ALTERNATOR_KEY_NUMBER_DIGITS}}{{LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT}}?(?![0-9A-Za-z_.])'
+
+  LUAU_ALTERNATOR_KEY_LITERAL:
+    - '{{LUAU_ALTERNATOR_KEY_NUMBER}}'
+    - '{{LUAU_BRACELESS_DOUBLE_QUOTED}}'
+    - '{{LUAU_BRACELESS_SINGLE_QUOTED}}'
+    - '{{LUAU_BOOLEAN_WORD}}{{LUAU_NAME_END}}'
+
+  LUAU_ALTERNATOR_KEY:
+    - '{{LUAU_IDENTIFIER}}'
+    - -{{LUAU_ALTERNATOR_KEY_NUMBER}}
+    - '{{LUAU_ALTERNATOR_KEY_LITERAL}}'
+
+  LUAU_HEAD_SEPARATOR: '[|]{{WS}}*({{LUAU_ALTERNATOR_KEY}}{{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)?'
+
+  # lookaround: `LuauAlternatorArms` reads the `|` after the whitespace.
+  LUAU_HEAD_SPACE_OR_SEPARATOR:
+    - '{{WS}}+(?=[|])'
+    - '{{LUAU_AFTER_ALTERNATOR_ARMS}}{{LUAU_HEAD_SEPARATOR}}'
+
+  # lookaround: `LuauAlternatorArms` reads the `|` the head leaves.
+  LUAU_ALTERNATOR_HEAD_BEFORE_ARMS:
+    - (?<!{{LUAU_NAME_START_BEHIND}}end)(?=[|])
+    - (?<#LuauAlternatorSeparator|#ExtraWhitespace>{{LUAU_HEAD_SPACE_OR_SEPARATOR}})
+
+  # lookaround: `LuauAlternatorHead`'s end consumed the separator.
+  LUAU_AFTER_HEAD_SEPARATOR: (?<={{LUAU_NAME_START_BEHIND}}end[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
+
+  # lookaround: `LuauAlternatorArms` opens there and takes the `end`.
+  LUAU_EMPTY_ARM_AFTER_HEAD_SEPARATOR: '{{LUAU_AFTER_HEAD_SEPARATOR}}(?={{WS}}*{{LUAU_EMPTY_ARM_END}})'
+
+  LUAU_LONE_DIVERT_END:
+    - '[|,;)\]}]'
+    - $
+
+  LUAU_LONE_DIVERT:
+    - '{{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}}'
+    - '{{WS}}*[-][>]{{WS}}*{{LUAU_LONE_DIVERT_END}}'
+
+  LUAU_CANDIDATE_FOLLOWING_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - local
+    - return
+    - break
+    - while
+    - repeat
+    - for
+
+  # lookaround: `LuauIfBlockCondition` reads the `then` of the header around a
+  # candidate, `LuauDoBlock` its `do`, and `LuauBlockBody` the statement that
+  # follows on its line. The candidate's `end:` has to carry them, since no
+  # order of patterns closes a rule that is already open. A `then` inside the
+  # candidate's value is read by `LuauTernaryExpression`, within its own rule.
+  LUAU_AFTER_CANDIDATE_KEYWORD:
+    - (?!{{LUAU_CANDIDATE_STRAY_KEYWORD}}){{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}
+    - '{{LUAU_CANDIDATE_FOLLOWING_WORD}}{{LUAU_NAME_END}}'
+
+  # lookaround: a `then` or `do` that heads no block is left inside the
+  # candidate, so `LuauAlternatorArms` still opens after it: before a `|`, and
+  # at the end of a line that holds the word and a name or number
+  # (`match n then`), which are never parts of one value.
+  LUAU_CANDIDATE_STRAY_KEYWORD:
+    - '{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*[|]'
+    - (?<=^{{WS}}*{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}+[a-zA-Z0-9_.]+{{WS}}+){{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*{{LUAU_LINE_END_OR_COMMENT}}
+
+  # lookaround: `LuauBlockBody` reads an `if`, a `continue`, a declaration,
+  # an attribute, an assignment or a call, plain, with an index or with
+  # types, after the candidate's value as the next statement.
+  # `LuauTernaryExpression` reads the `if`, and `LuauAccessPath` the name,
+  # where a value is still to come: after the alternator's word, after a
+  # `::`, after a member's `.`, or after an index's `[`. An operator's operand is read inside the
+  # operator's rule, which `LuauBlockComment` keeps open. A line that begins
+  # inside brackets does not show whether they hold a comment; a closer whose
+  # opener the line lacks counts as a comment's.
+  LUAU_STATEMENT_AFTER_CANDIDATE: (?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_START}}{{LUAU_STATEMENT_START_AFTER_VALUE}})(?<!{{LUAU_VALUE_EXPECTED_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}})
+
+  LUAU_VALUE_EXPECTED_BEHIND:
+    - '{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}'
+    - '{{LUAU_TYPECAST_OPERATOR}}'
+    - '{{LUAU_MEMBER_DOT_BEHIND}}'
+    - \[
+    - ^{{LUAU_EARLIER_LINE_COMMENT_END_BEHIND}}
+
+  LUAU_EARLIER_LINE_COMMENT_END_BEHIND:
+    - '{{LUAU_BALANCED_BRACKETS_BEHIND}}*{{LUAU_LONE_BRACKET_TEXT_BEHIND}}?\]\]'
+    - '{{LUAU_TEXT_TO_LEVEL_1_CLOSE_BEHIND}}*\]=\]'
+    - '{{LUAU_TEXT_TO_LONGER_CLOSE_BEHIND}}*\]={2,}\]'
+
+  LUAU_LONE_BRACKET_TEXT_BEHIND: \[([^\[\]\r\n]{{LUAU_BALANCED_BRACKETS_BEHIND}}*)?
+
+  LUAU_TEXT_TO_LEVEL_1_CLOSE_BEHIND:
+    - '[^\[\r\n]'
+    - \[+{{LUAU_NOT_LEVEL_1_BEHIND}}
+
+  LUAU_NOT_LEVEL_1_BEHIND:
+    - '[^=\[\r\n]'
+    - ={2,}
+
+  LUAU_TEXT_TO_LONGER_CLOSE_BEHIND:
+    - '[^\[\r\n]'
+    - (\[=?)+[^=\[\r\n]
+
+  LUAU_BALANCED_BRACKETS_BEHIND:
+    - '[^\[\]\r\n]'
+    - \[=+\[
+    - \[[^\[\]\r\n]*\]
+    - \][^\[\]\r\n]
+
+  LUAU_BEFORE_MEMBER_DOT_BEHIND:
+    - '[^.0-9_]'
+    - '{{LUAU_NAME_START_BEHIND}}[a-zA-Z_][a-zA-Z0-9_]*'
+
+  LUAU_MEMBER_DOT_BEHIND: '{{LUAU_BEFORE_MEMBER_DOT_BEHIND}}\.'
+
+  LUAU_STATEMENT_START_AFTER_VALUE:
+    - '{{LUAU_STATEMENT_WORDS_AFTER_VALUE}}'
+    - '{{LUAU_DECLARATION_WORDS_AFTER_VALUE}}{{WS}}+{{LUAU_DECLARED_AFTER_VALUE}}'
+    - '{{LUAU_ATTRIBUTE_NOT_WRITE}}'
+    - '{{LUAU_REASSIGNMENT_START}}'
+    - '{{LUAU_CALL_START}}'
+    - '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*{{LUAU_INDEX_OR_TYPES_OPEN}}'
+
+  LUAU_STATEMENT_WORDS_AFTER_VALUE:
+    words: [if, continue]
+
+  LUAU_INDEX_OR_TYPES_OPEN:
+    - \[
+    - <<
+
+  LUAU_DECLARATION_WORDS_AFTER_VALUE:
+    words: [function, export, type, const, store]
+
+  LUAU_DECLARED_AFTER_VALUE:
+    - function{{LUAU_NAME_END}}
+    - '{{LUAU_IDENTIFIER}}'
+
+  # lookaround: as for `LUAU_CANDIDATE_VALUE_END`.
+  LUAU_STATEMENT_OR_KEYWORD_AFTER_CANDIDATE:
+    - (?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_AFTER_CANDIDATE_KEYWORD}})
+    - '{{LUAU_STATEMENT_AFTER_CANDIDATE}}'
+
+  # lookaround: as for `LUAU_AFTER_CANDIDATE_KEYWORD`, whose owners read the
+  # word. A block comment before the word is theirs too, since
+  # `LuauBlockComment` takes the space after it, by which the rule of a value
+  # around the candidate ends. Right after a separator the head took,
+  # `LuauAlternatorArms` opens and reads the word as its first arm.
+  LUAU_CANDIDATE_VALUE_END:
+    - (?={{WS}}*{{LUAU_CLOSER}})
+    - (?!{{LUAU_AFTER_HEAD_SEPARATOR}}){{LUAU_STATEMENT_OR_KEYWORD_AFTER_CANDIDATE}}
+
+  # lookaround: the separator, the bracket's closer and the closer are their
+  # owners' (`LuauAlternatorSeparator`, the bracket rules, the block around).
+  LUAU_CANDIDATE_BOUNDARY:
+    - (?={{BEAT}})
+    - '{{LUAU_AFTER_ALTERNATOR_ARMS}}'
+    - (?=[,;)\]}])
+    - '{{LUAU_CANDIDATE_VALUE_END}}'
+
+  LUAU_CANDIDATE_LINE_BOUNDARY:
+    - '{{LUAU_CANDIDATE_BOUNDARY}}'
+    - $
+    - ^
+
+  # lookaround: `LuauAlternatorArms` opens before the empty arm.
+  LUAU_CANDIDATE_END: (?!{{LUAU_EMPTY_ARM_AFTER_HEAD_SEPARATOR}}){{LUAU_CANDIDATE_LINE_BOUNDARY}}
+
+  LUAU_LINE_START_CANDIDATE_BOUNDARY:
+    - '{{LUAU_CANDIDATE_BOUNDARY}}'
+    - '{{LUAU_LINE_WITHOUT_ALTERNATOR_ARMS}}'
+
+  # lookaround: as for `LUAU_CANDIDATE_END`.
+  LUAU_LINE_START_CANDIDATE_END: (?!{{LUAU_EMPTY_ARM_AFTER_HEAD_SEPARATOR}}){{LUAU_LINE_START_CANDIDATE_BOUNDARY}}
+
+  # lookaround: `LuauAlternatorArms` and the next statement read the line.
+  LUAU_LINE_AFTER_ALTERNATOR_HEAD: ^(?!{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
+
+  LUAU_ARM_OR_EMPTY_LINE:
+    - '[|]'
+    - '{{LUAU_LINE_END_OR_COMMENT}}'
+
+  # lookaround: `LuauAlternatorArms` opens at a `|` beginning the line.
+  LUAU_LINE_WITHOUT_ALTERNATOR_ARMS: ^(?!{{WS}}*{{LUAU_ARM_OR_EMPTY_LINE}})
+
+  LUAU_STORY_ALTERNATOR_END: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
+
+  LUAU_BAR_OR_COMMENT:
+    - '[|]'
+    - '{{LUAU_COMMENT_START}}'
+
+repository:
+  AlternatorGlue:
+    tag: keyword
+    name: keyword.other.glue.sd
+    match: '{{ALTERNATOR_GLUE}}'
+
+  ArmDivert:
+    # eslint-disable-next-line sparkdown-grammar/tag-name-symmetry
+    name: meta.divert
+    begin: '{{#OptionalWhitespace}}(?<#TunnelMark|#DivertMark>{{DIVERT_OPEN_MARK}})'
+    patterns: [
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+    ]
+    stopBefore: '{{ARM_DIVERT_END}}'
+
+  ArmTunnel:
+    begin: '{{#OptionalWhitespace}}{{#DivertMark}}'
+    patterns: [
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+    ]
+    stopBefore: '{{ARM_DIVERT_END}}'
+
+  ArmUnknown:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
+    match: '{{ARM_STRAY_CHARACTER}}+'
+
+  ArmLineComment:
+    tag: lineComment
+    name: comment.line.sd
+    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{ARM_LINE_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
+
+  ArmLineCommentMark:
+    tag: lineComment
+    name: punctuation.definition.comment.sd
+
+  ArmLineCommentText:
+    tag: lineComment
+    name: comment.line.content.sd
+
+  ArmBlockComment:
+    tag: blockComment
+    name: comment.block.sd
+    match: '{{#OptionalWhitespace}}{{#BlockCommentOpen}}(?<#SparkdownBlockCommentContent>{{ARM_BLOCK_COMMENT_CHARACTER}}*){{#BlockCommentClose}}?'
+
+  # lookaround: the arm's rule reads the bar, the `end`, the glue or the line's
+  # end after the tag, where the arm stops (ArmDivert, LuauSparkdownAlternatorArm,
+  # LuauSparkdownInlineGluedAlternatorArm). The tag is one match, so no stop of
+  # theirs is tried inside it.
+  ArmTag:
+    tag: docComment
+    name: comment.line.sd entity.tag.sd
+    match: (?<#Whitespace>{{WS}}*)(?<#TagMark>{{TAG_START}})(?<#ArmTagContent>.*?)(?={{ARM_TAG_END}})
+
+  ArmTagContent:
+    tag: content
+    name: punctuation.definition.comment.content.sd
+    match: .+
+
+  ArmInlineText:
+    patterns: [Escape, Raw, Glue, TextCommand, ArmMarks, PlainText]
+
+  GluedArmInlineText:
+    patterns: [Escape, Raw, Glue, TextCommand, GluedArmMarks, PlainText]
+
+  # lookaround: the check for the head makes one of the two optional keywords
+  # present, so `.. |a|b ..` opens no alternator; the captures stay optional so
+  # the lowerer reads the modifier and the keyword from fixed indices.
+  # `(?=[|])` leaves the first separator to `LuauAlternatorSeparator`, the
+  # body's first pattern. The rival is the glued text path (`TextChunk`, and
+  # `LeadingGlue` through `INLINE_LEADING_GLUE`), which takes any `..` this
+  # begin refuses. Without the separator lookahead, keyword-shaped text after
+  # `..` opened a scope: `.. shuffle,a,b ..` became a shuffle over no arms
+  # that the engine cannot run, `.. queue,a ..` emitted nothing, and
+  # backtracking past an optional keyword accepted `.. shuffle queue.x`
+  # and `.. queue.x`. Reordering cannot replace it: this rule is tried
+  # before `TextChunk`, which accepts anything. The parent's `end:`
+  # closes the line, not this begin, and no keyword variable can be
+  # tightened to say what follows the keyword. Fixture
+  # alternator/inline-glued-plain-shuffle changes without it.
+  LuauSparkdownInlineGluedSequentialAlternatorBlock:
+    begin: (?<#Whitespace>{{WS}}*){{#AlternatorGlue}}{{#ExtraWhitespace}}(?={{LUAU_SHARED_SEQUENTIAL_HEAD}})((?<#LuauControlKeyword>{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}})(?<#ExtraWhitespace>{{WS}}*))?(?<#LuauControlKeyword>{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}})?{{#OptionalWhitespace}}(?=[|])
+    patterns: [LuauKeylessAlternatorSeparator, LuauSparkdownInlineGluedAlternatorArm]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: (?<#ExtraWhitespace>{{WS}}*){{#AlternatorGlue}}
+
+  # lookaround: `LuauConditionalAlternatorCondition` reads the `(` that opens the
+  # value. The rival is the glued text path, as for
+  # `LuauSparkdownInlineGluedSequentialAlternatorBlock`, which takes a `match` or
+  # `plural` after `..` that no `(` follows.
+  LuauSparkdownInlineGluedConditionalAlternatorBlock:
+    begin: (?<#Whitespace>{{WS}}*){{#AlternatorGlue}}{{#ExtraWhitespace}}(?<#LuauControlKeyword>{{LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS}}){{#OptionalWhitespace}}(?=[(])
+    patterns: [LuauConditionalAlternatorCondition, LuauAlternatorSeparator, LuauSparkdownInlineGluedAlternatorArm]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: (?<#ExtraWhitespace>{{WS}}*){{#AlternatorGlue}}
+
+  # lookaround: the arm's own rules read its text from its first character, so
+  # the begin takes none. The rivals are `LuauAlternatorSeparator`, which reads
+  # the bar of the next arm after an empty one, and the end of the block around,
+  # which reads the whitespace before its closing glue.
+  LuauSparkdownInlineGluedAlternatorArm:
+    begin: (?=\S)(?![|])
+    patterns: [
+      Escape, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, ArmTag, GluedArmInlineText
+    ]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    stopBefore:
+      - '[|]'
+      - '{{GLUED_ARM_END}}'
+
+  # lookaround: as for `LuauSparkdownInlineGluedAlternatorArm`; the whitespace
+  # before the arm is `ExtraWhitespace`'s.
+  LuauSparkdownAlternatorArm:
+    begin: (?=\S)(?![|])
+    patterns: [Escape, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, ArmTag, ArmInlineText]
+    stopBefore:
+      - '{{ARM_END_ON_LINE}}'
+      - '{{NL}}'
+
+  LuauSparkdownAlternatorBlocks:
+    patterns: [
+      LuauSparkdownConditionalAlternatorBlock, LuauSparkdownSingleLineSequentialAlternatorBlock,
+      LuauSparkdownSequentialAlternatorBlock
+    ]
+
+  LuauAlternatorBlocks:
+    patterns: [
+      LuauConditionalAlternatorLineStart, LuauSequentialAlternatorLineStart, LuauConditionalAlternatorBlock,
+      LuauSequentialAlternatorBlock
+    ]
+
+  # lookaround: `LuauAlternatorArms` opens at the `|` this yields before,
+  # and the candidate's own end reads the closer, beat or line end.
+  LuauAlternatorHead:
+    begin: (?!{{WS}}*[|])
+    patterns: [LuauConditionalAlternatorCondition, LuauExpression, ExtraWhitespace]
+    end: '{{LUAU_ALTERNATOR_HEAD_BEFORE_ARMS}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '[,;)\]}]'
+      - '{{LUAU_CANDIDATE_VALUE_END}}'
+      - $
+      - ^
+
+  # lookaround: as for `LuauAlternatorHead`.
+  LuauAlternatorLineStartHead:
+    begin: (?!{{WS}}*[|])
+    patterns: [LuauConditionalAlternatorCondition, LuauExpression, ExtraWhitespace, Newline]
+    end: '{{LUAU_ALTERNATOR_HEAD_BEFORE_ARMS}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '[,;)\]}]'
+      - '{{LUAU_CANDIDATE_VALUE_END}}'
+      - '{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}'
+
+  # lookaround: LuauAlternatorSeparator reads the `|` this opens before, and the
+  # block around reads the branch keyword or `until`.
+  LuauAlternatorArms:
+    begin:
+      - (?={{WS}}*[|])
+      - '{{LUAU_AFTER_HEAD_SEPARATOR}}'
+    patterns: [LuauAlternatorSeparator, LuauEmptyDivert, LuauBlockBody, LuauUnreadToken]
+    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '[,;)\]}]'
+      - '{{WS}}*{{LUAU_BRANCH_OR_UNTIL}}'
+
+  LuauAlternatorSeparator:
+    match: (?<#ExtraWhitespace>{{WS}}*)(?<#LuauAlternatorBar>[|]){{#OptionalWhitespace}}((?<#LuauAlternatorKeyValue|#LuauAlternatorAssignmentName>{{LUAU_ALTERNATOR_KEY}}){{#OptionalWhitespace}}{{#LuauAlternatorAssignmentOperator}}{{#OptionalWhitespace}})?
+
+  LuauAlternatorBar:
+    tag: operator
+    name: keyword.operator.alternator.luau
+
+  # lookaround: the arm's body, whose `LuauDivertMissingTarget` reads a mark
+  # as a value with no name, owns `-> 5`; this rule reads an arm's divert that
+  # is the mark alone, which the lowerer reports as an empty divert.
+  # `LuauDivertTargetLiteral` reads the mark before a target, and
+  # `LuauAlternatorArms` the `end` after an arm's lone mark.
+  LuauEmptyDivert:
+    match: (?={{LUAU_LONE_DIVERT}})(?<#ExtraWhitespace>{{WS}}*){{#LuauEmptyDivertMark}}
+
+  LuauEmptyDivertMark:
+    tag: controlKeyword
+    name: keyword.control.divert.mark.luau
+    match: '[-][>]'
+
+  LuauAlternatorKeyValue:
+    match: (?<#LuauAlternatorKeySign>[-])?(?<#LuauNumber|#LuauDoubleQuotedString|#LuauSingleQuotedString|#LuauBoolean>{{LUAU_ALTERNATOR_KEY_LITERAL}})
+
+  LuauAlternatorKeySign:
+    tag: arithmeticOperator
+    name: keyword.operator.arithmetic.luau
+
+  LuauAlternatorAssignmentName:
+    tag: variableName
+    name: variable.other.readwrite.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauAlternatorAssignmentOperator:
+    tag: updateOperator
+    name: keyword.operator.equal.luau
+    match: '{{LUAU_ALTERNATOR_ARROW}}'
+
+  # lookaround: `LuauSparkdownConditionalAlternatorHead` reads the value and takes the
+  # line break after it when no bar follows on its line, so the line end
+  # this ends at is never the keyword's own (`\G`) or the head's (after the
+  # break it took, or at the next line's start), only that of
+  # `LuauSparkdownSingleLineAlternatorArms`.
+  LuauSparkdownConditionalAlternatorBlock:
+    begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER}}'
+    patterns: [
+      LuauSparkdownAlternatorArmLines, LuauSparkdownSingleLineAlternatorArms, LuauSparkdownConditionalAlternatorHead
+    ]
+    end:
+      - '{{LUAU_STORY_ALTERNATOR_END}}'
+      - (?!\G)(?!^)(?={{NL}})
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*{{LUAU_UNTIL}}'
+
+  LuauConditionalAlternatorBlock:
+    begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}{{LUAU_ALTERNATOR_CANDIDATE_AHEAD}}'
+    patterns: [LuauAlternatorArms, LuauAlternatorHead]
+    end: '{{LUAU_CANDIDATE_END}}'
+
+  LuauConditionalAlternatorLineStart:
+    begin: ^{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}{{LUAU_CONDITIONAL_LINE_START_AHEAD}}
+    patterns: [LuauAlternatorArms, LuauAlternatorLineStartHead]
+    end: '{{LUAU_LINE_START_CANDIDATE_END}}'
+
+  # lookaround: the lookbehind opens the condition only after `match` or `plural`, since LuauAlternatorHead and LuauAlternatorLineStartHead also open after a sequential keyword, whose head LuauComment reads; `{{LUAU_EXPRESSION_START}}` leaves a line end, and the whitespace where the arms begin, to LuauAlternatorSeparator.
+  LuauConditionalAlternatorCondition:
+    begin: (?<={{LUAU_NAME_START_BEHIND}}{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}{{WS}}*){{LUAU_EXPRESSION_START}}
+    patterns: [LuauExpression, ExtraWhitespace, Newline]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - '{{WS}}'
+      - '[,;)\]}|]'
+      - '{{LUAU_CANDIDATE_VALUE_END}}'
+
+  LuauSparkdownSequentialAlternatorBlock:
+    begin: '{{LUAU_STANDALONE_SEQUENTIAL_WORDS}}{{#OptionalWhitespace}}'
+    patterns: [LuauKeylessAlternatorSeparator, LuauSparkdownOptionBody]
+    end: '{{LUAU_STORY_ALTERNATOR_END}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*{{LUAU_UNTIL}}'
+
+  # lookaround: the check for the head makes one of the two optional keywords
+  # present. `(?=[|])` leaves the bar to `LuauAlternatorSeparator` and, where no
+  # bar follows the word on its line, the word to its rival, which comes after it
+  # in `LuauSparkdownAlternatorBlocks`: `LuauSparkdownSequentialAlternatorBlock`,
+  # whose arms are display lines.
+  LuauSparkdownSingleLineSequentialAlternatorBlock:
+    begin: '{{#OptionalWhitespace}}(?={{LUAU_SHARED_SEQUENTIAL_HEAD}}){{LUAU_SEQUENTIAL_ALTERNATOR_WORDS}}{{#OptionalWhitespace}}(?=[|])'
+    patterns: [
+      LuauKeylessAlternatorSeparator, LuauSparkdownSingleLineConditionalAlternatorBlock,
+      LuauSparkdownSingleLineSequentialAlternatorBlock, LuauSparkdownAlternatorArm, ExtraWhitespace
+    ]
+    end: '{{LUAU_STORY_ALTERNATOR_END}}'
+    stopBefore: '{{BEAT}}'
+
+  # lookaround: comes after `LuauSparkdownSingleLineAlternatorArms` in the
+  # set's patterns, which takes a bar right after the keyword first, and
+  # after `LuauSparkdownAlternatorArmLines`, which takes the next line's
+  # start, where the set's anchor also falls when the keyword ends its line.
+  # It opens only at the keyword's end (`\G`), since the set reaches its
+  # patterns again after its head. Its end takes the line break, which is
+  # what leaves the set open for the arm lines, or stops before the bar, the
+  # `end` or the `until` that the set and its arms read.
+  LuauSparkdownConditionalAlternatorHead:
+    begin: \G
+    patterns: [
+      LuauConditionalAlternatorCondition, LuauCommentedPropertyAccess, LuauComment, LuauExpression, ExtraWhitespace
+    ]
+    end: '{{#Newline}}'
+    stopBefore:
+      - '{{WS}}*[|]'
+      - '{{END}}'
+      - '{{WS}}*{{LUAU_UNTIL}}'
+
+  # lookaround: the set's end steps aside at the start of the line after a
+  # head that took its line break (`^`), so this opens there; it ends before
+  # the beat, `end` or `until` the set around it reads, as the set's own
+  # patterns cannot hold arm lines without the set ending at each line end.
+  LuauSparkdownAlternatorArmLines:
+    begin: ^
+    patterns: [LuauAlternatorSeparator, LuauSparkdownOptionBody]
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{END}}'
+      - '{{WS}}*{{LUAU_UNTIL}}'
+
+  # lookaround: opens before the bar `LuauAlternatorSeparator` reads, and the
+  # rival at its end is `LuauSparkdownSingleLineConditionalAlternatorBlock`'s
+  # end: before an `end` these arms take the space and leave the `end` to the
+  # set, which takes an `end` with no space before it only after its arms, so
+  # a nested set with no arms leaves a spaced `end` to the set around it.
+  LuauSparkdownSingleLineAlternatorArms:
+    begin: (?={{WS}}*[|])
+    patterns: [
+      LuauAlternatorSeparator, LuauSparkdownSingleLineConditionalAlternatorBlock,
+      LuauSparkdownSingleLineSequentialAlternatorBlock, LuauSparkdownAlternatorArm, ExtraWhitespace
+    ]
+    end: '{{#OptionalWhitespace}}(?=end{{LUAU_NAME_END}})'
+    stopBefore:
+      - $
+      - '{{BEAT}}'
+
+  # lookaround: in an arm of a one-line set, opens where its condition does
+  # (`LUAU_EXPRESSION_START`). Its arms leave it at their `end` with no space
+  # before it, which it takes; holding no arms, it ends after the value
+  # unless a bar or a comment follows it, so it leaves a spaced `end` to the
+  # set around it, and never at the keyword's end (`\G`), where the condition
+  # opens.
+  LuauSparkdownSingleLineConditionalAlternatorBlock:
+    begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER}}{{LUAU_EXPRESSION_START}}'
+    patterns: [LuauConditionalAlternatorCondition, LuauSparkdownSingleLineAlternatorArms, ExtraWhitespace, LuauComment]
+    end:
+      - '{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
+      - (?!\G)(?!{{WS}}*{{LUAU_BAR_OR_COMMENT}})
+    stopBefore: '{{BEAT}}'
+
+  LuauSequentialAlternatorBlock:
+    begin: '{{LUAU_STANDALONE_SEQUENTIAL_WORDS}}{{LUAU_AFTER_SEQUENTIAL_HEAD}}{{#OptionalWhitespace}}{{LUAU_ALTERNATOR_CANDIDATE_AHEAD}}'
+    patterns: [LuauKeylessAlternatorArms, LuauKeylessAlternatorHead]
+    end: '{{LUAU_CANDIDATE_END}}'
+
+  LuauSequentialAlternatorLineStart:
+    begin: ^{{LUAU_STANDALONE_SEQUENTIAL_WORDS}}{{LUAU_AFTER_SEQUENTIAL_HEAD}}{{#OptionalWhitespace}}{{LUAU_ALTERNATOR_LINE_START_AHEAD}}
+    patterns: [LuauKeylessAlternatorArms, LuauKeylessAlternatorLineStartHead]
+    end: '{{LUAU_LINE_START_CANDIDATE_END}}'
+
+variants:
+  Arm:
+    of: [...Marks, Nested*]
+    with:
+      SPAN_END: '{{ARM_SPAN_END}}'
+
+  GluedArm:
+    of: [...Marks, Nested*]
+    with:
+      SPAN_END: '{{GLUED_ARM_SPAN_END}}'
+
+  LuauKeyless:
+    from: Luau
+    node: $original
+    of: [LuauAlternatorArms, LuauAlternatorHead, LuauAlternatorLineStartHead]
+    with:
+      LUAU_HEAD_SEPARATOR: '[|]{{WS}}*'
+    replace:
+      LuauAlternatorSeparator:
+        match: (?<#ExtraWhitespace>{{WS}}*)(?<#LuauAlternatorBar>[|]){{#OptionalWhitespace}}
