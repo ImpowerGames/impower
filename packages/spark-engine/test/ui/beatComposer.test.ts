@@ -76,6 +76,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     settling: { gone: [], hidden: [] } as SettlingElements,
     styled: [] as Element[],
     unreported: [] as Element[],
+    waiting: new Set<Element>(),
     log: [] as string[],
     stood: [] as StandingScreen[],
   };
@@ -114,7 +115,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       resizesOnArrival: () => now.resizesOnArrival,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
-      swaps: () => NO_SWAPS,
+      swaps: () => ({ ...NO_SWAPS, waits: (element: Element) => now.waiting.has(element) }),
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),
       settlingElements: () => now.settling,
       startMotions: (beat) => now.log.push(`start ${beat.number}`),
@@ -653,6 +654,36 @@ describe("a screen whose styles pick pictures", () => {
     const { openingPictures, settledPictures } = t.sent[0]!.params;
     expect(names(openingPictures)).toEqual(["ui/write-image now box"]);
     expect(names(settledPictures)).toEqual(["ui/write-image after badge"]);
+  });
+
+  test("a line whose page waits names the pictures of its boxes among those its screen ends up with, and the batch that lets the page in names them again (I-4917)", async () => {
+    const t = composerOf();
+    const box = elementOf("box");
+    t.now.beat = beatOf(6, [motion("leave")]);
+    t.now.unreported = [box];
+    t.now.waiting.add(box);
+    t.composer.begin("beat");
+    t.composer.take(text("line"));
+    await t.composer.end();
+    expect(t.sent[0]!.params).not.toHaveProperty("openingPictures");
+    expect(names(t.sent[0]!.params.settledPictures)).toEqual(["ui/write-image after box"]);
+
+    t.composer.enterGroup(() => [update("other")], 100);
+    expect(t.sent[1]!.params).not.toHaveProperty("openingPictures");
+    t.composer.enterGroup(() => {
+      t.now.waiting.clear();
+      return [update("page")];
+    }, 200);
+    expect(names(t.sent[2]!.params.openingPictures)).toEqual(["ui/write-image now box"]);
+  });
+
+  test("a page let in because its line is completed names the pictures of its boxes too (I-4917)", () => {
+    const t = composerOf();
+    t.now.unreported = [elementOf("box"), elementOf("inner")];
+    t.now.waiting.add(t.now.unreported[1]!);
+    t.composer.settleGroup(() => [update("page")]);
+    expect(names(t.sent[0]!.params.messages)).toEqual(["ui/update page"]);
+    expect(names(t.sent[0]!.params.openingPictures)).toEqual(["ui/write-image now box"]);
   });
 
   test("a settled screen, which already sends each holder's picture, names none apart", async () => {

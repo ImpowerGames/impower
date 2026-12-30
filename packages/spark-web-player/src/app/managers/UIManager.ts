@@ -46,6 +46,7 @@ import {
   STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
+  SWAP_STATE_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
@@ -385,6 +386,8 @@ interface Speech {
 let playSessions = 0;
 
 const MOVIE_IN_STEP = 0.25;
+
+const WAITING_PAGE = `[${SWAP_STATE_ATTRIBUTE}="waiting"]`;
 
 const MOVIE_AT = 0.01;
 
@@ -1317,7 +1320,7 @@ export default class UIManager extends Manager {
       if (id === undefined || !holder.isConnected) {
         continue;
       }
-      if (!asked && this.withinStaged(holder)) {
+      if (!asked && (this.withinStaged(holder) || holder.closest(WAITING_PAGE))) {
         continue;
       }
       if (asked?.has(id)) {
@@ -5042,6 +5045,10 @@ export default class UIManager extends Manager {
     if (BatchElementsMessage.type.isNotification(msg)) {
       const ops = msg.params.messages as IMessage[];
       this.lifting(ops, () => ops.forEach((inner) => this.applyBatchMessage(inner)));
+      for (const write of msg.params.openingPictures?.length ? this._styleBends.chooseSettled(this.batchPage(true), msg.params.openingPictures) : []) {
+        this.applyBatchMessage(write);
+        this.showSettledHolder(write);
+      }
       if (msg.params.settled && this._applying === 0 && this.app.overlay) {
         finishTransitions([this.app.overlay]);
       }
