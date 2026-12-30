@@ -229,10 +229,23 @@ ${START}`;
     for (const part of ["choice", "endmark", "speakername", "speakerparen"]) {
       expect(marks(line(part)), part).toEqual([]);
     }
-    for (const part of ["content", "contnt", "chat.bubble"]) {
+    for (const part of ["content", "contnt", "chat.bubble", "thread", "lines"]) {
       expect(marks(line(part)), part).toEqual(["undeclared-line-target"]);
     }
     expect(marks(line("dialogue.speakername"))).toEqual(["write-target"]);
+  });
+
+  test("a name that an author's element has as a class is explained by that element, not by a built-in one of the class", () => {
+    const hints = (source: string) => (compile(source).diagnostics?.[URI] ?? []).map(({ message }) => JSON.stringify(message));
+    for (const written of ["@thread: Remember.", "Hello. (write thread Hi.)"]) {
+      const scene = `scene start\n  ${written}\nend\n`;
+      const alone = hints(scene);
+      expect(alone, written).toHaveLength(1);
+      expect(alone[0], written).not.toContain("stream.thread");
+      const own = hints(`layout memo {\n  box.thread { text }\n}\n\n${scene}`);
+      expect(own, written).toHaveLength(1);
+      expect(own[0], written).toContain("box.thread");
+    }
   });
 
   test("a template takes no line when neither it nor a content in it names a written kind", () => {

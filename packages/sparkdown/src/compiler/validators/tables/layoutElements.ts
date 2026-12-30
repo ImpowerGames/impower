@@ -65,9 +65,14 @@ export const STRUCT_ELEMENTS: DerivedTable<string, StructElementNames> = {
   equal: sameJson,
 };
 
-const findInTrees = <T>(read: ProjectReadView, find: (elements: SparkleElementNames) => T | undefined): T | undefined => {
+const findInTrees = <T>(
+  read: ProjectReadView,
+  authored: boolean,
+  find: (elements: SparkleElementNames) => T | undefined,
+): T | undefined => {
   for (const kind of SPARKLE_KINDS) {
     for (const name of read.get(SPARKLE_ORDER, kind)) {
+      if (read.get(SPARKLE_AUTHORED, [kind, name]) !== authored) continue;
       const found = find(read.get(SPARKLE_ELEMENTS, [kind, name]));
       if (found !== undefined) return found;
     }
@@ -115,7 +120,7 @@ export const CONTENT_NAMED: DerivedTable<string, boolean> = {
 
 export const ELEMENT_OF_CLASS: DerivedTable<string, string | undefined> = {
   name: "elementOfClass",
-  compute: (name, read) => findInTrees(read, ({ classed }) => classed.find(([word]) => word === name)?.[1]),
+  compute: (name, read) => findInTrees(read, true, ({ classed }) => classed.find(([word]) => word === name)?.[1]),
 };
 
 export const ELEMENT_CLOSE_MATCH: DerivedTable<string, string | undefined> = {
@@ -137,7 +142,10 @@ export const ELEMENT_CLOSE_MATCH: DerivedTable<string, string | undefined> = {
 
 export const ELEMENT_LABEL: DerivedTable<string, string | undefined> = {
   name: "elementLabel",
-  compute: (target, read) => findInTrees(read, ({ labels }) => labels.find((label) => matchesSelector(label, target))),
+  compute: (target, read) => {
+    const labelled = ({ labels }: SparkleElementNames) => labels.find((label) => matchesSelector(label, target));
+    return findInTrees(read, true, labelled) ?? findInTrees(read, false, labelled);
+  },
 };
 
 export const LAYOUT_NAMED: DerivedTable<string, boolean> = {
