@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { getStyleContent } from "@impower/spark-dom/src/utils/getStyleContent";
+import type { InkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { compileSource } from "./compileSnapshot";
+import { coded } from "../reportText";
 
 const compileDefine = (kind: string, name: string, body: string) => {
   const blocks = compileSource(`define ${kind}.${name} {\n${body}\n}\n`).map(({ block }) => block as any);
   const struct = blocks.map((block) => block?.context?.[kind]?.[name]).find(Boolean) as Record<string, any>;
-  const diagnostics = blocks.flatMap((block) => block?.diagnostics ?? []) as {
-    message: string;
-    severity: number;
-    source: { startLineNumber: number };
-  }[];
+  const diagnostics: InkDiagnostic[] = blocks.flatMap((block) => block?.diagnostics ?? []);
   return { struct, diagnostics };
 };
 
@@ -88,14 +86,14 @@ describe("a style that writes one selector in two blocks (I-2859)", () => {
 });
 
 describe("the warning on a selector repeated around a rule that sets the same property (I-2859)", () => {
-  const cases: [name: string, body: string, line: number, names: string[]][] = [
+  const cases: [name: string, body: string, line: number, told: string][] = [
     [
       "a rule between sets a property of the earlier block",
       `  (@hovered) { left = "1" }
   (@focused) { left = "2", top = "2" }
   (@hovered) { top = "3" }`,
       4,
-      ["`(@hovered)`", "`(@focused)`", "`left`", "one block"],
+      coded("reordered-style-block", { selector: "@hovered", selector_between: "@focused", property: "left", property_between: "left" }),
     ],
     [
       "the rule between sets a longer form",
@@ -103,7 +101,7 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   (@focused) { margin_left = "2" }
   (@hovered) { top = "3" }`,
       4,
-      ["`margin_left`", "`margin`"],
+      coded("reordered-style-block", { selector: "@hovered", selector_between: "@focused", property: "margin", property_between: "margin_left" }),
     ],
     [
       "the rule between sets a shorter form",
@@ -111,14 +109,14 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   (@focused) { margin = "2" }
   (@hovered) { margin_right = "3" }`,
       4,
-      ["`margin`", "`margin_left`"],
+      coded("reordered-style-block", { selector: "@hovered", selector_between: "@focused", property: "margin_left", property_between: "margin" }),
     ],
     [
       "a rule inside a repeated rule is repeated around another",
       `  (> text) { (@hovered) { left = "1" }, (@focused) { left = "2" } }
   (> text) { (@hovered) { top = "3" } }`,
       3,
-      ["`(@hovered)`", "`(@focused)`", "`left`"],
+      coded("reordered-style-block", { selector: "@hovered", selector_between: "@focused", property: "left", property_between: "left" }),
     ],
     [
       "the style itself sets the property between two at-rule blocks",
@@ -126,7 +124,7 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   left = "2"
   (@screen_size(sm)) { top = "3" }`,
       4,
-      ["`(@screen_size(sm))`", "`left`"],
+      coded("style-block-around-property", { selector: "@screen_size(sm)", property: "left", property_between: "left" }),
     ],
     [
       "the selectors test different attributes",
@@ -134,7 +132,7 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   (#side=right) { left = "2" }
   (#variant=left) { top = "3" }`,
       4,
-      ["`(#variant=left)`", "`(#side=right)`"],
+      coded("reordered-style-block", { selector: "#variant=left", selector_between: "#side=right", property: "left", property_between: "left" }),
     ],
     [
       "one selector of a list between can match together with the repeated one",
@@ -142,7 +140,7 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   (#variant=right, @hovered) { left = "2" }
   (#variant=left) { top = "3" }`,
       4,
-      ["`(#variant=left)`"],
+      coded("reordered-style-block", { selector: "#variant=left", selector_between: "#variant=right, @hovered", property: "left", property_between: "left" }),
     ],
     [
       "the other value is tested inside `:not`",
@@ -150,15 +148,13 @@ describe("the warning on a selector repeated around a rule that sets the same pr
   (@not(#variant=right)) { left = "2" }
   (#variant=left) { top = "3" }`,
       4,
-      ["`(#variant=left)`"],
+      coded("reordered-style-block", { selector: "#variant=left", selector_between: "@not(#variant=right)", property: "left", property_between: "left" }),
     ],
   ];
-  for (const [name, body, line, names] of cases) {
+  for (const [name, body, line, told] of cases) {
     it(`warns once when ${name}`, () => {
       const { diagnostics } = style(body);
-      expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0]!.source.startLineNumber).toBe(line);
-      for (const text of names) expect(diagnostics[0]!.message).toContain(text);
+      expect(diagnostics.map(({ report, source }) => [source?.startLineNumber, report?.severity, report && coded(report.code, report.values)])).toEqual([[line, "warning", told]]);
     });
   }
 

@@ -3,7 +3,6 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { endKeywordOf, findChildByName, nodePast, untilKeywordOf } from "../../syntax/cstTraversal";
@@ -16,23 +15,20 @@ import {
   END_BLOCKS,
   REPEAT_LOOPS,
   asBlock,
-  blockLabel,
   openChain,
   skippable,
   unclosedBlockReport,
+  unclosedOnLineReport,
 } from "../../syntax/storyBlocks";
 import blockDiagnostics from "../../syntax/storyBlocks.diagnostics.ts";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
-import { UNCLOSED_BLOCK_CODE, type InkDiagnostic, type PlainText } from "../../types/diagnosticTypes";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { makeSource } from "../weave/debugMetadata";
-import { capitalizedArticle } from "./validateDefineStructure";
-
-const boundedMissingMessage = (label: string, closer: "end" | "until"): string =>
-  `This ${label} is missing its closing \`${closer}\` keyword on this \`&\` line. The following line remains story text.`;
+import diagnostics from "./validateBlockEnds.diagnostics.ts";
 
 const luauReportsAt = (header: SyntaxNodeLike, ctx: LowerContext): boolean =>
   luauReportsOpenBlockAt(
@@ -43,17 +39,13 @@ const luauReportsAt = (header: SyntaxNodeLike, ctx: LowerContext): boolean =>
   );
 
 function pushUnclosed(
-  diagnostics: InkDiagnostic[],
+  found: InkDiagnostic[],
   header: SyntaxNodeLike,
-  worded: Reported | PlainText,
+  unclosed: Reported,
   ctx: LowerContext,
 ): void {
   const line = lineTextSpan(header.from, header.to, ctx);
-  if (!line) return;
-  const source = makeSource(line.from, line.to, ctx);
-  diagnostics.push(
-    typeof worded === "string" ? { message: worded, code: UNCLOSED_BLOCK_CODE, severity: ErrorType.Error, source } : { report: worded, source },
-  );
+  if (line) found.push({ report: unclosed, source: makeSource(line.from, line.to, ctx) });
 }
 
 const CLOSER_KEYWORDS = nodeNameSet([
@@ -123,11 +115,10 @@ function oneLineConditionalLeftOpen(node: SyntaxNode, ctx: LowerContext): boolea
     : oneLineBlockLeftOpen(node, ctx);
 }
 
-function oneLineConditionalMessage(node: SyntaxNode, ctx: LowerContext): string {
+function unclosedOneLineConditional(node: SyntaxNode, ctx: LowerContext): Reported {
   const begin = findChildByName(node, `${node.name}_begin`);
   const keyword = begin ? getDescendent("LuauControlKeyword", begin) : null;
-  const name = keyword ? ctx.read(keyword.from, keyword.to).trim() : "match";
-  return `This one-line \`${name}\` is missing its closing \`end\` keyword at the end of its line.`;
+  return report(blockDiagnostics["unclosed-one-line-conditional"], { keyword: keyword ? ctx.read(keyword.from, keyword.to).trim() : "match" });
 }
 
 function oneLineBlockLeftOpen(node: SyntaxNode, ctx: LowerContext): boolean {
@@ -178,17 +169,17 @@ function checkBlockEndNode(
   cutOff: ReadonlySet<number>,
   chunk: SyntaxNode,
   ctx: LowerContext,
-  diagnostics: InkDiagnostic[],
+  found: InkDiagnostic[],
 ): boolean {
   if (node.name === ONE_LINE_SEQUENTIAL) {
     if (oneLineBlockLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      pushUnclosed(diagnostics, node, report(blockDiagnostics["unclosed-one-line-alternator"]), ctx);
+      pushUnclosed(found, node, report(blockDiagnostics["unclosed-one-line-alternator"]), ctx);
     }
     return insideOpenRepeat;
   }
   if (isOneLineConditional(node)) {
     if (oneLineConditionalLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      pushUnclosed(diagnostics, node, oneLineConditionalMessage(node, ctx), ctx);
+      pushUnclosed(found, node, unclosedOneLineConditional(node, ctx), ctx);
     }
     return insideOpenRepeat;
   }
@@ -200,27 +191,14 @@ function checkBlockEndNode(
       !closedBeforeOuterCloser(node, OWNS_END, chunk) &&
       !luauReportsAt(block.header, ctx)
     ) {
-      pushUnclosed(
-        diagnostics,
-        block.header,
-        block.bounded
-          ? boundedMissingMessage(blockLabel(block.kind), "end")
-          : unclosedBlockReport(block),
-        ctx,
-      );
+      pushUnclosed(found, block.header, block.bounded ? unclosedOnLineReport(block.kind) : unclosedBlockReport(block), ctx);
     }
     return insideOpenRepeat;
   }
   if (isUnclosedRepeat(node, insideOpenRepeat, cutOff, chunk)) {
     if (!luauReportsAt(node, ctx)) {
-      pushUnclosed(
-        diagnostics,
-        node,
-        BOUNDED_BLOCKS.has(node.name)
-          ? boundedMissingMessage("`repeat` loop", "until")
-          : report(blockDiagnostics["unclosed-repeat-loop"]),
-        ctx,
-      );
+      const unclosed = BOUNDED_BLOCKS.has(node.name) ? "unclosed-repeat-loop-on-line" : "unclosed-repeat-loop";
+      pushUnclosed(found, node, report(blockDiagnostics[unclosed]), ctx);
     }
     return true;
   }
@@ -232,7 +210,7 @@ export function validateBlockEnds(
   ctx: LowerContext,
   skip?: (node: GrammarSyntaxNode<SparkdownNodeName>) => boolean,
 ): InkDiagnostic[] {
-  const diagnostics: InkDiagnostic[] = [];
+  const found: InkDiagnostic[] = [];
   const cutOff = new Set(
     openChain(chunk)
       .filter((block) => block.closer === "until")
@@ -240,13 +218,13 @@ export function validateBlockEnds(
   );
   const visit = (node: SyntaxNode, insideOpenRepeat: boolean) => {
     if (skip?.(node as GrammarSyntaxNode<SparkdownNodeName>)) return;
-    const openRepeat = checkBlockEndNode(node, insideOpenRepeat, cutOff, chunk, ctx, diagnostics);
+    const openRepeat = checkBlockEndNode(node, insideOpenRepeat, cutOff, chunk, ctx, found);
     for (let child = node.firstChild; child; child = child.nextSibling) {
       visit(child, openRepeat);
     }
   };
   visit(chunk, false);
-  return diagnostics;
+  return found;
 }
 
 export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): boolean {
@@ -264,10 +242,6 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
   return false;
 }
 
-function structBodyInBracesMessage(keyword: string): string {
-  return `${capitalizedArticle(keyword)} ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`;
-}
-
 export function validateBlockStructure(
   node: GrammarSyntaxNode<SparkdownNodeName>,
   ctx: LowerContext,
@@ -276,14 +250,10 @@ export function validateBlockStructure(
   const keywordNode = ownKeywordNode(node);
   if (!header || !keywordNode) return [];
   const keyword = ctx.read(keywordNode.from, keywordNode.to);
-  const form = `\`${keyword} ${header}\``;
+  const form = `${keyword} ${header}`;
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
-  const error = (message: string): InkDiagnostic => ({
-    message,
-    severity: ErrorType.Error,
-    source: makeSource(headerLine.from, headerLine.to, ctx),
-  });
+  const onHeaderLine = makeSource(headerLine.from, headerLine.to, ctx);
   const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
   if (unnamedParent) {
     return [
@@ -299,30 +269,23 @@ export function validateBlockStructure(
   if (readable) {
     return [
       {
-        message: `This ${keyword} header cannot be read past \`${readable.text}\`. A ${keyword} header is ${form}, with names that use only A–Z, a–z, 0–9 and \`_\`, start with a letter or \`_\` and may hold an \`@\` between two of those characters; its body goes inside the braces.`,
-        severity: ErrorType.Error,
+        report: report(diagnostics["unread-element-header"], { keyword, header: readable.text, form }),
         source: makeSource(readable.from, readable.to, ctx),
       },
     ];
   }
   if (!braceBody) {
     if (!getDescendent("LuauDefineName", node)) return [];
-    return [error(structBodyInBracesMessage(keyword))];
+    return [{ report: report(diagnostics["unbraced-element-body"], { keyword }), source: onHeaderLine }];
   }
-  const diagnostics: InkDiagnostic[] = [];
+  const found: InkDiagnostic[] = [];
   const open = blockOpenBrace(braceBody);
   if (open && ctx.lineNumber(open.from) !== ctx.lineNumber(headerLine.from)) {
-    diagnostics.push({
-      message: `${capitalizedArticle(keyword)} ${keyword}'s \`{\` goes at the end of its header line: ${form}.`,
-      severity: ErrorType.Error,
+    found.push({
+      report: report(diagnostics["element-brace-on-later-line"], { keyword, form }),
       source: makeSource(open.from, open.to, ctx),
     });
   }
-  if (blockIsClosed(braceBody)) return diagnostics;
-  diagnostics.push(
-    error(
-      `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with \`end\`, \`else\`, \`elseif\` or \`case\`, or the end of the file is read as part of this ${keyword}.`,
-    ),
-  );
-  return diagnostics;
+  if (!blockIsClosed(braceBody)) found.push({ report: report(diagnostics["unclosed-element-body"], { keyword }), source: onHeaderLine });
+  return found;
 }

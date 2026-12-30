@@ -140,7 +140,7 @@ const CASES: Case[] = [
   { name: "a transform origin with three values", source: posed('creases { transform_origin = "left top 0" }'), message: /`transform_origin`/, host: (e) => posed(`creases { transform_origin = ${e} }`), examples: ['"left top"', '"50% 0"'] },
   { name: "a transform that is not a list", source: posed('creases { transform = "spin" }'), message: /transform list/, host: (e) => posed(`creases { transform = ${e} }`), echo: ['"spin"'], examples: ['"rotate(2deg) translate(1px, 2px)"'] },
   { name: "a change pose written as a value", source: changeMorph('(from) { "end.closed" }\n    (to) { eye_lids_never { state = "open" } }'), message: /is not a pose/, host: (e) => changeMorph(`(from) { ${e} }`), echo: ['"end.closed"'], examples: ['(end) { state = "closed" }'] },
-  { name: "a framing field it does not take", source: "define framing.sofa { w = 1 }\n", message: /not a framing field/, host: (e) => `${e}\n`, examples: ['define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }'] },
+  { name: "a framing field it does not take", source: "define framing.sofa { w = 1 }\n", message: "unknown-framing-field", host: (e) => `${e}\n`, examples: ['define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }'] },
 ];
 
 test("a diagnostic that sends a state to a group whose name is not a plain name parenthesises it", () => {

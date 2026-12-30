@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
-const HINT = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const HINT = coded("unread-define-line");
 
 const errors = (text: string): string[] => {
   const compiler = new SparkdownCompiler();
@@ -15,7 +16,7 @@ const errors = (text: string): string[] => {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === DiagnosticSeverity.Error)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     });
 };

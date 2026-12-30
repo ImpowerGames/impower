@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, scriptFiles } from "../program/programHarness";
 import { tokenize } from "./vscodeGrammarSnapshot";
+import { coded } from "../reportText";
 
 const SCENE = "\n\nscene start\n  Hi.\nend\n";
 
@@ -41,7 +42,7 @@ describe("a layout is declared by `layout NAME { … }` and nothing else (I-3869
     const program = compile(`${BASE}layout hud ${words} ${body}`);
     expect(partsOf(program, "hud")).toEqual(plain);
     expect(errorsOf(program)).toEqual([
-      [BASE.split("\n").length - 1, expect.stringMatching(/^This layout header cannot be read past `layout hud`\. A layout header is `layout NAME \{`,/)],
+      [BASE.split("\n").length - 1, coded("unread-element-header", { keyword: "layout", header: "layout hud", form: "layout NAME {" })],
     ]);
   });
 

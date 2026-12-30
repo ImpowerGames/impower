@@ -199,5 +199,3 @@ export const missingAssetOf = (data: unknown): MissingAsset | undefined =>
   missingAssetArgument(
     (data as Partial<MissingAssetData> | null | undefined)?.missingAsset,
   );
-
-export const takesTimeMessage = (key: string, example: string): string => `\`${key}\` takes a time in seconds or \`ms\`/\`s\` (e.g. \`${key} = ${example}\`).`;

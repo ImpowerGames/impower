@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { askSparkdown, readFresh } from "./luauCompletions";
 import { lines } from "./undeclaredPropertyReports";
 import { reports, SCENE, wrong } from "./typeReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -42,7 +43,7 @@ describe("a value made of others is taken as a whole (I-412)", { timeout: LIMIT 
   });
 
   test("a property outside a block takes none of these, and says only that", async () => {
-    const refused = (value: string) => `severity 1 ${value}: Initial value must be a number, string, boolean, or reference`;
+    const refused = (value: string) => `severity 1 ${value}: ${coded("unreadable-property-value")}`;
     const values = ["flag and 1 or 2", 'flag and "a" or "b"'];
     expect(await reports(STORES + lines("define hero {", "  strength: number = 3", "}") + definitions(values, (value) => `  strength = ${value}`) + SCENE)).toEqual(values.map(refused));
   });

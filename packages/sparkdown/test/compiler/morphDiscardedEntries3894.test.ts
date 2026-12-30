@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -25,7 +26,7 @@ function diagnosticsOf(text: string) {
     const { start, end } = d.range;
     return [
       start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
-      typeof d.message === "string" ? d.message : d.message.value,
+      reportText(d),
     ];
   });
 }
@@ -61,7 +62,7 @@ describe.each([["default", undefined], ["appear", "appear"], ["speech", "speech"
 
     test("an assignment beside the positions is reported once", () => {
       expect(found(`from = rim.dialogue\n${FROM}\n${TO}`)).toEqual([
-        ["from", "`from` is ignored here. A `keyframes` block with positions holds only positions such as `(from)`."],
+        ["from", coded("ignored-field-beside-positions", { field: "from" })],
       ]);
     });
 

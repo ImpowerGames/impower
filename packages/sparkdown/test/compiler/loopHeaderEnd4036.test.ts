@@ -207,7 +207,7 @@ describe("a loop with a part missing", () => {
   test("is reported as the loop when the alternator in its header has no `end`", () => {
     const errors = errorsOf(inScene(["while cycle | true | false do\n    & s = 5\n  end"]));
     expect(errors).toContain('unclosed-loop {"keyword":"while"}');
-    expect(errors.join("\n")).not.toContain("`&` line");
+    expect(errors.join("\n")).not.toContain("-on-line");
   });
 });
 

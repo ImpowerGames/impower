@@ -4,13 +4,14 @@ import {
   neverMatchTogether,
 } from "../../../../../sparkle-style-transformer/src/utils/sparkleSelectorRelations";
 import { setStructField } from "../../../program/StructDefinition";
-import { ErrorType } from "../../types/Error";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { LowerContext } from "../context";
 import type { InkDiagnostic } from "../types";
 import { makeSource } from "../weave/debugMetadata";
 import type { ConfigField } from "./configDefineEval";
 import { ConfigVariable } from "./defineScalars";
 import { newSource, type SourceSpan, type StructSource } from "./structSource";
+import ownDiagnostics from "./repeatedStyleBlocks.diagnostics.ts";
 
 type StyleBlock = Record<string, unknown>;
 
@@ -153,14 +154,12 @@ export function reportReorderedStyleBlocks(
         ?.find((block) => block.order > between.order);
       if (!repeat || reported.has(repeat.keySpan)) continue;
       reported.add(repeat.keySpan);
-      const selector = `\`(${ownPath[0]})\``;
-      const rival =
-        betweenPath.length === 0
-          ? `\`${between.key}\` is set outside them`
-          : `\`(${betweenPath[0]})\` also sets \`${between.key}\``;
+      const written = { selector: ownPath[0]!, property: earlier.key, property_between: between.key };
       diagnostics.push({
-        message: `${selector} is written more than once, and between its blocks ${rival}. The blocks are read as one block in the place of the last one, so \`${earlier.key}\` from the earlier block is read after that \`${between.key}\`. Write ${selector} as one block to settle which value applies.`,
-        severity: ErrorType.Warning,
+        report:
+          betweenPath.length === 0
+            ? report(ownDiagnostics["style-block-around-property"], written)
+            : report(ownDiagnostics["reordered-style-block"], { ...written, selector_between: betweenPath[0]! }),
         source: makeSource(repeat.keySpan.from, repeat.keySpan.to, ctx),
       });
     }

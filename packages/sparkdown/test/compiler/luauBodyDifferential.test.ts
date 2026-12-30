@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -22,7 +23,7 @@ interface Found {
   message: string;
 }
 
-const NAME_ON_LATER_LINE = /on the same line/;
+const NAME_ON_LATER_LINE = /^Expected identifier after '\.' /;
 
 function errors(program: any): Found[] {
   const found: Found[] = [];
@@ -32,7 +33,7 @@ function errors(program: any): Found[] {
       found.push({
         line: d.range.start.line,
         character: d.range.start.character,
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
       });
     }
   }
@@ -44,7 +45,7 @@ function diagnostics(program: any): string[] {
   for (const list of Object.values(program.diagnostics ?? {}) as any[]) {
     for (const d of list) {
       const { start, end } = d.range;
-      const message = typeof d.message === "string" ? d.message : d.message?.value;
+      const message = reportText(d);
       found.push(`${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${message}`);
     }
   }

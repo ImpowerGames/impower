@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { DiagnosticSeverity, IGNORED_LIST_FIELD_CODE, IGNORED_STATEMENT_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  hover {\n    size = 0\n  }\n}\n\n";
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const NOT_A_FIELD = expect.stringMatching(/^(?:unread-define-line|ignored-statement)$/);
 const RAISED_WHEN_RUN = "This starting value raised an error when it ran: ";
-const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
+const DOTTED = coded("ignored-dotted-field", { field: "a { b = … }" });
 
 const configured = (text: string) => {
   const compiler = new SparkdownCompiler();
@@ -208,13 +208,13 @@ describe("the fields beside a statement in a nested block", () => {
 test("a function in a nested block is reported at its line", () => {
   const lines = ["function spin()", "  return 1", "end"];
   expect(reportsOf(nested("define gadget.mine {", lines), 4)).toEqual([
-    { text: NOT_A_FIELD, severity: DiagnosticSeverity.Warning, code: IGNORED_STATEMENT_CODE, from: [0, 0], to: [0, 15] },
+    { text: NOT_A_FIELD, severity: DiagnosticSeverity.Warning, code: "ignored-statement", from: [0, 0], to: [0, 15] },
   ]);
   for (const kind of CONFIG_KINDS) {
     const header = `define ${kind}.mine {`;
     const own = (reports: ReturnType<typeof reportsOf>) => reports.filter(({ from }) => from[0] === 0);
     const found = own(reportsOf(nested(header, lines), 4));
-    expect(found, kind).toMatchObject([{ text: expect.stringContaining("has no methods") }]);
+    expect(found, kind).toMatchObject([{ code: kind === "animation" ? "method-in-animation" : "method-in-config-define" }]);
     expect(found, kind).toEqual(own(reportsOf(atTop(header, lines), 2)));
   }
 });
@@ -228,7 +228,7 @@ describe("a field or a statement left without its value", () => {
       expect(found.filter(({ from }) => from[0]! >= 0), next).toMatchObject([
         { text: "Expected identifier when parsing expression, got 'a'", from: [0, 6] },
       ]);
-      expect(found.filter(({ code }) => code === IGNORED_LIST_FIELD_CODE), next).toEqual([]);
+      expect(found.filter(({ code }) => /^ignored-(?:list-field$|field-)/.test(String(code))), next).toEqual([]);
       expect(hover(["color =", next]), next).toMatchObject({ first: expect.anything(), last: expect.anything() });
     }
     expect(reportsOf(nested(header, ["a.b ="]), 4)).toMatchObject([
@@ -301,7 +301,7 @@ describe("a value in a nested block stays a value", () => {
 
   test.each([
     ["define gadget.mine {", "gadget", { size: 0, first: 5, last: 6 }, []],
-    ["define style.mine {", "style", { first: "5", last: "6" }, ["Initial value must be a number, string, boolean, or reference"]],
+    ["define style.mine {", "style", { first: "5", last: "6" }, [coded("unreadable-property-value")]],
   ] as const)("an `if` value among the fields of a block takes none of them: %s", (header, kind, kept, extra) => {
     for (const lines of [...IF_VALUES, ["if true then { a = 1 } else \"end\" -- end"], ["if true then (if false then 1 else 2) else 3"]]) {
       if (lines.join().includes("lib(") || lines.join().includes("function")) continue;
@@ -310,7 +310,7 @@ describe("a value in a nested block stays a value", () => {
       expect(own.map(({ text }) => text), lines.join("\n")).toEqual(extra);
       if (kind === "style") expect(contextOf(written.text, kind, "mine").hover, lines.join("\n")).toMatchObject(kept);
       const field = nested(header, [`x = ${lines[0]}`, ...lines.slice(1)]);
-      expect(reportsOf(field, 4).map(({ text }) => text.slice(0, 20)), lines.join("\n")).not.toContain("This block is missing");
+      expect(reportsOf(field, 4).map(({ code }) => code), lines.join("\n")).not.toContain("unclosed-field-block");
     }
   });
 
@@ -426,8 +426,8 @@ describe("a value in a nested block stays a value", () => {
     expect(seen).toEqual([
       [
         [
-          "Initial value must be a number, string, boolean, or reference",
-          "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.",
+          coded("unreadable-property-value"),
+          NOT_A_FIELD,
           "Expected <eof>, got 'end'"
         ],
         {
@@ -437,7 +437,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Initial value must be a number, string, boolean, or reference",
+          coded("unreadable-property-value"),
           "Expected <eof>, got 'end'"
         ],
         {
@@ -447,7 +447,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Initial value must be a number, string, boolean, or reference",
+          coded("unreadable-property-value"),
           "Expected <eof>, got 'end'"
         ],
         {
@@ -457,7 +457,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Initial value must be a number, string, boolean, or reference",
+          coded("unreadable-property-value"),
           "Expected <eof>, got 'end'"
         ],
         {
@@ -467,7 +467,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."
+          NOT_A_FIELD
         ],
         {
           "first": "5"
@@ -475,7 +475,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."
+          NOT_A_FIELD
         ],
         {
           "first": "5",
@@ -484,7 +484,7 @@ describe("a value in a nested block stays a value", () => {
       ],
       [
         [
-          "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."
+          NOT_A_FIELD
         ],
         {
           "first": "5",
@@ -514,7 +514,7 @@ describe("a value in a nested block stays a value", () => {
     expect(listOf("style", ["{ a = 1 }", "a.b = 1"])).toEqual([{ a: "1" }]);
     const found = reportsOf(nested("define style.mine {", ["{ a = 1 }", "a.b = 1"]), 4);
     expect(found.map(({ code, from }) => [code, from[0]])).toEqual(
-      expect.arrayContaining([[IGNORED_LIST_FIELD_CODE, -1], [IGNORED_STATEMENT_CODE, 1], [IGNORED_LIST_FIELD_CODE, 2]]),
+      expect.arrayContaining([["ignored-list-field", -1], ["ignored-dotted-field", 1], ["ignored-list-field", 2]]),
     );
     expect(found).toHaveLength(3);
   });
@@ -524,23 +524,23 @@ test.each(CONFIG_KINDS)("a call in a nested block of a `%s` gets the report it g
   const header = `define ${kind}.mine {`;
   for (const call of ["play()", "a.play(1)", "a:play()", "new ring()"]) {
     const top = reportsOf(atTop(header, [call]), 2).filter(({ from }) => from[0] === 0);
-    expect(top, call).toMatchObject([{ text: call === "a:play()" ? "Expected '=' when parsing field, got ':'" : NOT_A_FIELD }]);
+    expect(top, call).toMatchObject([{ text: call === "a:play()" ? coded("colon-in-field") : NOT_A_FIELD }]);
     expect(reportsOf(nested(header, [call]), 4).filter(({ from }) => from[0] === 0), call).toEqual(top);
   }
 });
 
 test("a field without its `=` and a statement beside it are each reported once", () => {
   const lines = ["color: red", "a.b = 1", 'font "Arial"', "opacity", "  = 1", "return 1", "depth 2; a.b = 1; blend fade"];
-  const found = reportsOf(nested("define style.mine {", lines), 4).map(({ text, from }) => [from[0], text.split(".")[0]]);
+  const found = reportsOf(nested("define style.mine {", lines), 4).map(({ text, from }) => [from[0], text]);
   expect(found.sort(([a], [b]) => Number(a) - Number(b))).toEqual([
-    [0, "Expected '=' when parsing field, got ':'"],
-    [1, "Nothing is set here, because a property's name cannot hold a `"],
-    [2, "Nothing is set here, because the `=` after `font` is missing"],
-    [3, "Nothing is set here, because the `=` is on a later line"],
-    [5, NOT_A_FIELD.split(".")[0]],
-    [6, "Nothing is set here, because the `=` after `depth` is missing"],
-    [6, "Nothing is set here, because a property's name cannot hold a `"],
-    [6, "Nothing is set here, because the `=` after `blend` is missing"],
+    [0, coded("colon-in-field")],
+    [1, DOTTED],
+    [2, coded("unassigned-field-or-entries", { key: "font" })],
+    [3, coded("split-field", { field: "opacity = …", opener: "=" })],
+    [5, NOT_A_FIELD],
+    [6, coded("unassigned-field", { key: "depth" })],
+    [6, DOTTED],
+    [6, coded("unassigned-field-or-entries", { key: "blend" })],
   ]);
   const plain = reportsOf(nested("define gadget.mine {", ["size", "  = 1", "a.b = 1"]), 4).map(({ from }) => from[0]);
   expect(plain).toEqual([0, 2]);
@@ -562,12 +562,13 @@ test.each(["define style.other", "layout other", "component other"])(
 describe("a declaration written inside a configuration definition gets one report", () => {
   const OPENINGS = [["define style.other", "style"], ["layout other", "layout"], ["component other", "component"]];
   const HEADERS = ["define style.mine", "override style", "override style.mine", "replace style.mine", "define animation.mine", "override animation"];
+  const KEYWORD = "KEYWORD";
   const PLACES: [string, string[], string[], string?][] = [
     ["at the top of the body", [], []],
     ["in a nested block", ["hover {"], ["}"]],
     ["in a block two levels deep", ["hover {", "inner {"], ["}", "}"]],
-    ["in a table value of a nested block", ["hover {", "edge = {"], ["}", "}"], "a define"],
-    ["in a loop of a nested block", ["hover {", "while true do"], ["end", "}"], "a while loop"],
+    ["in a table value of a nested block", ["hover {", "edge = {"], ["}", "}"], coded("declaration-inside-body", { declaration: KEYWORD, body: "define" })],
+    ["in a loop of a nested block", ["hover {", "while true do"], ["end", "}"], coded("declaration-inside-loop", { declaration: KEYWORD, loop: "while" })],
   ];
 
   test.each(PLACES)("%s", (_, before, after, position) => {
@@ -578,7 +579,7 @@ describe("a declaration written inside a configuration definition gets one repor
         const text = `scene start\n  A coin.\nend\n\n${base}${lines.join("\n")}\n`;
         const at = text.split("\n").indexOf(`${opening} {`);
         const found = reported(configured(text)).filter(({ from }) => from[0] === at).map(({ text: message }) => message);
-        const expected = position ? `'${keyword}' is a top-level declaration and cannot be written inside ${position}` : NOT_A_FIELD;
+        const expected = position?.replace(KEYWORD, keyword!) ?? NOT_A_FIELD;
         expect(found, `${header}: ${opening}`).toEqual([expected]);
       }
     }
@@ -612,7 +613,7 @@ test("the guide's examples raise no such warning", { timeout: 600000 }, () => {
   expect(examples.length).toBeGreaterThan(50);
   const found = examples.flatMap(({ chapter, line, code }) =>
     reported(configured(asScript(code)))
-      .filter((report) => report.code === IGNORED_STATEMENT_CODE || report.text === NOT_A_FIELD)
+      .filter((report) => /^(?:ignored-(?:statement|dotted|method|split|unassigned|colon)|unread-define-line)/.test(String(report.code)))
       .map(({ from }) => `${chapter}:${line + from[0]!}`),
   );
   expect(found).toEqual([]);

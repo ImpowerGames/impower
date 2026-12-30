@@ -112,11 +112,11 @@ define framing.worse {
 }
 ` + scene());
     expect(found.map(({ severity, line, word, message }) => [severity, line, word, message.split("\n")[0]])).toEqual([
-      [1, 1, "w", "`w` is not a framing field. A framing sets `x`, `y` and `zoom`."],
-      [1, 2, "\"5\"", "`x` should be a percentage, where `0%` sets the picture's left edge on the layer's and `100%` its right edge"],
-      [1, 3, "\"left\"", "`y` should be a percentage, where `0%` sets the picture's top edge on the layer's and `100%` its bottom edge"],
-      [1, 4, "0", "`zoom` should be a number above zero, where `1` is the picture's size on its layer"],
-      [1, 8, "-1", "`zoom` should be a number above zero, where `1` is the picture's size on its layer"],
+      [1, 1, "w", coded("unknown-framing-field", { field: "w" })],
+      [1, 2, "\"5\"", coded("invalid-framing-x")],
+      [1, 3, "\"left\"", coded("invalid-framing-y")],
+      [1, 4, "0", coded("invalid-framing-zoom")],
+      [1, 8, "-1", coded("invalid-framing-zoom")],
     ]);
   });
 });

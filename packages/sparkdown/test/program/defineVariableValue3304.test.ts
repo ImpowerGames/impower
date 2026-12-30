@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript } from "./programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -44,7 +44,7 @@ describe("a value naming a variable in one of the config kinds is checked as in 
   it("`corner = 2 * 4` still reports the initial-value error", () => {
     const found = diagnosticsOf(compiled("define style.card { corner = 2 * 4 }"));
     expect(found).toContainEqual(
-      expect.objectContaining({ severity: 1, line: 0, message: "Initial value must be a number, string, boolean, or reference" }),
+      expect.objectContaining({ severity: 1, line: 0, message: coded("unreadable-property-value") }),
     );
   });
 
