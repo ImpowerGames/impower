@@ -10,6 +10,7 @@ import {
   ObjectExpression,
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { PictureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/PictureExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { DefinitionFieldReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionFieldReference";
@@ -299,6 +300,7 @@ function copyWithStructRefs(
       ? new VariableReference(expr.pathIdentifiers)
       : definitionReference(expr);
   }
+  if (expr instanceof PictureExpression) return new PictureExpression(expr.look);
   return expr instanceof ObjectExpression && expr.entries.length === 0
     ? new ObjectExpression([], expr.spreadsLast)
     : null;
@@ -311,6 +313,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     return expr.isSingleString ? publishedConstant(expr.toString(), expr.library) : undefined;
   }
   if (expr instanceof DefinitionReference) return publishedReference(expr);
+  if (expr instanceof PictureExpression) return expr.definitionName;
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
     return parts && !parts.some((part) => part.kind === "directive")

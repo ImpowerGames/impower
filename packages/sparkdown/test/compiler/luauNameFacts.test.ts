@@ -43,6 +43,13 @@ function unpack(part: Tree | TreeBuffer): Tree {
 }
 
 describe("shared AST name facts", () => {
+  test("a picture with options names no value called `image`", () => {
+    const facts = names(script("function inspect() local image = 1; local pic = image.mia:face.sad; return pic end\n"));
+    expect(facts.uncertainNames ?? []).toEqual([]);
+    expect(facts.declarations.map(({ name }: any) => name)).toContain("image");
+    expect(facts.references.map(({ name }: any) => name)).toEqual(["inspect", "pic"]);
+  });
+
   test.each([
     ["style", "function inspect() local style = {}; setStyle(style) end\n"],
     ["layout", "function inspect() local layout = {}; return layout.x end\n"],

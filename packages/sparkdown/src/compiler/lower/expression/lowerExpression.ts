@@ -11,7 +11,8 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { IndexExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/IndexExpression";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
-import { ObjectExpression, ObjectExpressionEntry } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { ObjectExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { PictureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/PictureExpression";
 import { SingleValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/SingleValueExpression";
 import {
   StashAndRereadExpression,
@@ -399,10 +400,7 @@ function lowerSparkdownExpression(
     );
   }
   if (expr instanceof AstExprSparkdownPicture) {
-    return new ObjectExpression([
-      new ObjectExpressionEntry("$type", new StringExpression([new Text("filteredimage")])),
-      new ObjectExpressionEntry("$name", new StringExpression([new Text(expr.look)])),
-    ]);
+    return new PictureExpression(expr.look);
   }
   if (expr instanceof AstExprSparkdownNew) return lowerNew(expr, source, ctx);
   if (expr instanceof AstExprSparkdownCallShorthand) {

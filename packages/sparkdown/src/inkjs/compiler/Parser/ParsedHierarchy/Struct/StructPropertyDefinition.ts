@@ -7,6 +7,7 @@ import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
+import { PictureExpression } from "../Expression/PictureExpression";
 import { StringExpression } from "../Expression/StringExpression";
 import { FlowBase } from "../Flow/FlowBase";
 import { FunctionCall } from "../FunctionCall";
@@ -62,6 +63,9 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     if (expression instanceof DefinitionReference) {
       return publishedReference(expression);
+    }
+    if (expression instanceof PictureExpression) {
+      return expression.definitionName;
     }
     if (expression instanceof ClosureExpression) {
       return undefined;

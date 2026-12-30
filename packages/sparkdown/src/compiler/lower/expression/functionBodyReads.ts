@@ -63,7 +63,6 @@ const NAMED_NODES = [
   AstExprInterpString,
   AstExprSparkdownCallShorthand,
   AstExprSparkdownInterpString,
-  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprTable,
   AstExprTypeAssertion,
@@ -188,7 +187,7 @@ class BodyReader {
   }
 
   private enter(node: AstNode): boolean {
-    if (node instanceof AstType || node instanceof AstTypePack) return false;
+    if (node instanceof AstType || node instanceof AstTypePack || node instanceof AstExprSparkdownPicture) return false;
     if (node instanceof AstExpr && node !== this._callee && CHANGED_ARGUMENT.has(calledName(node) ?? "")) {
       this.changeAnyTable();
     }

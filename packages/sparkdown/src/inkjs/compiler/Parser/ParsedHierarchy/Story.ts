@@ -47,6 +47,7 @@ import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
+import { PictureExpression } from "./Expression/PictureExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
 import { definitionIn, defines, writesField } from "./Variable/definedFields";
 import { initialReads } from "./Variable/InitialReads";
@@ -695,6 +696,7 @@ export class Story extends FlowBase {
             if (
               prop.expression &&
               !(prop.expression instanceof ObjectExpression) &&
+              !(prop.expression instanceof PictureExpression) &&
               !(prop.expression instanceof ClosureExpression) &&
               !(prop.expression instanceof VariableReference)
             ) {

@@ -91,7 +91,10 @@ const valueText = (value: unknown): string => {
   if (typeof value === "number") return luauNumberText(value);
   if (value === null || typeof value !== "object") return String(value);
   const { $type, $name } = value as { $type?: unknown; $name?: unknown };
-  if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) return `${$type}.${$name}`;
+  if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) {
+    const isPictureWithOptions = $type === "filteredimage" && $name.includes(":");
+    return `${isPictureWithOptions ? "image" : $type}.${$name}`;
+  }
   const parts = Array.isArray(value)
     ? value.map(valueText)
     : fieldsOf(value).map(([key, field]) => `${luauKeyText(key)} = ${valueText(field)}`);
