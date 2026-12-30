@@ -169,6 +169,7 @@ interface Quick {
   during?: string;
   half?: boolean;
   after?: number;
+  timed?: boolean;
 }
 
 const quickly = async (page: Page, selector: string, options: Quick = {}) => {
@@ -378,6 +379,59 @@ ${scene(lines)}`;
         expect(each.width, told).toBeLessThan(end.width + 0.6);
       });
       expect(end.shown, told).toBe(1);
+    });
+  }, 60_000);
+
+  const arrives = (initial: string, transition = "opacity") => `opacity = 1
+  transition = "${transition} ${ARRIVE_MS}ms linear"
+  (@initial) { ${initial} }`;
+
+  test.each([
+    ["`over`, with another picture", "over 0.6s", "[[show guest mia@angry]]", "angry", FADE],
+    ["`over`, with the picture it had", "over 0.6s", "[[show guest]]", "happy", FADE],
+    ["`after` and `over`", "after 0.1s over 0.6s", "[[show guest mia@angry]]", "angry", FADE],
+    ["`over`, by a picture that fades in", "over 0.6s", "[[show guest mia@angry over 0.4s]]", "angry", FADE],
+    ["`with`", "with fadeaway", "[[show guest mia@angry]]", "angry", FADE],
+    ["`over`, whose style has only a `@hide`", "over 0.6s", "[[show guest]]", "happy", FADE.replace("(@initial) { opacity = 0 }", "")],
+    ["`over`, whose style has no `@hide`", "over 0.6s", "[[show guest]]", "happy", arrives("opacity = 0")],
+    ["`over`, whose `@initial` stands elsewhere", "over 0.6s", "[[show guest]]", "happy", arrives(`opacity = 0, left = "-60px"`, "all")],
+  ])("an element that a line shows again while a `[[hide]]` with %s fades it out takes its whole arrival from there (#4959)", async (_, clause, back, shown, look) => {
+    const source = `${PEOPLE}
+define animation.fadeaway {
+  keyframes = { { opacity = 0 } }
+  timing { duration = "600ms", easing = "linear", fill = "both" }
+}
+
+layout main {
+  guest { image }
+  content.told #kind=action #clear { text }
+}
+
+${card("guest", look)}
+${scene(`[[show guest mia@happy]]
+<speed=0>One.
+[[hide guest ${clause}]]
+<speed=0>Two.
+${back}
+<speed=0>Three.`)}`;
+    await inPage(source, async (page) => {
+      const { shots, turns, told } = await quickly(page, ".guest", { timed: true });
+      const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
+      const at = own.findIndex(({ shown }, i) => i >= turns[1]! && shown > own[i - 1]!.shown);
+      expect(at, told).toBeGreaterThan(0);
+      const old = own[at - 1]!;
+      expect(old.shown, told).toBeGreaterThan(0.05);
+      expect(old.shown, told).toBeLessThan(0.7);
+      own.slice(at).forEach((is, i) => {
+        const was = own[at + i - 1]!;
+        const arrived = ((is.at - old.at) / ARRIVE_MS) * (1 - old.shown);
+        expect(is.picture, told).toBe(shown);
+        expect(is.left, told).toBe(own[0]!.left);
+        expect(is.shown, told).toBeGreaterThanOrEqual(was.shown - 0.001);
+        expect(is.shown, told).toBeLessThan(old.shown + arrived + 0.05);
+      });
+      expect(own.at(-1)!.shown, told).toBe(1);
+      expect(own.at(-1)!.presence, told).toBeNull();
     });
   }, 60_000);
 

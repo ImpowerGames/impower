@@ -65,6 +65,8 @@ export class PresenceTimeline {
 
   protected _exits = new Set<PictureExit>();
 
+  protected readonly _fading = new WeakMap<Element, PictureExit>();
+
   protected readonly _returns: Returns;
 
   constructor(
@@ -337,7 +339,7 @@ export class PresenceTimeline {
       .map((r) => [...r.held, ...(r.stays && r.closes ? r.element.name.split(" ").slice(0, 1) : [])]);
   }
 
-  arrives(element: Element, kind: ContentKind, moving: boolean): boolean {
+  arrives(element: Element, kind: ContentKind, moving: boolean, turns = false): boolean {
     const contents = this.contentsOf(element);
     const pending = this._leaving.get(element);
     this._leaving.delete(element);
@@ -351,13 +353,14 @@ export class PresenceTimeline {
     }
     const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
-    if (!shown && !outgoing && moving) {
+    if (!shown && !outgoing && !turns && moving) {
       this._swaps.arrive([element]);
     }
-    return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]));
+    return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]) || (turns && this.styled("hide", [element])));
   }
 
   leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
+    this._fading.delete(element);
     const departing =
       this._leaving.get(element) ?? this._presence.get(element)?.leave;
     if (this.moving() && departing) {
@@ -407,8 +410,10 @@ export class PresenceTimeline {
     element: Element,
     arrives: boolean,
     later?: "drop" | "wait",
+    turns = false,
   ): Record<string, string | null> {
     this._leaving.delete(element);
+    this._fading.delete(element);
     this._styleBends.askSoon();
     if (arrives) {
       const leave = this._presence.get(element)?.leave;
@@ -417,6 +422,10 @@ export class PresenceTimeline {
         this._returning.add(element);
         leave.hide(true);
         this.catchUpWithin(element);
+        return {};
+      }
+      if (turns) {
+        this._returning.add(element);
         return {};
       }
       return { [PRESENCE_ATTRIBUTE]: "initial" };
@@ -434,6 +443,7 @@ export class PresenceTimeline {
 
   settleMark(element: Element, fading = false): Record<string, string | null> {
     this._leaving.delete(element);
+    this._fading.delete(element);
     this._styleBends.askSoon();
     if (fading && this._presence.running(element)?.presence === "show") {
       return {};
@@ -640,7 +650,13 @@ export class PresenceTimeline {
   beginExit(elements: Element[]): PictureExit {
     const exit = { elements, epoch: this._port.epoch() };
     this._exits.add(exit);
+    elements.forEach((element) => this._fading.set(element, exit));
     return exit;
+  }
+
+  fadesOut(element: Element): boolean {
+    const exit = this._fading.get(element);
+    return exit !== undefined && this._exits.has(exit) && exit.elements.includes(element) && !this.superseded(exit.epoch);
   }
 
   exitsWithin(roots: readonly Element[]): boolean {

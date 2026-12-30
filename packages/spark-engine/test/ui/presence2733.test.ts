@@ -107,11 +107,12 @@ async function settle(h: UIHarness) {
   await flushMicrotasks(30);
 }
 
-const harness = (source: string, opts: { live?: boolean } = {}) =>
+const harness = (source: string, opts: { live?: boolean; holdExits?: boolean } = {}) =>
   createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
+    holdExits: opts.holdExits,
     beforeConnect: opts.live === false ? undefined : playing,
   });
 
@@ -351,10 +352,18 @@ end
 scene fade
   [[hide portrait with fadeout]]
 end
+
+scene slow
+  [[hide portrait over 0.6s]]
+end
+
+scene late
+  [[hide portrait after 0.2s over 0.6s]]
+end
 `;
 
-  const shown = async () => {
-    const h = harness(HIDDEN);
+  const shown = async (opts: { holdExits?: boolean } = {}) => {
+    const h = harness(HIDDEN, opts);
     await h.ready;
     const ui = h.game.module.ui;
     ui.setMotion(true);
@@ -415,6 +424,43 @@ end
     await ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
     await flushMicrotasks(10);
     expect(motions(h)).toEqual([]);
+  });
+
+  const written = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/write-image");
+
+  const write = async (h: UIHarness, scene: string) => {
+    h.reset();
+    h.jumpToFlow(scene);
+    void h.game.module.ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
+    await flushMicrotasks(10);
+  };
+
+  test.each(["fade", "slow", "late"])("shown again while the clause of the hide in `%s` still plays, it returns and never takes its @initial look (#4959)", async (hides) => {
+    const h = await shown({ holdExits: true });
+    const [portrait] = h.game.module.ui.findIds("portrait");
+    await write(h, hides);
+    expect(motions(h)).toEqual([]);
+    await write(h, "reveal");
+    expect(motions(h)).toEqual([{ element: portrait, presence: "show", returns: true }]);
+    expect(written(h).map(({ params }: any) => params.returns)).toEqual([[portrait]]);
+    expect(presenceOf(h, portrait!)).toBeUndefined();
+    await settle(h);
+    expect(displayOf(h, portrait!)).not.toBe("none");
+  });
+
+  test("once it has returned and gone by its @hide, it arrives anew though the first hide has not reported its end (#4959)", async () => {
+    const h = await shown({ holdExits: true });
+    const [portrait] = h.game.module.ui.findIds("portrait");
+    await write(h, "slow");
+    await write(h, "reveal");
+    await settle(h);
+    await write(h, "conceal");
+    await settle(h);
+    expect(displayOf(h, portrait!)).toBe("none");
+    await write(h, "reveal");
+    expect(motions(h)).toEqual([{ element: portrait, presence: "show" }]);
+    expect(written(h).map(({ params }: any) => params.returns)).toEqual([undefined]);
+    expect(presenceOf(h, portrait!)).toBe("initial");
   });
 
   test("a picture hidden with a with clause arrives again when shown", async () => {
