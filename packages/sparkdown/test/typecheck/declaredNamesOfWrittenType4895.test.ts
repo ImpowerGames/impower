@@ -43,6 +43,9 @@ describe("a name added with `declare` below a property of a written type (I-4895
     ["a block", POINT, "p { declare more { zed = 1 } }", ["Got {hero.bob.p.more.zed}."]],
     ["a type that may be nil", "p: Point? = { x = 1 }", DECLARED, ["& if hero.bob.p then print(hero.bob.p.yy) end"]],
     ["a union of tables", "p: Point | Box<number> = { x = 1, value = 1 }", DECLARED, ["& print(hero.bob.p.yy)", "& hero.bob.p.yy = 3"]],
+    ["a name that one table of a union has", "p: { x: number } | { y: number } = { x = 1 }", "p { declare y = 2 }", ["& print(hero.bob.p.y)", "& hero.bob.p.y = 3", "& local p: { x: number } | { y: number } = hero.bob.p", "& print(p)"]],
+    ["a name that one table of a union in an intersection has", "p: ((Point | Box<number>) & { z: number })? = nil", "p { x = 1, z = 1, declare value = 2 }", ["& if hero.bob.p then print(hero.bob.p.value, hero.bob.p.z) end", "& if hero.bob.p then hero.bob.p.value = 3 end"]],
+    ["an intersection that may be nil", "p: (Point & { z: number })? = nil", "p { x = 1, z = 1, declare yy = 2 }", ["& if hero.bob.p then hero.bob.p.yy = 3 end", "& if hero.bob.p and hero.bob.p.x then hero.bob.p.yy += 1 end"]],
     ["an intersection", "p: Point & { z: number } = { x = 1, z = 2 }", DECLARED, ["& print(hero.bob.p.yy, hero.bob.p.z)", "& hero.bob.p.yy = 3"]],
     ["a generic alias", "b: Box<Point> = { value = { x = 1 } }", "b { value { declare yy = 2 } }", ["Got {hero.bob.b.value.yy}.", "& local b: Box<Point> = hero.bob.b", "& print(b)"]],
     ["a type that names itself", "n: Node = { v = 1 }", "n { next { v = 2, declare yy = 3 } }", ["& if hero.bob.n.next then print(hero.bob.n.next.yy) end"]],
@@ -123,6 +126,11 @@ describe("a name that was not declared stays reported (I-4895)", { timeout: LIMI
     ["a misspelt name in an entry that only the definition gives", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.b.yz", { nonstrict: [], strict: ["hero.bob.points.b.yz"] }],
   ])("%s", async (_, declared, given, read, expected) => {
     expect(await inEachMode(holding(declared, given, `Got {${read}}.`))).toEqual(expected);
+  });
+
+  test("another definition, where one table of a union has the name", async () => {
+    const team = (at: string) => names(STRICT + TYPES + lines("define hero {", "  p: { x: number } | { y: number } = { x = 1 }", "}", "define hero.bob {", "  p { declare y = 2 }", "}", "define hero.ann {}", "define team {", "  leader: hero = hero.bob", "}", "define team.red {}") + inScene(`& print(${at})`));
+    expect([await team("hero.ann.p.y"), await team("hero.bob.p.y"), await team("team.red.leader.p.y")]).toEqual([["hero.ann.p.y"], [], []]);
   });
 
   test("another definition, and what `new` makes from the kind, where the type may be a function", async () => {

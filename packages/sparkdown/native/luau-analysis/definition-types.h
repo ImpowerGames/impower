@@ -81,6 +81,7 @@ struct DefinitionTables {
     std::size_t serial = 0;
     std::deque<DefinitionLevel> levels;
     std::set<Luau::TypeId> functions;
+    std::set<std::string> declared;
     std::vector<Luau::TypeId> wholes;
     std::map<Luau::TypeId, Luau::TypeId> blocks;
     Luau::TypeId notNil = nullptr;
@@ -141,6 +142,7 @@ private:
     std::size_t nextSerial = 0;
     std::map<std::size_t, std::weak_ptr<const DefinitionTables>> made;
 
+    bool isDeclaredName(const Luau::TypeError& error) const;
     bool isDefinitionFunction(Luau::TypeId type) const;
     std::pair<std::shared_ptr<const DefinitionTables>, std::size_t> holderOf(Luau::TypeId type) const;
     std::optional<Luau::TypeId> madeToRead(Luau::TypeId type) const;
