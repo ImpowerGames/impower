@@ -26,11 +26,12 @@ variables:
     ]
 
   # lookaround: Write owns an unspaced write (`@hud: text`,
-  # `@hud.panel: text`), whose target is a name or a dotted name path glued
-  # to the `@` and followed by a `:`. Luau never follows an attribute with
-  # a `.` or a `:`, so that line is a write, and LuauFunctionAttributes
-  # owns any other line that begins with `@` glued to a name or a `[`. A
-  # spaced write (`@ hud: text`) never begins an attribute.
+  # `@hud.panel: text`, `@hud#left: text`), whose target is one word of
+  # LUAU_WRITE_TARGET_NAME_CHARACTER glued to the `@` and followed by a `:`.
+  # Luau never follows an attribute with a `.`, a `#`, a single `-` or a
+  # `:`, so that line is a write, and LuauFunctionAttributes owns any other
+  # line that begins with `@` glued to a name or a `[`. A spaced write
+  # (`@ hud: text`) never begins an attribute.
   LUAU_ATTRIBUTE_LINE_START: (?={{LUAU_ATTRIBUTE_NOT_WRITE}})
 
   # lookaround: as `LUAU_KEYWORD_ON_COLON_LINE_AHEAD`'s, and `do` and `then` are left to the condition that may hold the line.
