@@ -167,10 +167,12 @@ export function followsDanglingDot(
 
 const LOOP_BODY_BLOCKS = nodeNameSet(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"]);
 
+export const isLoopBodyBlock = (node: { readonly name: string }): boolean => LOOP_BODY_BLOCKS.has(node.name);
+
 export function loopBodyBlock<N extends SyntaxNodeLike>(loop: N): NodeOf<N> | undefined {
   const content = findChildByName<SyntaxNodeLike>(loop, `${loop.name}_content`);
   let child = content?.firstChild;
-  while (child && !LOOP_BODY_BLOCKS.has(child.name)) child = child.nextSibling;
+  while (child && !isLoopBodyBlock(child)) child = child.nextSibling;
   return (child ?? undefined) as NodeOf<N> | undefined;
 }
 

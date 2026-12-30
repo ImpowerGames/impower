@@ -26,6 +26,7 @@ import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { CompiledBlock } from "../types";
 import { nodeAfter } from "../../syntax/cstTraversal";
+import { isLoopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { isStoryStatementIsland } from "../../syntax/storyBlocks";
@@ -137,14 +138,16 @@ export function unreadStatement(
     const at = offsetAt(error.location.begin, ctx);
     return at >= from && at <= to;
   });
-  if (!explained) {
-    ctx.diagnostics?.push({
-      message: `This \`${keyword}\` statement cannot run here: its line is not read as a \`${keyword}\` statement.`,
-      severity: ErrorType.Error,
-      source: makeSource(from, from + keyword.length, ctx),
-    });
-  }
+  if (!explained) reportUnreadStatement(from, keyword, ctx);
   return {};
+}
+
+function reportUnreadStatement(from: number, keyword: string, ctx: LowerContext): void {
+  ctx.diagnostics?.push({
+    message: `This \`${keyword}\` statement cannot run here: its line is not read as a \`${keyword}\` statement.`,
+    severity: ErrorType.Error,
+    source: makeSource(from, from + keyword.length, ctx),
+  });
 }
 
 export function readLoopBody(
@@ -155,8 +158,13 @@ export function readLoopBody(
   ctx: LowerContext,
 ): ReturnType<typeof findLoopDoBlock> {
   const doBlock = findLoopDoBlock(loop, ctx);
-  if (doBlock || !stat.hasDo) return doBlock;
-  if (isReportedByReading(loop) && !isStoryStatementIsland(loop)) unreadStatement(stat, site, keyword, ctx);
+  if (doBlock || !isReportedByReading(loop)) return doBlock;
+  if (!isStoryStatementIsland(loop)) {
+    if (stat.hasDo) unreadStatement(stat, site, keyword, ctx);
+    return undefined;
+  }
+  const next = nodeAfter(loop);
+  if (next && isLoopBodyBlock(next)) reportUnreadStatement(offsetAt(stat.location.begin, ctx), keyword, ctx);
   return undefined;
 }
 
