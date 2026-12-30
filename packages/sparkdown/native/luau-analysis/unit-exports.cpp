@@ -131,16 +131,14 @@ struct HoldsDefinition : TypeOnceVisitor {
     }
 };
 
-struct WrittenResults : AstVisitor {
-    std::map<std::string, bool> found;
-    bool visit(AstExpr*) override { return false; }
-    bool visit(AstStatFunction* node) override {
-        if (auto global = node->name->as<AstExprGlobal>()) found[global->name.value] = node->func->returnAnnotation != nullptr;
-        return false;
-    }
-    bool visit(AstStatLocal* node) override {
-        for (std::size_t i = 0; i < std::min(node->vars.size, node->values.size); ++i)
-            if (auto function = node->values.data[i]->as<AstExprFunction>()) found[node->vars.data[i]->name.value] = function->returnAnnotation != nullptr;
+struct UnwrittenResults : AstVisitor {
+    const Module& module;
+    TypePackId any;
+    UnwrittenResults(const Module& module, TypePackId any)
+        : module(module), any(any) {}
+    bool visit(AstExprFunction* node) override {
+        const TypeId* type = module.astTypes.find(node);
+        if (auto function = type && !node->returnAnnotation ? getMutable<FunctionType>(follow(*type)) : nullptr) function->retTypes = any;
         return false;
     }
 };
@@ -565,8 +563,8 @@ std::shared_ptr<UnitExports> captureFollowed(Frontend& frontend, const ModulePtr
     exports->owner = module;
     ScopePtr scope = module->getModuleScope();
     ExportCopies copies(*exports, frontend.builtinTypes);
-    WrittenResults written;
-    source.root->visit(&written);
+    UnwrittenResults unwritten(*module, frontend.builtinTypes->anyTypePack);
+    source.root->visit(&unwritten);
     std::set<std::string> changing;
     for (AstName name : stored) changing.insert(name.value);
     auto holds = [&](const auto&... types) {
@@ -574,12 +572,8 @@ std::shared_ptr<UnitExports> captureFollowed(Frontend& frontend, const ModulePtr
         (definition.traverse(types), ...);
         return definition.found;
     };
-    for (const auto& [name, binding] : visibleBindings(*scope)) {
-        if (changing.count(name) || !holds(binding->typeId)) continue;
-        auto function = get<FunctionType>(follow(binding->typeId));
-        if (function && !written.found[name] && holds(function->retTypes)) continue;
-        exports->values.emplace(name, copies.binding(*binding));
-    }
+    for (const auto& [name, binding] : visibleBindings(*scope))
+        if (!changing.count(name) && holds(binding->typeId)) exports->values.emplace(name, copies.binding(*binding));
     auto aliasHolds = [&](const TypeFun& alias) {
         return holds(alias.type) || std::any_of(alias.typeParams.begin(), alias.typeParams.end(), [&](const GenericTypeDefinition& parameter) { return parameter.defaultValue && holds(*parameter.defaultValue); }) ||
                std::any_of(alias.typePackParams.begin(), alias.typePackParams.end(), [&](const GenericTypePackDefinition& parameter) { return parameter.defaultValue && holds(*parameter.defaultValue); });
