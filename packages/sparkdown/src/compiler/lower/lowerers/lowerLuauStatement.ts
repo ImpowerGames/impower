@@ -28,6 +28,7 @@ import type { CompiledBlock } from "../types";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
+import { isStoryStatementIsland } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
@@ -42,6 +43,7 @@ import {
 import {
   findLoopDoBlock,
   forwardBlockDiagnostics,
+  isReportedByReading,
   unwrapBlockContent,
   wrapInWeave,
 } from "../weave/blockWrappers";
@@ -152,10 +154,10 @@ export function readLoopBody(
   keyword: string,
   ctx: LowerContext,
 ): ReturnType<typeof findLoopDoBlock> {
-  const reported = ctx.diagnostics?.length;
   const doBlock = findLoopDoBlock(loop, ctx);
-  if (!doBlock && stat.hasDo && ctx.diagnostics?.length === reported) unreadStatement(stat, site, keyword, ctx);
-  return doBlock;
+  if (doBlock || !stat.hasDo) return doBlock;
+  if (isReportedByReading(loop) && !isStoryStatementIsland(loop)) unreadStatement(stat, site, keyword, ctx);
+  return undefined;
 }
 
 export function statementRange(

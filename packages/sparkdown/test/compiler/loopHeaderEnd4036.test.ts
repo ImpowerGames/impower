@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { testCompiler } from "../engineUnderTest";
 import type { RecordingContext } from "../corpus/recordedTests";
+import { reportText } from "../reportText";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { officialSyntaxErrors } from "./officialSyntax";
@@ -88,6 +90,16 @@ function play(text: string, context: RecordingContext) {
   return { errors: errorMessages, output: story.ContinueMaximally().split("\n").slice(0, -1) };
 }
 
+function errorsOf(text: string): string[] {
+  const compiler = testCompiler();
+  compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
+  const { program } = compiler.compile({ textDocument: { uri: URI } });
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter((d) => d.severity === 1)
+    .map(reportText);
+}
+
 const values = (...results: number[]) => ({ errors: [], output: results.map((result) => `Value ${result}.`) });
 const results = (loops: readonly Loop[]) => values(...loops.map(({ result }) => result));
 
@@ -172,6 +184,31 @@ end
 test("the official parser reads the function values' loops", () => {
   const codes = LUAU_LOOPS.map((loop) => `function f()\n  ${onOneLine(loop)}\nend`);
   expect(officialSyntaxErrors(codes.join("\n"))).toEqual([]);
+});
+
+describe("a loop with a part missing", () => {
+  test("gets only the error for its `do` when the header ends in `end`", () => {
+    for (const value of ["function() end", "function() do return 1 end end", "cycle | true | false end"]) {
+      for (const [keyword, header] of [["while", `while ${value}`], ["for", `for a in it, ${value}`]] as const) {
+        const missingDo = [`Expected 'do' when parsing ${keyword} loop, got 's'`];
+        expect(errorsOf(inFunctions([`${header}\n    s = 5\n  end`])), header).toEqual(missingDo);
+        expect(errorsOf(inScene([`& ${header} s = 5 end`])), header).toEqual(missingDo);
+      }
+    }
+  });
+
+  test("gets one error for a `do` on the line after a scene's header", () => {
+    for (const value of ["s < 3", "function() end", "cycle | true | false end"]) {
+      const block = `if n == 0 then\n    while ${value}\n    do\n      & s = 5\n    end\n  end`;
+      expect(errorsOf(inScene([block])), value).toEqual(["Expected 'do' when parsing while loop, got <eof>"]);
+    }
+  });
+
+  test("is reported as the loop when the alternator in its header has no `end`", () => {
+    const errors = errorsOf(inScene(["while cycle | true | false do\n    & s = 5\n  end"]));
+    expect(errors).toContain('unclosed-loop {"keyword":"while"}');
+    expect(errors.join("\n")).not.toContain("`&` line");
+  });
 });
 
 describe("the editors", () => {
