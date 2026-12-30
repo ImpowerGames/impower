@@ -118,7 +118,7 @@ layout phone {
   },
   {
     name: "a component used as a template that holds a stream",
-    source: `component panel {
+    source: `component feed {
   stream {
     template #kind=dialogue #variant=receive { text }
   }
@@ -126,7 +126,7 @@ layout phone {
 
 layout phone {
   stream {
-    template { box }
+    template { feed }
   }
 }`,
     shownIn: "dialogue",
@@ -232,14 +232,14 @@ async function play(source: string, opened?: string) {
 }
 
 const NOTE_CASES: [string, string, boolean][] = [
-  ["an element in the layout", "layout note {\n  note_part { text }\n}", true],
-  ["an element in a component", "component memo {\n  note_part { text }\n}\n\nlayout note {\n  memo\n}", true],
-  ["a stream template in the layout", "layout note {\n  stream {\n    template.note_look { text }\n  }\n}", true],
-  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note_part { text }\n    }\n  }\n}", true],
-  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      note_part { text }\n    }\n  }\n}", true],
-  ["an element matched by its class, not its tag", "layout note {\n  memo.note_look { text }\n}", true],
-  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note_part { text }\n  }\n}", false],
-  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note_part { text }\n  }\n}", true],
+  ["an element in the layout", "layout note {\n  content { text }\n}", true],
+  ["an element in a component", "component memo {\n  content { text }\n}\n\nlayout note {\n  memo\n}", true],
+  ["a stream template in the layout", "layout note {\n  stream {\n    template #kind=note { text }\n  }\n}", true],
+  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      content { text }\n    }\n  }\n}", true],
+  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      content { text }\n    }\n  }\n}", true],
+  ["a content with a class", "layout note {\n  content.memo { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    content { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    content { text }\n  }\n}", true],
 ];
 
 describe("what a layout named after a kind holds (I-2744)", () => {

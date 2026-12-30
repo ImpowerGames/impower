@@ -28,7 +28,7 @@ layout phone {
 }
 
 layout note {
-  memo #clear { text }
+  content #clear { text }
 }
 
 layout page {
@@ -46,7 +46,7 @@ end
 
 const WRITTEN = (written: string) => `${LISTS("status", "status")}
 layout status {
-  status_part { text }
+  content { text }
 }
 
 scene later

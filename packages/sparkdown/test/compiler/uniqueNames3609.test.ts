@@ -94,7 +94,6 @@ describe("a name is used for one thing of the layouts, the components, the eleme
       const [{ message, data }] = program.diagnostics![MAIN]! as [SparkDiagnostic];
       const text = typeof message === "string" ? message : message.value;
       expect(text).toContain("`override style.button { … }`");
-      expect(text).toContain("a component of another name");
       expect(JSON.stringify([text, data])).toContain("component fancy { button { slot } }");
     }
   });

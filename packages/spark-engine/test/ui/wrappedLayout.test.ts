@@ -104,7 +104,7 @@ layout hud {
         .map((m: any) => m.params?.name)
         .filter((name: string) => name !== undefined);
     const names = created(wrapped);
-    for (const name of ["hud", "column panel", "text title", "button primary"]) {
+    for (const name of ["hud", "column panel", "text heading_text", "button primary"]) {
       expect(names).toContain(name);
     }
     expect(names).toEqual(created(oneLine));

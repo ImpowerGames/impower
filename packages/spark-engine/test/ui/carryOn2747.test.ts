@@ -38,7 +38,7 @@ layout phone {
 
 layout note {
   stream {
-    template.note_look.memo { text }
+    template.memo #kind=note { text }
   }
 }
 `;

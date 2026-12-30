@@ -199,7 +199,7 @@ describe("which card a character gets", () => {
 }
 
 layout main {
-  stage("mia")
+  playfield("mia")
 }
 `),
     );

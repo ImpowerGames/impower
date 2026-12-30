@@ -70,7 +70,7 @@ describe("a var() naming a __ custom property in a value", () => {
 
   test("is rewritten in a style value", () => {
     const css = getStyleContent(
-      { card: { border_color: "var(__accent)" } },
+      { tile: { border_color: "var(__accent)" } },
       { breakpoints: {}, theme },
     );
     expect(css).toContain("border-color: var(--accent);");

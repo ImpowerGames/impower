@@ -297,20 +297,20 @@ layout poll {
   });
 
   test("a component named after a kind of line does not hold that kind, and neither does a class on its use", () => {
-    const { sparkle } = compile(used("component title_page {\n  box { text }\n}\n", "title.dialogue"));
+    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue"));
     expect(holdsLine(sparkle, "phone", "title", {})).toBe(false);
     expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(false);
     expect(holdsElement(sparkle, "phone", new Set(["title"]))).toBe(false);
   });
 
   test("a component named after a kind of line claims no variant for that kind", () => {
-    const { sparkle } = compile(used("component title_page {\n  box { text }\n}\n", "title.dialogue #variant=receive"));
+    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue #variant=receive"));
     expect(variantLayoutKinds(sparkle, "phone", "receive")).toEqual(["box"]);
   });
 
   test("a template does not take the kind its component is named after, so a later template can", () => {
     const text = used(
-      "component talk {\n  box { text }\n}\n",
+      "component dialogue {\n  box { text }\n}\n",
       "stream {\n    template.entry { dialogue }\n    template.reply { content #kind=dialogue { text } }\n  }",
     ) + START;
     const { sparkle } = compile(text);

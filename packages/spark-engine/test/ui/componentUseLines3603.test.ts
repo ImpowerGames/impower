@@ -119,9 +119,9 @@ layout phone {
   });
 
   const NAMED_AFTER_KINDS: [name: string, component: string, use: string, line: string, kind: string][] = [
-    ["dialogue", "component talk {\n  box.bubble { text }\n}", "dialogue", "MIA: Chapter", "dialogue"],
-    ["title", "component title_page {\n  box.bubble { text }\n}", "title", "^: Chapter", "title"],
-    ["title, passed its text", "component title_page(label) {\n  text.bubble \"{label}\"\n}", 'title("Inventory")', "^: Chapter", "title"],
+    ["dialogue", "component dialogue {\n  box.bubble { text }\n}", "dialogue", "MIA: Chapter", "dialogue"],
+    ["title", "component title {\n  box.bubble { text }\n}", "title", "^: Chapter", "title"],
+    ["title, passed its text", "component title(label) {\n  text.bubble \"{label}\"\n}", 'title("Inventory")', "^: Chapter", "title"],
   ];
 
   test.each(NAMED_AFTER_KINDS)("a line passes over a component named after its kind: %s", async (_, component, use, line, kind) => {
@@ -350,7 +350,7 @@ layout gallery {
 
   test("a line forgets the layout it left, though another holds a component named after its kind", async () => {
     const source = story(
-      `component title_page {
+      `component title {
   box.bubble { text }
 }
 
@@ -505,7 +505,7 @@ layout log {
 
   test("a line in an entry passes over a component named after its kind", async () => {
     const source = story(
-      `component talk {
+      `component dialogue {
   box.bubble { text }
 }
 
@@ -538,8 +538,8 @@ layout log {
 
 layout log {
   stream {
-    template.quiet { framed.deed }
-    template.loud { framed.speech }
+    template.quiet { framed.action }
+    template.loud { framed.dialogue }
   }
 }
 `,

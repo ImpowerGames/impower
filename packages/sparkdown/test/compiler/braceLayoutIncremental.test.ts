@@ -10,7 +10,7 @@ const SOURCE = `scene main
 end
 
 component tile(title) {
-  column.tile {
+  column.sheet {
     text.heading_text "{title}"
     slot
   }

@@ -392,7 +392,7 @@ end
     const [retiring] = [...ui.timeline._retiring];
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    expect(showings(h).at(-1)?.params).toEqual({ changes: { ribbon: -1, overlay: -1, text: -1 } });
+    expect(showings(h).at(-1)?.params).toEqual({ changes: { ribbon: -1, cover: -1, text: -1 } });
     h.reset();
     ui.timeline.retire(retiring);
     expect(showings(h)).toEqual([]);

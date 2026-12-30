@@ -52,7 +52,7 @@ describe("inline props on generic elements", () => {
       "background_color": "navy",
     });
     const title = createsNamed(h, "text").find(
-      (m) => String(m.params?.name) === "text title",
+      (m) => String(m.params?.name) === "text heading_text",
     );
     expect(title).toBeTruthy();
   });

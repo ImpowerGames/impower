@@ -101,7 +101,7 @@ describe("the parent of a component (I-4039, I-3841)", () => {
 
   test.each([false, true])("is never the declaration itself, unless that name is built in (builtins seeded: %s)", (seeded) => {
     expect(reports("component chip as chip {\n}", seeded)).toEqual([`1 0:18-0:22 ${self("chip")}`]);
-    expect(reports("component button_view as button {\n}", seeded)).toEqual([]);
+    expect(reports("component button as button {\n}", seeded)).toEqual([]);
   });
 
   test("a header that cannot be read past its parent reports only that", () => {

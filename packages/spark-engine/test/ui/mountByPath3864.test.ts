@@ -279,8 +279,8 @@ describe("one layout that shows in two places (I-3864)", () => {
     const tablet = mountedAt("tablet/tile");
     expect(desk.element).not.toBe(tablet.element);
     expect(desk.scope).not.toBe(tablet.scope);
-    expect(desk.scope.base).toMatch(/^layout:desk[/]card@/);
-    expect(tablet.scope.base).toMatch(/^layout:tablet[/]card@/);
+    expect(desk.scope.base).toMatch(/^layout:desk[/]tile@/);
+    expect(tablet.scope.base).toMatch(/^layout:tablet[/]tile@/);
     await playTo(h, "Six.");
     expect(mountedAt("desk/tile")).toBe(desk);
     expect(mountedAt("tablet/tile").element).not.toBe(tablet.element);

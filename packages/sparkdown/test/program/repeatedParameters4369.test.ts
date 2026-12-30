@@ -79,7 +79,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
   ] as const)("%s", ([, kind, handler], context) => {
     const lines = [
       "store r = 0",
-      kind === "handler" ? "layout sheet {" : "component sheet {",
+      kind === "handler" ? "layout desk {" : "component desk {",
       `  ${handler("40")}`,
       "}",
       "scene start",
@@ -91,7 +91,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
     expect(messagesIn(program, ERRORS)).toEqual([]);
     expect(messagesIn(program, LINT)).toEqual([expect.stringContaining("Function parameter 'a' already defined")]);
     const id = /"exprId":"([^"]+)"/.exec(
-      JSON.stringify(kind === "handler" ? program.sparkle?.layouts?.["sheet"] : program.sparkle?.components?.["sheet"]),
+      JSON.stringify(kind === "handler" ? program.sparkle?.layouts?.["desk"] : program.sparkle?.components?.["desk"]),
     )![1]!;
     const story = recordedScript(lines.join("\n"), context);
     story.EvaluateFunction(id, [0]);

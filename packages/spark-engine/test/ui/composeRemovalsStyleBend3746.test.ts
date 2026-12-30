@@ -149,7 +149,7 @@ replace layout action {
 }
 
 layout led {
-  lamp #clear { text }
+  content #clear { text }
 }
 
 define style.textbox {
@@ -254,7 +254,7 @@ replace layout action {
 }
 
 layout led {
-  lamp #clear { text }
+  content #clear { text }
 }
 
 define style.action {
@@ -348,7 +348,7 @@ replace layout action {
 }
 
 layout display {
-  screenful #clear { text }
+  content #clear { text }
 }
 
 define style.textbox {

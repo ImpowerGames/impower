@@ -34,19 +34,19 @@ describe("a bare prop on a layout element (I-2732)", () => {
 
   test("lowers to true, beside a valued prop", () => {
     const { program } = compileScript(SOURCE);
-    expect(element(program, "stage", "portrait").props).toEqual({
+    expect(element(program, "playfield", "portrait").props).toEqual({
       clear: { kind: "literal", value: true },
     });
-    expect(element(program, "stage", "caption").props).toEqual({
+    expect(element(program, "playfield", "caption").props).toEqual({
       clear: { kind: "literal", value: true },
       gap: { kind: "literal", value: 4 },
     });
-    expect(element(program, "stage", "backdrop").props).toEqual({});
+    expect(element(program, "playfield", "backdrop").props).toEqual({});
   });
 
   test("marks the element $clear in the compiled layout and keeps its key free of the prop", () => {
     const { program } = compileScript(SOURCE);
-    const stage = (program as any).context?.layout?.main?.stage;
+    const stage = (program as any).context?.layout?.main?.playfield;
     expect(stage).toEqual({
       backdrop: { image: {} },
       portrait: { image: {}, $clear: true },

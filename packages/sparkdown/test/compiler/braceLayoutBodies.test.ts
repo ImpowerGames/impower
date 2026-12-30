@@ -331,7 +331,7 @@ describe("dotted classes", () => {
     const after = `layout hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .big "Hi"\n  }\n}\n`;
     const before = `layout hud {\n  column {\n    image.b @click=go\n    text.big #w=1 "Hi"\n  }\n}\n`;
     expect(lowered(after, "layout", "hud").struct).toEqual(lowered(before, "layout", "hud").struct);
-    expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text h1": "Hi" });
+    expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text big": "Hi" });
   });
 
   test("a dotted class is no longer warned about", () => {

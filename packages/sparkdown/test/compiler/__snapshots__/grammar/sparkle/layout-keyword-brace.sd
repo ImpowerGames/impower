@@ -9,9 +9,9 @@ layout title {
   for item in items do
     text item
   end
-  row.footer { text "v1" }
+  row.bottom { text "v1" }
 }
 
-layout badge { text "New" }
+layout medal { text "New" }
 
 layout blank {}

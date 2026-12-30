@@ -120,7 +120,7 @@ end
   test("@note: opens layout note, and the next dialogue line closes it", async () => {
     const h = await play(`layout note {
   paper {
-    memo #clear { text }
+    content #clear { text }
   }
 }
 

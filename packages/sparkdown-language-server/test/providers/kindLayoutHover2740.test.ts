@@ -93,18 +93,18 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it("names the @name: line for an author's own kind", async () => {
-    const text = "layout note {\n  paper {\n    memo { text }\n  }\n}\n";
+    const text = "layout note {\n  paper {\n    content { text }\n  }\n}\n";
     const hover = await hoverAt(text, "note {");
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it or an element named `note`");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it");
   });
 
   it("finds the element of the kind's name inside a component the layout calls", async () => {
     const text =
-      "component paper_note {\n  paper {\n    memo { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
+      "component paper_note {\n  paper {\n    content { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
     const hover = await hoverAt(text, "note {", text.indexOf("layout note"));
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it or an element named `note`");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it");
   });
 
   it("says choices opens with a menu and closes on a pick (I-2742)", async () => {
@@ -134,9 +134,9 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it.each([
-    ["in an `if`", "layout note {\n  memo {\n    if true then\n      text\n    end\n  }\n}\n"],
-    ["from a component", "component words {\n  text\n}\n\nlayout note {\n  memo { words }\n}\n"],
-    ["with no body", "layout note {\n  memo\n}\n"],
+    ["in an `if`", "layout note {\n  content {\n    if true then\n      text\n    end\n  }\n}\n"],
+    ["from a component", "component words {\n  text\n}\n\nlayout note {\n  content { words }\n}\n"],
+    ["with no body", "layout note {\n  content\n}\n"],
   ])("finds the text of the kind's element %s (I-3866)", async (_, text) => {
     const hover = await hoverAt(text, "note", text.indexOf("layout note"));
     expect(hover?.value).toContain("A line written with `@note:`");

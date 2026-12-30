@@ -67,7 +67,7 @@ describe("reactive sparkle AST", () => {
         children: [
           {
             kind: "element",
-            tag: "stage",
+            tag: "playfield",
             classes: [],
             props: {},
             events: [],
@@ -180,7 +180,7 @@ describe("reactive sparkle AST", () => {
 }
 `);
     const stage = ast.main.children[0];
-    expect(stage.tag).toBe("stage");
+    expect(stage.tag).toBe("playfield");
     const [img, txt] = stage.children;
     expect(img.tag).toBe("image");
     expect(img.content).toEqual([{ kind: "literal", text: "black" }]);
@@ -234,7 +234,7 @@ describe("reactive sparkle AST", () => {
   button "Reset" @click={ score = 0; combo = 0 }
 }
 `);
-    const [field, button] = ast.form.children;
+    const [field, button] = ast.form_view.children;
     expect(field.tag).toBe("field");
     expect(field.events).toEqual([
       {
@@ -326,7 +326,7 @@ describe("reactive sparkle AST", () => {
 }
 `);
     const stage = ast.hud.children[0];
-    expect(stage.tag).toBe("stage");
+    expect(stage.tag).toBe("playfield");
     const ifNode = stage.children[0];
     expect(ifNode.kind).toBe("if");
     expect(ifNode.branches).toHaveLength(2);

@@ -107,14 +107,14 @@ layout phone {
   });
 
   test("a template outside a stream or a cast is dropped with a warning", () => {
-    const source = `layout card {
+    const source = `layout tile {
   template #kind=dialogue { text }
   frame {
     template #kind=action { text }
   }
 }
 `;
-    const card = layoutAst(source).card;
+    const card = layoutAst(source).tile;
     expect(card.children.map((c: any) => c.tag)).toEqual(["frame"]);
     expect(card.children[0].children).toEqual([]);
     expect(warnings(source).filter((w) => w.endsWith(OUTSIDE))).toEqual([`2: ${OUTSIDE}`, `4: ${OUTSIDE}`]);
@@ -133,7 +133,7 @@ component framed {
 layout phone {
   stream {
     template.incoming #variant=receive { badge { content #kind=dialogue { text } } }
-    template.framed { framed { content #kind=dialogue { text } } }
+    template.outlined { framed { content #kind=dialogue { text } } }
   }
 }
 `;

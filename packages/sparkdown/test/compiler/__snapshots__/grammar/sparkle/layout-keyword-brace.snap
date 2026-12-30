@@ -243,7 +243,7 @@ sparkdown [0..259]
  │   │       │   │   │   │           ├─ LuauSparkleElementClass_c1 [189..190]
  │   │       │   │   │   │           │   └─ LuauSparkleClassDot [189..190]: "."
  │   │       │   │   │   │           └─ LuauSparkleElementClass_c2 [190..196]
- │   │       │   │   │   │               └─ LuauSparkleClassName [190..196]: "footer"
+ │   │       │   │   │   │               └─ LuauSparkleClassName [190..196]: "bottom"
  │   │       │   │   │   ├─ LuauSparkleElementAssign [196..197]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [196..197]
  │   │       │   │   │   │       └─ Whitespace [196..197]: " "
@@ -297,7 +297,7 @@ sparkdown [0..259]
  │   │   ├─ LuauLayoutNameHeader [221..227]
  │   │   │   ├─ LuauLayoutNameHeader_begin [221..226]
  │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [221..226]
- │   │   │   │       └─ LuauDefineName [221..226]: "badge"
+ │   │   │   │       └─ LuauDefineName [221..226]: "medal"
  │   │   │   └─ LuauLayoutNameHeader_end [226..227]
  │   │   │       └─ LuauLayoutNameHeader_end_c1 [226..227]
  │   │   │           └─ Whitespace [226..227]: " "

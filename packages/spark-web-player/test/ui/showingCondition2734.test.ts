@@ -358,7 +358,7 @@ const RETIRING = `define character.HERO {
 }
 
 define config.ui {
-  layouts_initial = { "box", "notice" }
+  layouts_initial = { "panel", "notice" }
 }
 
 layout panel {

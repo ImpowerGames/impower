@@ -417,7 +417,7 @@ layout phone {
   },
   {
     name: "a component used as a template that holds a stream",
-    source: `component box_view {
+    source: `component feed {
   stream {
     template #kind=dialogue #variant=receive { text }
   }
@@ -425,7 +425,7 @@ layout phone {
 
 layout phone {
   stream {
-    template { box }
+    template { feed }
   }
 }`,
   },

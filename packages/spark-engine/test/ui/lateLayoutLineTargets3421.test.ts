@@ -79,7 +79,7 @@ define style.aside {
 }
 
 scene start
-  [[open box]]
+  [[open panel]]
   [[open other]]
   SAM [notify]:
 ${indent(line, "    ")}
@@ -167,7 +167,7 @@ describe("a line whose layout mounts after its font loads", () => {
     [
       "replaces one element showing it while another stays",
       "content.far #kind=dialogue #clear { text }",
-      "[[close box]]\n[[open aside]]\nhello there",
+      "[[close panel]]\n[[open aside]]\nhello there",
       "content far",
     ],
   ])("shows in an element that %s, without writing the one that stays again", async (_, late, line, arriving) => {

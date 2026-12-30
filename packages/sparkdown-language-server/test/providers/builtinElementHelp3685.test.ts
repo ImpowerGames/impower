@@ -152,7 +152,7 @@ describe("the author's own elements beside the builtin ones", () => {
       for (const kind of ["dialogue", "title", "action"]) {
         expect(labels, kind).not.toContain(kind);
       }
-      const named = projectWith(`${old}\ncomponent title_page {\n  text "Mine"\n}\n`);
+      const named = projectWith(`${old}\ncomponent title {\n  text "Mine"\n}\n`);
       const { items } = complete(named, { program: compiled(named) });
       expect(items.filter((item) => item.label === "title").map((item) => item.kind)).toEqual([CompletionItemKind.Class]);
     },
@@ -162,7 +162,7 @@ describe("the author's own elements beside the builtin ones", () => {
   test(
     "a component named after a builtin element is offered as the component",
     () => {
-      const source = `${typedIn("layout", "tab")}\ncomponent ledger {\n  text "Mine"\n}\n`;
+      const source = `${typedIn("layout", "tab")}\ncomponent table {\n  text "Mine"\n}\n`;
       const { items } = complete(source, { program: compiled(source) });
       const tables = items.filter((item) => item.label === "table");
       expect(tables).toHaveLength(1);
@@ -266,7 +266,7 @@ describe("hover on a builtin element", () => {
   test(
     "a component named after a builtin element is not described as the builtin one",
     async () => {
-      const source = `layout main {\n  ${cursorIn("table")}\n}\n\ncomponent ledger {\n  text "Mine"\n}\n`;
+      const source = `layout main {\n  ${cursorIn("table")}\n}\n\ncomponent table {\n  text "Mine"\n}\n`;
       expect(await hoverOn(source, compiled(source))).toBeNull();
     },
     HANG_GUARD,

@@ -4,7 +4,7 @@ import { formatSource } from "./formatSource";
 describe("formatting a layout body written with brace blocks", () => {
   test("well-formed source round-trips unchanged", () => {
     const source = `component tile(title) {
-  column.tile {
+  column.sheet {
     text.heading_text "{title}"
     slot
   }

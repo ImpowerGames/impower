@@ -129,7 +129,7 @@ hero: Hi.
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
     expect(backdrop?.symbolIds).toContain(
-      "layout.title_screen.stage.backdrop",
+      "layout.title_screen.playfield.backdrop",
     );
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });

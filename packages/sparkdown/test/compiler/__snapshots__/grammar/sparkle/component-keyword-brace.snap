@@ -59,7 +59,7 @@ sparkdown [0..165]
  │   │       │   │   │   │           ├─ LuauSparkleElementClass_c1 [46..47]
  │   │       │   │   │   │           │   └─ LuauSparkleClassDot [46..47]: "."
  │   │       │   │   │   │           └─ LuauSparkleElementClass_c2 [47..51]
- │   │       │   │   │   │               └─ LuauSparkleClassName [47..51]: "card"
+ │   │       │   │   │   │               └─ LuauSparkleClassName [47..51]: "tile"
  │   │       │   │   │   ├─ LuauSparkleElementAssign [51..52]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [51..52]
  │   │       │   │   │   │       └─ Whitespace [51..52]: " "
@@ -94,7 +94,7 @@ sparkdown [0..165]
  │   │       │   │   │       │   │   │           │   ├─ LuauSparkleElementClass_c1 [77..78]
  │   │       │   │   │       │   │   │           │   │   └─ LuauSparkleClassDot [77..78]: "."
  │   │       │   │   │       │   │   │           │   └─ LuauSparkleElementClass_c2 [78..81]
- │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [78..81]: "sub"
+ │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [78..81]: "low"
  │   │       │   │   │       │   │   │           └─ RequiredWhitespace [81..82]: " "
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 82
  │   │       │   │   │       │   ├─ LuauSparkleElement [82..90]

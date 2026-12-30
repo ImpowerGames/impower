@@ -95,7 +95,7 @@ function go()
   score = 1
 end
 component card_look(title) {
-  column.card_look {
+  column.sheet {
     text.heading_text "{title}"
     slot
   }
@@ -175,7 +175,7 @@ describe("an element's parts on later lines", () => {
     const wrapped = `layout hud {\n  text\n    .heading_text\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
     const oneLine = `layout hud {\n  text.heading_text "Inventory"\n  image #src=a.png\n}\n`;
     expect(everything(wrapped)).toEqual(everything(oneLine));
-    expect(lowered(wrapped, "layout", "hud").struct["text title"]).toBe("Inventory");
+    expect(lowered(wrapped, "layout", "hud").struct["text heading_text"]).toBe("Inventory");
   });
 
   test("a component call, a `fill` and a parts line that ends with the block", () => {

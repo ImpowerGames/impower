@@ -63,7 +63,7 @@ end
       $type: "layout",
       $name: "main",
       $recursive: true,
-      stage: {
+      playfield: {
         backdrop: { image: "black" },
         portrait: {
           "mask shadow_1": {},
@@ -76,7 +76,7 @@ end
 });
 
 describe("layout · classed element with content", () => {
-  test("`text.h1 \"…\"` splits into key = tag + classes, value = content", () => {
+  test("`text.big \"…\"` splits into key = tag + classes, value = content", () => {
     const r = compileUI(`layout main {
   column {
     text.big "Sparkle x Pico"
@@ -93,7 +93,7 @@ end
       $name: "main",
       $recursive: true,
       column: {
-        "text h1": "Sparkle x Pico",
+        "text big": "Sparkle x Pico",
         text: "plain",
         image: {},
       },
@@ -112,7 +112,7 @@ end
 `);
     expect(r.errors).toEqual([]);
     expect(r.layout["main"]!["column"]).toEqual({
-      "text h1": "Titled",
+      "text big": "Titled",
       "button primary": "Go",
     });
   });
@@ -146,7 +146,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
+    expect(r.layout["main"]["playfield"]).toEqual({ backdrop: { image: "black" } });
   });
 });
 
@@ -185,9 +185,9 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["main"]["stage"]).toEqual({
+    expect(r.layout["main"]["playfield"]).toEqual({
       "mask shadow_1": {},
-      "text title": "Inventory",
+      "text heading_text": "Inventory",
     });
   });
 });

@@ -66,17 +66,17 @@ const PAIRS: {
   {
     label: "a layout with control blocks",
     kind: "layout",
-    name: "title",
-    header: "layout title",
+    name: "title_page",
+    header: "layout title_page",
     body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.bottom { text "v1" }\n',
   },
   {
     label: "a component with parameters and a parent",
     kind: "component",
     name: "tile",
-    header: "component tile(caption) as box",
+    header: "component tile(caption) as casing",
     body: "  box.tile {\n    text caption\n    slot\n  }\n",
-    extra: "component box_view {\n}\n",
+    extra: "component casing {\n}\n",
   },
   {
     label: "an empty layout",

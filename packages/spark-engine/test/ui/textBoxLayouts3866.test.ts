@@ -141,7 +141,7 @@ const OWN_BOX = `replace layout textbox {
 }
 
 layout note {
-  memo #clear { text }
+  content #clear { text }
 }
 
 scene start

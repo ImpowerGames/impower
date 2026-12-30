@@ -182,7 +182,7 @@ replace layout textbox {
 }
 
 layout led {
-  lamp #clear { text }
+  content #clear { text }
   stream {
     template.entry #variant={mode} {
       note { text }

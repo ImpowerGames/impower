@@ -12,7 +12,7 @@ layout settings {
 }
 
 layout aside {
-  aside_part #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -207,7 +207,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
 
   it.each([
     ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that holds a `content` for it or an element named `aside`"],
+    ["aside", "goes to every open layout that holds a `content` for it"],
   ])("hover on `%s` calls it a layout", async (word, prose) => {
     const value = await hoverAt(STORY, word);
     expect(value).toContain(prose);

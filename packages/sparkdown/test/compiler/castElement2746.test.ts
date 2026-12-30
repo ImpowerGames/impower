@@ -32,7 +32,7 @@ describe("the cast element (#2746)", () => {
 }
 `);
     const stage = ast.main.children[0];
-    expect(stage).toMatchObject({ kind: "element", tag: "stage" });
+    expect(stage).toMatchObject({ kind: "element", tag: "playfield" });
     expect(stage.children).toEqual([
       {
         ...element("cast"),
@@ -71,7 +71,7 @@ describe("the cast element (#2746)", () => {
     expect(ast.main.children[0].children).toEqual([
       {
         ...element("cast"),
-        templates: [{ ...element("template", [element("image")], CLEAR), classes: ["portrait"] }],
+        templates: [{ ...element("template", [element("image")], CLEAR), classes: ["portrait_look"] }],
       },
     ]);
   });

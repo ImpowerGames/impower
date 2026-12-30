@@ -624,7 +624,7 @@ end
     await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
     expect(h.game.module.ui.getFontNamesForLayout("deck")).toEqual(["Plain"]);
-    expect((h.game.context as any).style?.card?.font_family).toBe("'O\\'Connor', serif");
+    expect((h.game.context as any).style?.tile?.font_family).toBe("'O\\'Connor', serif");
     expect(h.game.module.ui.getFontNamesForLayout("tile")).toEqual(["OConnor"]);
     expect((h.game.context as any).style?.plaque?.font_family).toBe("O\\'Connor, serif");
     expect(h.game.module.ui.getFontNamesForLayout("plaque")).toEqual(["OConnor"]);

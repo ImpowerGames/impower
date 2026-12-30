@@ -207,7 +207,7 @@ end
     });
   }, 120_000);
 
-  test("the stage's picture elements have a look that an author's elements of their names do not", async () => {
+  test("the stage's picture elements have a look that an author's own elements do not", async () => {
     const source = `layout inventory {
   column {
     text.scenery "Inventory"
@@ -220,10 +220,10 @@ scene start
 end
 `;
     await showing(source, async (page) => {
-      await until(page, ".inventory .backdrop");
-      for (const name of ["backdrop", "portrait"]) {
+      await until(page, ".inventory .scenery");
+      for (const [name, own] of [["backdrop", "scenery"], ["portrait", "actor"]]) {
         expect((await look(page, `.stage > .${name}`)).position).toBe("absolute");
-        expect((await look(page, `.inventory .${name}`)).position).toBe("relative");
+        expect((await look(page, `.inventory .${own}`)).position).toBe("relative");
       }
     });
   }, 120_000);

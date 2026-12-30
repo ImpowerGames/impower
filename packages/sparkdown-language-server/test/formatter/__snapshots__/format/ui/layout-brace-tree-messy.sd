@@ -6,7 +6,7 @@ function save() end
 
 layout settings {
 column.menu   #child_gap=16   {
-      text .title "Settings"
+      text .brand "Settings"
   row{button "Back" @click=go_back;button "Apply" @click=save}
         row.empty   {   }
    content #kind=title{stroke ;text}
@@ -15,7 +15,7 @@ column.menu   #child_gap=16   {
                 option "Hard"
         }
  -- a comment in a block
-stage{
+board{
     backdrop{   image "black"   }
           portrait   {
 image

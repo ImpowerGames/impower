@@ -54,13 +54,13 @@ describe("a style whose keys share a Lua metamethod's name", () => {
     const named = await play('  __index = 1\n  __mode = "k"\n');
     expect(plain.written.join("\n")).toContain("Hello there.");
     expect(named.written.join("\n")).toContain("Hello there.");
-    const card = Object.entries(named.styles.card);
+    const card = Object.entries(named.styles.tile);
     const metamethodKeys = card.filter(([key]) => /^(?:__|--)(?:index|mode)$/.test(key));
     expect(metamethodKeys.map(([key]) => key.slice(2)).sort()).toEqual(["index", "mode"]);
     expect(metamethodKeys.map(([, value]) => String(value)).sort()).toEqual(["1", "k"]);
     expect(
       Object.fromEntries(card.filter(([key]) => !/^(?:__|--)(?:index|mode)$/.test(key))),
-    ).toEqual(plain.styles.card);
+    ).toEqual(plain.styles.tile);
     expect(named.styles.base).toEqual(plain.styles.base);
   });
 });

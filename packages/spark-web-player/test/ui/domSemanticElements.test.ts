@@ -55,8 +55,8 @@ describe("dom semantic elements", () => {
   strong "important"
   emphasis "stressed"
   text "<b>bold</b> <i>italic</i> <u>u</u> <s>s</s>"
-  text.code_look "x = 1"
-  text.kbd_look "Ctrl"
+  text.sample "x = 1"
+  text.keys "Ctrl"
   kbd "Esc"
   h2 "Heading"
   small "fine print"
@@ -88,7 +88,7 @@ describe("dom semantic elements", () => {
         `<${tag}> should no longer be a builtin tag`,
       ).toBeNull();
     }
-    for (const cls of ["code", "kbd"]) {
+    for (const cls of ["sample", "keys"]) {
       expect(
         h.overlay.querySelector(`.text.${cls}`),
         `expected a .text.${cls}`,
@@ -178,7 +178,7 @@ describe("dom semantic elements", () => {
 }
 `);
     expect(h.overlay.querySelector("small")).toBeNull();
-    expect(h.overlay.querySelector(".text.small")?.textContent).toBe(
+    expect(h.overlay.querySelector(".text.little")?.textContent).toBe(
       "Small print",
     );
     expect(h.overlay.querySelector("nav")).toBeNull();
@@ -193,7 +193,7 @@ describe("dom semantic elements", () => {
   quote {
     text "q"
   }
-  text.code_look "c"
+  text.sample "c"
 }
 `);
     const css = [...h.overlay.querySelectorAll("style")]

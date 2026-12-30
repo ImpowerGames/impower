@@ -83,7 +83,7 @@ describe("a brace-form layout mounts with its declared tree", () => {
     for (const name of [
       "hud",
       "column panel",
-      "text title",
+      "text heading_text",
       "row entry",
       "button primary",
       "text busy",
