@@ -90,6 +90,8 @@ import {
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 import { functionBodyReads } from "./functionBodyReads";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import functionDiagnostics from "./lowerFunction.diagnostics.ts";
 import { wordedText } from "../../diagnostics/wordedDiagnostics";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
@@ -674,6 +676,39 @@ export function capturedPlaces(
   );
 }
 
+function headerEnd(node: SyntaxNode): number {
+  const content = node.getChild("LuauFunctionDefinition_content");
+  const body = content?.getChild("LuauFunctionBody");
+  if (body) return body.from;
+  let end = node.from;
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name !== "LuauComment" && FUNCTION_BODY_SKIP.has(part.name)) end = part.to;
+  }
+  return end;
+}
+
+export function reportStatementsInHeader(
+  func: AstExprFunction,
+  node: SyntaxNode,
+  source: LuauSource,
+  ctx: LowerContext,
+): void {
+  const end = headerEnd(node);
+  const misread = source.errors.some((error) => {
+    const at = offsetAt(error.location.begin, ctx);
+    return at >= node.from && at < end;
+  });
+  if (misread) return;
+  for (const { location } of func.body.body) {
+    const { from, to } = rangeOf(location, ctx);
+    if (from >= end) return;
+    ctx.diagnostics?.push({
+      report: report(functionDiagnostics["statement-in-function-header"]),
+      source: makeSource(from, Math.min(to, end), ctx),
+    });
+  }
+}
+
 export function lowerFunctionBody(
   func: AstExprFunction,
   node: SyntaxNode,
@@ -852,6 +887,7 @@ export function lowerFunctionExpression(
     (o) => o instanceof Function && o.identifier?.name === synthName,
   );
   if (!alreadyRegistered) {
+    reportStatementsInHeader(func, node, source, ctx);
     const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
     if (stack && stack.length > 0) {
       stack[stack.length - 1]!.push(fn);
