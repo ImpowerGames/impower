@@ -2,8 +2,8 @@
 //!
 //! Each function here reads the argument at one place, counted from 0, as the function of Luau's `laux.cpp` that its documentation names does. An argument that is not there or is of another kind raises Luau's error, which counts the argument from 1 and calls the library function by its name, so a library function says what it takes and nothing about errors. A function reads its arguments in the order Luau's reads them, because the first one that is wrong is the one the error names.
 
+use alloc::borrow::Cow;
 use alloc::format;
-use alloc::vec::Vec;
 use core::fmt;
 
 use spark_vm::heap::TableId;
@@ -12,7 +12,8 @@ use spark_vm::value::Value;
 
 /// A number, or a string that reads as one, as `luaL_checknumber` takes it.
 pub(crate) fn number(context: &NativeContext<'_>, index: usize) -> Result<f64, NativeFault> {
-    let number = context.number(context.value(index));
+    let number = context.argument(index);
+    let number = number.and_then(|value| context.number(value));
     number.ok_or_else(|| mistyped(context, index, "number"))
 }
 
@@ -27,16 +28,19 @@ pub(crate) fn integer_or(
     index: usize,
     otherwise: i32,
 ) -> Result<i32, NativeFault> {
-    if context.value(index).is_nil() {
-        Ok(otherwise)
-    } else {
-        integer(context, index)
+    match context.argument(index) {
+        None | Some(Value::Nil) => Ok(otherwise),
+        Some(_) => integer(context, index),
     }
 }
 
 /// The bytes of a string, or the text of a number, as `luaL_checklstring` takes them.
-pub(crate) fn string(context: &NativeContext<'_>, index: usize) -> Result<Vec<u8>, NativeFault> {
-    let bytes = context.string_bytes(context.value(index));
+pub(crate) fn string<'context>(
+    context: &'context NativeContext<'_>,
+    index: usize,
+) -> Result<Cow<'context, [u8]>, NativeFault> {
+    let bytes = context.argument(index);
+    let bytes = bytes.and_then(|value| context.string_bytes(value));
     bytes.ok_or_else(|| mistyped(context, index, "string"))
 }
 

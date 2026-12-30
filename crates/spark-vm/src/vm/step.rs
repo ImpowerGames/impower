@@ -295,14 +295,14 @@ impl Story {
                 self.settle_addresses();
                 Ok(())
             }
-            Err(fault) => Err(self.raised_by(next.address, fault)),
+            Err(fault) => Err(self.raised_by(host, next.address, fault)),
         }
     }
 
-    /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already.
-    fn raised_by(&mut self, address: Address, fault: Fault) -> Fault {
+    /// The fault that came out of the instruction at `address`, which from now on names that instruction as the one that raised it, unless an instruction it called back into raised it and is named already. The handler that waits for the fault answers it here, unless it did already.
+    fn raised_by(&mut self, host: &mut dyn Host, address: Address, fault: Fault) -> Fault {
         match fault {
-            Fault::ScriptError(error) => Fault::ScriptError(error.raised_at(Some(address))),
+            Fault::ScriptError(error) => self.answered(host, error.raised_at(Some(address))),
             Fault::VmAbort(abort) => {
                 self.aborted = self.aborted.or(Some(address));
                 Fault::VmAbort(abort)

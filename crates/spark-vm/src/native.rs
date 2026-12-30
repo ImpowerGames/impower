@@ -10,6 +10,7 @@
 //!
 //! A function returns how many of the values on top of its slots are its results. It fails with a [`NativeFault`]: a [`ScriptError`], which a script catches with a protected call, or a [`VmAbort`], which nothing catches and which ends the story. A function that calls the script passes on whatever fault the call returns, and [`NativeContext::call_protected`] is the one place a [`ScriptError`] stops.
 
+use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -224,13 +225,10 @@ impl Library {
         u16::try_from(place).ok().map(BuiltinId)
     }
 
-    /// Whether `name` is the name of a namespace of the library: the part before a dot in the name of a function it holds, as `math` in `math.floor`.
+    /// Whether `name` is the name of a namespace of the library: the part before a dot in the name of a function or a constant it holds, as `math` in `math.floor`.
     fn has_namespace(&self, name: &[u8]) -> bool {
         let dotted = [name, b"."].concat();
-        let functions = &self.functions;
-        let place = functions.partition_point(|(held, _)| held.as_bytes() < dotted.as_slice());
-        let first = functions.get(place);
-        first.is_some_and(|(held, _)| held.as_bytes().starts_with(&dotted))
+        starts_an_entry(&self.functions, &dotted) || starts_an_entry(&self.constants, &dotted)
     }
 
     /// The name the library holds the function `id` under, or `None` when it holds no such function.
@@ -249,6 +247,13 @@ impl Library {
     }
 }
 
+/// Whether the name of one of `entries`, which stand in the order of their names, begins with `start`.
+fn starts_an_entry<T>(entries: &[(Box<str>, T)], start: &[u8]) -> bool {
+    let place = entries.partition_point(|(held, _)| held.as_bytes() < start);
+    let first = entries.get(place);
+    first.is_some_and(|(held, _)| held.as_bytes().starts_with(start))
+}
+
 /// An error that a script raised, or that the VM or a library function raised for it, which a protected call catches.
 ///
 /// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with a script and a line before it, as Luau writes the errors it raises: those of the instruction that raised it, or of the instruction that called the library function that did, or of the call that [`NativeContext::error_from`] named. A message that a library function raised while another library function was calling it has no such line, and reads alone.
@@ -257,6 +262,7 @@ pub struct ScriptError {
     payload: Payload,
     address: Option<Address>,
     named: Named,
+    answered: bool,
 }
 
 /// The place that a script reads before the message of an error it catches.
@@ -287,6 +293,7 @@ impl ScriptError {
             payload: Payload::Message(message.into()),
             address: None,
             named: Named::Raising,
+            answered: false,
         }
     }
 
@@ -299,12 +306,27 @@ impl ScriptError {
             payload: Payload::Value(value),
             address: None,
             named: Named::Raising,
+            answered: false,
         }
     }
 
     /// What the error carries.
     pub(crate) const fn payload(&self) -> &Payload {
         &self.payload
+    }
+
+    /// Whether a handler answered the error, so that no other is asked.
+    pub(crate) const fn is_answered(&self) -> bool {
+        self.answered
+    }
+
+    /// The same error, which carries `answer`, what a handler returned for it.
+    pub(crate) fn answered_with(self, answer: Value) -> Self {
+        Self {
+            payload: Payload::Value(answer),
+            answered: true,
+            ..self
+        }
     }
 
     /// The instruction that was executing when the error was raised, once the VM has noted it.
@@ -650,11 +672,11 @@ impl<'vm> NativeContext<'vm> {
 
     /// The bytes of `value` as Luau takes a value for a string: those of a string, and the text of a number. `None` for any other value.
     #[must_use]
-    pub fn string_bytes(&self, value: Value) -> Option<Vec<u8>> {
+    pub fn string_bytes(&self, value: Value) -> Option<Cow<'_, [u8]>> {
         if let Value::Number(number) = value {
-            Some(number_text(number).into_bytes())
+            Some(Cow::Owned(number_text(number).into_bytes()))
         } else {
-            self.bytes(value).map(Vec::from)
+            self.bytes(value).map(Cow::Borrowed)
         }
     }
 
@@ -838,7 +860,7 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// # Errors
     ///
-    /// The [`NativeFault`] the call raised, which the function returns at once, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
+    /// The [`NativeFault`] the call raised, which the function returns, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
     pub fn call(&mut self, arguments: usize) -> Result<usize, NativeFault> {
         let floor = self.call_floor(arguments)?;
         self.story.call_back_for_library(self.host, arguments)?;
@@ -856,7 +878,7 @@ impl<'vm> NativeContext<'vm> {
         story.call_back_protected(self.host, arguments, floor, None)
     }
 
-    /// Calls a function as [`NativeContext::call_protected`] does, and calls `handler`, a function in a slot that stays, with the value of a [`ScriptError`] it raises. The handler is called where the error was raised, so the calls that led there are still running and a level counts to them. The first value it returns, or nil, is the one on top of the slots. An error that the handler raises gives the message `error in error handling` in its place.
+    /// Calls a function as [`NativeContext::call_protected`] does, and calls `handler`, a function in a slot that stays, with the value of a [`ScriptError`] it raises. The handler is called where the error is raised, before the calls that led there return, so a level counts to them. The first value it returns, or nil, is then on top of the slots. An error that the handler raises gives the message `error in error handling` in its place.
     ///
     /// # Errors
     ///
@@ -1312,11 +1334,16 @@ mod tests {
         );
     }
 
+    /// Calls its first argument, whatever that raises, and then the function that counts the calls that are running. Returns how many slots the failed call left, and the count.
     fn ignores(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         context.push(context.value(0));
-        let raised = context.call(0).is_err();
-        context.push(Value::Bool(raised));
-        Ok(1)
+        let _ = context.call(0);
+        let left = context.slots();
+        context.truncate(0);
+        context.push(context.function("counts_calls").unwrap_or(Value::Nil));
+        let counted = context.call(0)?;
+        context.insert(0, Value::Number(left as f64));
+        Ok(counted.saturating_add(1))
     }
 
     fn counts_calls(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
@@ -1326,28 +1353,36 @@ mod tests {
         Ok(1)
     }
 
-    #[test]
-    fn a_function_that_goes_on_after_an_error_leaves_none_of_the_calls_that_raised_it() {
-        let code = [
-            Code::get("fails"),
-            Code::call_std("ignores", 1),
-            Code::call_std("counts_calls", 0),
-            Code::Pack(2),
-            Code::Return,
-        ];
+    /// What `main` returns when it calls `ignores` with the function `fails`, whose body is `code`.
+    fn ignoring(code: &[Code]) -> Returned {
         let mut library = fixture::library();
         library.define("ignores", Builtin::new(ignores));
         library.define("counts_calls", Builtin::new(counts_calls));
-        let fails = Function::named("fails").body(&[
-            Code::str("no"),
-            Code::call_std("error", 1),
+        library.define("overreaches", Builtin::new(overreaches));
+        let calls = [
+            Code::get("fails"),
+            Code::call_std("ignores", 1),
             Code::Return,
-        ]);
-        let story = fixture::story(&[fails, fixture::main(&code)]);
+        ];
+        let fails = Function::named("fails").body(code);
+        let story = fixture::story(&[fails, fixture::main(&calls)]);
+        fixture::called(&mut fixture::vm_with(&story, library), "main")
+    }
+
+    #[test]
+    fn a_function_that_goes_on_after_an_error_finds_its_slots_and_the_calls_as_they_were() {
+        let raises = [Code::str("no"), Code::call_std("error", 1), Code::Return];
+
+        assert_eq!(ignoring(&raises), Ok(Vec::from([number(1.0), number(3.0)])));
+    }
+
+    #[test]
+    fn an_error_that_ends_the_story_ends_it_though_a_function_goes_on_after_it() {
+        let aborts = [Code::call_std("overreaches", 0), Code::Return];
 
         assert_eq!(
-            fixture::called(&mut fixture::vm_with(&story, library), "main"),
-            Ok(Vec::from([SurfaceValue::Bool(true), number(2.0)]))
+            ignoring(&aborts),
+            Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
         );
     }
 
@@ -1565,7 +1600,9 @@ mod tests {
                 ("b.pi", LibraryConstant::Number(3.5))
             ]
         );
+        library.define_constant("limits.most", LibraryConstant::Number(9.0));
         assert!(library.holds_value(b"b.pi") && library.holds_value(b"b"));
+        assert!(library.holds_value(b"limits") && !library.holds_value(b"limit"));
         assert!(!library.holds_value(b"a") && !library.holds_value(b"b.c"));
     }
 }

@@ -450,6 +450,12 @@ print(tostring(math.floor(2.5)))`,
       "2",
     ],
     [
+      "a library function is called through the globals table once the script holds its environment",
+      `getfenv().type = function() return "own" end
+print(type(1))`,
+      "own",
+    ],
+    [
       "a library read as a value stays the library's after a store of its global",
       `_G.math = { floor = "own" }
 local m = math

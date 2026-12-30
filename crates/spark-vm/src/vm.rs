@@ -30,7 +30,7 @@ use spark_program::{Address, Place, Program};
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
 use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
 use crate::host::Host;
-use crate::native::Library;
+use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
 use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
@@ -171,6 +171,7 @@ pub(crate) struct Story {
     previous: Option<Address>,
     executing: Option<Position>,
     running: Option<Address>,
+    abort: Option<VmAbort>,
     aborted: Option<Address>,
     untouched: bool,
     paused: bool,
@@ -180,6 +181,7 @@ pub(crate) struct Story {
     callback_left: Option<u64>,
     waiting: Vec<usize>,
     callees: Vec<Callee>,
+    handler: Option<Value>,
     handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
@@ -313,6 +315,7 @@ impl Story {
             previous: None,
             executing: None,
             running: None,
+            abort: None,
             aborted: None,
             untouched: true,
             paused: false,
@@ -322,6 +325,7 @@ impl Story {
             callback_left: None,
             waiting: Vec::new(),
             callees: Vec::new(),
+            handler: None,
             handling: false,
             conditions: Vec::new(),
             declaring: None,
@@ -340,8 +344,11 @@ impl Story {
         self.ambient_reads = 0;
         self.executing = None;
         self.running = None;
+        self.abort = None;
         self.aborted = None;
         self.callees.clear();
+        self.handler = None;
+        self.handling = false;
     }
 
     /// Whether the statement at `position` is inside a function: in a function's own body, or in a block of one.

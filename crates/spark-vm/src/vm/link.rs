@@ -456,7 +456,7 @@ impl<'program> Linker<'program> {
         let flow = self.flows.get(path.as_slice()).copied();
         let namespace = (!written.members.is_empty()).then_some(written.first);
         let function = self.linkage(&path, namespace);
-        let library_value = self.library.holds_value(&path);
+        let library_value = is_script_name(&path) && self.library.holds_value(&path);
         if let Some(held) = self.names.get_mut(name.get()) {
             held.flow = flow;
             held.library_value = library_value;

@@ -7,6 +7,7 @@
 //! The functions do what Luau's do, with the errors Luau raises. A few that the data file lists have no meaning in a story, and answer without one: a story's memory is not its own to measure, so `collectgarbage` and `gcinfo` give 0; every function reads the one table of globals, so `getfenv` gives that table and `setfenv` changes none; and a script is compiled before the story starts, so `loadstring` and `require` load nothing.
 
 use alloc::vec::Vec;
+use core::iter;
 
 use spark_vm::heap::TableId;
 use spark_vm::native::{
@@ -25,6 +26,9 @@ const IPAIRS_STEP: &str = "__ipairs_step";
 
 /// The step of a `for` loop through a table, which goes by the keys the table held when the loop began.
 const LOOP_STEP: &str = "__loop_step";
+
+/// The key under which the iterator of such a loop keeps the place of its next key.
+const NEXT_KEY: Value = Value::Number(1.0);
 
 /// The most slots `unpack` fills, its arguments among them, which is how many a function of Luau's library may.
 const MOST_SLOTS: usize = 8_000;
@@ -163,7 +167,7 @@ fn pcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(returned.saturating_add(1))
 }
 
-/// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised. The handler runs where the error was raised, with the calls that led there still running.
+/// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised. The handler runs where the error is raised, with the calls that led there still running.
 fn xpcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let handler = context.value(1);
     if context.type_name(handler) != "function" {
@@ -376,10 +380,6 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Ok(3);
     }
     if let Some(handler) = metafield(context, iterated, b"__iter") {
-        let kind = context.type_name(handler);
-        if kind != "function" && metafield(context, handler, b"__call").is_none() {
-            return Err(context.error(format_args!("attempt to call a {kind} value")));
-        }
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
@@ -405,44 +405,44 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// Pushes the three values that take a `for` loop through each entry `table` holds now: an iterator, the table, and nil to begin from.
 ///
-/// Luau's loop goes through a table by the places of its entries, so a body that gives the table a new key raises no error, as calling `next` can, and may meet the entries it still had to visit in another order. The iterator keeps, for each key the table holds as the loop begins, the key after it. So the loop comes to each entry it began with that is still there once, whatever its body does to the table, and to none that its body added.
+/// Luau's loop goes through a table by the places of its entries, so a body that gives the table a new key raises no error, as calling `next` can, and may meet the entries it still had to visit in another order. The iterator keeps the keys the table holds as the loop begins, in order, after a table of one entry that says which of them comes next. So the loop comes to each entry it began with that is still there once, whatever its body does to the table, and to none that its body added.
 fn loop_through(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
     let entries = context.entries(table);
-    let after = context.new_table(0, entries.len())?;
+    let next = context.new_table(1, 0)?;
+    context.raw_set(next, NEXT_KEY, Value::Number(1.0))?;
     let keys = entries.iter().map(|(key, _)| *key);
-    for (key, next) in keys.clone().zip(keys.clone().skip(1)) {
-        context.raw_set(after, key, next)?;
-    }
-    let first = keys.clone().next().unwrap_or(Value::Nil);
+    let state: Vec<Value> = iter::once(Value::Table(next)).chain(keys).collect();
     let step = context.function(LOOP_STEP).unwrap_or(Value::Nil);
-    let iterator = context.new_iterator(step, &[Value::Table(after), first]);
+    let iterator = context.new_iterator(step, &state);
     context.push(iterator.unwrap_or(Value::Nil));
     context.push(Value::Table(table));
     context.push(Value::Nil);
     Ok(3)
 }
 
-/// The step of the iterator that [`loop_through`] makes: returns the next key that still holds a value, after the one it is given or from the first for nil, with that value, and nil when none is left.
+/// The step of the iterator that [`loop_through`] makes: returns the next of its keys that still holds a value, with that value, and nil when none is left.
 fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
-    let Value::Table(after) = context.state(0) else {
+    let Value::Table(next) = context.state(0) else {
         return Ok(0);
     };
-    let mut key = match context.argument(1) {
-        None | Some(Value::Nil) => context.state(1),
-        Some(key) => context.raw_get(after, key),
-    };
-    while !key.is_nil() {
+    let at = context.raw_get(next, NEXT_KEY);
+    let mut at = context.number(at).unwrap_or(0.0) as usize;
+    loop {
+        let key = context.state(at);
+        if key.is_nil() {
+            context.push(Value::Nil);
+            return Ok(1);
+        }
+        at = at.saturating_add(1);
         let value = context.raw_get(table, key);
         if !value.is_nil() {
+            context.raw_set(next, NEXT_KEY, Value::Number(at as f64))?;
             context.push(key);
             context.push(value);
             return Ok(2);
         }
-        key = context.raw_get(after, key);
     }
-    context.push(Value::Nil);
-    Ok(1)
 }
 
 /// What the metatable of `value` holds under `name`, or `None` where it has no metatable or that holds nil there.
@@ -519,6 +519,7 @@ fn require(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::String;
     use alloc::vec::Vec;
 
     use spark_corpus::{Code, Function};
@@ -659,27 +660,34 @@ mod tests {
     }
 
     #[test]
-    fn an_iter_that_is_no_function_raises_its_error_at_the_loop() {
-        let loops = Function::named("loops").body(&[
-            Code::MakeTable { pairs: 0 },
-            Code::str("__iter"),
-            Code::Int(5),
-            Code::MakeTable { pairs: 1 },
-            Code::call_std("setmetatable", 2),
-            Code::call_std("__adjust_iter", 1),
-            Code::Return,
-        ]);
-        let code = [Code::get("loops"), Code::call_std("pcall", 1), Code::Return];
-
-        let caught = returned(&[loops], &code).unwrap();
-
-        let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &caught[..] else {
-            panic!("{caught:?}");
+    fn an_error_of_an_iter_that_is_no_function_of_the_script_names_the_loop_s_place() {
+        let raised_by = |iterator: Code| {
+            let loops = Function::named("loops").body(&[
+                Code::MakeTable { pairs: 0 },
+                Code::str("__iter"),
+                iterator,
+                Code::MakeTable { pairs: 1 },
+                Code::call_std("setmetatable", 2),
+                Code::call_std("__adjust_iter", 1),
+                Code::Return,
+            ]);
+            let code = [Code::get("loops"), Code::call_std("pcall", 1), Code::Return];
+            let caught = returned(&[loops], &code).unwrap();
+            let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &caught[..] else {
+                panic!("{caught:?}");
+            };
+            String::from_utf8_lossy(message).into_owned()
         };
+
+        let called = raised_by(Code::Int(5));
+        let given = raised_by(Code::get("math.abs"));
+
         assert!(
-            message.ends_with(b": attempt to call a number value"),
-            "{caught:?}"
+            called.ends_with(": attempt to call a number value"),
+            "{called}"
         );
+        let refused = ": invalid argument #1 to 'abs' (number expected, got table)";
+        assert!(given.ends_with(refused), "{given}");
     }
 
     #[test]

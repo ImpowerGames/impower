@@ -10,9 +10,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::{Address, CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
+use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
 
-use super::flow::Position;
 use super::frame::{FrameKind, MOST_FRAMES};
 use super::level::Callee;
 use super::link::{Linkage, Target};
@@ -43,21 +42,6 @@ pub struct Called {
     pub draws: u32,
     /// How many times the call read something the story does not hold.
     pub ambient_reads: u32,
-}
-
-/// Where the story stands when a call that catches errors begins, which is where it goes on once one is caught.
-#[derive(Clone, Copy, Debug)]
-struct Before {
-    /// How many frames the call stack holds.
-    depth: usize,
-    /// How many library functions are running.
-    callees: usize,
-    /// Where the story goes on.
-    position: Option<Position>,
-    /// The instruction that is executing.
-    executing: Option<Position>,
-    /// The address of the instruction that is executing.
-    running: Option<Address>,
 }
 
 /// A function of the script as a call enters it.
@@ -400,14 +384,28 @@ impl Story {
             arguments = usize::from(most);
             self.stack.truncate(base.saturating_add(arguments));
         }
-        let before = self.before();
+        let for_library = self.is_called_by_library();
         self.callees.push(Callee {
             value: callee,
-            depth: before.depth,
+            depth: self.frames.depth(),
         });
         let mut context = NativeContext::new(self, host, base, arguments, callee);
-        let returned = (builtin.function())(&mut context)?;
-        self.go_back_to(before);
+        let returned = (builtin.function())(&mut context);
+        let returned = returned.map_err(|fault| match fault {
+            Fault::ScriptError(error) if for_library => {
+                self.answered(host, error.raised_for_library())
+            }
+            Fault::ScriptError(error) => {
+                let error = error.raised_at(self.running);
+                self.answered(host, error)
+            }
+            Fault::VmAbort(abort) => Fault::VmAbort(abort),
+        });
+        self.callees.pop();
+        let returned = returned?;
+        if let Some(abort) = &self.abort {
+            return Err(abort.clone().into());
+        }
         let first = self.stack.len().saturating_sub(returned).max(base);
         let result = match self.stack.get(first..).unwrap_or_default() {
             [] => Value::Void,
@@ -616,14 +614,16 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault the function raised, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. The calls that were running when the fault was raised are then still on the call stack, so that whoever catches it can count them, and [`Story::go_back_to`] takes them off.
+    /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. A [`VmAbort`] ends the story whatever the caller makes of it.
     pub(crate) fn call_back(&mut self, host: &mut dyn Host, arguments: usize) -> Result<(), Fault> {
         let floor = self.floor(arguments.saturating_add(1))?;
-        if self.waiting.len() >= MOST_WAITING {
-            return Err(VmAbort::CallbackDepth {
+        if self.waiting.len() >= self.most(MOST_WAITING) {
+            self.stack.truncate(floor);
+            let abort = VmAbort::CallbackDepth {
                 limit: u32::try_from(MOST_WAITING).unwrap_or(u32::MAX),
-            }
-            .into());
+            };
+            self.abort = Some(abort.clone());
+            return Err(abort.into());
         }
         let callee = self.stack.remove(floor);
         let callee = self.heap.single(callee);
@@ -643,31 +643,24 @@ impl Story {
         if let Some(window) = window {
             self.line.resume(window);
         }
-        if done.is_ok() {
-            (self.executing, self.running) = at;
+        (self.executing, self.running) = at;
+        if let Err(fault) = &done {
+            if let Some(frame) = self.frames.unwind(depth) {
+                self.position = frame.return_to;
+            }
+            self.stack.truncate(floor);
+            if let Fault::VmAbort(abort) = fault {
+                self.abort = Some(abort.clone());
+            }
         }
         done
     }
 
-    /// Where the story stands now, for [`Story::go_back_to`].
-    fn before(&self) -> Before {
-        Before {
-            depth: self.frames.depth(),
-            callees: self.callees.len(),
-            position: self.position,
-            executing: self.executing,
-            running: self.running,
-        }
-    }
-
-    /// Takes every call that began since `before` off the call stack, those that an error left there among them, and goes on where the story then stood.
-    fn go_back_to(&mut self, before: Before) {
-        self.callees.truncate(before.callees);
-        self.executing = before.executing;
-        self.running = before.running;
-        if self.frames.unwind(before.depth).is_some() {
-            self.position = before.position;
-        }
+    /// Whether a library function that a script can name is running and has nothing of the script's above it, so that it is what calls the function called next. A function that no script names stands for the code that called it, as the one that begins a `for` loop does.
+    fn is_called_by_library(&self) -> bool {
+        let caller = self.callees.last();
+        let caller = caller.filter(|callee| callee.depth == self.frames.depth());
+        caller.is_some_and(|callee| self.called_name(callee.value).is_some())
     }
 
     /// How many the story may hold of something it holds `most` of at once: an eighth more while the function that handles an error runs, so that it can run where the error is that `most` were held.
@@ -711,20 +704,23 @@ impl Story {
         self.spread(floor)
     }
 
-    /// Calls a function for a library function, as [`Story::call_back`] does. A script error that no instruction of the script raised, which is one the callee raised as a library function itself or one the call raised before the function began, is from then on a message a script reads alone.
+    /// Calls a function for a library function, as [`Story::call_back`] does. An error that the call raised before the function began is from then on a message a script reads alone, where a script can name the library function.
     pub(crate) fn call_back_for_library(
         &mut self,
         host: &mut dyn Host,
         arguments: usize,
     ) -> Result<(), Fault> {
+        let for_library = self.is_called_by_library();
         self.call_back(host, arguments)
             .map_err(|fault| match fault {
-                Fault::ScriptError(error) => Fault::ScriptError(error.raised_for_library()),
-                Fault::VmAbort(abort) => Fault::VmAbort(abort),
+                Fault::ScriptError(error) if for_library => {
+                    Fault::ScriptError(error.raised_for_library())
+                }
+                fault @ (Fault::ScriptError(_) | Fault::VmAbort(_)) => fault,
             })
     }
 
-    /// Calls a function for a library function, and catches a script error it raises: the value that was raised then stands at `floor` of the stack, where the function stood. Where there is a `handler`, what it returns for the value stands there instead. The handler runs while the calls that the error left are still on the call stack.
+    /// Calls a function for a library function, and catches a script error it raises: the value that was raised then stands at `floor` of the stack, where the function stood. Where there is a `handler`, what it returns for the value stands there instead.
     pub(crate) fn call_back_protected(
         &mut self,
         host: &mut dyn Host,
@@ -732,43 +728,46 @@ impl Story {
         floor: usize,
         handler: Option<Value>,
     ) -> Result<Protected, VmAbort> {
-        let before = self.before();
-        match self.call_back_for_library(host, arguments) {
+        let around = mem::replace(&mut self.handler, handler);
+        let done = self.call_back_for_library(host, arguments);
+        let done = done.map_err(|fault| match fault {
+            Fault::ScriptError(error) => self.answered(host, error),
+            Fault::VmAbort(abort) => Fault::VmAbort(abort),
+        });
+        self.handler = around;
+        match done {
             Ok(()) => Ok(Protected::Returned(self.spread(floor))),
             Err(Fault::ScriptError(error)) => {
                 let raised = self.raised_value(&error);
-                let caught = match handler {
-                    Some(handler) => self.handled(host, handler, raised)?,
-                    None => raised,
-                };
-                self.go_back_to(before);
-                self.stack.truncate(floor);
-                self.stack.push(caught);
+                self.stack.push(raised);
                 Ok(Protected::Raised)
             }
             Err(Fault::VmAbort(abort)) => Err(abort),
         }
     }
 
-    /// The first value that `handler` returns for `raised`, the value of an error, or Luau's message for a handler that raises an error itself.
-    fn handled(
-        &mut self,
-        host: &mut dyn Host,
-        handler: Value,
-        raised: Value,
-    ) -> Result<Value, VmAbort> {
+    /// The fault of the script error `error`, once the handler of the protected call that will catch it has answered it: the first value the handler returns for the error's value is from then on what is caught. An error that a handler answered already, and one that no handler waits for, is passed on as it is.
+    ///
+    /// This runs where the error is raised, before anything that led there has returned, so a level that counts from the handler reaches those calls. Nothing waits for an error that the handler raises: Luau's message for that is caught in its place.
+    pub(super) fn answered(&mut self, host: &mut dyn Host, error: ScriptError) -> Fault {
+        let Some(handler) = self.handler.filter(|_| !error.is_answered()) else {
+            return error.into();
+        };
+        let raised = self.raised_value(&error);
         let around = mem::replace(&mut self.handling, true);
+        self.handler = None;
         self.stack.extend([handler, raised]);
         let returned = self.call_for_value(host, 1);
+        self.handler = Some(handler);
         self.handling = around;
-        match returned {
-            Ok(value) => Ok(value),
+        let answer = match returned {
+            Ok(answer) => answer,
             Err(Fault::ScriptError(_)) => {
-                let message = self.heap.intern(b"error in error handling");
-                Ok(Value::String(message))
+                Value::String(self.heap.intern(b"error in error handling"))
             }
-            Err(Fault::VmAbort(abort)) => Err(abort),
-        }
+            Err(Fault::VmAbort(abort)) => return abort.into(),
+        };
+        error.answered_with(answer).into()
     }
 
     /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line of the place the error names, as Luau writes the errors it raises.
