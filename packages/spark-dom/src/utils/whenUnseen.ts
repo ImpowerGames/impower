@@ -1,3 +1,5 @@
+import { PAGE_TICK_PROPERTY } from "./tickWithPage";
+
 type Hold = "pins" | "keeps" | "lifts" | "none";
 
 const FILLS_FORWARDS = new Set(["forwards", "both"]);
@@ -78,7 +80,7 @@ const transparent = (el: Element): boolean => {
   return pinned && Number(styleOf(el)?.opacity) === 0;
 };
 
-const canChangeDisplay = (property: string) => property === "display" || property.startsWith("--");
+const canChangeDisplay = (property: string) => property === "display" || (property.startsWith("--") && property !== PAGE_TICK_PROPERTY);
 
 const namesDisplay = (el: Element): boolean => {
   const style = styleOf(el);

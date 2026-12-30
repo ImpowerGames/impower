@@ -1,0 +1,65 @@
+import { finite } from "../classes/PresencePlayer";
+
+export const PAGE_TICK_PROPERTY = "--page-tick";
+
+const TICK_FROM = "1";
+
+const TICK_TO = "0";
+
+const ticking = new WeakSet<Animation>();
+
+const COMPOSITED = new Set(["opacity", "transform", "translate", "rotate", "scale", "filter", "backdropFilter", "backgroundColor"]);
+
+type View = Window & typeof globalThis;
+
+const registered = new WeakMap<View, boolean>();
+
+const register = (view: View): boolean => {
+  const known = registered.get(view);
+  if (known !== undefined) {
+    return known;
+  }
+  const css = view.CSS as Partial<typeof CSS> | undefined;
+  let done = false;
+  if (typeof css?.registerProperty === "function") {
+    try {
+      css.registerProperty({ name: PAGE_TICK_PROPERTY, syntax: "<number>", inherits: false, initialValue: TICK_TO });
+      done = true;
+    } catch (error) {
+      done = (error as DOMException).name === "InvalidModificationError";
+    }
+  }
+  registered.set(view, done);
+  return done;
+};
+
+export const tickWithPage = (animation: Animation): void => {
+  ticking.add(animation);
+  const effect = animation.effect as KeyframeEffect | null;
+  const view = effect?.target?.ownerDocument.defaultView;
+  const keyframes = effect?.getKeyframes?.() ?? [];
+  const properties = new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)));
+  if (!effect || !view || properties.has(PAGE_TICK_PROPERTY) || ![...properties].some((property) => COMPOSITED.has(property)) || !register(view)) {
+    return;
+  }
+  const ticked = keyframes.map(({ computedOffset, ...keyframe }): Keyframe => ({ ...keyframe, [PAGE_TICK_PROPERTY]: String(1 - computedOffset) }));
+  effect.setKeyframes(keyframes[0]!.computedOffset === 0 ? ticked : [{ offset: 0, [PAGE_TICK_PROPERTY]: TICK_FROM }, ...ticked]);
+};
+
+export const tickAround = (bending: readonly Element[]): void => {
+  const around = new Set<Element>();
+  for (const element of bending) {
+    for (let at: Element | null = element; at && !around.has(at); at = at.parentElement) {
+      around.add(at);
+    }
+  }
+  for (const element of around) {
+    (element.getAnimations?.() ?? []).filter(finite).forEach(tickWithPage);
+  }
+};
+
+export const keepTicking = (animation: Animation): void => {
+  if (ticking.has(animation)) {
+    tickWithPage(animation);
+  }
+};
