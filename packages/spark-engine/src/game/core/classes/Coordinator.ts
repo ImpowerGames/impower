@@ -5,6 +5,7 @@ import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/U
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
+import { drawsSettled } from "../utils/drawsSettled";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
@@ -151,6 +152,8 @@ export class Coordinator<G extends Game> {
   protected _carriedAudio?: Record<string, AudioInstruction[]>;
 
   protected _executes = false;
+
+  protected _shownWhole = false;
 
   protected _finishingBeforeStart = false;
 
@@ -529,6 +532,7 @@ export class Coordinator<G extends Game> {
   }
 
   protected showWhole(): void {
+    this._shownWhole = true;
     this._startBeat?.();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
@@ -546,6 +550,19 @@ export class Coordinator<G extends Game> {
       this.showWhole();
     }
     ui.setMotion(false);
+  }
+
+  finishBeforeStep(): void {
+    const { load, cutscene } = this._instructions;
+    if (!this._executes || this._shownWhole || load || cutscene) {
+      return;
+    }
+    if (this._startedExecution) {
+      this.showWhole();
+    } else if (drawsSettled(this._instructions)) {
+      this._shownWhole = true;
+      this.onSettle(false);
+    }
   }
 
   protected finishExecution(): void {
