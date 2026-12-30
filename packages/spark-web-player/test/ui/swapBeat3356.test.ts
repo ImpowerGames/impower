@@ -272,9 +272,12 @@ describe("a swap batch lands the moment the leave it follows ends (I-3356)", () 
     expect(HIDE_MS - (fakeOf("old", "hide")!.currentTime ?? 0)).toBeLessThanOrEqual(FRAME_MS * 2);
   });
 
-  test("a settled batch taken during that pause still lands (#4920)", async () => {
+  test.each([
+    ["before", 0],
+    ["after", LIMIT_MS * 2],
+  ])("a settled batch taken during that pause %s the limit of the wait lands at once (#4920)", async (_, waited) => {
     await pausedMidLeave();
-    await frames(LIMIT_MS * 2);
+    await frames(waited);
     batch([create("stepped")], { settled: true });
     await frames(FRAME_MS * 3);
     expect(exists("new")).toBe(true);
