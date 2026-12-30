@@ -15,9 +15,11 @@ const reports = (text: string) => {
 
 const doubled = (element: string, at: string) => ({ severity: 2, code: "main-picture", element, at });
 
+const doubledScreen = (at: string) => ({ severity: 2, code: "main-screen", element: undefined, at });
+
 const scene = "\nscene start\n  Hello.\nend\n";
 
-describe("a picture element in `main` that `stage` holds too (I-3606)", () => {
+describe("an element in `main` that `stage` or `curtain` holds too (I-3606)", () => {
   test.each([
     ["directly in it", "replace layout main {\n  portrait #clear { image }\n}\n", [doubled("portrait", "portrait #clear { image }")]],
     [
@@ -40,6 +42,12 @@ describe("a picture element in `main` that `stage` holds too (I-3606)", () => {
       "component scenery {\n  backdrop { image }\n}\nreplace layout stage {\n  scenery\n}\nreplace layout main {\n  scenery\n}\n",
       [doubled("backdrop", "scenery")],
     ],
+    ["when it is the layer of the fades", "replace layout main {\n  screen { animation }\n}\n", [doubledScreen("screen { animation }")]],
+    [
+      "beside a picture",
+      "replace layout main {\n  backdrop { image }\n  screen { animation }\n}\n",
+      [doubled("backdrop", "backdrop { image }"), doubledScreen("screen { animation }")],
+    ],
   ])("is reported %s", (_, layouts, expected) => {
     expect(reports(`${layouts}${scene}`)).toEqual(expected);
   });
@@ -48,6 +56,8 @@ describe("a picture element in `main` that `stage` holds too (I-3606)", () => {
     ["`main` holds other pictures", "replace layout main {\n  map { image }\n}\n"],
     ["the story's own `stage` has no such element", "replace layout stage {\n  map { image }\n}\nreplace layout main {\n  portrait { image }\n}\n"],
     ["it is written in the story's own `stage`", "replace layout stage {\n  backdrop { image }\n  portrait #clear { image }\n}\n"],
+    ["the story's own `curtain` has no such element", "replace layout curtain {\n}\nreplace layout main {\n  screen { animation }\n}\n"],
+    ["it is written in the story's own `curtain`", "replace layout curtain {\n  screen { animation }\n}\n"],
     ["another layout holds it", "layout gallery {\n  portrait { image }\n}\n"],
   ])("is not reported when %s", (_, layouts) => {
     expect(reports(`${layouts}${scene}`)).toEqual([]);

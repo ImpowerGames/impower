@@ -23,7 +23,7 @@ replace layout main {
 
 ### The stage and the curtain
 
-Two more built-in layouts are shown from the start and stay up. `stage` holds the pictures the story shows, in its `backdrop` and `portrait` elements. `curtain` holds the `screen` element, the layer a fade or a flash covers the game with. Neither is part of `main`, so a `main` of your own keeps both.
+Two more built-in layouts are shown from the start and stay up. `stage` holds the pictures the story shows, in its `backdrop` and `portrait` elements. `curtain` holds the `screen` element, the layer a fade or a flash covers the game with. Neither is part of `main`, so a `main` of your own keeps both. A `backdrop`, `portrait` or `screen` written in `main` as well would be a second one, and gets a warning.
 
 From back to front, the game draws `stage`, the text box, `main`, `curtain` and then the layouts you open. A `screenfade` therefore covers the pictures, the words and the HUD, and leaves an open menu uncovered.
 
