@@ -1598,7 +1598,8 @@ async function scratchFolder(abs, ctx, deps, entries) {
   ctx.ticketStates ??= new Map();
   const at = { ...ctx, pointers: runPointers(ctx, deps), ownWorktrees: ownWorktreesOf(entries, deps.readLog(path.join(ctx.mainRoot, ".git", LOG_NAME))) };
   const jobs = ticketFolders(at, deps);
-  const item = scratchesToJudge(at, deps, jobs.folders, jobs.folders, null).find(({ scratch }) => isInside(abs, scratch));
+  const around = scratchesToJudge(at, deps, jobs.folders, jobs.folders, null).filter(({ scratch }) => isInside(abs, scratch));
+  const item = around.find(({ layout }) => layout !== null) ?? around[0];
   if (!item) return null;
   const refuse = (reason) => ({ reason });
   if (samePath(abs, item.scratch)) return refuse("it is a session's scratch directory itself, and only a folder in it goes by name");
@@ -1610,7 +1611,9 @@ async function scratchFolder(abs, ctx, deps, entries) {
   if (!item.others.some((dir) => samePath(abs, dir))) return refuse(`the dry run does not list it as a folder kept in ${item.scratch}; name one that it lists there`);
   const pointed = pointerReason(abs, at.pointers);
   if (pointed) return refuse(pointed);
-  const waits = scratchWaits(item.key, jobs, at, deps, () => true)?.why;
+  const own = scratchKey(abs, at, deps);
+  const nested = jobs.folders.flatMap(({ records }) => records.map(({ key }) => key)).filter((key) => key && (isInside(own, key) || isInside(key, own)));
+  const waits = [...new Set([item.key, ...nested])].map((key) => scratchWaits(key, jobs, at, deps, () => true)?.why).find(Boolean);
   if (waits) return refuse(`a session may still be using ${item.scratch}: ${waits}`);
   const foreign = foreignOwner(item, at, deps);
   for (const dir of item.dirs) {

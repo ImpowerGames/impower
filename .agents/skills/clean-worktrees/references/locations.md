@@ -25,7 +25,7 @@ The row names the command that removes the folder once you have looked at it, `-
 
 - the folder is or holds a registered worktree, a Git checkout or a repository, a process names it, or part of it cannot be read;
 - a coordinator pointer names a run record inside it, or a pointer cannot be read;
-- the session may still be using the scratch directory: a ticket whose folder records it is open or its state cannot be read, or a writer, launch or resume directory in it is one the full run keeps;
+- the session may still be using the scratch directory: a ticket whose folder records it, or records a directory in it that holds the folder or lies in it, is open or its state cannot be read, or a writer, launch or resume directory in it is one the full run keeps;
 - the path is anything but a listed folder: the scratch directory itself, a writer, launch or resume directory, a path deeper inside a listed folder, or a folder in a scratch directory the dry run does not list or that is in no session layout.
 
 A scratch directory that no ticket folder records and that holds no writer, launch or resume directory counts as finished. The command reads the whole folder first, then unlinks every link in it without following it, also one that leads outside the folder, such as a `node_modules` junction into a live checkout, and deletes the folder. This differs from the job folders and from worktrees, where a link that leads outside is a refusal. When the last entry of a recorded scratch directory is gone, the next full run removes its [record and the ticket folder](#ticket-folders) that waited for it.

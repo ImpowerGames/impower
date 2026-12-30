@@ -368,6 +368,17 @@ try {
       const r = await byName(f, dir);
       assert.deepEqual([r.status, fs.existsSync(dir)], [0, false], r.out);
     }
+    const nested = path.join(f.session("000000000066"), "w"), holder = path.join(f.session("000000000067"), "holder");
+    write(path.join(nested, "writer-65-b", "owner.json"), JSON.stringify({ issue: 65, worktree: f.repo }));
+    const beside = path.dirname(write(path.join(nested, "beside", "note.txt")));
+    write(path.join(holder, "inner", "note.txt"));
+    f.records(71, nested);
+    f.records(72, path.join(holder, "inner"));
+    f.records(65, path.dirname(holder));
+    await refuses(f, beside, /issue-71: its issue \S+#71 is open/);
+    await refuses(f, holder, /issue-72: its issue \S+#72 is open/);
+    for (const issue of [71, 72]) f.closed.add(issue);
+    for (const dir of [beside, holder]) assert.equal((await byName(f, dir)).status, 0, dir);
   });
 
   await check("--remove refuses whatever in or around a session's scratch directory the dry run does not list as a folder of this checkout", async (f) => {
