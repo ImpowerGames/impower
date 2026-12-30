@@ -80,8 +80,8 @@ describe("the hover on an `override` header prints values a script accepts (#428
   it("with every part of the built-in chat, a restyled one included", async () => {
     const program = compile('override style.chat {\n  (>> bubble) { background_color = "teal" }\n}');
     const box = (await boxes(program, ["style.chat"])).get("style.chat");
-    expect(box).toMatch(/\n {2}\[">> bubble"\] = \{.*background_color = "teal"/);
-    expect(box).toContain('\n  [">> choice"] = {');
+    expect(box).toMatch(/\n {2}\(>> bubble\) \{(?:\n {4}.*)*\n {4}background_color = "teal"\n/);
+    expect(box).toContain("\n  (>> choice) {");
     expect(box).not.toContain("…");
   });
 
