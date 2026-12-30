@@ -12,6 +12,8 @@ const BUSY: [string, Partial<Pause>][] = [
   ["starts right after the page was busy for 1200 ms", { busyBefore: 1200 }],
   ["ends right after the page was busy for 500 ms", { busyAfter: 500 }],
   ["ends right after the page was busy for 1200 ms", { busyAfter: 1200 }],
+  ["starts right after the page was busy for 500 ms in a task of its own", { busyBefore: 500, busyInOwnTask: true }],
+  ["ends right after the page was busy for 500 ms in a task of its own", { busyAfter: 500, busyInOwnTask: true }],
 ];
 
 const follow = (source: string, latency: number, places: string, pause?: Pause, drawings: Record<string, string> = {}) =>
@@ -46,13 +48,15 @@ describe("in Chromium, a line's letters stay with their sounds around a pause (I
 
   const letters = async (latency: number, pause?: Pause) => {
     const { seen, told, start, held } = await follow(SOURCE({ line: `MIA: ${WORDS}` }), latency, ".said", pause);
-    const tale = `held ${held.map(Math.round).join("-")} | ${seen.map(({ at, places }) => `${Math.round(at)}:${places.at(-1)!.words}`).join(" ")}`;
+    const frames = seen.map(({ at, ran, places }) => ({ stamp: at, ran, at: Math.max(at, ...held.filter((change) => change <= ran)), words: places.at(-1)!.words }));
+    const tale = `held ${held.map(Math.round).join("-")} | ${frames.map(({ stamp, ran, words }) => `${Math.round(stamp)}/${Math.round(ran)}:${words}`).join(" ")}`;
     const sounds = told.filter(({ method, params }) => method === "audio/batch" && params.updates.some((update: any) => update.control === "start"));
     expect(sounds, tale).toHaveLength(1);
-    const cleared = seen.findIndex(({ places }) => places.at(-1)!.words < wholeOf(BEFORE));
-    const at = Array.from({ length: wholeOf(WORDS) }, (_, k) => seen.find(({ places }, i) => i >= cleared && places.at(-1)!.words > k)?.at ?? NaN);
+    const cleared = frames.findIndex(({ words }) => words < wholeOf(BEFORE));
+    const at = Array.from({ length: wholeOf(WORDS) }, (_, k) => frames.find(({ words }, i) => i >= cleared && words > k)?.at ?? NaN);
+    const paused = frames.findIndex(({ ran }) => ran >= (held[0] ?? Infinity));
     expect(sounds[0]!.at - start, tale).toBeLessThan(held[0] ?? Infinity);
-    return { at, sound: sounds[0]!.params.time + latency - start, held, tale };
+    return { at, sound: sounds[0]!.params.time + latency - start, held, around: [frames[paused - 1]?.at ?? NaN, frames[paused]?.at ?? NaN] as const, tale };
   };
 
   describe.each([
@@ -64,12 +68,13 @@ describe("in Chromium, a line's letters stay with their sounds around a pause (I
 
     test.each([["is short", {}] as [string, Partial<Pause>], ...BUSY])("where a pause %s", async (_, busy) => {
       const calm = await (unpaused ??= letters(latency));
-      const { at: seen, sound, held, tale } = await letters(latency, { at, ms: 300, ...busy });
+      const { at: seen, sound, held, around, tale } = await letters(latency, { at, ms: 300, ...busy });
       const [from, to] = held as [number, number];
+      const [before, first] = around;
       const apart = seen.map((shown, k) => {
         const due = sound + calm.at[k]! - calm.sound;
-        const missed = due > from - (busy.busyBefore ?? 0) - FRAME_MS && due < from + FRAME_MS && shown > from - FRAME_MS && shown < to;
-        return Math.round(shown - (missed ? Math.max(due, from) : due > from && shown >= from ? due + to - from : due));
+        const missed = due > before - FRAME_MS && due < from + FRAME_MS && shown >= from && shown < to;
+        return Math.round(shown - (missed ? Math.max(due, first) : due > from && shown >= from ? due + to - from : due));
       });
       expect(Math.max(...apart.map(Math.abs)), `${apart} ${tale}`).toBeLessThanOrEqual(NEAR_MS);
     }, 120_000);
