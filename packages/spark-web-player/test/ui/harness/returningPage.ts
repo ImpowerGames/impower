@@ -18,6 +18,8 @@ export interface Shown {
   left: number;
 }
 
+const goes = ({ leaving, presence }: Shown): boolean => leaving || presence === "hide";
+
 export interface Shot {
   at: number;
   words: string;
@@ -130,9 +132,9 @@ async function quickly(
   let before = new Set<string>();
   for (let turn = 0; turn < clicks; turn += 1) {
     if (turn > 0) {
-      await until(() => shots.at(-1)!.seen.some(({ id, leaving, shown }) => leaving && !before.has(id) && shown < below && shown > 0.05), "nothing was on its way out");
+      await until(() => shots.at(-1)!.seen.some((each) => goes(each) && !before.has(each.id) && each.shown < below && each.shown > 0.05), "nothing was on its way out");
     }
-    before = new Set(shots.at(-1)!.seen.flatMap(({ id, leaving }) => (leaving ? [id] : [])));
+    before = new Set(shots.at(-1)!.seen.flatMap((each) => (goes(each) ? [each.id] : [])));
     turns.push(shots.length);
     click();
     if (busy > 0) {
