@@ -441,6 +441,42 @@ ${back}
     });
   }, 60_000);
 
+  test.each([
+    ["`[[hide]]`", "", 0],
+    ["`[[hide]]`, on a busy page", "", 40],
+    ["`[[hide]]` with `over`", "over 0.6s", 0],
+    ["`[[hide]]` with `over`, on a busy page", "over 0.6s", 40],
+  ])("an element that a line shows again in the first frame its %s is seen turns round from the look on screen (#4950)", async (_, clause, busy) => {
+    const source = `${PEOPLE}
+layout main {
+  guest { image }
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+${scene(`[[show guest mia@happy]]
+<speed=0>One.
+[[hide guest ${clause}]]
+<speed=0>Two.
+[[show guest]]
+<speed=0>Three.`)}`;
+    await inPage(source, async (page) => {
+      const { shots, turns, told } = await quickly(page, ".guest", { timed: true, below: 0.999, busy });
+      const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
+      expect(own[turns[1]! - 1]!.shown, told).toBeGreaterThan(0.75);
+      const at = own.findIndex(({ shown }, i) => i >= turns[1]! && shown > own[i - 1]!.shown);
+      expect(at, told).toBeGreaterThan(0);
+      own.slice(turns[1]!).forEach((is, i) => {
+        const was = own[turns[1]! + i - 1]!;
+        const passed = is.at - was.at + FRAME_MS;
+        expect(was.shown - is.shown, told).toBeLessThan(turns[1]! + i < at ? passed / HIDE_MS + 0.01 : 0.001);
+        expect(is.shown - was.shown, told).toBeLessThan(passed / ARRIVE_MS + 0.01);
+      });
+      expect(own.at(-1)!.shown, told).toBe(1);
+      expect(own.at(-1)!.presence, told).toBeNull();
+    });
+  }, 60_000);
+
   test("what is still leaving inside an element that a line shows again keeps its own pace (#4947)", async () => {
     const slow = 1500;
     const lines = `[[show guest mia@happy]]

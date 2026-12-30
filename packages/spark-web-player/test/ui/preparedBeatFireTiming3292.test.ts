@@ -140,7 +140,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const prepared = new PreparedStart<string>({
       hold,
       morphs: () => undefined,
-      view: () => ({ requestAnimationFrame: () => 0 }) as never,
+      root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
       now: () => 1000,
       preciseNow: () => 1080,
       lag: () => 0,
@@ -148,9 +148,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
       framed: () => false,
       inFrame: (run) => run(),
       posed: () => {},
-      root: () => undefined,
-      fired: () => {},
-      dropped: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
     prepared.arm("line", false);
@@ -392,7 +390,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const prepared = new PreparedStart<string>({
       hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
       morphs: () => ({ told: start, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
-      view: () => window,
+      root: () => document.body,
       now: () => now,
       preciseNow: () => now + behind,
       lag: (at = now) => (paused ? at - 1000 : 0),
@@ -400,9 +398,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
       framed: () => framed,
       inFrame: (run) => run(),
       posed: () => {},
-      root: () => undefined,
-      fired: () => {},
-      dropped: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
     prepared.arm("line", true);

@@ -3787,7 +3787,6 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
-    view: () => this.app.overlay?.ownerDocument.defaultView,
     root: () => this.app.overlay ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -3796,8 +3795,7 @@ export default class UIManager extends Manager {
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
     posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
-    fired: (params) => this._batchMarks.fired(params),
-    dropped: (params) => this._batchMarks.dropped(params),
+    marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
 

@@ -13,7 +13,6 @@ const TOLD_FRAME_SLACK_MS = 1;
 export interface PreparedStartHost<Batch> {
   hold: AnimationHold;
   morphs(): MorphPlayback | undefined;
-  view(): Window | null | undefined;
   root(): Element | undefined;
   now(): number;
   preciseNow(now: number): number;
@@ -22,8 +21,7 @@ export interface PreparedStartHost<Batch> {
   framed(): boolean;
   inFrame(run: () => void): void;
   posed(): void;
-  fired(batch: Batch): void;
-  dropped(batch: Batch): void;
+  marks: { fired(batch: Batch): void; dropped(batch: Batch): void };
   drain(): void;
 }
 
@@ -52,7 +50,7 @@ export class PreparedStart<Batch> {
       return;
     }
     const host = this._host;
-    host.fired(armed.batch);
+    host.marks.fired(armed.batch);
     const told = armed.at !== undefined;
     const at = this.startOf(armed);
     tickAround(host.morphs()?.bending() ?? []);
@@ -63,7 +61,7 @@ export class PreparedStart<Batch> {
   drop(): void {
     const armed = this.disarm();
     if (armed) {
-      this._host.dropped(armed.batch);
+      this._host.marks.dropped(armed.batch);
     }
   }
 
@@ -99,8 +97,9 @@ export class PreparedStart<Batch> {
     const lag = this._host.lag(precise);
     const armed: Armed<Batch> = { batch, due: precise - lag, begins: nextFire(painted, precise) - lag };
     this._armed = armed;
-    const view = this._host.view();
-    this._host.hold.pose(this._host.root());
+    const root = this._host.root();
+    const view = root?.ownerDocument.defaultView;
+    this._host.hold.pose(root);
     this._host.posed();
     if (!now || !this._host.framed() || this._host.paused()) {
       this._host.morphs()?.pose();
@@ -162,7 +161,7 @@ export class PreparedStart<Batch> {
   protected stopWaiting(armed: Armed<Batch>): void {
     clearTimeout(armed.timer);
     if (armed.frame !== undefined) {
-      this._host.view()?.cancelAnimationFrame?.(armed.frame);
+      this._host.root()?.ownerDocument.defaultView?.cancelAnimationFrame?.(armed.frame);
       armed.frame = undefined;
     }
   }
