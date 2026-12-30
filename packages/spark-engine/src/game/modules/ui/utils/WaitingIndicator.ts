@@ -2,6 +2,7 @@ import { PRESENCE_ATTRIBUTE } from "../../../../../../sparkle-style-transformer/
 import { hasFiniteHideMotion } from "../../../core/utils/presenceStyleBlocks";
 import type { Element } from "../classes/helpers/Element";
 import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
+import { namesAround, namesOf } from "./elementNames";
 
 export type IndicatorMode = "initial" | "show" | "settled" | "hidden";
 
@@ -76,7 +77,7 @@ export class WaitingIndicator {
   }
 
   protected hides(target: string, el: Element): boolean {
-    return hasFiniteHideMotion(this._host.styles(), [...new Set([target, ...el.name.split(/\s+/).filter(Boolean)])]);
+    return hasFiniteHideMotion(this._host.styles(), [...new Set([target, ...namesOf(el)])], namesAround(el.parent));
   }
 
   protected current(turns: Turn[]): Turn[] {

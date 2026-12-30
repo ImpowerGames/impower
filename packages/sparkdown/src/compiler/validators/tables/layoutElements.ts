@@ -8,7 +8,7 @@ import {
 } from "../../syntax/layoutElementNames";
 import { layoutKinds, type Sparkle } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameJson, sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { sameJson, sameStrings, SPARKLE_AUTHORED, SPARKLE_DECLARED, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
 type Trees = NonNullable<Sparkle>;
 
@@ -65,9 +65,14 @@ export const STRUCT_ELEMENTS: DerivedTable<string, StructElementNames> = {
   equal: sameJson,
 };
 
-const findInTrees = <T>(read: ProjectReadView, find: (elements: SparkleElementNames) => T | undefined): T | undefined => {
+const findInTrees = <T>(
+  read: ProjectReadView,
+  authored: boolean,
+  find: (elements: SparkleElementNames) => T | undefined,
+): T | undefined => {
   for (const kind of SPARKLE_KINDS) {
     for (const name of read.get(SPARKLE_ORDER, kind)) {
+      if (read.get(SPARKLE_AUTHORED, [kind, name]) !== authored) continue;
       const found = find(read.get(SPARKLE_ELEMENTS, [kind, name]));
       if (found !== undefined) return found;
     }
@@ -88,6 +93,26 @@ export const ELEMENT_NAMED: DerivedTable<string, boolean> = {
     read.get(SPARKLE_NAMES, "layouts").some((layout) => read.get(LAYOUT_KINDS, layout).includes(name)),
 };
 
+export const LINE_NAMES: DerivedTable<readonly [SparkleKind, string], readonly string[]> = {
+  name: "lineNames",
+  compute: (key, read) => read.get(SPARKLE_ELEMENTS, key)[read.get(SPARKLE_AUTHORED, key) ? "named" : "filled"],
+  equal: sameStrings,
+};
+
+const structLineNames = (read: ProjectReadView): string[] =>
+  read
+    .names("layout")
+    .filter((layout) => !read.get(SPARKLE_DECLARED, ["layouts", layout]) || read.get(SPARKLE_AUTHORED, ["layouts", layout]))
+    .flatMap((layout) => read.get(STRUCT_ELEMENTS, layout).named);
+
+export const LINE_ELEMENT_NAMED: DerivedTable<string, boolean> = {
+  name: "lineElementNamed",
+  compute: (name, read) =>
+    SPARKLE_KINDS.some((kind) => read.get(SPARKLE_NAMES, kind).some((tree) => read.get(LINE_NAMES, [kind, tree]).includes(name))) ||
+    structLineNames(read).includes(name) ||
+    read.get(SPARKLE_NAMES, "layouts").some((layout) => read.get(LAYOUT_KINDS, layout).includes(name)),
+};
+
 export const CONTENT_NAMED: DerivedTable<string, boolean> = {
   name: "contentNamed",
   compute: (name, read) => inLayouts(read, name, "content"),
@@ -95,30 +120,32 @@ export const CONTENT_NAMED: DerivedTable<string, boolean> = {
 
 export const ELEMENT_OF_CLASS: DerivedTable<string, string | undefined> = {
   name: "elementOfClass",
-  compute: (name, read) => findInTrees(read, ({ classed }) => classed.find(([word]) => word === name)?.[1]),
+  compute: (name, read) => findInTrees(read, true, ({ classed }) => classed.find(([word]) => word === name)?.[1]),
 };
 
 export const ELEMENT_CLOSE_MATCH: DerivedTable<string, string | undefined> = {
   name: "elementCloseMatch",
   compute: (name, read) => {
     const candidates = new Set<string>();
-    findInTrees(read, ({ named }) => {
-      for (const candidate of named) candidates.add(candidate);
-      return undefined;
-    });
+    for (const kind of SPARKLE_KINDS) {
+      for (const tree of read.get(SPARKLE_ORDER, kind)) {
+        for (const candidate of read.get(LINE_NAMES, [kind, tree])) candidates.add(candidate);
+      }
+    }
     for (const layout of read.get(SPARKLE_NAMES, "layouts")) {
       for (const candidate of read.get(LAYOUT_KINDS, layout)) candidates.add(candidate);
     }
-    for (const layout of read.names("layout")) {
-      for (const candidate of read.get(STRUCT_ELEMENTS, layout).named) candidates.add(candidate);
-    }
+    for (const candidate of structLineNames(read)) candidates.add(candidate);
     return closeMatch(name, candidates);
   },
 };
 
 export const ELEMENT_LABEL: DerivedTable<string, string | undefined> = {
   name: "elementLabel",
-  compute: (target, read) => findInTrees(read, ({ labels }) => labels.find((label) => matchesSelector(label, target))),
+  compute: (target, read) => {
+    const labelled = ({ labels }: SparkleElementNames) => labels.find((label) => matchesSelector(label, target));
+    return findInTrees(read, true, labelled) ?? findInTrees(read, false, labelled);
+  },
 };
 
 export const LAYOUT_NAMED: DerivedTable<string, boolean> = {

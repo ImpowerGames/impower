@@ -4,6 +4,7 @@ import {
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
+import { tickAround } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -94,6 +95,7 @@ export default class PresencePlayer {
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
     protected turns?: PresenceTurns,
+    protected bending: () => readonly Element[] = () => [],
   ) {}
 
   protected animations(element: Element): Animation[] {
@@ -167,6 +169,7 @@ export default class PresencePlayer {
       ...carried,
     ];
     const timed = started.filter(finite);
+    tickAround([...(turned ? [element] : []), ...this.bending()]);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
     );

@@ -1,4 +1,5 @@
 import type AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
+import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import type { MorphPlayback } from "../morph/MorphPlayback";
 
 export const PREPARED_FRAME_MS = 1000 / 60;
@@ -51,6 +52,7 @@ export class PreparedStart<Batch> {
     const host = this._host;
     host.fired(armed.batch);
     const at = this.startOf(armed);
+    tickAround(host.morphs()?.bending() ?? []);
     host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }

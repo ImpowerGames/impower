@@ -134,7 +134,7 @@ export class TimedAnimation {
   }
   finish() {
     this._start = timeline.currentTime - this.end / this.playbackRate;
-    this._hold = null;
+    this._hold = this.end;
     this.update(true);
   }
   cancel() {

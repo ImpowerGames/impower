@@ -167,7 +167,7 @@ describe("a selection on the program the last route was planned on", () => {
     });
     try {
       const box = () =>
-        Array.from(h.overlay.querySelectorAll<HTMLElement>(".layouttextbox .textletter"))
+        Array.from(h.overlay.querySelectorAll<HTMLElement>(".textbox .textletter"))
           .map((l) => l.textContent)
           .join("");
       await h.compile();
@@ -192,7 +192,7 @@ describe("a selection on the program the last route was planned on", () => {
     });
     try {
       const column = () =>
-        Array.from(h.overlay.querySelectorAll<HTMLElement>(".textstreamcolumn > *")).map((el) => el.textContent?.trim() ?? "");
+        Array.from(h.overlay.querySelectorAll<HTMLElement>(".page > *")).map((el) => el.textContent?.trim() ?? "");
       await h.compile();
       await h.select(lineIn(source, "Cold air"));
       await settle(40);

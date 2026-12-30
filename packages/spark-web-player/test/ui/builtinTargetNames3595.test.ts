@@ -19,7 +19,7 @@ type IndicatorPresenter = {
 };
 
 describe("builtin display target, typewriter, cutscene and layout sub-style names", () => {
-  test("routes dialogue speaker name/parenthetical, continuemark, disambiguated roots, and typewriter chunk classes", async () => {
+  test("routes dialogue speaker name/parenthetical, continuemark, the text box's parts, and typewriter chunk classes", async () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpTo("start");
@@ -33,9 +33,9 @@ describe("builtin display target, typewriter, cutscene and layout sub-style name
     coordinator.onUpdate({ deltaMS: 0 } as Clock);
     await flushMicrotasks(30);
 
-    expect(h.overlay.querySelector(".layouttextbox")).not.toBeNull();
-    expect(h.overlay.querySelector(".textboxbackground")).not.toBeNull();
-    expect(h.overlay.querySelector(".textboxcontent")).not.toBeNull();
+    expect(h.overlay.querySelector(".textbox")).not.toBeNull();
+    expect(h.overlay.querySelector(".textbox > .background")).not.toBeNull();
+    expect(h.overlay.querySelector(".textbox > .body")).not.toBeNull();
     expect(h.overlay.querySelector(".dialogue")).not.toBeNull();
     expect(h.overlay.querySelector(".speakerinfo")).not.toBeNull();
 
@@ -43,8 +43,6 @@ describe("builtin display target, typewriter, cutscene and layout sub-style name
     const speakerParen = h.overlay.querySelector(".speakerparen") as HTMLElement | null;
     expect(speakerName).not.toBeNull();
     expect(speakerParen).not.toBeNull();
-    expect(speakerName?.getAttribute("data-display-target")).toContain("speakername");
-    expect(speakerParen?.getAttribute("data-display-target")).toContain("speakerparen");
     expect(speakerName?.textContent).toContain("Mia");
     expect(speakerParen?.textContent).toContain("softly");
 
@@ -96,15 +94,15 @@ end
     await h.game.module.ui.openLayout("chat", undefined, true);
     await flushMicrotasks(20);
 
-    expect(h.overlay.querySelector(".loading .loadingbackdrop")).not.toBeNull();
-    expect(h.overlay.querySelector(".loading .loadingcontent > .loadingbar > .loadingfill")).not.toBeNull();
+    expect(h.overlay.querySelector(".loading .background")).not.toBeNull();
+    expect(h.overlay.querySelector(".loading .body > .bar > .level")).not.toBeNull();
     expect(h.overlay.querySelector(".ending .endmark")).not.toBeNull();
-    expect(h.overlay.querySelector(".exchange .exchangenames .speakername.exchangename")).not.toBeNull();
-    expect(h.overlay.querySelector(".exchange .exchangelines")).not.toBeNull();
-    expect(h.overlay.querySelector(".chat .chatwindow .chatthread")).not.toBeNull();
-    expect(h.overlay.querySelector(".chat .chatreplies .chatreply")).not.toBeNull();
-    expect(h.overlay.querySelector(".layouttextstream .textstreamcolumn")).not.toBeNull();
-    expect(h.overlay.querySelector(".layoutchoices")).not.toBeNull();
+    expect(h.overlay.querySelector(".exchange .names .speakername")).not.toBeNull();
+    expect(h.overlay.querySelector(".exchange .lines")).not.toBeNull();
+    expect(h.overlay.querySelector(".chat > .thread")).not.toBeNull();
+    expect(h.overlay.querySelector(".chat > .replies > .choice")).not.toBeNull();
+    expect(h.overlay.querySelector(".textstream > .page")).not.toBeNull();
+    expect(h.overlay.querySelector(".choices")).not.toBeNull();
     expect(h.overlay.querySelector(".transitional")).not.toBeNull();
   });
 

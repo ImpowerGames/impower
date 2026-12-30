@@ -75,7 +75,7 @@ end
     expect(shownText(h, "dialogue")).toBe("Hello.");
     const frame = {
       textbox: ids(h, "textbox"),
-      background: ids(h, "textboxbackground"),
+      background: ids(h, "background"),
       indicator: ids(h, "continuemark"),
     };
     expect(frame.textbox).toHaveLength(1);
@@ -90,7 +90,7 @@ end
     expect(findAll(h, "speakername")).toEqual([]);
     expect({
       textbox: ids(h, "textbox"),
-      background: ids(h, "textboxbackground"),
+      background: ids(h, "background"),
       indicator: ids(h, "continuemark"),
     }).toEqual(frame);
   });
@@ -132,7 +132,7 @@ end
     expect(Object.keys(beat(h).text)).toEqual(["note"]);
     expect(mounted(h)).toEqual(["note"]);
     expect(findAll(h, "textbox")).toEqual([]);
-    expect(findAll(h, "note")).toHaveLength(1);
+    expect(findAll(h, "note").map(({ parent }) => parent?.name)).toEqual(["layouts", "paper"]);
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");

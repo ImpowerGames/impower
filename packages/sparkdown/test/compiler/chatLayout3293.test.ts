@@ -54,21 +54,21 @@ describe("the built-in chat layout (I-3293)", () => {
     const names = childNames(program.sparkle?.layouts?.chat);
     expect(names).toEqual(
       expect.arrayContaining([
-        "chatwindow",
-        "stream.chatthread",
-        "template.chatmessage",
-        "chatbody",
-        "chatname",
+        "stream.thread",
+        "template.message",
+        "row",
+        "avatar",
+        "body",
+        "name",
         "speakername",
-        "avatar.chatavatar",
-        "chatbubble",
-        "chattyping",
-        "chattext",
+        "bubble",
+        "typing",
+        "dot",
         "content",
-        "template.chatnote",
-        "chatreplies",
-        "choice.0.chatreply",
-        "choice.5.chatreply",
+        "template.note",
+        "replies",
+        "choice.0",
+        "choice.5",
       ]),
     );
   });
@@ -81,52 +81,49 @@ describe("the built-in chat layout (I-3293)", () => {
   test("the chat's styles and the typing dots' animation are built in", () => {
     const { program } = compiled(STORY);
     for (const name of [
-      "chatwindow",
-      "chatthread",
-      "chatmessage",
-      "chatbody",
-      "chatname",
-      "chatrow",
-      "chatavatar",
-      "chatbubble",
-      "chattyping",
-      "chatdot",
-      "chattext",
-      "chatnote",
-      "chatreplies",
-      "chatreply",
+      "thread",
+      "message",
+      "avatar",
+      "body",
+      "name",
+      "speakername",
+      "bubble",
+      "typing",
+      "dot",
+      "note",
+      "replies",
+      "choice",
     ]) {
-      expect(program.styles?.[name], name).toBeDefined();
+      expect(program.styles?.chat?.[`>> ${name}`], name).toBeDefined();
     }
     expect(program.context?.["animation"]?.["dotpulse"]).toBeDefined();
   });
 
-  test("an author's style named for a chat class changes its look", () => {
-    const { program, found } = compiled(`override style.chatbubble {
-  background_color = "#3a3a3c"
-  padding = "12px 16px"
-}
-
-override style.chatavatar {
-  width = "48px"
-  height = "48px"
+  test("an author's nested rule for a part of the chat changes that part's look and keeps the rest of it", () => {
+    const { program, found } = compiled(`override style.chat {
+  (>> bubble) {
+    background_color = "#3a3a3c"
+    padding = "12px 16px"
+  }
+  (>> avatar) {
+    width = "48px"
+    height = "48px"
+  }
 }
 
 ${STORY}`);
     expect(found).toEqual([]);
-    expect(program.styles?.chatbubble).toMatchObject({ background_color: "#3a3a3c", padding: "12px 16px" });
-    expect(program.styles?.chatavatar).toMatchObject({ width: "48px", height: "48px" });
+    expect(program.styles?.chat[">> bubble"]).toMatchObject({ background_color: "#3a3a3c", padding: "12px 16px", border_radius: "24px" });
+    expect(program.styles?.chat[">> avatar"]).toMatchObject({ width: "48px", height: "48px", border_radius: "50%" });
   });
 
   test.each([false, true])(
     "the built-in streams set their pacing with props, and an author's own `layout chat` replaces them with no diagnostic (builtins seeded: %s)",
     (seedBuiltinsIntoStory) => {
       const text = `replace layout chat {
-  chatwindow {
-    stream.chatthread #advance=auto #pause=1s #stack=bottom {
-      template.chatmessage #kind=dialogue { text }
-      template.chatnote #kind=action { text }
-    }
+  stream.thread #advance=auto #pause=1s #stack=bottom {
+    template.message #kind=dialogue { text }
+    template.note #kind=action { text }
   }
 }
 

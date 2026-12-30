@@ -33,7 +33,7 @@ const HUD = `layout hud {
 `;
 
 describe("a layout and an element with the same name", () => {
-  test("the built-in textbox layout is kept apart from its textbox element", async () => {
+  test("the built-in textbox layout is one element, its root", async () => {
     const h = createDOMHarness(`scene start\n  Hello there.\nend\n`, 1, {
       reactive: true,
       autoOpenAll: false,
@@ -47,11 +47,11 @@ describe("a layout and an element with the same name", () => {
       "stage",
       "main",
       "curtain",
-      "layouttextbox",
+      "textbox",
     ]);
     const named = [...h.overlay.querySelectorAll<HTMLElement>(".textbox")];
     expect(named).toHaveLength(1);
-    expect(named[0]!.parentElement).toBe(roots[3]);
+    expect(named[0]).toBe(roots[3]);
     expect(h.game.module.ui.findIds("textbox")).toEqual([(named[0] as any).__sdId]);
     expect(named[0]!.querySelector(".action > .content")?.textContent).toContain(
       "Hello there.",
@@ -60,21 +60,19 @@ describe("a layout and an element with the same name", () => {
 
   test("an author's self-named layout opens and closes by its name", async () => {
     const h = await opened(HUD, "hud");
-    expect(h.overlay.querySelector(".layouthud"), h.overlay.innerHTML).not.toBeNull();
+    expect(h.overlay.querySelectorAll(".hud"), h.overlay.innerHTML).toHaveLength(2);
     await h.game.module.ui.applyLayoutInstructions(
       [{ control: "close", name: "hud" }],
       true,
     );
     await flushMicrotasks(10);
-    expect(h.overlay.querySelector(".layouthud")).toBeNull();
     expect(h.overlay.querySelector(".hud")).toBeNull();
   });
 
-  test("an author's self-named layout gives its name to the element, not the root", async () => {
+  test("the root of an author's self-named layout has its plain name, and a line written to the name goes to the element", async () => {
     const h = await opened(HUD, "hud");
-    const root = h.overlay.querySelector<HTMLElement>(".layouthud");
+    const root = h.overlay.querySelector<HTMLElement>(".layouts > .hud");
     expect(root, h.overlay.innerHTML).not.toBeNull();
-    expect(root!.matches(".hud")).toBe(false);
     const element = root!.querySelector<HTMLElement>(":scope > .hud");
     expect(element, h.overlay.innerHTML).not.toBeNull();
     expect(h.game.module.ui.findIds("hud")).toEqual([(element as any).__sdId]);
@@ -92,7 +90,6 @@ describe("a layout and an element with the same name", () => {
     );
     const root = h.overlay.querySelector<HTMLElement>(".layouts > .panel");
     expect(root, h.overlay.innerHTML).not.toBeNull();
-    expect(h.overlay.querySelector(".layoutpanel")).toBeNull();
     expect(h.game.module.ui.findIds("panel")).toEqual([(root as any).__sdId]);
   });
 });

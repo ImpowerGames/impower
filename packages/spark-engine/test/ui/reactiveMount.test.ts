@@ -38,8 +38,8 @@ describe.each(["system", "dark"])("reactive mount (Phase 3 I1), ui.color_scheme 
       .snapshotFiltered("ui/create")
       .map((m: any) => m.params?.name);
     expect(created).toContain("loading");
-    expect(created).toContain("loadingbar");
-    expect(created).toContain("loadingfill");
+    expect(created).toContain("bar");
+    expect(created).toContain("level");
     expect(created).toContain("main");
     expect(created).toContain("mask shadow_1");
   });
