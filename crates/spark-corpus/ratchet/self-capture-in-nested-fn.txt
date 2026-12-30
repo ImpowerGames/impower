@@ -1,0 +1,5 @@
+basic-luau-line-3548-exact-shape
+colon-method-body-nested-iife-captures-self
+dot-method-body-with-self-user-param-nested-iife-captures-self
+dot-vs-colon-dispatch-dotted-name-fn-def-dot-does-not-prepend-self
+regression-direct-self-field-read-in-colon-body-still-works

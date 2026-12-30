@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { TextInstruction } from "../../src/game/core/types/Instruction";
-import { PAGE_COLUMN, PageChannel } from "../../src/game/modules/ui/channels/PageChannel";
+import { PageChannel } from "../../src/game/modules/ui/channels/PageChannel";
 import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
-import { PAGE_SCROLLER, type PageEntry } from "../../src/game/modules/ui/types/PageState";
+import { PAGE, PAGE_SCROLLER, type PageEntry } from "../../src/game/modules/ui/types/PageState";
 
 const says = (text: string, more: Partial<TextInstruction> = {}): TextInstruction => ({ control: "show", text, ...more }) as TextInstruction;
 
@@ -18,16 +18,18 @@ function pageOf() {
     simulating: false,
     ended: false,
     lag: 0,
-    column: new Element(inner, "column", "div", PAGE_COLUMN) as Element | undefined,
+    column: new Element(inner, "column", "div", PAGE) as Element | undefined,
   };
   const log: string[] = [];
   const written: { id: string; words: string; instant: boolean; time?: number; shown?: number }[] = [];
   const clicks = new Map<string, () => void>();
+  const noted: string[] = [];
   let made = 0;
   const page = new PageChannel(
     store,
     {
-      findElements: (target) => (target === PAGE_COLUMN && now.column ? [now.column] : []),
+      page: () => now.column,
+      notePageElement: (el) => void noted.push(el.id),
       listen: (_event, id, respond) => clicks.set(id, () => respond({} as never)),
     },
     { resumeTime: ({ time, lag }: { time?: number; lag?: number }, fresh: boolean) => (time == null || fresh ? time : time + 1000 + (lag ?? 0)) } as never,
@@ -43,7 +45,8 @@ function pageOf() {
       storyLag: () => now.lag,
       createElement: (parent, state) => {
         const el = new Element(parent, `e${(made += 1)}`, state.type ?? "div", state.name ?? "");
-        log.push(`create ${el.id} ${el.name}`);
+        const kind = state.attributes?.["data-kind"];
+        log.push(`create ${el.id} ${el.name}${kind ? ` #kind=${kind}` : ""}`);
         return el;
       },
       updateElement: (el, state) => log.push(`update ${el.id} ${JSON.stringify(state.attributes)}`),
@@ -58,7 +61,7 @@ function pageOf() {
     page.shown(key);
     page.record(key, false, (before) => ({ keep: before.length, entries }));
   };
-  return { page, store, log, written, clicks, now, beat };
+  return { page, store, log, written, clicks, noted, now, beat };
 }
 
 describe("the text page", () => {
@@ -70,13 +73,14 @@ describe("the text page", () => {
     t.page.show(false, 100);
     expect(t.log).toEqual([
       'update scroller {"data-follow":"end"}',
-      "create e1 textstreamaction",
+      "create e1 line #kind=action",
       "create e2 text",
-      "create e3 textstreamrule",
-      "create e4 textstreamdialogue",
-      "create e5 textstreamname accent",
+      "create e3 rule",
+      "create e4 line #kind=dialogue",
+      "create e5 name accent",
       "create e6 text",
     ]);
+    expect(t.noted).toEqual(["e1", "e2", "e3", "e4", "e5", "e6"]);
     expect(t.written).toEqual([
       { id: "e1", words: "One", instant: true, time: undefined, shown: 0 },
       { id: "e4", words: "Two", instant: false, time: 100, shown: 1 },
@@ -128,7 +132,7 @@ describe("the text page", () => {
     t.beat("1", action("One"));
     t.page.show(true);
     t.page.end("error" as never);
-    expect(t.log.at(-1)).toBe("create e3 textstreamend alert");
+    expect(t.log.at(-1)).toBe("create e3 closing alert");
     t.page.end(null);
     expect(t.log.at(-1)).toBe("destroy e3");
     expect(t.page.entries).toEqual([action("One")]);
@@ -144,7 +148,7 @@ describe("the text page", () => {
     t.page.retime(100, { line: 300, words: 300 });
     t.now.column = undefined;
     t.page.mounted();
-    t.now.column = new Element(null, "again", "div", PAGE_COLUMN);
+    t.now.column = new Element(null, "again", "div", PAGE);
     t.page.mounted();
     expect(t.written.map(({ words, instant, time }) => [words, instant, time])).toEqual([
       ["One", true, undefined],

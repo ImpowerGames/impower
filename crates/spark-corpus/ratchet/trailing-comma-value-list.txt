@@ -13,6 +13,7 @@ an-unindented-if-expression-after-the-comma-after-comment-and-b-25200e4d
 an-unindented-if-expression-after-the-comma-an-assignment-on-th-152183ce
 an-unindented-if-expression-after-the-comma-its-clauses-indented
 local-a-cast-on-the-next-line-and-on-the-same-line
+local-a-comparison-on-the-next-line-and-on-the-same-line
 local-a-name-continued-by-a-member-line
 local-a-name-continued-by-an-operator-line
 local-a-name-on-the-comma-s-line-continued-by-an-operator-line
@@ -23,7 +24,9 @@ local-after-a-comment
 local-an-anonymous-function-on-the-next-line
 local-an-if-expression-on-the-next-line
 local-blank-and-comment-lines-between
+local-call-on-the-next-line
 local-earlier-slot-untouched
+local-literals-on-the-next-line-and-on-the-same-line
 local-next-line
 local-targets-continued-too
 local-three-lines

@@ -652,7 +652,7 @@ impl Scene {
 ///
 /// let program = Arc::new(Program::from_bytes(&story.pack())?);
 /// let library = Arc::new(spark_stdlib::library());
-/// let (mut vm, _) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
+/// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
 /// let arguments = [SurfaceValue::Number(1.0), SurfaceValue::Number(2.0)];
 ///
 /// assert_eq!(vm.call("add", &arguments)?.values, [SurfaceValue::Number(3.0)]);

@@ -29,6 +29,9 @@ const bendsOf = (message: IMessage): StyleBendsParams | undefined => {
   return PresenceElementsMessage.type.isRequest(request) ? request.params.bend : undefined;
 };
 
+export const carriedBends = (messages: readonly IMessage[]): Set<string> =>
+  new Set(messages.flatMap((message) => bendsOf(message)?.choices.map(({ element }) => element) ?? []));
+
 export class SettledPictures {
   constructor(
     protected readonly _store: UIStateStore,
@@ -44,7 +47,7 @@ export class SettledPictures {
     if (!this._port.program()?.styleImages) {
       return [];
     }
-    const carried = new Set(sent.flatMap((message) => bendsOf(message)?.choices.map(({ element }) => element) ?? []));
+    const carried = carriedBends(sent);
     const changing = this._styleImages.changedOnceSettled(bending.filter(({ id }) => !carried.has(id)));
     if (changing.length === 0) {
       return [];

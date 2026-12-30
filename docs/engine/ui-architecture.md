@@ -119,7 +119,7 @@ A hook is a list of calls on the collaborators, and the order of the calls is it
 | `wireBeat` | `composer`, `motions`, `swaps`, `timeline` |
 | `wireReconciler` | `reconciler`, `mounts` |
 | `wireNavigator` | `navigator`, `gameScreens` |
-| `wireElements` | `showing`, `displayTargets`, `elements`, `roots`, `events` |
+| `wireElements` | `showing`, `elements`, `roots`, `events` |
 | `wireLayouts` | `closedLayouts`, `screenLayouts` |
 | `wirePlayback` | `playback`, `cutscenes` |
 | `wireWords` | `text`, `page` |
@@ -138,17 +138,16 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | File | Owned state and responsibilities |
 | --- | --- |
 | `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. |
-| `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_mayClearKinds`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_placements`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
+| `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_placements`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
 | `packages/spark-engine/src/game/modules/ui/inspect/UndeclaredTargets.ts` | `_warned`. Warns once for a write to a target that no layout declares. |
 
 ### Layer 1: the element tree and the composed beat
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/tree/ElementTree.ts` | `screenEdits`, `_root`, `_byId`, `_revision`, `_searchesRevision`, `_searches`, `_elementPaths`, `_writtenNames`, `_contentKinds`, `_layoutRoots`, `_templateKinds`, `_limits`, `_streamElements`, `_castElements`, `_slots`, `_displayTargetMarks`, `_entryUpdates`, `_events`, `_changes`. The mounted elements, the listeners on them, and every search for the elements of a target. |
+| `packages/spark-engine/src/game/modules/ui/tree/ElementTree.ts` | `screenEdits`, `_root`, `_byId`, `_revision`, `_searchesRevision`, `_searches`, `_elementPaths`, `_writtenNames`, `_contentKinds`, `_layoutRoots`, `_templateKinds`, `_limits`, `_streamElements`, `_castElements`, `_pageElements`, `_slots`, `_entryUpdates`, `_events`, `_changes`. The mounted elements, the listeners on them, and every search for the elements of a target. |
 | `packages/spark-engine/src/game/modules/ui/tree/ScreenElements.ts` | No state. Creates, updates, moves and destroys an element: changes the tree and sends the message. |
 | `packages/spark-engine/src/game/modules/ui/tree/RootElements.ts` | No state. The root element, the element that holds the layouts, and the style sheets. |
-| `packages/spark-engine/src/game/modules/ui/tree/DisplayTargetMarks.ts` | `_changed`. Marks the elements that style rules on what is showing depend on. |
 | `packages/spark-engine/src/game/modules/ui/tree/ElementEvents.ts` | No state. Starts and stops the page's reports of an event on a target, and runs the script a layout gives for one. |
 | `packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts` | `_uiBatch`, `_uiBatchScheduled`, `_alone`, `_compose`, `_mountOwners`, `_realizationChange`, `_uiOps`, `_exitReports`, `_beatSerial`, `_beatTimed`, `_named`, `_beatRemovals`, `group`, `_marks`, `_words`, `holds`, `_left`. The one gateway to the page: gathers messages into a batch, or into one composed beat the page applies at once. |
 | `packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts` | `_beat`, `_behind`, `_accompanying`, `_lineClock`, `_settlingMotion`, `_beatPictures`, `_leftPictures`, `_collectingBeatPictures`. The motions of the beat on screen and those the lines before it left running, the pictures of both that a click still has to finish, the elements a picture line plays effects on, when its words start, and when the page of a stream with `#swap=wait` starts on a line with words. |

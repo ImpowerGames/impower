@@ -42,6 +42,7 @@ const PROPERTY_NAMES = [
   "text-decoration-color",
 ];
 const TRANSITION_PROPERTY_NAMES = [...PROPERTY_NAMES, "layout"];
+const OVERFLOWS = ["visible", "hidden", "clip", "scroll", "auto", true, false];
 const COLORS = ["transparent", { $type: "color" }];
 
 export const schema_style: Create<Schema<any>> = () => {
@@ -51,9 +52,9 @@ export const schema_style: Create<Schema<any>> = () => {
     displayed: [true, false],
     visible: [true, false],
     interactable: [true, false],
-    overflow: [true, false],
-    overflow_x: [true, false],
-    overflow_y: [true, false],
+    overflow: OVERFLOWS,
+    overflow_x: OVERFLOWS,
+    overflow_y: OVERFLOWS,
     opacity: [1.01, 0, 1],
     margin: [GRID_STEP, 0, Math.pow(GRID_STEP, 2), "auto"],
     margin_top: [GRID_STEP, 0, Math.pow(GRID_STEP, 2), "auto"],

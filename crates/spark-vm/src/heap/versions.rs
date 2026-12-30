@@ -9,7 +9,7 @@ use core::fmt;
 use core::ops::{Deref, DerefMut};
 
 use super::arena::Key;
-use super::changes::Noted;
+use super::changes::{Changes, Noted};
 use super::table::key_error;
 use super::{Heap, SLOT_BYTES, SetError, Table, TableId, TableVersionId};
 use crate::value::Value;
@@ -157,12 +157,32 @@ impl Heap {
     ///
     /// [`WriteError::Stale`] when the id names no table the heap holds, and [`WriteError::Frozen`] when the table is frozen. Nothing is noted or copied then.
     pub fn table_mut(&mut self, table: TableId) -> Result<TableMut<'_>, WriteError> {
+        self.written_as(table, Changes::story_wrote_table)
+    }
+
+    /// A table to write that no script reaches, in which a library function keeps something of its own between two calls, as a walk keeps its place.
+    ///
+    /// It is handed out as [`Heap::table_mut`] hands one out, and the next snapshot hears of the write, so a story that goes back goes back in it too. The write summary and the changed set do not, since the story wrote nothing.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Heap::table_mut`].
+    pub fn own_table_mut(&mut self, table: TableId) -> Result<TableMut<'_>, WriteError> {
+        self.written_as(table, Changes::touched_table)
+    }
+
+    /// A table to write, whose write `note` tells the lists of.
+    fn written_as(
+        &mut self,
+        table: TableId,
+        note: fn(&mut Changes, TableId, &mut Noted),
+    ) -> Result<TableMut<'_>, WriteError> {
         if self.table(table).ok_or(WriteError::Stale)?.is_frozen() {
             return Err(WriteError::Frozen);
         }
         let version = self.own_version(table).ok_or(WriteError::Stale)?;
         let slot = self.tables.get_mut(table.0).ok_or(WriteError::Stale)?;
-        self.changes.story_wrote_table(table, &mut slot.noted);
+        note(&mut self.changes, table, &mut slot.noted);
         let held = self.versions.get_mut(version.0).ok_or(WriteError::Stale)?;
         Ok(TableMut {
             before: held.state.bytes(),

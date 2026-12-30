@@ -8,6 +8,7 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::ops::Bound;
 
 use spark_program::{
     Address, Assignment, Constant, DoneForm, Instruction, Mark, Place, PointerScope, Program,
@@ -82,7 +83,9 @@ pub(crate) struct Name {
     pub(crate) globals_table: bool,
     /// Whether the string is a dotted name, as `math.floor` is: a read of it reads the variable its first part names and indexes that by each part after it.
     pub(crate) dotted: bool,
-    /// Whether a read of the name is the library's function of that name whatever the table of globals holds: the library holds one, no instruction of the program assigns a variable of the name's first part, and the script has no scene or function of that part's name or of the whole. Luau reads such a name once, when the script loads, and reads every other through the table of globals each time.
+    /// Whether the library holds a constant or a namespace of that name, when an instruction reads a variable of the name.
+    pub(crate) library_value: bool,
+    /// Whether a read of the name is what the library holds under it whatever the table of globals holds: the library holds a function, a constant or a namespace of the name, no instruction of the program assigns a variable of the name's first part, and the script has no scene or function of that part's name or of the whole. Luau reads such a name once, when the script loads, and reads every other through the table of globals each time.
     pub(crate) imported: bool,
 }
 
@@ -154,6 +157,14 @@ impl Linked {
         self.flows.get(name).copied()
     }
 
+    /// The name after `name` among those of the program's scenes and functions that a script can write, in the order of their bytes, or the first where that is `None`.
+    pub(crate) fn name_after(&self, name: Option<&[u8]>) -> Option<&[u8]> {
+        let from = name.map_or(Bound::Unbounded, Bound::Excluded);
+        let mut names = self.flows.range::<[u8], _>((from, Bound::Unbounded));
+        let written = names.find(|(name, _)| is_script_name(name));
+        written.map(|(name, _)| &**name)
+    }
+
     /// The tag at `index` of the program's, or `None` when it holds no such tag.
     pub(crate) fn tag(&self, index: u32) -> Option<Arc<CompiledTag>> {
         self.tags.get(index as usize)?.clone()
@@ -168,6 +179,11 @@ impl Linked {
     pub(crate) fn globals(&self) -> &[GlobalName] {
         &self.globals
     }
+}
+
+/// Whether a script can write `name` for something of its own to call or read: a name that begins with two underscores is the compiler's.
+pub(super) fn is_script_name(name: &[u8]) -> bool {
+    !name.starts_with(b"__")
 }
 
 /// Resolves what the instructions of `program` name against `library`.
@@ -208,7 +224,8 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
         let script = linker.assigned.contains(first) || linker.flows.contains_key(first);
         name.dotted = !written.members.is_empty();
         name.globals_table = first == GLOBALS_TABLE && !name.dotted;
-        name.imported = name.function.is_some() && name.flow.is_none() && !script;
+        let held = name.function.is_some() || name.library_value;
+        name.imported = held && name.flow.is_none() && !script;
     }
     let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
     let targets = (0..symbols).map(|number| target_of(program, number));
@@ -463,8 +480,10 @@ impl<'program> Linker<'program> {
         let flow = self.flows.get(path.as_slice()).copied();
         let namespace = (!written.members.is_empty()).then_some(written.first);
         let function = self.linkage(&path, namespace);
+        let library_value = is_script_name(&path) && self.library.holds_value(&path);
         if let Some(held) = self.names.get_mut(name.get()) {
             held.flow = flow;
+            held.library_value = library_value;
             held.function = held.function.or(function);
         }
     }

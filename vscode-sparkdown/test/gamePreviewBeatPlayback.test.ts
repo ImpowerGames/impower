@@ -218,7 +218,7 @@ describe("the Game Preview's beat playback settings", () => {
     }
   });
 
-  it("declares its settings beside the cursor setting, following played choices on and the others off", () => {
+  it("declares its settings beside the cursor setting, following played choices and values on and the others off", () => {
     const preview = manifest.contributes.configuration.find(
       (c: { title: string }) => c.title === "Sparkdown Preview",
     );
@@ -233,7 +233,7 @@ describe("the Game Preview's beat playback settings", () => {
       type: "boolean",
       default: true,
       description:
-        "The stopped preview takes the options you last chose while playing.",
+        "The stopped preview takes the options you last chose while playing, and starts each scene with the values your last run brought into it.",
     });
     expect(preview.properties[AUTO_PLAY]).toEqual({
       type: "boolean",

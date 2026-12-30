@@ -83,18 +83,18 @@ layout main {
   }
   timing { duration = 0.3 }
 }
-define style.bubble {
+define style.balloon {
   (@initial) { animation = "pop", animation_duration = "0.3s" }
   (@show) { animation = "pop", animation_duration = "0.3s" }
   (@hide) { animation = "pop", animation_duration = "0.3s" }
 }
 layout main {
-  bubble
+  balloon
 }
 `);
-    const bubble = blockAfter(out, ".bubble {");
+    const balloon = blockAfter(out, ".balloon {");
     for (const presence of ["initial", "show", "hide"]) {
-      const block = blockAfter(bubble, `&${marked(presence)} {`);
+      const block = blockAfter(balloon, `&${marked(presence)} {`);
       expect(block).toMatch(/animation[\w-]*: [^;]*pop/);
       expect(block).toContain("animation-duration: 0.3s;");
     }

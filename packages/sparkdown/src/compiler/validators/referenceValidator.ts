@@ -264,9 +264,13 @@ export function wrongPropertyType(
   read: ProjectReadView,
 ): Reported | undefined {
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
-  if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
-  if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
-  return report(diagnostics["property-type"], { type: assigned.typeOf, type_expected: expected.label });
+  if (!expected || (assigned.cssText && declaration[0] === "style")) return undefined;
+  const taken = read.get(SCHEMA_SCALAR_TYPES, declaration);
+  const isNumberForWord = expected.words && assigned.holdsNumber && taken !== undefined;
+  if (!isNumberForWord && satisfiesExpectedType(assigned, expected)) return undefined;
+  const found = isNumberForWord ? "number" : assigned.typeOf;
+  if (taken?.includes(found)) return undefined;
+  return report(diagnostics["property-type"], { type: found, type_expected: expected.label });
 }
 
 function checkPropertyValue(

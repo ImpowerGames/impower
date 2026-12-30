@@ -75,7 +75,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   const composer: BeatComposer = new BeatComposer(
     store,
     { lineWatched: () => new Set(), showingWatched: () => now.watched },
-    { registerStyleBends: () => false, styleImageElements: () => [] },
+    { registerStyleBends: () => false, styleImageElements: () => [], unreportedStyleElements: () => [] },
     { afterBeat: () => [], now: () => [] },
     {
       wire,
@@ -88,7 +88,6 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       inside: (element, holders) => tree.inside(element, holders),
       showingClaims: () => new Map([...now.watched].filter((name) => timeline.exiting(name)).map((name) => [name, 1])),
       settlingElements: (beat) => timeline.settlingElements(beat),
-      markDisplayTargets: () => {},
       startMotions: (beat) => motions.startMotions(beat),
       settleBeat: (beat) => motions.settleBeat(beat),
       beatSent: (beat, waits) => motions.beatSent(beat, waits),

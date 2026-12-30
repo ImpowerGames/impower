@@ -79,7 +79,7 @@ define style.box {
   (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-override style.speakername {
+define style.speakername {
   position = "absolute"
   top = "44px"
   left = "9%"

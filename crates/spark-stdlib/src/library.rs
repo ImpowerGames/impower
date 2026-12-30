@@ -2,7 +2,7 @@
 
 use spark_vm::native::Library;
 
-use crate::story;
+use crate::{base, math, story};
 
 /// The library of every function this crate has.
 ///
@@ -17,12 +17,14 @@ use crate::story;
 /// let program = Arc::new(Program::from_bytes(&case.program)?);
 ///
 /// let library = Arc::new(spark_stdlib::library());
-/// assert!(Vm::new(program, library, CorpusHost, VmOptions::default()).is_ok());
+/// assert!(Vm::new(program, library, CorpusHost::new(), VmOptions::default()).is_ok());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[must_use]
 pub fn library() -> Library {
     let mut library = Library::new();
+    base::define(&mut library);
+    math::define(&mut library);
     story::define(&mut library);
     library
 }

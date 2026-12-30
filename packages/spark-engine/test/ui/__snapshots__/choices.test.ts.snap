@@ -576,7 +576,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-5",
-            "name": "layouttextbox",
+            "name": "textbox",
             "parent": "e-4",
             "style": undefined,
             "type": "div",
@@ -597,7 +597,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-6",
-            "name": "textbox",
+            "name": "background",
             "parent": "e-5",
             "style": undefined,
             "type": "div",
@@ -618,8 +618,8 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-7",
-            "name": "textboxbackground",
-            "parent": "e-6",
+            "name": "body",
+            "parent": "e-5",
             "style": undefined,
             "type": "div",
           },
@@ -639,8 +639,8 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-8",
-            "name": "textboxcontent",
-            "parent": "e-6",
+            "name": "continuemark",
+            "parent": "e-5",
             "style": undefined,
             "type": "div",
           },
@@ -660,8 +660,8 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-9",
-            "name": "continuemark",
-            "parent": "e-6",
+            "name": "text",
+            "parent": "e-8",
             "style": undefined,
             "type": "div",
           },
@@ -679,33 +679,12 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xl": 1920,
               "xs": 600,
             },
-            "content": undefined,
-            "element": "e-10",
-            "name": "text",
-            "parent": "e-9",
-            "style": undefined,
-            "type": "div",
-          },
-        },
-        {
-          "id": "req-23",
-          "kind": "request",
-          "method": "ui/create",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
             "content": {
               "text": "▼",
             },
-            "element": "e-11",
+            "element": "e-10",
             "name": "",
-            "parent": "e-10",
+            "parent": "e-9",
             "style": {
               "display": "inline",
             },
@@ -713,7 +692,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           },
         },
         {
-          "id": "req-24",
+          "id": "req-23",
           "kind": "request",
           "method": "ui/create",
           "params": {
@@ -728,9 +707,30 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-12",
+            "element": "e-11",
             "name": "action",
-            "parent": "e-8",
+            "parent": "e-7",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
+          "id": "req-24",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-12",
+            "name": "content",
+            "parent": "e-11",
             "style": undefined,
             "type": "div",
           },
@@ -750,7 +750,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-13",
-            "name": "content",
+            "name": "stroke",
             "parent": "e-12",
             "style": undefined,
             "type": "div",
@@ -771,8 +771,8 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-14",
-            "name": "stroke",
-            "parent": "e-13",
+            "name": "text",
+            "parent": "e-12",
             "style": undefined,
             "type": "div",
           },
@@ -780,7 +780,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
         {
           "id": "req-27",
           "kind": "request",
-          "method": "ui/create",
+          "method": "ui/update",
           "params": {
             "attributes": undefined,
             "breakpoints": {
@@ -791,11 +791,10 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-15",
-            "name": "text",
-            "parent": "e-13",
-            "style": undefined,
-            "type": "div",
+            "element": "e-12",
+            "style": {
+              "display": "none",
+            },
           },
         },
         {
@@ -812,9 +811,9 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-13",
+            "element": "e-4",
             "style": {
-              "display": "none",
+              "opacity": "1",
             },
           },
         },
@@ -823,6 +822,486 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           "kind": "request",
           "method": "ui/update",
           "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-15",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-30",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "portrait",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-31",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-16",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-32",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "elements": [
+        "e-16",
+      ],
+      "instant": true,
+      "instructions": [],
+      "target": "dialogue",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-33",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-1",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-34",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 0",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-35",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-2",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-36",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 1",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-37",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-3",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-38",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 2",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-39",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "text": null,
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-12",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-40",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "elements": [
+        "e-12",
+      ],
+      "instant": true,
+      "instructions": [],
+      "target": "action",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-41",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-15",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-42",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "portrait",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-43",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-16",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-44",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "elements": [
+        "e-16",
+      ],
+      "instant": true,
+      "instructions": [],
+      "target": "dialogue",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-45",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-1",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-46",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 0",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-47",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-2",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-48",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 1",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-49",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-3",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-50",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 2",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-51",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-12",
+            "style": {
+              "display": "none",
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    "id": "req-52",
+    "kind": "request",
+    "method": "ui/write-image",
+    "params": {
+      "elements": [
+        "e-12",
+      ],
+      "instant": true,
+      "instructions": [],
+      "target": "action",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
+        {
+          "id": "req-53",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
             "attributes": undefined,
             "breakpoints": {
               "lg": 1536,
@@ -838,508 +1317,8 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
           },
         },
-        {
-          "id": "req-30",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-16",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-31",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "portrait",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-32",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-17",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-33",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "elements": [
-        "e-17",
-      ],
-      "instant": true,
-      "instructions": [],
-      "target": "dialogue",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-34",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-1",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-35",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 0",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-36",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-2",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-37",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 1",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-38",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-3",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-39",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 2",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-40",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-13",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-41",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "elements": [
-        "e-13",
-      ],
-      "instant": true,
-      "instructions": [],
-      "target": "action",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-42",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-16",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-43",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "portrait",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-44",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-17",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-45",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "elements": [
-        "e-17",
-      ],
-      "instant": true,
-      "instructions": [],
-      "target": "dialogue",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-46",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-1",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-47",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 0",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-48",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-2",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-49",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 1",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-50",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-3",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-51",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 2",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-52",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-13",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-53",
-    "kind": "request",
-    "method": "ui/write-image",
-    "params": {
-      "elements": [
-        "e-13",
-      ],
-      "instant": true,
-      "instructions": [],
-      "target": "action",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
         {
           "id": "req-54",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-4",
-            "style": {
-              "opacity": "1",
-            },
-          },
-        },
-        {
-          "id": "req-55",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1354,14 +1333,14 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-9",
+            "element": "e-8",
             "style": {
               "display": null,
             },
           },
         },
         {
-          "id": "req-56",
+          "id": "req-55",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1376,7 +1355,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-13",
+            "element": "e-12",
             "style": {
               "display": null,
             },
@@ -1386,12 +1365,12 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     },
   },
   {
-    "id": "req-57",
+    "id": "req-56",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
       "elements": [
-        "e-13",
+        "e-12",
       ],
       "instant": true,
       "instructions": [
@@ -1429,7 +1408,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
     "params": {
       "messages": [
         {
-          "id": "req-58",
+          "id": "req-57",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -1444,7 +1423,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-9",
+            "element": "e-8",
             "style": {
               "display": null,
             },

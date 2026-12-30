@@ -123,7 +123,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const composer: BeatComposer = new BeatComposer(
     store,
     { lineWatched: () => new Set(), showingWatched: () => new Set() },
-    { registerStyleBends: (beat, c) => styles.registerStyleBends(beat, c), styleImageElements: () => styles.styleImageElements() },
+    { registerStyleBends: (beat, c) => styles.registerStyleBends(beat, c), styleImageElements: () => styles.styleImageElements(), unreportedStyleElements: () => styles.unreportedStyleElements() },
     { afterBeat: () => [], now: () => [] },
     {
       wire,
@@ -136,7 +136,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       inside: (element, holders) => tree.inside(element, holders),
       showingClaims: () => new Map(),
       settlingElements: (beat) => timeline.settlingElements(beat),
-      markDisplayTargets: () => {},
       startMotions: (beat) => motions.startMotions(beat),
       settleBeat: (beat) => motions.settleBeat(beat),
       beatSent: (beat, waits) => motions.beatSent(beat, waits),
@@ -362,7 +361,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     picture: named,
     sample,
     applying: () => page.applying,
-    draws: () => true,
     drawn: () => {
       const drawn = next() < 0.75;
       count(drawn ? "a line's picture carried and played" : "a picture the page could not play");

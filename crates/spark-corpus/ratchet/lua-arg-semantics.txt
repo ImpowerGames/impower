@@ -1,0 +1,3 @@
+newproxy-reports-userdata-type-cannot-spoof-it
+stdlib-value-held-in-a-local-reaches-the-variadic-body
+type-and-typeof-require-an-argument

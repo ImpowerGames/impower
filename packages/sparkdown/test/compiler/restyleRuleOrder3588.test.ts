@@ -25,15 +25,17 @@ const compileContext = (text: string): Record<string, any> => {
 
 describe("restyling a builtin style keeps the author's rule order", () => {
   it("places the author's nested rule after the author's base declarations", () => {
-    const style = compileContext(`define style.speakerinfo {
-  top = "22%"
-  margin_left = "11%"
-  (@screen_size(sm)) {
-    top = "19%"
-    margin_left = "5%"
+    const style = compileContext(`define style.dialogue {
+  (>> speakerinfo) {
+    top = "22%"
+    margin_left = "11%"
+    (@screen_size(sm)) {
+      top = "19%"
+      margin_left = "5%"
+    }
   }
 }
-`)["style"]["speakerinfo"];
+`)["style"]["dialogue"][">> speakerinfo"];
     const keys = Object.keys(style);
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("top"));
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("margin_left"));

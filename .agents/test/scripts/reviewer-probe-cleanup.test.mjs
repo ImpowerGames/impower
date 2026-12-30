@@ -262,16 +262,20 @@ fs.mkdirSync(path.join(directory,'contended','.git'),{recursive:true});
 fs.writeFileSync(guard,JSON.stringify({owner:coordinator}));
 const began=Date.now();
 const originalWait=Atomics.wait,exhausted=[];
-Atomics.wait=(...args)=>{if([11,12].includes(args[3]))exhausted.push(args[3]);return originalWait(...args);};
+Atomics.wait=(...args)=>{
+  if(args[3]<1000)return originalWait(...args);
+  exhausted.push(args[3]);
+  return 'timed-out';
+};
 try{
-  assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot,guardDelays:[11,12]}),error=>{
+  assert.throws(()=>removeProbeCheckouts(directory,{reservationRoot,guardDelays:[1001,1002]}),error=>{
     assert.ok(error.message.includes(`recorded guard owner PID ${coordinator.pid}, start ${coordinator.start}`));
     assert.ok(error.message.includes(directory),'guard refusal must name the preserved reviewer directory');
     assert.ok(error.message.includes('removed 0 files and 0 links'));
     return true;
   });
 }finally{Atomics.wait=originalWait;fs.unlinkSync(guard);}
-assert.deepEqual(exhausted,[11,12],'a guard that stays held is retried once per backoff and then reported');
+assert.deepEqual(exhausted,[1001,1002],'a guard that stays held is retried once per backoff and then reported');
 assert.ok(Date.now()-began>=4900,'existing reservation guard contention waits within its bound');
 assert.ok(fs.existsSync(path.join(directory,'contended','.git')),'exhausted contention removes nothing');
 removeProbeCheckouts(directory,{reservationRoot});
