@@ -32,10 +32,12 @@ To arrange the pictures yourself, replace `stage`:
 ```sparkdown
 replace layout stage {
   backdrop { image }
-  portrait.left #clear { image }
-  portrait.right #clear { image }
+  emblem { image }
+  portrait #clear { image }
 }
 ```
+
+Here `[[show emblem crest]]` shows a picture in a place of its own, between the backdrop and the portrait.
 
 To change only how they look, override its style. The looks of `backdrop` and `portrait` are nested in it:
 
@@ -46,7 +48,7 @@ override style.stage {
 }
 ```
 
-A `backdrop` or `portrait` written in `main` shows every picture a second time, over the one in `stage`, so the editor warns about it there.
+Write `backdrop` and `portrait` in `stage`, not in `main`: the pictures of a story go to every element with the name, so a second one in `main` can show each picture twice. The editor warns about it.
 
 ### A layout for each kind of text
 

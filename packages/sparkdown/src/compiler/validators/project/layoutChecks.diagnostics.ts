@@ -21,7 +21,7 @@ export default defineDiagnostics({
   },
   "main-picture": {
     severity: "warning",
-    text: "`layout stage` holds a `{{element}}` too, so with this one in `layout main` each of its pictures shows twice. Write it in a `layout stage` of your own.",
+    text: "`layout stage` holds a `{{element}}` too, so with this one in `layout main` a picture can show twice, or in the wrong one of the two. Write it in a `layout stage` of your own.",
     example: "replace layout stage { portrait { image } }",
   },
 });
