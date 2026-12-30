@@ -40,6 +40,10 @@ export interface NewPropertyKey extends NewPropertyPlace {
   key: string;
 }
 
+export interface NewPropertyValue extends NewPropertyKey {
+  isItem: boolean;
+}
+
 export interface ProgramScript {
   uri: string;
   tree: Tree;
@@ -193,13 +197,14 @@ export function newPropertyPlaceAt(tree: Tree, offset: number, text: string, uri
   });
 }
 
-export function newPropertyValueAt(tree: Tree, { from, to }: { from: number; to: number }, text: string, uri?: string): NewPropertyKey | null {
+export function newPropertyValueAt(tree: Tree, { from, to }: { from: number; to: number }, text: string, uri?: string): NewPropertyValue | null {
   if (!isGivenToNew(tree, from)) return null;
   return parsePlaced(tree, from, to, placedValue(to, text), text, uri, (placed, placedText) => {
     const given = givenTableAround(placed, from, placedText);
     const entry = given && entryIn(given.table, ({ value }) => value instanceof AstExprGlobal && value.name === PLACED_VALUE);
-    const key = entry ? nameOf(entry.item) : undefined;
-    return entry && key !== undefined ? { ...placeOf(given, entry, from, to), key } : null;
+    if (!entry || (entry.item.kind === TableItemKind.List && !isSeparated(entry, from, placedText))) return null;
+    const key = segmentOf(entry.item);
+    return key === undefined ? null : { ...placeOf(given, entry, from, to), key, isItem: nameOf(entry.item) === undefined };
   });
 }
 
