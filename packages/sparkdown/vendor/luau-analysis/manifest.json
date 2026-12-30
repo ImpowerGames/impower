@@ -13,7 +13,7 @@
     "unit-ast.cpp": "06d3eed574366d5c5bea4290057fd70a9c5fa69ecb60cadae8ef22b52bdfc337",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
     "unit-queries.cpp": "561e79778ec89c3a58c4a2b12742df1b9f24206539946203b74ebdbcd365319f",
-    "units.cpp": "f4dd67a5199465df8875401fe2c676adf679241cda7423e9a8a27d27b15d5cf3",
+    "units.cpp": "3d6aca82687ee5c2f8539687670e97fafcd8b5effc34fb4b4d441d113e789511",
     "completions.h": "d6ba8a7b7c0598200d389737ea1f695ab3ed3d7aadef38fa24deb937a0dcba68",
     "definition-types.h": "d33ef00393b93e5455e3f3d33742dea18ca8cfdbf00d6d381c02d7d6d51cc586",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
@@ -22,7 +22,7 @@
     "unit-ast.h": "c235100cfedaf841c2c3e7399132e7e500d6a33068bae1212665acf023176efa",
     "unit-exports.h": "e5779abefdabe3e6c84ee2551e7c911822214aa03558fec7f816fef2e3c4f8a7",
     "unit-queries.h": "043e9acb33b0613f942c157b753d058906504f86160e9f6851c98c483f5b090d",
-    "units.h": "c8db741d9b040ca32dcccfda8717b704ad4a24bc8113cdfa29dae498617acc96",
+    "units.h": "4d0352518cf7daa56f951e23cc8f649694fe753e9f065d95ea4ba9f42fe4c1c3",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
     "patches/luau-750-infinite-type-finder.patch": "889f9f6e23b5e8adf1b9c3e7515293348ace9a5af639ae98be34764ff06d6be5",
     "patches/sparkdown-type-function-properties.patch": "0de16f216bff17432616a117c9a493f9b9db927cbfa5ea3533f0dbcae2c19ac9",
@@ -68,8 +68,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "77096c4a66678fe3108b1b4f6c61e8b2f72e9cb37b4e66cd1550ad0d6d259a69",
-      "bytes": 3639151
+      "sha256": "971a1aa0c716a04516a2b7265cca32f090ac023157c0495844d1146d00d3132e",
+      "bytes": 3639621
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
