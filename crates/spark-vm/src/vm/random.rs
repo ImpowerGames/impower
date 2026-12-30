@@ -59,20 +59,21 @@ impl Random {
     }
 }
 
-/// The step of the generator from `state`, which is first brought into the generator's own range, from 1 to 2^31 - 2.
+/// The step of the generator from `state`, which is first brought into the generator's own range, from 1 to 2^31 - 2. No step leaves the state 0, so where the state comes to 0 the last number of the range stands in for it.
 const fn step_from(state: i64) -> u32 {
-    let within = state % MODULUS;
-    let within = if within <= 0 {
-        within + MODULUS - 1
+    let remainder = state % MODULUS;
+    let within = if remainder < 0 {
+        remainder + MODULUS - 1
     } else {
-        within
+        remainder
     };
+    let within = if within == 0 { MODULUS - 1 } else { within };
     (within * MULTIPLIER % MODULUS) as u32
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Random;
+    use super::{MODULUS, Random};
 
     #[test]
     fn a_draw_follows_from_the_seed_and_the_last_draw() {
@@ -89,12 +90,23 @@ mod tests {
 
     #[test]
     fn a_seed_of_any_size_draws_a_number_of_the_generator_s_range() {
-        for seed in [0, -1, 2_147_483_647, -2_147_483_647, i64::MAX, i64::MIN] {
+        let edges = [MODULUS - 1, MODULUS, MODULUS + 1, 2 * MODULUS - 1];
+        let edges = edges.into_iter().flat_map(|edge| [edge, -edge]);
+        for seed in edges.chain([0, -1, i64::MAX, i64::MIN]) {
             let mut random = Random::new(seed);
             for _ in 0..100 {
                 assert!((1..=2_147_483_646).contains(&random.draw()), "{seed}");
             }
         }
+    }
+
+    #[test]
+    fn a_seed_that_comes_to_0_draws_as_a_seed_of_0_does() {
+        let first = |seed: i64| Random::new(seed).draw();
+
+        assert_eq!(first(1 - MODULUS), first(0));
+        assert_eq!(first(0), first(MODULUS - 1));
+        assert_eq!(first(-1), first(MODULUS - 2));
     }
 
     #[test]

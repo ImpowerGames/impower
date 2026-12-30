@@ -626,6 +626,22 @@ print(within and high)`,
   ]);
 });
 
+describe("a large negative random seed", () => {
+  checks([
+    [
+      "math.random goes on drawing after a seed that is the negative of its range",
+      `math.randomseed(-2147483646)
+local first, varies = math.random(1, 1000), false
+for _ = 1, 50 do
+  local drawn = math.random(1, 1000)
+  varies = varies or drawn ~= first
+end
+print(varies)`,
+      "true",
+    ],
+  ]);
+});
+
 describe("a very small number", () => {
   checks([["tostring writes the exponent of a very small number with two digits", `print(tostring(1e-7))`, "1e-07"]]);
 

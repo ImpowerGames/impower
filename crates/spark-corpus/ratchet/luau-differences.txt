@@ -33,6 +33,7 @@ error-at-level-0-raises-the-bare-message
 error-at-level-2-counts-through-a-metamethod
 error-at-level-2-in-a-function-that-pcall-calls-raises-the-bare-message
 error-at-level-2-names-the-place-of-the-call-that-reached-it
+math-random-goes-on-drawing-after-a-seed-that-is-the-negative-o-c68f3fda
 math-random-with-no-arguments-gives-numbers-on-both-sides-of-a-half
 next-visits-each-global-of-the-script-once-while-the-walk-clears-them
 pairs-visits-each-global-of-the-script-once
