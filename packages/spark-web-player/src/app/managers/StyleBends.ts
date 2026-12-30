@@ -32,7 +32,6 @@ export interface StyleBendsHost {
   picture(holder: HTMLElement): string;
   sample(holder: HTMLElement): string;
   applying(): boolean;
-  draws(instruction: WriteImageInstruction): boolean;
   drawn(instructions: readonly WriteImageInstruction[]): boolean;
   discard(instructions: readonly WriteImageInstruction[]): void;
   write(target: string, instructions: WriteImageInstruction[], elements: string[]): Promise<void>;
@@ -111,6 +110,8 @@ export class StyleBends implements PresenceTurns {
   protected _initial = new Map<Element, string>();
 
   protected _shown = new Map<Element, string>();
+
+  protected _chosen = new WeakSet<IMessage>();
 
   constructor(protected readonly _host: StyleBendsHost) {}
 
@@ -227,7 +228,7 @@ export class StyleBends implements PresenceTurns {
   chooseSettled(
     page: HiddenPage | undefined,
     settled: readonly IMessage[],
-    settledHidden: ReadonlySet<string>,
+    settledHidden: ReadonlySet<string> = new Set(),
   ): RequestMessage<string, WriteImageParams>[] {
     if (settled.length === 0) {
       return [];
@@ -247,7 +248,7 @@ export class StyleBends implements PresenceTurns {
         }
         const active = pictureNamed(view, twin);
         const instructions = active
-          ? write.params.instructions.filter((instruction) => this._host.draws(instruction) && instruction.content!.imageNames === active)
+          ? write.params.instructions.filter((instruction) => instruction.control !== "hide" && instruction.content?.imageNames === active)
           : [];
         const key = `${id}|${active}`;
         if (instructions.length === 0 || seen.has(key)) {
@@ -256,8 +257,13 @@ export class StyleBends implements PresenceTurns {
         seen.add(key);
         chosen.push({ ...write, params: { ...write.params, instructions } });
       }
+      chosen.forEach((write) => this._chosen.add(write));
       return chosen;
     });
+  }
+
+  chose(op: IMessage): boolean {
+    return this._chosen.has(op);
   }
 
   protected probed<T>(page: HiddenPage | undefined, read: (root: HTMLElement, view: Window) => T[]): T[] {

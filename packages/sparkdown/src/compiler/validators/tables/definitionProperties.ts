@@ -494,7 +494,38 @@ const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner
   return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
-const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
+const isWritable = (key: string): boolean => !key.startsWith("$") && !UNWRITABLE.test(key);
+
+const declaresInside = (layers: readonly Layer[]): boolean =>
+  propertiesOf(layers).length > 0 || entriesOf(layers).length > 0 || (layers.some(({ shape }) => shape.items) && declaresInside(stepInto(layers, ITEM)));
+
+const entriesOf = (layers: readonly Layer[]): string[] => {
+  const known = new Set(propertiesOf(layers).map(({ key }) => key));
+  const keys = new Set(layers.flatMap(({ shape }) => Object.keys(shape.keys ?? {})));
+  return [...keys].filter((key) => !known.has(key) && isWritable(key) && declaresInside(stepInto(layers, key)));
+};
+
+const isAddedByDefinition = (layers: readonly Layer[], key: string): boolean =>
+  layers.some(({ shape, owner, amended, introduced }) => {
+    const declares = owner.name !== undefined || amended ? ownValue(ownValue(shape.keys, key), "declares") : undefined;
+    return declares === "own" || (declares === "within" && introduced);
+  });
+
+const writeEntriesAndItems = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[], isWritten: boolean): void => {
+  for (const key of isWritten ? entriesOf(layers) : []) {
+    lines.push(`A${key}`);
+    writeShape(lines, types, stepInto(layers, key), type, name, [...path, key], true);
+  }
+  const listing = layers.filter(({ shape }) => shape.items !== undefined);
+  const items = stepInto(listing, ITEM);
+  if (knownAt(items, type, [...path, ITEM]).described) {
+    const isKeyed = (type === "animation" && path.length === 1 && path[0] === KEYFRAMES) || listing.some(({ shape }) => shape.keyed);
+    lines.push(isKeyed ? "K" : "I");
+    writeShape(lines, types, items, type, name, [...path, ITEM], isWritten);
+  }
+};
+
+const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[], isWritten = false): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
   const open = openTypeOf(types, type, openMarks, path);
   if (openMarks.length > 0) lines.push(`O${open?.written ?? ""}`);
@@ -513,17 +544,12 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
     if (written) lines.push(`T${written}`);
     const changes = nested ? [] : changesToHeld(types.read, type, name, at, written);
     if (mayLack(types, type, property, path, nested)) lines.push("Q");
+    if (isWritten && isAddedByDefinition(layers, key)) lines.push("W");
     lines.push(`${nested || changes.length > 0 ? "N" : "P"}${key}`);
-    if (nested) writeShape(lines, types, inner, type, name, at);
+    if (nested) writeShape(lines, types, inner, type, name, at, isWritten || written.startsWith("a"));
     if (changes.length > 0) writeFields(lines, changes);
   }
-  const listing = layers.filter(({ shape }) => shape.items !== undefined);
-  const items = stepInto(listing, ITEM);
-  if (knownAt(items, type, [...path, ITEM]).described) {
-    const isKeyed = (type === "animation" && path.length === 1 && path[0] === KEYFRAMES) || listing.some(({ shape }) => shape.keyed);
-    lines.push(isKeyed ? "K" : "I");
-    writeShape(lines, types, items, type, name, [...path, ITEM]);
-  }
+  writeEntriesAndItems(lines, types, layers, type, name, path, isWritten || open !== undefined);
   lines.push("E");
 };
 

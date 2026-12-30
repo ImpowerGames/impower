@@ -167,9 +167,10 @@ function statusLines(tree) {
   if (status.error || status.status !== 0) throw new Error(`git status failed in ${tree}: ${status.error?.message ?? status.stderr}`);
   return status.stdout.split(/\r?\n/).filter(Boolean);
 }
-function saveLeftovers(r, recordPath) {
+function saveLeftovers(r, recordPath, refuseChanges) {
   const changed = statusLines(r.tree);
   if (!changed.length) return null;
+  if (refuseChanges) throw new Error(`its tree ${r.tree} holds uncommitted changes (${changed.length}); copy out what matters, then run filer-worktree.mjs remove --record "${recordPath}" --owner ${r.owner}`);
   const leftovers = path.join(path.dirname(recordPath), "leftovers");
   fs.mkdirSync(leftovers, { recursive: true });
   const patch = path.join(leftovers, `${new Date().toISOString().replace(/[:.]/g, "-")}.patch`);
@@ -185,7 +186,7 @@ function saveLeftovers(r, recordPath) {
   fs.writeFileSync(recordPath, JSON.stringify(saved, null, 2) + "\n");
   return patch;
 }
-async function removeOwned(recordPath, owner, { defer = false }) {
+async function removeOwned(recordPath, owner, { defer = false, refuseChanges = false }) {
   const r = owned(recordPath, owner);
   if (git(r.tree, ["rev-parse", "HEAD"]) !== r.head) throw new Error("Filer has committed work; preserve it for a person");
   await checkLinks(r.tree);
@@ -195,13 +196,13 @@ async function removeOwned(recordPath, owner, { defer = false }) {
   if (users.length) {
     if (!onlyOwnShells) throw new Error(`Cleanup is in use by other or unverifiable processes (${users.map(p => `pid ${p.pid} (${p.name})`).join(", ")}); preserve ownership and artifacts`);
     if (!defer) throw new Error("Cleanup held by the filer's own shells; retry remove with --defer to record pending cleanup without stopping them");
-    saveLeftovers(r, recordPath);
+    saveLeftovers(r, recordPath, refuseChanges);
     const saved = read(recordPath);
     saved.cleanupPending = { at: new Date().toISOString(), shells: users.map(({ pid, name }) => ({ pid, name })) };
     fs.writeFileSync(recordPath, JSON.stringify(saved, null, 2) + "\n");
     return `cleanup pending: ${r.tree} ${r.branch}`;
   }
-  const leftovers = saveLeftovers(r, recordPath);
+  const leftovers = saveLeftovers(r, recordPath, refuseChanges);
   const result = spawnSync(process.execPath, [guard, "--apply", "--root", r.root, "--remove", r.tree], { cwd: r.root, env: gitEnvironment(), encoding: "utf8", windowsHide: true });
   if (result.error || result.status !== 0) throw new Error(`Guarded cleanup refused or failed; preserve tree ${r.tree}, record ${recordPath} and artifacts${leftovers ? ` (leftover changes were saved to ${leftovers})` : ""}; a person finishes it from ${r.root} with \`node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root "${r.root}" --remove "${r.tree}"\`: ${result.error?.message ?? result.stdout + result.stderr}`);
   if (fs.existsSync(r.tree) || entries(r.root).some(e => same(e.path, r.tree))) throw new Error("Cleanup result could not be verified; preserve ownership and artifacts");

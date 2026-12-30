@@ -75,7 +75,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   const composer: BeatComposer = new BeatComposer(
     store,
     { lineWatched: () => new Set(), showingWatched: () => now.watched },
-    { registerStyleBends: () => false, styleImageElements: () => [] },
+    { registerStyleBends: () => false, styleImageElements: () => [], unreportedStyleElements: () => [] },
     { afterBeat: () => [], now: () => [] },
     {
       wire,
