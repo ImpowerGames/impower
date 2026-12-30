@@ -311,7 +311,7 @@ define character.SAM {
 }
 ```
 
-`image.mia` is the picture with its resting options, and `image.sam:happy:hat` is the picture `[[sam:happy:hat]]` shows. The options stand on one line with no spaces between them. They hold letters, digits and underscores, so a layer named with a hyphen needs an underscore instead to be written here.
+`image.mia` is the picture with its resting options, and `image.sam:happy:hat` is the picture `[[sam:happy:hat]]` shows. The options stand on one line with no spaces between them. Each word of an option holds letters, digits and underscores, and a dot joins a group to its option, as in `image.sam:look.left`. A hyphen after an option subtracts, so a layer's name cannot have one.
 
 ## Several pictures of one character
 
