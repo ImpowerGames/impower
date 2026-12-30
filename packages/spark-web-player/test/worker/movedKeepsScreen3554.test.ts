@@ -65,15 +65,15 @@ scene start
 end
 `;
 
-const OWN_LAYOUT = `layout main {
-  stage {
-    backdrop {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const OWN_LAYOUT = `replace layout stage {
+  backdrop {
+    image
   }
+  portrait #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=title #clear {
       text
@@ -298,16 +298,16 @@ end
 `;
 
 const BOXED = `${IMAGES}
-layout main {
-  stage {
-    backdrop {
-      image "BG"
-    }
-    portrait #clear {
-      mask.shadow
-      image
-    }
+replace layout stage {
+  backdrop {
+    image "BG"
   }
+  portrait #clear {
+    mask.shadow
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       dialogue_box {
@@ -366,12 +366,12 @@ end
 `;
 
 const PICTURED = `${IMAGES}
-layout main {
-  stage {
-    illustration {
-      image "BOX"
-    }
+replace layout stage {
+  illustration {
+    image "BOX"
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -1081,12 +1081,12 @@ end
 const OWN_PICTURE = `${IMAGES}
 store flag = true
 
-layout main {
-  stage {
-    illustration {
-      image "BOX"
-    }
+replace layout stage {
+  illustration {
+    image "BOX"
   }
+}
+layout main {
   textbox {
     content #kind=action #clear {
       text

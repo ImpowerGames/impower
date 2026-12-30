@@ -109,17 +109,17 @@ layout extra {
   note { text "Extra" }
 }
 
-layout main {
-  stage {
-    backdrop {
-      image "BG"
-    }
-    illustration { image }
-    portrait #clear {
-      mask.shadow
-      image
-    }
+replace layout stage {
+  backdrop {
+    image "BG"
   }
+  illustration { image }
+  portrait #clear {
+    mask.shadow
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       dialogue_box {

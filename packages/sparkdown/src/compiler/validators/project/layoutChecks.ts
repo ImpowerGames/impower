@@ -147,7 +147,7 @@ export const KIND_NAMES: ProjectCheck<SparkleRootKey> = {
 
 export const MAIN_PICTURES: ProjectCheck<string> = {
   name: "main-pictures",
-  keys: (read) => authoredLayouts(read).filter((layout) => layout === "main"),
+  keys: (read) => read.get(SPARKLE_ORDER, "layouts").filter((layout) => layout === "main"),
   check: (_layout, read) =>
     mainPictures(sparkleRecord(read)).map(({ at, element }) => outcomeOf({ at, report: report(diagnostics["main-picture"], { element }) })),
 };

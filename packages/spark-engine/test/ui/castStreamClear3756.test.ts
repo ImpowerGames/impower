@@ -77,7 +77,7 @@ function play(source: string) {
 
 const picturesOf = (game: Game) =>
   Object.fromEntries(
-    (game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => {
+    (game.module.ui.casts.entries("stage") as CastEntry[]).map((entry) => {
       const last = (entry.image?.["portrait"] ?? []).at(-1);
       return [entry.speaker, last?.control === "show" ? (last.assets ?? []) : []];
     }),

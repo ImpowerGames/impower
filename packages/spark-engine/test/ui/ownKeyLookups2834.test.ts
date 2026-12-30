@@ -224,8 +224,6 @@ describe.each(NAMES)("a style's picture on an element named %s (I-4138)", (name)
 
 replace layout stage {
   backdrop { image }
-}
-layout main {
   ${name} #clear { image }
 }
 

@@ -710,16 +710,16 @@ end
     "in the second cast of a layout": {
       again: "toby",
       layout: `replace layout stage {
-        cast { template.left #speaker=iris { portrait { image } } }
+  cast { template.left #speaker=iris { portrait { image } } }
   cast { template.right #speaker=toby { portrait { image } } }
-      }`,
+}`,
     },
     "in the cast of a second layout": {
       again: "toby",
       open: "  [[open side]]\n",
       layout: `replace layout stage {
-        cast { template.left #speaker=iris { portrait { image } } }
-      }
+  cast { template.left #speaker=iris { portrait { image } } }
+}
 
 layout side {
   stage {
@@ -730,15 +730,15 @@ layout side {
     "in a cast and in an element of the same name beside it": {
       again: "iris",
       layout: `replace layout stage {
-        portrait { image }
+  portrait { image }
   cast { template.actor { portrait { image } } }
-      }`,
+}`,
     },
   };
   for (const [place, { layout, again, open = "" }] of Object.entries(layouts)) {
     it(place, async () => {
       const own = story("", "  TOBY:\n    [[toby]]\n    Two.\n")
-        .replace(/layout main [^]*?\n}\n/, () => `${layout}\n`)
+        .replace(/replace layout stage [^]*?\n}\n/, () => `${layout}\n`)
         .replace("scene start\n", `scene start\n${open}`)
         .replace("  IRIS:\n    [[iris:face.smile]]", `  ${again.toUpperCase()}:\n    [[${again}:face.smile]]`);
       const t = await play(own, [image("iris", looks("face", "calm", "smile")), image("toby", looks("face", "calm", "smile"))]);

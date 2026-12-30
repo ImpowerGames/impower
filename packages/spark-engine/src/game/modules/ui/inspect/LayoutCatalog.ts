@@ -706,7 +706,8 @@ export class LayoutCatalog {
     const sparkle = this.sparkle;
     const layout = ownEntry(sparkle?.layouts, layoutName);
     const sources = new LayoutFontSources(sparkle?.components ?? {});
-    for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {
+    const always = ALWAYS_OPEN_LAYOUTS.includes(layoutName) ? layoutName : "main";
+    for (const name of ["layouts", always, layoutName, this.layoutRootName(layoutName)]) {
       sources.names.add(name);
     }
     sources.visit(layout?.children);

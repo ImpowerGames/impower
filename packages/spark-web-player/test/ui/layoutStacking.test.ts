@@ -35,7 +35,7 @@ function stackingPath(el: Element, root: Element): { z: number; at: Element }[] 
   while (node && node !== root) {
     const z = zIndexOf(node);
     const layoutRoot =
-      node.parentElement === root && !node.classList.contains("main");
+      node.parentElement === root && !["main", "curtain"].some((name) => node!.classList.contains(name));
     if (z !== null || layoutRoot) {
       path.unshift({ z: z ?? 0, at: node });
     }
@@ -64,7 +64,7 @@ function paintsAbove(a: Element, b: Element, root: Element): boolean {
 }
 
 describe("the stacking of the built-in layouts, each layout root a stacking context as its opening animation makes it", () => {
-  test("the main layout's screen paints above the textbox, and a later overlay above the screen", async () => {
+  test("the curtain's screen paints above the textbox, and a later overlay above the screen", async () => {
     const h = createDOMHarness(
       `layout hud {
   stats {
@@ -97,8 +97,8 @@ end
       .map((style) => style.textContent ?? "")
       .join("\n");
     const layouts = h.overlay.querySelector(".layouts")!;
-    const screen = h.overlay.querySelector(".main > .screen")!;
-    const stage = h.overlay.querySelector(".main > .stage")!;
+    const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
+    const stage = h.overlay.querySelector(".layouts > .stage")!;
     const textboxRoot = h.overlay.querySelector(".layouts > .layouttextbox")!;
     const dialogueBox = textboxRoot.querySelector(":scope > .textbox")!;
     const choices = h.overlay.querySelector(".layouts > .layoutchoices > .choices")!;
@@ -116,7 +116,7 @@ end
     );
   });
 
-  test("the textstream page paints above the stage and under the main layout's screen and a later overlay", async () => {
+  test("the textstream page paints above the stage and under the curtain's screen and a later overlay", async () => {
     const h = createDOMHarness(
       `define config.ui {
   layouts_initial = { "textstream" }
@@ -148,8 +148,8 @@ end
       .map((style) => style.textContent ?? "")
       .join("\n");
     const layouts = h.overlay.querySelector(".layouts")!;
-    const screen = h.overlay.querySelector(".main > .screen")!;
-    const stage = h.overlay.querySelector(".main > .stage")!;
+    const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
+    const stage = h.overlay.querySelector(".layouts > .stage")!;
     const pageRoot = h.overlay.querySelector(".layouts > .layouttextstream")!;
     const page = pageRoot?.querySelector(":scope > .textstream")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;

@@ -138,7 +138,7 @@ describe("what a list reports (I-3865)", () => {
       ["warning { home }: A `slot` in a component takes no list: it is filled where the component is used"],
       component("  slot"),
     ],
-    ...["main", "loading", "ending"].map(
+    ...["stage", "main", "curtain", "loading", "ending"].map(
       (name) =>
         [
           `\`${name}\` in a list`,
@@ -147,12 +147,15 @@ describe("what a list reports (I-3865)", () => {
           story("  slot { home | textbox_page }", 'layout textbox_page {\n  text "x"\n}\n'),
         ] as [string, string, string[], string],
     ),
-    [
-      "a list in `main`",
-      story("  slot { home }", "replace layout main {\n  slot { audio }\n}\n"),
-      ["warning slot: `main` opens by itself and takes no `slot`"],
-      story("  slot { home }", 'replace layout main {\n  text "x"\n}\n'),
-    ],
+    ...["stage", "main", "curtain"].map(
+      (name) =>
+        [
+          `a list in \`${name}\``,
+          story("  slot { home }", `replace layout ${name} {\n  slot { audio }\n}\n`),
+          [`warning slot: \`${name}\` opens by itself and takes no \`slot\``],
+          story("  slot { home }", `replace layout ${name} {\n  text "x"\n}\n`),
+        ] as [string, string, string[], string],
+    ),
     [
       "a name before the list",
       story("  slot footer { home }"),

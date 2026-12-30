@@ -7,8 +7,6 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const TARGETS = [
-  "backdrop",
-  "portrait",
   "speakername",
   "speakerparen",
 ];

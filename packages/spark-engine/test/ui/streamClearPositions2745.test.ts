@@ -76,7 +76,7 @@ const written = (h: Harness, layout: string): string[] =>
 
 const portraits = (h: Harness): string[] =>
   h.game.module.ui.casts
-    .entries("main")
+    .entries("stage")
     .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
 
 interface Seen {

@@ -538,7 +538,7 @@ end
     );
     const pictures = () =>
       h.game.module.ui.casts
-        .entries("main")
+        .entries("stage")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
     await finishThenPress(h);
     expect(shown(h)).toBe("b");
@@ -592,7 +592,7 @@ end
     });
     const pictures = () =>
       h.game.module.ui.casts
-        .entries("main")
+        .entries("stage")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
     expect(pictures()).toEqual(["raffles@happy"]);
     await finishThenPress(h);

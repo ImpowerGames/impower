@@ -654,7 +654,7 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
 
   test("a picture is drawn at the scale of an arm's animation on an element the batch makes below a shown one", async () => {
     const t = await setup({ screen: { width: 400, height: 400 }, square: true });
-    const targetAnimations = [{ arm: "main", target: { $name: "fresh" }, keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } }] as never;
+    const targetAnimations = [{ arm: "stage", target: { $name: "fresh" }, keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } }] as never;
     t.batch([showNova("fresh", { targetAnimations })], 22, [
       { method: "ui/create", params: { parent: t.idOf(".stage"), element: "fresh", type: "div", name: "fresh", breakpoints: {} } },
       { method: "ui/create", params: { parent: "fresh", element: "fresh-image", type: "div", name: "image", breakpoints: {} } },

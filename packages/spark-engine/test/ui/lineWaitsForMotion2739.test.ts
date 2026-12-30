@@ -318,6 +318,7 @@ define style.portrait {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
 define style.told {

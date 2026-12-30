@@ -139,7 +139,7 @@ function newGame(source: string) {
 
 const posesOf = (ui: any) =>
   Object.fromEntries(
-    (ui.casts.entries("main") as CastEntry[]).map((entry) => {
+    (ui.casts.entries("stage") as CastEntry[]).map((entry) => {
       const events = entry.image?.["portrait"] ?? [];
       const shown = pictureShown(events)
         ? events.findLast((e) => e.control === "show" && e.assets?.length)
@@ -541,7 +541,7 @@ end
 
   test("a save and a checkpoint restore carry the kept pose at its end state", () => {
     const stillPose = (ui: any) => {
-      const entry = (ui.casts.entries("main") as CastEntry[]).find((e) => e.speaker === "mia");
+      const entry = (ui.casts.entries("stage") as CastEntry[]).find((e) => e.speaker === "mia");
       return entry?.image?.["portrait"]?.findLast((e) => e.control === "show" && e.assets?.length)?.with;
     };
     const h = play(PLAIN, STORY);

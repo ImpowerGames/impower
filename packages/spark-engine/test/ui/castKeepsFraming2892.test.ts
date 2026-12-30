@@ -77,7 +77,7 @@ function play(header: string, story: string) {
 
 const framingsOf = (ui: any) =>
   Object.fromEntries(
-    (ui.casts.entries("main") as CastEntry[]).map((entry) => [
+    (ui.casts.entries("stage") as CastEntry[]).map((entry) => [
       entry.speaker,
       ui.image.viewAfter(entry.image?.["portrait"] ?? []).framing ?? null,
     ]),
@@ -129,9 +129,9 @@ end
     const left = h.ui.getFraming("left");
     const right = h.ui.getFraming("right");
     h.tapTo("Narration.");
-    expect(h.ui.casts.entries("main").map((e: CastEntry) => e.speaker)).toEqual(["mia"]);
+    expect(h.ui.casts.entries("stage").map((e: CastEntry) => e.speaker)).toEqual(["mia"]);
     h.tapTo("Hi.");
-    expect(h.ui.casts.entries("main").map((e: CastEntry) => e.speaker)).toEqual(["sam"]);
+    expect(h.ui.casts.entries("stage").map((e: CastEntry) => e.speaker)).toEqual(["sam"]);
     h.tapTo("Still me.");
     expect(h.framings()).toEqual({ sam: right });
     h.tapTo("Back.");
@@ -293,7 +293,7 @@ end
   test.each(NATIVES)("a character defined as %s carries no variant they never spoke", (name) => {
     const h = playAs(name);
     h.tapTo("Two.");
-    const entry = (h.ui.casts.entries("main") as CastEntry[]).find((e) => e.speaker === name);
+    const entry = (h.ui.casts.entries("stage") as CastEntry[]).find((e) => e.speaker === name);
     expect(entry?.variant).toBeUndefined();
   });
 });

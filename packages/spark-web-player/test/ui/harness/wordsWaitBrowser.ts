@@ -28,9 +28,9 @@ export const LAYOUTS = `layout page {
 }
 
 replace layout stage {
-  portrait #clear { image }
 }
 layout main {
+  portrait #clear { image }
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }

@@ -864,7 +864,7 @@ define style.options_page {
       const h = harness(`${NO_BOX}
 ${FADING}
 
-layout stage {
+replace layout stage {
   content.said #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   slot { scene_layout }

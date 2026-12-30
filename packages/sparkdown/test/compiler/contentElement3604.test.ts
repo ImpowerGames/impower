@@ -204,7 +204,7 @@ ${START}`;
 
   test("but not #kind on a cast's template, which takes lines as a stream's does", () => {
     const cast = (kind: string) =>
-      found(`layout stage {\n  cast {\n    template.actor #kind=${kind} { text }\n  }\n}\n${START}`).map(({ code }) => code);
+      found(`layout phone {\n  cast {\n    template.actor #kind=${kind} { text }\n  }\n}\n${START}`).map(({ code }) => code);
     expect(cast("dialogue")).toEqual([]);
     expect(cast("dialogue,action")).toEqual(["kind-prop-value"]);
   });

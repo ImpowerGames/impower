@@ -58,7 +58,7 @@ function play(source: string) {
     program: compile(source),
   } as never);
   const text = () => beatText(game.vm).trim();
-  const entries = () => game.module.ui.casts.entries("main") as CastEntry[];
+  const entries = () => game.module.ui.casts.entries("stage") as CastEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
       game.clickedToContinue();
@@ -290,7 +290,7 @@ end
     } as never);
     expect(loaded.loadToResume(saved!.data)).toBe(true);
     loaded.start();
-    expect(cast(loaded.module.ui.casts.entries("main") as CastEntry[])).toEqual([
+    expect(cast(loaded.module.ui.casts.entries("stage") as CastEntry[])).toEqual([
       { speaker: "mia", picture: ["mia@happy"] },
       { speaker: "sam", picture: ["sam@calm"] },
     ]);
@@ -702,7 +702,7 @@ end
     const back = await h.game.rollBack("beat");
     await flushMicrotasks(50);
     expect(back.moved).toBe(true);
-    expect(ui.casts.entries("main")[0].image).toEqual({});
+    expect(ui.casts.entries("stage")[0].image).toEqual({});
     expect((ui.findElements("actor") as any[]).map((el) => el.id)).toEqual([actor.id]);
     expect(imageWrites(portrait.id).some((m) => m.params.instructions.length === 0)).toBe(true);
   });
@@ -719,10 +719,10 @@ end
       ...line("mia", "Two."),
       image: { portrait: [{ control: "animate", with: "shake" }] },
     });
-    const before = structuredClone(ui.casts.entries("main"));
+    const before = structuredClone(ui.casts.entries("stage"));
     (coordinator as any).display({ instant: true });
     await flushMicrotasks(50);
-    expect(ui.casts.entries("main")).toEqual(before);
+    expect(ui.casts.entries("stage")).toEqual(before);
   });
 
   test("a #clear picture stays while its line stays on the text page", async () => {
@@ -735,7 +735,7 @@ end
     expect(
       ui.state.page.entries.some((e: any) => e.text?.some((t: any) => t.text === "Hello.")),
     ).toBe(true);
-    expect((ui.casts.entries("main") as CastEntry[]).map(pictureOf)).toEqual([
+    expect((ui.casts.entries("stage") as CastEntry[]).map(pictureOf)).toEqual([
       ["mia@happy"],
       ["sam@calm"],
     ]);
@@ -756,7 +756,7 @@ end
     await show(narration("Narration."));
     expect(imageWrites(once.id).some((m) => m.params.instructions.length === 0)).toBe(true);
     expect(imageWrites(kept.id).some((m) => m.params.instructions.length === 0)).toBe(false);
-    const [entry] = ui.casts.entries("main") as CastEntry[];
+    const [entry] = ui.casts.entries("stage") as CastEntry[];
     expect(pictureOf(entry!)).toEqual(["mia@happy"]);
     expect(entry!.emptied).toEqual(["image|portrait"]);
   });

@@ -35,7 +35,6 @@ replace layout stage {
   portrait { image }
 }
 layout main {
-  screen { animation }
 }
 scene start
   [[show portrait P]]

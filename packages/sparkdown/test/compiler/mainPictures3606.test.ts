@@ -1,0 +1,55 @@
+import { describe, expect, test } from "vitest";
+import { MAIN_URI, programCompiler } from "../program/programHarness";
+
+const reports = (text: string) => {
+  const lines = text.split("\n");
+  return Object.values<any[]>((programCompiler({ [MAIN_URI]: text }).compile().program as any).diagnostics ?? {})
+    .flat()
+    .map(({ range: { start }, severity, code, data }) => ({
+      severity,
+      code,
+      element: data?.values?.element,
+      at: lines[start.line]!.slice(start.character).trim(),
+    }));
+};
+
+const doubled = (element: string, at: string) => ({ severity: 2, code: "main-picture", element, at });
+
+const scene = "\nscene start\n  Hello.\nend\n";
+
+describe("a picture element in `main` that `stage` holds too (I-3606)", () => {
+  test.each([
+    ["directly in it", "replace layout main {\n  portrait #clear { image }\n}\n", [doubled("portrait", "portrait #clear { image }")]],
+    [
+      "in a stage of its own",
+      "replace layout main {\n  stage {\n    backdrop { image }\n    portrait { image }\n  }\n}\n",
+      [doubled("backdrop", "backdrop { image }"), doubled("portrait", "portrait { image }")],
+    ],
+    [
+      "in a branch",
+      "store dark = true\nreplace layout main {\n  if dark then\n    backdrop { image }\n  end\n}\n",
+      [doubled("backdrop", "backdrop { image }")],
+    ],
+    [
+      "in a component it shows",
+      "component scenery {\n  backdrop { image }\n}\nreplace layout main {\n  scenery\n}\n",
+      [doubled("backdrop", "scenery")],
+    ],
+    [
+      "in a component `stage` shows too",
+      "component scenery {\n  backdrop { image }\n}\nreplace layout stage {\n  scenery\n}\nreplace layout main {\n  scenery\n}\n",
+      [doubled("backdrop", "scenery")],
+    ],
+  ])("is reported %s", (_, layouts, expected) => {
+    expect(reports(`${layouts}${scene}`)).toEqual(expected);
+  });
+
+  test.each([
+    ["`main` holds other pictures", "replace layout main {\n  map { image }\n}\n"],
+    ["the story's own `stage` has no such element", "replace layout stage {\n  map { image }\n}\nreplace layout main {\n  portrait { image }\n}\n"],
+    ["it is written in the story's own `stage`", "replace layout stage {\n  backdrop { image }\n  portrait #clear { image }\n}\n"],
+    ["another layout holds it", "layout gallery {\n  portrait { image }\n}\n"],
+  ])("is not reported when %s", (_, layouts) => {
+    expect(reports(`${layouts}${scene}`)).toEqual([]);
+  });
+});

@@ -40,10 +40,10 @@ layout main {
       text
     }
   }
-  screen {
-    animation
-  }
 }
+
+
+
 
 
 
