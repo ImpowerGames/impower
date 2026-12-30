@@ -37,7 +37,7 @@ constexpr char kHeldAt = '\x04';
 const std::string kLevelMark = "\x01level ";
 const std::string kDeclaredMark = "\x01new ";
 const std::string kElsewhereMark = "\x01other ";
-const std::string kEntryMark = "\x01entry";
+const std::string kEntryMark = "\x01entry ";
 const std::string kPlaceMark = "\x01place ";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
@@ -197,14 +197,22 @@ void addKey(ShapeLevel& all, const std::string& key, const std::string& type, co
     if (block) addLevel(joined, *block);
 }
 
+template<class Add> void settleEntries(ShapeLevel& all, Add add) {
+    for (auto entry = all.entries.begin(); entry != all.entries.end();) {
+        auto inner = all.inner.find(entry->first);
+        if (inner != all.inner.end()) add(inner->second, entry->second);
+        entry = inner != all.inner.end() || all.leaves.count(entry->first) ? all.entries.erase(entry) : std::next(entry);
+    }
+}
+
 void addLevel(ShapeLevel& all, const ShapeLevel& level) {
     all.keyed = all.keyed || level.keyed;
     all.open = all.open || level.open;
     all.declared.insert(level.declared.begin(), level.declared.end());
     for (const auto& [key, type] : level.leaves) addKey(all, key, type, nullptr);
     for (const auto& [key, inner] : level.inner) addKey(all, key, inner.type, &inner);
-    for (const auto& [key, entry] : level.entries)
-        if (!all.leaves.count(key)) addLevel(all.inner.count(key) ? all.inner.at(key) : all.entries[key], entry);
+    for (const auto& [key, entry] : level.entries) addLevel(all.entries[key], entry);
+    settleEntries(all, addLevel);
     if (!level.items) return;
     if (!all.items) all.items = std::make_unique<ShapeLevel>();
     addLevel(*all.items, *level.items);
@@ -228,8 +236,8 @@ void addWritten(ShapeLevel& all, const ShapeLevel& written) {
         inner->second.type = joinTypes(inner->second.type, block.type);
         addWritten(inner->second, block);
     }
-    for (const auto& [key, entry] : written.entries)
-        if (!all.leaves.count(key)) addWritten(all.inner.count(key) ? all.inner.at(key) : all.entries[key], entry);
+    for (const auto& [key, entry] : written.entries) addWritten(all.entries[key], entry);
+    settleEntries(all, addWritten);
     if (!written.items) return;
     if (!all.items) all.items = std::make_unique<ShapeLevel>();
     addWritten(*all.items, *written.items);
@@ -283,6 +291,7 @@ struct TableBuilder {
     std::map<TypeId, TypeId> readable = {};
     const ShapeLevel* anyDefinition = nullptr;
     bool onlyMarks = false;
+    bool isMarked = false;
     std::size_t writtenKeysLeft = 0;
     std::deque<PendingNames> pending = {};
 
@@ -730,16 +739,20 @@ struct TableBuilder {
             if (std::none_of(known.begin(), known.end(), [&](TypeId table) { return get<TableType>(table)->props.count(key) != 0; })) added.insert(key);
         return withDeclared(type, level, added);
     }
-    void markEntry(TypeId type) {
-        for (TypeId option : optionsOf(type))
-            for (TypeId part : flattenIntersection(option))
-                if (auto table = getMutable<TableType>(follow(part)); table && follow(part)->owningArena == &tables.arena) table->tags.push_back(kEntryMark);
+    static bool takesKey(const TableIndexer& indexer, const std::string& key) {
+        const std::vector<TypeId> options = optionsOf(indexer.indexType);
+        return !isOfItems(indexer) && std::any_of(options.begin(), options.end(), [&](TypeId option) {
+            auto word = get<StringSingleton>(get<SingletonType>(follow(option)));
+            return !word || word->value == key;
+        });
     }
-    std::optional<Property> entryOf(const TableIndexer& indexer, const ShapeLevel& inside) {
+    bool addEntry(TableType& table, const std::string& key, const ShapeLevel& inside) {
+        const TableIndexer& indexer = *table.indexer;
         TypeId type = withDeclared(indexer.indexResultType, inside);
-        if (type == follow(indexer.indexResultType)) return std::nullopt;
-        markEntry(type);
-        return indexer.isReadOnly ? Property::readonly(type) : Property::rw(type);
+        if (type == follow(indexer.indexResultType)) return false;
+        table.props[key] = indexer.isReadOnly ? Property::readonly(type) : Property::rw(type);
+        table.tags.push_back(kEntryMark + key);
+        return true;
     }
     TypeId withDeclared(TypeId type, const ShapeLevel& level, const std::set<std::string>& added) {
         type = follow(type);
@@ -763,23 +776,21 @@ struct TableBuilder {
         if (!table) return type;
         TableType next = *table;
         bool isChanged = false;
-        const bool isMap = table->indexer && !isOfItems(*table->indexer);
+        auto isEntry = [&](const std::string& key) { return table->indexer && takesKey(*table->indexer, key); };
         for (const std::string& key : added) {
             if (onlyMarks) {
                 next.tags.push_back(kElsewhereMark + key);
                 isChanged = true;
                 continue;
             }
-            if (isMap || !next.props.emplace(key, Property::readonly(builtins.anyType)).second) continue;
+            if (isEntry(key) || !next.props.emplace(key, Property::readonly(builtins.anyType)).second) continue;
             next.tags.push_back(kDeclaredMark + key);
             isChanged = true;
         }
         auto addInside = [&](const std::string& key, const ShapeLevel& inside) {
             auto held = table->props.find(key);
             if (held == table->props.end()) {
-                auto entry = isMap && !onlyMarks ? entryOf(*table->indexer, inside) : std::nullopt;
-                if (entry) next.props[key] = *entry;
-                isChanged = isChanged || entry;
+                if (isEntry(key) && !onlyMarks) isChanged = addEntry(next, key, inside) || isChanged;
                 return;
             }
             if (!held->second.readTy) return;
@@ -817,9 +828,10 @@ struct TableBuilder {
         const ShapeLevel* others = inAnyDefinition(key);
         if (!others) return type;
         onlyMarks = true;
-        type = withDeclared(type, *others);
+        TypeId marked = withDeclared(type, *others);
         onlyMarks = false;
-        return type;
+        isMarked = isMarked || marked != follow(type);
+        return marked;
     }
 
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
@@ -879,8 +891,7 @@ struct TableBuilder {
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped && !level.openType.empty())
-            for (const auto& [key, inside] : level.entries)
-                if (auto entry = entryOf(*table.indexer, inside)) table.props[key] = *entry;
+            for (const auto& [key, inside] : level.entries) addEntry(table, key, inside);
         if (isTyped) {
             table.name = name();
             table.tags.push_back(kPlaceMark + at.type + (at.path.size() > 1 ? kNextPart + pathInside() : ""));
@@ -926,19 +937,21 @@ struct TableBuilder {
     void withTypes(const ShapeLevel& root) {
         PathTypes values;
         PathTypes makers;
+        std::optional<TypeId> plain;
         if (root.made) {
             writes = within(kDefaultsName, [&] { return valuesOf(*root.made); });
             values.emplace(kDefaultsName, lookup(writes));
             tables.made = within(kDefaultsName, [&] { return tableOf(*root.made, true); });
             anyDefinition = nullptr;
+            plain = isMarked ? within(kDefaultsName, [&] { return tableOf(*root.made, true); }) : *tables.made;
             makers.emplace(kDefaultsName, makerOf(*root.made, *tables.made));
         }
         TableType table;
         for (const auto& [key, inner] : root.inner) {
             const bool addsNothing = root.made && sameShape(inner, *root.made);
             if (addsNothing) {
-                table.props[key] = Property::rw(*tables.made, builtins.anyType);
-                makers.emplace(key, makers.at(kDefaultsName));
+                table.props[key] = Property::rw(*plain, builtins.anyType);
+                makers.emplace(key, isMarked ? makerOf(inner, *plain) : makers.at(kDefaultsName));
                 values.emplace(key, values.at(kDefaultsName));
                 continue;
             }
@@ -978,6 +991,7 @@ struct IndexedKeys : AstVisitor {
         bool called = false;
     };
     std::map<Place, Site> sites;
+    std::map<Place, Place> assigned;
 
     static Place placeOf(const Location& at) { return {at.begin.line, at.begin.column, at.end.line, at.end.column}; }
     void read(AstExpr* node, const Location& key, std::optional<std::string> name, AstExpr* holder) {
@@ -1003,6 +1017,7 @@ struct IndexedKeys : AstVisitor {
     }
     bool visit(AstStatAssign* node) override {
         for (AstExpr* target : node->vars) write(target);
+        for (std::size_t i = 0; i < node->vars.size && i < node->values.size; ++i) assigned.emplace(placeOf(node->values.data[i]->location), placeOf(node->vars.data[i]->location));
         return true;
     }
     bool visit(AstStatCompoundAssign* node) override {
@@ -1042,19 +1057,6 @@ bool isDeclaredElsewhere(const MissedKey& missed) {
         return isNil(option) || std::any_of(parts.begin(), parts.end(), [&](TypeId part) {
             auto table = get<TableType>(follow(part));
             return table && std::find(table->tags.begin(), table->tags.end(), kElsewhereMark + missed.key) != table->tags.end();
-        });
-    });
-}
-
-bool isEntryCleared(const TypeError& error) {
-    auto mismatch = get<TypeMismatch>(error);
-    if (!mismatch || !isNil(mismatch->givenType)) return false;
-    const std::vector<TypeId> options = optionsOf(mismatch->wantedType);
-    return std::any_of(options.begin(), options.end(), [](TypeId option) {
-        const std::vector<TypeId> parts = flattenIntersection(option);
-        return std::any_of(parts.begin(), parts.end(), [](TypeId part) {
-            auto table = get<TableType>(follow(part));
-            return table && std::find(table->tags.begin(), table->tags.end(), kEntryMark) != table->tags.end();
         });
     });
 }
@@ -1374,6 +1376,25 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         if (!indexed) source.root->visit(&indexed.emplace());
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         return site != indexed->sites.end() && site->second.called;
+    };
+    auto isEntryCleared = [&](const TypeError& error) {
+        auto mismatch = get<TypeMismatch>(error);
+        if (!mismatch || !isOptional(mismatch->givenType)) return false;
+        const std::vector<TypeId> given = optionsOf(mismatch->givenType);
+        if (!std::all_of(given.begin(), given.end(), [](TypeId option) { return isNil(option) || isTable(option); })) return false;
+        if (!indexed) source.root->visit(&indexed.emplace());
+        auto target = indexed->assigned.find(IndexedKeys::placeOf(error.location));
+        auto site = target == indexed->assigned.end() ? indexed->sites.end() : indexed->sites.find(target->second);
+        if (site == indexed->sites.end() || !site->second.name) return false;
+        const TypeId* holder = module.astTypes.find(site->second.holder);
+        const std::vector<TypeId> options = holder ? optionsOf(*holder) : std::vector<TypeId>{};
+        return std::any_of(options.begin(), options.end(), [&](TypeId option) {
+            const std::vector<TypeId> parts = flattenIntersection(option);
+            return std::any_of(parts.begin(), parts.end(), [&](TypeId part) {
+                auto table = get<TableType>(follow(part));
+                return table && std::find(table->tags.begin(), table->tags.end(), kEntryMark + *site->second.name) != table->tags.end();
+            });
+        });
     };
     auto isKeyOfSome = [&](const MissedKey& missed) {
         bool isDeclared = false;
