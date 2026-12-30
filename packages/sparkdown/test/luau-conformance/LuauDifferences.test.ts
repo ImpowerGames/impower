@@ -374,8 +374,10 @@ print(tostring(rawget(_G, "fresh")) .. " " .. tostring(store.fresh))`,
     ],
     [
       "a frozen globals table refuses a write of a global",
-      trapped(inFunction("table.freeze(_G) late = 1")),
-      "false",
+      `local frozen = pcall(function() table.freeze(_G) end)
+local written = pcall(function() late = 1 end)
+print(tostring(frozen) .. " " .. tostring(written))`,
+      "true false",
     ],
     [
       "pairs visits each global of the script once",

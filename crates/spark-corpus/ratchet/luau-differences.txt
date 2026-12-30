@@ -2,7 +2,6 @@ a-builtin-does-not-equal-a-named-function
 a-closure-does-not-equal-a-named-function
 a-constructor-that-starts-with-nil-has-its-full-length
 a-constructor-with-nil-in-its-middle-has-its-full-length
-a-frozen-globals-table-refuses-a-write-of-a-global
 a-library-function-read-by-its-name-stays-the-library-s-after-a-f9093a0f
 a-library-function-read-by-its-name-stays-the-library-s-after-i-2ec7fdc4
 a-library-held-in-a-local-gives-its-functions
