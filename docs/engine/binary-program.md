@@ -923,8 +923,8 @@ A `choose` block is one statement too (#697), laid out as section 4 lays it out:
 | `VariableAssignment` | the expression, then `SetVar`, which declares a `local`; a global declaration emits nothing where it is written, and its initializer is a chunk of the declaration sequence |
 | `MultiVariableAssignment` | the values, `Pack`, `Unpack` to as many values as it has targets, and a `SetVar` per target, the first first |
 | `StorePropertyAssignment` | base, key, value, `StoreIndex` |
-| `Conditional` | one chunk: a `match`'s value, each branch, and a `Pop` of the value when no branch took it |
-| `ConditionalSingleBranch` | for a `match` arm, `Dup`, its key and `Native ==`; the branch's test, a `JumpIfFalse` with the decision flag, the `Newline` a branch that is not inline starts with, a `match` arm's `Pop` of the value, the branch's content with its body entered by `EnterBlock`, and a `Jump` to the end |
+| `Conditional` | one chunk: a `match`'s value (`Const` nil for one the compiler could not read), each branch, and a `Pop` of the value when no branch took it |
+| `ConditionalSingleBranch` | for a `match` arm, `Dup`, its key and `Native ==`; the branch's test (for a test or a key the compiler could not read, `Const` false alone), a `JumpIfFalse` with the decision flag, the `Newline` a branch that is not inline starts with, a `match` arm's `Pop` of the value, the branch's content with its body entered by `EnterBlock`, and a `Jump` to the end |
 | `Wrap` | `BeginScope` or `EndScope`; for a legacy tag, which an inline alternator's arm writes inside the string of its line, `Tag` with its text |
 | `Divert` | `Done` or `End` for the two built-in targets; `Leave`, with the continue flag for a `continue`, for the generated label of an enclosing loop; `JumpSym` of its target's symbol, or `JumpVar` of the variable that holds one; for a tunnel, `Call` or `CallVar` with the tunnel flag; for a thread, `Thread` around the jump |
 | `TunnelOnwards` | `Const` void, or the `Sym` or `GetVar` of the target it goes on to, then `TunnelReturn` |
