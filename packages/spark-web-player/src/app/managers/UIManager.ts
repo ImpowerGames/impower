@@ -898,7 +898,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () => this.busy(),
+    busy: () => this.busy() || this._hold.restarting,
     seconds: () => this.drawSeconds(),
     box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;

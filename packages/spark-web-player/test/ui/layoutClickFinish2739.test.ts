@@ -1,5 +1,5 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
@@ -85,7 +85,8 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
     expect(menu).not.toBeNull();
     const motion = animations.find((a) => a.effect.target === menu)!;
     expect(motion).toBeDefined();
-    expect(motion.playState).toBe("running");
+    timeline.currentTime = 20;
+    await vi.waitFor(() => expect(motion.playState).toBe("running"));
     expect(c.shouldContinue()).toBe(0);
     timeline.currentTime = 250;
     for (const a of animations) {

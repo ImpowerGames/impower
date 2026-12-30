@@ -310,6 +310,16 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(idle.playState).toBe("running");
   });
 
+  test("drawing ahead waits while a motion of the line stands at its first step", async () => {
+    const t = await setup();
+    const standing = vi.spyOn((t.h.ui as any)._hold, "restarting", "get").mockReturnValue(true);
+    t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1)]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(t.asked).toHaveLength(0);
+    standing.mockRestore();
+    await until(() => t.asked.length === 1, "the drawing ahead");
+  });
+
   test("drawing ahead starts at once after a click skips the typing", async () => {
     const t = await setup();
     const letters = animation(2000);

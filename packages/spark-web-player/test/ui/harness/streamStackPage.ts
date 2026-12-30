@@ -594,6 +594,9 @@ async function follow(text: string) {
   if (!landed()) {
     throw new Error(`never landed "${text}", at "${shown()}"`);
   }
+  do {
+    await tick(0);
+  } while (ui.batchWaiting);
   await finish();
   samples.push(await still());
   return samples;
