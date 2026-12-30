@@ -129,7 +129,7 @@ replace layout action {
   content #clear { text }
 }
 
-layout stage {
+replace layout stage {
   guest {
     image
     box { image }

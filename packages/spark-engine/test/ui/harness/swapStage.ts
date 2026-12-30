@@ -41,13 +41,15 @@ define character.sam {
 export const castSource = (swap = "#swap=wait"): string => `${CHARACTERS}
 ${fades("actor")}
 
-layout main {
+replace layout stage {
   cast ${swap} {
     template.actor {
       portrait #clear { image }
       said #clear { text }
     }
   }
+}
+layout main {
   scenery #clear { image }
   caption #clear { text }
 }

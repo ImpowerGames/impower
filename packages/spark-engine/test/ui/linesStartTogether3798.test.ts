@@ -41,12 +41,14 @@ define character.sam {
 
 ${fades("actor")}
 
-layout main {
+replace layout stage {
   cast {
     template.actor {
       portrait #clear { image }
     }
   }
+}
+layout main {
   caption #clear { text }
 }
 `;

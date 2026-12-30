@@ -184,7 +184,8 @@ end
 
 describe("one write for an element in each of two waiting groups (#3802)", () => {
   const FILLED = "{ said { text } photo { image } }";
-  const twice = `${NO_BOX}
+  const twice = `${NO_BOX}replace layout stage {
+}
 store shown = false
 ${fades("badge", "moon", "plate", "lamp")}
 

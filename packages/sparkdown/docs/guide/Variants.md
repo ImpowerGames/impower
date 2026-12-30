@@ -180,8 +180,10 @@ override style.dialogue {
 `@speaker(none)` holds while the newest line has no speaker, such as an action line, a heading or a transition, and `@variant(none)` while it has no variant. Both also hold before the first line shows. Here the portraits hide on every line that nobody speaks:
 
 ```sparkdown
-override style.portrait {
-  (@speaker(none)) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    (@speaker(none)) { opacity = 0 }
+  }
 }
 ```
 

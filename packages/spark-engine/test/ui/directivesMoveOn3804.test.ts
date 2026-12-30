@@ -29,8 +29,10 @@ define animation.forever {
 `;
 
 const source = (lines: string, swap = "") => `${NAMED}
-layout main {
+replace layout stage {
   backdrop { image }
+}
+layout main {
   sign { text }
   caption {
     content #kind=dialogue #clear {
