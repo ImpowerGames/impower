@@ -116,6 +116,7 @@ import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
+import { pausableLimit } from "../utils/pausableLimit";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
@@ -213,7 +214,6 @@ interface PendingBatch {
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
-  caughtByPause?: boolean;
   later?: LaterDrawing;
   late?: Set<string>;
   lateTimer?: ReturnType<typeof setTimeout>;
@@ -1371,9 +1371,8 @@ export default class UIManager extends Manager {
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
-    const pending = this.ownPending();
-    if (starts && pending) {
-      pending.caughtByPause = true;
+    if (starts) {
+      this._queue.catchPending();
     }
     this.pauseMovies();
   }
@@ -1831,10 +1830,6 @@ export default class UIManager extends Manager {
   protected ownPending(): PendingBatch | undefined {
     const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
     return pending?.owner === this ? pending : undefined;
-  }
-
-  protected heldByPause(pending: PendingBatch | undefined): boolean {
-    return this._heldAt != null && pending?.caughtByPause === true && !pending.params.settled && !this._queue.releases();
   }
 
   protected drainWaiting() {
@@ -2712,20 +2707,17 @@ export default class UIManager extends Manager {
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
-    const storyNow = (now: number) => now - this.lag(now);
-    const began = this.documentNow();
-    const beganInStory = storyNow(began);
-    const limit = this.drawSeconds() * 1000;
-    const outwaited = () => {
-      const now = this.documentNow();
-      return this._heldAt != null ? now >= began + limit : storyNow(now) >= beganInStory + limit;
-    };
+    const outwaited = pausableLimit(this.drawSeconds() * 1000, {
+      now: () => this.documentNow(),
+      lag: (now) => this.lag(now),
+      paused: () => this._heldAt != null,
+    });
     return new Promise((resolve) => {
       const check = () => {
         if (this._leaveCheck !== check) {
           return;
         }
-        if (this.heldByPause(this.ownPending())) {
+        if (this._queue.holdsPending()) {
           view.requestAnimationFrame(check);
           return;
         }
@@ -3438,15 +3430,13 @@ export default class UIManager extends Manager {
     }
     clearTimeout(pending.timer);
     pending.timer = undefined;
-    if (pending.drawing || pending.leaving) {
+    if (pending.drawing || pending.leaving || this._queue.holdsPending()) {
       return;
     }
     const now = this.documentNow();
     const due = this.dueAt(pending, now);
     if (due - now <= 0) {
-      if (!this.heldByPause(pending)) {
-        this.flushPendingBatch();
-      }
+      this.flushPendingBatch();
       return;
     }
     if (this._heldAt == null) {

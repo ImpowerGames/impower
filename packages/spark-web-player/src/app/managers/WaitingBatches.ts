@@ -34,6 +34,8 @@ export class WaitingBatches {
 
   protected _swapWait?: SwapWait;
 
+  protected _caught?: Waiting;
+
   constructor(protected readonly _host: WaitingBatchesHost) {}
 
   markHeld(): void {
@@ -47,6 +49,15 @@ export class WaitingBatches {
     if (!this.releases()) {
       this.endSwapWait();
     }
+  }
+
+  catchPending(): void {
+    this._caught = this._host.pending();
+  }
+
+  holdsPending(): boolean {
+    const pending = this._host.pending();
+    return this._host.paused() && pending !== undefined && pending === this._caught && !pending.settled && !this.releases();
   }
 
   releases(): boolean {
