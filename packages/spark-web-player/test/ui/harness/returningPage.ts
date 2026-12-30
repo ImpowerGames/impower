@@ -1,4 +1,4 @@
-import { click, holdLines, step } from "./pictureOpacityPage";
+import { click, holdLines, player, step } from "./pictureOpacityPage";
 import "./leavingPage";
 import { assetFiles } from "./playerBoot";
 
@@ -72,6 +72,7 @@ const see = (el: HTMLElement, properties: readonly string[]): Shown => {
 };
 
 const moving = () =>
+  player().ui._hold.restarting ||
   document
     .getAnimations()
     .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));

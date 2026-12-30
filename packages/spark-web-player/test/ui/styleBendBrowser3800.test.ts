@@ -359,7 +359,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       const seen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 0);
       expect(seen, told(frames)).toBeGreaterThan(0);
       const first = frames[seen]![0]!;
-      const second = frames.slice(seen).find(([s]) => s!.opacity > first.opacity)![0]!;
+      const second = frames.slice(seen).find(([s]) => s!.opacity > first.opacity + 0.01)![0]!;
       expect(bendsNoFurtherThanItsFade(first, "small", "action"), told(frames)).toBe(true);
       expect(second.wide, told(frames)).toBeGreaterThan(first.wide + 0.5);
       await expectEnds(probe, frames, "action");
