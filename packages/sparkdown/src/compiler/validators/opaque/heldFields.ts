@@ -6,18 +6,32 @@ import { isLuauFile } from "../../syntax/parser";
 import { readDocumentUnits } from "../../typecheck/bridge/LuauDocumentChecker";
 import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
 import {
+  AstExprBinary,
+  AstExprConstantBool,
   AstExprConstantNil,
   AstExprConstantString,
   AstExprFunction,
   AstExprGlobal,
   AstExprGroup,
   AstExprIndexName,
+  AstExprInterpString,
+  AstExprLocal,
   AstExprTable,
   AstExprTypeAssertion,
   AstStatLocal,
+  AstStatTypeAlias,
+  AstTypeGroup,
+  AstTypeOptional,
+  AstTypeReference,
+  AstTypeSingletonBool,
+  AstTypeSingletonString,
+  AstTypeUnion,
+  BinaryOp,
   TableItemKind,
   type AstExpr,
+  type AstType,
 } from "../../typecheck/luau/Ast";
+import type { Location } from "../../typecheck/luau/Location";
 import type { ProjectReadView } from "../contracts";
 import { BUILTIN_VALUE } from "../inputTables";
 import { type ExpectedType, UNWRITABLE } from "../tables/definitionProperties";
@@ -48,6 +62,7 @@ export interface HeldFields {
   tablePlaceOf(target: DefinedTarget, expected: ExpectedType): Path;
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
+  startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined;
   linesOf(type: string, name: string): readonly string[];
   holdsValue(type: string, name: string, path: Path): boolean;
 }
@@ -58,6 +73,7 @@ export const NOTHING_HELD: HeldFields = {
   tablePlaceOf: (_, { path }) => [...path, TABLE_GIVEN],
   isReplaced: () => false,
   startsEmpty: () => false,
+  startingTypes: () => undefined,
   linesOf: () => [],
   holdsValue: () => false,
 };
@@ -72,6 +88,8 @@ interface StartingValue {
   uri: string;
   value: AstExpr | undefined;
   isAnnotated: boolean;
+  annotation: AstType | undefined;
+  mayChange: boolean;
 }
 
 interface HeldTable {
@@ -85,6 +103,36 @@ type Held = HeldTable | "value";
 const UNKNOWN: HeldTable = { inPlace: false, isKnown: false, fields: new Map() };
 
 const isAsserted = (value: AstExpr | undefined): boolean => value instanceof AstExprTypeAssertion || (value instanceof AstExprGroup && isAsserted(value.expr));
+
+const plainType = (name: string, location: Location): AstTypeReference => new AstTypeReference(location, undefined, name, undefined, location);
+
+const PLAIN_TYPES: ReadonlySet<string> = new Set(["number", "string", "boolean"]);
+
+const isPlain = (annotation: AstType | undefined): boolean => annotation === undefined || (annotation instanceof AstTypeReference && PLAIN_TYPES.has(annotation.name));
+
+type Aliases = ReadonlyMap<string, AstType>;
+
+function partsOf(type: AstType, aliases: Aliases, through: ReadonlySet<string> = new Set()): readonly AstType[] | undefined {
+  if (type instanceof AstTypeGroup) return partsOf(type.type, aliases, through);
+  if (type instanceof AstTypeUnion) {
+    const parts = type.types.map((part) => partsOf(part, aliases, through));
+    return parts.every((part) => part !== undefined) ? parts.flat() : undefined;
+  }
+  if (type instanceof AstTypeSingletonString || type instanceof AstTypeSingletonBool || type instanceof AstTypeOptional) return [type];
+  if (!(type instanceof AstTypeReference) || type.prefix !== undefined || through.has(type.name)) return undefined;
+  if (type.name === "nil") return [new AstTypeOptional(type.location)];
+  const alias = aliases.get(type.name);
+  if (alias) return partsOf(alias, aliases, new Set([...through, type.name]));
+  return isPlain(type) ? [type] : undefined;
+}
+
+const joins = (type: AstType): boolean => type instanceof AstTypeSingletonString || (type instanceof AstTypeReference && type.name !== "boolean");
+
+interface Start {
+  value: AstExpr;
+  uri: string;
+  through: ReadonlySet<string>;
+}
 
 const isTable = (held: Held | undefined): held is HeldTable => held !== undefined && held !== "value";
 
@@ -191,6 +239,50 @@ class ProgramHeldFields implements HeldFields {
     const start = statement && place instanceof AstExprGlobal ? this.startOf(place.name) : undefined;
     const table = start?.value && withoutBrackets(start.value);
     return start?.uri === statement?.uri && !start?.isAnnotated && table instanceof AstExprTable && table.items.length === 0;
+  }
+
+  startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined {
+    return this.typesOf({ value, uri, through: new Set() }, statement === undefined);
+  }
+
+  private typesOf(from: Start, isLater: boolean): readonly AstType[] | undefined {
+    const start = this.startOfValue(from, isLater);
+    if (!start) return undefined;
+    const { value } = start;
+    const { location } = value;
+    if (value instanceof AstExprTypeAssertion) {
+      const written = partsOf(value.annotation, this.aliasesIn(start.uri));
+      const isKept = written !== undefined && start.through.size > 0 && (!isLater || isPlain(value.annotation));
+      return (isKept ? this.typesOf({ ...start, value: value.expr }, isLater) : undefined) ?? written;
+    }
+    if (value instanceof AstExprConstantString) return [new AstTypeSingletonString(location, value.value)];
+    if (value instanceof AstExprConstantBool) return [new AstTypeSingletonBool(location, value.value)];
+    if (literalType(value) === "n") return [plainType("number", location)];
+    const isJoined = value instanceof AstExprBinary && value.op === BinaryOp.Concat && [value.left, value.right].every((part) => this.typesOf({ ...start, value: part }, isLater)?.every(joins));
+    return isJoined || value instanceof AstExprInterpString ? [plainType("string", location)] : undefined;
+  }
+
+  private startOfValue(from: Start, isLater: boolean): Start | undefined {
+    const { value, through } = from;
+    if (value instanceof AstExprGroup) return this.startOfValue({ ...from, value: value.expr }, isLater);
+    const name = value instanceof AstExprGlobal ? value.name : value instanceof AstExprLocal && through.size > 0 ? value.local.name : undefined;
+    if (name !== undefined) {
+      const start = through.has(name) ? undefined : this.startOf(name);
+      if (!start?.value) return undefined;
+      const next = { uri: start.uri, through: new Set([...through, name]) };
+      if (isLater && start.mayChange && start.annotation && !isPlain(start.annotation)) return { ...next, value: new AstExprTypeAssertion(value.location, start.value, start.annotation) };
+      return this.startOfValue({ ...next, value: start.value }, isLater);
+    }
+    if (!(value instanceof AstExprIndexName)) return value instanceof AstExprLocal ? undefined : from;
+    const holder = this.startOfValue({ ...from, value: value.expr }, isLater);
+    if (!(holder?.value instanceof AstExprTable) || holder.value.items.some(({ kind, key }) => kind === TableItemKind.General && !(key instanceof AstExprConstantString))) return undefined;
+    const held = holder.value.items.findLast(({ key }) => key instanceof AstExprConstantString && key.value === value.index);
+    return held && this.startOfValue({ ...holder, value: held.value }, isLater);
+  }
+
+  private aliasesIn(uri: string): Aliases {
+    const document = this.documents.find((document) => document.uri === uri);
+    return document ? aliasesOf(document) : new Map();
   }
 
   linesOf(type: string, name: string): readonly string[] {
@@ -330,14 +422,25 @@ function statementsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed
   return found;
 }
 
+const aliasesRead = new WeakMap<FieldDocument["tree"], Aliases>();
+
+function aliasesOf({ uri, tree, text, cache }: FieldDocument): Aliases {
+  let found = aliasesRead.get(tree);
+  if (found) return found;
+  const { body } = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root;
+  found = new Map(body.flatMap((stat): [string, AstType][] => (stat instanceof AstStatTypeAlias && stat.generics.length === 0 ? [[stat.name, stat.type]] : [])));
+  aliasesRead.set(tree, found);
+  return found;
+}
+
 const startsRead = new WeakMap<FieldDocument["tree"], readonly Keyed<StartingValue>[]>();
 
 function startsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed<StartingValue>[] {
   let found = startsRead.get(tree);
   if (found) return found;
-  found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat) => {
-    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]) }));
-    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]) }));
+  found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat): Keyed<StartingValue>[] => {
+    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]), annotation: stat.annotations[at], mayChange: true }));
+    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]), annotation, mayChange: false }));
     return [];
   });
   startsRead.set(tree, found);

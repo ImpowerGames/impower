@@ -165,6 +165,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     moving: () => timeline.moving(),
     transitionsLayout: () => timeline.transitionsLayout(),
     retiring: () => timeline.retiring,
+    endAnimations: (elements) => timeline.endAnimations(elements),
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},

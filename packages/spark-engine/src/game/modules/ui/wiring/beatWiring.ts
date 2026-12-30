@@ -140,6 +140,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     moving: () => ui.timeline.moving(),
     transitionsLayout: () => ui.timeline.transitionsLayout(),
     retiring: () => ui.timeline.retiring,
+    endAnimations: (elements) => ui.timeline.endAnimations(elements),
     dropExits: (drops) => ui.timeline.dropExits(drops),
     emitSettled: (request) => host.emitSettled(request),
     retimeWords: (time, clock) => {
