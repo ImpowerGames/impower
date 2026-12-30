@@ -1,0 +1,614 @@
+sparkdown [0..455]
+ ├─ SceneBlock [0..454]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..451]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ InlineWrite [12..35]
+ │   │   │   ├─ InlineWrite_begin [12..26]
+ │   │   │   │   ├─ InlineWrite_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ InlineWrite_begin_c2 [14..15]
+ │   │   │   │   │   └─ WriteMark [14..15]: "@"
+ │   │   │   │   ├─ InlineWrite_begin_c3 15
+ │   │   │   │   │   └─ OptionalWhitespace 15
+ │   │   │   │   ├─ InlineWrite_begin_c4 [15..24]
+ │   │   │   │   │   └─ WriteTarget [15..24]: "HERO#left"
+ │   │   │   │   ├─ InlineWrite_begin_c5 [24..25]
+ │   │   │   │   │   └─ ColonSeparator [24..25]: ":"
+ │   │   │   │   ├─ InlineWrite_begin_c6 [25..26]
+ │   │   │   │   │   └─ RequiredWhitespace [25..26]: " "
+ │   │   │   │   └─ InlineWrite_begin_c7 26
+ │   │   │   ├─ InlineWrite_content [26..35]
+ │   │   │   │   └─ LineEnd [26..35]
+ │   │   │   │       ├─ LineEnd_begin 26
+ │   │   │   │       │   └─ LineEnd_begin_c1 26
+ │   │   │   │       │       └─ OptionalWhitespace 26
+ │   │   │   │       ├─ LineEnd_content [26..35]
+ │   │   │   │       │   └─ TextChunk [26..35]
+ │   │   │   │       │       ├─ TextChunk_begin 26
+ │   │   │   │       │       ├─ TextChunk_content [26..35]
+ │   │   │   │       │       │   ├─ Word [26..28]: "Hi"
+ │   │   │   │       │       │   ├─ Space [28..29]: " "
+ │   │   │   │       │       │   ├─ Word [29..34]: "there"
+ │   │   │   │       │       │   └─ Punctuation [34..35]: "."
+ │   │   │   │       │       └─ TextChunk_end 35
+ │   │   │   │       └─ LineEnd_end 35
+ │   │   │   └─ InlineWrite_end 35
+ │   │   ├─ Newline [35..36]: "\n"
+ │   │   ├─ InlineWrite [36..56]
+ │   │   │   ├─ InlineWrite_begin [36..47]
+ │   │   │   │   ├─ InlineWrite_begin_c1 [36..38]
+ │   │   │   │   │   └─ OptionalWhitespace [36..38]: "  "
+ │   │   │   │   ├─ InlineWrite_begin_c2 [38..39]
+ │   │   │   │   │   └─ WriteMark [38..39]: "@"
+ │   │   │   │   ├─ InlineWrite_begin_c3 39
+ │   │   │   │   │   └─ OptionalWhitespace 39
+ │   │   │   │   ├─ InlineWrite_begin_c4 [39..45]
+ │   │   │   │   │   └─ WriteTarget [39..45]: "HERO-2"
+ │   │   │   │   ├─ InlineWrite_begin_c5 [45..46]
+ │   │   │   │   │   └─ ColonSeparator [45..46]: ":"
+ │   │   │   │   ├─ InlineWrite_begin_c6 [46..47]
+ │   │   │   │   │   └─ RequiredWhitespace [46..47]: " "
+ │   │   │   │   └─ InlineWrite_begin_c7 47
+ │   │   │   ├─ InlineWrite_content [47..56]
+ │   │   │   │   └─ LineEnd [47..56]
+ │   │   │   │       ├─ LineEnd_begin 47
+ │   │   │   │       │   └─ LineEnd_begin_c1 47
+ │   │   │   │       │       └─ OptionalWhitespace 47
+ │   │   │   │       ├─ LineEnd_content [47..56]
+ │   │   │   │       │   └─ TextChunk [47..56]
+ │   │   │   │       │       ├─ TextChunk_begin 47
+ │   │   │   │       │       ├─ TextChunk_content [47..56]
+ │   │   │   │       │       │   ├─ Word [47..49]: "Hi"
+ │   │   │   │       │       │   ├─ Space [49..50]: " "
+ │   │   │   │       │       │   ├─ Word [50..55]: "there"
+ │   │   │   │       │       │   └─ Punctuation [55..56]: "."
+ │   │   │   │       │       └─ TextChunk_end 56
+ │   │   │   │       └─ LineEnd_end 56
+ │   │   │   └─ InlineWrite_end 56
+ │   │   ├─ Newline [56..57]: "\n"
+ │   │   ├─ InlineWrite [57..75]
+ │   │   │   ├─ InlineWrite_begin [57..66]
+ │   │   │   │   ├─ InlineWrite_begin_c1 [57..59]
+ │   │   │   │   │   └─ OptionalWhitespace [57..59]: "  "
+ │   │   │   │   ├─ InlineWrite_begin_c2 [59..60]
+ │   │   │   │   │   └─ WriteMark [59..60]: "@"
+ │   │   │   │   ├─ InlineWrite_begin_c3 60
+ │   │   │   │   │   └─ OptionalWhitespace 60
+ │   │   │   │   ├─ InlineWrite_begin_c4 [60..64]
+ │   │   │   │   │   └─ WriteTarget [60..64]: "HÉRO"
+ │   │   │   │   ├─ InlineWrite_begin_c5 [64..65]
+ │   │   │   │   │   └─ ColonSeparator [64..65]: ":"
+ │   │   │   │   ├─ InlineWrite_begin_c6 [65..66]
+ │   │   │   │   │   └─ RequiredWhitespace [65..66]: " "
+ │   │   │   │   └─ InlineWrite_begin_c7 66
+ │   │   │   ├─ InlineWrite_content [66..75]
+ │   │   │   │   └─ LineEnd [66..75]
+ │   │   │   │       ├─ LineEnd_begin 66
+ │   │   │   │       │   └─ LineEnd_begin_c1 66
+ │   │   │   │       │       └─ OptionalWhitespace 66
+ │   │   │   │       ├─ LineEnd_content [66..75]
+ │   │   │   │       │   └─ TextChunk [66..75]
+ │   │   │   │       │       ├─ TextChunk_begin 66
+ │   │   │   │       │       ├─ TextChunk_content [66..75]
+ │   │   │   │       │       │   ├─ Word [66..68]: "Hi"
+ │   │   │   │       │       │   ├─ Space [68..69]: " "
+ │   │   │   │       │       │   ├─ Word [69..74]: "there"
+ │   │   │   │       │       │   └─ Punctuation [74..75]: "."
+ │   │   │   │       │       └─ TextChunk_end 75
+ │   │   │   │       └─ LineEnd_end 75
+ │   │   │   └─ InlineWrite_end 75
+ │   │   ├─ Newline [75..76]: "\n"
+ │   │   ├─ LuauSparkdownDoBlock [76..297]
+ │   │   │   ├─ LuauSparkdownDoBlock_begin [76..80]
+ │   │   │   │   ├─ LuauSparkdownDoBlock_begin_c1 [76..78]
+ │   │   │   │   │   └─ OptionalWhitespace [76..78]: "  "
+ │   │   │   │   ├─ LuauSparkdownDoBlock_begin_c2 [78..80]
+ │   │   │   │   │   └─ LuauDoKeyword [78..80]: "do"
+ │   │   │   │   └─ LuauSparkdownDoBlock_begin_c3 80
+ │   │   │   │       └─ OptionalWhitespace 80
+ │   │   │   ├─ LuauSparkdownDoBlock_content [80..292]
+ │   │   │   │   ├─ Newline [80..81]: "\n"
+ │   │   │   │   ├─ InlineWrite [81..101]
+ │   │   │   │   │   ├─ InlineWrite_begin [81..92]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [81..85]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [81..85]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [85..86]
+ │   │   │   │   │   │   │   └─ WriteMark [85..86]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 86
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 86
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [86..90]
+ │   │   │   │   │   │   │   └─ WriteTarget [86..90]: "HERO"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [90..91]
+ │   │   │   │   │   │   │   └─ ColonSeparator [90..91]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [91..92]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [91..92]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 92
+ │   │   │   │   │   ├─ InlineWrite_content [92..101]
+ │   │   │   │   │   │   └─ LineEnd [92..101]
+ │   │   │   │   │   │       ├─ LineEnd_begin 92
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 92
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 92
+ │   │   │   │   │   │       ├─ LineEnd_content [92..101]
+ │   │   │   │   │   │       │   └─ TextChunk [92..101]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 92
+ │   │   │   │   │   │       │       ├─ TextChunk_content [92..101]
+ │   │   │   │   │   │       │       │   ├─ Word [92..94]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [94..95]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [95..100]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [100..101]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 101
+ │   │   │   │   │   │       └─ LineEnd_end 101
+ │   │   │   │   │   └─ InlineWrite_end 101
+ │   │   │   │   ├─ Newline [101..102]: "\n"
+ │   │   │   │   ├─ InlineWrite [102..127]
+ │   │   │   │   │   ├─ InlineWrite_begin [102..118]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [102..106]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [102..106]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [106..107]
+ │   │   │   │   │   │   │   └─ WriteMark [106..107]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 107
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 107
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [107..116]
+ │   │   │   │   │   │   │   └─ WriteTarget [107..116]: "HERO#left"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [116..117]
+ │   │   │   │   │   │   │   └─ ColonSeparator [116..117]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [117..118]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [117..118]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 118
+ │   │   │   │   │   ├─ InlineWrite_content [118..127]
+ │   │   │   │   │   │   └─ LineEnd [118..127]
+ │   │   │   │   │   │       ├─ LineEnd_begin 118
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 118
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 118
+ │   │   │   │   │   │       ├─ LineEnd_content [118..127]
+ │   │   │   │   │   │       │   └─ TextChunk [118..127]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 118
+ │   │   │   │   │   │       │       ├─ TextChunk_content [118..127]
+ │   │   │   │   │   │       │       │   ├─ Word [118..120]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [120..121]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [121..126]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [126..127]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 127
+ │   │   │   │   │   │       └─ LineEnd_end 127
+ │   │   │   │   │   └─ InlineWrite_end 127
+ │   │   │   │   ├─ Newline [127..128]: "\n"
+ │   │   │   │   ├─ InlineWrite [128..150]
+ │   │   │   │   │   ├─ InlineWrite_begin [128..141]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [128..132]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [128..132]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [132..133]
+ │   │   │   │   │   │   │   └─ WriteMark [132..133]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 133
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 133
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [133..139]
+ │   │   │   │   │   │   │   └─ WriteTarget [133..139]: "native"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [139..140]
+ │   │   │   │   │   │   │   └─ ColonSeparator [139..140]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [140..141]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [140..141]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 141
+ │   │   │   │   │   ├─ InlineWrite_content [141..150]
+ │   │   │   │   │   │   └─ LineEnd [141..150]
+ │   │   │   │   │   │       ├─ LineEnd_begin 141
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 141
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 141
+ │   │   │   │   │   │       ├─ LineEnd_content [141..150]
+ │   │   │   │   │   │       │   └─ TextChunk [141..150]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 141
+ │   │   │   │   │   │       │       ├─ TextChunk_content [141..150]
+ │   │   │   │   │   │       │       │   ├─ Word [141..143]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [143..144]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [144..149]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [149..150]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 150
+ │   │   │   │   │   │       └─ LineEnd_end 150
+ │   │   │   │   │   └─ InlineWrite_end 150
+ │   │   │   │   ├─ Newline [150..151]: "\n"
+ │   │   │   │   ├─ InlineWrite [151..177]
+ │   │   │   │   │   ├─ InlineWrite_begin [151..168]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [151..155]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [151..155]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [155..156]
+ │   │   │   │   │   │   │   └─ WriteMark [155..156]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 156
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 156
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [156..166]
+ │   │   │   │   │   │   │   └─ WriteTarget [156..166]: "hud.panel "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [166..167]
+ │   │   │   │   │   │   │   └─ ColonSeparator [166..167]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [167..168]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [167..168]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 168
+ │   │   │   │   │   ├─ InlineWrite_content [168..177]
+ │   │   │   │   │   │   └─ LineEnd [168..177]
+ │   │   │   │   │   │       ├─ LineEnd_begin 168
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 168
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 168
+ │   │   │   │   │   │       ├─ LineEnd_content [168..177]
+ │   │   │   │   │   │       │   └─ TextChunk [168..177]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 168
+ │   │   │   │   │   │       │       ├─ TextChunk_content [168..177]
+ │   │   │   │   │   │       │       │   ├─ Word [168..170]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [170..171]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [171..176]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [176..177]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 177
+ │   │   │   │   │   │       └─ LineEnd_end 177
+ │   │   │   │   │   └─ InlineWrite_end 177
+ │   │   │   │   ├─ Newline [177..178]: "\n"
+ │   │   │   │   ├─ InlineWrite [178..204]
+ │   │   │   │   │   ├─ InlineWrite_begin [178..195]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [178..182]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [178..182]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [182..183]
+ │   │   │   │   │   │   │   └─ WriteMark [182..183]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 [183..184]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [183..184]: " "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [184..193]
+ │   │   │   │   │   │   │   └─ WriteTarget [184..193]: "MAIN HERO"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [193..194]
+ │   │   │   │   │   │   │   └─ ColonSeparator [193..194]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [194..195]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [194..195]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 195
+ │   │   │   │   │   ├─ InlineWrite_content [195..204]
+ │   │   │   │   │   │   └─ LineEnd [195..204]
+ │   │   │   │   │   │       ├─ LineEnd_begin 195
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 195
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 195
+ │   │   │   │   │   │       ├─ LineEnd_content [195..204]
+ │   │   │   │   │   │       │   └─ TextChunk [195..204]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 195
+ │   │   │   │   │   │       │       ├─ TextChunk_content [195..204]
+ │   │   │   │   │   │       │       │   ├─ Word [195..197]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [197..198]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [198..203]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [203..204]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 204
+ │   │   │   │   │   │       └─ LineEnd_end 204
+ │   │   │   │   │   └─ InlineWrite_end 204
+ │   │   │   │   ├─ Newline [204..205]: "\n"
+ │   │   │   │   ├─ BlockWrite [205..232]
+ │   │   │   │   │   ├─ BlockWrite_begin [205..215]
+ │   │   │   │   │   │   ├─ BlockWrite_begin_c1 [205..209]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [205..209]: "    "
+ │   │   │   │   │   │   ├─ BlockWrite_begin_c2 [209..210]
+ │   │   │   │   │   │   │   └─ WriteMark [209..210]: "@"
+ │   │   │   │   │   │   ├─ BlockWrite_begin_c3 210
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 210
+ │   │   │   │   │   │   ├─ BlockWrite_begin_c4 [210..214]
+ │   │   │   │   │   │   │   └─ WriteTarget [210..214]: "HERO"
+ │   │   │   │   │   │   ├─ BlockWrite_begin_c5 [214..215]
+ │   │   │   │   │   │   │   └─ ColonSeparator [214..215]: ":"
+ │   │   │   │   │   │   └─ BlockWrite_begin_c6 215
+ │   │   │   │   │   ├─ BlockWrite_content [215..232]
+ │   │   │   │   │   │   ├─ Newline [215..216]: "\n"
+ │   │   │   │   │   │   ├─ BlockLineContinue [216..231]
+ │   │   │   │   │   │   │   ├─ BlockLineContinue_begin [216..222]
+ │   │   │   │   │   │   │   │   ├─ BlockLineContinue_begin_c1 [216..222]
+ │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace [216..222]: "      "
+ │   │   │   │   │   │   │   │   └─ BlockLineContinue_begin_c2 222
+ │   │   │   │   │   │   │   ├─ BlockLineContinue_content [222..231]
+ │   │   │   │   │   │   │   │   └─ TextChunk [222..231]
+ │   │   │   │   │   │   │   │       ├─ TextChunk_begin 222
+ │   │   │   │   │   │   │   │       ├─ TextChunk_content [222..231]
+ │   │   │   │   │   │   │   │       │   ├─ Word [222..224]: "Hi"
+ │   │   │   │   │   │   │   │       │   ├─ Space [224..225]: " "
+ │   │   │   │   │   │   │   │       │   ├─ Word [225..230]: "there"
+ │   │   │   │   │   │   │   │       │   └─ Punctuation [230..231]: "."
+ │   │   │   │   │   │   │   │       └─ TextChunk_end 231
+ │   │   │   │   │   │   │   └─ BlockLineContinue_end 231
+ │   │   │   │   │   │   │       └─ BlockLineContinue_end_c1 231
+ │   │   │   │   │   │   └─ Newline [231..232]: "\n"
+ │   │   │   │   │   └─ BlockWrite_end 232
+ │   │   │   │   ├─ ImplicitAction [232..269]
+ │   │   │   │   │   ├─ ImplicitAction_begin [232..236]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [232..236]
+ │   │   │   │   │   │       └─ OptionalWhitespace [232..236]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [236..269]
+ │   │   │   │   │   │   └─ ActionLineEnd [236..269]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 236
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 236
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 236
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [236..269]
+ │   │   │   │   │   │       │   └─ TextChunk [236..269]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 236
+ │   │   │   │   │   │       │       ├─ TextChunk_content [236..269]
+ │   │   │   │   │   │       │       │   ├─ Word [236..240]: "Mail"
+ │   │   │   │   │   │       │       │   ├─ Space [240..241]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [241..243]: "me"
+ │   │   │   │   │   │       │       │   ├─ Space [243..244]: " "
+ │   │   │   │   │   │       │       │   ├─ Punctuation [244..245]: "@"
+ │   │   │   │   │   │       │       │   ├─ Space [245..246]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [246..250]: "home"
+ │   │   │   │   │   │       │       │   ├─ Punctuation [250..251]: ","
+ │   │   │   │   │   │       │       │   ├─ Space [251..252]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [252..254]: "or"
+ │   │   │   │   │   │       │       │   ├─ Space [254..255]: " "
+ │   │   │   │   │   │       │       │   ├─ Punctuation [255..256]: "@"
+ │   │   │   │   │   │       │       │   ├─ Word [256..262]: "native"
+ │   │   │   │   │   │       │       │   ├─ Space [262..263]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [263..268]: "later"
+ │   │   │   │   │   │       │       │   └─ Punctuation [268..269]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 269
+ │   │   │   │   │   │       └─ ActionLineEnd_end 269
+ │   │   │   │   │   └─ ImplicitAction_end 269
+ │   │   │   │   ├─ Newline [269..270]: "\n"
+ │   │   │   │   ├─ ImplicitAction [270..291]
+ │   │   │   │   │   ├─ ImplicitAction_begin [270..274]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [270..274]
+ │   │   │   │   │   │       └─ OptionalWhitespace [270..274]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [274..291]
+ │   │   │   │   │   │   └─ ActionLineEnd [274..291]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 274
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 274
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 274
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [274..291]
+ │   │   │   │   │   │       │   ├─ Escape [274..276]
+ │   │   │   │   │   │       │   │   ├─ Escape_c1 [274..275]
+ │   │   │   │   │   │       │   │   │   └─ EscapeMark [274..275]: "\\"
+ │   │   │   │   │   │       │   │   └─ Escape_c2 [275..276]: "@"
+ │   │   │   │   │   │       │   └─ TextChunk [276..291]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 276
+ │   │   │   │   │   │       │       ├─ TextChunk_content [276..291]
+ │   │   │   │   │   │       │       │   ├─ Word [276..282]: "native"
+ │   │   │   │   │   │       │       │   ├─ Space [282..283]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [283..285]: "is"
+ │   │   │   │   │   │       │       │   ├─ Space [285..286]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [286..290]: "text"
+ │   │   │   │   │   │       │       │   └─ Punctuation [290..291]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 291
+ │   │   │   │   │   │       └─ ActionLineEnd_end 291
+ │   │   │   │   │   └─ ImplicitAction_end 291
+ │   │   │   │   └─ Newline [291..292]: "\n"
+ │   │   │   └─ LuauSparkdownDoBlock_end [292..297]
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c1 [292..294]
+ │   │   │       │   └─ OptionalWhitespace [292..294]: "  "
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c2 [294..297]
+ │   │   │       │   └─ LuauEndKeyword [294..297]: "end"
+ │   │   │       └─ LuauSparkdownDoBlock_end_c3 297
+ │   │   ├─ Newline [297..298]: "\n"
+ │   │   ├─ LuauSparkdownChooseBlock [298..369]
+ │   │   │   ├─ LuauSparkdownChooseBlock_begin [298..306]
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [298..300]
+ │   │   │   │   │   └─ OptionalWhitespace [298..300]: "  "
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [300..306]
+ │   │   │   │   │   └─ LuauChooseKeyword [300..306]: "choose"
+ │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 306
+ │   │   │   │       └─ OptionalWhitespace 306
+ │   │   │   ├─ LuauSparkdownChooseBlock_content [306..364]
+ │   │   │   │   ├─ Newline [306..307]: "\n"
+ │   │   │   │   ├─ InlineWrite [307..327]
+ │   │   │   │   │   ├─ InlineWrite_begin [307..318]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [307..311]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [307..311]: "    "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [311..312]
+ │   │   │   │   │   │   │   └─ WriteMark [311..312]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 312
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 312
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [312..316]
+ │   │   │   │   │   │   │   └─ WriteTarget [312..316]: "HERO"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [316..317]
+ │   │   │   │   │   │   │   └─ ColonSeparator [316..317]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [317..318]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [317..318]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 318
+ │   │   │   │   │   ├─ InlineWrite_content [318..327]
+ │   │   │   │   │   │   └─ LineEnd [318..327]
+ │   │   │   │   │   │       ├─ LineEnd_begin 318
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 318
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 318
+ │   │   │   │   │   │       ├─ LineEnd_content [318..327]
+ │   │   │   │   │   │       │   └─ TextChunk [318..327]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 318
+ │   │   │   │   │   │       │       ├─ TextChunk_content [318..327]
+ │   │   │   │   │   │       │       │   ├─ Word [318..320]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [320..321]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [321..326]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [326..327]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 327
+ │   │   │   │   │   │       └─ LineEnd_end 327
+ │   │   │   │   │   └─ InlineWrite_end 327
+ │   │   │   │   ├─ Newline [327..328]: "\n"
+ │   │   │   │   ├─ Choice [328..338]
+ │   │   │   │   │   ├─ Choice_begin [328..334]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [328..332]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [328..332]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [332..334]
+ │   │   │   │   │   │   │   └─ ChoiceMark [332..334]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 334
+ │   │   │   │   │   │   └─ Choice_begin_c4 334
+ │   │   │   │   │   ├─ Choice_content [334..338]
+ │   │   │   │   │   │   └─ ChoiceSuppression [334..338]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [334..335]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [334..335]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 335
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [335..338]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [335..337]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 335
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [335..337]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [335..337]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [335..337]
+ │   │   │   │   │   │       │   │   │           └─ Word [335..337]: "Go"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 337
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [337..338]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [337..338]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [337..338]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [337..338]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 338
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 338
+ │   │   │   │   │   └─ Choice_end 338
+ │   │   │   │   ├─ Newline [338..339]: "\n"
+ │   │   │   │   ├─ InlineWrite [339..363]
+ │   │   │   │   │   ├─ InlineWrite_begin [339..354]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 [339..345]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [339..345]: "      "
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [345..346]
+ │   │   │   │   │   │   │   └─ WriteMark [345..346]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 346
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 346
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [346..352]
+ │   │   │   │   │   │   │   └─ WriteTarget [346..352]: "native"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [352..353]
+ │   │   │   │   │   │   │   └─ ColonSeparator [352..353]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [353..354]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [353..354]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 354
+ │   │   │   │   │   ├─ InlineWrite_content [354..363]
+ │   │   │   │   │   │   └─ LineEnd [354..363]
+ │   │   │   │   │   │       ├─ LineEnd_begin 354
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 354
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 354
+ │   │   │   │   │   │       ├─ LineEnd_content [354..363]
+ │   │   │   │   │   │       │   └─ TextChunk [354..363]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 354
+ │   │   │   │   │   │       │       ├─ TextChunk_content [354..363]
+ │   │   │   │   │   │       │       │   ├─ Word [354..356]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [356..357]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [357..362]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [362..363]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 363
+ │   │   │   │   │   │       └─ LineEnd_end 363
+ │   │   │   │   │   └─ InlineWrite_end 363
+ │   │   │   │   └─ Newline [363..364]: "\n"
+ │   │   │   └─ LuauSparkdownChooseBlock_end [364..369]
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [364..366]
+ │   │   │       │   └─ OptionalWhitespace [364..366]: "  "
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [366..369]
+ │   │   │       │   └─ LuauEndKeyword [366..369]: "end"
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c3 369
+ │   │   ├─ Newline [369..370]: "\n"
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock [370..450]
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [370..377]
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [370..372]
+ │   │   │   │   │   └─ OptionalWhitespace [370..372]: "  "
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 372
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 372
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [372..377]
+ │   │   │   │   │   └─ LuauControlKeyword [372..377]: "queue"
+ │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 377
+ │   │   │   │       └─ OptionalWhitespace 377
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [377..445]
+ │   │   │   │   ├─ Newline [377..378]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [378..384]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [378..382]
+ │   │   │   │   │   │   └─ ExtraWhitespace [378..382]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [382..383]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [383..384]
+ │   │   │   │   │       └─ OptionalWhitespace [383..384]: " "
+ │   │   │   │   ├─ InlineWrite [384..400]
+ │   │   │   │   │   ├─ InlineWrite_begin [384..391]
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c1 384
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 384
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c2 [384..385]
+ │   │   │   │   │   │   │   └─ WriteMark [384..385]: "@"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c3 385
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 385
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c4 [385..389]
+ │   │   │   │   │   │   │   └─ WriteTarget [385..389]: "HERO"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c5 [389..390]
+ │   │   │   │   │   │   │   └─ ColonSeparator [389..390]: ":"
+ │   │   │   │   │   │   ├─ InlineWrite_begin_c6 [390..391]
+ │   │   │   │   │   │   │   └─ RequiredWhitespace [390..391]: " "
+ │   │   │   │   │   │   └─ InlineWrite_begin_c7 391
+ │   │   │   │   │   ├─ InlineWrite_content [391..400]
+ │   │   │   │   │   │   └─ LineEnd [391..400]
+ │   │   │   │   │   │       ├─ LineEnd_begin 391
+ │   │   │   │   │   │       │   └─ LineEnd_begin_c1 391
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 391
+ │   │   │   │   │   │       ├─ LineEnd_content [391..400]
+ │   │   │   │   │   │       │   └─ TextChunk [391..400]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 391
+ │   │   │   │   │   │       │       ├─ TextChunk_content [391..400]
+ │   │   │   │   │   │       │       │   ├─ Word [391..393]: "Hi"
+ │   │   │   │   │   │       │       │   ├─ Space [393..394]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [394..399]: "there"
+ │   │   │   │   │   │       │       │   └─ Punctuation [399..400]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 400
+ │   │   │   │   │   │       └─ LineEnd_end 400
+ │   │   │   │   │   └─ InlineWrite_end 400
+ │   │   │   │   ├─ Newline [400..401]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [401..407]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [401..405]
+ │   │   │   │   │   │   └─ ExtraWhitespace [401..405]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [405..406]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [406..407]
+ │   │   │   │   │       └─ OptionalWhitespace [406..407]: " "
+ │   │   │   │   ├─ ImplicitAction [407..411]
+ │   │   │   │   │   ├─ ImplicitAction_begin 407
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 407
+ │   │   │   │   │   │       └─ OptionalWhitespace 407
+ │   │   │   │   │   ├─ ImplicitAction_content [407..411]
+ │   │   │   │   │   │   └─ ActionLineEnd [407..411]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 407
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 407
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 407
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [407..411]
+ │   │   │   │   │   │       │   └─ TextChunk [407..411]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 407
+ │   │   │   │   │   │       │       ├─ TextChunk_content [407..411]
+ │   │   │   │   │   │       │       │   ├─ Word [407..410]: "One"
+ │   │   │   │   │   │       │       │   └─ Punctuation [410..411]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 411
+ │   │   │   │   │   │       └─ ActionLineEnd_end 411
+ │   │   │   │   │   └─ ImplicitAction_end 411
+ │   │   │   │   ├─ Newline [411..412]: "\n"
+ │   │   │   │   └─ BlockWrite [412..445]
+ │   │   │   │       ├─ BlockWrite_begin [412..426]
+ │   │   │   │       │   ├─ BlockWrite_begin_c1 [412..418]
+ │   │   │   │       │   │   └─ OptionalWhitespace [412..418]: "      "
+ │   │   │   │       │   ├─ BlockWrite_begin_c2 [418..419]
+ │   │   │   │       │   │   └─ WriteMark [418..419]: "@"
+ │   │   │   │       │   ├─ BlockWrite_begin_c3 419
+ │   │   │   │       │   │   └─ OptionalWhitespace 419
+ │   │   │   │       │   ├─ BlockWrite_begin_c4 [419..425]
+ │   │   │   │       │   │   └─ WriteTarget [419..425]: "native"
+ │   │   │   │       │   ├─ BlockWrite_begin_c5 [425..426]
+ │   │   │   │       │   │   └─ ColonSeparator [425..426]: ":"
+ │   │   │   │       │   └─ BlockWrite_begin_c6 426
+ │   │   │   │       ├─ BlockWrite_content [426..445]
+ │   │   │   │       │   ├─ Newline [426..427]: "\n"
+ │   │   │   │       │   ├─ BlockLineContinue [427..444]
+ │   │   │   │       │   │   ├─ BlockLineContinue_begin [427..435]
+ │   │   │   │       │   │   │   ├─ BlockLineContinue_begin_c1 [427..435]
+ │   │   │   │       │   │   │   │   └─ OptionalWhitespace [427..435]: "        "
+ │   │   │   │       │   │   │   └─ BlockLineContinue_begin_c2 435
+ │   │   │   │       │   │   ├─ BlockLineContinue_content [435..444]
+ │   │   │   │       │   │   │   └─ TextChunk [435..444]
+ │   │   │   │       │   │   │       ├─ TextChunk_begin 435
+ │   │   │   │       │   │   │       ├─ TextChunk_content [435..444]
+ │   │   │   │       │   │   │       │   ├─ Word [435..437]: "Hi"
+ │   │   │   │       │   │   │       │   ├─ Space [437..438]: " "
+ │   │   │   │       │   │   │       │   ├─ Word [438..443]: "there"
+ │   │   │   │       │   │   │       │   └─ Punctuation [443..444]: "."
+ │   │   │   │       │   │   │       └─ TextChunk_end 444
+ │   │   │   │       │   │   └─ BlockLineContinue_end 444
+ │   │   │   │       │   │       └─ BlockLineContinue_end_c1 444
+ │   │   │   │       │   └─ Newline [444..445]: "\n"
+ │   │   │   │       └─ BlockWrite_end 445
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [445..450]
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [445..447]
+ │   │   │       │   └─ OptionalWhitespace [445..447]: "  "
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [447..450]
+ │   │   │       │   └─ LuauEndKeyword [447..450]: "end"
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 450
+ │   │   └─ Newline [450..451]: "\n"
+ │   └─ SceneBlock_end [451..454]
+ │       └─ SceneBlock_end_c1 [451..454]
+ │           └─ LuauEndKeyword [451..454]: "end"
+ └─ Newline [454..455]: "\n"

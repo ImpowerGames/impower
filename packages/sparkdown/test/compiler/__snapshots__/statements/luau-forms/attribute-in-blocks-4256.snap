@@ -1,0 +1,17 @@
+Scene 0-11
+Newline 11-12
+LuauSparkdownDoBlock 12-155
+Newline 155-156
+LuauSparkdownIfBlock 156-324
+Newline 324-325
+LuauSparkdownRepeatLoop 325-385
+LuauSparkdownExplicitUntilCondition 385-390
+Newline 390-391
+LuauSparkdownChooseBlock 391-578
+Newline 578-579
+LuauSparkdownSequentialAlternatorBlock 579-714
+Newline 714-715
+LuauSparkdownConditionalAlternatorBlock 715-803
+Newline 803-804
+LuauEndKeyword 804-807
+Newline 807-808

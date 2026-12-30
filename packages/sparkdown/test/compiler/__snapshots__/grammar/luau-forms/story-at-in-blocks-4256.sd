@@ -1,0 +1,27 @@
+scene start
+  @HERO#left: Hi there.
+  @HERO-2: Hi there.
+  @HÉRO: Hi there.
+  do
+    @HERO: Hi there.
+    @HERO#left: Hi there.
+    @native: Hi there.
+    @hud.panel : Hi there.
+    @ MAIN HERO: Hi there.
+    @HERO:
+      Hi there.
+    Mail me @ home, or @native later.
+    \@native is text.
+  end
+  choose
+    @HERO: Hi there.
+    + [Go]
+      @native: Hi there.
+  end
+  queue
+    | @HERO: Hi there.
+    | One.
+      @native:
+        Hi there.
+  end
+end

@@ -1546,7 +1546,10 @@ variables:
   # an unspaced write's target goes on from it, which Write owns.
   LUAU_ATTRIBUTE_NAME_NOT_WRITE: '{{LUAU_IDENTIFIER}}(?!{{LUAU_WRITE_TARGET_TAIL}})'
 
-  LUAU_WRITE_TARGET_TAIL: '(\.{{LUAU_IDENTIFIER}})*{{WS}}*:'
+  LUAU_WRITE_TARGET_TAIL: '{{LUAU_WRITE_TARGET_NAME_CHARACTER}}*{{WS}}*:'
+
+  # lookaround: LuauComment owns a `--` glued to an attribute's name.
+  LUAU_WRITE_TARGET_NAME_CHARACTER: (?!--)[-.#0-9_\p{L}]
 
   LUAU_ATTRIBUTED_FUNCTION_GOES_ON:
     - $

@@ -1,0 +1,41 @@
+scene start
+  do
+    @native local function f() return 7 end
+    @checked
+    local function g()
+      if f() then
+        return 1
+      end
+    end
+  end
+  if true then
+    @[native] local function f() return 7 end
+  elseif true then
+    @native --[[c]] local function f() return 7 end
+  else
+    @native local x = 1
+  end
+  repeat
+    @native local function f() return 7 end
+  until true
+  choose
+    @native local function f() return 7 end
+    + [Go]
+      @native local function f() return 7 end
+    * [No]
+      No.
+  then
+    @native local function f() return 7 end
+  end
+  queue
+    | @native local function f() return 7 end
+      Value {f()}.
+    | One.
+      @native local function f() return 7 end
+  end
+  match 1
+    | 1 =>
+      @native local function f() return 7 end
+    | 2 => Two.
+  end
+end
