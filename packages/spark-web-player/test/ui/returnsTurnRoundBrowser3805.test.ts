@@ -432,7 +432,7 @@ ${back}
         const was = own[at + i - 1]!;
         const arrived = ((is.at - old.at) / ARRIVE_MS) * (1 - old.shown);
         expect(is.picture, told).toBe(shown);
-        expect(is.left, told).toBe(own[0]!.left);
+        expect(is.left, told).toBe(own[turns[0]! - 1]!.left);
         expect(is.shown, told).toBeGreaterThanOrEqual(was.shown - 0.001);
         expect(is.shown, told).toBeLessThan(old.shown + arrived + 0.05);
       });
