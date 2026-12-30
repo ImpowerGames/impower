@@ -133,7 +133,7 @@ try {
   const shared = path.join(scratch, "records", "124");
 
   const kept = {
-    121: [makeRun(121, { parent: closed(48), dir: path.join(alias, "record-121") }), /overlaps the checkout/],
+    121: [makeRun(121, { parent: closed(48), dir: path.join(alias, "record-121") }), /alias is a link, so what is in it lies somewhere else/],
     122: [makeRun(122, { parent: closed(48), dir: path.join(live, "sub") }), /it is inside the worktree .*live-worktree/],
     123: [makeRun(123, { parent: closed(48), dir: linkedDir }), /linked is a link/],
     124: [makeRun(124, { parent: closed(48), dir: shared }), /acme_tickets-125\.json names its run record/],

@@ -21,18 +21,16 @@ export interface SettledPicturePort {
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean;
 }
 
+const bendsOf = (message: IMessage): StyleBendsParams | undefined => {
+  const request = message as RequestMessage<string, any>;
+  if (StyleBendsMessage.type.isRequest(request)) {
+    return request.params;
+  }
+  return PresenceElementsMessage.type.isRequest(request) ? request.params.bend : undefined;
+};
+
 export const carriedBends = (messages: readonly IMessage[]): Set<string> =>
-  new Set(
-    messages.flatMap((message) => {
-      const request = message as RequestMessage<string, any>;
-      const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
-        ? request.params
-        : PresenceElementsMessage.type.isRequest(request)
-          ? request.params.bend
-          : undefined;
-      return bends?.choices.map(({ element }) => element) ?? [];
-    }),
-  );
+  new Set(messages.flatMap((message) => bendsOf(message)?.choices.map(({ element }) => element) ?? []));
 
 export class SettledPictures {
   constructor(
@@ -45,11 +43,12 @@ export class SettledPictures {
     protected readonly _port: SettledPicturePort,
   ) {}
 
-  afterBeat(beat: BeatWait, bending: readonly Element[]): IMessage[] {
+  afterBeat(beat: BeatWait, bending: readonly Element[], sent: readonly IMessage[]): IMessage[] {
     if (!this._port.program()?.styleImages) {
       return [];
     }
-    const changing = this._styleImages.changedOnceSettled(bending);
+    const carried = carriedBends(sent);
+    const changing = this._styleImages.changedOnceSettled(bending.filter(({ id }) => !carried.has(id)));
     if (changing.length === 0) {
       return [];
     }

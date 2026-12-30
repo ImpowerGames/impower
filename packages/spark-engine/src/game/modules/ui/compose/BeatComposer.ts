@@ -30,6 +30,7 @@ import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import { carriedBends, type SettledPictures } from "./SettledPictures";
+import { GroupTurn } from "./GroupTurn";
 import { LeftWrites } from "./LeftWrites";
 import { ShowingMarks } from "./ShowingMarks";
 import { WaitHolds } from "./WaitHolds";
@@ -67,9 +68,7 @@ export class BeatComposer {
 
   protected _beatRemovals = false;
 
-  protected _grouping = false;
-
-  protected _groupFollowers: (() => void)[] = [];
+  readonly group = new GroupTurn();
 
   protected readonly _marks: ShowingMarks;
 
@@ -131,7 +130,7 @@ export class BeatComposer {
   }
 
   get grouping(): boolean {
-    return this._grouping;
+    return this.group.open;
   }
 
   holdStarted(element: Element, beat: BeatWait): void {
@@ -199,14 +198,7 @@ export class BeatComposer {
   }
 
   sendAlone(work: () => void): void {
-    this.flush();
-    const sent: IMessage[] = (this._alone = []);
-    try {
-      work();
-      this.flush();
-    } finally {
-      this._alone = undefined;
-    }
+    const sent = this.collect(work);
     if (sent.length > 0) {
       this._port.wire.send(
         this.directBatch(
@@ -216,35 +208,32 @@ export class BeatComposer {
     }
   }
 
-  enterGroup(work: () => IMessage[], time: number, number = this.startBeat()): void {
-    if (this._grouping) {
-      this._uiBatch.push(...work());
+  enterGroup(work: () => IMessage[], time: number, number = this.startBeat(), entered: () => void = () => {}): void {
+    const enter = () => {
+      const messages = work();
+      this._uiBatch.push(...messages);
+      this.flush();
+      entered();
+      this.flush();
+    };
+    if (this.group.open) {
+      enter();
       return;
     }
-    this.flush();
-    const sent: IMessage[] = (this._alone = []);
-    this._groupFollowers = [];
-    this._grouping = true;
-    try {
-      const messages = work();
-      this.flush();
-      sent.push(...messages);
-    } finally {
-      this._alone = undefined;
-      this._grouping = false;
-    }
+    const sent = this.collect(() => this.group.run(enter));
     this.noteShowing();
     sent.push(...this.takeBatch());
     if (sent.length > 0) {
       this._uiOps += 1;
       this.sendBatch({ messages: sent, time }, number);
     }
-    this._groupFollowers.splice(0).forEach((follow) => follow());
+    this.group.runFollowers();
   }
 
   settleGroup(work: () => IMessage[]): void {
     this.flush();
-    this._uiBatch.push(...work());
+    const messages = work();
+    this._uiBatch.push(...messages);
     this.sendRetired(true);
   }
 
@@ -487,8 +476,8 @@ export class BeatComposer {
   }
 
   follow(number: number | undefined, work: () => void): void {
-    if (this._grouping && number !== undefined) {
-      this._groupFollowers.push(() => this.follow(number, work));
+    if (this.group.open && number !== undefined) {
+      this.group.after(() => this.follow(number, work));
       return;
     }
     if (number === undefined || this._compose || this._alone) {
@@ -679,6 +668,18 @@ export class BeatComposer {
     }
   }
 
+  protected collect(work: () => void): IMessage[] {
+    this.flush();
+    const sent: IMessage[] = (this._alone = []);
+    try {
+      work();
+      this.flush();
+    } finally {
+      this._alone = undefined;
+    }
+    return sent;
+  }
+
   protected takeBatch(): IMessage[] {
     const messages = this._uiBatch;
     this._uiBatch = [];
@@ -830,8 +831,7 @@ export class BeatComposer {
 
   protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
     if (settling) {
-      const carried = carriedBends(c.messages);
-      return this._pictures.afterBeat(settling, (c.bending ?? []).filter((element) => !carried.has(element.id)));
+      return this._pictures.afterBeat(settling, c.bending ?? [], c.messages);
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
   }

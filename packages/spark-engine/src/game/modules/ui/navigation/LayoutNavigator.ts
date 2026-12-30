@@ -6,7 +6,8 @@ import type { AssetModule } from "../../assets/classes/AssetModule";
 import type { Element } from "../classes/helpers/Element";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
-import type { Departure, ElementEffect } from "../compose/Presence";
+import { onceGone } from "../compose/departures";
+import type { Departure, ElementEffect, StandingPlace } from "../compose/Presence";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import type { OpenLayout } from "../state/UIStateStore";
@@ -130,6 +131,7 @@ export class LayoutNavigator {
         | "animateElements"
         | "arrive"
         | "arrivesInGroup"
+        | "comesBack"
         | "dropHeldBack"
         | "endAnimations"
         | "isLeavingRoot"
@@ -685,12 +687,14 @@ export class LayoutNavigator {
     { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "clauses">> & Pick<LayoutMove, "clauses">,
   ): Promise<void> {
     const { timeline, composer, motions } = this._stage;
-    const { element } = mounted[0]!;
+    const { element, key, path: opened } = mounted[0]!;
     const restored = Promise.all(this._port.restoreIn(element));
     const styled = this.movesByStyle("enter", mounted, clauses, instant);
     if (!instant) {
       timeline.arrivesInGroup([element]);
     }
+    timeline.comesBack(this.placeOf(key), [element], styled);
+    [...this._leaving].filter(({ path }) => pathStartsWith(path, opened)).forEach((layout) => this.gone(layout));
     const enter = routed ? [] : layoutAnimations(this._port.context(), "enter", clauses, instant, styled);
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;
@@ -778,13 +782,17 @@ export class LayoutNavigator {
     this._mounted.delete(...inside);
     const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
     if (travel || styled || leaving.length > 0 || composer.composing || timeline.waitsForLeaving(element)) {
-      timeline.retireLayout(element, { pins, styled, effects, inside: leaving, ...(travel ? { after: travel } : {}) });
+      timeline.retireLayout(element, { place: this.placeOf(showing.key), pins, styled, effects, inside: leaving, ...(travel ? { after: travel } : {}) });
       return;
     }
     const layout: LeavingLayout = { path, element, pins };
     this._leaving.add(layout);
-    await timeline.animateElements(effects);
+    await Promise.race([timeline.animateElements(effects), new Promise<void>((resolve) => onceGone([layout], () => resolve()))]);
     this.gone(layout);
+  }
+
+  protected placeOf(key: string): StandingPlace {
+    return { owner: this, key };
   }
 
   protected departureOf(

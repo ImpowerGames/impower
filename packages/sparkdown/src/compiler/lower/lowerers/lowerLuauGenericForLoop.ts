@@ -20,10 +20,10 @@ import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { declaredIdentifier } from "../expression/pathNames";
 import { lowerStatements } from "../lower";
-import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
 import { openBody, recordLoop } from "../memo/statementShape";
-import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
+import { readLoopBody, statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const FOR_IN_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauForCondition",
@@ -81,7 +81,7 @@ export function lowerLuauGenericForLoop(
 ): CompiledBlock {
   const node = statementNodeAt(stat, site, FOR_NODES, ctx);
   if (!node) return unreadStatement(stat, site, "for", ctx);
-  const doBlock = findLoopDoBlock(node, ctx);
+  const doBlock = readLoopBody(stat, node, site, "for", ctx);
   if (!doBlock || stat.vars.length === 0) return {};
   const bodyContent = findChildByName(doBlock, `${doBlock.name}_content`);
   const iterExprs = lowerIterExpressions(stat, site, ctx);

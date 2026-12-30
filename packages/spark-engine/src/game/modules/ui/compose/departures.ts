@@ -1,6 +1,12 @@
 import type { Element } from "../classes/helpers/Element";
 import { isWithin } from "../tree/ElementTree";
-import type { Departure, PictureExit } from "./Presence";
+import type { Departure, PictureExit, PresenceRecord } from "./Presence";
+
+export const outermostIn = (root: Element, held: { has(element: Element): boolean }): Element[] =>
+  held.has(root) ? [root] : root.children.flatMap((child) => outermostIn(child, held));
+
+export const returnsWithin = (element: Element | null, motions: ReadonlyMap<Element, PresenceRecord>): boolean =>
+  element !== null && (motions.has(element) ? Boolean(motions.get(element)!.returns) : returnsWithin(element.parent, motions));
 
 export const onceGone = (departures: readonly Departure[], work: (cut?: boolean) => void): void => {
   const left = new Set(departures);
