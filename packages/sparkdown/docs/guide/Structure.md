@@ -100,9 +100,10 @@ Common built-in elements:
 | :-------------------------------------------------- | :------------------------------------------------------------ |
 | `text`, `stroke`                                    | Display text                                                  |
 | `image`, `mask`                                     | Display an image                                              |
-| `box`, `scroller`                                   | Group (and scroll) children                                   |
+| `box`, `row`, `column`, `stack`, `overlay`          | Group and arrange children (see [below](#names-and-plain-containers)) |
+| `scroller`                                          | Group children the player can scroll through                  |
 | `button`, `link`                                    | Clickable controls                                            |
-| `input`, `slider`, `checkbox`, `dropdown`           | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
+| `input`, `slider`, `checkbox`, `select`             | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
 | `list`, `table`, `foldout`, `h1`, `quote`, …        | Parts of a page (see [Lists, Tables and Page Elements](./Elements.md)) |
 
 Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI layout.
@@ -128,12 +129,17 @@ function open_bag() end
 
 Here `panel` and `toolbar` are plain containers. A name is also a class, so `define style.toolbar { … }` styles the toolbar (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
 
-> **Layout classes, not elements.** `row`, `column`, `stack`, and `overlay` aren't
-> elements — they're built-in **classes** that set how an element arranges its children
-> (`row` / `column` lay them out in a line; `stack` / `overlay` layer them). Writing
-> `column { … }` makes a plain container named `column`, so it carries the `column`
-> class, which is why they read like elements in the examples. Because they're classes,
-> they work on _any_ element — `button.column { … }` is a button that stacks its children.
+Five containers are built in, for the arrangements every screen needs:
+
+| Element   | Its children                                                          |
+| :-------- | :-------------------------------------------------------------------- |
+| `box`     | stand one under another; it is the container to give a class of your own |
+| `row`     | stand side by side                                                    |
+| `column`  | stand one under another                                               |
+| `stack`   | lie on top of each other, the last one in front                       |
+| `overlay` | stand in a layer that covers the element holding the `overlay`        |
+
+To arrange the children of another element, set `#child_arrangement` on it: `button #child_arrangement=column { … }` is a button that stacks its children, and `label #child_arrangement=row { … }` puts a control beside its name.
 
 ### An element's parts
 
@@ -350,7 +356,7 @@ An element doesn't have to fit on one line. A line that starts with a `.class`, 
 store difficulty = "easy"
 
 layout options {
-  dropdown
+  select
     .wide
     #value={difficulty}
     @change={ difficulty = event.value }

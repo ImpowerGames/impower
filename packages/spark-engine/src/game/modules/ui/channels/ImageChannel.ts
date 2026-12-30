@@ -54,6 +54,7 @@ export interface ImageParts {
     | "dropExits"
     | "endExit"
     | "exiting"
+    | "fadesOut"
     | "leaves"
     | "moving"
     | "presenceMark"
@@ -103,6 +104,7 @@ interface PictureDraw extends Pick<PictureWriteOptions, "beat" | "sent"> {
   targetEls: Element[];
   writing: Element[];
   arriving: Element[];
+  returning: Element[];
   leaves: boolean;
   later: LaterArrivals<Element>;
   exits: boolean;
@@ -539,7 +541,7 @@ export class ImageChannel {
     const leaving = this.leave(write, targetEls, hides);
     const writing = targetEls.filter((el) => !leaving.includes(el));
     const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, this._port.context() as AnimationContext);
-    const arriving = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
+    const { arriving, returning } = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
     if (!departing && !animateOnly) {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
@@ -547,19 +549,19 @@ export class ImageChannel {
       sent?.([]);
       return;
     }
-    await this.draw(write, { targetEls, writing, arriving, leaves: leaving.length > 0, later, exits, beat, sent });
+    await this.draw(write, { targetEls, writing, arriving, returning, leaves: leaving.length > 0, later, exits, beat, sent });
   }
 
   protected draw(
     write: PictureWrite,
-    { targetEls, writing, arriving, leaves, later, exits, beat, sent }: PictureDraw,
+    { targetEls, writing, arriving, returning, leaves, later, exits, beat, sent }: PictureDraw,
   ): Promise<unknown> {
     const timedExit = exits && !write.instant && write.sequence?.some((e) => this._port.timedPicture(e));
     const exit = timedExit ? this._parts.timeline.beginExit(writing) : undefined;
     this._parts.composer.flush();
     this.present(arriving, later);
     const plays = this.plays(write, writing, arriving);
-    const requests = this.requests(write, writing, later, { exit, leaves, plays });
+    const requests = this.requests(write, writing, later, { exit, leaves, plays, returning });
     sent?.(requests);
     this.noteForBeat(write, targetEls, writing, plays, requests);
     if (!write.instant) {
@@ -610,13 +612,22 @@ export class ImageChannel {
     return leaving;
   }
 
-  protected arrives(targetEl: Element, { revealLayer, moving, hides, later }: PictureReveal): boolean {
-    return (!hides || later.opens) && (revealLayer || !this._parts.timeline.waitsToArrive(targetEl)) && this._parts.timeline.arrives(targetEl, "image", moving);
+  protected arrives(targetEl: Element, { revealLayer, moving, hides, later }: PictureReveal, turns: boolean): boolean {
+    return (!hides || later.opens) && (revealLayer || !this._parts.timeline.waitsToArrive(targetEl)) && this._parts.timeline.arrives(targetEl, "image", moving, turns);
   }
 
-  protected reveal(writing: Element[], write: PictureReveal): Element[] {
-    const { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later } = write;
+  protected mark(targetEl: Element, { revealLayer, moving, hides }: PictureReveal, { arrives, waits, turns, settles }: Record<"arrives" | "waits" | "turns" | "settles", boolean>): Record<string, string | null> {
+    const { timeline } = this._parts;
+    if (!settles) {
+      return timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined, turns);
+    }
+    return timeline.contentsOf(targetEl).size === 0 ? timeline.settleMark(targetEl, moving && hides === "timed") : {};
+  }
+
+  protected reveal(writing: Element[], write: PictureReveal): Pick<PictureDraw, "arriving" | "returning"> {
+    const { sequence, animateOnly, revealLayer, keepsHidden, hides, later } = write;
     const arriving: Element[] = [];
+    const returning: Element[] = [];
     for (const targetEl of writing) {
       const unseen = revealLayer && this._parts.timeline.waitsToArrive(targetEl);
       const contents = this._parts.timeline.contentsOf(targetEl);
@@ -625,23 +636,21 @@ export class ImageChannel {
         if (!keepsHidden) {
           this._port.noteHidden(targetEl, false);
         }
-        const arrives = this.arrives(targetEl, write) && !waits;
+        const turns = revealLayer && !waits && this._parts.timeline.fadesOut(targetEl);
+        const arrives = this.arrives(targetEl, write, turns) && !waits;
         if (arrives) {
           arriving.push(targetEl);
+        }
+        if (arrives && turns) {
+          returning.push(targetEl);
         }
         if (hides) {
           contents.delete("image");
         }
-        const settles = hides && !arrives && !waits;
+        const settles = Boolean(hides) && !arrives && !waits;
         this._port.updateElementUncounted(targetEl, {
           ...(keepsHidden ? {} : { style: { display: settles && unseen ? "none" : null } }),
-          ...presenceAttributes(
-            !settles
-              ? this._parts.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
-              : contents.size === 0
-                ? this._parts.timeline.settleMark(targetEl, moving && hides === "timed")
-                : {},
-          ),
+          ...presenceAttributes(this.mark(targetEl, write, { arrives, waits, turns, settles })),
         });
       } else if (!sequence && this._parts.timeline.contentsOf(targetEl).size === 0 && !this._port.holdsRoom(targetEl)) {
         this._port.noteHidden(targetEl, true);
@@ -651,7 +660,7 @@ export class ImageChannel {
         });
       }
     }
-    return arriving;
+    return { arriving, returning };
   }
 
   protected present(arriving: Element[], later: LaterArrivals<Element>): void {
@@ -675,11 +684,12 @@ export class ImageChannel {
     { target, sequence, instant, time, view, bends, departing, revealLayer, elementName }: PictureWrite,
     writing: Element[],
     later: LaterArrivals<Element>,
-    { exit, leaves, plays }: { exit: PictureExit | undefined; leaves: boolean; plays: boolean },
+    { exit, leaves, plays, returning }: { exit: PictureExit | undefined; leaves: boolean; plays: boolean; returning: Element[] },
   ): PictureRequest[] {
     const timed = (e: ImageInstruction) => this._port.timedPicture(e);
     const parts = pictureParts(sequence ?? [], instant);
     const exitPart = parts.findLast((part) => pictureHide(part.sequence, timed)) ?? parts.at(-1);
+    const showPart = parts.find((part) => part.sequence.some((e) => e.control === "show"));
     let partView = view;
     return parts.map((part) => {
       const at = part.startsWithLine ? time : this._parts.motions.wordsTime(time);
@@ -694,6 +704,7 @@ export class ImageChannel {
           : {}),
         ...(exit && part === exitPart ? { reportsExit: true } : {}),
         ...(bends && !instant ? { bends: true } : {}),
+        ...(returning.length > 0 && part === showPart ? { returns: returning.map((el) => el.id) } : {}),
       });
       partView = this.viewAfter(part.sequence, partView);
       return this._parts.composer.onBeat(request, plays && !part.startsWithLine);

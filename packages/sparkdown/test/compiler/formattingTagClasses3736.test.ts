@@ -35,30 +35,33 @@ describe("flag formatting tags lower to semantic CSS class names (#3736)", () =>
   test("builtins define default styles for every formatting class including combined underline + strikethrough", () => {
     const { program } = compileScript("scene start\n  Hello.\nend\n");
     const styles = (program.context as Record<string, any>)?.["style"];
-    expect(styles?.["bold"]?.["text_weight"]).toBe("700");
-    expect(styles?.["italic"]?.["text_style"]).toBe("italic");
-    expect(styles?.["underline"]?.["text_decoration_line"]).toBe("underline");
-    expect(styles?.["underline"]?.["&.strikethrough"]?.["text_decoration_line"]).toBe(
+    const marks = styles?.["layouts"];
+    expect(marks?.[">> bold"]?.["text_weight"]).toBe("700");
+    expect(marks?.[">> italic"]?.["text_style"]).toBe("italic");
+    expect(marks?.[">> underline"]?.["text_decoration_line"]).toBe("underline");
+    expect(marks?.[">> underline"]?.["&.strikethrough"]?.["text_decoration_line"]).toBe(
       "underline line-through",
     );
-    expect(styles?.["strikethrough"]?.["text_decoration_line"]).toBe("line-through");
-    expect(styles?.["uppercase"]?.["text_case"]).toBe("uppercase");
-    expect(styles?.["lowercase"]?.["text_case"]).toBe("lowercase");
-    expect(styles?.["smallcaps"]?.["font_variant"]).toBe("small-caps");
-    expect(styles?.["nobr"]?.["white_space"]).toBe("nowrap");
+    expect(marks?.[">> strikethrough"]?.["text_decoration_line"]).toBe("line-through");
+    expect(marks?.[">> uppercase"]?.["text_case"]).toBe("uppercase");
+    expect(marks?.[">> lowercase"]?.["text_case"]).toBe("lowercase");
+    expect(marks?.[">> smallcaps"]?.["font_variant"]).toBe("small-caps");
+    expect(marks?.[">> nobr"]?.["white_space"]).toBe("nowrap");
     expect(styles?.["sub"]?.["vertical_align"]).toBe("sub");
     expect(styles?.["sup"]?.["vertical_align"]).toBe("super");
   });
 
-  test("author style definition overrides builtin formatting class properties", () => {
+  test("an author restyles the marks in `override style.layouts { … }`", () => {
     const { program } = compileScript(
       [
-        "define style.bold {",
-        "  text_weight = 900",
-        "}",
-        "define style.underline {",
-        '  text_decoration_color = "red"',
-        '  text_decoration_thickness = "3px"',
+        "override style.layouts {",
+        "  (>> bold) {",
+        "    text_weight = 900",
+        "  }",
+        "  (>> underline) {",
+        '    text_decoration_color = "red"',
+        '    text_decoration_thickness = "3px"',
+        "  }",
         "}",
         "scene start",
         "  Hello.",
@@ -66,12 +69,12 @@ describe("flag formatting tags lower to semantic CSS class names (#3736)", () =>
         "",
       ].join("\n"),
     );
-    const styles = (program.context as Record<string, any>)?.["style"];
-    expect(styles?.["bold"]?.["text_weight"]).toBe("900");
-    expect(styles?.["underline"]?.["text_decoration_line"]).toBe("underline");
-    expect(styles?.["underline"]?.["text_decoration_color"]).toBe("red");
-    expect(styles?.["underline"]?.["text_decoration_thickness"]).toBe("3px");
-    expect(styles?.["underline"]?.["&.strikethrough"]?.["text_decoration_line"]).toBe(
+    const marks = (program.context as Record<string, any>)?.["style"]?.["layouts"];
+    expect(marks?.[">> bold"]?.["text_weight"]).toBe("900");
+    expect(marks?.[">> underline"]?.["text_decoration_line"]).toBe("underline");
+    expect(marks?.[">> underline"]?.["text_decoration_color"]).toBe("red");
+    expect(marks?.[">> underline"]?.["text_decoration_thickness"]).toBe("3px");
+    expect(marks?.[">> underline"]?.["&.strikethrough"]?.["text_decoration_line"]).toBe(
       "underline line-through",
     );
   });

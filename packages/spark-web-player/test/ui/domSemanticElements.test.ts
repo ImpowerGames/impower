@@ -46,7 +46,7 @@ describe("dom semantic elements", () => {
     expect(ol!.children.length).toBe(1);
   });
 
-  test("quote/citation are tags; inline styling is CLASSES, not tags", async () => {
+  test("quote/citation are tags; the marks in a text are spans", async () => {
     const h = await render(`layout main {
   quote {
     text "Quoted."
@@ -54,20 +54,13 @@ describe("dom semantic elements", () => {
   }
   strong "important"
   emphasis "stressed"
-  text.bold "bold"
-  text.italic "italic"
-  text.underline "u"
-  text.strikethrough "s"
+  text "<b>bold</b> <i>italic</i> <u>u</u> <s>s</s>"
   text.code "x = 1"
   text.kbd "Ctrl"
   kbd "Esc"
   h2 "Heading"
   small "fine print"
   paragraph "Prose."
-  text.highlight "highlit"
-  text.deleted "gone"
-  text.inserted "added"
-  text.abbreviation "HTML"
 }
 `);
     expect(h.overlay.querySelector("blockquote")).toBeTruthy();
@@ -95,24 +88,16 @@ describe("dom semantic elements", () => {
         `<${tag}> should no longer be a builtin tag`,
       ).toBeNull();
     }
-    for (const cls of [
-      "bold",
-      "italic",
-      "underline",
-      "strikethrough",
-      "code",
-      "kbd",
-      "highlight",
-      "deleted",
-      "inserted",
-      "abbreviation",
-    ]) {
+    for (const cls of ["code", "kbd"]) {
       expect(
         h.overlay.querySelector(`.text.${cls}`),
         `expected a .text.${cls}`,
       ).toBeTruthy();
     }
-    expect(h.overlay.querySelector(".text.bold")?.textContent).toBe("bold");
+    const marked = Object.fromEntries(
+      ["bold", "italic", "underline", "strikethrough"].map((cls) => [cls, h.overlay.querySelector(`.text .${cls}`)?.textContent]),
+    );
+    expect(marked).toEqual({ bold: "bold", italic: "italic", underline: "u", strikethrough: "s" });
   });
 
   test("structure builtins render as their tags", async () => {
@@ -187,7 +172,7 @@ describe("dom semantic elements", () => {
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
     const h = await render(`layout main {
   text.small "Small print"
-  row.nav #child_gap=8 {
+  nav #child_gap=8 {
     link "Home"
   }
 }
@@ -214,7 +199,7 @@ describe("dom semantic elements", () => {
     const css = [...h.overlay.querySelectorAll("style")]
       .map((s) => s.textContent ?? "")
       .join("\n");
-    for (const cls of ["list", "item", "quote", "code", "kbd", "highlight"]) {
+    for (const cls of ["list", "item", "quote", "code", "kbd"]) {
       expect(css, `expected default styles for .${cls}`).toContain(`.${cls}`);
     }
   });

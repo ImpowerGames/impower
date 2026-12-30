@@ -18,7 +18,7 @@ text.source.sparkdown [0..330]
  ├─ meta.component.luau [35..42]
  │   └─ meta.embedded.block.luau [35..42]
  │       ├─ punctuation.whitespace.sd [35..37]: "  "
- │       ├─ entity.name.type.class.view.sd [37..40]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [37..40]: "row"
  │       ├─ punctuation.whitespace.sd [40..41]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [41..42]: "{"
  ├─ Newline [42..43]: "\n"
@@ -76,7 +76,7 @@ text.source.sparkdown [0..330]
  ├─ meta.component.luau [112..119]
  │   └─ meta.embedded.block.luau [112..119]
  │       ├─ punctuation.whitespace.sd [112..114]: "  "
- │       ├─ entity.name.type.class.view.sd [114..117]: "box"
+ │       ├─ keyword.other.component.builtin.name.sd [114..117]: "box"
  │       ├─ punctuation.whitespace.sd [117..118]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [118..119]: "{"
  ├─ Newline [119..120]: "\n"

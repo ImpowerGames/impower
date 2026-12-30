@@ -15,7 +15,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.component.luau [24..39]
  │   └─ meta.embedded.block.luau [24..39]
  │       ├─ punctuation.whitespace.sd [24..26]: "  "
- │       ├─ entity.name.type.class.view.sd [26..32]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [26..32]: "column"
  │       ├─ punctuation.definition.class.sd [32..33]: "."
  │       ├─ entity.name.type.class.view.sd [33..37]: "card"
  │       ├─ punctuation.whitespace.sd [37..38]: " "
@@ -70,7 +70,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [116..145]
  │   └─ meta.embedded.block.luau [116..145]
  │       ├─ punctuation.whitespace.sd [116..118]: "  "
- │       ├─ entity.name.type.class.view.sd [118..124]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [118..124]: "column"
  │       ├─ punctuation.definition.class.sd [124..125]: "."
  │       ├─ entity.name.type.class.view.sd [125..130]: "panel"
  │       ├─ punctuation.whitespace.required.sd [130..131]: " "
@@ -108,7 +108,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [188..236]
  │   └─ meta.embedded.block.luau [188..236]
  │       ├─ punctuation.whitespace.sd [188..192]: "    "
- │       ├─ entity.name.type.class.view.sd [192..195]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [192..195]: "row"
  │       ├─ punctuation.definition.class.sd [195..196]: "."
  │       ├─ entity.name.type.class.view.sd [196..200]: "item"
  │       ├─ punctuation.definition.class.sd [200..201]: "."
@@ -259,7 +259,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [443..482]
  │   └─ meta.embedded.block.luau [443..482]
  │       ├─ punctuation.whitespace.sd [443..447]: "    "
- │       ├─ entity.name.type.class.view.sd [447..450]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [447..450]: "row"
  │       ├─ punctuation.whitespace.sd [450..451]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [451..452]: "{"
  │       ├─ punctuation.whitespace.sd [452..453]: " "
@@ -288,7 +288,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [483..513]
  │   └─ meta.embedded.block.luau [483..513]
  │       ├─ punctuation.whitespace.sd [483..487]: "    "
- │       ├─ entity.name.type.class.view.sd [487..493]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [487..493]: "column"
  │       ├─ punctuation.whitespace.required.sd [493..494]: " "
  │       ├─ variable.other.constant.attribute.style.sd [494..495]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [495..498]: "gap"
@@ -821,7 +821,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [1256..1264]
  │   └─ meta.embedded.block.luau [1256..1264]
  │       ├─ punctuation.whitespace.sd [1256..1260]: "    "
- │       ├─ entity.name.type.class.view.sd [1260..1263]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [1260..1263]: "row"
  │       └─ punctuation.separator.comma.sd [1263..1264]: ","
  ├─ Newline [1264..1265]: "\n"
  ├─ meta.layout.luau [1265..1268]
@@ -1035,7 +1035,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [1625..1673]
  │   └─ meta.embedded.block.luau [1625..1673]
  │       ├─ punctuation.whitespace.sd [1625..1627]: "  "
- │       ├─ entity.name.type.class.view.sd [1627..1630]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [1627..1630]: "row"
  │       ├─ punctuation.whitespace.sd [1630..1631]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [1631..1632]: "{"
  │       ├─ punctuation.whitespace.sd [1632..1633]: " "
@@ -1374,7 +1374,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [2210..2268]
  │   └─ meta.embedded.block.luau [2210..2268]
  │       ├─ punctuation.whitespace.sd [2210..2212]: "  "
- │       ├─ entity.name.type.class.view.sd [2212..2215]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [2212..2215]: "row"
  │       ├─ punctuation.whitespace.sd [2215..2216]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [2216..2217]: "{"
  │       ├─ punctuation.whitespace.sd [2217..2218]: " "
@@ -1456,7 +1456,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [2311..2367]
  │   └─ meta.embedded.block.luau [2311..2367]
  │       ├─ punctuation.whitespace.sd [2311..2313]: "  "
- │       ├─ entity.name.type.class.view.sd [2313..2316]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [2313..2316]: "row"
  │       ├─ punctuation.whitespace.sd [2316..2317]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [2317..2318]: "{"
  │       ├─ punctuation.whitespace.sd [2318..2319]: " "
@@ -1502,7 +1502,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [2368..2434]
  │   └─ meta.embedded.block.luau [2368..2434]
  │       ├─ punctuation.whitespace.sd [2368..2370]: "  "
- │       ├─ entity.name.type.class.view.sd [2370..2373]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [2370..2373]: "row"
  │       ├─ punctuation.whitespace.sd [2373..2374]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [2374..2375]: "{"
  │       ├─ punctuation.whitespace.sd [2375..2376]: " "
@@ -1556,7 +1556,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [2435..2501]
  │   └─ meta.embedded.block.luau [2435..2501]
  │       ├─ punctuation.whitespace.sd [2435..2437]: "  "
- │       ├─ entity.name.type.class.view.sd [2437..2440]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [2437..2440]: "row"
  │       ├─ punctuation.whitespace.sd [2440..2441]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [2441..2442]: "{"
  │       ├─ punctuation.whitespace.sd [2442..2443]: " "
@@ -1613,7 +1613,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [2502..2576]
  │   └─ meta.embedded.block.luau [2502..2576]
  │       ├─ punctuation.whitespace.sd [2502..2504]: "  "
- │       ├─ entity.name.type.class.view.sd [2504..2507]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [2504..2507]: "row"
  │       ├─ punctuation.whitespace.sd [2507..2508]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [2508..2509]: "{"
  │       ├─ punctuation.whitespace.sd [2509..2510]: " "

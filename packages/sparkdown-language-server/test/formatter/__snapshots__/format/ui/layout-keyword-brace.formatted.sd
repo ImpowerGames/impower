@@ -11,7 +11,7 @@ layout settings {
     text.title "Settings"
     row { button "Back" @click=go_back; button "Apply" @click=save }
     row.empty {}
-    dropdown #value={difficulty} @change={ difficulty = event.value } {
+    select #value={difficulty} @change={ difficulty = event.value } {
       option "Easy"
       option "Hard"
     }
