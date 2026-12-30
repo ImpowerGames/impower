@@ -92,7 +92,7 @@ text.source.sparkdown [0..302]
  ├─ meta.layout.luau [148..155]
  │   └─ meta.embedded.block.luau [148..155]
  │       ├─ punctuation.whitespace.sd [148..150]: "  "
- │       ├─ entity.name.type.class.view.sd [150..153]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [150..153]: "row"
  │       ├─ punctuation.whitespace.sd [153..154]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [154..155]: "{"
  ├─ Newline [155..156]: "\n"

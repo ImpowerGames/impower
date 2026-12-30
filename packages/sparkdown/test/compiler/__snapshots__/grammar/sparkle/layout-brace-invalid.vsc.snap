@@ -10,7 +10,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [18..28]
  │   └─ meta.embedded.block.luau [18..28]
  │       ├─ punctuation.whitespace.sd [18..20]: "  "
- │       ├─ entity.name.type.class.view.sd [20..26]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [20..26]: "column"
  │       ├─ punctuation.whitespace.sd [26..27]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [27..28]: "{"
  ├─ Newline [28..29]: "\n"
@@ -126,7 +126,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [168..201]
  │   └─ meta.embedded.block.luau [168..201]
  │       ├─ punctuation.whitespace.sd [168..172]: "    "
- │       ├─ entity.name.type.class.view.sd [172..175]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [172..175]: "row"
  │       ├─ punctuation.whitespace.sd [175..176]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [176..177]: "{"
  │       ├─ punctuation.whitespace.sd [177..178]: " "
@@ -197,7 +197,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [246..275]
  │   └─ meta.embedded.block.luau [246..275]
  │       ├─ punctuation.whitespace.sd [246..250]: "    "
- │       ├─ entity.name.type.class.view.sd [250..256]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [250..256]: "column"
  │       ├─ punctuation.whitespace.required.sd [256..257]: " "
  │       ├─ variable.other.constant.attribute.style.sd [257..258]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [258..261]: "gap"
@@ -226,7 +226,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [293..304]
  │   └─ meta.embedded.block.luau [293..304]
  │       ├─ punctuation.whitespace.sd [293..299]: "      "
- │       ├─ entity.name.type.class.view.sd [299..302]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [299..302]: "row"
  │       ├─ punctuation.whitespace.sd [302..303]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [303..304]: "{"
  ├─ Newline [304..305]: "\n"
@@ -314,7 +314,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [428..438]
  │   └─ meta.embedded.block.luau [428..438]
  │       ├─ punctuation.whitespace.sd [428..430]: "  "
- │       ├─ entity.name.type.class.view.sd [430..436]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [430..436]: "column"
  │       ├─ punctuation.whitespace.sd [436..437]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [437..438]: "{"
  ├─ Newline [438..439]: "\n"
@@ -372,7 +372,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [489..499]
  │   └─ meta.embedded.block.luau [489..499]
  │       ├─ punctuation.whitespace.sd [489..491]: "  "
- │       ├─ entity.name.type.class.view.sd [491..497]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [491..497]: "column"
  │       ├─ punctuation.whitespace.sd [497..498]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [498..499]: "{"
  ├─ Newline [499..500]: "\n"
@@ -436,7 +436,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [561..571]
  │   └─ meta.embedded.block.luau [561..571]
  │       ├─ punctuation.whitespace.sd [561..563]: "  "
- │       ├─ entity.name.type.class.view.sd [563..569]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [563..569]: "column"
  │       ├─ punctuation.whitespace.sd [569..570]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [570..571]: "{"
  ├─ Newline [571..572]: "\n"
@@ -493,14 +493,14 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [627..637]
  │   └─ meta.embedded.block.luau [627..637]
  │       ├─ punctuation.whitespace.sd [627..629]: "  "
- │       ├─ entity.name.type.class.view.sd [629..635]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [629..635]: "column"
  │       ├─ punctuation.whitespace.sd [635..636]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [636..637]: "{"
  ├─ Newline [637..638]: "\n"
  ├─ meta.layout.luau [638..706]
  │   └─ meta.embedded.block.luau [638..706]
  │       ├─ punctuation.whitespace.sd [638..642]: "    "
- │       ├─ entity.name.type.class.view.sd [642..645]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [642..645]: "row"
  │       ├─ punctuation.whitespace.required.sd [645..646]: " "
  │       ├─ variable.other.constant.attribute.style.sd [646..647]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [647..648]: "x"
@@ -597,7 +597,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [744..754]
  │   └─ meta.embedded.block.luau [744..754]
  │       ├─ punctuation.whitespace.sd [744..746]: "  "
- │       ├─ entity.name.type.class.view.sd [746..752]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [746..752]: "column"
  │       ├─ punctuation.whitespace.sd [752..753]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [753..754]: "{"
  ├─ Newline [754..755]: "\n"
@@ -614,7 +614,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [766..776]
  │   └─ meta.embedded.block.luau [766..776]
  │       ├─ punctuation.whitespace.sd [766..768]: "  "
- │       ├─ entity.name.type.class.view.sd [768..774]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [768..774]: "column"
  │       ├─ punctuation.whitespace.sd [774..775]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [775..776]: "{"
  ├─ Newline [776..777]: "\n"
@@ -637,7 +637,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [798..808]
  │   └─ meta.embedded.block.luau [798..808]
  │       ├─ punctuation.whitespace.sd [798..800]: "  "
- │       ├─ entity.name.type.class.view.sd [800..806]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [800..806]: "column"
  │       ├─ punctuation.whitespace.sd [806..807]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [807..808]: "{"
  ├─ Newline [808..809]: "\n"
@@ -656,7 +656,7 @@ text.source.sparkdown [0..903]
  ├─ meta.layout.luau [828..867]
  │   └─ meta.embedded.block.luau [828..867]
  │       ├─ punctuation.whitespace.sd [828..830]: "  "
- │       ├─ entity.name.type.class.view.sd [830..833]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [830..833]: "row"
  │       ├─ punctuation.whitespace.sd [833..834]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [834..835]: "{"
  │       ├─ punctuation.whitespace.sd [835..836]: " "

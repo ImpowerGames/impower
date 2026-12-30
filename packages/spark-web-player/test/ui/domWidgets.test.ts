@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 describe("dom widgets", () => {
-  test("dropdown's <option>s are direct children of the <select> and the bound value selects", async () => {
+  test("select's <option>s are direct children of the <select> and the bound value selects", async () => {
     const h = createDOMHarness(
       `store difficulty = "hard"
 layout form {
-  dropdown #value={difficulty} {
+  select #value={difficulty} {
     option "Easy" #value="easy"
     option "Normal" #value="normal"
     option "Hard" #value="hard"

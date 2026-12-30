@@ -179,20 +179,43 @@ layout phone {
     expect(warned(used(PAIR, "pair.wide"))).toEqual([]);
   });
 
-  test("quoted text on a use names the parenthesised form", () => {
-    expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big "Hello"'))).toEqual([
-      `6 "Hello" | ${coded("quoted-component-text", { component: "note", call: "note(\"…\").big" })}`,
-    ]);
-    expect(warned(used("component note {\n  box\n}\n", 'note "Hello"'))).toEqual([
-      `6 "Hello" | ${coded("quoted-text-without-parameter", { component: "note", call: "note(\"…\")" })}`,
-    ]);
-    expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note("Hello")'))).toEqual([]);
+  test("quoted text on a use is its first argument", () => {
+    const note = "component note(label, size) {\n  text {label}\n}\n";
+    for (const use of ['note "Hello"', 'note.big "Hello"', 'note("Hello")', 'note() "Hello"']) {
+      expect(warned(used(note, use)), use).toEqual([]);
+    }
   });
 
-  test("parentheses written after the class are told where they go", () => {
-    expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big("Hello")'))).toContain(
-      `6 "Hello" | ${coded("quoted-component-text", { component: "note", call: "note(\"…\").big" })}`,
-    );
+  test("quoted text a component has no place for is marked", () => {
+    expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note("One").big "Two"'))).toEqual([
+      `6 "Two" | ${coded("quoted-text-beside-argument", { component: "note" })}`,
+    ]);
+    expect(warned(used("component note {\n  box\n}\n", 'note "Hello"'))).toEqual([
+      `6 "Hello" | ${coded("quoted-text-without-parameter", { component: "note" })}`,
+    ]);
+  });
+
+  test("an option written directly in a dropdown is an error that names select", () => {
+    const text = `layout phone {
+  dropdown "Size" {
+    option "Small"
+    if true then
+      option "Large"
+    end
+    fill { option "Huge" }
+    list { item { option "Not directly" } }
+  }
+  select { option "Small" }
+}
+`;
+    expect(warned(text)).toEqual([
+      `3 option | ${coded("option-in-dropdown")}`,
+      `5 option | ${coded("option-in-dropdown")}`,
+      `7 option | ${coded("option-in-dropdown")}`,
+    ]);
+    const [error] = compile(text + START).diagnostics?.[URI] ?? [];
+    expect(error?.severity).toBe(1);
+    expect(warned(used("replace component dropdown(label) {\n  select { slot }\n}\n", 'dropdown "Size" { option "Small" }'))).toEqual([]);
   });
 
   test("an edit to the component's body marks the use and unmarks it", () => {

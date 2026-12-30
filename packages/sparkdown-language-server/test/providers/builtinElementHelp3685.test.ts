@@ -272,3 +272,72 @@ describe("hover on a builtin element", () => {
     HANG_GUARD,
   );
 });
+
+const COMPONENTS = ["card", "badge", "nav", "grid", "group", "dropdown", "search", "fileinput", "container", "prose", "hint"];
+
+const inLayout = (typed: string, after = "") => `layout main {
+  ${typed}
+}
+
+${after}scene start
+end
+`;
+
+const documented = (item: { documentation?: unknown } | undefined) => (item?.documentation as MarkupContent | undefined)?.value;
+
+describe("the built-in components (I-3608)", () => {
+  test(
+    "each is offered once with its description, before and after a compile, and described on hover",
+    async () => {
+      const source = inLayout("@0");
+      for (const program of [undefined, compiled(source)]) {
+        const { items } = complete(source, program ? { program } : {});
+        for (const name of COMPONENTS) {
+          const offered = items.filter((item) => item.label === name);
+          expect(offered.map(({ kind, labelDetails }) => [kind, labelDetails?.description]), name).toEqual([[CompletionItemKind.Class, "component"]]);
+          const hover = await hoverOn(inLayout(cursorIn(name)), program);
+          expect(hover?.marked, name).toBe(name);
+          expect(hover?.value, name).toMatch(/\S/);
+          expect(documented(offered[0]), name).toBe(hover?.value);
+        }
+      }
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "every component of the built-in definitions is among them",
+    () => {
+      expect(Object.keys(compiled(inLayout("@0")).sparkle?.components ?? {}).sort()).toEqual([...COMPONENTS].sort());
+    },
+    HANG_GUARD,
+  );
+
+  test(
+    "the author's own version is offered beside them without the built-in description",
+    async () => {
+      const source = inLayout("@0", 'replace component card {\n  text "Mine"\n}\n\ncomponent plaque {\n  text "Mine"\n}\n\n');
+      const program = compiled(source);
+      const { items } = complete(source, { program });
+      for (const name of ["card", "plaque"]) {
+        const offered = items.filter((item) => item.label === name);
+        expect(offered.map(({ kind }) => kind), name).toEqual([CompletionItemKind.Class]);
+        expect(documented(offered[0]), name).toBeUndefined();
+        expect(await hoverOn(source.replace("@0", cursorIn(name)), program), name).toBeNull();
+      }
+      expect(documented(items.find((item) => item.label === "badge"))).toBeTruthy();
+    },
+    HANG_GUARD,
+  );
+
+  test("their names are not described where they are a class or a word of a text", async () => {
+    for (const body of ["box.c@0ard", 'text "c@0ard"', "c@0ards"]) {
+      expect(await hoverOn(inLayout(body)), body).toBeNull();
+    }
+  });
+
+  test("`select` takes the options, and `dropdown` says so", async () => {
+    expect((await hoverOn(inLayout(cursorIn("select"))))?.value).toContain("option");
+    expect((await hoverOn(inLayout(cursorIn("dropdown"))))?.value).toContain("`select`");
+  });
+});

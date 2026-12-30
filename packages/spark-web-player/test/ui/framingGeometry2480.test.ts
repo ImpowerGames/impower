@@ -115,7 +115,7 @@ async function rendered(beats: number, layer: "backdrop" | "portrait" = "backdro
     route.fulfill({ contentType: "image/svg+xml", body: svg(route.request().url().includes("panorama") ? 2000 : 400) }),
   );
   await page.setContent(
-    `${hostStyle}<style>body{margin:0}spark-web-player{display:block}#game{position:relative;width:400px;height:200px}</style>${styles}<spark-web-player><div id="game">${contents.join("")}</div></spark-web-player>`,
+    `${hostStyle}<style>body{margin:0}spark-web-player{display:block}#game{position:relative;width:400px;height:200px}</style>${styles}<spark-web-player><div id="game"><div class="layouts">${contents.join("")}</div></div></spark-web-player>`,
   );
   await page.locator("img").evaluateAll((imgs) => Promise.all(imgs.map((img) => (img as HTMLImageElement).decode())));
   return page;
@@ -128,7 +128,7 @@ const measure = (page: Page) =>
       const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top, width: r.width, height: r.height };
     };
-    return Array.from(document.querySelectorAll("#game > *")).map((content) => ({
+    return Array.from(document.querySelectorAll("#game > .layouts > *")).map((content) => ({
       layer: box(content),
       picture: box(content.lastElementChild!),
     }));

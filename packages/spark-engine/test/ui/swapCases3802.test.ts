@@ -57,7 +57,7 @@ const showing = (h: UIHarness): string[] => {
 
 const NAMES = `
 define style.caption {
-  (@showing(badge)) { opacity = 1 }
+  (@showing(emblem)) { opacity = 1 }
   (@showing(plate)) { opacity = 1 }
 }
 `;
@@ -91,10 +91,10 @@ describe("the value of a live `#swap` (#3802)", () => {
     await turn(h, true);
     setGlobal(h.game.vm, "mode", "together");
     await play(h, caption);
-    const [badge] = ids(h, "badge");
-    expect(looks(h.messages)).not.toContainEqual([badge, "show"]);
+    const [emblem] = ids(h, "emblem");
+    expect(looks(h.messages)).not.toContainEqual([emblem, "show"]);
     await finish(h, "hide");
-    expect(looks(h.messages)).toContainEqual([badge, "show"]);
+    expect(looks(h.messages)).toContainEqual([emblem, "show"]);
   });
 
   test("that is neither value is reported once for its element, with the two it takes, and play goes on together", async () => {
@@ -102,7 +102,7 @@ describe("the value of a live `#swap` (#3802)", () => {
     setGlobal(h.game.vm, "mode", "sideways");
     await turn(h, true);
     expect(waits(h)).toBe(false);
-    expect(looks([lineBatches(h)[0]])).toContainEqual([ids(h, "badge")[0], "show"]);
+    expect(looks([lineBatches(h)[0]])).toContainEqual([ids(h, "emblem")[0], "show"]);
     await settle(h);
     await turn(h, false);
     await settle(h);
@@ -137,7 +137,7 @@ end
     await turn(h, true, { text: { said: letters("In."), caption: letters("Out.") } });
     expect(showing(h)).toEqual(["plate"]);
     await finish(h, "hide");
-    expect(showing(h)).toEqual(["badge"]);
+    expect(showing(h)).toEqual(["emblem"]);
   });
 
   test("the words and sounds of a line inside it start together, once the new one is on screen", async () => {
@@ -177,17 +177,17 @@ end
     const h = await begin(branchSource().replace("else\n", "elseif mode == \"third\" then\n      ribbon { text \"!\" }\n    else\n") + fades("ribbon"));
     const [plate] = ids(h, "plate");
     await turn(h, true);
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     setGlobal(h.game.vm, "mode", "third");
     await turn(h, false);
     const [ribbon] = ids(h, "ribbon");
     expect(ribbon).toBeDefined();
-    expect(destroyed(h.messages)).toEqual([badge]);
-    expect(looks(h.messages)).not.toContainEqual([badge, "show"]);
+    expect(destroyed(h.messages)).toEqual([emblem]);
+    expect(looks(h.messages)).not.toContainEqual([emblem, "show"]);
     expect(looks(h.messages)).not.toContainEqual([ribbon, "show"]);
     await finish(h, "hide");
     await settle(h);
-    expect(destroyed(h.messages)).toEqual([badge, plate]);
+    expect(destroyed(h.messages)).toEqual([emblem, plate]);
     expect(looks(h.messages)).toContainEqual([ribbon, "show"]);
     expect(atRest(h)).toEqual([]);
   });
@@ -196,12 +196,12 @@ end
     const h = await begin(branchSource());
     const [plate] = ids(h, "plate");
     await turn(h, true);
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     await turn(h, false);
     const [back] = ids(h, "plate").filter((id) => id !== plate);
-    expect(destroyed(h.messages)).toEqual([badge, plate]);
+    expect(destroyed(h.messages)).toEqual([emblem, plate]);
     await settle(h);
-    expect(destroyed(h.messages)).toEqual([badge, plate]);
+    expect(destroyed(h.messages)).toEqual([emblem, plate]);
     expect(looks(h.messages).filter(([id, look]) => id === back && look === "show")).toHaveLength(1);
     expect(ids(h, "plate")).toEqual([back]);
     expect(atRest(h)).toEqual([]);
@@ -227,7 +227,7 @@ end
     });
     await loaded.ready;
     await flushMicrotasks(60);
-    expect(ids(loaded, "badge")).toHaveLength(1);
+    expect(ids(loaded, "emblem")).toHaveLength(1);
     expect(ids(loaded, "plate")).toEqual([]);
     expect(marked(loaded.messages)).toEqual([]);
     expect(atRest(loaded)).toEqual([]);
@@ -239,7 +239,7 @@ end
     h.reset();
     await h.reconnect();
     await flushMicrotasks(80);
-    expect(ids(h, "badge")).toHaveLength(1);
+    expect(ids(h, "emblem")).toHaveLength(1);
     expect(ids(h, "plate")).toEqual([]);
     expect(marked(h.messages).filter(([, state]) => state !== null)).toEqual([]);
     await settle(h);
@@ -265,7 +265,7 @@ end
     expect(wire(h.messages).filter((m: any) => m.method?.startsWith("ui/"))).toEqual([]);
     await settle(h);
     expect(ids(h, "plate")).toHaveLength(1);
-    expect(ids(h, "badge")).toEqual([]);
+    expect(ids(h, "emblem")).toEqual([]);
     expect(atRest(h)).toEqual([]);
   });
 });
@@ -273,7 +273,7 @@ end
 const GROUPS = (inside: string) => `${NO_BOX}
 store shown = false
 
-${fades("badge", "plate", "lamp", "moon")}
+${fades("emblem", "plate", "lamp", "moon")}
 
 layout main {
   ${inside}
@@ -292,13 +292,13 @@ const SPOT = (first: string, second: string) => `spot #swap=wait {
 describe("more than one waiting group (#3802)", () => {
   test("two groups on one line each keep their own time", async () => {
     const h = await begin(
-      GROUPS(`${SPOT('badge { text "!" }', 'plate { text "?" }')}
+      GROUPS(`${SPOT('emblem { text "!" }', 'plate { text "?" }')}
   ${SPOT('moon { text "Moon" }', 'lamp { text "Lamp" }')}`),
     );
     const [plate] = ids(h, "plate");
     const [lamp] = ids(h, "lamp");
     await turn(h, true);
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     const [moon] = ids(h, "moon");
     h.reset();
     await finish(h, "hide", lamp);
@@ -306,17 +306,17 @@ describe("more than one waiting group (#3802)", () => {
     expect(looks(h.messages)).toEqual([[moon, "show"]]);
     await finish(h, "hide", plate);
     expect(destroyed(h.messages)).toEqual([lamp, plate]);
-    expect(looks(h.messages)).toEqual([[moon, "show"], [badge, "show"]]);
+    expect(looks(h.messages)).toEqual([[moon, "show"], [emblem, "show"]]);
     await settle(h);
     expect(atRest(h)).toEqual([]);
   });
 
   test("everything that leaves directly inside the element is waited for, and what is gone first keeps its room", async () => {
-    const h = await begin(GROUPS(SPOT('badge { text "!" }', 'plate { text "?" }\n      lamp { text "Lamp" }')));
+    const h = await begin(GROUPS(SPOT('emblem { text "!" }', 'plate { text "?" }\n      lamp { text "Lamp" }')));
     const [plate] = ids(h, "plate");
     const [lamp] = ids(h, "lamp");
     await turn(h, true);
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     h.reset();
     await finish(h, "hide", plate);
     expect(destroyed(h.messages)).toEqual([]);
@@ -324,7 +324,7 @@ describe("more than one waiting group (#3802)", () => {
     expect(looks(h.messages)).toEqual([]);
     await finish(h, "hide", lamp);
     expect(destroyed(h.messages).sort()).toEqual([lamp, plate].sort());
-    expect(looks(h.messages)).toEqual([[badge, "show"]]);
+    expect(looks(h.messages)).toEqual([[emblem, "show"]]);
     await settle(h);
     expect(atRest(h)).toEqual([]);
   });
@@ -333,7 +333,7 @@ describe("more than one waiting group (#3802)", () => {
     const h = await begin(
       GROUPS(`shell #swap=wait {
     if shown then
-      badge { text "!" }
+      emblem { text "!" }
     else
       plate {
         ${SPOT('moon { text "Moon" }', 'lamp { text "Lamp" }')}
@@ -349,14 +349,14 @@ describe("more than one waiting group (#3802)", () => {
     expect(looks(h.messages)).not.toContainEqual([moon, "show"]);
     const [plate] = ids(h, "plate");
     await turn(h, true);
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     expect(looks(h.messages)).toContainEqual([plate, "hide"]);
-    expect(looks(h.messages)).not.toContainEqual([badge, "show"]);
+    expect(looks(h.messages)).not.toContainEqual([emblem, "show"]);
     await finish(h, "hide", plate);
-    expect(looks(h.messages)).toContainEqual([badge, "show"]);
+    expect(looks(h.messages)).toContainEqual([emblem, "show"]);
     await settle(h);
     expect(ids(h, "plate")).toEqual([]);
-    expect(ids(h, "badge")).toEqual([badge]);
+    expect(ids(h, "emblem")).toEqual([emblem]);
     expect(atRest(h)).toEqual([]);
   });
 });
@@ -366,12 +366,12 @@ describe("`#swap` on a component's use (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-${fades("badge", "plate")}
+${fades("emblem", "plate")}
 
 component Panel {
   spot {
     if shown then
-      badge { said #clear { text } }
+      emblem { said #clear { text } }
     else
       plate { text "?" }
     end
@@ -385,14 +385,14 @@ layout main {
 `);
     const [plate] = ids(h, "plate");
     await turn(h, true, { text: { said: letters("In."), caption: letters("Out.") } });
-    const [badge] = ids(h, "badge");
+    const [emblem] = ids(h, "emblem");
     expect(looks(h.messages)).toContainEqual([plate, "hide"]);
-    expect(looks(h.messages)).not.toContainEqual([badge, "show"]);
+    expect(looks(h.messages)).not.toContainEqual([emblem, "show"]);
     expect(written(h.messages, "caption").length).toBeGreaterThan(0);
     expect(written(h.messages, "said")).toEqual([]);
     h.reset();
     await finish(h, "hide");
-    expect(looks(h.messages)).toContainEqual([badge, "show"]);
+    expect(looks(h.messages)).toContainEqual([emblem, "show"]);
     expect(written(h.messages, "said")).toHaveLength(1);
   });
 });

@@ -134,10 +134,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
       "tablebody",
       "tablefoot",
       "tablerow",
-      "foldoutlabel",
       "fileinput",
-      "overflowauto",
-      "progressfill",
     ]) {
       expect(program.context?.["style"]?.[styleName]).toBeDefined();
     }

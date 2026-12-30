@@ -505,7 +505,7 @@ end
 }
 
 layout hud {
-  badge { text "HUD" }
+  ribbon { text "HUD" }
 }
 
 define style.frame {
@@ -569,7 +569,7 @@ end
 }
 
 layout hud {
-  badge { text "HUD" }
+  ribbon { text "HUD" }
 }
 
 define style.box {
@@ -876,7 +876,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("a preview counts an indexed picture that shows and hides during the replay as a `@showing` change", async () => {
-    const text = `layout main {\n  box { image }\n  badge { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@showing(badge)) { image = "raised" }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
+    const text = `layout main {\n  box { image }\n  ribbon { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@showing(ribbon)) { image = "raised" }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show ribbon#0 raised]] Showing.\n  [[hide ribbon#0]] Hidden.\n  Last cue.\nend\n`;
     const line = text.split("\n").findIndex((row) => row.includes("Last cue."));
     const h = createHarness(text, line, { ...options, connect: false });
     h.game.setStartFrom({ file: MAIN_URI, line });
@@ -997,15 +997,15 @@ end
 }
 
 layout hud {
-  badge { image }
+  ribbon { image }
 }
 
 define style.box {
   image = "resting"
-  (@showing(badge)) { image = "raised" }
+  (@showing(ribbon)) { image = "raised" }
 }
 
-define style.badge {
+define style.ribbon {
   image = "resting"
 }
 
@@ -1181,8 +1181,8 @@ end
 
   test("a closed element's picture leaves the pictures a load waits for", async () => {
     const source = `layout main { box { image } }
-layout hud { badge { image } }
-define style.badge { image = "raised" }
+layout hud { ribbon { image } }
+define style.ribbon { image = "raised" }
 scene start
   [[open hud]] Open it.
   [[close hud]] Close it.
@@ -1193,12 +1193,12 @@ end
     await play.ready;
     play.jumpToFlow("start");
     await beat(play);
-    const badges = createdIds(play, "badge");
-    expect(badges).toHaveLength(1);
-    await report(play, "raised", badges[0]);
+    const ribbons = createdIds(play, "ribbon");
+    expect(ribbons).toHaveLength(1);
+    await report(play, "raised", ribbons[0]);
     expect(play.game.module.ui.restoredPictureNames()).toContain("raised");
     await beat(play);
-    expect(play.game.module.ui.findIds("badge")).toEqual([]);
+    expect(play.game.module.ui.findIds("ribbon")).toEqual([]);
     expect(play.game.module.ui.restoredPictureNames()).not.toContain("raised");
   });
 
@@ -1207,7 +1207,7 @@ end
   frame { box { image } }
   box { image }
 }
-layout hud { badge { text "HUD" } }
+layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
 define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
@@ -1236,7 +1236,7 @@ end
   frame { box { image } }
   side { box { image } }
 }
-layout hud { badge { text "HUD" } }
+layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
 define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
@@ -1286,10 +1286,10 @@ end
   });
 
   test.each([
-    { name: "an ordinary holder", layout: "badge { image }", style: "define style.badge { image = \"raised\" }", expires: true },
-    { name: "a holder a `> *` block reaches", layout: "frame { badge { image } }", style: "define style.frame { (> *) { image = \"raised\" } }", expires: true },
-    { name: "a holder a branch never builds", layout: "if false then\n    badge { image }\n  end", style: "define style.badge { image = \"raised\" }", expires: false },
-    { name: "a holder with an inline `#image=none`", layout: "badge #image=none { image }", style: "", expires: false },
+    { name: "an ordinary holder", layout: "ribbon { image }", style: "define style.ribbon { image = \"raised\" }", expires: true },
+    { name: "a holder a `> *` block reaches", layout: "frame { ribbon { image } }", style: "define style.frame { (> *) { image = \"raised\" } }", expires: true },
+    { name: "a holder a branch never builds", layout: "if false then\n    ribbon { image }\n  end", style: "define style.ribbon { image = \"raised\" }", expires: false },
+    { name: "a holder with an inline `#image=none`", layout: "ribbon #image=none { image }", style: "", expires: false },
   ])("a preview counts toward `@showing` only a holder that is built and always shows a picture: $name", async ({ layout, style, expires }) => {
     const source = `layout main { box { image } }
 layout hud {
@@ -1297,7 +1297,7 @@ layout hud {
 }
 define style.box {
   image = "resting"
-  (@showing(badge)) { image = "raised" }
+  (@showing(ribbon)) { image = "raised" }
 }
 ${style}
 scene start
@@ -1475,7 +1475,7 @@ end
   });
 
   test("a preview counts the elements an always-shown picture sits in as showing, as play does", async () => {
-    const source = showingStory("frame { badge { image } }", "define style.badge { image = \"raised\" }", "frame");
+    const source = showingStory("frame { ribbon { image } }", "define style.ribbon { image = \"raised\" }", "frame");
     const play = createHarness(source, 0, options);
     await play.ready;
     play.jumpToFlow("start");
@@ -1484,18 +1484,18 @@ end
       expect(next).toBeDefined();
       await play.display(next!, true);
     }
-    await sampleFirst(play, "badge", "raised");
+    await sampleFirst(play, "ribbon", "raised");
     expect(play.game.module.ui.showingNames()).toContain("frame");
     expect(await previewLast(source)).toEqual(["resting"]);
   });
 
   test("a preview counts an always-shown picture a component places in an open layout", async () => {
-    const source = showingStory("emblem", "define style.badge { image = \"raised\" }", "badge", "component emblem {\n  badge { image }\n}");
+    const source = showingStory("emblem", "define style.ribbon { image = \"raised\" }", "ribbon", "component emblem {\n  ribbon { image }\n}");
     expect(await previewLast(source)).toEqual(["resting"]);
   });
 
   test("a preview reads each element's own inline picture, not another same-name element's", async () => {
-    const source = showingStory("badge #image=none { image }", "", "badge", "layout never { badge #image=raised { image } }");
+    const source = showingStory("ribbon #image=none { image }", "", "ribbon", "layout never { ribbon #image=raised { image } }");
     expect(await previewLast(source)).toEqual([]);
   });
 
@@ -1572,9 +1572,9 @@ end
 
   test("a descendant written between two names in one selector is watched", async () => {
     const source = `layout main {
-  frame { group { box { image } } }
+  frame { cluster { box { image } } }
 }
-define style.frame { (group >> box) { image = "raised" } }
+define style.frame { (cluster >> box) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1583,7 +1583,7 @@ end
     await play.ready;
     const [box] = play.game.module.ui.findIds("box");
     expect(box).toBeDefined();
-    expect(play.game.program?.styleImages).toHaveProperty(["frame group box"]);
+    expect(play.game.program?.styleImages).toHaveProperty(["frame cluster box"]);
     expect(
       wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === box)?.params.attributes,
     ).toHaveProperty("data-style-image");
@@ -1631,11 +1631,11 @@ describe("a style's `image` through reordered siblings, cast moves, component bo
   test("a preview counts an always-shown picture a component mounts straight into the element that uses it", async () => {
     const story = `layout main { box { image } }
 layout hud { frame { emblem } }
-component emblem { badge { image } }
-define style.frame { (> badge) { image = "raised" } }
+component emblem { ribbon { image } }
+define style.frame { (> ribbon) { image = "raised" } }
 define style.box {
   image = "resting"
-  (@showing(badge)) { image = "raised" }
+  (@showing(ribbon)) { image = "raised" }
 }
 scene start
   [[show box scripted]] First cue.
@@ -1652,8 +1652,8 @@ end
       expect(next).toBeDefined();
       await play.display(next!, true);
     }
-    const [badge] = play.game.module.ui.findIds("badge");
-    expect(wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === badge)?.params.attributes).toHaveProperty(
+    const [ribbon] = play.game.module.ui.findIds("ribbon");
+    expect(wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === ribbon)?.params.attributes).toHaveProperty(
       "data-style-image",
     );
     expect(await previewFirstSample(story)).toEqual(["resting"]);
@@ -1661,11 +1661,11 @@ end
 
   test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
     const story = `layout main { box { image } }
-layout hud { badge #image=none { image } }
-define style.badge { image = "raised" }
+layout hud { ribbon #image=none { image } }
+define style.ribbon { image = "raised" }
 define style.box {
   image = "resting"
-  (@showing(badge)) { image = "raised" }
+  (@showing(ribbon)) { image = "raised" }
 }
 scene start
   [[show box scripted]] First cue.

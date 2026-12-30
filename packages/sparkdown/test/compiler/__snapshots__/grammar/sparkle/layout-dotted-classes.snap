@@ -135,7 +135,7 @@ sparkdown [0..323]
  │   │       │   │   │       │   ├─ LuauSparkleElement [122..167]
  │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [122..125]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [122..125]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [122..125]: "row"
+ │   │       │   │   │       │   │   │       └─ BuiltinComponentName [122..125]: "row"
  │   │       │   │   │       │   │   ├─ LuauSparkleElement_content [125..167]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleElementParts [125..137]
  │   │       │   │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [125..137]

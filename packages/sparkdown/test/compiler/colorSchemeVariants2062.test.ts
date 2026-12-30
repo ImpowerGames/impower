@@ -56,7 +56,7 @@ describe("the text page's colours have dark values (#2062)", () => {
       .filter(([, style]) => JSON.stringify(style).includes("@theme("))
       .map(([name]) => name)
       .sort();
-    expect(withVariant).toEqual(["muted", "textstream"]);
+    expect(withVariant).toEqual(["textstream"]);
     const parts = Object.entries(styles.textstream)
       .filter(([key, part]) => key.startsWith(">>") && JSON.stringify(part).includes("@theme("))
       .map(([key]) => key)

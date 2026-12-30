@@ -15,7 +15,7 @@ text.source.sparkdown [0..33]
  ├─ meta.layout.luau [22..30]
  │   └─ meta.embedded.block.luau [22..30]
  │       ├─ punctuation.whitespace.sd [22..24]: "  "
- │       ├─ entity.name.type.class.view.sd [24..27]: "box"
+ │       ├─ keyword.other.component.builtin.name.sd [24..27]: "box"
  │       ├─ punctuation.whitespace.sd [27..28]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [28..29]: "{"
  │       └─ punctuation.definition.template-expression.end.sd [29..30]: "}"
