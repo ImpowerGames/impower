@@ -98,13 +98,13 @@ checkbox #checked={music_muted} @change={ music_muted = event.checked }
 
 ---
 
-## 5.6 Dropdown
+## 5.6 Select
 
-A `dropdown` holds `option` children in its block and binds the selected value.
+A `select` holds `option` children in its block and binds the selected value.
 It writes back on `@change`:
 
 ```sparkdown
-dropdown #value={difficulty} @change={ difficulty = event.value } {
+select #value={difficulty} @change={ difficulty = event.value } {
   option "Easy" #value="easy"
   option "Normal" #value="normal"
   option "Hard" #value="hard"
@@ -113,7 +113,11 @@ dropdown #value={difficulty} @change={ difficulty = event.value } {
 
 - Each `option` has text content and an optional `#value` (it defaults to the
   option's text).
-- The dropdown selects whichever option matches the bound `#value`.
+- The `select` shows whichever option matches the bound `#value`.
+
+To open a menu of links or buttons instead, use the built-in component `dropdown`
+(see [The built-in components](./Components.md#45-the-built-in-components)). It
+takes no `option`: writing one directly in it is an error.
 
 ---
 
@@ -129,13 +133,13 @@ function go_back() end
 function save_settings() end
 
 layout settings {
-  column.menu #child_gap=16 {
+  column #child_gap=16 {
     text.headline "Settings"
 
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
     checkbox "Mute Music" #checked={music_muted} @change={ music_muted = event.checked }
 
-    dropdown #value={difficulty} @change={ difficulty = event.value } {
+    select #value={difficulty} @change={ difficulty = event.value } {
       option "Easy" #value="easy"
       option "Normal" #value="normal"
       option "Hard" #value="hard"

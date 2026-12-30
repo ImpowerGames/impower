@@ -7,6 +7,7 @@ import {
   type StructElementNames,
 } from "../../syntax/layoutElementNames";
 import { layoutKinds, type Sparkle } from "../../syntax/variantLayouts";
+import type { ComponentNode } from "../../types/sparkleTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameJson, sameStrings, SPARKLE_AUTHORED, SPARKLE_DECLARED, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
@@ -34,6 +35,28 @@ export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], re
     return [...reached].sort();
   },
   equal: sameStrings,
+};
+
+const isBuiltin = (tree: unknown): boolean => (tree as ComponentNode | undefined)?.builtin === true;
+
+export const UNUSED_BUILTIN_COMPONENTS: DerivedTable<string, readonly string[]> = {
+  name: "unusedBuiltinComponents",
+  compute: (_key, read) => {
+    const components = read.get(SPARKLE_NAMES, "components");
+    const builtin = components.filter((name) => isBuiltin(read.get(SPARKLE_TREE, ["components", name])));
+    const reached = new Set([
+      ...read.get(SPARKLE_NAMES, "layouts").flatMap((name) => read.get(REACHED_COMPONENTS, ["layouts", name])),
+      ...components.filter((name) => !builtin.includes(name)).flatMap((name) => read.get(REACHED_COMPONENTS, ["components", name])),
+    ]);
+    return builtin.filter((name) => !reached.has(name));
+  },
+  equal: sameStrings,
+};
+
+export const inUse = (read: ProjectReadView, kind: SparkleKind | "layout" | "component", names: readonly string[]): readonly string[] => {
+  if (kind === "layouts" || kind === "layout") return names;
+  const unused = read.get(UNUSED_BUILTIN_COMPONENTS, "");
+  return names.filter((name) => !unused.includes(name));
 };
 
 export const componentsOf = (
@@ -71,7 +94,7 @@ const findInTrees = <T>(
   find: (elements: SparkleElementNames) => T | undefined,
 ): T | undefined => {
   for (const kind of SPARKLE_KINDS) {
-    for (const name of read.get(SPARKLE_ORDER, kind)) {
+    for (const name of inUse(read, kind, read.get(SPARKLE_ORDER, kind))) {
       if (read.get(SPARKLE_AUTHORED, [kind, name]) !== authored) continue;
       const found = find(read.get(SPARKLE_ELEMENTS, [kind, name]));
       if (found !== undefined) return found;
@@ -82,7 +105,7 @@ const findInTrees = <T>(
 
 const inLayouts = (read: ProjectReadView, name: string, part: "named" | "content"): boolean =>
   SPARKLE_KINDS.some((kind) =>
-    read.get(SPARKLE_NAMES, kind).some((tree) => read.get(SPARKLE_ELEMENTS, [kind, tree])[part].includes(name)),
+    inUse(read, kind, read.get(SPARKLE_NAMES, kind)).some((tree) => read.get(SPARKLE_ELEMENTS, [kind, tree])[part].includes(name)),
   ) ||
   read.names("layout").some((layout) => read.get(STRUCT_ELEMENTS, layout)[part].includes(name));
 

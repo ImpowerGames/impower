@@ -97,10 +97,14 @@ describe("builtin pointer-events inheritance", () => {
     expect(styles?.text?.pointer_events).toBeUndefined();
     expect(styles?.image?.pointer_events).toBeUndefined();
     expect(styles?.mask?.pointer_events).toBeUndefined();
-    expect(styles?.cutscenevideo?.pointer_events).toBeUndefined();
-    expect(styles?.cutscene?.pointer_events).toBe("auto");
+    const cutscene = styles?.layouts?.[":has(> * > &) > cutscene"];
+    expect(cutscene?.["> cutscenevideo"]).toBeDefined();
+    expect(cutscene?.["> cutscenevideo"]?.pointer_events).toBeUndefined();
+    expect(cutscene?.pointer_events).toBe("auto");
+    expect(styles?.curtain?.[">> screen"]).toBeDefined();
+    expect(styles?.curtain?.[">> screen"]?.pointer_events).toBeUndefined();
 
-    for (const sel of [".text", ".image", ".mask", ".cutscenevideo", ".stroke", ".screen", ".fileinput"]) {
+    for (const sel of [".text", ".image", ".mask", ".stroke", ".fileinput"]) {
       const block = ruleBlock(css, sel);
       expect(block, sel).toBeDefined();
       expect(block, sel).not.toMatch(/pointer-events:/);

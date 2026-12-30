@@ -308,16 +308,16 @@ component stat_row(label, value) {
   }
 }
 
-component card(title) {
-  box.card {
-    text.card_title "{title}"
-    slot -- default slot: where children passed to <card> land
+component panel(title) {
+  box {
+    text.panel_title "{title}"
+    slot -- default slot: where children passed to <panel> land
     slot footer -- named slot
   }
 }
 
 layout sheet {
-  card("Inventory") {
+  panel("Inventory") {
     text "10 / 20 slots" -- fills the default slot
     fill footer {
       button "Sort" @click=sort_bag

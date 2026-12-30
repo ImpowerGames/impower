@@ -7,22 +7,25 @@
 // WARNING-FREE and asserts the rendered DOM. Adding a section here is how a
 // builtin earns CI coverage, so keep the two in sync.
 //
-// Element TAGS are builtins, named readably rather than after HTML — block, span,
-// scroller, text, link, label, field, textarea, button, picture, input, slider,
-// checkbox, radio, switch, dropdown, option, divider, progress, list,
-// orderedlist, item, table + tablehead/tablebody/tablerow/head/cell,
+// Element TAGS are builtins, named readably rather than after HTML — box, row,
+// column, block, span, scroller, text, link, label, textarea, button, picture,
+// input, slider, checkbox, radio, switch, select, option, divider, progress,
+// list, orderedlist, item, table + tablehead/tablebody/tablerow/head/cell,
 // quote, citation, figure, caption, foldout, article, section, header,
 // footer, form, fieldset, legend, modal.
 //
-// A `.name` after an element's tag is a style CLASS — `column`, `row`, `card`,
-// `nav`, `badge`, `h1`, `muted`, `small`, `group`, `grid`, `container`,
-// `bulleted` (a plain `list` has no marker), and the
-// inline text classes `bold`, `italic`, `underline`, `strikethrough`,
-// `highlight`, `code`. Note `strong` / `emphasis` / `kbd` are ELEMENTS, not
-// classes: they carry meaning for assistive tech, whereas `bold` / `italic`
-// are purely visual — the same split HTML draws between <strong>/<em> and
-// <b>/<i>. So it is `link "Home"`, NOT `text.link "Home"`, which is only a
-// `text` carrying a class named `link`.
+// The builtin COMPONENTS are written the same way — container, nav, grid,
+// group, dropdown, search, fileinput, card, badge, prose, hint. Quoted text on
+// one is its first argument, so `dropdown "Theme"` is `dropdown("Theme")`.
+//
+// A `.name` after an element's tag is a style CLASS. A builtin class belongs to
+// the elements whose style holds it: `button.secondary`, `list.bulleted` (a
+// plain `list` has no marker), `table.striped`, `input.valid`. Everything else
+// is a prop on the element, such as `#text_color`.
+//
+// Note `strong` / `emphasis` / `kbd` are ELEMENTS: they carry meaning for
+// assistive tech, whereas the `<b>` / `<i>` tags are purely visual — the same
+// split HTML draws between <strong>/<em> and <b>/<i>.
 //
 // ARIA state is authored WITHOUT the prefix — `#busy`, `#invalid`, `#label`
 // map to `aria-busy` / `aria-invalid` / `aria-label`. ARIA is a web concept;
@@ -151,7 +154,7 @@ end
 
 replace layout main {
   scroller #height=100% #overflow_y=auto #background_color="#13171f" #color_scheme="dark" {
-    -- `block`, not `column`. The `section`s below are SEMANTIC blocks carrying
+    -- `container` is a `block`, not a `column`. The `section`s below are SEMANTIC blocks carrying
     -- their own bottom margin, so a flex container would be wrong twice over:
     -- its gap would space them a second time, AND — the part that is easy to
     -- miss — a flex ITEM establishes its own formatting context, so each
@@ -166,15 +169,14 @@ replace layout main {
         -- it, so the pair hugs — the heading gives up its rhythm step and the
         -- subtitle its own, or the two read as separate blocks.
         h1 "Pico" #margin_bottom=0
-        text.muted "A pure HTML example, without dependencies." #margin_top=0
+        text "A pure HTML example, without dependencies." #margin_top=0 #text_color="slate70"
         -- The nav FOLLOWS the title in the reference, and there is no rule
-        -- between the header and Preview. Pico's dropdown is a `foldout` styled
-        -- as a menu — the same element as an accordion, so it opens with no JS.
+        -- between the header and Preview. A `dropdown` is a `foldout` whose list
+        -- opens over the page — the same element as an accordion, so it opens
+        -- with no JS.
         nav #margin_top=18 {
           list {
             item {
-              -- Pico calls this class `dropdown`; here that name is already the
-              -- <select> ELEMENT, so the menu class is `menu`.
               dropdown "Theme" #role="button" {
                 list {
                   item {
@@ -208,7 +210,7 @@ replace layout main {
             -- beside it instead of stretching to fill the row.
             button #type="submit" "Subscribe" #margin_bottom=18
           }
-          -- A `fieldset` wrapping a `label.row`, as the reference does. The
+          -- A `fieldset` wrapping a `label` in a row, as the reference does. The
           -- switch and its wording are one control, so the text should toggle
           -- it; and a bare `row` is a layout primitive carrying no margin, so
           -- the block would otherwise end flush against the section below it.
@@ -267,7 +269,7 @@ replace layout main {
             }
           }
           -- The reference marks these up semantically, so they are ELEMENTS.
-          -- `<u>` is explicitly non-semantic in HTML, so underline stays a class.
+          -- `<u>` is explicitly non-semantic in HTML, so underline stays a tag.
           grid {
             paragraph {
               strong "Bold"
@@ -275,12 +277,12 @@ replace layout main {
             paragraph {
               emphasis "Italic"
             }
-            paragraph.underline "Underline"
+            paragraph "<u>Underline</u>"
           }
           grid {
-            paragraph.deleted "Deleted"
-            paragraph.inserted "Inserted"
-            paragraph.strikethrough "Strikethrough"
+            paragraph "<s>Deleted</s>" #text_color="#ce7e7b"
+            paragraph "Inserted" #text_color="#62af9a"
+            paragraph "<s>Strikethrough</s>"
           }
           grid {
             paragraph {
@@ -292,11 +294,11 @@ replace layout main {
           grid {
             -- `#tooltip` alone shows a bubble on hover and on focus, the way the
             -- reference page's `<abbr data-tooltip=…>` does.
-            paragraph.abbreviation "Abbr." #tooltip="Abbreviation"
+            paragraph "Abbr." #tooltip="Abbreviation" #justify_self="start" #align_self="start" #border_bottom="1.5px dotted" #cursor="help" #text_leading="normal"
             paragraph {
               kbd "Kbd"
             }
-            paragraph.highlight "Highlighted"
+            paragraph "Highlighted" #justify_self="start" #align_self="start" #padding="3px 6px" #background_color="sky20" #text_color="white" #text_leading="normal"
           }
         }
 
@@ -322,18 +324,16 @@ replace layout main {
       -- Buttons ------------------------------------------------------------
       section {
         h2 "Buttons"
-        -- `paragraph.grid`, not `row.grid`, matching the reference's
-        -- `<p class="grid">`. A `row` is a layout PRIMITIVE and carries no
-        -- margin, so two of them inside a block `section` sit flush against
-        -- each other — the trailing step has to come from somewhere, and in
-        -- document flow that somewhere is the element's own bottom margin.
-        -- (`<button>` is phrasing content, so it is legal inside a <p>.)
-        grid {
+        -- The reference wraps each row in `<p class="grid">`, whose bottom margin
+        -- sets the rows apart. A `grid` carries no margin of its own, so two of
+        -- them inside a block `section` would sit flush against each other
+        -- without the `#margin_bottom`.
+        grid #margin_bottom=24 {
           button "Primary"
           button.secondary "Secondary"
           button.contrast "Contrast"
         }
-        grid {
+        grid #margin_bottom=24 {
           button.outline "Primary outline"
           button.outline.secondary "Secondary outline"
           button.outline.contrast "Contrast outline"
@@ -350,10 +350,10 @@ replace layout main {
 
           label "Text"
           input #placeholder="Text" #margin_bottom=18
-          small.muted "Curabitur consequat lacus at lacus porta finibus."
+          small "Curabitur consequat lacus at lacus porta finibus." #text_color="slate70"
 
           label "Select"
-          dropdown #value={size} #required=true @change=set_size #margin_bottom=18 {
+          select #value={size} #required=true @change=set_size #margin_bottom=18 {
             -- An empty-valued selected first option is the placeholder: with
             -- `#required` it cannot be submitted, so it reads as a prompt.
             option "Select…" #value="" #selected=true
@@ -368,7 +368,7 @@ replace layout main {
             slider #value={volume} #min=0 #max=100 @input=set_volume #margin_bottom=18
           }
 
-          -- Validation states are Pico's `aria-invalid`, not a class.
+          -- `#invalid` is Pico's `aria-invalid`. The classes draw the states.
           grid {
             label "Valid" {
               input.valid #placeholder="Valid" #invalid=false #margin_bottom=18
@@ -445,7 +445,7 @@ replace layout main {
       -- Tables -------------------------------------------------------------
       section {
         h2 "Tables"
-        block.overflowauto {
+        scroller #width="100%" #overflow_x="auto" {
           table.striped {
             tablehead {
               tablerow {
@@ -570,7 +570,7 @@ replace layout main {
         article #busy=true
         row #child_gap=8 #child_align=center {
           button "Please wait…" #busy={busy} @click=toggle_busy
-          text.muted "Click to toggle aria-busy"
+          text "Click to toggle aria-busy" #text_color="slate70"
         }
       }
     }

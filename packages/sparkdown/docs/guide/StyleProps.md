@@ -416,7 +416,7 @@ override style.card {
 }
 
 replace layout main {
-  column.card #__gutter=20px {
+  card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
 }
@@ -587,7 +587,7 @@ among its siblings.
 
 | Prop Name        | What it does                                                                                    | Supported Values                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `child_arrangement` | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
+| `child_arrangement` | Arranges the children of this element into a row, a column or a grid.                           | `column`, `row`, `grid`                                            |
 | `child_gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
 | `child_align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
 | `child_justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |
