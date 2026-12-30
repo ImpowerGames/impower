@@ -317,17 +317,30 @@ const writtenValueReference = (state: DefineTraversalState, property: string, fr
     ...(state.amends ? { amends: true as const } : {}),
   }).range(from, to);
 
+const namedValueReference = (state: DefineTraversalState, property: string, from: number, to: number): RefRange =>
+  SparkdownAnnotation.mark<Reference>({ assigned: assignedProperty(state, property) }).range(from, to);
+
+function isAccessPathAt(define: SyntaxNode, from: number, to: number, read: ReadText): boolean {
+  let node: SyntaxNode | null = define.resolveInner(from, 1);
+  while (node && node.from === from) {
+    if (node.name === "LuauAccessPath") return node.to >= to && !read(to, node.to).trim();
+    node = node.parent;
+  }
+  return false;
+}
+
 function assignedValueReferences(
   state: DefineTraversalState,
   property: string,
   values: SyntaxNode[],
 ): RefRange[] {
+  if (state.defineType === "style") return [];
   const first = values[0];
   const last = values.at(-1);
   if (!first || !last) return [];
-  const references = state.defineType === "style" ? [] : [writtenValueReference(state, property, first.from, last.to)];
+  const references = [writtenValueReference(state, property, first.from, last.to)];
   if (values.length === 1 && first.name === "LuauAccessPath") {
-    references.push(SparkdownAnnotation.mark<Reference>({ assigned: assignedProperty(state, property) }).range(first.from, first.to));
+    references.push(namedValueReference(state, property, first.from, first.to));
   }
   return references;
 }
@@ -338,7 +351,9 @@ export function collectStyleValueReferences(define: SyntaxNode, state: DefineTra
   return [...fields, ...fieldsInBlocks(fields)].flatMap((field) => {
     if (field.kind !== "field" || (field.value.kind === "table" && field.value.form === "block")) return [];
     const { from, to } = field.value.span;
-    return from < to ? [writtenValueReference(state, field.key, from, to)] : [];
+    if (from >= to) return [];
+    const written = writtenValueReference(state, field.key, from, to);
+    return isAccessPathAt(define, from, to, read) ? [written, namedValueReference(state, field.key, from, to)] : [written];
   });
 }
 
