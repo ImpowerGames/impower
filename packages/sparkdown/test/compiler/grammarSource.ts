@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
+import type { PatternNode } from "../../../../definitions/src/grammarPattern";
 import { grammarFilesIn, mergeGrammarFiles, readGrammarTopics } from "../../../../definitions/src/grammarSource";
 
 export function findUp(rel: string): string {
@@ -29,3 +31,13 @@ export function withoutDivertStop(end: string): string {
   if (at < 0 || start < 0 || end.includes(arrow, at + 1)) throw new Error("the rule has no single stop before a divert");
   return end.slice(0, start) + end.slice(at + arrow.length);
 }
+
+const endsIn = (node: PatternNode): string[] => {
+  if (node.type === "options") return node.options.flatMap(endsIn);
+  if (node.type === "look" && node.kind === "?=" && node.content.type === "options") {
+    return node.content.options.flatMap((content) => endsIn({ ...node, content }));
+  }
+  return [JSON.stringify(node)];
+};
+
+export const patternEnds = (pattern: string): string[] => endsIn(JSON.parse(patternForm(pattern))).sort();

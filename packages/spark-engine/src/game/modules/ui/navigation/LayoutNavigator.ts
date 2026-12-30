@@ -131,6 +131,7 @@ export class LayoutNavigator {
         | "arrive"
         | "arrivesInGroup"
         | "dropHeldBack"
+        | "endAnimations"
         | "isLeavingRoot"
         | "layoutsLeavingWithin"
         | "leavesAtOnce"
@@ -483,8 +484,18 @@ export class LayoutNavigator {
     const playing = timeline.animateElements(effects);
     const beat = composer.composingBeat();
     if (beat) {
-      motions.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
+      motions.own(beat, {
+        phase: "arrive",
+        started: playing,
+        start: () => playing,
+        finish: () => {},
+        settle: () => this.endParts(effects),
+      });
     }
+  }
+
+  protected endParts(parts: readonly ElementEffect[]): void {
+    this._stage.timeline.endAnimations(parts.map(({ element }) => element).filter((element) => this._port.live(element)));
   }
 
   mountRestored(restored: LayoutPath, mount: (path: LayoutPath) => void): Promise<boolean> | undefined {
@@ -703,9 +714,13 @@ export class LayoutNavigator {
           },
           finish: () => {},
           settle: () => {
-            if (started && this._port.live(element)) {
+            if (!started) {
+              return;
+            }
+            if (this._port.live(element)) {
               this._port.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
             }
+            this.endParts(accompanying);
           },
         });
       } else {

@@ -118,6 +118,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     moving: () => timeline.moving(),
     transitionsLayout: () => timeline.transitionsLayout(),
     retiring: () => timeline.retiring,
+    endAnimations: (elements) => timeline.endAnimations(elements),
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},
