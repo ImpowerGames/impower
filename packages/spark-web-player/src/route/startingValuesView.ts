@@ -145,9 +145,9 @@ const badgeOf = (
   return check.status === "ok" ? undefined : check;
 };
 
-const firstInTable = (table: StartingValueItem, field: StartingValueItem, text: string): string => {
+const firstInTable = (parent: StartingValueItem, field: StartingValueItem, text: string): string => {
   const parsed = parseLiteral(text);
-  const key = fieldKeyOf(field.key.slice(table.key.length));
+  const key = fieldKeyOf(field.key.slice(parent.key.length));
   if (!parsed.ok || key === undefined) {
     return field.first;
   }
@@ -181,7 +181,7 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
   const known = new Set<string>();
   for (const item of state.listing?.items ?? []) {
     const rows: ValueRow[] = [];
-    const table = state.values[item.key] ?? state.played?.values[item.key];
+    const parentText = state.values[item.key] ?? state.played?.values[item.key];
     for (const [entry, field] of [
       [item, false],
       ...(item.fields ?? []).map((f) => [f, true] as const),
@@ -192,7 +192,7 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
       const played = playedMark(state, entry.key);
       const text = draft ?? value ?? played?.value;
       const first =
-        field && table !== undefined ? firstInTable(item, entry, table) : entry.first;
+        field && parentText !== undefined ? firstInTable(item, entry, parentText) : entry.first;
       rows.push({
         key: entry.key,
         name: entry.name,
