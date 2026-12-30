@@ -102,7 +102,11 @@ describe("a kind of text whose layout is listed in several places, none under `t
 
   test("a line to a layout that no line opens is reported on the line alone", () => {
     const text = LISTS("textstream", "textstream").replace("@note:", "@textstream:");
-    expect(reports(text)).toEqual([expect.stringMatching(/^warning 21:textstream: No layout shows `@textstream:` lines/)]);
+    const { program } = programCompiler({ [MAIN_URI]: text }).compile();
+    const marks = Object.values<any[]>((program as any).diagnostics ?? {}).flat();
+    expect(marks.map(({ code, data, range }) => [code, data.values, range.start.line])).toEqual([
+      ["undeclared-line-target", { target: "textstream" }, 21],
+    ]);
   });
 });
 
