@@ -20,6 +20,7 @@ export interface Shown {
 
 export interface Shot {
   at: number;
+  words: string;
   seen: Shown[];
 }
 
@@ -39,6 +40,17 @@ const pictureOf = (el: HTMLElement): string | null =>
     .map((each) => `${getComputedStyle(each).backgroundImage} ${each.getAttribute("src") ?? ""}`)
     .join(" ")
     .match(/example\.com\/(\w+)/)?.[1] ?? null;
+
+const wordsShown = (): string => {
+  let words = "";
+  for (const root of elements(".content").filter((el) => !el.closest("[data-leaving]"))) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      words += shownOf(node.parentElement!) > 0 ? node.textContent : "";
+    }
+  }
+  return words.trim();
+};
 
 const see = (el: HTMLElement, properties: readonly string[]): Shown => {
   const style = getComputedStyle(el);
@@ -78,7 +90,7 @@ async function quickly(
     const now = performance.now();
     await step(now - previous);
     previous = now;
-    shots.push({ at: Number(document.timeline.currentTime), seen: elements(selector).map((el) => see(el, properties)) });
+    shots.push({ at: Number(document.timeline.currentTime), words: wordsShown(), seen: elements(selector).map((el) => see(el, properties)) });
   };
   const until = async (done: () => boolean, what: string) => {
     for (let i = 0; !done() && !missed; i += 1) {

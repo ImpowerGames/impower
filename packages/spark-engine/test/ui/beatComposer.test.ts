@@ -323,6 +323,33 @@ describe("composing a beat", () => {
     expect(beat.asks).toMatchObject([{ writes: [words], entry: true }]);
   });
 
+  test("what a returning element takes over from goes in the batch of the line's words, after it comes in (#3805)", () => {
+    const t = composerOf();
+    const beat = beatOf(7);
+    const words = update("words");
+    beat.held.push(words);
+    t.composer.noteWaiting(words, [elementOf("entry")], { waits: "resize", until: ["phone"] });
+    const later: number[] = [];
+    t.composer.enterWithWords(beat, () => {
+      t.composer.enterGroup(
+        () => {
+          t.composer.enqueue(update("gone"));
+          t.composer.sendRetired(true);
+          return [update("back")];
+        },
+        999,
+        7,
+        () => t.composer.enqueue(update("old")),
+      );
+      t.composer.group.after(() => later.push(t.sent.length));
+      expect(later).toEqual([]);
+    }, 100, 520);
+    expect(t.sent.map(({ params }) => [params.beat, params.time, names(params.messages)])).toEqual([
+      [7, 520, ["ui/update gone", "ui/update back", "ui/update old", "ui/start-words"]],
+    ]);
+    expect(later).toEqual([1]);
+  });
+
   test("what follows a group that failed is dropped, and does not go out after the next group (I-4855)", () => {
     const t = composerOf();
     expect(() =>

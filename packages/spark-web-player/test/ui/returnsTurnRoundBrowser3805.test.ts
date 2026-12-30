@@ -11,6 +11,8 @@ import { VM_IN_PAGE } from "./harness/vmInPage";
 
 const LEAVE_MS = 600;
 const ARRIVE_MS = 300;
+const FRAME_MS = 17;
+const START_MS = 250;
 
 const PEOPLE = `define character.mia {
   name = "MIA"
@@ -225,6 +227,31 @@ describe("in Chromium, what comes back while it is leaving turns round from the 
       const { shots, told } = await quickly(page, ".actor");
       turnsRound(shots, "mia", told);
       expect(Math.max(0, ...of(shots, "sam").flat().map(({ shown }) => shown)), told).toBe(0);
+    });
+  }, 60_000);
+
+  test.each([
+    ["beside it, with no sound delay", "beside", 0],
+    ["beside it, with 250 ms of sound delay", "beside", 250],
+    ["in it, with no sound delay", "within", 0],
+    ["in it, with 250 ms of sound delay", "within", 250],
+  ])("a character that comes back in a cast that waits, on a line whose words are %s, takes over in one frame as the words start", async (_, words, latency) => {
+    const said = "content.said #kind=dialogue #clear { text }";
+    const lines = `mia: [[show portrait mia@happy]] <speed=0>Follow me.
+sam: [[show portrait sam@calm]] <speed=0>Where to?
+mia: [[show portrait mia@angry]] Through the window.`;
+    const source = stage({ swap: "#swap=wait", lines, inside: `portrait #clear { image }${words === "within" ? `\n      ${said}` : ""}` });
+    await inPage(words === "within" ? source : source.replace("\n}\n\ndefine style.cast", `\n  ${said}\n}\n\ndefine style.cast`), async (page) => {
+      await call(page, "holdLines", latency);
+      const { shots, turns, told } = await quickly(page, ".actor");
+      const { back } = turnsRound(shots, "mia", told);
+      const heard = shots[turns[1]! - 1]!.at + latency;
+      const appears = shots.find(({ seen }) => seen.some(({ id }) => id === back.id))!.at;
+      const typed = shots.slice(turns[1]!).find(({ words }) => words.startsWith("T"))?.at;
+      const all = `appears ${appears - heard}, typed ${typed! - heard}\n${told}`;
+      expect(typed, all).toBe(appears);
+      expect(appears - heard, all).toBeGreaterThan(-FRAME_MS);
+      expect(appears - heard, all).toBeLessThan(START_MS);
     });
   }, 60_000);
 

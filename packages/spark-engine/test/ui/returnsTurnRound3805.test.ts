@@ -129,6 +129,46 @@ layout second {
 }
 `;
 
+const WITHIN = `define config.ui {
+  layouts_initial = { "main", "stage", "menu", "home" }
+}
+
+store shown = true
+
+${fades("menu", "home", "settings", "other", "badge")}
+
+layout main {
+  caption #clear { text }
+}
+
+layout stage {
+  frame #swap=wait {
+    slot { menu | other }
+    if shown then
+      badge { text "!" }
+    end
+  }
+}
+
+layout menu {
+  inner #swap=wait {
+    slot { home | settings }
+  }
+}
+
+layout home {
+  text "Home"
+}
+
+layout settings {
+  text "Settings"
+}
+
+layout other {
+  text "Other"
+}
+`;
+
 const MATCH = `${NO_BOX}
 store place = "inside"
 
@@ -633,6 +673,35 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
     await settle(h);
     expect(atRest(h)).toEqual([]);
     expect(["menu", "home", "badge", "settings"].map((name) => ids(h, name).length)).toEqual([1, 0, 0, 1]);
+  });
+
+  test("what comes back in a group that enters while another group is entering takes over in that batch", async () => {
+    const h = await openStage(WITHIN);
+    const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "stage", to }));
+    await one(h);
+    await settle(h);
+    const [menu, home, badge] = ["menu", "home", "badge"].map((name) => ids(h, name)[0]!);
+    setGlobal(h.game.vm, "shown", false);
+    await goTo("Two.", "menu", "settings");
+    await goTo("Three.", "other");
+    setGlobal(h.game.vm, "shown", true);
+    await play(h, caption("Four."));
+    const [back] = ids(h, "badge");
+    expect(back).not.toBe(badge);
+    await finish(h, "hide", menu);
+    expect(destroyed(h.messages)).toEqual([]);
+    h.reset();
+    await finish(h, "hide", home);
+    const batches = h.messages.filter((message: any) => effects([message], "show").some(({ element }) => element === back));
+    expect(batches).toHaveLength(1);
+    expect(effects(batches, "show").find(({ element }) => element === back)?.continues).toBe(badge);
+    expect(destroyed(batches)).toEqual(expect.arrayContaining([home, menu, badge]));
+    const sent = wire(batches);
+    const shown = sent.findIndex((message: any) => effects([message], "show").some(({ element }) => element === back));
+    expect(sent.findIndex((message: any) => destroyed([message]).includes(badge!))).toBeGreaterThan(shown);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+    expect(["other", "menu", "badge"].map((name) => ids(h, name).length)).toEqual([1, 0, 1]);
   });
 
   test("a close and an open on lines of their own overlap, and a close that waits does not", async () => {
