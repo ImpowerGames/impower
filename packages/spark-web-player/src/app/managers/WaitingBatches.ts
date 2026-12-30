@@ -6,6 +6,7 @@ import {
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import type { Manager } from "../Manager";
+import { pausableLimit, type PausableClock } from "../utils/pausableLimit";
 
 export type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
 
@@ -16,8 +17,7 @@ export interface DirectOp {
 
 export type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
-export interface WaitingBatchesHost {
-  paused(): boolean;
+export interface WaitingBatchesHost extends PausableClock {
   pending(): Waiting | undefined;
   swapLimit(): number;
   drain(): void;
@@ -34,6 +34,10 @@ export class WaitingBatches {
 
   protected _swapWait?: SwapWait;
 
+  protected _caught?: Waiting;
+
+  protected _catches = false;
+
   constructor(protected readonly _host: WaitingBatchesHost) {}
 
   markHeld(): void {
@@ -43,10 +47,28 @@ export class WaitingBatches {
   }
 
   pause(): void {
+    this._caught = undefined;
+    this._catches = true;
     this.markHeld();
     if (!this.releases()) {
       this.endSwapWait();
     }
+  }
+
+  catchPending(): void {
+    if (this._catches) {
+      this._catches = false;
+      this._caught = this._host.pending();
+    }
+  }
+
+  pausableLimit(limitMs: number): () => boolean {
+    return pausableLimit(limitMs, this._host);
+  }
+
+  holdsPending(): boolean {
+    const pending = this._host.pending();
+    return this._host.paused() && pending !== undefined && pending === this._caught && !pending.settled && !this.releases();
   }
 
   releases(): boolean {

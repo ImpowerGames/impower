@@ -423,3 +423,193 @@ describe("a page paused while a beat waits (#2200)", () => {
     expect(page.badge.getAttribute("data-mark")).toBe("a");
   });
 });
+
+function holdDrawing(ui: UIManager) {
+  let done!: () => void;
+  const drawnSoon = new Promise<void>((resolve) => (done = resolve));
+  const layer = {
+    drawn: false,
+    gaveUp: false,
+    whenDrawn: () => drawnSoon,
+    overdue() {
+      this.gaveUp = true;
+    },
+  };
+  vi.spyOn(ui as any, "drawBatch").mockImplementationOnce(() => ({
+    layers: [layer],
+    pictures: new Map(),
+    waits: new Set(),
+    srcs: [],
+    notes: new Set(),
+    late: new Set(),
+    overdue: new Set(),
+    release: () => {},
+  }));
+  return {
+    layer,
+    finish: async () => {
+      layer.drawn = true;
+      done();
+      await flushMicrotasks(10);
+    },
+  };
+}
+
+const LANDINGS = ["its pictures finish drawing", "the draw time limit runs out"] as const;
+
+describe("a page paused while a line's pictures are still being drawn (#4920)", () => {
+  const land = async (page: Awaited<ReturnType<typeof makePage>>, drawing: ReturnType<typeof holdDrawing>, how: (typeof LANDINGS)[number]) => {
+    if (how === LANDINGS[0]) {
+      await drawing.finish();
+    } else {
+      await page.runTo(timeline.currentTime + (page.ui as any).drawSeconds() * 1000 + 100);
+      expect(drawing.layer.gaveUp).toBe(true);
+    }
+    await page.runTo(timeline.currentTime + 500);
+  };
+
+  const pausedPastDue = async (kind: { epoch?: number } = {}) => {
+    const page = await makePage();
+    const drawing = holdDrawing(page.ui);
+    page.ui.onReceiveNotification({ ...beat(NEXT, 1100), ...kind } as any);
+    await page.runTo(1300);
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onPause();
+    await page.runTo(1500);
+    return { page, drawing };
+  };
+
+  test.each(LANDINGS)("a line already due stays off the page when %s, and goes up on resume", async (how) => {
+    const { page, drawing } = await pausedPastDue();
+    await land(page, drawing, how);
+    expect(page.seen).toEqual([`${SHOWN}|`]);
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onPause();
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onUnpause();
+    await page.runTo(timeline.currentTime + 50);
+    expect(page.text()).toBe(NEXT);
+  });
+
+  test("a line whose sounds have begun, as its time came while the page was busy, goes up with the pause and stays", async () => {
+    const page = await makePage();
+    page.ui.onReceiveNotification(beat(NEXT, 1100));
+    await page.runTo(1090);
+    timeline.currentTime = 1105;
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onPause();
+    expect(page.text()).toBe(NEXT);
+    await page.runTo(1500);
+    expect(page.text()).toBe(NEXT);
+  });
+
+  test.each([
+    ["only waited for its time", false],
+    ["still waited for its pictures", true],
+  ])("a line whose sounds have begun goes up with a second pause when it %s in the first", async (_, draws) => {
+    const page = await makePage();
+    const drawing = draws ? holdDrawing(page.ui) : undefined;
+    page.ui.onReceiveNotification(beat(NEXT, 1100));
+    await page.runTo(1050);
+    page.ui.onPause();
+    await page.runTo(1250);
+    page.ui.onUnpause();
+    await page.runTo(1260);
+    await drawing?.finish();
+    await page.runTo(1290);
+    timeline.currentTime = 1305;
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onPause();
+    expect(page.text()).toBe(NEXT);
+    await page.runTo(1700);
+    expect(page.text()).toBe(NEXT);
+  });
+
+  test("a line whose pictures finish after the resume goes up then", async () => {
+    const { page, drawing } = await pausedPastDue();
+    page.ui.onUnpause();
+    await page.runTo(1600);
+    expect(page.text()).toBe(SHOWN);
+    await drawing.finish();
+    await page.runTo(1650);
+    expect(page.text()).toBe(NEXT);
+  });
+
+  test("a line held this way keeps what follows it waiting, in order", async () => {
+    const { page, drawing } = await pausedPastDue();
+    page.ui.onReceiveNotification(beat(LATER, 1400));
+    void page.ui.onReceiveRequest(mark("a"));
+    await land(page, drawing, LANDINGS[0]);
+    expect(page.seen).toEqual([`${SHOWN}|`]);
+    page.ui.onUnpause();
+    await page.runTo(3000);
+    expect(page.text()).toBe(LATER);
+    expect(page.badge.getAttribute("data-mark")).toBe("a");
+  });
+
+  test.each([
+    ["before", true],
+    ["after", false],
+  ])("a settled beat that arrives %s the pictures finish is shown during the pause", async (_, early) => {
+    const { page, drawing } = await pausedPastDue();
+    if (early) {
+      page.ui.onReceiveNotification(settledBeat(LATER));
+      await page.runTo(1550);
+      expect(page.text()).toBe(SHOWN);
+    }
+    await land(page, drawing, LANDINGS[0]);
+    if (!early) {
+      expect(page.text()).toBe(SHOWN);
+      page.ui.onReceiveNotification(settledBeat(LATER));
+      await page.runTo(timeline.currentTime + 50);
+    }
+    expect(page.text()).toBe(LATER);
+  });
+
+  test.each([
+    ["before", true],
+    ["after", false],
+  ])("a newer stream's request that arrives %s the pictures finish is answered during the pause", async (_, early) => {
+    const { page, drawing } = await pausedPastDue({ epoch: 1 });
+    let answered = false;
+    const ask = () =>
+      void page.ui.onReceiveRequest({ ...mark("b"), epoch: 2 } as any).then(() => {
+        answered = true;
+      });
+    if (early) {
+      ask();
+    }
+    await land(page, drawing, LANDINGS[0]);
+    if (!early) {
+      expect(page.text()).toBe(SHOWN);
+      ask();
+      await page.runTo(timeline.currentTime + 50);
+    }
+    expect(answered).toBe(true);
+    expect(page.badge.getAttribute("data-mark")).toBe("b");
+  });
+
+  test.each([
+    ["a settled beat, as a debugger step sends it,", () => settledBeat(LATER)],
+    ["the first beat of a roll", () => ({ ...beat(LATER, undefined), epoch: 2 })],
+  ])("%s taken during the pause is shown once its own pictures finish", async (_, message) => {
+    const page = await makePage();
+    page.ui.onPause();
+    const drawing = holdDrawing(page.ui);
+    page.ui.onReceiveNotification(message() as any);
+    await page.runTo(1200);
+    expect(page.text()).toBe(SHOWN);
+    await land(page, drawing, LANDINGS[0]);
+    expect(page.text()).toBe(LATER);
+  });
+
+  test("a settled beat sent before the pause is shown once its pictures finish", async () => {
+    const page = await makePage();
+    const drawing = holdDrawing(page.ui);
+    page.ui.onReceiveNotification(settledBeat(LATER));
+    page.ui.onPause();
+    await page.runTo(1200);
+    await land(page, drawing, LANDINGS[0]);
+    expect(page.text()).toBe(LATER);
+  });
+});

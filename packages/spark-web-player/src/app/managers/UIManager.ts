@@ -1370,6 +1370,7 @@ export default class UIManager extends Manager {
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
+    this._queue.catchPending();
     this.pauseMovies();
   }
 
@@ -1782,6 +1783,8 @@ export default class UIManager extends Manager {
 
   protected _queue = new WaitingBatches({
     paused: () => this._heldAt != null,
+    now: () => this.documentNow(),
+    lag: (now) => this.lag(now),
     pending: () => this.ownPending()?.params,
     swapLimit: () => this.drawSeconds(),
     drain: () => this.drainWaiting(),
@@ -2703,21 +2706,21 @@ export default class UIManager extends Manager {
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
-    const giveUp = this.documentNow() + this.drawSeconds() * 1000;
+    const outwaited = this._queue.pausableLimit(this.drawSeconds() * 1000);
     return new Promise((resolve) => {
       const check = () => {
         if (this._leaveCheck !== check) {
           return;
         }
         const hiding = waiting();
-        const remaining = this._leaveCut
+        const remaining = this._leaveCut || this._queue.releases()
           ? 0
           : Math.max(
               0,
               ...hiding.map((el) => (this._presenceRequests.hiding.has(el) ? remainingMs(el, true) : Infinity)),
               ...layout().map((el) => remainingMs(el, false)),
             );
-        if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
+        if (this._queue.holdsPending() || (remaining > PREPARED_FRAME_MS && !outwaited())) {
           view.requestAnimationFrame(check);
           return;
         }
@@ -3418,7 +3421,7 @@ export default class UIManager extends Manager {
     }
     clearTimeout(pending.timer);
     pending.timer = undefined;
-    if (pending.drawing || pending.leaving) {
+    if (pending.drawing || pending.leaving || this._queue.holdsPending()) {
       return;
     }
     const now = this.documentNow();
