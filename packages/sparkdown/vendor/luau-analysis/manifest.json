@@ -6,16 +6,16 @@
   "nativeSha256": {
     "bridge.cpp": "facc2ae39696dbc912667d1b1164c9fadab82e341aea803fbd112d7fbe575925",
     "completions.cpp": "79700cd5dcac495425062d09d5262a70e5694544ffa3eb282da4a10d1fd73315",
-    "definition-types.cpp": "9052d0a32ba1d8c224a7d9b613f9e515e862d90b13582f97582e92d4e3b58a99",
+    "definition-types.cpp": "2133a0f44f460ab0e9561b992648c4c5c6c05b77e8ce1fcb9b74b438e370ca11",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "400f9a60aa8217e968ff583ecc1bc6db430309ef4879dd40993ba8a6e5f2cc85",
     "unit-ast.cpp": "06d3eed574366d5c5bea4290057fd70a9c5fa69ecb60cadae8ef22b52bdfc337",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
     "unit-queries.cpp": "561e79778ec89c3a58c4a2b12742df1b9f24206539946203b74ebdbcd365319f",
-    "units.cpp": "8e5e29a2e07edb79fa144de64f521a9a440530cd99c35bb6044748e3f239fcd8",
+    "units.cpp": "f4dd67a5199465df8875401fe2c676adf679241cda7423e9a8a27d27b15d5cf3",
     "completions.h": "d6ba8a7b7c0598200d389737ea1f695ab3ed3d7aadef38fa24deb937a0dcba68",
-    "definition-types.h": "dab054a7421741c134e1c07b8233796159d1351b8b562b400f2d2b9ac763f4a1",
+    "definition-types.h": "d33ef00393b93e5455e3f3d33742dea18ca8cfdbf00d6d381c02d7d6d51cc586",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "da96829c8666557f2e79ff63012c12e21295f5937c10d1abdd34b09f27568fb7",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
@@ -68,8 +68,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "f12b99b949c55a99ebe46566fb38c0357d83ca214bf0e91fe8e9c019cf16c4d2",
-      "bytes": 3638397
+      "sha256": "77096c4a66678fe3108b1b4f6c61e8b2f72e9cb37b4e66cd1550ad0d6d259a69",
+      "bytes": 3639151
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

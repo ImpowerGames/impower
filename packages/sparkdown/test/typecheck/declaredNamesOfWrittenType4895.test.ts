@@ -121,6 +121,16 @@ describe("a name added with `declare` below a property of a written type (I-4895
     expect(await inEachMode(holding(POINT, DECLARED, "Go.") + functions)).toEqual({ nonstrict: ["yy"], strict: ["yy"] });
   });
 
+  test.each([
+    ["alone", "h.p.yy"],
+    ["in a local", "h.p.yy, weapon.power"],
+    ["beside another kind", "h.p.yy, weapon.power"],
+  ])("is reported in `strict` on a parameter in a unit that reads no definition of the kind, %s", async (place, read) => {
+    const body = place === "in a local" ? ["  local p = h.p", "  print(p.yy, weapon.power)"] : [`  print(${read})`];
+    const text = holding(POINT, DECLARED, "Go.") + lines("function unknown(h: hero)", ...body, "end");
+    expect(await inEachMode(text)).toEqual({ nonstrict: [], strict: [place === "in a local" ? "p.yy" : "h.p.yy"] });
+  });
+
   test("is known where the definition is in another file", async () => {
     const other = { [OTHER]: TYPES + lines("define hero {", `  ${POINT}`, "}", "define hero.bob {", `  ${DECLARED}`, "}") };
     expect(await names(STRICT + inScene(...LOOSE_READS), other)).toEqual([]);

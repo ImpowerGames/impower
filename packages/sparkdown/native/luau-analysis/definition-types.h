@@ -119,7 +119,7 @@ public:
     void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
     std::map<const Luau::TypeError*, MissedField> missedFields(const Luau::Module& module, const Luau::SourceModule& source, const UnitExports* environment) const;
     void nameBlocks(Luau::Module& module) const;
-    static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
+    static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared, const std::set<std::string>& kinds);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:
