@@ -228,6 +228,17 @@ describe("a property with a declared name and its written type take each other's
     expect(await names(kinds + inScene("& local function f(a: typeof(hero.bob.p)) print(a) end", '& f({ x = "a" })', "& f({ y = 1 })"))).toEqual(['"a"', "{ y = 1 }"]);
   });
 
+  test.each<[string, string, string, string[], string[]]>([
+    ["a map in a table", "o: { points: { [string]: Point } } = { points = {} }", "o { points { a { x = 1, declare yy = 2 } } }", ["& local held = { a = { x = 1 } }", "& hero.NAME.o.points = held"], []],
+    ["a map in a list", "m: { { [string]: Point } } = {}", "m { { a { x = 1, declare yy = 2 } } }", ["& local held = { a = { x = 1 } }", "& hero.NAME.m[1] = held"], []],
+    ["the type of a map", "m: { [string]: Point } = {}", "m { a { x = 1, declare yy = 2 } }", ["& local function f(map: typeof(hero.NAME.m)) print(map) end", "& local held = { a = { x = 1 } }", "& f(held)", "& local written: { a: Point, [string]: Point } = { a = { x = 1 } }", "& f(written)", "& local narrow: { a: { x: number }, [string]: Point } = { a = { x = 1 } }", "& f(narrow)"], []],
+    ["a map of wrong tables", "m: { [string]: Point } = {}", "m { a { x = 1, declare yy = 2 } }", ["& local function f(map: typeof(hero.NAME.m)) print(map) end", "& local held: { [string]: { x: string } } = {}", "& f(held)"], ["held"]],
+  ])("a table that has the entry is taken for %s as for a definition without the name", async (_, declared, given, body, expected) => {
+    const found = async (name: string) => names(STRICT + holding(declared, given, ...body.map((line) => line.replaceAll("NAME", name))));
+    expect(await found("bob")).toEqual(expected);
+    expect(await found("ann")).toEqual(expected);
+  });
+
   test("a wrong value is still reported", async () => {
     expect(await names(text("& local s: string = hero.bob.p.x", '& hero.bob.p.x = "a"', '& hero.bob.p = { x = "a" }', "& print(s)"))).toEqual(["hero.bob.p.x", '"a"', '"a"']);
   });
