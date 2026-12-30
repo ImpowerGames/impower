@@ -46,6 +46,7 @@ struct ShapeLevel {
     std::string maker;
     std::map<std::string, std::string> leaves;
     std::map<std::string, ShapeLevel> inner;
+    std::map<std::string, ShapeLevel> entries;
     std::unique_ptr<ShapeLevel> items;
     std::unique_ptr<ShapeLevel> made;
     bool keyed = false;
@@ -54,6 +55,7 @@ struct ShapeLevel {
     std::string openType;
     std::set<std::string> written;
     std::set<std::string> absent;
+    std::set<std::string> declared;
     std::vector<std::pair<std::string, std::string>> held;
     std::vector<std::pair<std::string, std::string>> lists;
     std::vector<std::pair<std::string, std::string>> tables;
@@ -117,7 +119,7 @@ public:
     void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
     std::map<const Luau::TypeError*, MissedField> missedFields(const Luau::Module& module, const Luau::SourceModule& source, const UnitExports* environment) const;
     void nameBlocks(Luau::Module& module) const;
-    static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
+    static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared, const std::set<std::string>& kinds);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:

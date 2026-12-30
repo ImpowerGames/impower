@@ -1,0 +1,9 @@
+body-runs-at-least-once-even-when-condition-is-true-on-entry
+body-runs-once
+counter-mutation-reaches-outer-scope
+loop-variable-doesn-t-leak-past-the-loop
+loops-nest-inner-while-inside-outer-while
+outer-reassignment-from-inside-the-block-propagates
+zero-iterations-condition-false-from-start
+zero-iterations-iterator-returns-nil-on-first-call
+zero-iterations-when-start-stop-with-positive-step

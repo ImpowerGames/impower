@@ -9,6 +9,7 @@ Run from the main checkout, dry run first:
 
 ```sh
 node .agents/skills/clean-worktrees/clean-worktrees.mjs
+node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
@@ -16,7 +17,9 @@ The dry run fetches origin with prune and prints remove/keep reasons and sizes. 
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
-In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch; a coordinated writer runs the dry run only, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
+`--worktrees` is the preflight's dry run: worktree rows only, without sizes, [stopped after 90 seconds](references/classification.md#the-worktrees-only-dry-run).
+
+In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
 
@@ -28,7 +31,7 @@ To give one directory back whatever its branch has merged (an abandoned ticket, 
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --remove <absolute-directory>
 ```
 
-It takes any worktree of this repository that git lists, in any folder, and a job folder's [unrecognised directory](references/locations.md#review-job-directories). It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory, review job and ticket folder](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished or git stops part-way; look, then rerun it.
+It takes any worktree of this repository that git lists, in any folder, a job folder's [unrecognised directory](references/locations.md#review-job-directories), and a finished session's [scratch folder](references/locations.md#other-folders-in-a-sessions-scratch) the dry run lists. It refuses, among others, the main checkout, the default branch, a locked worktree, uncommitted changes, one holding another worktree (name the inner one first), one a process or driver is using, and, except in session scratch, one with a link inside that leads outside; [what it refuses](references/classification.md#what-a-removal-by-name-refuses) lists every case. Otherwise it unlinks every link inside without following it and removes the tree (through `git worktree remove` while git knows it, directly after). For a registered worktree it then judges [only its branch, driver directory, review job and ticket folder](references/classification.md#what-goes-with-a-worktree-removed-by-name) by full-run rules; its last line names what stays. There is no dry run and it does not list the ignored paths it takes (`node_modules/`, `.env.local`): check `git status --ignored` in the tree first. It records the removal in the log like `--apply`, and prints a `failed` row with what remains when the tree cannot be finished or git stops part-way; look, then rerun it.
 
 ## Eligibility and preservation
 
@@ -48,7 +51,7 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - redgreen snapshots, test-suite runs, driver scratch and caches under the main checkout's `.tmp/` (whose other entries it lists and keeps)
 - test-suite runs under its `.git/test-suites/`
 - the [ticket folders](references/locations.md#ticket-folders) under `<main checkout>.writer-jobs`: `writer-N-*` directories whose worktree is gone or whose ticket is closed, `launch-N-*` and `resume-N-*` directories whose ticket is closed, then the rest of a closed ticket's folder
-- the session scratch a ticket folder records or a [runner layout](../references/runner-writing.md) holds: the same directories, and a finished session's loose files; other folders are listed, never removed
+- the session scratch a ticket folder records or a [runner layout](../references/runner-writing.md) holds: the same directories, and a finished session's loose files; other folders are listed, and go only by name
 - finished runs' [coordinator pointers](references/locations.md#coordinator-pointers), with their run records
 - expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
 - killed review launchers' machine-wide reviewer slots
@@ -66,4 +69,4 @@ A stand-alone resolve-issue session leaves [a program that removes its own files
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 
-When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations.
+When modifying cleanup behavior, run its Node tests; report skips as limitations.

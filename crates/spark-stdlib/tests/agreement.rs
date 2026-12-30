@@ -1,0 +1,132 @@
+//! The library held to the data file the compiler reads.
+//!
+//! `packages/sparkdown/language/sparkdown.stdlib.json` lists the functions and the constants of the standard library, and the compiler writes a call of a name because it is there. So a library that is written holds each name the file lists for it and no other. A library of a namespace is written when it is in [`WRITTEN`], and one that is not there yet holds nothing.
+
+#![cfg(test)]
+
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
+
+use serde_json::Value;
+
+/// The data file.
+const DATA: &str = include_str!("../../../packages/sparkdown/language/sparkdown.stdlib.json");
+
+/// The namespaces whose libraries are written.
+const WRITTEN: [&str; 1] = ["math"];
+
+/// The names with no dot that the library does not hold yet: the builtins that make and walk definitions.
+const WAITING: [&str; 8] = [
+    "__amend",
+    "__def",
+    "__definition",
+    "__defs",
+    "__new",
+    "iinstances",
+    "instances",
+    "props",
+];
+
+/// The functions that a function of the library hands out and no program calls by name, which the data file does not list.
+const HANDED_OUT: [&str; 3] = ["__ipairs_step", "__loop_step", "__pairs_step"];
+
+type Names = BTreeSet<String>;
+
+/// The names of `names` that a written library holds: those with no dot and those of a written namespace.
+fn written<'name>(names: impl IntoIterator<Item = &'name str>) -> Names {
+    let names = names.into_iter().filter(|name| match name.split_once('.') {
+        Some((namespace, _)) => WRITTEN.contains(&namespace),
+        None => true,
+    });
+    names.map(str::to_owned).collect()
+}
+
+fn listed_functions() -> Vec<String> {
+    let data: Value = serde_json::from_str(DATA).unwrap();
+    data["functions"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect()
+}
+
+fn listed_constants() -> Vec<String> {
+    let data: Value = serde_json::from_str(DATA).unwrap();
+    let constants = data["constants"].as_array().unwrap().iter();
+    constants
+        .map(|name| name.as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn names(names: &[&str]) -> Names {
+    names.iter().copied().map(str::to_owned).collect()
+}
+
+/// What `listed` and `held` do not share, each name with the side that lacks it.
+fn disagreements(listed: &Names, held: &Names) -> Vec<String> {
+    let missing = listed.difference(held);
+    let missing = missing.map(|name| format!("the library lacks {name}"));
+    let unlisted = held.difference(listed);
+    let unlisted = unlisted.map(|name| format!("the data file lacks {name}"));
+    missing.chain(unlisted).collect()
+}
+
+#[test]
+fn a_written_library_holds_the_functions_the_data_file_lists_and_no_other() {
+    let library = spark_stdlib::library();
+    let listed = listed_functions();
+    let listed = written(listed.iter().map(String::as_str));
+    let held = written(library.functions());
+
+    let waiting = names(&WAITING);
+    assert!(waiting.is_subset(&listed) && waiting.is_disjoint(&held));
+    let handed_out = names(&HANDED_OUT);
+    assert!(handed_out.is_subset(&held));
+
+    let expected = &listed - &waiting;
+    let called = &held - &handed_out;
+    assert_eq!(disagreements(&expected, &called), Vec::<String>::new());
+}
+
+#[test]
+fn a_library_that_is_not_written_holds_nothing() {
+    let library = spark_stdlib::library();
+    let constants = library.constants().map(|(name, _)| name);
+    let all: Names = library
+        .functions()
+        .chain(constants)
+        .map(str::to_owned)
+        .collect();
+
+    assert_eq!(
+        &all - &written(all.iter().map(String::as_str)),
+        Names::new()
+    );
+}
+
+#[test]
+fn a_written_library_holds_the_constants_the_data_file_lists_and_no_other() {
+    let library = spark_stdlib::library();
+    let listed = listed_constants();
+    let listed = written(listed.iter().map(String::as_str));
+    let held = written(library.constants().map(|(name, _)| name));
+
+    assert_eq!(disagreements(&listed, &held), Vec::<String>::new());
+}
+
+#[test]
+fn a_function_on_one_side_alone_is_a_disagreement() {
+    let both = names(&["math.abs", "print"]);
+
+    assert_eq!(disagreements(&both, &both), Vec::<String>::new());
+    assert_eq!(
+        disagreements(&names(&["math.abs", "math.new", "print"]), &both),
+        ["the library lacks math.new"]
+    );
+    assert_eq!(
+        disagreements(&both, &names(&["math.abs", "print", "say"])),
+        ["the data file lacks say"]
+    );
+}

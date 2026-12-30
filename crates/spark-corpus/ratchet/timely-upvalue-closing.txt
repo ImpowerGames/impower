@@ -1,0 +1,7 @@
+do-block-local-closes-when-the-block-exits
+generic-for-each-closure-keeps-its-iteration-s-control-var
+intra-iteration-mutation-stays-visible-cell-shared-until-redeclare
+numeric-for-each-closure-keeps-its-iteration-s-loop-var
+reassigning-counter-upvalues-still-shares-one-cell
+repeat-body-local-fresh-cell-per-iteration
+while-body-local-fresh-cell-per-iteration

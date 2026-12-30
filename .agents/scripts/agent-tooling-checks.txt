@@ -77,6 +77,7 @@
 .agents/test/skills/clean-worktrees/run-pointers.test.mjs
 .agents/test/skills/clean-worktrees/session-clones.test.mjs
 .agents/test/skills/clean-worktrees/ticket-folders.test.mjs
+.agents/test/skills/clean-worktrees/worktrees-only.test.mjs
 .agents/test/skills/context-loading.test.mjs
 .agents/test/skills/coordinator-launch.test.mjs
 .agents/test/skills/drive-vscode-web/driver.test.mjs
@@ -116,6 +117,7 @@
 .agents/test/skills/orchestrate-issues/merged-branch.test.mjs
 .agents/test/skills/orchestrate-issues/recorded-delivery.test.mjs
 .agents/test/skills/orchestrate-issues/released-artifacts.test.mjs
+.agents/test/skills/orchestrate-issues/retire-cleanup.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint-authority.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/review-jobs-walk.test.mjs

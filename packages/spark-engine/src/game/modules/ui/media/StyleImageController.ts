@@ -529,6 +529,16 @@ export class StyleImageController<B extends LineBeat> {
     );
   }
 
+  unreportedStyleElements(): Element[] {
+    return this.styleImageElements().filter((element) => {
+      if (this._styleImageSeen.has(element) || this._port.leaving(element) || this.bends.awaits(element)) {
+        return false;
+      }
+      const record = this.recordOf(element) ?? this.firstRecord(element);
+      return record.wrote === undefined && !record.held;
+    });
+  }
+
   styleImageSeen(element: Element): boolean {
     return this._styleImageSeen.has(element);
   }

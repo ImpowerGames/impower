@@ -75,6 +75,11 @@ const mapOf = (plain: Plain | undefined): PlainMap | null =>
 const entryOf = (map: PlainMap, key: string): Plain | undefined =>
   Object.hasOwn(map, key) ? map[key] : undefined;
 
+const LOGGED_LINE = /(?:^|\.)logged\[\d+\]$/;
+
+const isStoryField = (field: string, key: string): boolean =>
+  STORY_FIELDS.has(key) || (key === "text" && LOGGED_LINE.test(field));
+
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 const fieldOf = (field: string, key: string): string =>
@@ -119,7 +124,7 @@ const differenceIn = (
       const difference = differenceIn(
         entryOf(expectedMap, key),
         entryOf(actualMap, key),
-        tolerant || (tolerance === "one-ulp" && STORY_FIELDS.has(key)),
+        tolerant || (tolerance === "one-ulp" && isStoryField(field, key)),
         tolerance,
         fieldOf(field, key),
       );

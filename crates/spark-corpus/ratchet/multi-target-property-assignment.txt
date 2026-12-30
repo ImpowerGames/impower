@@ -1,0 +1,9 @@
+a-x-b-1-2-mixed-property-variable-scalar-rhs
+a-x-b-a-1-1-2-f-attrib-luau-line-13
+base-captured-before-its-variable-is-overwritten-line-54
+conflict-semantics-with-multi-return-rhs-lines-55-56
+indexer-target-a-1-b-x-y
+multi-return-spread-into-mixed-targets
+only-property-targets-a-x-a-y-1-2
+regression-simple-multi-variable-still-uses-fast-path
+subscript-reads-the-pre-store-value-basic-luau-line-53

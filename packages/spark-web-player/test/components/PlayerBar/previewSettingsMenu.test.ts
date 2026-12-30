@@ -17,7 +17,7 @@ const DEFAULTS: PreviewSettings = {
 
 const SWITCHES = [
   ["Game preview follows cursor", "followsCursor"],
-  ["Game preview follows played choices", "followsPlayed"],
+  ["Game preview follows played choices and values", "followsPlayed"],
   ["Auto-play beats", "autoPlayBeats"],
   ["Play beat audio", "playAudio"],
   ["Play inspector audio", "playInspectorAudio"],
@@ -134,7 +134,7 @@ describe("the bar's Preview settings gear", () => {
     });
     expect(parts).toEqual([
       "Game preview follows cursor",
-      "Game preview follows played choices",
+      "Game preview follows played choices and values",
       "Auto-play beats",
       "---",
       "Play beat audio",
@@ -160,7 +160,7 @@ describe("the Preview settings menu's rows", () => {
     open();
     expect(states()).toEqual({
       "Game preview follows cursor": "true",
-      "Game preview follows played choices": "true",
+      "Game preview follows played choices and values": "true",
       "Auto-play beats": "false",
       "Play beat audio": "false",
       "Play inspector audio": "true",
@@ -180,7 +180,7 @@ describe("the Preview settings menu's rows", () => {
     });
     expect(states()).toEqual({
       "Game preview follows cursor": "false",
-      "Game preview follows played choices": "false",
+      "Game preview follows played choices and values": "false",
       "Auto-play beats": "true",
       "Play beat audio": "true",
       "Play inspector audio": "false",
@@ -251,7 +251,7 @@ describe("the Preview settings menu's rows", () => {
     expect(disabled()).toEqual(SWITCHES.map(([name]) => name));
     expect(states()).toMatchObject({
       "Game preview follows cursor": "true",
-      "Game preview follows played choices": "true",
+      "Game preview follows played choices and values": "true",
       "Auto-play beats": "true",
       "Play beat audio": "false",
       "Play inspector audio": "true",

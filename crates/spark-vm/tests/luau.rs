@@ -705,7 +705,7 @@ mod luau {
         library.define("shown", Builtin::new(shows));
         library.define("__method_gsub", Builtin::new(built_in));
         let options = VmOptions::default();
-        let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost, options).unwrap();
+        let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost::new(), options).unwrap();
         let given = match vm.call("main", &[]) {
             Ok(called) => match called.values.as_slice() {
                 [SurfaceValue::String(text)] => format!("= {}", String::from_utf8_lossy(text)),

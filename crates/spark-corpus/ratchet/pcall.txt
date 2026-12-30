@@ -1,0 +1,2 @@
+does-not-surface-trapped-errors-to-the-host
+execution-continues-after-a-trapped-error

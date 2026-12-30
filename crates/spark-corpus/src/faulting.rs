@@ -38,7 +38,7 @@ fn an_error_ends(program: &[u8]) -> Option<bool> {
     let program = Program::from_bytes(program).ok()?;
     let library = Arc::new(spark_stdlib::library());
     let options = VmOptions::default();
-    let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost, options).ok()?;
+    let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost::new(), options).ok()?;
     loop {
         if let Stop::Ended { ending, .. } = vm.run(&RunOptions::default()).stop {
             return Some(ending == Some(Ending::Error));
@@ -105,7 +105,7 @@ mod tests {
     fn raised(program: &[u8]) -> Vec<String> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
         let library = Arc::new(spark_stdlib::library());
-        let made = Vm::new(program, library, CorpusHost, VmOptions::default());
+        let made = Vm::new(program, library, CorpusHost::new(), VmOptions::default());
         let diagnostics = made.unwrap().0.run(&RunOptions::default()).diagnostics;
         diagnostics
             .into_iter()

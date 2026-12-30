@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { loadOfficialLuauVm, type LuauVm } from "../luau-conformance/officialLuauVm";
 import {
+  heldLibraryCases,
   heldNumberCases,
   heldOperatorCases,
   heldReadCases,
   heldTableCases,
+  libraryToRecord,
   numbersToRecord,
   operatorsToRecord,
+  playedLibrary,
   playedOperators,
   playedTable,
   readNumbers,
@@ -21,7 +24,7 @@ beforeAll(async () => {
   vm = await loadOfficialLuauVm();
 });
 
-describe("the cases the Rust VM's tables, number text and operators are held to, read as crates/spark-vm/tests/luau.rs plays them", () => {
+describe("the cases the Rust VM's tables, number text, operators and library functions are held to, read as crates/spark-vm/tests/luau.rs and crates/spark-stdlib/tests/luau.rs play them", () => {
   test("each table rule case holds what the official Luau VM prints for its operations", () => {
     const held = heldTableCases();
 
@@ -76,5 +79,18 @@ describe("the cases the Rust VM's tables, number text and operators are held to,
 
     expect(held.length).toBeGreaterThan(4400);
     expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(operatorsToRecord());
+  });
+
+  test("each library rule case holds what the official Luau VM returns or raises for the call", () => {
+    const held = heldLibraryCases();
+
+    expect(playedLibrary(vm, held)).toEqual(held.map(({ result }) => result));
+  });
+
+  test("the library rule cases are the functions and arguments the recorder draws", () => {
+    const held = heldLibraryCases();
+
+    expect(held.length).toBeGreaterThan(2300);
+    expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(libraryToRecord());
   });
 });

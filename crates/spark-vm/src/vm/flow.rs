@@ -324,6 +324,7 @@ mod tests {
 
     use spark_program::{Address, Program};
 
+    use crate::error::Diagnostic;
     use crate::heap::Table;
     use crate::host::{Host, LogLevel};
     use crate::native::{Builtin, Library, NativeContext, NativeFault};
@@ -333,7 +334,14 @@ mod tests {
     struct Silent;
 
     impl Host for Silent {
-        fn log(&mut self, _level: LogLevel, _text: &str) {}
+        fn log(
+            &mut self,
+            _level: LogLevel,
+            _text: &str,
+            _at: Option<Address>,
+            _warned_before: &[Diagnostic],
+        ) {
+        }
 
         fn unix_time(&mut self) -> f64 {
             0.0
