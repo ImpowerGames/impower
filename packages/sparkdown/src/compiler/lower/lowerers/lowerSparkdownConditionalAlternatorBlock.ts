@@ -129,7 +129,6 @@ function collectAlternatorDiagnostics(
 function buildAlternatorBranches(
   arms: readonly Pick<AlternatorArm, "key" | "body">[],
   keyword: string,
-  condExpr: Expression | null,
   valued: boolean,
 ): ConditionalSingleBranch[] {
   const normalized =
@@ -152,12 +151,12 @@ function buildAlternatorBranches(
       } else {
         branch.ownExpression =
           "word" in arm.key ? new StringExpression([new Text(arm.key.word)]) : arm.key.lowerValue();
-        branch.matchingEquality = true;
+        branch.isUnread = branch.ownExpression === null;
       }
     } else if (keyword === "plural") {
       branch.isElse = true;
     }
-    if (condExpr) branch.matchingEquality = true;
+    branch.matchingEquality = true;
     branch.isInline = true;
     return branch;
   });
@@ -165,7 +164,7 @@ function buildAlternatorBranches(
   if (valued && !branches.some((branch) => branch.isElse)) {
     const nil = new ConditionalSingleBranch([new NullExpression()]);
     nil.isElse = true;
-    if (condExpr) nil.matchingEquality = true;
+    nil.matchingEquality = true;
     nil.isInline = true;
     branches.push(nil);
   }
@@ -225,11 +224,8 @@ export function lowerSparkdownConditionalAlternatorBlock(
     arms,
     { name: keyword || "match", valued, ctx },
   );
-  const branches = buildAlternatorBranches(arms, keyword, condExpr, valued);
-  const conditional = new Conditional(
-    (condExpr ?? null) as unknown as Expression,
-    branches,
-  );
+  const branches = buildAlternatorBranches(arms, keyword, valued);
+  const conditional = new Conditional(condExpr ?? new NullExpression(), branches);
   recordAlternatorSource(ctx, conditional, nodeRef.node);
   const block = wrapInWeave([conditional]);
   if (diagnostics.length > 0) {
