@@ -60,6 +60,7 @@ describe("a name added with `declare` below a property of a written type (I-4895
     ["a name inside a declared table", "o: Outer = {}", "o { declare inner { x = 1, yy = 2 } }", ["& if hero.bob.o.inner then print(hero.bob.o.inner.yy) end"]],
     ["a name inside a declared entry", "points: { [string]: Point } = {}", "points { declare b { x = 1, yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
     ["a name inside a declared property under `...: Type`", "...: Point", "declare q { x = 1, yy = 2 }", ["Got {hero.bob.q.yy}."]],
+    ["another entry of the same map", "points: { [string]: Point } = {}", "points { b { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.c.yy}."]],
     ["an entry that is itself declared", "points: { [string]: Point } = {}", "points { declare b { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
     ["a kind", "held: weapon = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
     ["a union of kinds", "held: weapon | hero = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
@@ -132,7 +133,7 @@ describe("a name that was not declared stays reported (I-4895)", { timeout: LIMI
     ["a misspelt name", POINT, DECLARED, "hero.bob.p.yz", { nonstrict: ["yz"], strict: ["yz"] }],
     ["a misspelt name in a list", "pts: { Point } = { { x = 1 } }", "pts { { x = 1, declare yy = 2 } }", "hero.bob.pts[1].yz", { nonstrict: ["yz"], strict: ["yz"] }],
     ["a misspelt name in a block", POINT, "p { declare more { zed = 1 } }", "hero.bob.p.more.zad", { nonstrict: ["zad"], strict: ["zad"] }],
-    ["another entry of a map", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.c.yy", { nonstrict: [], strict: [] }],
+    ["a misspelt name in another entry of a map", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.c.yz", { nonstrict: [], strict: ["hero.bob.points.c.yz"] }],
     ["a misspelt name in an entry that only the definition gives", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.b.yz", { nonstrict: [], strict: ["hero.bob.points.b.yz"] }],
   ])("%s", async (_, declared, given, read, expected) => {
     expect(await inEachMode(holding(declared, given, `Got {${read}}.`))).toEqual(expected);
