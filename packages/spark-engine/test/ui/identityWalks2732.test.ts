@@ -137,7 +137,7 @@ describe("every route that mounts an element from a node gives it the node's pat
     expect(source).toContain(
       "const el = this.createNodeElement(parent, node, scope, before);\n    this._host.mounted(el, node, scope);\n    return el;",
     );
-    for (const route of ["mountInputWidget", "mountDropdown", "mountTextarea", "mountOption"]) {
+    for (const route of ["mountInputWidget", "mountSelect", "mountTextarea", "mountOption"]) {
       expect(source.match(new RegExp(`this\\.${route}\\(`, "g")), route).toHaveLength(1);
     }
   });
@@ -146,7 +146,7 @@ describe("every route that mounts an element from a node gives it the node's pat
     const tags = [...Object.keys(INPUT_WIDGETS), ...routed.filter((tag) => tag !== "option")];
     const lines = tags.map((tag) =>
       tag === "select"
-        ? `    select.probe_dropdown #clear {\n      option.probe_option #clear "A" #value="a"\n    }`
+        ? `    select.probe_select #clear {\n      option.probe_option #clear "A" #value="a"\n    }`
         : `    ${tag}.probe_${tag} #clear "Label"`,
     );
     const h = createHarness(`replace layout textbox {\n  textbox {\n${lines.join("\n")}\n    box.probe_box #clear { text }\n  }\n}\n\nscene start\n  Hello.\nend\n`);

@@ -584,14 +584,14 @@ describe("an if branch that is added or removed (#2733)", () => {
   const BRANCH = `${NO_BOX}
 store shown = false
 
-define style.badge {
+define style.ribbon {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
 
 layout main {
   if shown then
-    badge {
+    ribbon {
       text "!"
     }
   end
@@ -610,18 +610,18 @@ layout main {
     h.reset();
     refresh(h, true);
     await flushMicrotasks(10);
-    const [badge] = h.game.module.ui.findIds("badge");
-    expect(presenceOf(h, badge!)).toBe("initial");
-    expect(motions(h)).toEqual([{ element: badge, presence: "show" }]);
+    const [ribbon] = h.game.module.ui.findIds("ribbon");
+    expect(presenceOf(h, ribbon!)).toBe("initial");
+    expect(motions(h)).toEqual([{ element: ribbon, presence: "show" }]);
     await settle(h);
     h.reset();
     refresh(h, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: badge, presence: "hide", lifts: true, removed: true }]);
-    expect(destroyed(h, badge!)).toEqual([]);
-    expect(h.game.module.ui.findIds("badge")).toEqual([]);
+    expect(motions(h)).toEqual([{ element: ribbon, presence: "hide", lifts: true, removed: true }]);
+    expect(destroyed(h, ribbon!)).toEqual([]);
+    expect(h.game.module.ui.findIds("ribbon")).toEqual([]);
     await settle(h);
-    expect(destroyed(h, badge!)).toHaveLength(1);
+    expect(destroyed(h, ribbon!)).toHaveLength(1);
   });
 
   test("changes at once when motion is off", async () => {
@@ -632,12 +632,12 @@ layout main {
     h.game.module.ui.setMotion(false);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(10);
-    const [badge] = h.game.module.ui.findIds("badge");
-    expect(presenceOf(h, badge!)).toBeUndefined();
+    const [ribbon] = h.game.module.ui.findIds("ribbon");
+    expect(presenceOf(h, ribbon!)).toBeUndefined();
     setGlobal(h.game.vm, "shown", false);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(10);
-    expect(destroyed(h, badge!)).toHaveLength(1);
+    expect(destroyed(h, ribbon!)).toHaveLength(1);
     expect(motions(h)).toEqual([]);
   });
 });

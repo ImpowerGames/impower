@@ -52,7 +52,7 @@ const DECLARATIONS = [
     name: "form",
     lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
-  { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
+  { keyword: "component", name: "panel", lines: ["component panel {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },
   { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"], offset: 7 },
   { keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"], offset: 7 },

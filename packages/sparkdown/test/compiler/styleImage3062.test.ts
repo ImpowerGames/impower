@@ -184,12 +184,12 @@ ${style}`);
   test("reads no subject from inside a selector's arguments", () => {
     const { program, diagnostics } = compile(`replace layout textbox {
   box { image }
-  badge
+  ribbon
   slot { dialogue | action }
 }
 
 define style.box {
-  (@not(@is(tray), badge)) { image = "ui_box" }
+  (@not(@is(tray), ribbon)) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ box: {} });
@@ -199,22 +199,22 @@ define style.box {
   test("warns for the style's own element when one arm of a grouped selector is the element itself", () => {
     const { program, diagnostics } = compile(`replace layout textbox {
   box {
-    badge { image }
+    ribbon { image }
   }
   slot { dialogue | action }
 }
 
 define style.box {
-  (@hovered, > badge) { image = "ui_box" }
+  (@hovered, > ribbon) { image = "ui_box" }
 }
 `);
-    expect(program.styleImages).toEqual({ box: {}, "box > badge": { always: true } });
+    expect(program.styleImages).toEqual({ box: {}, "box > ribbon": { always: true } });
     expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "box" }), text: "image" }]);
   });
 
   test("gives a nested block the enclosing selector's self arm as well as its other arms", () => {
     const style = `define style.frame {
-  (@hovered, > badge) {
+  (@hovered, > ribbon) {
     (@focused) { image = "none" }
   }
 }
@@ -222,17 +222,17 @@ define style.box {
     const held = compile(`replace layout textbox {
   frame {
     image
-    badge { image }
+    ribbon { image }
     slot { dialogue | action }
   }
 }
 
 ${style}`);
     expect(held.diagnostics).toEqual([]);
-    expect(held.program.styleImages).toEqual({ frame: {}, "frame > badge": {} });
+    expect(held.program.styleImages).toEqual({ frame: {}, "frame > ribbon": {} });
     const empty = compile(`replace layout textbox {
   frame {
-    badge { image }
+    ribbon { image }
     slot { dialogue | action }
   }
 }
@@ -244,20 +244,20 @@ ${style}`);
   test("lists no condition the stylesheet refuses after a combinator", () => {
     const { program, diagnostics } = compile(`replace layout textbox {
   frame {
-    badge { image }
+    ribbon { image }
     slot { dialogue | action }
   }
 }
 
 define style.frame {
-  (> badge) {
+  (> ribbon) {
     image = "none"
     (@showing(hud)) { image = "none" }
   }
 }
 `);
     expect(diagnostics.some((d) => isCoded(d.message, "showing-state-after-combinator"))).toBe(true);
-    expect(program.styleImages).toEqual({ "frame > badge": {} });
+    expect(program.styleImages).toEqual({ "frame > ribbon": {} });
   });
 
   test("finds the `image` a component places in the element", () => {
@@ -341,7 +341,7 @@ ${style}`);
 }
 
 layout hud {
-  badge
+  ribbon
 }
 
 define style.box {
@@ -419,21 +419,21 @@ define style.box {
   frame {
     box { image }
     tray { image }
-    badge
+    ribbon
     slot { dialogue | action }
   }
 }
 
 define style.frame {
-  (box, tray, badge) { image = "ui_box" }
+  (box, tray, ribbon) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({
-      "frame badge": { always: true },
+      "frame ribbon": { always: true },
       "frame box": { always: true },
       "frame tray": { always: true },
     });
-    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame badge" }), text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame ribbon" }), text: "image" }]);
   });
 
   test("lists an element whose picture is set only inline, with no conditions", () => {
