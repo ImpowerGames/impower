@@ -639,6 +639,18 @@ end
 print(whole)`,
       "true",
     ],
+    [
+      "math.random goes on drawing within its range after an infinite seed",
+      `math.randomseed(math.huge)
+local first, varies, within = math.random(1, 1000), false, true
+for _ = 1, 50 do
+  local drawn = math.random(1, 1000)
+  varies = varies or drawn ~= first
+  within = within and drawn >= 1 and drawn <= 1000
+end
+print(varies and within)`,
+      "true",
+    ],
   ]);
 });
 

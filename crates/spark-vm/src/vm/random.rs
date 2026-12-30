@@ -32,13 +32,13 @@ impl Random {
     /// The seed of a story that is given none and begins `unix_time` seconds after the Unix epoch: one of a hundred, by the millisecond.
     pub(crate) fn fresh_seed(unix_time: f64) -> i64 {
         let milliseconds = libm::floor(unix_time * 1000.0) as i64;
-        (step_from(milliseconds) % FRESH_SEEDS) as i64
+        (step_from(milliseconds as i128) % FRESH_SEEDS) as i64
     }
 
     /// Draws the next number, from 1 to 2^31 - 2.
     pub(crate) const fn draw(&mut self) -> u32 {
         self.draws = self.draws.saturating_add(1);
-        self.previous = step_from(self.seed.saturating_add(self.previous as i64));
+        self.previous = step_from(self.seed as i128 + self.previous as i128);
         self.previous
     }
 
@@ -60,8 +60,8 @@ impl Random {
 }
 
 /// The step of the generator from `state`, which is first brought into the generator's own range, from 1 to 2^31 - 2. No step leaves the state 0, so where the state comes to 0 the last number of the range stands in for it.
-const fn step_from(state: i64) -> u32 {
-    let remainder = state % MODULUS;
+const fn step_from(state: i128) -> u32 {
+    let remainder = (state % MODULUS as i128) as i64;
     let within = if remainder < 0 {
         remainder + MODULUS - 1
     } else {
@@ -89,14 +89,15 @@ mod tests {
     }
 
     #[test]
-    fn a_seed_of_any_size_draws_a_number_of_the_generator_s_range() {
+    fn a_seed_of_any_size_draws_other_numbers_of_the_generator_s_range_each_time() {
         let edges = [MODULUS - 1, MODULUS, MODULUS + 1, 2 * MODULUS - 1];
         let edges = edges.into_iter().flat_map(|edge| [edge, -edge]);
-        for seed in edges.chain([0, -1, i64::MAX, i64::MIN]) {
+        for seed in edges.chain([0, -1, i64::MAX, i64::MAX - 1023, i64::MIN]) {
             let mut random = Random::new(seed);
-            for _ in 0..100 {
-                assert!((1..=2_147_483_646).contains(&random.draw()), "{seed}");
-            }
+            let draws = [(); 100].map(|()| random.draw());
+            let [first, rest @ ..] = &draws;
+            assert!(draws.iter().all(|draw| (1..=2_147_483_646).contains(draw)));
+            assert!(rest.iter().all(|draw| draw != first), "{seed}");
         }
     }
 
