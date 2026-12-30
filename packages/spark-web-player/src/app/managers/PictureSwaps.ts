@@ -1,3 +1,4 @@
+import type AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
 import { finite } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
@@ -8,6 +9,19 @@ export interface PictureSteps {
   pictures: readonly Element[];
   steps: readonly Animation[];
   leaves: readonly Animation[];
+}
+
+export interface PictureSwapsHost {
+  pictures(layer: HTMLElement): readonly Element[];
+  bending(): readonly Element[];
+  gated(): boolean;
+}
+
+export interface PlayedPictures {
+  players: readonly AnimationPlayer[];
+  entering: ReadonlyMap<HTMLElement, readonly Animation[]>;
+  exiting: ReadonlyMap<HTMLElement, readonly Animation[]>;
+  hides: readonly Animation[];
 }
 
 const targetOf = (animation: Animation): Element | null | undefined => (animation.effect as KeyframeEffect | null)?.target;
@@ -34,7 +48,23 @@ const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
 
-  constructor(protected readonly _picturesOf: (layer: Element) => readonly Element[]) {}
+  protected _changed = new Set<Element>();
+
+  constructor(protected readonly _host: PictureSwapsHost) {}
+
+  played(layers: readonly HTMLElement[], { players, entering, exiting, hides }: PlayedPictures): void {
+    for (const layer of layers) {
+      const pictures = this._host.pictures(layer);
+      const playedOn = (each: PlayedPictures["entering"]) => pictures.flatMap((picture) => each.get(picture as HTMLElement) ?? []);
+      const exits = playedOn(exiting);
+      this.note({
+        layer,
+        pictures,
+        steps: [...players.flatMap(({ animations }) => animations), ...playedOn(entering), ...exits],
+        leaves: [...hides, ...exits],
+      });
+    }
+  }
 
   note({ layer, pictures, steps, leaves }: PictureSteps): void {
     const leaving = new Set(leaves);
@@ -58,20 +88,37 @@ export class PictureSwaps {
     swaps.filter((step) => !ended(step)).forEach((step) => this.wait(layer, step));
   }
 
-  swapNow(layer: Element): void {
-    tickAround(this.around(layer));
+  removing(contentEl: Element): void {
+    if (contentEl.firstElementChild) {
+      this.swapNow(contentEl);
+    }
   }
 
-  swapping(): Element[] {
-    return [...this._waiting.keys()].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer));
+  changing(): Element[] {
+    const layers = new Set([...this._changed, ...this._waiting.keys()]);
+    return [...this._host.bending(), ...[...layers].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer))];
+  }
+
+  starting(): Element[] {
+    const changing = this.changing();
+    this._changed.clear();
+    return changing;
   }
 
   clear(): void {
     this._waiting.clear();
+    this._changed.clear();
+  }
+
+  protected swapNow(layer: Element): void {
+    tickAround(this.around(layer));
+    if (this._host.gated()) {
+      this._changed.add(layer);
+    }
   }
 
   protected around(layer: Element): Element[] {
-    return [layer, ...this._picturesOf(layer).filter((picture) => picture.getAnimations?.().some(fades))];
+    return [layer, ...this._host.pictures(layer as HTMLElement).filter((picture) => picture.getAnimations?.().some(fades))];
   }
 
   protected wait(layer: Element, step: Animation): void {

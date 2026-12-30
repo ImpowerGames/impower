@@ -41,10 +41,10 @@ const comesBack = (lines: readonly string[]) => lines.some((line) => line.includ
 
 const GUEST = (box: Box) => `guest {
     image
-    box${box === "clears" ? " #clear" : ""} { image }
+    box${box === "clears" || box === "empties" ? " #clear" : ""} { image }
   }`;
 
-type Box = "bends" | "swaps" | "restyles" | "clears";
+type Box = "bends" | "swaps" | "restyles" | "clears" | "empties";
 
 const MORPH = (duration: number) => `define morph.box_shape {
   method = "match"
@@ -90,8 +90,8 @@ define style.box {
   top = 0
   width = "100px"
   height = "100px"
-  image = "ui_box:shape.full"
-  ${box === "swaps" || box === "clears" ? "" : `(@initial) { image = "ui_box:shape.small" }
+  ${box === "empties" ? "" : `image = "ui_box:shape.full"`}
+  ${box === "swaps" || box === "clears" || box === "empties" ? "" : `(@initial) { image = "ui_box:shape.small" }
   (@hide) { image = "ui_box:shape.small" }`}
 }
 
@@ -236,6 +236,8 @@ describe("in Chromium, each frame on screen shows the fade the page drew for it 
     ["a fade that starts while the line before still has a swap to come", [SHOWN, "[[show box ui_box:shape.small after 0.4s]] >", "[[hide guest with slow]] >"], SMALL, "hurry" as const],
     ["a picture swapped with a shake while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[show box ui_box:shape.small with shake]] >"], SMALL, "hurry" as const],
     ["a picture the next line clears while its element still fades", [`${SHOWN} [[show box ui_box:shape.small]]`, "[[hide guest with slow]] >", "Next."], FULL, "hurry" as const, "clears" as const],
+    ["a picture cleared by the line that starts its element's fade", [`${SHOWN} [[show box ui_box:shape.small]]`, "[[hide guest with gone]] <speed=0>Gone."], 0, "click" as const, "empties" as const],
+    ["a picture cleared by the line that hides its element", [`${SHOWN} [[show box ui_box:shape.small]]`, "[[hide guest]] <speed=0>Gone."], 0, "click" as const, "empties" as const],
     ["a picture its element's style swaps as the element hides", [SHOWN, "[[hide guest]] >"], SMALL, "click" as const, "restyles" as const],
   ])("%s", async (_, lines, becomes, how: How = "click", box: Box = "swaps") => {
     const film = await filmed(lines, true, how, box);

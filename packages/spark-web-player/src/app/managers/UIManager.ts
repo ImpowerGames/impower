@@ -118,6 +118,7 @@ import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
+import { setShown, shownOf, shownPicture, type ShownPicture } from "../utils/shownPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
@@ -502,26 +503,6 @@ function instantAnimation(animation: Animation | undefined): boolean {
   return Number(delay) <= 0 && Number(duration) <= 0 && Number(endDelay) <= 0;
 }
 
-function shownPicture(property: string, content: NonNullable<WriteImageInstruction["content"]>): string {
-  const { enterAnimations, exitAnimations: _exit, previousHideAnimations: _hide, morph, ...drawn } = content;
-  const entrance = enterAnimations?.length
-    ? enterAnimations.map((animation) => ({
-        ...animation,
-        timing: { ...animation.timing, delay: undefined, duration: undefined },
-      }))
-    : null;
-  return JSON.stringify([property, drawn, morph ? { ...morph, epoch: undefined } : null, entrance]);
-}
-
-interface ShownPicture {
-  key: string;
-  write: { count: number; owner: object };
-}
-
-function shownOf(el: Element): ShownPicture | undefined {
-  return (el as Element & { __sdShows?: ShownPicture }).__sdShows;
-}
-
 const UNREAD_PICTURE: PictureBitmap = {
   image: undefined as unknown as CanvasImageSource,
   width: 1,
@@ -594,15 +575,6 @@ function renewMorph(span: Element, epoch = 0): void {
   const args = layer && mountArgs.get(layer);
   if (args) {
     args[1] = { ...args[1], epoch };
-  }
-}
-
-function setShown(el: Element, shown: ShownPicture | undefined) {
-  const holder = el as Element & { __sdShows?: ShownPicture };
-  if (shown) {
-    holder.__sdShows = shown;
-  } else {
-    delete holder.__sdShows;
   }
 }
 
@@ -845,9 +817,13 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.changingPictures());
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing());
 
-  protected _swaps = new PictureSwaps((layer) => this.picturesIn(layer as HTMLElement));
+  protected _swaps = new PictureSwaps({
+    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
+    bending: () => this.morphs?.bending() ?? [],
+    gated: () => this._hold.gated,
+  });
 
   protected _heldAt?: number;
 
@@ -1074,6 +1050,7 @@ export default class UIManager extends Manager {
   protected clearImageLayers(el: HTMLElement) {
     for (const tag of ["image", "mask"]) {
       for (const contentEl of this.getContentElements(el, tag)) {
+        this._swaps.removing(contentEl);
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
@@ -3791,7 +3768,7 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
-    changing: () => this.changingPictures(),
+    changing: () => this._swaps.starting(),
     view: () => this.app.overlay?.ownerDocument.defaultView,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -5945,6 +5922,7 @@ export default class UIManager extends Manager {
       if (shown.includes(el)) {
         this._clearing.add(el);
       } else {
+        this._swaps.removing(contentEl);
         this.removePicture(el);
       }
     }
@@ -5968,6 +5946,7 @@ export default class UIManager extends Manager {
     this._clearingTimer = undefined;
     for (const el of this._clearing) {
       if (el.isConnected) {
+        this._swaps.removing(el.parentElement!);
         this.removePicture(el);
       }
     }
@@ -6018,14 +5997,6 @@ export default class UIManager extends Manager {
       }
     }
     return write && kept.size === write.count ? kept : undefined;
-  }
-
-  protected picturesIn(layer: HTMLElement): Element[] {
-    return this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children)));
-  }
-
-  protected changingPictures(): Element[] {
-    return [...(this.morphs?.bending() ?? []), ...this._swaps.swapping()];
   }
 
   protected keepImages(targetEls: HTMLElement[], instructions: WriteImageInstruction[]) {
@@ -6133,9 +6104,7 @@ export default class UIManager extends Manager {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
             continue;
           }
-          if (contentEl.firstElementChild) {
-            this._swaps.swapNow(targetEl);
-          }
+          this._swaps.removing(contentEl);
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
@@ -6458,17 +6427,7 @@ export default class UIManager extends Manager {
       ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
-    for (const layer of targetEls) {
-      const pictures = this.picturesIn(layer);
-      const playedOn = (each: typeof entering) => pictures.flatMap((el) => each.get(el as HTMLElement) ?? []);
-      const exits = playedOn(exiting);
-      this._swaps.note({
-        layer,
-        pictures,
-        steps: [...targetPlayers.flatMap(({ animations }) => animations), ...playedOn(entering), ...exits],
-        leaves: [...layerHides, ...exits],
-      });
-    }
+    this._swaps.played(targetEls, { players: targetPlayers, entering, exiting, hides: layerHides });
     for (const el of accompanied) {
       this._presence.follow(el, entering.get(el) ?? []);
     }
