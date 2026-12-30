@@ -418,7 +418,7 @@ A thread is a copy of the whole call stack, and the thread it was forked from wa
 
 A flow ends at a `Done`, or where its content runs out. That is the end of a forked thread alone, of the wait where the VM waits for the flow, and of the story otherwise, whose call stack then stays as the end found it, so that `standing` and `stack` show the tunnels it ended inside. An `End` ends the story from any depth and leaves one frame.
 
-`Vm::call` calls a scene as well as a function. The scene's threads and tunnels run to their end as part of the call. A scene returns where its flow ends, at a tunnel's return with no tunnel of the call open, or at an `End`, which ends the call and not the story.
+`Vm::call` calls a scene as well as a function. The scene's threads and tunnels run to their end as part of the call. A scene returns where its flow ends, at a tunnel's return with no tunnel of the call open, at the return of a function that a divert went to, whose value the call then returns, or at an `End`, which ends the call and not the story. Whichever of its threads that happens in, the others end with it, except where the flow of a thread merely runs out.
 
 A visit is counted by the symbol's count id. A function counts one when a function of the script, the story or a library function calls it, except when it calls itself. A metamethod counts one in a run and none while a call from outside runs, and the function called from outside counts none. A story that `Vm::new` or `Vm::reset` made has begun no turn and visited nothing but what its declarations called, and its first run counts the scene it begins in. `Vm::start` begins a turn and counts what it enters at once.
 

@@ -3,6 +3,7 @@ a-closure-keeps-its-flow-s-variable-and-not-the-fork-s-once-an-029eca1f
 a-closure-keeps-its-flow-s-variable-and-not-the-fork-s-once-an-95390825
 a-closure-keeps-its-flow-s-variable-once-the-story-is-stopped-f-3e10b698
 a-closure-of-the-flow-s-writes-the-flow-s-own-variable-once-its-ac27c34b
+a-closure-that-a-function-makes-in-a-fork-reads-and-writes-the-24fcf2a7
 a-count-of-a-function-value-is-an-error-that-says-what-it-was-given
 a-count-of-a-table-is-an-error-that-says-what-it-was-given
 a-count-of-what-a-function-that-returned-nothing-gives-is-an-er-5d50c249
@@ -28,8 +29,10 @@ a-scene-takes-the-arguments-a-jump-gives-it-nil-for-one-left-ou-be8704af
 a-start-at-start-drops-them
 a-start-at-start-late-drops-them
 a-start-from-inside-a-fork-that-has-gone-nowhere-yet-begins-no-thread
+a-story-that-is-stepped-out-of-a-thread-or-a-tunnel-rests-after-85b50a05
 a-story-that-runs-out-inside-a-tunnel-stops-there-and-its-stack-904aa501
 a-thread-has-the-locals-of-its-flow-to-itself-and-a-closure-rea-a1676f58
+a-thread-of-the-scene-that-a-function-s-return-ends-takes-the-s-11da5a98
 a-thread-runs-to-its-end-before-the-flow-it-was-forked-from-goe-71cf6b69
 a-thread-that-a-thread-forks-reads-its-own-copy-and-each-thread-8e64b72c
 a-tunnel-comes-back-after-the-statement-that-entered-it-and-the-4a3eaa65

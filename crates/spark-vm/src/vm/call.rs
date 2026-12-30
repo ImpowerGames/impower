@@ -12,7 +12,7 @@ use core::mem;
 
 use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind};
 
-use super::frame::{FrameKind, MOST_FRAMES};
+use super::frame::{Frame, FrameKind, MOST_FRAMES};
 use super::link::{Linkage, Target};
 use super::meta::Event;
 use super::output::Around;
@@ -353,7 +353,7 @@ impl Story {
         Ok(())
     }
 
-    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned. The blank text and the line ends that the function wrote last are taken off the line.
+    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned. The blank text and the line ends that the function wrote last are taken off the line. A return from the code that the VM waits for ends every thread that code forked, whichever of them it comes from.
     ///
     /// # Errors
     ///
@@ -372,7 +372,13 @@ impl Story {
             .into());
         }
         let result = self.pop_one()?;
-        let frame = self.frames.pop().ok_or(VmAbort::Misplaced)?;
+        let called_from = self.frames.depth().saturating_sub(1);
+        let waited = self.waiting.last().copied();
+        let frame = match waited.filter(|waited| waited.depth == called_from) {
+            Some(waited) => self.leave_waited(waited),
+            None => self.frames.pop(),
+        };
+        let frame = frame.ok_or(VmAbort::Misplaced)?;
         self.trim_output(frame.output);
         self.stack.truncate(frame.stack);
         self.stack.push(result);
@@ -383,13 +389,18 @@ impl Story {
     /// Ends the function or the scene that the VM is waiting for, with every thread that it forked, as the end of its flow does: it returns no value.
     pub(super) fn finish_waited(&mut self) -> Result<(), Fault> {
         let waited = self.waiting.last().copied().ok_or(VmAbort::Misplaced)?;
-        while self.end_thread(waited.threads) {}
-        let frame = self.frames.unwind(waited.depth);
+        let frame = self.leave_waited(waited);
         let frame = frame.ok_or(VmAbort::Misplaced)?;
         self.stack.truncate(frame.stack);
         self.stack.push(Value::Void);
         self.position = frame.return_to;
         Ok(())
+    }
+
+    /// Ends every thread that the code `waited` tells of forked, and pops its frame with those above it. The answer is the frame, or `None` where the call stack no longer holds it.
+    fn leave_waited(&mut self, waited: Waited) -> Option<Frame> {
+        while self.end_thread(waited.threads) {}
+        self.frames.unwind(waited.depth)
     }
 
     /// Calls `callee` with the arguments that stand on the stack from `base` on. A function of the script is entered, and what any other callee returns takes the arguments' place as one value. `method` is the name the call looked the callee up by, where it is a method call, and `caller` what the VM makes the call for, where the script does not make it itself.

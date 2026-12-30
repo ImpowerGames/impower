@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 use spark_program::{Assignment, Instruction, PointerScope, StrForm, StringIndex, SymbolId};
 
 use super::Story;
-use super::globals::referred;
+use super::globals::{referred, referred_until};
 use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
@@ -252,7 +252,7 @@ impl Story {
         }
     }
 
-    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one: to the variable at the end of whatever the reference leads through, as it stands when the write runs. Any other write goes to the declaration the name's mark means, follows the references that variable holds to the variable at their end, and gives that one what a reference holds. A write that reaches a global goes through the table of globals once a script froze that table or gave it a metatable, whether it named the global or a variable that refers to it, and a declaration of a global is refused by a frozen table.
+    /// `SetVar`: pops a value and writes it to the variable that `name` names, as `assignment` says. A write that declares a variable binds the name as it is written, and binds the variable to another where the value is a reference to one: to the variable that [`Story::bound_to`] gives, as it stands when the write runs. Any other write goes to the declaration the name's mark means, follows the references that variable holds to the variable at their end, and gives that one what a reference holds. A write that reaches a global goes through the table of globals once a script froze that table or gave it a metatable, whether it named the global or a variable that refers to it, and a declaration of a global is refused by a frozen table.
     pub(super) fn set_variable(
         &mut self,
         host: &mut dyn Host,
@@ -269,26 +269,12 @@ impl Story {
                 if self.globals.is_frozen(&self.heap) {
                     return Err(Raised::Readonly.into());
                 }
+                let value = self.bound_to(value);
                 self.globals.declare(slot, value, &mut self.heap);
                 self.note_declared_global();
             } else {
                 let (declared, number) = self.declared(name)?;
-                let value = match value {
-                    Value::VarPtr(cell) => Value::VarPtr(referred(&self.heap, cell)),
-                    Value::Nil
-                    | Value::Void
-                    | Value::Bool(_)
-                    | Value::Number(_)
-                    | Value::String(_)
-                    | Value::Text(_)
-                    | Value::Table(_)
-                    | Value::Closure(_)
-                    | Value::Tuple(_)
-                    | Value::Symbol(_)
-                    | Value::Builtin(_)
-                    | Value::Iterator(_)
-                    | Value::Userdata(_) => value,
-                };
+                let value = self.bound_to(value);
                 self.frames.declare(declared, number, value);
             }
             return Ok(());
@@ -314,6 +300,16 @@ impl Story {
                     None => self.store_global(host, string, value),
                 }
             }
+        }
+    }
+
+    /// What a variable that is declared with `value` holds. A reference binds it to the variable at the end of the references that one leads through. The reference from a waiting thread's variable to the fork's is not one of those, since it stands only while the fork has the variable. Any other value is the variable's own.
+    fn bound_to(&self, value: Value) -> Value {
+        if let Value::VarPtr(cell) = value {
+            let lent = |cell| self.threads.lends(cell);
+            Value::VarPtr(referred_until(&self.heap, cell, lent))
+        } else {
+            value
         }
     }
 

@@ -518,6 +518,77 @@ describe("threads", () => {
     expect(runText(story)).toBe("Other 9 2.");
   });
 
+  test("a closure that a function makes in a fork reads and writes the flow's variable once the fork has ended", (context) => {
+    const story = memoryStory(
+      lines(
+        "store make = nil",
+        "store seen = nil",
+        "store change = nil",
+        "scene start",
+        "  local x = 1",
+        "  & make = function(n)",
+        "    if n > 0 then",
+        "      return make(n - 1)",
+        "    end",
+        "    change = function(v)",
+        "      x = v",
+        "    end",
+        "    return function() return x end",
+        "  end",
+        "  <- aside",
+        "  Start {x} {seen()}.",
+        "  & change(20)",
+        "  Changed {x} {seen()}.",
+        "  -> DONE",
+        "  label aside",
+        "  <- deeper",
+        "  Aside {x} {seen()}.",
+        "  -> DONE",
+        "  label deeper",
+        "  & x = 2",
+        "  & seen = make(2)",
+        "  & x = 3",
+        "  Deeper {x} {seen()}.",
+        "  & change(4)",
+        "  Deeper {x} {seen()}.",
+        "end",
+      ),
+      context,
+    );
+    expect(beatsOf(story)).toEqual(["Deeper 3 3.", "Deeper 4 4.", "Aside 1 1.", "Start 1 1.", "Changed 20 20."]);
+  });
+
+  test("a story that is stepped out of a thread or a tunnel rests after the statement that began it", (context) => {
+    const story = memoryStory(
+      lines(
+        "scene start",
+        "  <- side",
+        "  -> round ->",
+        "  Start.",
+        "end",
+        "scene side",
+        "  & local n = 1",
+        "end",
+        "scene round",
+        "  & local n = 1",
+        "  ->->",
+        "end",
+      ),
+      context,
+    );
+    const rests: string[] = [];
+    let before: string | null = null;
+    for (let steps = 0; steps < 12; steps += 1) {
+      const { standing } = story.perform({ op: "run", options: { steps: 1 } });
+      if (standing.at !== before) {
+        rests.push(`${standing.at} after ${standing.restsAfter}`);
+        before = standing.at;
+      }
+    }
+    expect(rests).toContain("main.sd:3:3 after main.sd:2:3");
+    expect(rests).toContain("main.sd:4:1 after main.sd:3:3");
+  });
+
   test("a start from inside a fork that has gone nowhere yet begins no thread", (context) => {
     const story = memoryStory(
       lines(
@@ -902,5 +973,33 @@ describe("a scene called from outside the story", () => {
     expect(story.perform({ op: "standing" })).toEqual(stood);
     expect(stackOf(story)).toEqual(["main.sd:4:1"]);
     expect(beatsOf(story)).toEqual(["Next 1000 0."]);
+  });
+
+  test("a thread of the scene that a function's return ends takes the scene and its other threads with it", (context) => {
+    const story = memoryStory(
+      lines(
+        "store n = 0",
+        "function two()",
+        "  return 2",
+        "end",
+        "scene start",
+        "  Start {n}.",
+        "end",
+        "scene asked",
+        "  local to = two",
+        "  <- aside",
+        "  & n = n + 1",
+        "  -> DONE",
+        "  label aside",
+        "  -> to",
+        "end",
+      ),
+      context,
+    );
+    const stood = story.perform({ op: "standing" });
+    expect(story.perform({ op: "call", name: "asked", args: [] })).toMatchObject({ ok: true, values: [2] });
+    expect(story.perform({ op: "standing" })).toEqual({ ...stood, untouched: false });
+    expect(stackOf(story)).toEqual(["main.sd:6:1"]);
+    expect(beatsOf(story)).toEqual(["Start 0."]);
   });
 });

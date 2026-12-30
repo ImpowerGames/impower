@@ -4,7 +4,7 @@
 //!
 //! # Captured variables
 //!
-//! A local that a closure captured lives in a cell, which the closure refers to. The fork has a variable of its own for such a local too, so it gets a cell of its own, and for as long as the fork holds that local the first cell refers to the fork's: a closure made before the fork then reads and writes the fork's variable while the fork runs, as it reads and writes the variable of whichever thread runs. A [`Link`] is that pair of cells with what the first one held, and what it held is put back when the fork ends, or as soon as the fork drops the local. A closure made in the fork captures the fork's own cell and keeps that variable after the fork has ended.
+//! A local that a closure captured lives in a cell, which the closure refers to. The fork has a variable of its own for such a local too, so it gets a cell of its own, and for as long as the fork holds that local the first cell refers to the fork's: a closure made before the fork then reads and writes the fork's variable while the fork runs, as it reads and writes the variable of whichever thread runs. A [`Link`] is that pair of cells with what the first one held, and what it held is put back when the fork ends, or as soon as the fork drops the local. A closure made in the fork captures the fork's own cell and keeps that variable after the fork has ended. One that a function made before the fork returns there captures what that function did, the first cell, so a declaration that is given the function's reference binds its name to that cell and not to the fork's.
 //!
 //! A variable that no frame of the thread declares, as a global and one of a function that has returned, is the same in every thread.
 
@@ -62,6 +62,12 @@ impl Threads {
     /// Where the thread that waits for the one that runs goes on, or `None` where none waits.
     pub(crate) fn resume(&self) -> Option<Position> {
         self.waiting.last().map(|thread| thread.resume)
+    }
+
+    /// Whether `cell` is a variable of a thread that waits, which refers to the fork's for as long as the fork has it.
+    pub(crate) fn lends(&self, cell: CellId) -> bool {
+        let links = self.waiting.iter().flat_map(|thread| &thread.links);
+        links.into_iter().any(|link| link.original == cell)
     }
 
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
@@ -248,6 +254,27 @@ mod tests {
         ));
         assert_eq!(ran.diagnostics[0].message, "stack overflow");
         assert_eq!(vm.story.threads.waiting(), 0);
+    }
+
+    #[test]
+    fn a_thread_that_runs_out_leaves_the_story_past_the_statement_that_forked_it() {
+        let mut packed = Packed::new();
+        packed.scene(&[fork("side"), Statement::new(&[Code::Done])]);
+        let nothing = Statement::new(&[Code::Nil, Code::Pop]);
+        packed.add_scene(Scene::named("side", &[nothing]));
+        let mut vm = vm(&packed);
+        let thread = address_where(&vm, |code| matches!(code, Instruction::Thread { .. }));
+        let done = address_where(&vm, |code| matches!(code, Instruction::Done { .. }));
+
+        let to_the_end_of_the_fork = RunOptions {
+            steps: Some(5),
+            ..RunOptions::default()
+        };
+        vm.run(&to_the_end_of_the_fork);
+
+        let standing = vm.standing();
+        assert_eq!(standing.at, Some(done));
+        assert_eq!(standing.rests_after, Some(thread));
     }
 
     #[test]

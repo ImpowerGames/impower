@@ -154,6 +154,7 @@ impl Story {
     pub(super) fn end_flow(&mut self, ended: Ended) -> Result<(), Fault> {
         let floor = self.waiting.last().map_or(0, |waited| waited.threads);
         if self.end_thread(floor) {
+            self.settle();
             return Ok(());
         }
         if self.waiting.is_empty() {

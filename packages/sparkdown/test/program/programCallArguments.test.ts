@@ -467,7 +467,7 @@ describe("a function a host evaluates (`EvaluateFunction`)", () => {
     ["packs none for a variadic function given none", "count", [], 0],
     ["gives a variadic function's fixed parameter the first argument", "head", [1, 2, 3], "1:2"],
     ["returns nothing from a function with no parameters that returns nothing", "noop", [9], null],
-    ["leaves a scene the argument it binds no parameter for", "quiet", [4], 4],
+    ["drops an argument that a scene binds no parameter for", "quiet", [4], null],
   ])("%s", ([_name, name, args, result], context) => {
     const { program } = compileScript(HOST);
     expect(program.chunks).toBeDefined();

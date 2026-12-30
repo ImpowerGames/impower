@@ -194,7 +194,7 @@ A story that construction or `reset` left at its beginning needs no start: a run
 
 - `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`.
 - `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments. An argument past its parameters is dropped, and a label takes none.
-- `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in, and the address of a flow's first instruction enters the flow with them.
+- `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in, and the address of an instruction that binds the parameters enters the flow with them.
 
 Without `preset`, the story is placed with the globals, counts and seed it has. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
 

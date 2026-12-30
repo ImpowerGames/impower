@@ -1194,22 +1194,28 @@ export class ProgramStory {
     }
     const position = { sequence: at.sequence, entry: at.entry, offset };
     const symbol = at.sequence.flow;
-    const entered =
-      at.entry === 0 &&
-      offset === 0 &&
-      this.root.flow(symbol) === at.sequence &&
-      this.flowEntryTarget({ position, symbol }) !== null;
+    const entry =
+      at.entry === 0 && this.root.flow(symbol) === at.sequence
+        ? this.flowEntryTarget({ position: { ...position, offset: 0 }, symbol })
+        : null;
+    const bound = offset / 2;
+    const entered = entry !== null && bound < entry.bindings;
     this.choose(
       entered ? { position, symbol } : { position },
       resetCallstack,
       entered ? args : [],
+      entered ? entry : null,
     );
+    for (let i = 0; entered && i < bound; i += 1) {
+      this._state.PopEvaluationStack();
+    }
   }
 
   protected choose(
     target: { position: ProgramPosition; symbol?: number },
     resetCallstack: boolean,
     args: any[] = [],
+    entry: FunctionTarget | null = this.flowEntryTarget(target),
   ): void {
     const left = resetCallstack ? -1 : this._state.previousFlow;
     if (resetCallstack) {
@@ -1221,7 +1227,6 @@ export class ProgramStory {
     this._chosenAt = null;
     this._currentBeat = null;
     this._state.DiscardLineEnd();
-    const entry = this.flowEntryTarget(target);
     if (entry) {
       this.passArguments(args);
       arrangeArgsFor(this, entry, args.length);

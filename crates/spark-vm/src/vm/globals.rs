@@ -17,11 +17,19 @@ const MOST_REFERENCES: usize = MOST_FRAMES + 64;
 
 /// The cell that a read or a write through `cell` reaches: `cell` itself, or the cell at the end of the references it leads through where a declaration bound its variable to another.
 pub(crate) fn referred(heap: &Heap, cell: CellId) -> CellId {
+    referred_until(heap, cell, |_| false)
+}
+
+/// The cell at the end of the references that `cell` leads through, or the first on the way there for which `ends` is true.
+pub(crate) fn referred_until(heap: &Heap, cell: CellId, ends: impl Fn(CellId) -> bool) -> CellId {
     let mut reached = cell;
     for _ in 0..MOST_REFERENCES {
         let Some(Value::VarPtr(next)) = heap.cell(reached) else {
             break;
         };
+        if ends(reached) {
+            break;
+        }
         reached = next;
     }
     reached
@@ -109,7 +117,7 @@ impl Globals {
         }
     }
 
-    /// Declares the global in `slot` with `value`, as a write that declares it does. A value that is a reference to a variable binds the global to that variable: the global's own cell, which it is given where it has none, refers to the variable's cell from then on, so the global and every closure that captured it read and write the variable, and a later declaration binds them all to another. A reference to the global itself binds nothing. Any other value is the global's own again, whatever it was bound to.
+    /// Declares the global in `slot` with `value`, as a write that declares it does. A value that is a reference to a variable binds the global to that variable: the global's own cell, which it is given where it has none, refers to the variable's cell from then on, so the global and every closure that captured it read and write the variable, and a later declaration binds them all to another. A reference to the global itself binds nothing, and the caller gives one to the variable that is to be bound (`Story::bound_to`). Any other value is the global's own again, whatever it was bound to.
     pub(crate) fn declare(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
         let Some(global) = self.slots.get_mut(slot.index()) else {
             return;
@@ -130,11 +138,7 @@ impl Globals {
             | Value::Iterator(_)
             | Value::Userdata(_) => None,
         };
-        let held = if let Value::VarPtr(target) = value {
-            Value::VarPtr(referred(heap, target))
-        } else {
-            value.or_nil()
-        };
+        let held = value.or_nil();
         match own {
             Some(own) if held == Value::VarPtr(own) => {}
             Some(own) => {
