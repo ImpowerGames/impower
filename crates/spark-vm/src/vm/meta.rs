@@ -47,11 +47,13 @@ pub(crate) enum Event {
     Less,
     /// `<=`.
     LessOrEqual,
+    /// Writing the value as text.
+    ToString,
 }
 
 impl Event {
     /// Every event, in the order [`Metanames`] holds their names.
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::Index,
         Self::NewIndex,
         Self::Call,
@@ -69,6 +71,7 @@ impl Event {
         Self::Equal,
         Self::Less,
         Self::LessOrEqual,
+        Self::ToString,
     ];
 
     /// The key a metatable holds the event's metamethod under.
@@ -91,6 +94,7 @@ impl Event {
             Self::Equal => "__eq",
             Self::Less => "__lt",
             Self::LessOrEqual => "__le",
+            Self::ToString => "__tostring",
         }
     }
 

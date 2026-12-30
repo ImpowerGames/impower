@@ -392,5 +392,12 @@ export function validateLuauTypeAndAccess(host: LuauValidationHost, nodeRef: Spa
     host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, to);
     return true;
   }
+  if (isExplicitRuleName(nodeRef.name, "LuauNamedTypeQualification")) {
+    let previous = nodeRef.node.prevSibling;
+    while (previous && isTrivia(previous)) previous = previous.prevSibling;
+    if (previous?.name !== nodeRef.name) return false;
+    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length);
+    return true;
+  }
   return false;
 }

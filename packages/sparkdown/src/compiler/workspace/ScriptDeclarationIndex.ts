@@ -8,6 +8,7 @@ import {
   topLevelNodeCount,
   TreeIndex,
 } from "../diagnostics/passWork";
+import { textBeforeComment } from "../syntax/codeComments";
 import {
   ancestorMatching,
   endKeywordOf,
@@ -84,8 +85,6 @@ function scanAnnotationLine(
         state.annotation += text[i] ?? "";
         continue;
       }
-    } else if (text.startsWith("--", i)) {
-      break;
     } else if (c === '"' || c === "'") {
       quote = c;
     } else if ("({[<".includes(c)) {
@@ -111,7 +110,7 @@ function readStoreTypeAnnotation(
   const state = { annotation: "", depth: 0 };
   let text = rest.slice(colon[0].length);
   for (let next = 0; ; next += 1) {
-    if (scanAnnotationLine(text, state)) {
+    if (scanAnnotationLine(textBeforeComment(text), state)) {
       return state.annotation.trim() || undefined;
     }
     const line = state.depth > 0 && next < 200 ? lineAfter(next) : undefined;

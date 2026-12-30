@@ -7,7 +7,8 @@
 use alloc::collections::BTreeSet;
 
 use spark_program::{
-    CallResult, CalleePlace, Decision, IntrinsicOp, Keep, LeaveTo, NativeForm, ReceiverPlace, Truth,
+    CallResult, CalleePlace, CaptureForm, Decision, IntrinsicOp, Keep, LeaveTo, NativeForm,
+    ReceiverPlace, Truth,
 };
 
 /// The version of the packed program this module writes.
@@ -34,11 +35,48 @@ pub enum Write {
     Every,
 }
 
+/// A mark among the parts of a line. A tag and a directive are written out as the JSON text the compiler writes of each.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LineMark {
+    /// A tag.
+    Tag(String),
+    /// A directive.
+    Directive(String),
+    /// Raw text.
+    Raw(String),
+    /// The edge where a printed value begins.
+    ValueOpen,
+    /// The edge where a printed value ends.
+    ValueClose,
+    /// A directive whose text is what is written up to the edge that closes it.
+    DirectiveOpen(String),
+    /// The edge where a directive's text ends.
+    DirectiveClose,
+}
+
 /// One instruction as a test writes it. A string, a number and a symbol are written out where a packed instruction holds their index, and a jump names the instruction of its statement that it lands on, counted from 0.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Code {
     /// Marks where a line starts.
     LineStart,
+    /// Writes text.
+    Text(String),
+    /// Writes a line end.
+    Newline,
+    /// Pops a value and writes its text.
+    Out,
+    /// Opens a tag of the beat.
+    BeginTag,
+    /// Closes the open tag of the beat.
+    EndTag,
+    /// Writes a whole tag of the beat.
+    Tag(String),
+    /// Opens a capture.
+    BeginString,
+    /// Closes the innermost open capture and pushes what it took.
+    EndString(CaptureForm),
+    /// Writes a mark among the parts of the line.
+    Run(LineMark),
     /// Pushes a string.
     Str(Vec<u8>),
     /// Pushes a string as story text.
@@ -207,6 +245,12 @@ pub enum Code {
 }
 
 impl Code {
+    /// Writes the text `text`.
+    #[must_use]
+    pub fn text(text: &str) -> Self {
+        Self::Text(text.into())
+    }
+
     /// Pushes the string `text`.
     #[must_use]
     pub fn str(text: &str) -> Self {
@@ -274,6 +318,16 @@ impl Code {
             name: name.into(),
             arity,
             result: CallResult::Push,
+        }
+    }
+
+    /// Calls the library function `name` with the top `arity` values, and drops what it returns, as a line of text calls `display`.
+    #[must_use]
+    pub fn run_std(name: &str, arity: u16) -> Self {
+        Self::CallStd {
+            name: name.into(),
+            arity,
+            result: CallResult::Discard,
         }
     }
 
@@ -473,7 +527,7 @@ impl Function {
 ///
 /// use spark_corpus::{Code, CorpusHost, Function, Packed};
 /// use spark_program::{IntrinsicOp, Program};
-/// use spark_vm::{SurfaceValue, Vm};
+/// use spark_vm::{SurfaceValue, Vm, VmOptions};
 ///
 /// let mut story = Packed::new();
 /// story.function(Function::named("add").parameters(&["a", "b"]).body(&[
@@ -484,7 +538,8 @@ impl Function {
 /// ]));
 ///
 /// let program = Arc::new(Program::from_bytes(&story.pack())?);
-/// let (mut vm, _) = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost)?;
+/// let library = Arc::new(spark_stdlib::library());
+/// let (mut vm, _) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
 /// let arguments = [SurfaceValue::Number(1.0), SurfaceValue::Number(2.0)];
 ///
 /// assert_eq!(vm.call("add", &arguments)?.values, [SurfaceValue::Number(3.0)]);
@@ -571,6 +626,8 @@ struct Row {
 struct Writer {
     strings: Vec<Vec<u8>>,
     numbers: Vec<f64>,
+    tags: Vec<String>,
+    directives: Vec<String>,
     symbols: Vec<String>,
     functions: BTreeSet<u32>,
     sequences: Vec<Row>,
@@ -597,6 +654,27 @@ impl Writer {
             self.numbers.len() - 1
         });
         i32::try_from(index).unwrap_or(i32::MAX)
+    }
+
+    /// The kind of `mark` and the index of what it names, which is added to its table when that holds none.
+    fn mark(&mut self, mark: &LineMark) -> (u16, i32) {
+        let pooled = |pool: &mut Vec<String>, text: &String| {
+            let held = pool.iter().position(|held| held == text);
+            let index = held.unwrap_or_else(|| {
+                pool.push(text.clone());
+                pool.len() - 1
+            });
+            i32::try_from(index).unwrap_or(i32::MAX)
+        };
+        match mark {
+            LineMark::Tag(tag) => (0, pooled(&mut self.tags, tag)),
+            LineMark::Directive(directive) => (1, pooled(&mut self.directives, directive)),
+            LineMark::Raw(text) => (2, self.string(text.as_bytes())),
+            LineMark::ValueOpen => (3, 0),
+            LineMark::ValueClose => (4, 0),
+            LineMark::DirectiveOpen(directive) => (5, pooled(&mut self.directives, directive)),
+            LineMark::DirectiveClose => (6, 0),
+        }
     }
 
     /// The id of the symbol `name`, which is added to the table when it holds none.
@@ -707,6 +785,18 @@ impl Writer {
         let count = |count: u32| i32::try_from(count).unwrap_or(i32::MAX);
         let (opcode, flags, aux, arg): (u8, u8, u16, i32) = match code {
             Code::LineStart => (1, 0, 0, 0),
+            Code::Text(text) => (2, 0, 0, self.string(text.as_bytes())),
+            Code::Newline => (3, 0, 0, 0),
+            Code::Out => (15, 0, 0, 0),
+            Code::BeginTag => (4, 0, 0, 0),
+            Code::EndTag => (5, 0, 0, 0),
+            Code::Tag(text) => (48, 0, 0, self.string(text.as_bytes())),
+            Code::BeginString => (16, 0, 0, 0),
+            Code::EndString(form) => (17, u8::from(*form == CaptureForm::StoryText), 0, 0),
+            Code::Run(mark) => {
+                let (kind, named) = self.mark(mark);
+                (50, 0, kind, named)
+            }
             Code::Str(text) => (6, 0, 0, self.string(text)),
             Code::StoryText(text) => (6, 1, 0, self.string(text)),
             Code::Int(number) => (7, 0, 0, *number),
@@ -863,6 +953,10 @@ impl Writer {
             .iter()
             .map(|name| text(name.as_bytes()))
             .collect();
+        let pool = |pool: &[String]| {
+            let texts: Vec<Vec<u8>> = pool.iter().map(|entry| text(entry.as_bytes())).collect();
+            entries(&texts)
+        };
         let initialization: Vec<i32> = self
             .initialization
             .iter()
@@ -884,8 +978,8 @@ impl Writer {
             ids(&[]),
             ids(&[]),
             keyed(&[]),
-            entries(&[]),
-            entries(&[]),
+            pool(&self.tags),
+            pool(&self.directives),
         ];
         file(u32::try_from(symbols).unwrap_or(u32::MAX), &sections)
     }

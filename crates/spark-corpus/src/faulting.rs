@@ -5,7 +5,7 @@
 use alloc::sync::Arc;
 
 use spark_program::Program;
-use spark_vm::{Ending, RunOptions, Stop, Vm};
+use spark_vm::{Ending, RunOptions, Stop, Vm, VmOptions};
 
 use crate::host::CorpusHost;
 
@@ -37,7 +37,8 @@ pub fn faulting(program: &[u8]) -> Option<Vec<u8>> {
 fn an_error_ends(program: &[u8]) -> Option<bool> {
     let program = Program::from_bytes(program).ok()?;
     let library = Arc::new(spark_stdlib::library());
-    let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost).ok()?;
+    let options = VmOptions::default();
+    let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost, options).ok()?;
     loop {
         if let Stop::Ended { ending, .. } = vm.run(&RunOptions::default()).stop {
             return Some(ending == Some(Ending::Error));
@@ -50,7 +51,7 @@ mod tests {
     use alloc::sync::Arc;
 
     use spark_program::Program;
-    use spark_vm::{RunOptions, Vm};
+    use spark_vm::{RunOptions, Vm, VmOptions};
 
     use super::{MAKE_TABLE, PAIRS, faulting};
     use crate::case::program;
@@ -103,7 +104,8 @@ mod tests {
     /// What the first run of a program's story raised.
     fn raised(program: &[u8]) -> Vec<String> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
-        let made = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost);
+        let library = Arc::new(spark_stdlib::library());
+        let made = Vm::new(program, library, CorpusHost, VmOptions::default());
         let diagnostics = made.unwrap().0.run(&RunOptions::default()).diagnostics;
         diagnostics
             .into_iter()

@@ -6,6 +6,7 @@ import { scriptLints } from "../../lint/scriptLints";
 import { constantNumber } from "../../lower/define/configDefineEval";
 import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
+import { isBlankOrComment } from "../../syntax/codeComments";
 import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
 import { RESERVED } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
@@ -65,8 +66,6 @@ const REST_OF_NAME = /^[\p{L}\p{N}_@]*/u;
 const STARTS_WITH_DIGIT = /^\p{N}/u;
 
 const STARTS_NAME = /^[\p{L}_]/u;
-
-const ENDS_LINE = /^[ \t]*(?:--[^\r\n]*)?\r?\n/;
 
 const NAME_LENGTH_READ = 256;
 
@@ -164,7 +163,8 @@ function placedProperty(to: number, text: string): string {
 function placedValue(to: number, text: string): string {
   const next = tokenAfter(to, text);
   if (next === undefined || ENDS_PROPERTY.has(next)) return `${PLACED_VALUE} `;
-  const isBeforeProperty = ENDS_LINE.test(text.slice(to, text.indexOf("\n", to) + 1)) || (STARTS_NAME.test(next) && !RESERVED.has(next));
+  const lineEnd = text.indexOf("\n", to);
+  const isBeforeProperty = (lineEnd >= 0 && isBlankOrComment(text.slice(to, lineEnd))) || (STARTS_NAME.test(next) && !RESERVED.has(next));
   return `${PLACED_VALUE}${isBeforeProperty ? "," : ""} `;
 }
 

@@ -1,3 +1,12 @@
+a-anonymous-function-in-function-is-permitted
+a-anonymous-function-in-scene-is-permitted
+a-local-function-in-function-is-permitted
+a-local-function-in-scene-is-permitted
+a-multiple-function-in-function-is-permitted
+a-multiple-function-in-scene-is-permitted
+conditional-function-return-still-runs
+loop-function-return-still-runs
+multiple-values-and-bare-returns-retain-their-function-behavior
 return-1-2-at-scene-conditional-follows-its-story-or-code-context
 return-1-2-at-scene-follows-its-story-or-code-context
 return-1-2-at-scene-last-statement-follows-its-story-or-code-context
@@ -7,3 +16,4 @@ return-5-at-scene-last-statement-follows-its-story-or-code-context
 return-at-scene-conditional-follows-its-story-or-code-context
 return-at-scene-follows-its-story-or-code-context
 return-at-scene-last-statement-follows-its-story-or-code-context
+single-function-return-still-runs

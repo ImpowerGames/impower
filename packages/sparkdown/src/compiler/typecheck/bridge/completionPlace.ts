@@ -1,6 +1,7 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { AnalysisCursor, AnalysisPosition } from "../../../analysis-backend/contract";
+import { blockCommentOpener } from "../../syntax/codeComments";
 import { isTopLevelNode } from "../../syntax/cstTraversal";
 import type { Position } from "../luau/Location";
 import type { LuauUnit } from "./LuauDocumentChecker";
@@ -29,9 +30,9 @@ function isInComment(node: SyntaxNodeLike, text: string, offset: number): boolea
     const [from, to] = trimmedRange(text, at.from, at.to);
     if (offset <= from) return false;
     const comment = text.slice(from, to);
-    const block = /^--\[(=*)\[/.exec(comment);
+    const block = blockCommentOpener(comment);
     if (!block) return !text.slice(from, offset).includes("\n");
-    return offset < to || !comment.slice(block[0].length).endsWith(`]${block[1]}]`);
+    return offset < to || !comment.slice(block.to).endsWith(block.closer);
   }
   return false;
 }

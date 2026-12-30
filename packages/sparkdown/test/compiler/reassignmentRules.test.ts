@@ -23,14 +23,14 @@ describe("the two reassignment rules", () => {
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
   });
 
-  test("share their content, except the Luau rule's comma line break and assignment operation and the bounded values", () => {
+  test("share their content, except the Luau rule's comma line break, comment at a later line's start and assignment operation, and the bounded values", () => {
     const bounded = (p: { include: string }) => {
       const twin = `LuauSparkdownExplicit${p.include.slice("#Luau".length)}`;
       return repository[twin] ? { include: `#${twin}` } : p;
     };
     expect(
       luau.patterns!
-        .filter((p) => p.include !== "#LuauCommaLineBreak")
+        .filter((p) => !["#LuauCommaLineBreak", "#LuauLineStartTypeTrailingBlockComment"].includes(p.include))
         .map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
     ).toEqual(narrative.patterns);
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauCommaLineBreak");

@@ -1,0 +1,7 @@
+a-body-of-only-the-declaration-still-runs-its-loop
+a-function-runs-the-loop-and-returns-after-it
+a-loop-nested-in-a-block-inside-another-loop-runs-without-an-error
+a-scene-shows-the-line-after-the-loop
+in-a-scene-runs-the-loop
+the-loop-repeats-until-the-condition-reads-the-declared-local
+the-upstream-conformance-line-keeps-the-return-after-it

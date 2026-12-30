@@ -276,10 +276,21 @@ test.for<[string, string]>([
   ["alias", "type A = types.ui\n  .Button\nreturn 1"],
   ["cast", "local y = 1 :: types.ui\n  .Button\nreturn y"],
   ["type split over two lines", "local x: types\n  .ui\n  .Button = 3\nreturn x"],
+  ["type split after its first dot", "local x: types.\n  ui\n  .Button = 3\nreturn x"],
 ])("a continued %s with a second module prefix is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("takes at most one module prefix"),
+  ]);
+});
+
+test("the report of a second module prefix covers the prefix alone", () => {
+  const uri = "inmemory:///main.sd";
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text: inFunction("local x: types\n  .ui\n  .Button = 3\nreturn x"), version: 1, languageId: "sparkdown" }] });
+  const { program } = compiler.compile({ textDocument: { uri } });
+  expect(program.diagnostics?.[uri]?.filter(({ severity }) => severity === 1).map(({ range }) => range)).toEqual([
+    { start: { line: 6, character: 4 }, end: { line: 6, character: 11 } },
   ]);
 });
 

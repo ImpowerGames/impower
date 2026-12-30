@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { LEAVING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { STYLE_IMAGE_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { StartWordsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
 import { WordStarts } from "../../src/app/managers/WordStarts";
 
 const pictureIn = (attribute?: string) => {
@@ -48,6 +49,44 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
   expect(revealed).toEqual([waited[waits]]);
   return waited[waits]! - line;
 };
+
+describe("words asked for with their entry, ahead of the sound (I-4855)", () => {
+  test.each([
+    [0, 1290],
+    [100, 1290],
+    [900, 1700],
+  ])("a pause of %i ms before the first word counts from the line, not from the entry", (hold, starts) => {
+    const text = document.createElement("div");
+    const revealed: number[] = [];
+    const answers: unknown[] = [];
+    const words = new WordStarts({
+      element: (id) => (id === "text" ? text : undefined),
+      now: () => 1000,
+      preciseNow: (now) => now,
+      outputLatency: () => 250,
+      paused: () => false,
+      lag: () => 0,
+      restartsAt: () => undefined,
+      firesAt: () => undefined,
+      bendsFrom: () => undefined,
+      displayTime: (time) => time + 250,
+      clockTime: (shown) => shown - 250,
+      waits: () => false,
+      layersIn: () => [],
+      reveal: (_, start) => revealed.push(start),
+      keepsSize: () => true,
+      answer: (_, starts) => answers.push(starts),
+    });
+    const ask = StartWordsMessage.type.request({ texts: [{ elements: ["text"], waits: "resize", until: [], hold }], line: 550 });
+    const batch = { time: 1040 };
+    const plan = new Map();
+    words.foresee(batch, [ask], plan, 0);
+    expect(answers).toEqual([{ line: 550, resize: 1040 }]);
+    expect(plan.get(ask)).toBe("skip");
+    words.start(batch, true);
+    expect(revealed).toEqual([starts - hold]);
+  });
+});
 
 describe("a style's picture that changes beside a text (I-3801)", () => {
   afterEach(() => document.body.replaceChildren());

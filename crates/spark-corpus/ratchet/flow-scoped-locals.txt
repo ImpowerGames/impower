@@ -1,0 +1,4 @@
+calls-an-attributed-local-function-of-the-scene-named-like-a-st-a0369bc8
+reads-a-scene-s-local-named-like-a-scene-not-that-scene-s-visit-count
+reads-and-writes-the-scene-s-local
+written-as-a-local-function-reads-and-writes-the-scene-s-local

@@ -1,0 +1,7 @@
+a-call-before-the-g-write-runs-the-original
+a-field-write-through-g-rebinds-a-top-level-function
+a-plain-assignment-rebinds-control
+a-string-key-index-write-through-g-rebinds-a-top-level-function
+a-write-through-g-inside-a-function-rebinds-the-global
+a-write-through-g-of-another-name-leaves-the-function-alone
+a-write-through-g-past-a-local-of-the-name-rebinds-the-global

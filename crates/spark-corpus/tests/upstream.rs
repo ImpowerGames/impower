@@ -12,7 +12,7 @@ use spark_corpus::{Area, CorpusHost, program};
 use spark_program::Program;
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected};
 use spark_vm::value::{SurfaceValue, Value};
-use spark_vm::{LinkError, Vm};
+use spark_vm::{LinkError, Vm, VmOptions};
 
 /// The area of the corpus that holds the upstream files.
 const AREA: &str = "luau-upstream";
@@ -60,7 +60,7 @@ fn library() -> Arc<Library> {
 fn result_of(name: &str) -> Option<SurfaceValue> {
     let bytes = program(AREA, name).unwrap();
     let program = Arc::new(Program::from_bytes(&bytes).unwrap());
-    let (vm, declared) = match Vm::new(program, library(), CorpusHost) {
+    let (vm, declared) = match Vm::new(program, library(), CorpusHost, VmOptions::default()) {
         Ok(made) => made,
         Err(LinkError::Instruction { .. } | LinkError::UnknownFunction { .. }) => return None,
     };

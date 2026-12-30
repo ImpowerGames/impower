@@ -4,6 +4,7 @@ export * from "./amendHeaders";
 export * from "./amendSyntax";
 export * from "./braceBlocks";
 export * from "./braceFormatting";
+export * from "./codeComments";
 export * from "./color";
 export * from "./componentUses";
 export * from "./contentKinds";

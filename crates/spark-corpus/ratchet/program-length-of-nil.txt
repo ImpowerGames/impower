@@ -1,4 +1,8 @@
 is-reported-with-the-line-prefix-a-binary-operator-on-nil-gets
 is-reported-with-the-line-prefix-a-binary-operator-on-nil-gets-2
+not-nil-is-true
+raises-luau-s-runtime-error-in-a-display-interpolation
 raises-luau-s-runtime-error-in-a-local-declaration
 raises-luau-s-runtime-error-in-an-if-condition
+raises-luau-s-runtime-error-of-a-nil-local-in-an-interpolation
+unary-minus-raises-luau-s-arithmetic-error
