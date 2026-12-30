@@ -115,7 +115,7 @@ impl Changes {
 impl Heap {
     /// The tables and cells made or written since this was last called, for the snapshot that is about to be taken.
     ///
-    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
+    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`] or [`Heap::own_table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -364,6 +364,7 @@ mod tests {
         assert!(heap.take_changed().is_empty());
         let kept = heap.version(before).unwrap();
         assert_eq!(kept.get(Value::Number(1.0)), Value::Nil);
+        heap.release_version(before);
     }
 
     #[test]

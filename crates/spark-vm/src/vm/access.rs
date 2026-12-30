@@ -17,7 +17,7 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{CellId, StringId, Table, TableId, WriteError};
+use crate::heap::{CellId, StringId, Table, TableId, TableMut, WriteError};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -591,20 +591,25 @@ impl Story {
             self.globals.set(slot, value, &mut self.heap);
             return Ok(());
         }
+        self.check_write(table, key)?;
+        set_in(self.heap.table_mut(table), key, value)
+    }
+
+    /// Puts `value` under `key` of `table`, in which a library function keeps something of its own that no script reaches. A key the table does not take is refused before the write is noted, as [`Story::raw_set`] refuses it.
+    pub(crate) fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
+        self.check_write(table, key)?;
+        set_in(self.heap.own_table_mut(table), key, value)
+    }
+
+    /// The error Luau raises for a write under `key` of `table` where the table is frozen or the key is none that a table holds.
+    fn check_write(&self, table: TableId, key: Value) -> Result<(), Fault> {
         let frozen = self.heap.table(table).is_some_and(Table::is_frozen);
         let refused = if frozen {
             Some(Raised::Readonly)
         } else {
             key_refusal(key)
         };
-        if let Some(refused) = refused {
-            return Err(refused.into());
-        }
-        match self.heap.table_mut(table) {
-            Ok(mut held) => Ok(held.set(key, value)?),
-            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
-            Err(WriteError::Stale) => Ok(()),
-        }
+        refused.map_or(Ok(()), |refused| Err(refused.into()))
     }
 
     /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of.
@@ -643,6 +648,15 @@ enum Indexed {
     Value(Value),
     /// The `__index` to ask next.
     Handler(Value),
+}
+
+/// Puts `value` under `key` of a table handed out to be written, which takes the key. A table that is gone takes nothing.
+fn set_in(table: Result<TableMut<'_>, WriteError>, key: Value, value: Value) -> Result<(), Fault> {
+    match table {
+        Ok(mut held) => Ok(held.set(key, value)?),
+        Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+        Err(WriteError::Stale) => Ok(()),
+    }
 }
 
 /// Why a table takes no value under `key`, which is no key. Luau refuses a frozen table before it looks at the key, and so does the caller.

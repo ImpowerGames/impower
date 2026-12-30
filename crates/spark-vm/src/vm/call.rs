@@ -623,18 +623,15 @@ impl Story {
     ///
     /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. A [`VmAbort`] ends the story whatever the caller makes of it, so every call after it is given the same one and runs nothing.
     pub(crate) fn call_back(&mut self, host: &mut dyn Host, arguments: usize) -> Result<(), Fault> {
-        let floor = self.floor(arguments.saturating_add(1))?;
         if let Some(abort) = &self.abort {
-            self.stack.truncate(floor);
             return Err(abort.clone().into());
         }
+        let floor = self.floor(arguments.saturating_add(1));
+        let floor = self.ended_by(floor)?;
         if self.waiting.len() >= self.most(MOST_WAITING) {
             self.stack.truncate(floor);
-            let abort = VmAbort::CallbackDepth {
-                limit: u32::try_from(MOST_WAITING).unwrap_or(u32::MAX),
-            };
-            self.abort = Some(abort.clone());
-            return Err(abort.into());
+            let limit = u32::try_from(MOST_WAITING).unwrap_or(u32::MAX);
+            return self.ended_by(Err(VmAbort::CallbackDepth { limit }.into()));
         }
         let callee = self.stack.remove(floor);
         let callee = self.heap.single(callee);
@@ -655,16 +652,26 @@ impl Story {
             self.line.resume(window);
         }
         (self.executing, self.running) = at;
-        if let Err(fault) = &done {
+        if done.is_err() {
             if let Some(frame) = self.frames.unwind(depth) {
                 self.position = frame.return_to;
             }
             self.stack.truncate(floor);
-            if let Fault::VmAbort(abort) = fault {
-                self.abort = Some(abort.clone());
-            }
         }
-        done
+        self.ended_by(done)
+    }
+
+    /// The abort that ends the story from now on: `abort`, or the one that ended it already.
+    pub(crate) fn end(&mut self, abort: VmAbort) -> VmAbort {
+        self.abort.get_or_insert(abort).clone()
+    }
+
+    /// `done`, where a [`VmAbort`] is the one that [`Story::end`] gives for it. Whatever hands a library function a fault goes through here, so that nothing the function makes of it lets the story go on.
+    pub(crate) fn ended_by<T>(&mut self, done: Result<T, Fault>) -> Result<T, Fault> {
+        done.map_err(|fault| match fault {
+            Fault::VmAbort(abort) => Fault::VmAbort(self.end(abort)),
+            Fault::ScriptError(error) => Fault::ScriptError(error),
+        })
     }
 
     /// Whether a library function that a script can name is running and has nothing of the script's above it, so that it is what calls the function called next. A function that no script names stands for the code that called it, as the one that begins a `for` loop does.

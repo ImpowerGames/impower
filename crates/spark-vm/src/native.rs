@@ -688,7 +688,8 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// The [`NativeFault`] that a `__tostring` raised, and a [`ScriptError`] with Luau's message where it returned neither a string nor a number.
     pub fn text(&mut self, value: Value) -> Result<Value, NativeFault> {
-        self.story.text_of(self.host, value).map(Value::String)
+        let text = self.story.text_of(self.host, value);
+        self.story.ended_by(text).map(Value::String)
     }
 
     /// What Luau's `type` calls `value`.
@@ -724,7 +725,8 @@ impl<'vm> NativeContext<'vm> {
     /// A [`ScriptError`] with Luau's message when the table is frozen, when the key is nil or NaN, and when the table cannot grow to hold the key.
     pub fn raw_set(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
         let (key, value) = (self.story.plain(key), self.story.plain(value));
-        self.story.raw_set(table, key, value)
+        let written = self.story.raw_set(table, key, value);
+        self.story.ended_by(written)
     }
 
     /// Puts `value` under `key` of `table`, which holds something of the function's own that no script reaches, as an iterator's count. A story that goes back to a snapshot goes back in it too, and whoever asks what the story wrote does not hear of it.
@@ -734,10 +736,7 @@ impl<'vm> NativeContext<'vm> {
     /// Those of [`NativeContext::raw_set`].
     pub fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
         let (key, value) = (self.story.plain(key), self.story.plain(value));
-        let own = self.story.heap.own_table_mut(table);
-        let kept = own.map(|mut own| own.set(key, value));
-        kept.map_err(|error| self.error(error))?
-            .map_err(|error| self.error(error))
+        self.story.keep(table, key, value)
     }
 
     /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived.
@@ -903,13 +902,12 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Where the stack stands below a function and its `arguments` arguments, which are the function's own slots.
-    fn call_floor(&self, arguments: usize) -> Result<usize, VmAbort> {
+    fn call_floor(&mut self, arguments: usize) -> Result<usize, VmAbort> {
         let needed = arguments.saturating_add(1);
         let held = self.slots();
         let floor = self.story.stack.len().checked_sub(needed);
-        floor
-            .filter(|_| needed <= held)
-            .ok_or(VmAbort::StackUnderflow { needed, held })
+        let floor = floor.filter(|_| needed <= held);
+        floor.ok_or_else(|| self.story.end(VmAbort::StackUnderflow { needed, held }))
     }
 
     /// The error that says `message`, for the function to return.
@@ -1167,6 +1165,26 @@ mod tests {
         assert_eq!(returned.first(), Some(&table), "{returned:?}");
     }
 
+    fn keeps_under_no_key(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(0, 0)?;
+        let _ = context.story.heap.take_dirty();
+        let refused = [Value::Nil, Value::Number(f64::NAN)]
+            .map(|key| context.keep(table, key, Value::Bool(true)).is_err());
+        let untouched = context.story.heap.take_dirty().tables.is_empty();
+        context.push(Value::Bool(refused == [true; 2] && untouched));
+        Ok(1)
+    }
+
+    #[test]
+    fn a_key_no_table_takes_is_refused_before_a_write_of_the_function_s_own_is_noted() {
+        let code = [Code::call_std("keeps_under_no_key", 0), Code::Return];
+
+        assert_eq!(
+            calling("keeps_under_no_key", keeps_under_no_key, &code),
+            Ok(Vec::from([SurfaceValue::Bool(true)]))
+        );
+    }
+
     fn guards(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let kept = context.push(Value::Number(1.0));
         context.push(context.value(0));
@@ -1405,25 +1423,43 @@ mod tests {
         Err(context.error("after"))
     }
 
+    fn overreaches_and_raises(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let _ = context.call(context.slots());
+        let _ = context.call(context.slots().saturating_add(5));
+        context.push(context.value(0));
+        context.call(0)?;
+        Err(context.error("after"))
+    }
+
     #[test]
     fn an_error_that_ends_the_story_is_not_caught_as_one_the_function_raised_after_it() {
-        let mut library = fixture::library();
-        library.define("raises_after", Builtin::new(raises_after));
-        library.define("overreaches", Builtin::new(overreaches));
-        let code = [
-            Code::get("raises_after"),
-            Code::get("aborts"),
-            Code::call_std("pcall", 2),
-            Code::Return,
-        ];
-        let aborts =
-            Function::named("aborts").body(&[Code::call_std("overreaches", 0), Code::Return]);
-        let story = fixture::story(&[aborts, fixture::main(&code)]);
+        let ending = |function: &str| {
+            let mut library = fixture::library();
+            library.define("raises_after", Builtin::new(raises_after));
+            library.define(
+                "overreaches_and_raises",
+                Builtin::new(overreaches_and_raises),
+            );
+            library.define("overreaches", Builtin::new(overreaches));
+            let code = [
+                Code::get(function),
+                Code::get("aborts"),
+                Code::call_std("pcall", 2),
+                Code::Return,
+            ];
+            let aborts =
+                Function::named("aborts").body(&[Code::call_std("overreaches", 0), Code::Return]);
+            let story = fixture::story(&[aborts, fixture::main(&code)]);
+            fixture::called(&mut fixture::vm_with(&story, library), "main")
+        };
+        let short = |needed: u32, held: u32| {
+            Err(alloc::format!(
+                "The instruction takes {needed} values off the stack, and the stack holds {held}."
+            ))
+        };
 
-        assert_eq!(
-            fixture::called(&mut fixture::vm_with(&story, library), "main"),
-            Err("The instruction takes 1 values off the stack, and the stack holds 0.".into())
-        );
+        assert_eq!(ending("raises_after"), short(1, 0));
+        assert_eq!(ending("overreaches_and_raises"), short(2, 1));
     }
 
     /// Calls its first argument with an iterator that no slot holds as the handler of its errors.
