@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { liveDeps } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
 import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
 import * as cp from "../../../skills/orchestrate-issues/checkpoint.mjs";
 import * as ig from "../../../skills/orchestrate-issues/integration.mjs";
@@ -18,6 +19,8 @@ const github = {
   create: (issue, body) => { const c = { id: comments.size + 1, issue, body, url: `https://example.invalid/${comments.size + 1}` }; comments.set(c.id, c); return c; },
   update: (id, body) => Object.assign(comments.get(id), { body }),
 };
+const noGh = (base) => (cmd, ...rest) => (cmd === "gh" ? { status: 1, out: "", err: "no GitHub here" } : base(cmd, ...rest));
+const cleanup = { over: { exec: noGh(liveDeps.exec), execAsync: noGh(liveDeps.execAsync), tmpdir: () => tmp, processes: () => ({ ok: true, list: [] }) } };
 const GB = 2 ** 30, REPO = "acme/widgets", DAY = 24 * 60 * 60 * 1000;
 
 try {
@@ -37,8 +40,8 @@ try {
   const branchOf = (n) => `refs/heads/orchestrate-state/issue-${n}`, tagOf = (n) => `refs/tags/orchestrate-state/issue-${n}`;
 
   const start = (issue, coordinator = "local_a") => {
-    const dir = path.join(tmp, `private-${issue}`);
-    fs.mkdirSync(dir);
+    const dir = path.join(tmp, `run-${issue}`, "private");
+    fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify({ issue }));
     const record = path.join(dir, "run.json");
     run.initRecord({ record, checkout: src, repository: REPO, issue, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: `Use orchestrate-issues for #${issue}.`, merging: "coordinator" }, { defaults: run.readWriterDefaults(), freeBytes: 100 * GB, totalMemory: 64 * GB });
@@ -46,12 +49,12 @@ try {
     assert.equal(enabled.checkpoint.saved, true);
     return { record, dir, first: enabled.checkpoint.commit, pointer: run.pointerFile(src, REPO, issue) };
   };
-  const retire = (r, issue, coordinator = "local_a") => ig.main(["retire", "--record", r.record, "--coordinator", coordinator, "--expect-revision", String(run.readRecord(r.record).revision), "--evidence", "finished"], { github, clientFor: () => ({}), gitFor: () => ({}), snapshotFor: () => () => ({ repository: REPO, issue: { number: issue }, tickets: [] }), scopeFor: () => () => ({}) });
+  const retire = (r, issue, coordinator = "local_a") => ig.main(["retire", "--record", r.record, "--coordinator", coordinator, "--expect-revision", String(run.readRecord(r.record).revision), "--evidence", "finished"], { github, clientFor: () => ({}), gitFor: () => ({}), snapshotFor: () => () => ({ repository: REPO, issue: { number: issue }, tickets: [] }), scopeFor: () => () => ({}), cleanup });
 
   const a = start(40);
   assert.equal(refs().get(branchOf(40)), a.first);
   assert.match(localRefs(), /issue-40/);
-  const retired = retire(a, 40);
+  const retired = await retire(a, 40);
   assert.deepEqual([retired.retired, retired.removed, retired.checkpoint.saved], [true, true, true]);
   const last = retired.checkpoint.commit;
   assert.notEqual(last, a.first, "the retirement saved one more checkpoint");
@@ -69,15 +72,15 @@ try {
   assert.equal(localRefs(), "", "reading the archive leaves no local ref");
   assert.match(cp.renderSummary({ checkpoint: found.checkpoint, commit: last }, REPO), /the run retired, so this name is a tag/);
 
-  const second = path.join(tmp, "second-private");
-  fs.mkdirSync(second);
+  const second = path.join(tmp, "run-40-again", "private");
+  fs.mkdirSync(second, { recursive: true });
   fs.writeFileSync(path.join(second, "owner.json"), JSON.stringify({ issue: 40 }));
   const b = { record: path.join(second, "run.json"), dir: second };
   const resumed = cp.resume({ record: b.record, checkout: src, repository: REPO, issue: 40, coordinator: "local_b", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #40.", merging: "coordinator", evidence: "the parent issue was reopened" }, { github });
   assert.equal(refs().get(branchOf(40)), resumed.commit, "a takeover of an archived run publishes on the branch again");
   assert.equal(git(src, "rev-parse", `${resumed.commit}^1`), last, "and continues the archived history");
   assert.equal(refs().get(tagOf(40)), last);
-  const again = retire(b, 40, "local_b");
+  const again = await retire(b, 40, "local_b");
   assert.deepEqual([refs().has(branchOf(40)), refs().get(tagOf(40))], [false, again.checkpoint.commit], "the second retirement moves the same tag forward");
   git(src, "merge-base", "--is-ancestor", last, again.checkpoint.commit);
 
@@ -85,12 +88,12 @@ try {
   const hook = path.join(remote, "hooks", "update");
   fs.mkdirSync(path.dirname(hook), { recursive: true });
   fs.writeFileSync(hook, "#!/bin/sh\ncase \"$1\" in refs/tags/*) exit 1;; esac\nexit 0\n", { mode: 0o755 });
-  assert.throws(() => retire(c, 41), /its state branch was not archived \(.*\); the pointer and the record folder stay\. Run retire again/);
+  await assert.rejects(() => retire(c, 41), /its state branch was not archived \(.*\); the pointer and the record folder stay\. Run retire again/);
   assert.ok(refs().get(branchOf(41)), "a refused archive leaves the state branch");
   assert.equal(refs().has(tagOf(41)), false);
   assert.ok(fs.existsSync(c.record) && fs.existsSync(c.pointer), "and the pointer and record, for another try");
   fs.unlinkSync(hook);
-  assert.equal(retire(c, 41).archive.archived, true, "the retry finishes the retirement");
+  assert.equal((await retire(c, 41)).archive.archived, true, "the retry finishes the retirement");
   assert.equal(refs().has(branchOf(41)), false);
 
   const d = start(42);
@@ -99,7 +102,7 @@ try {
   assert.equal(refs().get(branchOf(42)), saves, "a branch that is not at the named checkpoint stays");
   const failing = path.join(tmp, "unsaved");
   git(src, "remote", "set-url", "--push", "origin", failing);
-  assert.throws(() => retire(d, 42), /its checkpoint was not saved/);
+  await assert.rejects(() => retire(d, 42), /its checkpoint was not saved/);
   git(src, "remote", "set-url", "--push", "origin", remote);
   assert.deepEqual([refs().get(branchOf(42)), refs().has(tagOf(42))], [saves, false], "nothing is archived before the last checkpoint is saved");
 
