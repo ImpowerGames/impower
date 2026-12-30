@@ -300,11 +300,12 @@ test('fixture absence waits for a recorded process that is still exiting and fai
     return {child,close:new Promise(resolve=>child.once('close',resolve))};
   };
   const exiting=live();
-  assert.ok(processIdentity(exiting.child.pid),'The recorded fixture is still live when absence is checked');
-  const absent=absence(inventory);
-  exiting.child.stdin.end();
-  await absent;
-  await exiting.close;
+  try {
+    assert.ok(processIdentity(exiting.child.pid),'The recorded fixture is still live when absence is checked');
+    const absent=absence(inventory);
+    exiting.child.stdin.end();
+    await absent;
+  } finally {exiting.child.kill();await exiting.close;}
   fs.rmSync(inventory);
   const stuck=live();
   try {
@@ -407,9 +408,10 @@ test('tree proof refuses a replaced physical attempt root',{skip:!supported},()=
 test('native supervisor owns normal exits, timeouts, and fast detached descendants',{skip:!supported,timeout:stuckCase},async()=>{
   const sentinelDirectory=scratch(),sentinelInventory=path.join(sentinelDirectory,'sentinel.jsonl');
   const sentinel=spawn(process.execPath,[fixture,'sentinel',sentinelInventory],{stdio:['pipe','ignore','ignore'],windowsHide:true});
-  await until(()=>records(sentinelInventory).length===1);
-  const sentinelIdentity=processIdentity(sentinel.pid);
+  const sentinelClosed=new Promise(resolve=>sentinel.once('close',resolve));
   try {
+    await until(()=>records(sentinelInventory).length===1);
+    const sentinelIdentity=processIdentity(sentinel.pid);
     for(const mode of ['exit0','exit7','loop','leak','detach']) {
       const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
       const recorded=mode==='detach'?3:mode==='leak'?2:1,leaves=mode==='leak'||mode==='detach';
@@ -428,10 +430,7 @@ test('native supervisor owns normal exits, timeouts, and fast detached descendan
       await absence(inventory);
       assert.deepEqual(processIdentity(sentinel.pid),sentinelIdentity,'Unrelated exact PID/start sentinel survived');
     }
-  } finally {
-    const closed=new Promise(resolve=>sentinel.once('close',resolve));
-    sentinel.kill();await closed;
-  }
+  } finally {sentinel.kill();await sentinelClosed;}
 });
 
 test('reached authorization refusal never starts an engine',{skip:!supported,timeout:stuckCase},async()=>{
