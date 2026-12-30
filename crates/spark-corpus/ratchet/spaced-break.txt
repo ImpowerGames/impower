@@ -1,8 +1,16 @@
 a-block-whose-body-is-only-adds-no-beat-that-waits
+a-break-on-a-glued-continuation-ends-the-joined-beat
+a-break-on-a-glued-continuation-ends-the-joined-beat-2
+a-continuation-held-open-by-a-trailing-chain-keeps-the-cue
+a-continuation-held-open-by-a-trailing-chain-keeps-the-cue-2
+a-line-s-tags-stay-with-the-beat-its-line-end-break-ends
 a-lone-after-a-dialogue-line-is-a-beat-with-no-text-that-pauses
 a-lone-inside-a-block-splits-it-without-an-empty-beat
 a-mid-line-break-splits-a-dialogue-line-into-two-beats-with-the-same-cue
 a-mid-line-break-splits-every-display-line-type
+a-picture-line-ending-in-pauses
 each-of-and-the-of-is-a-break
 hello-is-a-lone-followed-by-a-hello-line
+the-that-closes-a-text-command-is-not-a-break
 two-breaks-in-a-row-keep-the-empty-beat-between-them
+writes-a-literal-spaced

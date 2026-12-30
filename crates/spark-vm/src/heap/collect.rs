@@ -396,7 +396,8 @@ mod tests {
 
     use crate::heap::{Closure, Counts, Heap, NativeIterator, Table, TableId, Userdata};
     use crate::native::BuiltinId;
-    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
+    use crate::story_part::StoryPart;
+    use crate::value::{SurfaceValue, SymbolRef, Value};
 
     fn link(heap: &mut Heap, from: TableId, key: f64, to: Value) {
         let mut table = heap.table_mut(from).unwrap();

@@ -1,22 +1,24 @@
 //! Linking: what a program's instructions name, resolved once when a VM is made of the program.
 //!
-//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each function is entered and how it takes its arguments, and which globals a story begins with slots for. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
+//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each function is entered and how it takes its arguments, which globals a story begins with slots for, and the tags and directives that a line's marks name. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
 use spark_program::{
-    Address, Assignment, Constant, DoneForm, Instruction, Place, PointerScope, Program, StrForm,
-    StringIndex, SymbolId, SymbolKind, TableForm,
+    Address, Assignment, Constant, DoneForm, Instruction, Mark, Place, PointerScope, Program,
+    StrForm, StringIndex, SymbolId, SymbolKind, TableForm,
 };
 
 use super::flow::Position;
 use super::place::{self, Placed};
 use crate::error::LinkError;
 use crate::native::{BuiltinId, Counted, Library, Parameters};
+use crate::story_part::{CompiledDirective, CompiledTag, directive_of, tag_of};
 
 /// The name under which a script reads the table of its globals.
 pub(super) const GLOBALS_TABLE: &[u8] = b"_G";
@@ -105,9 +107,11 @@ pub(crate) struct GlobalName {
 }
 
 /// What linking resolved of one program against one library.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Linked {
     names: Box<[Name]>,
+    tags: Box<[Option<Arc<CompiledTag>>]>,
+    directives: Box<[Option<Arc<CompiledDirective>>]>,
     targets: Box<[Option<Target>]>,
     globals: Box<[GlobalName]>,
     flows: BTreeMap<Box<[u8]>, SymbolId>,
@@ -135,6 +139,16 @@ impl Linked {
         self.flows.get(name).copied()
     }
 
+    /// The tag at `index` of the program's, or `None` when it holds no such tag.
+    pub(crate) fn tag(&self, index: u32) -> Option<Arc<CompiledTag>> {
+        self.tags.get(index as usize)?.clone()
+    }
+
+    /// The directive at `index` of the program's, or `None` when it holds no such directive.
+    pub(crate) fn directive(&self, index: u32) -> Option<Arc<CompiledDirective>> {
+        self.directives.get(index as usize)?.clone()
+    }
+
     /// The globals a story begins with slots for, in the order of their slots.
     pub(crate) fn globals(&self) -> &[GlobalName] {
         &self.globals
@@ -147,9 +161,15 @@ impl Linked {
 ///
 /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, and [`LinkError::Instruction`] when it holds an instruction this VM does not run yet.
 pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkError> {
+    let tags = program.tags().iter();
+    let directives = program.directives().iter();
     let mut linker = Linker {
         program,
         library,
+        tags: tags.map(|tag| tag_of(tag).map(Arc::new)).collect(),
+        directives: directives
+            .map(|directive| directive_of(directive).map(Arc::new))
+            .collect(),
         names: vec![Name::default(); program.strings().len()],
         globals: Vec::new(),
         slots: BTreeMap::new(),
@@ -180,6 +200,8 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
     let flows = linker.flows.iter();
     Ok(Linked {
         names: linker.names.into_boxed_slice(),
+        tags: linker.tags,
+        directives: linker.directives,
         targets: targets.collect(),
         globals: linker.globals.into_boxed_slice(),
         flows: flows
@@ -236,6 +258,8 @@ fn target_of(program: &Program, number: u32) -> Option<Target> {
 struct Linker<'program> {
     program: &'program Program,
     library: &'program Library,
+    tags: Box<[Option<Arc<CompiledTag>>]>,
+    directives: Box<[Option<Arc<CompiledDirective>>]>,
     names: Vec<Name>,
     globals: Vec<GlobalName>,
     slots: BTreeMap<Vec<u8>, GlobalSlot>,
@@ -267,7 +291,19 @@ impl<'program> Linker<'program> {
             Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
                 self.function(name)?;
             }
+            Instruction::Run(mark) if !self.is_read(mark) => {
+                return Err(LinkError::Instruction { address });
+            }
             Instruction::LineStart(_)
+            | Instruction::Text(_)
+            | Instruction::Newline
+            | Instruction::Out
+            | Instruction::BeginTag
+            | Instruction::EndTag
+            | Instruction::Tag(_)
+            | Instruction::BeginString
+            | Instruction::EndString(_)
+            | Instruction::Run(_)
             | Instruction::Str {
                 form: StrForm::String,
                 ..
@@ -305,16 +341,7 @@ impl<'program> Linker<'program> {
             | Instruction::EnterBlock(_)
             | Instruction::Leave(_)
             | Instruction::Done(DoneForm::Always) => {}
-            Instruction::Text(_)
-            | Instruction::Newline
-            | Instruction::Out
-            | Instruction::BeginTag
-            | Instruction::EndTag
-            | Instruction::Tag(_)
-            | Instruction::BeginString
-            | Instruction::EndString(_)
-            | Instruction::Run(_)
-            | Instruction::Const(Constant::Cleared)
+            Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
                 ..
@@ -340,6 +367,19 @@ impl<'program> Linker<'program> {
             | Instruction::End => return Err(LinkError::Instruction { address }),
         }
         Ok(())
+    }
+
+    /// Whether the tag or the directive that `mark` names is one that a line can show.
+    fn is_read(&self, mark: Mark) -> bool {
+        let at = |index: u32| index as usize;
+        match mark {
+            Mark::Tag(tag) => self.tags.get(at(tag)).is_some_and(Option::is_some),
+            Mark::Directive(directive) | Mark::DirectiveOpen(directive) => {
+                let directive = self.directives.get(at(directive));
+                directive.is_some_and(Option::is_some)
+            }
+            Mark::Raw(_) | Mark::ValueOpen | Mark::ValueClose | Mark::DirectiveClose => true,
+        }
     }
 
     /// The bytes of the string `string` of the program.

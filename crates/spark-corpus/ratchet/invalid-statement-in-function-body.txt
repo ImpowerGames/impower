@@ -1,6 +1,19 @@
+calls-a-name-or-a-call-with-the-strings-and-tables-on-the-lines-after-it
+calls-the-result-of-a-call-with-the-argument-on-the-next-line
+calls-the-result-with-each-argument-on-the-lines-after-a-callee
+calls-the-value-of-a-declaration-of-a-string-s-call-with-a-stri-0f9d9a55
+calls-the-value-of-a-declaration-with-a-string-or-table-on-the-next-line
+calls-the-value-of-a-reassignment-with-a-string-or-table-on-the-e26613de
+calls-the-value-of-a-return-with-a-string-or-table-on-the-next-line
+calls-the-value-of-a-table-field-with-a-string-or-table-on-the-next-line
+calls-the-value-of-a-value-after-a-line-ending-with-a-string-or-b8551591
 closes-a-block-at-an-end-that-follows-a-token-with-no-space
 ends-a-line-that-is-not-a-statement-before-a-block-comment-that-runs-on
 ends-a-line-that-is-not-a-statement-before-a-quoted-string-that-runs-on
+gives-a-declaration-the-values-on-the-next-line
+gives-a-negative-value-after-a-line-ending-its-value-on-the-nex-3d48225a
+gives-a-reassignment-the-values-on-the-next-line
+gives-a-typed-declaration-whose-ends-its-line-its-value-on-the-c3bb8f87
 keeps-an-end-in-a-string-or-a-comment-inside-the-line-so-the-fu-6fcf2790
 keeps-an-end-in-a-string-or-a-comment-inside-the-line-so-the-fu-6fcf2790-2
 leaves-a-narrative-reassignment-at-its-line-so-the-story-line-a-fef61461
@@ -13,3 +26,6 @@ reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-6
 reports-a-line-that-is-not-a-statement-once-when-a-long-string-ce14db42
 reports-a-that-no-name-follows-once-when-the-next-line-is-a-comma-list
 reports-the-lines-of-a-type-function-s-body-that-are-not-statements
+runs-the-statement-on-the-line-of-a-next-line-argument-after-a-6620cdcc
+runs-the-statement-on-the-line-of-a-next-line-argument-after-a-semicolon
+runs-the-statement-on-the-line-of-a-next-line-argument-with-not-c3113d1f

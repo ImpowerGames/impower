@@ -20,7 +20,8 @@ use crate::heap::{
 };
 use crate::literal::Literal;
 use crate::native::BuiltinId;
-use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
+use crate::story_part::StoryPart;
+use crate::value::{SurfaceValue, SymbolRef, Value};
 
 /// A table of a story, as code outside the VM names it.
 ///
@@ -589,7 +590,8 @@ mod tests {
     use crate::heap::{Closure, Heap, NativeIterator, Table, TableId, Tracking, Userdata};
     use crate::literal::{Literal, LiteralEntry, LiteralTable};
     use crate::native::BuiltinId;
-    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
+    use crate::story_part::StoryPart;
+    use crate::value::{SurfaceValue, SymbolRef, Value};
 
     fn table(heap: &mut Heap) -> TableId {
         heap.new_table(Table::new())

@@ -25,7 +25,7 @@ replace layout dialogue {
   content #clear { text }
 }
 
-layout stage {
+replace layout stage {
   portrait { image }
 }
 

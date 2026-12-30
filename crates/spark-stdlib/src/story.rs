@@ -1,21 +1,344 @@
 //! The functions Sparkdown adds for telling a story.
+//!
+//! `display` is how a story shows anything: the compiler writes each line of a script as a call of it with one display table, whose entries say what the line shows and how it ends. A beat hands that table on as it is, so whatever shows the beat reads the same entries.
 
+use alloc::vec::Vec;
+
+use spark_vm::LineEnd;
+use spark_vm::heap::TableId;
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
+use spark_vm::value::Value;
+
+/// What a line that begins with `..` is warned of where no line before it can be joined.
+const NOT_JOINED: &str = "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
     library.define("display", Builtin::new(display).uncounted());
+    library.define("__unjoined", Builtin::new(unjoined).uncounted());
 }
 
-/// `display(table)` shows a line: the table is shown with the line's beat, its `text` is the line's text, and the line ends.
+/// `display(table)` shows a line: the table is shown with the line's beat, its `text` is the line's text, and the strings of its `tags` are the beat's tags. Where the table has `parts`, they are joined into its `text`, and a table among them that has a `tag` adds that to its `tags`.
+///
+/// The table says how the line ends by an entry that is true:
+///
+/// | Entry | The line |
+/// | --- | --- |
+/// | `continues` | joins the line before it, or is warned of where that line does not let it and no longer says that it `continues` |
+/// | `open` | does not end, so whatever is shown next goes on with it |
+/// | `glue` | offers its end to a line that `continues` |
+/// | `caption` | holds its end for the menu that shows it |
+/// | `extend` | ends, and the next line may still say that it `continues` |
+fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let Some(table) = context.table(0) else {
+        context.end_line(LineEnd::Written);
+        return Ok(0);
+    };
+    let table = join_parts(context, table)?;
+    let table = join_line(context, table)?;
+    show_tags(context, table);
+    context.show(table);
+    if !says(context, table, b"open") {
+        let end = if says(context, table, b"glue") {
+            LineEnd::Offered
+        } else if says(context, table, b"caption") {
+            LineEnd::Held
+        } else if says(context, table, b"extend") {
+            LineEnd::Extended
+        } else {
+            LineEnd::Written
+        };
+        context.end_line(end);
+    }
+    Ok(0)
+}
+
+/// `__unjoined()` warns that a line which begins with `..` joins no line, where the compiler has found that none can come before it.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "a library function returns a result, whether or not it can fail"
 )]
-fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    if let Some(table) = context.table(0) {
-        context.show(table);
-    }
-    context.end_line();
+fn unjoined(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.warn(NOT_JOINED);
     Ok(0)
+}
+
+/// What `table` holds under the string `key`.
+fn entry(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> Value {
+    let key = context.string(key);
+    context.raw_get(table, key)
+}
+
+/// Whether `table` holds true under the string `key`.
+fn says(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> bool {
+    entry(context, table, key) == Value::Bool(true)
+}
+
+/// The table to write to in the place of `table`: itself, or a copy where it is frozen, which stands in the call's first slot from then on.
+fn writable(context: &mut NativeContext<'_>, table: TableId) -> TableId {
+    if !context.is_frozen(table) {
+        return table;
+    }
+    let copy = context.copy_table(table).unwrap_or(table);
+    context.set(0, Value::Table(copy));
+    copy
+}
+
+/// The values of `table`, in the order of their keys as numbers. A value whose key reads as no number comes after them.
+fn in_order(context: &NativeContext<'_>, table: TableId) -> Vec<Value> {
+    let entries = context.entries(table).into_iter();
+    let mut entries: Vec<(f64, Value)> = entries
+        .map(|(key, value)| (context.number(key).unwrap_or(f64::NAN), value))
+        .collect();
+    entries.sort_by(|(left, _), (right, _)| left.total_cmp(right));
+    entries.into_iter().map(|(_, value)| value).collect()
+}
+
+/// Joins the `parts` of `table` into its `text`, and the tags among them into its `tags`, and gives the table that holds them. A table with no `parts` is given back as it is.
+fn join_parts(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId, NativeFault> {
+    let Value::Table(parts) = entry(context, table, b"parts") else {
+        return Ok(table);
+    };
+    let parts = in_order(context, parts);
+    let mut tags = Vec::new();
+    for part in &parts {
+        if let Value::Table(part) = part {
+            let tag = entry(context, *part, b"tag");
+            if context.bytes(tag).is_some() {
+                tags.push(tag);
+            }
+        }
+    }
+    let table = writable(context, table);
+    let text = context.story_text(&parts);
+    let key = context.string(b"text");
+    context.raw_set(table, key, text)?;
+    if !tags.is_empty() {
+        let listed = context.new_table(tags.len(), 0)?;
+        for (tag, place) in tags.into_iter().zip(1_u32..) {
+            context.raw_set(listed, Value::Number(f64::from(place)), tag)?;
+        }
+        let key = context.string(b"tags");
+        context.raw_set(table, key, Value::Table(listed))?;
+    }
+    Ok(table)
+}
+
+/// Joins the line that `table` shows to the line before it where the table says that it `continues`, and gives the table to show. Where it joins none, the script is warned and the table shown says nothing of it.
+fn join_line(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId, NativeFault> {
+    if !says(context, table, b"continues") || context.join_line() {
+        return Ok(table);
+    }
+    context.warn(NOT_JOINED);
+    let table = writable(context, table);
+    let key = context.string(b"continues");
+    context.raw_set(table, key, Value::Nil)?;
+    Ok(table)
+}
+
+/// Writes the strings among the `tags` of `table` as the beat's tags.
+fn show_tags(context: &mut NativeContext<'_>, table: TableId) {
+    if let Value::Table(tags) = entry(context, table, b"tags") {
+        for tag in in_order(context, tags) {
+            context.show_tag(tag);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::{String, ToString};
+    use alloc::sync::Arc;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, CorpusHost, Packed};
+    use spark_program::Program;
+    use spark_vm::native::{Builtin, NativeContext, NativeFault};
+    use spark_vm::{Beat, RunOptions, Severity, Stop, StoryPart, SurfaceValue, Vm, VmOptions};
+
+    use super::NOT_JOINED;
+
+    fn freeze(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        if let Some(table) = context.table(0) {
+            context.freeze(table);
+        }
+        Ok(0)
+    }
+
+    /// The code that makes a display table of `text` whose entries `says` are each true.
+    fn table(text: &str, says: &[&str]) -> Vec<Code> {
+        let mut code = Vec::from([Code::str("text"), Code::StoryText(text.into())]);
+        for entry in says {
+            code.extend([Code::str(entry), Code::True]);
+        }
+        let pairs = u32::try_from(says.len() + 1).unwrap();
+        code.push(Code::MakeTable { pairs });
+        code
+    }
+
+    fn shown(text: &str, says: &[&str]) -> Vec<Code> {
+        let mut code = table(text, says);
+        code.push(Code::run_std("display", 1));
+        code
+    }
+
+    /// A VM of a story of one scene, whose code is `code`.
+    fn vm(code: &[Vec<Code>]) -> Vm<CorpusHost> {
+        let mut code = code.concat();
+        code.push(Code::Done);
+        let program = Program::from_bytes(&Packed::of_scene(&code).pack()).unwrap();
+        let mut library = crate::library();
+        library.define("freeze", Builtin::new(freeze));
+        let made = Vm::new(
+            Arc::new(program),
+            Arc::new(library),
+            CorpusHost,
+            VmOptions::default(),
+        );
+        made.unwrap().0
+    }
+
+    /// Each beat of the story `vm` plays, the one it leaves at its end last, and what it was warned of.
+    fn played(vm: &mut Vm<CorpusHost>) -> (Vec<Beat>, Vec<String>) {
+        let mut beats = Vec::new();
+        let mut warned = Vec::new();
+        loop {
+            let ran = vm.run(&RunOptions::default());
+            for raised in ran.diagnostics {
+                assert_eq!(raised.severity, Severity::Warning);
+                assert!(raised.address.is_some());
+                warned.push(raised.message);
+            }
+            match ran.stop {
+                Stop::Beat { beat } => beats.push(beat),
+                Stop::Ended { last, .. } => {
+                    beats.extend(last);
+                    return (beats, warned);
+                }
+                Stop::StepLimit | Stop::DepthLimit => panic!("the run was given no limit"),
+            }
+        }
+    }
+
+    fn texts(beats: &[Beat]) -> Vec<String> {
+        let text = |beat: &Beat| {
+            let parts = beat.parts.iter().map(|part| {
+                let StoryPart::Text { text } = part else {
+                    panic!("{part:?}");
+                };
+                String::from_utf8(text.to_vec()).unwrap()
+            });
+            parts.collect()
+        };
+        beats.iter().map(text).collect()
+    }
+
+    /// The text of each beat, and how many lines were warned that they join none.
+    fn lines(code: &[Vec<Code>]) -> (Vec<String>, usize) {
+        let (beats, warned) = played(&mut vm(code));
+        assert!(warned.iter().all(|warning| warning == NOT_JOINED));
+        (texts(&beats), warned.len())
+    }
+
+    fn expected(texts: &[&str], warned: usize) -> (Vec<String>, usize) {
+        (texts.iter().map(ToString::to_string).collect(), warned)
+    }
+
+    #[test]
+    fn a_line_ends_as_its_table_says() {
+        let after = |says: &[&str], next: &[&str]| lines(&[shown("a", says), shown("b", next)]);
+        let apart = |warned| expected(&["a\n", "b\n"], warned);
+        let joined = expected(&["ab\n"], 0);
+
+        assert_eq!(after(&[], &[]), apart(0));
+        assert_eq!(after(&[], &["continues"]), apart(1));
+        assert_eq!(after(&["open"], &[]), joined);
+        assert_eq!(after(&["open"], &["continues"]), joined);
+        assert_eq!(after(&["glue"], &[]), apart(0));
+        assert_eq!(after(&["glue"], &["continues"]), joined);
+        assert_eq!(after(&["caption"], &[]), apart(0));
+        assert_eq!(after(&["caption"], &["continues"]), apart(1));
+        assert_eq!(after(&["extend"], &["continues"]), apart(0));
+        assert_eq!(lines(&[shown("a", &["glue"])]), expected(&["a"], 0));
+    }
+
+    #[test]
+    fn a_line_that_joins_none_no_longer_says_that_it_continues_and_a_frozen_table_stays_as_it_is() {
+        let says = |table: &SurfaceValue| {
+            let SurfaceValue::Map(entries) = table else {
+                panic!("{table:?}");
+            };
+            entries.iter().any(|(key, _)| **key == *b"continues")
+        };
+        for frozen in [false, true] {
+            let mut code = table("a", &["continues"]);
+            code.push(Code::set("line"));
+            if frozen {
+                code.extend([Code::get("line"), Code::run_std("freeze", 1)]);
+            }
+            code.extend([Code::get("line"), Code::run_std("display", 1)]);
+            let mut vm = vm(&[code]);
+
+            let (beats, warned) = played(&mut vm);
+
+            assert_eq!(warned, [NOT_JOINED]);
+            assert!(!says(&beats[0].display[0]), "frozen: {frozen}");
+            assert_eq!(says(&vm.global("line").unwrap()), frozen);
+        }
+    }
+
+    #[test]
+    fn the_parts_of_a_table_are_its_text_and_the_tags_among_them_its_tags() {
+        let code = [
+            Code::str("parts"),
+            Code::Int(3),
+            Code::str(r"\*c"),
+            Code::Int(1),
+            Code::StoryText(r"a\* ".into()),
+            Code::Int(2),
+            Code::str("tag"),
+            Code::str("loud"),
+            Code::MakeTable { pairs: 1 },
+            Code::MakeTable { pairs: 3 },
+            Code::MakeTable { pairs: 1 },
+            Code::run_std("display", 1),
+        ];
+
+        let (beats, _) = played(&mut vm(&[code.to_vec()]));
+
+        assert_eq!(texts(&beats), ["a* \\*c\n"]);
+        assert_eq!(beats[0].tags, [b"loud"[..].into()]);
+        let SurfaceValue::Map(entries) = &beats[0].display[0] else {
+            panic!("a table")
+        };
+        let keys: Vec<_> = entries.iter().map(|(key, _)| &**key).collect();
+        assert_eq!(keys, [&b"parts"[..], b"text", b"tags"]);
+    }
+
+    #[test]
+    fn the_strings_of_a_table_s_tags_are_the_beat_s_in_the_order_of_their_keys() {
+        let code = [
+            Code::str("tags"),
+            Code::Int(9),
+            Code::str("last"),
+            Code::Int(1),
+            Code::str("first"),
+            Code::Int(2),
+            Code::True,
+            Code::MakeTable { pairs: 3 },
+            Code::MakeTable { pairs: 1 },
+            Code::run_std("display", 1),
+        ];
+
+        let (beats, _) = played(&mut vm(&[code.to_vec()]));
+
+        assert_eq!(beats[0].tags, [b"first"[..].into(), b"last"[..].into()]);
+    }
+
+    #[test]
+    fn a_line_the_compiler_found_to_join_none_is_warned_of() {
+        let code = Vec::from([Code::run_std("__unjoined", 0)]);
+
+        assert_eq!(lines(&[code, shown("a", &[])]), expected(&["a\n"], 1));
+    }
 }

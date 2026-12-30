@@ -112,6 +112,7 @@ import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/util
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
+import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
@@ -337,12 +338,6 @@ type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
 interface PreviewReplay {
   id: number;
   cutscene?: Cutscene;
-}
-
-interface ImageEffect {
-  element: HTMLElement;
-  animations: Animation[];
-  after?: AnimationPlayer;
 }
 
 const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
@@ -4882,6 +4877,15 @@ export default class UIManager extends Manager {
     }
     if (AnimateElementsMessage.type.isRequest(msg)) {
       const params = msg.params;
+      if (params.settle) {
+        for (const effect of params.effects) {
+          const element = this.getElement(effect.element);
+          if (element) {
+            this._presence.settleFollowed(element);
+          }
+        }
+        return AnimateElementsMessage.type.result([]);
+      }
       const player = new AnimationPlayer(this._theme, this._hold);
       const validEffects: number[] = [];
       const played: ReturnType<AnimationPlayer["add"]> = [];
@@ -6019,6 +6023,41 @@ export default class UIManager extends Manager {
     return write && kept.size === write.count ? kept : undefined;
   }
 
+  protected keepImages(targetEls: HTMLElement[], instructions: WriteImageInstruction[]) {
+    if (
+      instructions.some((i) => i.content?.video && !i.content.video.preview)
+    ) {
+      for (const el of targetEls) {
+        for (const imageEl of this.getContentElements(el, "image")) {
+          for (const video of Array.from(
+            imageEl.querySelectorAll("video.object"),
+          ) as HTMLVideoElement[]) {
+            if (!(video as any).__sdMovie) {
+              video.currentTime = 0;
+              this.startMovie(video);
+            }
+          }
+        }
+      }
+    }
+    const epoch = instructions.find(({ content }) => content?.morph)?.content?.morph?.epoch;
+    for (const el of targetEls) {
+      for (const { els } of this.pictureTargets(el)) {
+        for (const contentEl of els) {
+          for (const child of Array.from(contentEl.children)) {
+            const shown = shownOf(child);
+            if (shown) {
+              shown.write.owner = this;
+              if (epoch !== undefined) {
+                renewMorph(child, epoch);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   protected async writeImage(
     target: string,
     instructions: WriteImageInstruction[],
@@ -6053,38 +6092,7 @@ export default class UIManager extends Manager {
             (el as any).__sdImgRev === ((el as any).__sdRev ?? 0),
         ))
     ) {
-      if (
-        instructions.some((i) => i.content?.video && !i.content.video.preview)
-      ) {
-        for (const el of targetEls) {
-          for (const imageEl of this.getContentElements(el, "image")) {
-            for (const video of Array.from(
-              imageEl.querySelectorAll("video.object"),
-            ) as HTMLVideoElement[]) {
-              if (!(video as any).__sdMovie) {
-                video.currentTime = 0;
-                this.startMovie(video);
-              }
-            }
-          }
-        }
-      }
-      const epoch = instructions.find(({ content }) => content?.morph)?.content?.morph?.epoch;
-      for (const el of targetEls) {
-        for (const { els } of this.pictureTargets(el)) {
-          for (const contentEl of els) {
-            for (const child of Array.from(contentEl.children)) {
-              const shown = shownOf(child);
-              if (shown) {
-                shown.write.owner = this;
-                if (epoch !== undefined) {
-                  renewMorph(child, epoch);
-                }
-              }
-            }
-          }
-        }
-      }
+      this.keepImages(targetEls, instructions);
       return;
     }
     for (const el of targetEls) {
@@ -6096,6 +6104,7 @@ export default class UIManager extends Manager {
     const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
+    const accompanied = new Set<HTMLElement>();
     const toDestroy: HTMLElement[] = [];
     const outgoing: HTMLElement[] = [];
     const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
@@ -6139,17 +6148,22 @@ export default class UIManager extends Manager {
           const player = animation.arm == null ? after : together;
           if (!player) {
             for (const el of els) {
-              this.addAnimationEffects(enterEffects, el, [animation], after);
+              addAnimationEffects(enterEffects, el, [animation], after);
+              accompanied.add(el);
             }
             continue;
           }
           const effects: ImageEffect[] = [];
           for (const el of els) {
-            this.addAnimationEffects(effects, el, [animation]);
+            addAnimationEffects(effects, el, [animation]);
           }
           const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written, replaced: replaced.forContent });
           if (player === after) {
             targetAnimations.push(...created);
+          } else {
+            for (const el of els) {
+              this._presence.follow(el, created.filter(({ effect }) => (effect as KeyframeEffect).target === el));
+            }
           }
         }
         const content = instruction.content;
@@ -6221,7 +6235,7 @@ export default class UIManager extends Manager {
             if (!outgoing.includes(prevSpanEl)) {
               outgoing.push(prevSpanEl);
             }
-            this.addAnimationEffects(
+            addAnimationEffects(
               exitEffects,
               prevSpanEl,
               previousHideAnimations,
@@ -6364,14 +6378,14 @@ export default class UIManager extends Manager {
             }
             if (instruction.control === "show") {
               retire(prevSpanEls);
-              this.addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations, after);
+              addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations, after);
             } else if (instruction.control === "hide") {
-              this.addAnimationEffects(exitEffects, newSpanEl, content.exitAnimations, after);
+              addAnimationEffects(exitEffects, newSpanEl, content.exitAnimations, after);
               if (!toDestroy.includes(newSpanEl)) {
                 toDestroy.push(newSpanEl);
               }
             } else if (instruction.control === "animate") {
-              this.addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations);
+              addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations);
             }
           }
         }
@@ -6424,11 +6438,15 @@ export default class UIManager extends Manager {
         ),
       );
     };
+    const entering = new Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>();
     const played = Promise.all([
       ...targetsPlayed.values(),
-      ...playEffects(enterEffects),
+      ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
+    for (const el of accompanied) {
+      this._presence.follow(el, entering.get(el) ?? []);
+    }
     const exitsOf = (el: HTMLElement) =>
       [...exiting].flatMap(([target, animations]) =>
         target === el || el.contains(target) ? animations : [],
@@ -7013,24 +7031,5 @@ export default class UIManager extends Manager {
   protected seekMovie(video: HTMLVideoElement, time: number) {
     (video as any).__sdSeek = { time, span: this.movieSpan(video) };
     video.currentTime = time;
-  }
-
-  private addAnimationEffects(
-    effects: ImageEffect[],
-    element: HTMLElement,
-    animations: Animation[] | undefined,
-    after?: AnimationPlayer,
-  ) {
-    if (!animations?.length) {
-      return;
-    }
-    for (const animation of animations) {
-      for (const el of resolveAnimationTargets(
-        element,
-        animation.target?.$name,
-      )) {
-        effects.push({ element: el, animations: [animation], after });
-      }
-    }
   }
 }

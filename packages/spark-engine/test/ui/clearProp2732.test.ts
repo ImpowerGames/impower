@@ -19,14 +19,12 @@ define character.HERO {
   name = "HERO"
 }
 
-layout main {
-  stage {
-    backdrop {
-      image
-    }
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  backdrop {
+    image
+  }
+  portrait #clear {
+    image
   }
 }
 

@@ -1,0 +1,2 @@
+a-quoted-string-in-a-story-line-s-interpolation
+an-interpolated-string-s-text

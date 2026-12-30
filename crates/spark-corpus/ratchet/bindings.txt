@@ -1,0 +1,2 @@
+an-external-call-inside-a-glued-line-runs-once
+external-bindings-bind-external-function-across-return-side-eff-8cb43a7c

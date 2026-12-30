@@ -13,8 +13,10 @@ mod link;
 mod meta;
 mod operate;
 mod output;
+mod piece;
 mod place;
 mod step;
+mod text;
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -22,16 +24,17 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Place, Program};
 
-use crate::error::{DeclarationDiagnostic, GlobalError, LinkError};
+use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
 use crate::heap::{Heap, Marker, StringId, TextId, Trace};
 use crate::host::Host;
 use crate::native::Library;
 use crate::refs::Refs;
-use crate::value::{StoryPart, SurfaceValue, Value};
+use crate::story_part::{Escapes, Space, StoryPart};
+use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
 pub use flow::{Standing, Status};
-pub use output::Beat;
+pub use output::{Beat, LineEnd};
 pub use step::{ConditionTaken, Ending, RunOptions, RunResult, Stop};
 
 use declare::Declaring;
@@ -40,8 +43,9 @@ use frame::Frames;
 use globals::Globals;
 use link::Linked;
 use meta::Metanames;
-use output::Line;
+use output::{Line, Reading};
 use place::Marked;
+use text::Identities;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -52,11 +56,12 @@ use place::Marked;
 ///
 /// use spark_corpus::{Case, CorpusHost};
 /// use spark_program::Program;
-/// use spark_vm::{Ending, RunOptions, Status, Stop, Vm};
+/// use spark_vm::{Ending, RunOptions, Status, Stop, Vm, VmOptions};
 ///
 /// let case = Case::read("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
 /// let program = Arc::new(Program::from_bytes(&case.program)?);
-/// let (mut vm, declared) = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost)?;
+/// let library = Arc::new(spark_stdlib::library());
+/// let (mut vm, declared) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
 /// assert!(declared.diagnostics.is_empty());
 /// assert_eq!(vm.standing().status, Status::Ready);
 ///
@@ -75,10 +80,57 @@ pub struct Vm<H> {
     story: Story,
 }
 
+/// What a VM does with the text of a story, for as long as the VM lives.
+///
+/// ```
+/// use spark_vm::VmOptions;
+///
+/// let mut options = VmOptions::default();
+/// assert!(options.process_escapes && options.collapse_whitespace);
+///
+/// options.collapse_whitespace = false;
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct VmOptions {
+    /// Whether a backslash escape in a line's text is replaced by the character it stands for.
+    pub process_escapes: bool,
+    /// Whether a run of spaces and tabs in a line is collapsed into one space, and dropped at the start and the end of the line.
+    pub collapse_whitespace: bool,
+}
+
+impl Default for VmOptions {
+    /// Both are done.
+    fn default() -> Self {
+        Self {
+            process_escapes: true,
+            collapse_whitespace: true,
+        }
+    }
+}
+
+impl VmOptions {
+    /// How a beat reads its line.
+    const fn reading(self) -> Reading {
+        Reading {
+            escapes: if self.process_escapes {
+                Escapes::Read
+            } else {
+                Escapes::Kept
+            },
+            space: if self.collapse_whitespace {
+                Space::Collapsed
+            } else {
+                Space::Kept
+            },
+        }
+    }
+}
+
 /// What a program's declarations raised and decided when they ran.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Declared {
-    /// The diagnostics the declarations raised, in order.
+    /// The diagnostics the declarations raised: the warnings in order, and then the errors in order.
     pub diagnostics: Vec<DeclarationDiagnostic>,
     /// Each decision condition the declarations evaluated, in order.
     pub conditions: Vec<ConditionTaken>,
@@ -99,6 +151,11 @@ pub(crate) struct Story {
     pub(crate) refs: Refs,
     pub(crate) stack: Vec<Value>,
     pub(crate) line: Line,
+    reading: Reading,
+    beat_addresses: Option<Vec<Address>>,
+    warnings: Vec<Diagnostic>,
+    identities: Identities,
+    ambient_reads: u32,
     frames: Frames,
     globals: Globals,
     position: Option<Position>,
@@ -119,7 +176,7 @@ pub(crate) struct Story {
 }
 
 impl<H: Host> Vm<H> {
-    /// Makes a VM that plays `program`, calls the functions of `library` and reaches its environment through `host`, and runs the program's declarations.
+    /// Makes a VM that plays `program` as `options` say, calls the functions of `library` and reaches its environment through `host`, and runs the program's declarations.
     ///
     /// The story stands at its beginning, ready and untouched, and a run plays it from there. A program that has no beginning leaves it stopped. What the declarations raised is no error of the VM's making: it comes back beside the VM.
     ///
@@ -130,18 +187,21 @@ impl<H: Host> Vm<H> {
         program: Arc<Program>,
         library: Arc<Library>,
         host: H,
+        options: VmOptions,
     ) -> Result<(Self, Declared), LinkError> {
         let linked = Arc::new(link::link(&program, &library)?);
-        Ok(Self::of(Story::new(program, library, linked), host))
+        let story = Story::new(program, library, linked, options.reading());
+        Ok(Self::of(story, host))
     }
 
-    /// Makes another VM over the program and the library this one holds, as [`Vm::new`] would from the same two, without linking them again. The two share nothing else: each has its own story, and an id of one names nothing in the other.
-    pub fn sibling(&self, host: H) -> (Self, Declared) {
+    /// Makes another VM over the program and the library this one holds, as [`Vm::new`] would from the same two, without linking them again. The two share nothing else: each has its own story and its own options, and an id of one names nothing in the other.
+    pub fn sibling(&self, host: H, options: VmOptions) -> (Self, Declared) {
         let story = &self.story;
         let story = Story::new(
             Arc::clone(&story.program),
             Arc::clone(&story.library),
             Arc::clone(&story.linked),
+            options.reading(),
         );
         Self::of(story, host)
     }
@@ -181,8 +241,13 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// The story of `program` as linking resolved it, with a heap of its own that holds the program's strings, and nothing run yet.
-    fn new(program: Arc<Program>, library: Arc<Library>, linked: Arc<Linked>) -> Self {
+    /// The story of `program` as linking resolved it, whose beats read their lines as `reading` says, with a heap of its own that holds the program's strings, and nothing run yet.
+    fn new(
+        program: Arc<Program>,
+        library: Arc<Library>,
+        linked: Arc<Linked>,
+        reading: Reading,
+    ) -> Self {
         let mut heap = Heap::default();
         let strings: Box<[StringId]> = program
             .strings()
@@ -224,6 +289,11 @@ impl Story {
             refs: Refs::new(),
             stack: Vec::new(),
             line: Line::default(),
+            reading,
+            beat_addresses: None,
+            warnings: Vec::new(),
+            identities: Identities::default(),
+            ambient_reads: 0,
             frames: Frames::default(),
             position: None,
             previous: None,
@@ -243,11 +313,14 @@ impl Story {
         }
     }
 
-    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition is listed yet, and no instruction is executing and no library function running.
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read counted, and no instruction is executing and no library function running.
     fn begin_operation(&mut self) {
         self.untouched = false;
         self.refs.begin_run();
         self.conditions.clear();
+        self.warnings.clear();
+        self.beat_addresses = None;
+        self.ambient_reads = 0;
         self.executing = None;
         self.running = None;
         self.aborted = None;
@@ -295,6 +368,7 @@ impl Story {
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
+            self.identities.forget_freed(&self.heap);
         }
     }
 }
@@ -355,7 +429,7 @@ mod tests {
     use spark_corpus::{Code, Function, Packed, Statement};
     use spark_program::{Address, IntrinsicOp, Program};
 
-    use super::{Ending, RunOptions, Stop, Vm};
+    use super::{Ending, LineEnd, RunOptions, Stop, Vm, VmOptions};
     use crate::error::{GlobalError, LinkError};
     use crate::fixture;
     use crate::heap::{Heap, Table};
@@ -363,8 +437,8 @@ mod tests {
     use crate::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
     use crate::value::{SurfaceValue, Value};
 
-    /// The opcode of `Newline`, an instruction that writes a story's output.
-    const NEWLINE: u8 = 3;
+    /// The opcode of `End`, an instruction that moves a story's flow.
+    const END: u8 = 14;
 
     /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
     const CONST: u8 = 9;
@@ -395,7 +469,7 @@ mod tests {
         if let Some(table) = context.table(0) {
             context.show(table);
         }
-        context.end_line();
+        context.end_line(LineEnd::Written);
         Ok(0)
     }
 
@@ -421,7 +495,10 @@ mod tests {
         let mut library = Library::new();
         library.define("display", Builtin::new(display));
         let program = Arc::new(Program::from_bytes(&program).unwrap());
-        Vm::new(program, Arc::new(library), Silent).unwrap().0
+        let options = VmOptions::default();
+        Vm::new(program, Arc::new(library), Silent, options)
+            .unwrap()
+            .0
     }
 
     fn run(vm: &mut Vm<Silent>) -> Stop {
@@ -527,7 +604,8 @@ mod tests {
         let mut library = Library::new();
         library.define("display", Builtin::new(display));
         let program = Arc::new(Program::from_bytes(&faulting).unwrap());
-        let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
+        let options = VmOptions::default();
+        let (mut vm, _) = Vm::new(program, Arc::new(library), Silent, options).unwrap();
 
         let ended = run(&mut vm);
 
@@ -778,7 +856,7 @@ mod tests {
         let (mut first, _) = fixture::declared(&packed);
         first.call("raise", &[]).unwrap();
 
-        let (second, declared) = first.sibling(fixture::Silent::default());
+        let (second, declared) = first.sibling(fixture::Silent::default(), VmOptions::default());
 
         assert_eq!(declared.diagnostics, []);
         assert!(Arc::ptr_eq(&first.story.linked, &second.story.linked));
@@ -824,6 +902,7 @@ mod tests {
                 program,
                 Arc::new(fixture::library()),
                 fixture::Silent::default(),
+                VmOptions::default(),
             )
             .err()
         };
@@ -832,7 +911,7 @@ mod tests {
         let refused = Packed::of_scene(&[
             Code::Int(1),
             Code::Raw {
-                opcode: NEWLINE,
+                opcode: END,
                 flags: 0,
                 aux: 0,
                 arg: 0,

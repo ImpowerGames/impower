@@ -209,13 +209,15 @@ sparkdown [0..185]
  │   │       │   │   │       │   │   │       │       │       ├─ LuauNamedTypeQualification_begin [88..89]
  │   │       │   │   │       │   │   │       │       │       │   └─ LuauNamedTypeQualification_begin_c1 [88..89]
  │   │       │   │   │       │   │   │       │       │       │       └─ LuauAccessorOperator [88..89]: "."
- │   │       │   │   │       │   │   │       │       │       ├─ LuauNamedTypeQualification_content [89..96]
- │   │       │   │   │       │   │   │       │       │       │   └─ LuauQualifiedTypeFinalName [89..96]
- │   │       │   │   │       │   │   │       │       │       │       ├─ LuauQualifiedTypeFinalName_c1 [89..95]: "Button"
- │   │       │   │   │       │   │   │       │       │       │       ├─ LuauQualifiedTypeFinalName_c2 [95..96]
- │   │       │   │   │       │   │   │       │       │       │       │   └─ OptionalWhitespace [95..96]: " "
- │   │       │   │   │       │   │   │       │       │       │       └─ LuauQualifiedTypeFinalName_c3 96
- │   │       │   │   │       │   │   │       │       │       └─ LuauNamedTypeQualification_end 96
+ │   │       │   │   │       │   │   │       │       │       └─ LuauNamedTypeQualification_end [89..96]
+ │   │       │   │   │       │   │   │       │       │           ├─ LuauNamedTypeQualification_end_c1 [89..95]
+ │   │       │   │   │       │   │   │       │       │           │   └─ LuauQualifiedTypeFinalName [89..95]
+ │   │       │   │   │       │   │   │       │       │           │       ├─ LuauQualifiedTypeFinalName_c1 [89..95]: "Button"
+ │   │       │   │   │       │   │   │       │       │           │       ├─ LuauQualifiedTypeFinalName_c2 95
+ │   │       │   │   │       │   │   │       │       │           │       └─ LuauQualifiedTypeFinalName_c3 95
+ │   │       │   │   │       │   │   │       │       │           ├─ LuauNamedTypeQualification_end_c2 [95..96]
+ │   │       │   │   │       │   │   │       │       │           │   └─ OptionalWhitespace [95..96]: " "
+ │   │       │   │   │       │   │   │       │       │           └─ LuauNamedTypeQualification_end_c3 96
  │   │       │   │   │       │   │   │       │       └─ LuauNamedTypeReference_end 96
  │   │       │   │   │       │   │   │       └─ LuauTypeLiteral_end 96
  │   │       │   │   │       │   │   └─ LuauTypeAnnotationOperation_end 96

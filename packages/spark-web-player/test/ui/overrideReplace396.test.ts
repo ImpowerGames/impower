@@ -82,11 +82,16 @@ describe("`replace` in the player", () => {
   });
 
   test("shows the new `main` layout", async () => {
-    const plain = await render("");
-    expect(plain.overlay.querySelector(".stage")).not.toBeNull();
     const h = await render(REPLACED_MAIN);
     expect(h.overlay.textContent).toContain("replaced");
-    expect(h.overlay.querySelector(".stage")).toBeNull();
+  });
+
+  test("shows the new `stage` layout in place of the built-in one", async () => {
+    const plain = await render("");
+    expect(plain.overlay.querySelector(".stage .portrait")).not.toBeNull();
+    const h = await render(REPLACED_MAIN.replace("layout main", "layout stage"));
+    expect(h.overlay.querySelector(".stage")?.textContent).toContain("replaced");
+    expect(h.overlay.querySelector(".portrait")).toBeNull();
   });
 });
 

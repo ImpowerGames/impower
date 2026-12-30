@@ -1,0 +1,10 @@
+a-comment-after-a-unary-operator-leaves-an-if-expression-its-values
+a-comment-after-a-value-operator-leaves-the-operand-with-it
+a-comment-alone-in-the-first-arm-after-a-touching-stays-in-the-arm
+a-comment-between-the-value-and-the-arms-may-hold-any-word
+a-member-s-name-is-read-on-the-line-after-a-comment-and-its-dot
+a-value-still-to-come-after-a-comment-is-the-head-s-whatever-th-ce167024
+an-if-right-after-the-word-or-an-operator-is-the-value-matched
+an-operator-keeps-its-operand-after-two-comments-whatever-stand-cf2e9bda
+match-in-a-header
+the-word-after-a-that-touches-a-nested-alternator-s-end-begins-2653e601

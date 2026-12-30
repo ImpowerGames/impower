@@ -1,0 +1,7 @@
+100-8-evaluates-to-12-5
+a-2-evaluates-to-5-53885eef
+a-2-evaluates-to-5-67971309
+a-b-c-evaluates-to-1-4285714285714286
+a-b-c-evaluates-to-1-8b762507
+a-b-c-evaluates-to-1-bc607a1b
+a-b-c-evaluates-to-2-4

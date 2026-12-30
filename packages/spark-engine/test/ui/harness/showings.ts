@@ -1,5 +1,6 @@
 import { expect, vi } from "vitest";
 import type { LayoutInstruction } from "../../../src/game/core/types/Instruction";
+import { besideStage } from "./besideStage";
 import { clickToContinue, typed } from "./reactiveDrivers";
 import { createHarness, flushMicrotasks } from "./uiTestHarness";
 import { wire } from "./wireMessages";
@@ -19,7 +20,7 @@ export const open = (name: string, ...to: string[]): LayoutInstruction => ({
 export const close = (name: string): LayoutInstruction => ({ control: "close", name });
 
 export const keys = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter((key) => key !== "main" && !key.startsWith("textbox")).sort();
+  besideStage(ui(h)._mountedLayouts.keys()).filter((key) => key !== "main" && !key.startsWith("textbox")).sort();
 
 
 export const elementOf = (h: Harness, key: string): any => ui(h)._mountedLayouts.get(key)?.element;

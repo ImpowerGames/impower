@@ -1,0 +1,2 @@
+a-parameter-and-a-local-with-those-names-stay-in-the-function-body
+assignments-to-a-parameter-named-scene-or-branch-stay-in-the-fu-39cee3db
