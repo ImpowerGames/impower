@@ -1,3 +1,9 @@
+a-break-in-a-generic-for-that-offers-choices-keeps-the-choices-851e43c1
+a-break-in-a-numeric-for-that-counts-down-that-offers-choices-k-9dea1b7c
+a-break-in-a-numeric-for-that-offers-choices-keeps-the-choices-103aff5b
+a-break-in-a-repeat-that-offers-choices-keeps-the-choices-of-th-1507f92a
+a-break-in-a-while-that-offers-choices-keeps-the-choices-of-the-aac3734a
+a-choose-block-in-a-generic-for-reads-the-outer-local-on-every-pass
 a-choose-block-in-a-numeric-for-reads-the-outer-local-on-every-pass
 a-choose-block-in-a-numeric-for-that-counts-down-reads-the-oute-6f1d3844
 a-choose-block-in-a-repeat-reads-the-outer-local-on-every-pass
@@ -7,6 +13,16 @@ a-divert-out-of-a-numeric-for-closes-its-pass
 a-divert-out-of-a-numeric-for-that-counts-down-closes-its-pass
 a-divert-out-of-a-repeat-closes-its-pass
 a-divert-out-of-a-while-closes-its-pass
+a-gated-choice-in-a-generic-for-keeps-its-pass-s-locals
+a-gated-choice-in-a-generic-for-keeps-its-pass-s-locals-2
+a-gated-choice-in-a-numeric-for-keeps-its-pass-s-locals
+a-gated-choice-in-a-numeric-for-keeps-its-pass-s-locals-2
+a-gated-choice-in-a-numeric-for-that-counts-down-keeps-its-pass-s-locals
+a-gated-choice-in-a-numeric-for-that-counts-down-keeps-its-pass-s-locals-2
+a-gated-choice-in-a-repeat-keeps-its-pass-s-locals
+a-gated-choice-in-a-repeat-keeps-its-pass-s-locals-2
+a-gated-choice-in-a-while-keeps-its-pass-s-locals
+a-gated-choice-in-a-while-keeps-its-pass-s-locals-2
 a-generic-for-in-a-branch
 a-generic-for-in-a-function-of-a-script
 a-generic-for-in-a-function-of-a-sdm-file

@@ -101,3 +101,5 @@ match-1-other-x-returned-by-a-function
 text-after-the-finished-call-t-id-1-is-the-arm-s-next-value-in-8de9b3bd
 text-after-the-finished-call-t-id-s-is-the-arm-s-next-value-in-60248838
 text-after-the-finished-call-t-name-is-the-arm-s-next-value-in-b0d571b2
+text-after-the-finished-call-tostring-q-is-the-arm-s-next-value-9547489e
+text-after-the-finished-call-tostring-q-is-the-arm-s-next-value-9f95964b

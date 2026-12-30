@@ -27,6 +27,7 @@ match-1-on-a-local-match-keeps-the-function-s-end
 match-x-warrior-w-mage-m-95d2c399
 match-x-warrior-w-mage-m-f07b65b2
 queue-a-b-end
+shuffle-a-end
 the-call-gets-the-diagnostics-the-same-script-with-another-name-gets
 the-call-gets-the-diagnostics-the-same-script-with-another-name-gets-2
 the-call-gets-the-diagnostics-the-same-script-with-another-name-gets-3

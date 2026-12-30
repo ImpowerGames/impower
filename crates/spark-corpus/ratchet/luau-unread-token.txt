@@ -46,6 +46,7 @@ a-token-no-rule-of-a-define-s-body-reads-is-reported-4
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-2
 an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-3
+an-alternator-s-arm-holding-a-token-no-rule-reads-has-the-error-281f0125-4
 an-end-inside-a-bracket-closes-the-bracket-and-the-block-the-en-5d761422
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262
 an-unread-attribute-is-read-as-luau-s-lexer-reads-it-in-a-type-78520262-10

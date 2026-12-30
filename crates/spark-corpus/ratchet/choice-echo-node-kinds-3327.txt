@@ -120,6 +120,8 @@ image-command-in-say-nothing-show-bg-next-the-cued-echo-s-routi-022abdf7
 image-command-in-say-nothing-show-bg-next-the-cued-echo-s-routi-022abdf7-2
 literal-directive-opener-in-say-nothing-next-the-cued-echo-s-ro-63725a54
 literal-directive-opener-in-say-nothing-next-the-cued-echo-s-ro-63725a54-2
+luau-function-call-shorthand-in-say-nothing-tostring-1-next-the-bce8e7e1
+luau-function-call-shorthand-in-say-nothing-tostring-1-next-the-bce8e7e1-2
 luau-interpolated-string-expression-in-say-nothing-next-the-cue-121393ac
 luau-interpolated-string-expression-in-say-nothing-next-the-cue-121393ac-2
 luau-sparkdown-inline-glued-sequential-alternator-block-in-say-ce6ac2b5

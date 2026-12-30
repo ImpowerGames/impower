@@ -7,12 +7,16 @@ counts-the-picks-of-its-option-in-a-do
 counts-the-picks-of-its-option-in-a-do-2
 counts-the-picks-of-its-option-in-a-for
 counts-the-picks-of-its-option-in-a-for-2
+counts-the-picks-of-its-option-in-a-for-in
+counts-the-picks-of-its-option-in-a-for-in-2
 counts-the-picks-of-its-option-in-a-match
 counts-the-picks-of-its-option-in-a-match-2
 counts-the-picks-of-its-option-in-a-queue
 counts-the-picks-of-its-option-in-a-queue-2
 counts-the-picks-of-its-option-in-a-repeat
 counts-the-picks-of-its-option-in-a-repeat-2
+counts-the-picks-of-its-option-in-a-shuffle
+counts-the-picks-of-its-option-in-a-shuffle-2
 counts-the-picks-of-its-option-in-a-while
 counts-the-picks-of-its-option-in-a-while-2
 counts-the-picks-of-its-option-in-an-else
@@ -35,6 +39,7 @@ stands-before-a-block-that-holds-the-next-options
 stands-before-a-block-that-holds-the-next-options-2
 stands-over-a-menu-of-its-option-s-own
 stands-over-a-menu-of-its-option-s-own-2
+takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-15b7dc2a
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-255bd9fe
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-34a725ef
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-43ec7e70
@@ -43,6 +48,7 @@ takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-b6286048
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-bc84a651
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-cfd8dd62
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-d2388c58
+takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-dd2796d7
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-e8115137
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-in-a-do
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-in-a-for

@@ -192,10 +192,10 @@ impl<H: Host> Vm<H> {
     /// use spark_program::Program;
     /// use spark_vm::{ChooseError, RunOptions, Status, Stop, Vm, VmOptions};
     ///
-    /// let program = spark_corpus::program("choices", "has-correct-choice-count")?;
+    /// let program = spark_corpus::program("choices", "sticky-choices-stay-sticky-after-one-is-chosen")?;
     /// let program = Arc::new(Program::from_bytes(&program)?);
     /// let library = Arc::new(spark_stdlib::library());
-    /// let (mut vm, _) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
+    /// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
     /// assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
     ///
     /// let options = RunOptions::default();
@@ -231,7 +231,6 @@ impl<H: Host> Vm<H> {
         story.choices.menu = None;
         story.counts.begin_turn();
         story.count_entered(target, menu.left);
-        story.untouched = false;
         story.collect_when_wanted();
         Ok(())
     }
@@ -396,11 +395,14 @@ mod tests {
 
     use super::{ChooseError, Menu};
     use crate::error::CallError;
-    use crate::fixture::{Silent, address_where, local_function, number, run, text, vm};
+    use crate::fixture::{
+        Silent, address_where, library, local_function, number, run, text, vm, vm_with,
+    };
     use crate::heap::Table;
+    use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::story_part::StoryPart;
-    use crate::value::SurfaceValue;
-    use crate::vm::{Ending, RunOptions, Status, Stop, Vm};
+    use crate::value::{SurfaceValue, Value};
+    use crate::vm::{Ending, LineEnd, RunOptions, Status, Stop, Vm};
 
     /// The code that captures `words` as one text of a choice, with each of `tags` in it.
     fn captured(words: &str, tags: &[&str]) -> Vec<Code> {
@@ -567,6 +569,82 @@ mod tests {
     }
 
     #[test]
+    fn a_choice_counts_the_flow_a_fork_raised_it_in_where_the_story_ran_out_as_the_fork_ended() {
+        let mut packed = Packed::new();
+        packed.scene(&[Statement::new(&[
+            Code::Thread { to: 2 },
+            Code::jump_sym("side"),
+        ])]);
+        let raises = Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::new(),
+            },
+            Code::Done,
+            Code::GetCount("side".into()),
+            Code::set("visits"),
+            Code::GetCount("start".into()),
+            Code::set("starts"),
+        ]);
+        packed.add_scene(Scene::named("side", &[raises]));
+        let mut vm = vm(&packed);
+        menu(&mut vm);
+
+        vm.choose(0).unwrap();
+        run(&mut vm);
+
+        assert_eq!(vm.global("visits"), Ok(number(2.0)));
+        assert_eq!(vm.global("starts"), Ok(number(1.0)));
+    }
+
+    /// Writes a line that the next one may join.
+    fn extended(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let text = context.string(b"a");
+        context.show_tag(text);
+        context.end_line(LineEnd::Extended);
+        Ok(0)
+    }
+
+    /// Says whether the line joins the one before it.
+    fn joins(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let joins = Value::Bool(context.join_line());
+        context.push(joins);
+        Ok(1)
+    }
+
+    #[test]
+    fn no_line_of_a_taken_choice_joins_the_line_before_its_menu() {
+        let joined = |after_raising: Code| {
+            let mut library = library();
+            library.define("extended", Builtin::new(extended));
+            library.define("joins", Builtin::new(joins));
+            let packed = Packed::of_scene(&[
+                Code::text("a"),
+                Code::run_std("extended", 0),
+                Code::Choice {
+                    to: 4,
+                    form: Vec::new(),
+                },
+                after_raising,
+                Code::call_std("joins", 0),
+                Code::set("joined"),
+                Code::Done,
+            ]);
+            let mut vm = vm_with(&packed, library);
+            assert!(matches!(run(&mut vm), Stop::Beat { .. }));
+            menu(&mut vm);
+            if vm.global("joined").is_err() {
+                vm.choose(0).unwrap();
+                run(&mut vm);
+            }
+            vm.global("joined")
+        };
+
+        assert_eq!(joined(Code::Jump { to: 4 }), Ok(SurfaceValue::Bool(true)));
+        assert_eq!(joined(Code::Done), Ok(SurfaceValue::Bool(false)));
+    }
+
+    #[test]
     fn a_choice_raised_once_is_gone_when_it_was_taken_and_a_sticky_one_comes_back() {
         let again = Statement::new(&[Code::jump_sym("start.again")]);
         let mut vm = scene(&[
@@ -718,8 +796,10 @@ mod tests {
                 Code::Dup,
                 Code::call_std("watch", 1),
                 Code::Pop,
-                Code::Dup,
                 Code::set("x"),
+                Code::Int(1),
+                Code::True,
+                Code::MakeTable { pairs: 1 },
                 Code::local("plain"),
             ]),
             Statement::new(&[

@@ -227,6 +227,25 @@ describe("the thread a choice holds", () => {
     menuOf(run(story).stop);
     expect(played(story, 0)).toEqual(["Go", "2 1 1 1 0"]);
   });
+
+  test("counts the scene a fork raised it in where the story runs out as soon as the fork has ended", (context) => {
+    const story = memoryStory(
+      lines(
+        "scene start",
+        "  <- options",
+        "end",
+        "scene options",
+        "  choose",
+        "    + Go",
+        "      {count.visits(-> options)} {count.visits(-> start)}",
+        "  end",
+        "end",
+      ),
+      context,
+    );
+    menuOf(run(story).stop);
+    expect(played(story, 0)).toEqual(["Go", "2 1"]);
+  });
 });
 
 describe("a fallback choice", () => {

@@ -1,3 +1,10 @@
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-a-do
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-a-for
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-a-repeat
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-a-while
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-an-else
+calls-the-library-after-a-jump-over-the-local-to-a-label-in-an-if
+calls-the-library-after-a-jump-to-a-label-in-a-block-below-the-local
 calls-the-local-alone-where-every-path-binds-it-in-a-do
 calls-the-local-alone-where-every-path-binds-it-in-a-for
 calls-the-local-alone-where-every-path-binds-it-in-a-repeat

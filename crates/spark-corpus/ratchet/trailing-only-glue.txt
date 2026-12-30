@@ -90,9 +90,12 @@ heading-block-a-then-b-d1063975
 is-an-error-and-joins-nothing
 only-the-last-display-statement-before-the-first-choice-runs-on
 runs-through-a-conditional-that-only-runs-logic
+runs-through-a-pure-stdlib-call
 runs-through-an-external-another-script-of-the-project-declares
 runs-through-an-external-call-to-its-choices
+runs-through-calls-that-show-nothing-on-this-run
 runs-through-calls-that-show-nothing-on-this-run-2
+runs-through-calls-that-show-nothing-on-this-run-3
 runs-through-calls-that-show-nothing-on-this-run-4
 runs-through-to-a-first-choice-inside-a-conditional
 runs-through-to-choices-that-are-all-inside-a-conditional

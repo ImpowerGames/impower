@@ -31,6 +31,7 @@ a-comment-left-open-after-a-mark-leaves-the-mark-as-text-and-op-7cf0ae3e
 a-comment-that-closes-on-a-chain-line-is-left-out-and-the-line-edcf3763
 a-comment-that-closes-on-a-chain-line-is-left-out-and-the-line-edcf3763-2
 a-glued-to-a-word-inside-a-span-is-the-span-s-text
+a-in-a-string-a-long-string-or-a-backtick-string-inside-an-inte-012bb9b0
 a-inside-a-comment-that-runs-onto-a-later-line-does-not-chain-the-line
 a-inside-a-line-comment-does-not-chain-the-line
 a-inside-a-line-comment-does-not-chain-the-line-2

@@ -1,11 +1,16 @@
+a-call-after-a-repeat-s-condition-on-its-line
 a-condition-on-a-line-of-its-own-that-ends-its-arm
 a-condition-that-reads-the-loop-s-own-local
 a-function-of-a-table-outside-the-arm
 a-function-of-a-table-under-an-attribute
 a-function-under-attributes-on-lines-of-their-own
+a-function-under-one-attribute
+a-function-under-two-attributes
 a-function-value-under-two-attributes
 a-in-a-string-and-in-a-comment-of-the-condition-before-the-next-arm
 a-line-below-reads-the-scene-s-local-which-the-arm-s-shadows
+a-line-below-reads-what-the-name-names-there-where-a-store-has-the-name
+a-line-below-reads-what-the-name-names-there-where-nothing-has-the-name
 a-local-function-under-an-attribute
 a-match-above-a-line-with-a
 a-match-with-a-in-its-text

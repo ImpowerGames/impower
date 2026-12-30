@@ -18,3 +18,5 @@ story-braces-a-comparison-as-the-first-arm
 story-braces-a-comparison-as-the-first-arm-2
 story-braces-a-name
 story-braces-a-name-2
+story-braces-two-keywords
+story-braces-two-keywords-2

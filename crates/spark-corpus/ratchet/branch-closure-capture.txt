@@ -4,6 +4,7 @@ a-closure-after-a-choose-block-in-the-scene-reads-the-taken-cho-4235b847
 a-closure-after-a-choose-block-in-the-scene-reads-the-taken-cho-bb0f0a45
 a-closure-after-a-choose-block-reads-the-local-its-then-clause-declared
 a-closure-after-a-choose-block-reads-the-local-of-the-choice-ta-59c1badc
+a-closure-in-a-later-choice-calls-the-stdlib-namespace-an-earli-c4b7112a
 a-closure-in-the-outer-then-clause-reads-the-local-of-a-choice-66e22d07
 a-closure-in-the-then-clause-reads-an-earlier-choice-s-local-of-08660978
 a-closure-in-the-then-clause-reads-an-earlier-choice-s-local-of-17fcee76
@@ -14,7 +15,11 @@ a-function-stored-on-a-table-reads-the-scene-s-local
 a-function-value-inside-a-block-reads-the-scene-s-local
 a-function-value-nested-in-a-function-value-reads-the-scene-s-local
 a-function-value-reads-the-scene-s-local
+a-later-outer-choice-calls-the-stdlib-namespace-a-choice-local-2c0b886c
+a-later-outer-choice-calls-the-stdlib-namespace-a-choice-local-84949a17
+a-later-outer-choice-calls-the-stdlib-namespace-a-then-clause-o-3c0639c5
 a-local-function-reads-the-scene-s-local
+after-a-choose-block-calls-the-stdlib-namespace-a-choice-not-ta-77870a9d
 inside-a-block-calls-the-scene-s-local-named-like-a-stdlib-namespace
 reads-nil-for-a-sibling-branch-s-local
 reads-nil-for-the-scene-s-local

@@ -10,6 +10,11 @@ each-then-clause-of-nested-choose-blocks-runs-once-after-its-ow-085e81f9
 each-then-clause-of-nested-choose-blocks-runs-once-after-its-ow-085e81f9-2
 each-then-clause-of-nested-choose-blocks-runs-once-after-its-ow-085e81f9-3
 gather-choices-gather-rewrite-of-inkjs-conditional-choice-in-weave-2
+repeat-and-for-in-loops-before-a-choose-block-s-choices-offer-o-19f90c62
+repeat-and-for-in-loops-before-a-choose-block-s-choices-offer-o-19f90c62-2
+repeat-and-for-in-loops-before-a-choose-block-s-choices-offer-o-19f90c62-3
+repeat-and-for-in-loops-before-a-choose-block-s-choices-offer-o-19f90c62-4
+repeat-and-for-in-loops-before-a-choose-block-s-choices-offer-o-19f90c62-5
 unbalanced-weave-indentation-nesting
 weave-gathers-nested-gathers
 weave-within-sequence-rewrite-of-shuffle-choice-nextline-end
