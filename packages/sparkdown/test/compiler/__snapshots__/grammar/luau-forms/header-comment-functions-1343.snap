@@ -144,7 +144,7 @@ sparkdown [0..248]
  │   │       │   │   │   │   └─ LuauFunctionKeyword [83..91]: "function"
  │   │       │   │   │   ├─ LuauFunctionTypeDeclaration_begin_c7 [91..92]
  │   │       │   │   │   │   └─ OptionalWhitespace [91..92]: " "
- │   │       │   │   │   └─ LuauFunctionTypeDeclaration_begin_c9 [92..102]
+ │   │       │   │   │   └─ LuauFunctionTypeDeclaration_begin_c8 [92..102]
  │   │       │   │   │       └─ LuauBlockComment [92..102]
  │   │       │   │   │           ├─ LuauBlockComment_begin [92..96]
  │   │       │   │   │           │   ├─ LuauBlockComment_begin_c1 92

@@ -28,7 +28,7 @@ import { SentPictures, type PictureRequest } from "./SentPictures";
 
 export interface ImageParts {
   readonly store: UIStateStore;
-  readonly tree: Pick<ElementTree, "clearReach" | "textElements">;
+  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "textElements">;
   readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "markedPaths">;
   readonly clears: Pick<LiveClears, "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
   readonly pictures: PictureResolver;
@@ -61,7 +61,7 @@ export interface ImageParts {
     | "settleMark"
     | "waitsToArrive"
   >;
-  readonly motions: Pick<BeatMotions, "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
+  readonly motions: Pick<BeatMotions, "accompany" | "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
     "composing" | "composingBeat" | "dropLeftPictures" | "exitReport" | "flush" | "knownEmpty" | "noteContent" | "onBeat" | "sendBend"
@@ -562,7 +562,18 @@ export class ImageChannel {
     const requests = this.requests(write, writing, later, { exit, leaves, plays });
     sent?.(requests);
     this.noteForBeat(write, targetEls, writing, plays);
+    if (!write.instant) {
+      this.noteAccompanying(requests);
+    }
     return Promise.all(requests.map((request) => this.send(request, exit, beat)));
+  }
+
+  protected noteAccompanying(requests: readonly PictureRequest[]): void {
+    const animations = requests.flatMap(({ params }) => params.instructions.flatMap(({ targetAnimations = [] }) => targetAnimations));
+    const arms = new Set(animations.flatMap(({ arm }) => (arm == null ? [] : [arm])));
+    if (arms.size > 0) {
+      this._parts.motions.accompany([...arms].flatMap((arm) => this._parts.tree.findElements(arm)));
+    }
   }
 
   protected supersede(targetEls: Element[], sequence: ImageInstruction[] | null, instant: boolean): boolean {

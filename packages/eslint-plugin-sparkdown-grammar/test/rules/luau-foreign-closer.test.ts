@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { grammar, lintRule, readGrammarSource, type GrammarSource } from "../../src/utils/lint-fixture.ts";
+import { GRAMMAR_SOURCES } from "../../src/index.ts";
+import { grammar, lintRule, lintRules, readGrammarSource, type GrammarSource } from "../../src/utils/lint-fixture.ts";
 import { exemption } from "../../src/rules/luau-foreign-closer.ts";
 
 const findings = (source: string, as?: GrammarSource) =>
@@ -117,14 +120,18 @@ test("the grammar ends every closer-bounded Luau rule before a closer it did not
 });
 
 test("a bracket of the grammar that loses its shared lookahead fails", () => {
-  const source = readGrammarSource("luau");
+  const file = join(GRAMMAR_SOURCES.topics, "luau-expressions.yaml");
+  const found = (text: string) =>
+    lintRules(text, { "sparkdown-grammar/luau-foreign-closer": "error" }, { file })
+      .map((m) => m.message)
+      .filter((message) => !message.includes("eslint-disable"))
+      .map((message) => message.replace(/ \(.*?\), so .*? before (`.`|`\w+`),.*$/, " before $1"));
+  const source = readFileSync(file, "utf8").replaceAll("\r", "");
   const changed = source.replace(
-    /^( {2}LuauParenthetical:\n(?: {4}.*\n)*? {4}end: .*)\|\(\?=\{\{WS\}\}\*\{\{LUAU_NOT_PARENTHESIS_CLOSER\}\}\)$/m,
+    /^( {2}LuauParenthetical:\n(?: {4}.*\n)*? {4}stopBefore:\n(?: {6}- .*\n)*?) {6}- '\{\{WS\}\}\*\{\{LUAU_NOT_PARENTHESIS_CLOSER\}\}'\n/m,
     "$1",
   );
   assert.notEqual(changed, source, "fixture rule not found");
-  assert.deepEqual(
-    findings(changed, "luau").map((f) => f.replace(/^\d+: /, "")),
-    ["LuauParenthetical is closer-bounded before `end`"],
-  );
+  assert.deepEqual(found(source), []);
+  assert.deepEqual(found(changed), ["LuauParenthetical is closer-bounded before `end`"]);
 });
