@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
+import { testCompiler } from "../engineUnderTest";
+import { reportText } from "../reportText";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
@@ -48,6 +50,16 @@ function play(text: string, context: RecordingContext) {
   return { errors: errorMessages, output: played.ContinueMaximally().split("\n").slice(0, -1) };
 }
 
+function errorsOf(text: string): string[] {
+  const compiler = testCompiler();
+  compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
+  const { program } = compiler.compile({ textDocument: { uri: URI } });
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter((diagnostic) => diagnostic.severity === 1)
+    .map(reportText);
+}
+
 const shown = (bodies: readonly string[], value: number) => ({ errors: [], output: bodies.map(() => `Value ${value}.`) });
 
 describe.each([
@@ -60,7 +72,7 @@ describe.each([
   });
 
   test("the value is the one the line gives", (context) => {
-    const bodies = forms.flatMap((form) => [VALUES[0], VALUES[5]].map((value) => form(`=\n    ${value}`)));
+    const bodies = forms.flatMap((form) => [IF_VALUES[0]!, "math.max(b, 0)"].map((value) => form(`=\n    ${value}`)));
     expect(play(story(bodies), context)).toEqual(shown(bodies, result));
   });
 });
@@ -85,6 +97,17 @@ scene start
 end
 `;
   expect(play(text, context)).toEqual({ errors: [], output: ["Value 5.", "Value 5."] });
+});
+
+test.each([
+  ["an `if` value with no `else`", "  local x\n=\nif a then\n  1\n  return x", ["Expected 'else' when parsing if then else expression, got 'return'"]],
+  ["an `if` value with an `end`", "  local x\n=\nif a then\n  1\nelse\n  2\n  end\n  return x", ["top-level-statement", "Expected <eof>, got 'end'"]],
+  ["no value", "  local x\n=\n  return x", ["Expected identifier when parsing expression, got 'return'"]],
+  ["a loop's `if` value with no `else`", "  for i\n=\n    if a\n    then 1, 3 do\n    b += i\n  end", ["Expected 'else' when parsing if then else expression, got ','"]],
+  ["a loop with no `do`", "  for i\n=\n    if a\n    then b\n    else c, 3\n    b += i\n  end", ["Expected 'do' when parsing for loop, got 'b'"]],
+])("%s after an `=` in column 0 is reported as after an indented one", (_, body, errors) => {
+  expect(errorsOf(story([body]))).toEqual(errors);
+  expect(errorsOf(story([body.replace("\n=", "\n  =")]))).toEqual(errors);
 });
 
 test("an operator that ends in `=` keeps its value and its reading", () => {
