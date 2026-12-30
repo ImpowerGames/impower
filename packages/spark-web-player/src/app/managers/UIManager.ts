@@ -5,7 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { PAGE_TICK_PROPERTY } from "../../../../spark-dom/src/utils/tickWithPage";
+import { PAGE_TICK_PROPERTY, registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -926,6 +926,7 @@ export default class UIManager extends Manager {
     await super.onInit();
     const overlay = this.app.overlay;
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
+    registerPageTick(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
     if (morphs && overlay) {
       const leftOut = this.leftOut(overlay);

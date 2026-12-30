@@ -44,7 +44,7 @@ const GUEST = (box: Box) => `guest {
     box${box === "clears" || box === "empties" ? " #clear" : ""} { image }
   }`;
 
-type Box = "bends" | "swaps" | "restyles" | "clears" | "empties";
+type Box = "bends" | "swaps" | "restyles" | "clears" | "empties" | "everything";
 
 const MORPH = (duration: number) => `define morph.box_shape {
   method = "match"
@@ -81,7 +81,7 @@ define style.guest {
   height = "100px"
   background_color = "#ffffff"
   opacity = 1
-  ${lines.some((line) => line.includes(" with ")) ? "" : comesBack(lines) ? SLOW_FADES : FADES}
+  ${lines.some((line) => line.includes(" with ")) ? "" : comesBack(lines) ? SLOW_FADES : box === "everything" ? FADES.replace("opacity 0.3s", "all 0.3s") : FADES}
 }
 
 define style.box {
@@ -95,7 +95,7 @@ define style.box {
   (@hide) { image = "ui_box:shape.small" }`}
 }
 
-${box === "bends" ? MORPH(comesBack(lines) ? 2 : 0.3) : ""}define animation.slow {
+${box === "bends" || box === "everything" ? MORPH(comesBack(lines) ? 2 : 0.3) : ""}define animation.slow {
   keyframes = { { opacity = 0 } }
   timing {
     duration = 1
@@ -204,9 +204,10 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
     ["an element a line hides, when the editor plays that line in Preview", [SHOWN, "[[hide guest]] <speed=0>Gone."], true, "preview" as const],
     ["an element still fading from the line before, while a box inside it hides", [SHOWN, "[[hide guest with slow]] >", "[[hide box]] >"], true, "hurry" as const],
     ["an element a line fades, while a box inside it still hides from the line before", [SHOWN, "[[hide box]] >", "[[hide guest with slow]] >"], true, "hurry" as const],
+    ["an element a line hides, whose transition covers every property", [SHOWN, "[[hide guest]] >"], true, "click" as const, "everything" as const],
     ["an element that comes back while the one it takes over from still leaves", [SHOWN, "& on = false", "<speed=0>Gone.", "& on = true", "<speed=0>Back."], true, "return" as const],
-  ])("%s", async (_, lines, hides, how: How = "click") => {
-    const film = await filmed(lines, hides, how);
+  ])("%s", async (_, lines, hides, how: How = "click", box: Box = "bends") => {
+    const film = await filmed(lines, hides, how, box);
     const fading = film.filter(({ shown, page }) => shown.opacity > 0.1 && shown.opacity < 0.97 && page.wide > SMALL + 0.5 && page.wide < FULL - 0.5);
     expect(fading.length, told(film)).toBeGreaterThan(3);
     const ahead = fading.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / (how === "return" ? SLOW_STEPS : STEPS));

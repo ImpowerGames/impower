@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
+import { registerPageTick } from "../../../spark-dom/src/utils/tickWithPage";
 import { PictureSwaps } from "../../src/app/managers/PictureSwaps";
 
 class Picture {
@@ -131,6 +132,7 @@ describe("which pictures change in one frame (I-4942)", () => {
     shown.playState = "finished";
     const set: Frames[] = [];
     const defaultView = { CSS: { registerProperty: () => undefined } };
+    registerPageTick(defaultView as unknown as Window);
     Object.assign(layer, { ownerDocument: { defaultView } });
     Object.assign(fade.effect, { getKeyframes: () => TO_NOTHING.map((frame) => ({ ...frame, computedOffset: 1 })), setKeyframes: (frames: Frames) => set.push(frames) });
     note([shown]);
