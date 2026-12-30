@@ -269,6 +269,20 @@ async function hurry(box: string, sized: string, after: number, ms: number): Pro
   return [...first, ...(await watch(box, sized, ms))];
 }
 
+async function turnRound(box: string, sized: string, below: number, ms: number): Promise<BendSample[][]> {
+  await rest();
+  click();
+  const first: BendSample[][] = [];
+  while (!first.at(-1)?.some(({ opacity }) => opacity < below)) {
+    if (first.length > 300) {
+      throw new Error("the fade never began");
+    }
+    first.push(...(await watch(box, sized, 1)));
+  }
+  click();
+  return [...first, ...(await watch(box, sized, ms))];
+}
+
 const recordOf = (box: string) => {
   const records = booted.game.module.ui.state.styleImage ?? {};
   return all(box).map((el) => {
@@ -309,6 +323,7 @@ async function replay(before: number, line: number, box: string, sized: string, 
   watch,
   advance,
   hurry,
+  turnRound,
   samples: (box: string, sized: string) => samples(box, sized, 0),
   recordOf,
   save,

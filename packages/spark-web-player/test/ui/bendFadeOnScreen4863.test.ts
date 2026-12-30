@@ -31,7 +31,14 @@ const FADES = `transition = "opacity 0.3s linear"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }`;
 
-const STORY = (...lines: string[]) => `define config.ui {
+const GUEST = `guest {
+    image
+    box { image }
+  }`;
+
+const STORY = (...lines: string[]) => `store on = true
+
+define config.ui {
   layouts_initial = { "main", "stage" }
 }
 
@@ -40,10 +47,9 @@ layout main {
 }
 
 layout stage {
-  guest {
-    image
-    box { image }
-  }
+  ${lines.some((line) => line.includes("on = ")) ? `if on then
+  ${GUEST}
+  end` : GUEST}
 }
 
 define style.guest {
@@ -124,7 +130,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-type How = "click" | "preview" | "hurry";
+type How = "click" | "preview" | "hurry" | "return";
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 
@@ -153,7 +159,9 @@ async function filmed(lines: string[], hides: boolean, how: How): Promise<Filmed
         ? probe("replay", lineOf(story, lines[0]!), lineOf(story, lines[1]!), ".box", ".guest", 900)
         : how === "hurry"
           ? probe("hurry", ".box", ".guest", 100, 900)
-          : probe("advance", ".box", ".guest", 900);
+          : how === "return"
+            ? probe("turnRound", ".box", ".guest", 0.9, 900)
+            : probe("advance", ".box", ".guest", 900);
     return await filmNumbered(page, await probe("areaOf", 100), played, () => probe("numbered"));
   } finally {
     await context.close();
@@ -179,6 +187,7 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
     ["an element a line hides, when the editor plays that line in Preview", [SHOWN, "[[hide guest]] <speed=0>Gone."], true, "preview" as const],
     ["an element still fading from the line before, while a box inside it hides", [SHOWN, "[[hide guest with slow]] >", "[[hide box]] >"], true, "hurry" as const],
     ["an element a line fades, while a box inside it still hides from the line before", [SHOWN, "[[hide box]] >", "[[hide guest with slow]] >"], true, "hurry" as const],
+    ["an element that comes back while the one it takes over from still leaves", [SHOWN, "& on = false", "<speed=0>Gone.", "& on = true", "<speed=0>Back."], true, "return" as const],
   ])("%s", async (_, lines, hides, how: How = "click") => {
     const film = await filmed(lines, hides, how);
     const fading = film.filter(({ shown, page }) => shown.opacity > 0.1 && shown.opacity < 0.97 && page.wide > SMALL + 0.5 && page.wide < FULL - 0.5);
@@ -187,5 +196,13 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
     expect(ahead.length, told(fading)).toBe(0);
     const behind = fading.filter(({ shown, page }) => Math.abs(shown.wide - page.wide) > (0.5 * (FULL - SMALL)) / STEPS);
     expect(behind.length, told(fading)).toBe(0);
+    if (how === "return") {
+      const drawn = film.map(({ page }) => page.opacity);
+      const turn = drawn.indexOf(Math.min(...drawn));
+      expect(drawn[turn], told(film)).toBeGreaterThan(0.2);
+      expect(drawn[turn], told(film)).toBeLessThan(0.9);
+      expect(drawn.at(-1), told(film)).toBe(1);
+      expect(fading.filter((frame) => film.indexOf(frame) > turn).length, told(film)).toBeGreaterThan(3);
+    }
   }, 60_000);
 });
