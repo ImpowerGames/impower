@@ -34,6 +34,8 @@ cycle-t-name-in-story-braces-3df3f503
 cycle-t-name-in-story-braces-5a0da6ec
 cycle-t-name-in-story-braces-8f7f1d20
 cycle-t-name-in-story-braces-d952bf50
+cycle-t-name-lower-in-story-braces
+cycle-t-name-lower-returned-by-a-function
 cycle-t-name-returned-by-a-function-23d732a0
 cycle-t-name-returned-by-a-function-4c741d9f
 cycle-t-name-returned-by-a-function-7839915b
@@ -100,6 +102,7 @@ match-1-other-x-and-7-in-story-braces
 match-1-other-x-and-7-returned-by-a-function
 match-1-other-x-in-story-braces
 match-1-other-x-returned-by-a-function
+text-after-the-finished-call-string-upper-q-is-the-arm-s-next-v-dc03073f
 text-after-the-finished-call-t-id-1-is-the-arm-s-next-value-in-8de9b3bd
 text-after-the-finished-call-t-id-s-is-the-arm-s-next-value-in-60248838
 text-after-the-finished-call-t-name-is-the-arm-s-next-value-in-b0d571b2
