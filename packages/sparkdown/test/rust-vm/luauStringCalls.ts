@@ -265,7 +265,7 @@ const drawnFormats = (draw: Draw): LibraryCall[] =>
     const precision = pick(["", "", ".", ".0", ".1", ".2", ".5", ".10", ".17", ".25"]);
     const isFloat = next(5) < 3;
     const letter = pick(isFloat ? FLOAT_LETTERS : WHOLE_LETTERS);
-    const drawn = (next(0x40000000) / 0x20000000 - 1) * 10 ** (next(24) - 10);
+    const drawn = (next(0x40000000) / 0x20000000 - 1) * Number(`1e${next(24) - 10}`);
     const number = isFloat ? drawn : Math.trunc(drawn);
     const given = next(2) === 0 ? pick(isFloat ? FRACTIONS : WHOLE) : String(number);
     return call("format", [textOf(`%${flags}${width}${precision}${letter}|`), given]);
