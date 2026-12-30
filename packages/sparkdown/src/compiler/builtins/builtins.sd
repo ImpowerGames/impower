@@ -1476,39 +1476,35 @@ define style.loading {
   pointer_events = "auto"
   align_items = "center"
   justify_content = "center"
-}
-
-define style.loadingbackdrop {
-  position = "absolute"
-  inset = 0
-  background_color = "black"
-}
-
-define style.loadingcontent {
-  position = "relative"
-  display = "flex"
-  flex_direction = "column"
-  align_items = "center"
-  gap = "24px"
-  width = "min(60%, 480px)"
-  color = "white"
-}
-
-define style.loadingbar {
-  position = "relative"
-  width = "100%"
-  height = "6px"
-  overflow = "hidden"
-  background_color = "rgb(255 255 255 / 20%)"
-}
-
-define style.loadingfill {
-  width = "100%"
-  height = "100%"
-  background_color = "cyan60"
-  transform = "scaleX(0)"
-  transform_origin = "left"
-  transition = "transform 0.15s linear"
+  (>> background) {
+    position = "absolute"
+    inset = 0
+    background_color = "black"
+  }
+  (>> body) {
+    position = "relative"
+    display = "flex"
+    flex_direction = "column"
+    align_items = "center"
+    gap = "24px"
+    width = "min(60%, 480px)"
+    color = "white"
+  }
+  (>> bar) {
+    position = "relative"
+    width = "100%"
+    height = "6px"
+    overflow = "hidden"
+    background_color = "rgb(255 255 255 / 20%)"
+  }
+  (>> level) {
+    width = "100%"
+    height = "100%"
+    background_color = "cyan60"
+    transform = "scaleX(0)"
+    transform_origin = "left"
+    transition = "transform 0.15s linear"
+  }
 }
 
 define style.cutscene {
@@ -1539,41 +1535,25 @@ define style.stage {
   display = "flex"
   flex_direction = "column"
   (>> backdrop) {
-    (&:where(#data_display_target~=backdrop)) {
-      position = "absolute"
-      inset = 0
-      background_position = "center"
-      background_size = "cover"
-    }
+    position = "absolute"
+    inset = 0
+    background_position = "center"
+    background_size = "cover"
   }
   (>> portrait) {
-    (&:where(#data_display_target~=portrait)) {
-      position = "absolute"
-      top = "10%"
-      right = 0
-      bottom = 0
-      left = 0
-      display = "flex"
-      flex_direction = "column"
-      background_size = "auto 100%"
-      background_position = "center"
-      (> image >> *) {
-        mix_blend_mode = "plus-lighter"
-      }
+    position = "absolute"
+    top = "10%"
+    right = 0
+    bottom = 0
+    left = 0
+    display = "flex"
+    flex_direction = "column"
+    background_size = "auto 100%"
+    background_position = "center"
+    (> image >> *) {
+      mix_blend_mode = "plus-lighter"
     }
   }
-}
-
-define style.layoutchoices {
-  z_index = -1
-}
-
-define style.layouttextbox {
-  z_index = -1
-}
-
-define style.layouttextstream {
-  z_index = -1
 }
 
 define style.cast {
@@ -1602,10 +1582,12 @@ define style.choices {
   (@screen_size(sm)) {
     margin_bottom = "180px"
   }
-}
-
-define style.choice {
-  (&:where(#data_display_target~=choice)) {
+  (&:where(#data_layout_root)) {
+    z_index = -1
+    flex = "0 1 auto"
+    width = "auto"
+  }
+  (>> choice) {
     display = "flex"
     flex_direction = "row"
     width = "90%"
@@ -2244,38 +2226,6 @@ define style.muted {
   text_color = "slate60"
   (@theme(dark)) {
     text_color = "slate70"
-  }
-}
-
-define style.paper {
-  background_color = "neutral99"
-  text_color = "slate20"
-  color_scheme = "light"
-  (@theme(dark)) {
-    background_color = "neutral10"
-    text_color = "slate90"
-    color_scheme = "dark"
-  }
-}
-
-define style.ink {
-  text_color = "slate20"
-  (@theme(dark)) {
-    text_color = "slate90"
-  }
-}
-
-define style.accent {
-  text_color = "orange30"
-  (@theme(dark)) {
-    text_color = "orange80"
-  }
-}
-
-define style.alert {
-  text_color = "red40"
-  (@theme(dark)) {
-    text_color = "red80"
   }
 }
 
@@ -3050,57 +3000,49 @@ define style.textbox {
   align_items = "center"
   color = "white"
   flex = 1
-}
-
-define style.textboxbackground {
-  position = "absolute"
-  inset = 0
-  background_image = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)"
-}
-
-define style.textboxcontent {
-  position = "relative"
-  flex = 1
-  display = "flex"
-  flex_direction = "column"
-  max_width = "1200px"
-  width = "100%"
-  margin = "0 auto"
-  min_height = "300px"
-  padding = "24px 48px"
-  (@screen_size(sm)) {
-    min_height = "360px"
-    padding = "24px"
+  (#data_layout_root) {
+    top = "auto"
+    z_index = -1
   }
-}
-
-define style.speakerinfo {
-  display = "flex"
-  flex_direction = "row"
-  justify_content = "center"
-  align_items = "flex-end"
-  gap = "12px"
-  line_height = 1
-  font_size = "45px"
-  (@screen_size(sm)) {
-    font_size = "36px"
+  (> background) {
+    position = "absolute"
+    inset = 0
+    background_image = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)"
   }
-}
-
-define style.speakername {
-  (&:where(#data_display_target~=speakername)) {
-    padding_bottom = "12px"
-    font_weight = 600
-  }
-}
-
-define style.speakerparen {
-  (&:where(#data_display_target~=speakerparen)) {
-    padding_bottom = "12px"
-    font_weight = 400
-    font_size = "24px"
+  (> body) {
+    position = "relative"
+    flex = 1
+    display = "flex"
+    flex_direction = "column"
+    max_width = "1200px"
+    width = "100%"
+    margin = "0 auto"
+    min_height = "300px"
+    padding = "24px 48px"
     (@screen_size(sm)) {
-      font_size = "21px"
+      min_height = "360px"
+      padding = "24px"
+    }
+  }
+  (> continuemark) {
+    line_height = 1
+    width = "24px"
+    height = "24px"
+    position = "absolute"
+    right = "24px"
+    bottom = "24px"
+    font_size = "24px"
+    animation = "0.5s infinite bounce"
+    (@initial) {
+      opacity = 0
+      animation_play_state = "paused"
+    }
+    (@show) {
+      transition = "opacity 0.25s linear"
+    }
+    (@hide) {
+      opacity = 0
+      animation_play_state = "paused"
     }
   }
 }
@@ -3171,6 +3113,30 @@ define style.dialogue {
       width = "80%"
     }
   }
+  (>> speakerinfo) {
+    display = "flex"
+    flex_direction = "row"
+    justify_content = "center"
+    align_items = "flex-end"
+    gap = "12px"
+    line_height = 1
+    font_size = "45px"
+    (@screen_size(sm)) {
+      font_size = "36px"
+    }
+  }
+  (>> speakername) {
+    padding_bottom = "12px"
+    font_weight = 600
+  }
+  (>> speakerparen) {
+    padding_bottom = "12px"
+    font_weight = 400
+    font_size = "24px"
+    (@screen_size(sm)) {
+      font_size = "21px"
+    }
+  }
 }
 
 define style.action {
@@ -3190,47 +3156,48 @@ define style.action {
   }
 }
 
-define style.exchangenames {
-  display = "flex"
-  flex_direction = "row"
-  width = "100%"
-  max_width = "960px"
-  margin = "0 auto"
-}
-
-define style.exchangename {
-  (#variant=right) {
-    margin_left = "auto"
+define style.exchange {
+  (>> names) {
+    display = "flex"
+    flex_direction = "row"
+    width = "100%"
+    max_width = "960px"
+    margin = "0 auto"
+  }
+  (>> speakername) {
+    padding_bottom = "12px"
+    font_weight = 600
+    (#variant=right) {
+      margin_left = "auto"
+    }
+  }
+  (>> lines) {
+    display = "flex"
+    flex_direction = "column"
+    gap = "12px"
+    width = "100%"
+    max_width = "960px"
+    margin = "0 auto"
+    padding_bottom = "36px"
+  }
+  (>> line) {
+    max_width = "60%"
+    opacity = 0.5
+    (@latest) {
+      opacity = 1
+    }
+    (#variant=left) {
+      align_self = "flex-start"
+      text_align = "left"
+    }
+    (#variant=right) {
+      align_self = "flex-end"
+      text_align = "right"
+    }
   }
 }
 
-define style.exchangelines {
-  display = "flex"
-  flex_direction = "column"
-  gap = "12px"
-  width = "100%"
-  max_width = "960px"
-  margin = "0 auto"
-  padding_bottom = "36px"
-}
-
-define style.exchangeline {
-  max_width = "60%"
-  opacity = 0.5
-  (@latest) {
-    opacity = 1
-  }
-  (#variant=left) {
-    align_self = "flex-start"
-    text_align = "left"
-  }
-  (#variant=right) {
-    align_self = "flex-end"
-    text_align = "right"
-  }
-}
-
-define style.chatwindow {
+define style.chat {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -3242,218 +3209,215 @@ define style.chatwindow {
   color = "slate95"
   text_size = "24px"
   text_leading = 1.4
-}
-
-define style.chatthread {
-  flex = 1
-  min_height = 0
-  display = "flex"
-  flex_direction = "column"
-  gap = "12px"
-  padding = "24px"
-  overflow_y = "auto"
-  pointer_events = "auto"
-}
-
-define style.chatmessage {
-  display = "flex"
-  flex_direction = "column"
-  align_items = "flex-start"
-  align_self = "flex-start"
-  max_width = "80%"
-  opacity = 1
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) {
-    opacity = 0
-    translate = "0 18px"
+  (>> thread) {
+    flex = 1
+    min_height = 0
+    display = "flex"
+    flex_direction = "column"
+    gap = "12px"
+    padding = "24px"
+    overflow_y = "auto"
+    pointer_events = "auto"
   }
-  (@hide) {
-    opacity = 0
-    transition_duration = "0.22s"
-  }
-  (@typing) {
-    (> chatrow > chatbody > chatbubble > chattyping) {
-      display = "flex"
-    }
-    (> chatrow > chatbody > chatbubble > chattext) {
-      visibility = "hidden"
-    }
-  }
-  (@speaker_repeated) {
-    (> chatrow > chatbody > chatname) {
-      display = "none"
-    }
-  }
-  (#variant=send) {
-    align_items = "flex-end"
-    align_self = "flex-end"
-    (> chatrow > chatavatar) {
-      display = "none"
-    }
-    (> chatrow > chatbody) {
+  (>> message) {
+    (> row) {
       align_items = "flex-end"
+      gap = "12px"
     }
-    (> chatrow > chatbody > chatname) {
-      display = "none"
+    display = "flex"
+    flex_direction = "column"
+    align_items = "flex-start"
+    align_self = "flex-start"
+    max_width = "80%"
+    opacity = 1
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) {
+      opacity = 0
+      translate = "0 18px"
     }
-    (> chatrow > chatbody > chatbubble) {
-      background_color = "sky40"
-      color = "white"
+    (@hide) {
+      opacity = 0
+      transition_duration = "0.22s"
+    }
+    (@typing) {
+      (>> typing) {
+        display = "flex"
+      }
+      (>> content) {
+        visibility = "hidden"
+      }
+    }
+    (@speaker_repeated) {
+      (>> name) {
+        display = "none"
+      }
+    }
+    (#variant=send) {
+      align_items = "flex-end"
+      align_self = "flex-end"
+      (>> avatar) {
+        display = "none"
+      }
+      (>> body) {
+        align_items = "flex-end"
+      }
+      (>> name) {
+        display = "none"
+      }
+      (>> bubble) {
+        background_color = "sky40"
+        color = "white"
+      }
     }
   }
-}
-
-define style.chatbody {
-  display = "flex"
-  flex_direction = "column"
-  align_items = "flex-start"
-  min_width = 0
-}
-
-define style.chatname {
-  margin_bottom = "3px"
-  text_size = "18px"
-  text_weight = 600
-  opacity = 0.7
-}
-
-define style.chatrow {
-  display = "flex"
-  flex_direction = "row"
-  align_items = "flex-end"
-  gap = "12px"
-}
-
-define style.chatavatar {
-  position = "relative"
-  flex_shrink = 0
-  width = "54px"
-  height = "54px"
-  border_radius = "50%"
-  overflow = "hidden"
-  (> image >> *) {
-    background_size = "cover"
+  (>> avatar) {
+    position = "relative"
+    flex_shrink = 0
+    width = "54px"
+    height = "54px"
+    border_radius = "50%"
+    overflow = "hidden"
+    (> image >> *) {
+      background_size = "cover"
+    }
   }
-}
-
-define style.chatbubble {
-  position = "relative"
-  padding = "12px 18px"
-  border_radius = "24px"
-  background_color = "slate30"
-  color = "slate95"
-  overflow_wrap = "anywhere"
-}
-
-define style.chattyping {
-  display = "none"
-  position = "absolute"
-  inset = 0
-  flex_direction = "row"
-  align_items = "center"
-  gap = "6px"
-  padding = "inherit"
-}
-
-define style.chatdot {
-  width = 0
-  height = 0
-  border = "4.5px solid"
-  border_radius = "50%"
-  opacity = 0.4
-  animation = "1s infinite dotpulse"
-  (@nth_child(2)) {
-    animation_delay = "0.15s"
+  (>> body) {
+    display = "flex"
+    flex_direction = "column"
+    align_items = "flex-start"
+    min_width = 0
   }
-  (@nth_child(3)) {
-    animation_delay = "0.3s"
+  (>> name) {
+    margin_bottom = "3px"
+    text_size = "18px"
+    opacity = 0.7
   }
-}
-
-define style.chattext {
-}
-
-define style.chatnote {
-  align_self = "center"
-  max_width = "80%"
-  padding = "6px 0"
-  text_align = "center"
-  text_size = "19.2px"
-  font_style = "italic"
-  opacity = 0.7
-  transition_property = "opacity, layout"
-  transition_duration = "0.38s"
-  (@initial) {
-    opacity = 0
+  (>> speakername) {
+    text_weight = 600
   }
-  (@hide) {
-    opacity = 0
-    transition_duration = "0.22s"
+  (>> bubble) {
+    position = "relative"
+    padding = "12px 18px"
+    border_radius = "24px"
+    background_color = "slate30"
+    color = "slate95"
+    overflow_wrap = "anywhere"
   }
-}
-
-define style.chatreplies {
-  display = "flex"
-  flex_direction = "row"
-  flex_wrap = "wrap"
-  justify_content = "flex-end"
-  align_items = "flex-end"
-  gap = "12px"
-  min_height = "84px"
-  padding = "12px 24px 18px"
-  border_top = "1.5px solid slate30"
-  pointer_events = "auto"
-}
-
-define style.chatreply {
-  width = "auto"
-  max_width = "100%"
-  padding = "12px 21px"
-  border_radius = "24px"
-  border = "1.5px solid sky70"
-  background_color = "transparent"
-  color = "sky80"
-  text_align = "left"
-  cursor = "pointer"
-}
-
-define style.continuemark {
-  line_height = 1
-  width = "24px"
-  height = "24px"
-  position = "absolute"
-  right = "24px"
-  bottom = "24px"
-  font_size = "24px"
-  animation = "0.5s infinite bounce"
-  (@initial) {
-    opacity = 0
-    animation_play_state = "paused"
+  (>> typing) {
+    display = "none"
+    position = "absolute"
+    inset = 0
+    flex_direction = "row"
+    align_items = "center"
+    gap = "6px"
+    padding = "inherit"
   }
-  (@show) {
-    transition = "opacity 0.25s linear"
+  (>> dot) {
+    width = 0
+    height = 0
+    border = "4.5px solid"
+    border_radius = "50%"
+    opacity = 0.4
+    animation = "1s infinite dotpulse"
+    (@nth_child(2)) {
+      animation_delay = "0.15s"
+    }
+    (@nth_child(3)) {
+      animation_delay = "0.3s"
+    }
   }
-  (@hide) {
-    opacity = 0
-    animation_play_state = "paused"
+  (>> note) {
+    align_self = "center"
+    max_width = "80%"
+    padding = "6px 0"
+    text_align = "center"
+    text_size = "19.2px"
+    font_style = "italic"
+    opacity = 0.7
+    transition_property = "opacity, layout"
+    transition_duration = "0.38s"
+    (@initial) {
+      opacity = 0
+    }
+    (@hide) {
+      opacity = 0
+      transition_duration = "0.22s"
+    }
+  }
+  (>> replies) {
+    display = "flex"
+    flex_direction = "row"
+    flex_wrap = "wrap"
+    justify_content = "flex-end"
+    align_items = "flex-end"
+    gap = "12px"
+    min_height = "84px"
+    padding = "12px 24px 18px"
+    border_top = "1.5px solid slate30"
+    pointer_events = "auto"
+  }
+  (>> choice) {
+    display = "flex"
+    flex_direction = "row"
+    width = "auto"
+    max_width = "100%"
+    background_color = "transparent"
+    color = "sky80"
+    padding = "12px 21px"
+    border_radius = "24px"
+    border = "1.5px solid"
+    text_align = "left"
+    align_items = "center"
+    justify_content = "center"
+    cursor = "pointer"
+    (:where(&)) {
+      position = "relative"
+    }
+    (&:where(:not(@busy))) {
+      (@before) {
+        content = ""
+        position = "absolute"
+        z_index = 1
+        top = "50%"
+        left = "50%"
+        box_sizing = "content-box"
+        width = "100%"
+        height = "100%"
+        translate = "-50% -50%"
+        border_width = "inherit"
+        border_style = "solid"
+        border_color = "transparent"
+        corner = "inherit"
+        background_color = "currentColor"
+        opacity = 0
+        pointer_events = "none"
+        transition = "opacity 0.2s ease-in-out"
+      }
+      (@hovered @before, @pressed @before, @focused @before) {
+        opacity = 0.13
+      }
+    }
+    (&:where(#data_focused)) {
+      outline = "3px solid"
+      outline_offset = "3px"
+    }
   }
 }
 
 define style.ending {
   z_index = 900
-}
-
-define style.endmark {
-  line_height = 1
-  width = "24px"
-  height = "24px"
-  position = "absolute"
-  right = "24px"
-  bottom = "24px"
-  font_size = "24px"
-  text_align = "center"
-  color = "white"
+  (>> endmark) {
+    line_height = 1
+    width = "24px"
+    height = "24px"
+    position = "absolute"
+    right = "24px"
+    bottom = "24px"
+    font_size = "24px"
+    text_align = "center"
+    color = "white"
+  }
 }
 
 define style.textstream {
@@ -3462,126 +3426,145 @@ define style.textstream {
   overflow_y = "auto"
   pointer_events = "auto"
   container_type = "inline-size"
-}
-
-define style.textstreamcolumn {
-  max_width = "36em"
-  margin = "0 auto"
-  padding = "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px"
-  text_font = "Georgia, serif"
-  text_size = "clamp(21px, 3.2cqi, 25.5px)"
-  text_leading = 1.65
-  text_weight = 400
-  cursor = "default"
-}
-
-define style.textstreamaction {
-  margin = "1.5em 0"
-  font_style = "italic"
-}
-
-define style.textstreamdialogue {
-  margin = "0 4em"
-}
-
-define style.textstreamname {
-  display = "block"
-  margin_top = "1.5em"
-  font_variant_caps = "all-small-caps"
-  letter_spacing = "0.05em"
-  font_weight = 700
-}
-
-define style.textstreamheading {
-  margin = 0
-  text_align = "center"
-  font_variant_caps = "all-small-caps"
-  letter_spacing = "0.1em"
-}
-
-define style.textstreamrule {
-  margin = "1.5em 0"
-  border = 0
-  border_top = "1.5px solid"
-  opacity = 0.3
-}
-
-define style.textstreamoptions {
-  display = "grid"
-  gap = "9px"
-  margin = "1em 0 1.2em"
-}
-
-define style.textstreamoption {
-  min_height = "66px"
-  padding = "12px 21px"
-  text_align = "left"
-  font = "inherit"
-  line_height = 1.4
-  color = "inherit"
-  background = "none"
-  border = "1.5px solid color-mix(in srgb, currentColor 20%, transparent)"
-  border_radius = "13.5px"
-  cursor = "pointer"
-  (:where(&)) {
-    position = "relative"
+  z_index = -1
+  background_color = "neutral99"
+  text_color = "slate20"
+  color_scheme = "light"
+  (@theme(dark)) {
+    background_color = "neutral10"
+    text_color = "slate90"
+    color_scheme = "dark"
   }
-  (&:where(:not(@busy))) {
+  (>> page) {
+    max_width = "36em"
+    margin = "0 auto"
+    padding = "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px"
+    text_font = "Georgia, serif"
+    text_size = "clamp(21px, 3.2cqi, 25.5px)"
+    text_leading = 1.65
+    text_weight = 400
+    cursor = "default"
+  }
+  (>> line) {
+    (#kind=action) {
+      margin = "1.5em 0"
+      font_style = "italic"
+    }
+    (#kind=dialogue) {
+      margin = "0 4em"
+    }
+    (#kind=heading) {
+      margin = 0
+      text_align = "center"
+      font_variant_caps = "all-small-caps"
+      letter_spacing = "0.1em"
+    }
+  }
+  (>> name) {
+    display = "block"
+    margin_top = "1.5em"
+    font_variant_caps = "all-small-caps"
+    letter_spacing = "0.05em"
+    font_weight = 700
+  }
+  (>> rule) {
+    margin = "1.5em 0"
+    border = 0
+    border_top = "1.5px solid"
+    opacity = 0.3
+  }
+  (>> picks) {
+    display = "grid"
+    gap = "9px"
+    margin = "1em 0 1.2em"
+  }
+  (>> pick) {
+    min_height = "66px"
+    padding = "12px 21px"
+    text_align = "left"
+    font = "inherit"
+    line_height = 1.4
+    color = "inherit"
+    background = "none"
+    border = "1.5px solid color-mix(in srgb, currentColor 20%, transparent)"
+    border_radius = "13.5px"
+    cursor = "pointer"
+    (:where(&)) {
+      position = "relative"
+    }
+    (&:where(:not(@busy))) {
+      (@before) {
+        content = ""
+        position = "absolute"
+        z_index = 1
+        top = "50%"
+        left = "50%"
+        box_sizing = "content-box"
+        width = "100%"
+        height = "100%"
+        translate = "-50% -50%"
+        border_width = "inherit"
+        border_style = "solid"
+        border_color = "transparent"
+        corner = "inherit"
+        background_color = "currentColor"
+        opacity = 0
+        pointer_events = "none"
+        transition = "opacity 0.2s ease-in-out"
+      }
+      (@hovered @before, @pressed @before, @focused @before) {
+        opacity = 0.13
+      }
+    }
+    (&:where(#data_focused)) {
+      outline = "3px solid"
+      outline_offset = "3px"
+    }
+  }
+  (>> chosen) {
+    display = "flex"
+    flex_direction = "row"
+    align_items = "baseline"
+    margin = 0
+    font_style = "italic"
     (@before) {
-      content = ""
-      position = "absolute"
-      z_index = 1
-      top = "50%"
-      left = "50%"
-      box_sizing = "content-box"
-      width = "100%"
-      height = "100%"
-      translate = "-50% -50%"
-      border_width = "inherit"
-      border_style = "solid"
-      border_color = "transparent"
-      corner = "inherit"
-      background_color = "currentColor"
-      opacity = 0
-      pointer_events = "none"
-      transition = "opacity 0.2s ease-in-out"
-    }
-    (@hovered @before, @pressed @before, @focused @before) {
-      opacity = 0.13
+      content = "▸"
+      margin_right = "0.35em"
+      font_style = "normal"
     }
   }
-  (&:where(#data_focused)) {
-    outline = "3px solid"
-    outline_offset = "3px"
+  (>> closing) {
+    margin = "1em 0"
+    text_align = "center"
+    font_size = "0.8em"
+    font_variant_caps = "all-small-caps"
+    letter_spacing = "0.1em"
   }
-}
-
-define style.textstreamchosen {
-  display = "flex"
-  flex_direction = "row"
-  align_items = "baseline"
-  margin = 0
-  font_style = "italic"
-  (@before) {
-    content = "▸"
-    margin_right = "0.35em"
-    font_style = "normal"
+  (>> accent) {
+    text_color = "orange30"
+    (@theme(dark)) {
+      text_color = "orange80"
+    }
   }
-}
-
-define style.textstreamend {
-  margin = "1em 0"
-  text_align = "center"
-  font_size = "0.8em"
-  font_variant_caps = "all-small-caps"
-  letter_spacing = "0.1em"
+  (>> muted) {
+    text_color = "slate60"
+    (@theme(dark)) {
+      text_color = "slate70"
+    }
+  }
+  (>> alert) {
+    text_color = "red40"
+    (@theme(dark)) {
+      text_color = "red80"
+    }
+  }
 }
 
 layout loading {
-  loadingbackdrop
-  loadingcontent {
-    loadingbar {
-      loadingfill #transform="scaleX({game.loading.progress})"
+  background
+  body {
+    bar {
+      level #transform="scaleX({game.loading.progress})"
     }
   }
 }
@@ -3612,16 +3595,14 @@ layout curtain {
 }
 
 layout textbox {
-  textbox {
-    textboxbackground
-    textboxcontent {
-      slot {
-        dialogue | action | title | heading | transitional | exchange
-      }
+  background
+  body {
+    slot {
+      dialogue | action | title | heading | transitional | exchange
     }
-    continuemark {
-      text "▼"
-    }
+  }
+  continuemark {
+    text "▼"
   }
 }
 
@@ -3671,22 +3652,22 @@ layout transitional {
 }
 
 layout exchange {
-  exchangenames {
-    speakername.exchangename #variant=left {
+  names {
+    speakername #variant=left {
       stroke
       text
     }
-    speakername.exchangename #variant=right {
+    speakername #variant=right {
       stroke
       text
     }
   }
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left {
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left {
       stroke
       text
     }
-    template.exchangeline #kind=dialogue #variant=right {
+    template.line #kind=dialogue #variant=right {
       stroke
       text
     }
@@ -3694,63 +3675,36 @@ layout exchange {
 }
 
 layout chat {
-  chatwindow {
-    stream.chatthread #advance=auto #stack=bottom {
-      template.chatmessage #kind=dialogue {
-        chatrow {
-          avatar.chatavatar {
-            image
-          }
-          chatbody {
-            chatname {
-              speakername {
-                text
-              }
+  stream.thread #advance=auto #stack=bottom {
+    template.message #kind=dialogue {
+      row {
+        avatar {
+          image
+        }
+        body {
+          name {
+            speakername {
+              text
             }
-            chatbubble {
-              chattyping {
-                chatdot
-                chatdot
-                chatdot
-              }
-              chattext {
-                content {
-                  text
-                }
-              }
+          }
+          bubble {
+            typing {
+              dot
+              dot
+              dot
+            }
+            content {
+              text
             }
           }
         }
       }
-      template.chatnote #kind=action {
-        text
-      }
     }
-    chatreplies {
-      choice.0.chatreply #clear {
-        text
-      }
-      choice.1.chatreply #clear {
-        text
-      }
-      choice.2.chatreply #clear {
-        text
-      }
-      choice.3.chatreply #clear {
-        text
-      }
-      choice.4.chatreply #clear {
-        text
-      }
-      choice.5.chatreply #clear {
-        text
-      }
+    template.note #kind=action {
+      text
     }
   }
-}
-
-layout choices {
-  choices {
+  replies {
     choice.0 #clear {
       text
     }
@@ -3772,10 +3726,29 @@ layout choices {
   }
 }
 
-layout textstream {
-  textstream.paper.ink {
-    textstreamcolumn
+layout choices {
+  choice.0 #clear {
+    text
   }
+  choice.1 #clear {
+    text
+  }
+  choice.2 #clear {
+    text
+  }
+  choice.3 #clear {
+    text
+  }
+  choice.4 #clear {
+    text
+  }
+  choice.5 #clear {
+    text
+  }
+}
+
+layout textstream {
+  page
 }
 
 define layer {

@@ -91,18 +91,31 @@ define style.box {
   (@showing(phone)) { image = "ui_box:shape.phone" }
 }
 
-override style.speakername {
-  position = "absolute"
-  top = "4%"
-  left = "9%"
-  color = "#e5bd30"
-  font_weight = 700
+override style.dialogue {
+  (>> speakername) {
+    position = "absolute"
+    top = "4%"
+    left = "9%"
+    color = "#e5bd30"
+    font_weight = 700
+  }
 }
 
-override style.speakername {
-  (#variant=right) {
-    left = "auto"
-    right = "9%"
+override style.exchange {
+  (>> speakername) {
+    position = "absolute"
+    top = "4%"
+    left = "9%"
+    color = "#e5bd30"
+    font_weight = 700
+    (#variant=right) {
+      left = "auto"
+      right = "9%"
+    }
+  }
+  (>> lines) {
+    position = "relative"
+    padding = "96px 12% 60px"
   }
 }
 
@@ -114,11 +127,6 @@ define style.page {
     width = "68%"
     (@screen_size(sm)) { width = "80%" }
   }
-}
-
-override style.exchangelines {
-  position = "relative"
-  padding = "96px 12% 60px"
 }
 
 override style.action {
@@ -176,18 +184,25 @@ define style.bubble {
   }
 }
 
-override style.continuemark {
-  position = "absolute"
-  right = "10%"
-  bottom = "16%"
-  width = "36px"
-  height = "36px"
-  image = "ui_arrow"
-  (@initial) { opacity = 0 }
-  (@show) { transition = "opacity 0.25s linear" }
-  (@hide) { opacity = 0 }
-  (@showing(phone)) { filter = "invert(1)" }
-  (@showing(display)) { filter = "invert(1)" }
+override style.textbox {
+  (>> continuemark) {
+    position = "absolute"
+    right = "10%"
+    bottom = "16%"
+    width = "36px"
+    height = "36px"
+    image = "ui_arrow"
+    animation = "0.5s infinite bounce"
+    (@initial) { opacity = 0 }
+    (@show) { transition = "opacity 0.25s linear" }
+    (@hide) { opacity = 0 }
+  }
+  (@showing(phone)) {
+    (>> continuemark) { filter = "invert(1)" }
+  }
+  (@showing(display)) {
+    (>> continuemark) { filter = "invert(1)" }
+  }
 }
 
 define style.menu_button {
