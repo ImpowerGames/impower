@@ -1070,19 +1070,24 @@ struct MissedKey {
     std::string key;
 };
 
-bool isDeclaredElsewhere(const MissedKey& missed) {
-    const std::vector<TypeId> options = optionsOf(missed.table);
+bool isDeclaredElsewhere(const TypeError& error, const MissedKey& missed) {
+    if (get<PropertyAccessViolation>(error)) return false;
+    auto missing = get<MissingUnionProperty>(error);
     bool isMarked = false;
-    const bool isKnown = std::all_of(options.begin(), options.end(), [&](TypeId option) {
+    for (TypeId option : missing ? missing->missing : optionsOf(missed.table)) {
+        if (isNil(option)) continue;
         const std::vector<TypeId> parts = flattenIntersection(option);
-        return isNil(option) || std::any_of(parts.begin(), parts.end(), [&](TypeId part) {
-            auto table = get<TableType>(follow(part));
-            const bool hasMark = table && std::find(table->tags.begin(), table->tags.end(), kElsewhereMark + missed.key) != table->tags.end();
-            isMarked = isMarked || hasMark;
-            return hasMark || (table && table->props.count(missed.key));
-        });
-    });
-    return isMarked && isKnown;
+        auto has = [&](auto test) {
+            return std::any_of(parts.begin(), parts.end(), [&](TypeId part) {
+                auto table = get<TableType>(follow(part));
+                return table && test(*table);
+            });
+        };
+        if (has([&](const TableType& table) { return table.props.count(missed.key) != 0; })) return false;
+        if (!has([&](const TableType& table) { return std::find(table.tags.begin(), table.tags.end(), kElsewhereMark + missed.key) != table.tags.end(); })) return false;
+        isMarked = true;
+    }
+    return isMarked;
 }
 
 bool isTable(TypeId type) {
@@ -1430,7 +1435,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
                    std::any_of(options.begin(), options.end(), [&](TypeId option) { return isDefinitionFunction(option); });
         }
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isDeclaredElsewhere(*missed) || isTableMethod(error, *missed) || isKeyOfSome(*missed));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isDeclaredElsewhere(error, *missed) || isTableMethod(error, *missed) || isKeyOfSome(*missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }

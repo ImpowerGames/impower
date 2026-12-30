@@ -148,6 +148,17 @@ describe("a name that was not declared stays reported (I-4895)", { timeout: LIMI
     expect(await names(STRICT + holding(declared, "p { declare yy = 2 }", "& print(hero.bob.p.yy)", ...body))).toEqual([expected]);
   });
 
+  test.each([
+    ["any", "3"],
+    ["number", "3"],
+    ["number", '"a"'],
+  ])("a write to a read-only field of the type on a held definition: read yy: %s = %s", async (type, value) => {
+    const text = (statement: string) => STRICT + lines("define hero {", `  p: { x: number } | { read yy: ${type} } = { x = 1 }`, "}", "define hero.bob {", "  p { declare yy = 2 }", "}", "define team {", "  leader: hero = hero.bob", "}", "define team.red {}") + inScene(statement);
+    expect(await names(text(`& hero.bob.p.yy = ${value}`))).toEqual(["hero.bob.p.yy"]);
+    expect(await names(text(`& team.red.leader.p.yy = ${value}`))).toEqual(["team.red.leader.p.yy"]);
+    expect(await names(text("& print(team.red.leader.p.yy)"))).toEqual([]);
+  });
+
   test("a read of a missing name where nothing is declared", async () => {
     const missing = ["& print((nil).yy)", "& local gone: nil = nil", "& print(gone.yy)", "& local either: { x: number } | { yy: number } = { x = 1 }", "& print(either.yy)"];
     expect(await names(STRICT + holding(POINT, DECLARED, "& print(hero.bob.p.yy)", ...missing))).toEqual(["(nil).yy", "gone.yy", "either.yy"]);
