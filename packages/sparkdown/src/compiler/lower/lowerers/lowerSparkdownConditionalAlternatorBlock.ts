@@ -9,7 +9,6 @@ import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { ErrorType } from "../../types/Error";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -33,6 +32,8 @@ import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { recordAlternatorSource } from "../memo/statementShape";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import messages from "./lowerSparkdownConditionalAlternatorBlock.diagnostics.ts";
 
 const NOT_A_LINE = nodeNameSet([
   "LuauConditionalAlternatorCondition",
@@ -93,8 +94,7 @@ function collectAlternatorDiagnostics(
     ) {
       if (NOT_A_LINE.has(child.name)) continue;
       diagnostics.push({
-        message: `This line is in no arm of the \`${name}\`: an arm starts with \`|\`, as in \`| 1 => One.\``,
-        severity: ErrorType.Error,
+        report: report(messages["line-outside-arms"], { alternator: name }),
         source: statementSource(child, ctx),
       });
     }
@@ -103,23 +103,20 @@ function collectAlternatorDiagnostics(
     for (const arm of arms) {
       if (arm.key !== null) continue;
       diagnostics.push({
-        message: "An option of a `match` needs a name: write `| value => ...`, or `| other => ...` for every other value",
-        severity: ErrorType.Error,
+        report: report(messages["unnamed-match-option"]),
         source: statementSource({ from: arm.from, to: firstLineEnd(node, arm, ctx) }, ctx),
       });
     }
   }
   if (arms.length === 0 && diagnostics.length === 0) {
     diagnostics.push({
-      message: `A \`${name}\` needs at least one arm, written \`| value => ...\``,
-      severity: ErrorType.Error,
+      report: report(messages["alternator-without-options"], { alternator: name }),
       source: statementSource(keywordNode ?? node, ctx),
     });
   }
   if (!valued && condNode && isOneLineStorySet(node) && oneLineValueNeedsBrackets(condNodes)) {
     diagnostics.push({
-      message: `On one line, put the value of \`${name}\` in brackets, as in \`${name}(value) | ...\`: without them it may only be a name, a dotted name or a number`,
-      severity: ErrorType.Error,
+      report: report(messages["unbracketed-alternator-value"], { alternator: name }),
       source: statementSource(condNode, ctx),
     });
   }

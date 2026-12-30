@@ -30,7 +30,6 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { ErrorType } from "../../types/Error";
 import { LibraryConstant } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/LibraryConstant";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
@@ -89,7 +88,6 @@ import {
   offsetAt,
   rangeOf,
   readExpressionAst,
-  validateStdLibDeprecation,
   type LuauSource,
 } from "../luau/luauAst";
 import { reportValueInVain } from "../luau/lineContinuation";
@@ -112,6 +110,9 @@ import {
   stripQuotes,
 } from "../../syntax/literals";
 import { latin1Bytes } from "../../../program/luauBytes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { validateStdLibDeprecation } from "../luau/libraryDeprecations";
+import diagnostics from "./lowerExpression.diagnostics.ts";
 
 const FUNCTION_CALL_SHORTHAND_NODE_LIST: SparkdownNodeName[] = [
   "LuauFunctionCallShorthand",
@@ -780,9 +781,11 @@ function coerceFunctionCallShorthand(
   }
   if (ctx.diagnostics) {
     ctx.diagnostics.push({
-      message:
-        "Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\{`",
-      severity: ErrorType.Error,
+      report: report(diagnostics["shorthand-without-function"], {
+        shorthand: "{{...}}",
+        shorthand_name: "{{fn}}",
+        shorthand_call: "{{fn(args)}}",
+      }),
       source: makeSource(range.from, range.to, ctx),
     });
   }

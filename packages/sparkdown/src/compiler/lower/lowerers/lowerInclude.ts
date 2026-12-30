@@ -1,11 +1,11 @@
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { statementSource } from "../weave/debugMetadata";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerInclude.diagnostics.ts";
 
-export const INCLUDE_LINE_MESSAGE =
-  "Scripts in the project folder are part of the story. Delete this line.";
+export const INCLUDE_LINE_MESSAGE = diagnostics["stray-include"].text;
 
 export function lowerInclude(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -14,8 +14,7 @@ export function lowerInclude(
   return {
     diagnostics: [
       {
-        message: INCLUDE_LINE_MESSAGE,
-        severity: ErrorType.Error,
+        report: report(diagnostics["stray-include"]),
         source: statementSource(nodeRef, ctx),
       },
     ],

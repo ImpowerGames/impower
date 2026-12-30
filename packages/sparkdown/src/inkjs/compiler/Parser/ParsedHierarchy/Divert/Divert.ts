@@ -1,5 +1,6 @@
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
-import { argumentCount } from "../../../../../compiler/types/diagnosticTypes";
+import { detailOfReport } from "../../../../../compiler/diagnostics/wordedDiagnostics";
+import { argumentCount, type Reported } from "../../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { unresolvedVariable } from "../../../../../compiler/diagnostics/unresolvedNames";
@@ -40,10 +41,10 @@ import {
 } from "../../../../../compiler/lower/memo/statementShape";
 import {
   FLOW_CALL,
-  flowCallMessage,
+  flowCall,
   type FlowCallPlace,
   FUNCTION_DIVERT,
-  functionDivertMessage,
+  functionDivert,
 } from "../../../../../compiler/story/unsupportedConstructMessage";
 
 const isShownInLine = (call: ParsedObject): boolean => {
@@ -750,8 +751,8 @@ export class Divert extends ParsedObject {
       !this.isFunctionCall &&
       !(this.parent instanceof DivertTarget)
     ) {
-      super.Error(
-        functionDivertMessage(targetFlow.identifier?.name ?? ""),
+      this.Report(
+        functionDivert(targetFlow.identifier?.name ?? ""),
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
       );
     }
@@ -789,8 +790,8 @@ export class Divert extends ParsedObject {
         if (!this.isFunctionCall && !targetWasFound && !this.isReportedByHolder) {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
-          super.Error(
-            functionDivertMessage(this.target.firstComponent),
+          this.Report(
+            functionDivert(this.target.firstComponent),
             this.pathIdentifiers?.[0] ?? this,
           );
         }
@@ -876,8 +877,8 @@ export class Divert extends ParsedObject {
 
   private ReportFlowCall(called: ParsedObject): void {
     const flow = asOrNull(called, FlowBase);
-    super.Error(
-      flowCallMessage({
+    this.Report(
+      flowCall({
         name: this.writtenTargetName,
         kind: flow?.authoredKind ?? "label",
         place: this.callPlace(),
@@ -1075,6 +1076,10 @@ export class Divert extends ParsedObject {
       );
     }
   };
+
+  public override Report(reported: Reported, source: ParsedObject | Identifier | DebugMetadata | null = null): void {
+    super.Error(reported.message.value, source, reported.severity !== "error", this, detailOfReport(reported));
+  }
 
   public override Error(
     message: string,

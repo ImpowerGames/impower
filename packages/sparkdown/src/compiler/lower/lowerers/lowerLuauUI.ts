@@ -56,7 +56,7 @@ export function lowerLuauUI(
     warnAt(
       nameNode.from,
       nameNode.to,
-      `\`${name}\` is a built-in element of streams and casts, so a component cannot be named \`${name}\`; this component is ignored.`,
+      report(diagnostics["built-in-component-name"], { name }),
       ctx,
     );
     return { content: [] };

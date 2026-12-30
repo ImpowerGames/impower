@@ -4,7 +4,7 @@ import {
   isStdLibFunctionName,
   isStdLibNamespaceName,
 } from "../../../../../program/stdlib/StdLibSignatures";
-import { flowCallMessage } from "../../../../../compiler/story/unsupportedConstructMessage";
+import { flowCall } from "../../../../../compiler/story/unsupportedConstructMessage";
 import { VARARGS_LOCAL_NAME } from "../../../../../program/ProgramSymbols";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { FlowBase } from "../Flow/FlowBase";
@@ -52,11 +52,11 @@ export function reportCapture(
   }
   const flow = asOrNull(found, FlowBase);
   if (flow?.isFunction) return;
-  const message = flowCallMessage({
+  const reported = flowCall({
     name,
     kind: flow?.authoredKind ?? "label",
     place: "value",
     takesArguments: false,
   });
-  for (const place of writtenAt) if (place.isCallee) capture.Error(message, place);
+  for (const place of writtenAt) if (place.isCallee) capture.Report(reported, place);
 }
