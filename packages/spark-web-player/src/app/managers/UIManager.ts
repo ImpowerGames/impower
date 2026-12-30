@@ -4860,6 +4860,7 @@ export default class UIManager extends Manager {
         params.reportsExit,
         params.bends,
         params.settles,
+        params.returns,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -6059,6 +6060,7 @@ export default class UIManager extends Manager {
     reportsExit?: boolean,
     bends?: boolean,
     settles?: boolean,
+    returns?: readonly string[],
   ) {
     const targetEls = this.writeTargets(target, elements);
     if (settles) {
@@ -6097,7 +6099,7 @@ export default class UIManager extends Manager {
     }
     const targetPlayers: AnimationPlayer[] = [];
     const now = this.preciseNow(this.documentNow());
-    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
+    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, returns: new Set(returns), settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
     const accompanied = new Set<HTMLElement>();
