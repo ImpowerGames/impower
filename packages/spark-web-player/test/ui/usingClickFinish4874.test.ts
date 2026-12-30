@@ -11,6 +11,7 @@ const SOURCE = `define config.ui {
 layout main {
   content #kind=action #clear { text }
   screen { animation }
+  backdrop #persistent { image }
 }
 
 layout menu {
@@ -95,8 +96,13 @@ const pulses = (h: Awaited<ReturnType<typeof setup>>) => {
 
 const states = (h: Awaited<ReturnType<typeof setup>>) => pulses(h).map(({ playState }) => playState);
 
-const play = async (h: Awaited<ReturnType<typeof setup>>, layout: object[]) => {
-  const c = new Coordinator(h.game, { end: 1, text: { action: typed }, layout } as any);
+const play = async (h: Awaited<ReturnType<typeof setup>>, layout: object[], image: object[] = []) => {
+  const c = new Coordinator(h.game, {
+    end: 1,
+    text: { action: typed },
+    layout,
+    ...(image.length > 0 ? { image: { backdrop: image } } : {}),
+  } as any);
   await pump(h, c);
   expect(c.shouldContinue()).toBe(0);
   return c;
@@ -147,5 +153,30 @@ describe("one click while a line types ends what its `using` plays on an element
     h.ui.onReceiveNotification(EndLeaveMessage.type.notification({}) as never);
     await pump(h);
     expect(both.map(({ playState }) => playState)).not.toContain("running");
+  });
+
+  test.each(["show", "hide", "animate"])("a picture line with `%s`", async (control) => {
+    const h = await setup([]);
+    await play(h, [], [{ control: "show", assets: ["square"] }]);
+    const c = await play(h, [], [{ control, assets: control === "hide" ? [] : ["circle"], ...using }]);
+    const before = pulses(h);
+    expect(states(h)).toEqual(["running"]);
+    at(250);
+    click(c);
+    await pump(h);
+    expect(before.map(({ playState }) => playState)).not.toContain("running");
+    expect(states(h)).not.toContain("running");
+  });
+
+  test("a picture line that moves on by itself goes on pulsing, and a click on a later picture line ends both", async () => {
+    const h = await setup([]);
+    await play(h, [], [{ control: "show", assets: ["square"], ...using }]);
+    at(250);
+    const c = await play(h, [], [{ control: "show", assets: ["circle"], ...using }]);
+    expect(states(h)).toEqual(["running", "running"]);
+    at(500);
+    click(c);
+    await pump(h);
+    expect(states(h)).not.toContain("running");
   });
 });

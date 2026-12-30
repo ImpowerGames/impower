@@ -5862,6 +5862,13 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected followPart(element: Element, part: globalThis.Animation[]): void {
+    if (part.length > 0 && part.every(({ effect }) => Number(effect?.getComputedTiming().endTime) === 0)) {
+      this._presence.settleFollowed(element);
+    }
+    this._presence.follow(element, part);
+  }
+
   protected dropSettledAnimation(
     animation: ReturnType<AnimationPlayer["add"]>[number],
   ) {
@@ -6100,6 +6107,7 @@ export default class UIManager extends Manager {
     const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
+    const accompanied = new Set<HTMLElement>();
     const toDestroy: HTMLElement[] = [];
     const outgoing: HTMLElement[] = [];
     const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
@@ -6144,6 +6152,7 @@ export default class UIManager extends Manager {
           if (!player) {
             for (const el of els) {
               this.addAnimationEffects(enterEffects, el, [animation], after);
+              accompanied.add(el);
             }
             continue;
           }
@@ -6154,6 +6163,10 @@ export default class UIManager extends Manager {
           const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written, replaced: replaced.forContent });
           if (player === after) {
             targetAnimations.push(...created);
+          } else {
+            for (const el of els) {
+              this.followPart(el, created.filter(({ effect }) => (effect as KeyframeEffect).target === el));
+            }
           }
         }
         const content = instruction.content;
@@ -6428,11 +6441,15 @@ export default class UIManager extends Manager {
         ),
       );
     };
+    const entering = new Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>();
     const played = Promise.all([
       ...targetsPlayed.values(),
-      ...playEffects(enterEffects),
+      ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
+    for (const el of accompanied) {
+      this.followPart(el, entering.get(el) ?? []);
+    }
     const exitsOf = (el: HTMLElement) =>
       [...exiting].flatMap(([target, animations]) =>
         target === el || el.contains(target) ? animations : [],
