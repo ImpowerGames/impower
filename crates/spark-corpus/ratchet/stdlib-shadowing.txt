@@ -1,2 +1,3 @@
 function-parameter-can-shadow-a-stdlib-name
 local-count-can-be-reassigned-from-inside-a-closure-body
+local-unpack-table-unpack-does-not-error-at-compile-time
