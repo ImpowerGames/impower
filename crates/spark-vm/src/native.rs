@@ -1423,11 +1423,23 @@ mod tests {
         Err(context.error("after"))
     }
 
+    /// `marks(table)`: holds true under 1 of the table.
+    fn marks(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        if let Some(table) = context.table(0) {
+            context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
+        }
+        Ok(0)
+    }
+
+    /// Asks twice for more slots than it has, checks that a call of `marks` then runs nothing, and raises an error of its own.
     fn overreaches_and_raises(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let _ = context.call(context.slots());
         let _ = context.call(context.slots().saturating_add(5));
-        context.push(context.value(0));
-        context.call(0)?;
+        let table = context.new_table(1, 0)?;
+        context.push(context.function("marks").unwrap_or(Value::Nil));
+        context.push(Value::Table(table));
+        assert!(context.call(1).is_err());
+        assert_eq!(context.raw_get(table, Value::Number(1.0)), Value::Nil);
         Err(context.error("after"))
     }
 
@@ -1435,6 +1447,7 @@ mod tests {
     fn an_error_that_ends_the_story_is_not_caught_as_one_the_function_raised_after_it() {
         let ending = |function: &str| {
             let mut library = fixture::library();
+            library.define("marks", Builtin::new(marks));
             library.define("raises_after", Builtin::new(raises_after));
             library.define(
                 "overreaches_and_raises",

@@ -95,9 +95,8 @@ mod tests {
         for seed in edges.chain([0, -1, i64::MAX, i64::MAX - 1023, i64::MIN]) {
             let mut random = Random::new(seed);
             let draws = [(); 100].map(|()| random.draw());
-            let [first, rest @ ..] = &draws;
             assert!(draws.iter().all(|draw| (1..=2_147_483_646).contains(draw)));
-            assert!(rest.iter().all(|draw| draw != first), "{seed}");
+            assert!(draws.windows(2).all(|pair| pair[0] != pair[1]), "{seed}");
         }
     }
 
