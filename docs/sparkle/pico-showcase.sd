@@ -169,7 +169,7 @@ replace layout main {
         -- it, so the pair hugs — the heading gives up its rhythm step and the
         -- subtitle its own, or the two read as separate blocks.
         h1 "Pico" #margin_bottom=0
-        text "A pure HTML example, without dependencies." #margin_top=0 #text_color="slate70"
+        text "A pure HTML example, without dependencies." #margin_top=0 #text_color="slate60"
         -- The nav FOLLOWS the title in the reference, and there is no rule
         -- between the header and Preview. A `dropdown` is a `foldout` whose list
         -- opens over the page — the same element as an accordion, so it opens
@@ -350,7 +350,7 @@ replace layout main {
 
           label "Text"
           input #placeholder="Text" #margin_bottom=18
-          small "Curabitur consequat lacus at lacus porta finibus." #text_color="slate70"
+          small "Curabitur consequat lacus at lacus porta finibus." #text_color="slate60"
 
           label "Select"
           select #value={size} #required=true @change=set_size #margin_bottom=18 {
@@ -570,7 +570,7 @@ replace layout main {
         article #busy=true
         row #child_gap=8 #child_align=center {
           button "Please wait…" #busy={busy} @click=toggle_busy
-          text "Click to toggle aria-busy" #text_color="slate70"
+          text "Click to toggle aria-busy" #text_color="slate60"
         }
       }
     }
