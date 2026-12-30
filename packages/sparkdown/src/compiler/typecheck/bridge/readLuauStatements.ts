@@ -60,6 +60,7 @@ import {
   parseNameOpt,
   parsePrimaryExpr,
   parseValue,
+  startsPicture,
 } from "./readLuauExpressions";
 import { parseGenericTypeList, parseType } from "./readLuauTypes";
 import { isAlternatorExpr, readSparkdownExpression } from "./readAlternatorArms";
@@ -326,7 +327,7 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
     p.next();
     return new AstStatBlock(token.location, []);
   }
-  if (token.kind === "sparkdown" && token.node) {
+  if (token.kind === "sparkdown" && token.node && !startsPicture(token)) {
     const alternator = readSparkdownExpression(p, token);
     if (isAlternatorExpr(alternator)) {
       p.next();

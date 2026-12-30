@@ -372,6 +372,11 @@ function parsePrefixExpr(p: LuauParserState): AstExpr {
 }
 
 export function parsePrimaryExpr(p: LuauParserState, asStatement: boolean): AstExpr {
+  const token = p.current();
+  if (startsPicture(token)) {
+    p.next();
+    return parseSparkdownExpr(p, token);
+  }
   const start = p.current().location.begin;
   let expr = parsePrefixExpr(p);
   const oldRecursionCount = p.recursionCounter;
@@ -485,6 +490,10 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
     return new AstExprSparkdownFlowArgument(start);
   }
   return parsePrimaryExpr(p, false);
+}
+
+export function startsPicture({ kind, node }: Token): boolean {
+  return kind === "sparkdown" && pictureReferenceParts(node ?? null) !== null;
 }
 
 function parseSparkdownExpr(p: LuauParserState, token: Token): AstExpr {

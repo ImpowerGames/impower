@@ -275,3 +275,38 @@ describe("Luau keeps the forms it already reads (I-4766)", () => {
     }
   });
 });
+
+describe("a picture with options is read where a statement or an alternator's arm begins (I-4766)", () => {
+  const inFunction = (...rows: string[]) => lines("function pick(x)", ...rows.map((row) => `  ${row}`), "end") + lines("scene start", "  Hello {tostring(pick(1))}.", "end");
+  const errorsOf = (text: string) => reportsOf(text).filter(({ severity }) => severity === 1);
+  const asPlain = (text: string) => JSON.parse(JSON.stringify(errorsOf(text)).replaceAll("image.mia:face.sad", "image.mia"));
+
+  test.each<[string, (picture: string) => string]>([
+    ["alone in a function", (picture) => inFunction(picture, "return x")],
+    ["after an unfinished local", (picture) => inFunction(`local r = x ${picture}`, "return r")],
+    ["alone in a scene", (picture) => lines("scene start", `  & ${picture}`, "  Hello.", "end")],
+  ])("%s, it is the incomplete statement the plain picture is", (_place, text) => {
+    const found = errorsOf(text("image.mia:face.sad"));
+    expect(found.map(({ written }) => written)).toEqual(["image.mia:face.sad"]);
+    expect(asPlain(text("image.mia:face.sad"))).toEqual(errorsOf(text("image.mia")));
+  });
+
+  test("it is no place to assign to", () => {
+    for (const target of ["image.mia:face.sad = x", "image.mia:face.sad += x", "x, image.mia:face.sad = 1, 2"]) {
+      expect(errorsOf(inFunction(target, "return x")).map(({ written }) => written), target).toEqual(["image.mia:face.sad"]);
+    }
+  });
+
+  test.each([
+    "return queue | image.mia:face.sad | image.mia end",
+    "return queue |image.mia:face.sad|image.mia:face.sad end",
+    "return match x | 1 => image.mia:face.sad | 2 => image.mia end",
+    "return match image.mia:face.sad | 1 => 5 | 2 => 6 end",
+    "return queue | shuffle | image.mia:face.sad | 1 end | 2 end",
+  ])("`%s` holds the look", (row) => {
+    const text = inFunction(row);
+    const program = compile(text);
+    expect(reportsOf(text, program)).toEqual([]);
+    expect(looksOf(program)).toEqual(["mia:face.sad"]);
+  });
+});
