@@ -1,7 +1,11 @@
 apicalls
+assert
 attrib
+calls
+clear
 closure
 constructs
+events
 exceptions
 explicit-type-instantiations
 ifelseexpr
@@ -9,7 +13,11 @@ interrupt
 iter
 iter-fenv
 math
+move
+pm
 safeenv
 strconv
+stringinterp
+strings
 tmerror
 vararg

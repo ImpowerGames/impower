@@ -3,6 +3,7 @@ calls-a-function-defined-into-the-table
 calls-a-function-written-in-the-table
 calls-nothing-through-a-top-level-function-of-the-library-s-name
 calls-nothing-when-the-assigned-library-has-no-such-member
+calls-the-assigned-library-s-member-once-the-assignment-has-run
 calls-the-builtin-again-once-a-scene-sets-the-name-to-nil
 calls-the-builtin-when-a-store-through-another-name-writes-some-7d560cb4
 calls-the-field-of-a-nested-table

@@ -2,6 +2,7 @@ a-boolean-is-raised-unchanged
 a-function-value-is-raised-unchanged
 a-metamethod-that-is-error-raises-the-table-it-receives
 a-nested-pcall-rethrowing-the-value-keeps-it
+a-value-raised-in-a-builtin-s-callback-reaches-pcall-unchanged
 an-uncaught-table-error-still-ends-the-story-with-an-error
 error-nil-raises-nil
 error-through-a-local-alias-returns-the-table

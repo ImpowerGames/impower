@@ -12,3 +12,4 @@ i-4-packsize-gives-what-string-packsize-i-4-gives
 i-4-packsize-gives-what-string-packsize-i-4-gives-2
 i-4-unpack-abcd-gives-what-string-unpack-i-4-abcd-gives
 i-4-unpack-abcd-gives-what-string-unpack-i-4-abcd-gives-2
+method-forms-give-the-library-values
