@@ -187,11 +187,12 @@ impl Story {
 mod tests {
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Packed, Scene, Statement};
+    use spark_corpus::{Code, Function, Packed, Scene, Statement};
     use spark_program::{Address, Instruction, IntrinsicOp};
 
-    use crate::fixture::{address_where, number, run, vm};
-    use crate::value::SurfaceValue;
+    use crate::fixture::{address_where, library, number, run, vm, vm_with};
+    use crate::native::{Builtin, NativeContext, NativeFault};
+    use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, RunOptions, Status, Stop};
 
     /// The statement `<- <name>`.
@@ -235,6 +236,71 @@ mod tests {
 
         assert_eq!(vm.global("kept"), Ok(SurfaceValue::Bool(true)));
         assert_eq!(vm.global("freed"), Ok(SurfaceValue::Bool(false)));
+    }
+
+    /// Pushes how many calls are running, itself among them.
+    fn counts_calls(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let running = (0..9).take_while(|level| context.running(*level).is_some());
+        let running = running.count();
+        context.push(Value::Number(running as f64));
+        Ok(1)
+    }
+
+    #[test]
+    fn a_level_counts_the_calls_of_the_thread_that_runs() {
+        let mut packed = Packed::new();
+        packed.function(
+            Function::named("asks").body(&[Code::call_std("counts_calls", 0), Code::Return]),
+        );
+        let counts_into =
+            |name: &str| Statement::new(&[Code::call_std("counts_calls", 0), Code::global(name)]);
+        packed.scene(&[
+            counts_into("before"),
+            fork("side"),
+            counts_into("after"),
+            Statement::new(&[Code::Done]),
+        ]);
+        let asks = Statement::new(&[Code::call("asks", 0), Code::global("inside")]);
+        packed.add_scene(Scene::named("side", &[asks]));
+        let mut library = library();
+        library.define("counts_calls", Builtin::new(counts_calls));
+        let mut vm = vm_with(&packed, library);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("before"), Ok(number(2.0)));
+        assert_eq!(vm.global("inside"), Ok(number(3.0)));
+        assert_eq!(vm.global("after"), Ok(number(2.0)));
+    }
+
+    #[test]
+    fn a_handler_runs_inside_the_fork_that_raised_the_error_and_the_thread_then_goes_on() {
+        let mut packed = Packed::new();
+        packed.function(
+            Function::named("forks")
+                .statements(&[fork("side"), Statement::new(&[Code::Nil, Code::Return])]),
+        );
+        packed.scene(&[
+            Statement::new(&[
+                Code::get("forks"),
+                Code::get("counts_calls"),
+                Code::call_std("handles", 2),
+                Code::global("handled"),
+            ]),
+            Statement::new(&[Code::call_std("counts_calls", 0), Code::global("after")]),
+            Statement::new(&[Code::Done]),
+        ]);
+        let raises = Statement::new(&[Code::str("no"), Code::call_std("error", 1), Code::Pop]);
+        packed.add_scene(Scene::named("side", &[raises]));
+        let mut library = library();
+        library.define("counts_calls", Builtin::new(counts_calls));
+        let mut vm = vm_with(&packed, library);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("handled"), Ok(number(5.0)));
+        assert_eq!(vm.global("after"), Ok(number(2.0)));
+        assert_eq!(vm.story.threads.waiting(), 0);
     }
 
     #[test]

@@ -240,4 +240,35 @@ mod tests {
         assert_eq!(in_a_run.global("visits"), Ok(number(1.0)));
         assert_eq!(called(&mut from_outside, "main"), Ok([number(0.0)].into()));
     }
+
+    #[test]
+    fn a_handler_that_the_library_calls_for_an_error_is_counted_as_its_callbacks_are() {
+        let mut packed = Packed::new();
+        packed.function(Function::named("fails").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]));
+        packed.function(Function::named("answers").body(&[Code::Nil, Code::Return]));
+        let counted = |name: &str, global: &str| {
+            Statement::new(&[Code::GetCount(name.into()), Code::global(global)])
+        };
+        packed.scene(&[
+            Statement::new(&[
+                Code::get("fails"),
+                Code::get("answers"),
+                Code::call_std("handles", 2),
+                Code::Pop,
+            ]),
+            counted("fails", "called"),
+            counted("answers", "answered"),
+            Statement::new(&[Code::Done]),
+        ]);
+        let mut vm = vm(&packed);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("called"), Ok(number(1.0)));
+        assert_eq!(vm.global("answered"), Ok(number(1.0)));
+    }
 }

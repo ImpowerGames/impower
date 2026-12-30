@@ -1,3 +1,4 @@
+below-a-match-in-a-branch
 below-a-match-in-a-do-block
 below-a-match-in-a-for
 below-a-match-in-a-repeat
@@ -5,6 +6,10 @@ below-a-match-in-a-scene
 below-a-match-in-an-if
 in-the-condition-of-a-repeat-around-a-match
 through-a-closure-the-arm-leaves
+through-a-divert-out-of-the-arm
+through-a-divert-to-a-branch
+through-a-jump-to-a-label-of-the-arm
 through-a-line-after-a-line
 through-a-loop-in-the-arm-that-is-left
+through-a-tunnel
 through-an-arm-in-the-arm

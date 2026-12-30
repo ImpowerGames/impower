@@ -4,6 +4,7 @@ loads-a-sdm-file-and-runs-its-body-run-helpers-c956ba5b
 loads-a-sdm-file-and-runs-its-body-run-helpers-sdm-tag
 runs-a-run-line-at-the-top-level-of-a-script-other-than-main-wi-86c3900b
 runs-a-run-line-at-the-top-level-of-a-script-with-the-declarations
+runs-a-run-line-in-a-scene-of-a-script-other-than-main
 runs-one-file-from-a-directory-by-two-paths-once-per-run-line
 runs-one-file-from-two-paths-to-it-in-one-script-once-per-run-line
 runs-one-file-from-two-run-lines-in-one-script-once-per-run-line

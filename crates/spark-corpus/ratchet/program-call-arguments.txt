@@ -20,6 +20,7 @@ counts-them-in-a-line-that-shows-its-call
 drops-an-argument-past-the-parameters-06ffc2be
 drops-an-argument-past-the-parameters-19b8478c
 drops-an-argument-past-the-parameters-at-the-top-level
+drops-an-argument-that-a-scene-binds-no-parameter-for
 drops-an-argument-to-a-function-with-no-parameters-whose-body-b-2ebf5407
 drops-the-values-of-a-last-argument-past-the-parameters
 drops-the-values-past-the-parameters-of-a-last-argument-that-returns-two

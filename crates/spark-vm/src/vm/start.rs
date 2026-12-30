@@ -408,4 +408,27 @@ mod tests {
         assert_eq!(vm.standing().status, Status::Stopped);
         assert_eq!(vm.stack(), []);
     }
+
+    #[test]
+    fn a_start_goes_on_drawing_and_a_reset_draws_from_the_beginning_again() {
+        let mut vm = vm(&Packed::of_scene(&[
+            Code::call_std("draw", 0),
+            Code::global("drawn"),
+            Code::Done,
+        ]));
+        let mut played = |place: fn(&mut Vm<Silent>)| {
+            place(&mut vm);
+            run(&mut vm);
+            vm.global("drawn").unwrap()
+        };
+
+        let first = played(|_| {});
+        let second = played(|vm| vm.start(&StartTarget::Beginning).unwrap());
+        let anew = played(|vm| {
+            vm.reset();
+        });
+
+        assert_ne!(first, second);
+        assert_eq!(first, anew);
+    }
 }

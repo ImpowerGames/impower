@@ -199,6 +199,20 @@ pub(crate) fn holding(context: &mut NativeContext<'_>) -> Result<usize, NativeFa
     context.call(0)
 }
 
+/// `handles(function, handler)`: calls the function, and returns what it returned, or what the handler returned for the error it raised.
+pub(crate) fn handles(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let handler = context.pop();
+    context.call_handled(0, handler)?;
+    Ok(1)
+}
+
+/// `draw()`: returns the next draw of the story's random generator.
+pub(crate) fn draw(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let drawn = f64::from(context.draw());
+    context.push(Value::Number(drawn));
+    Ok(1)
+}
+
 /// The library the tests of this crate link their programs against.
 pub(crate) fn library() -> Library {
     let mut library = Library::new();
@@ -208,6 +222,8 @@ pub(crate) fn library() -> Library {
     library.define("holding", Builtin::new(holding));
     library.define("freeze", Builtin::new(freeze));
     library.define("pcall", Builtin::new(pcall));
+    library.define("handles", Builtin::new(handles));
+    library.define("draw", Builtin::new(draw));
     library.define("error", Builtin::new(error));
     library.define("assert", Builtin::new(assert));
     library.define("select", Builtin::new(select));
