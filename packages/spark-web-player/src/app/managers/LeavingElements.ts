@@ -5,7 +5,7 @@ import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transforme
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { liftsOf, type Lift } from "../utils/liftsOf";
 import { isStream, shownEntries } from "../utils/streamEntries";
-import { holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
+import { covers, holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
 
 const FREED: Readonly<Record<string, string>> = {
   position: "absolute",
@@ -25,6 +25,12 @@ const FREED: Readonly<Record<string, string>> = {
   "grid-row-end": "auto",
   "grid-column-start": "auto",
   "grid-column-end": "auto",
+};
+
+const UNPAINTED: Readonly<Record<string, string>> = {
+  "background-color": "transparent",
+  "background-image": "none",
+  "box-shadow": "none",
 };
 
 const INSETS = {
@@ -85,6 +91,7 @@ interface Leaver {
   scale?: LayoutPoint;
   place: PaintPlace;
   stood: Set<HTMLElement>;
+  on: ReadonlySet<HTMLElement>;
   size?: { width: number; height: number };
   fix: LayoutPoint;
   moved: LayoutPoint;
@@ -177,7 +184,7 @@ export class LeavingElements {
     }
     const outermost = [...lifted.keys()].filter((el) => ![...lifted.keys()].some((other) => other !== el && other.contains(el)));
     if (overlay && outermost.length > 0) {
-      outermost.forEach((el) => this.lower(el));
+      [...this._raised.keys()].forEach((el) => this.lower(el));
       const leavers = outermost.map((el) => [el, this.measured(el, lifted.get(el)!)] as const);
       for (const [el, leaver] of leavers) {
         this._leaving.set(el, leaver);
@@ -360,14 +367,20 @@ export class LeavingElements {
     const parent = el.parentElement!;
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    const stood = this.standing(parent);
+    const on = new Set([...stood].filter((other) => other !== el && !this._leaving.has(other) && covers(other, rect)));
+    const hides = ({ positioned, z }: PaintPlace) => positioned && z >= 0;
+    const buried = !paintPlace(el).positioned && [...on].some((other) => hides(paintPlace(other)));
     const leaver: Leaver = {
       parent,
       free: style?.position === "absolute",
       still,
       stays,
       inert: el.hasAttribute("inert"),
-      place: paintPlace(el),
-      stood: this.standing(parent),
+      place: paintPlace(el, buried),
+      stood,
+      on,
       fix: { x: 0, y: 0 },
       moved: { x: 0, y: 0 },
       written: new Map(),
@@ -382,6 +395,9 @@ export class LeavingElements {
     leaver.spot = this.spotOf(el, parent, leaver.scale);
     if (!leaver.free && holdsPlaced(el)) {
       this.cover(el, style, leaver);
+    }
+    if (buried && leaver.place.positioned) {
+      leaver.cover = { ...leaver.cover, ...UNPAINTED };
     }
     return leaver;
   }
@@ -423,9 +439,7 @@ export class LeavingElements {
       "border-right-width": "0",
       "border-bottom-width": "0",
       "border-left-width": "0",
-      "background-color": "transparent",
-      "background-image": "none",
-      "box-shadow": "none",
+      ...UNPAINTED,
     };
     leaver.size = full;
     leaver.spot = { x: spot.x - at.x, y: spot.y - at.y };
@@ -538,7 +552,7 @@ export class LeavingElements {
         return {
           el,
           place: leaver?.place ?? paintPlace(el),
-          ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => arrives(other, leaver) } : {}),
+          ...(leaver ? { pinned: leaver.written.has("position"), under: (other) => arrives(other, leaver), on: leaver.on } : {}),
         };
       });
       for (const [el, style] of paintStyles(parent, painted)) {
