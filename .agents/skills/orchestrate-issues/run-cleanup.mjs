@@ -1,19 +1,19 @@
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { ticketOfFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
 import { remove as removeFilerTree } from "../../scripts/filer-worktree.mjs";
-import { behindLink, checkoutSpellings, cleanTicketLeftovers, filerJobRootOf, formatBytes, jobRootOf, linkGuard, liveDeps, main as cleanWorktrees, parseWorktreeList, removeJobDir, runPointers, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { behindLink, checkoutSpellings, cleanTicketLeftovers, filerJobRootOf, formatBytes, jobRootOf, linkGuard, liveDeps, lockOptions, main as cleanWorktrees, parseWorktreeList, removeJobDir, runPointers, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { emptyRecordFolder, within } from "../clean-worktrees/record-folder.mjs";
 import { checkoutDir } from "../drive-web-editor/session-dir.mjs";
-import { artifactParentsOf, cleanArtifacts, readRecord, sessionOf, updateRecord } from "./issue-run.mjs";
+import { artifactParentsOf, cleanArtifacts, readRecord, sessionOf, unreportedOutcome, updateRecord } from "./issue-run.mjs";
 import { samePath } from "./watch-liveness.mjs";
 
 const THIS_COMMAND = /integration\.mjs["']?\s+["']?(?:retire|close-issue)\b/;
 const ARTIFACT_DIR = /^(?:writer|launch|resume)-(\d+)-/;
 const FILER_FILE = /^filer-(\d+)-/;
 const UNRECOGNISED = "clean-worktrees does not recognise it, so whose it is cannot be told";
+const NOT_HERE = "the run's record names no writer on this machine that it belongs to, so another session may have made it";
 const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
 const absolute = (p) => typeof p === "string" && path.isAbsolute(p);
 const keyOf = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
@@ -56,7 +56,7 @@ function holdersOf(ticket, host) {
 
 function sessionsOf(record) {
   const owners = Object.values(record.tickets ?? {}).flatMap((t) => [t.owner, ...(t.history ?? []).map((h) => h.owner)]);
-  return new Set([record.coordinator.session, ...(record.previousCoordinators ?? []).map((c) => c?.session), ...owners.map((o) => sessionOf(o)), ...owners.map((o) => (["session", "task"].includes(o?.handle?.kind) ? o.handle.id : null))].filter((s) => typeof s === "string" && s));
+  return new Set([record.coordinator?.session, ...(record.previousCoordinators ?? []).map((c) => c?.session), ...owners.map((o) => sessionOf(o)), ...owners.map((o) => (["session", "task"].includes(o?.handle?.kind) ? o.handle.id : null))].filter((s) => typeof s === "string" && s));
 }
 
 const numbersOf = (record, snapshot) => new Set([record.issue, ...Object.keys(record.tickets ?? {}), ...Object.keys(record.filed ?? {}), ...(snapshot.tickets ?? []).map((t) => t.number)].map(Number));
@@ -76,7 +76,10 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
   for (const [key, ticket] of Object.entries(record.tickets ?? {})) {
     const number = Number(key);
     const seen = known.get(number);
-    const trees = holdersOf(ticket, host).filter((t) => !samePath(t.worktree, mainRoot));
+    const holders = holdersOf(ticket, host);
+    const trees = holders.filter((t) => !samePath(t.worktree, mainRoot));
+    const local = trees.filter((t) => t.host === host);
+    const unowned = holders.length && holders.every((h) => h.host !== host) ? { foreign: true, reason: NOT_HERE } : {};
     for (const tree of trees) {
       if (tree.host !== host) {
         add({ ticket: number, kind: "worktree", path: tree.worktree, elsewhere: tree.host, reason: `it was made on ${tree.host}, which this machine cannot check` });
@@ -97,14 +100,15 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
     const pulls = new Set([...(seen?.prs ?? []).map((p) => p.number), ...(ticket.results ?? []).map((r) => Number(r.report?.pr)), ...(record.operations ?? []).filter((o) => o.kind === "merge" && o.ticket === number).map((o) => o.pr)].filter((pr) => Number.isSafeInteger(pr) && pr > 0));
     for (const pr of pulls) {
       const dir = path.join(jobRootOf(mainRoot), `pr-${pr}`);
-      if (there(dir, deps)) add({ ticket: number, kind: "review job directory", path: dir, tree: trees.find((t) => t.branch === headOf(pr)) ?? trees[0] });
+      const tree = headOf(pr) ? local.find((t) => t.branch === headOf(pr)) : local[0];
+      if (there(dir, deps)) add({ ticket: number, kind: "review job directory", path: dir, ...(tree ? { tree } : { foreign: true, reason: NOT_HERE }) });
     }
     for (const parent of artifactParentsOf(record, [number])) {
-      if (behindLink(parent, { mainRoot }, deps)) { if (there(parent, deps)) add({ ticket: number, kind: "artifact folder", path: parent }); continue; }
-      for (const name of deps.listDirs(parent)) if (Number(ARTIFACT_DIR.exec(name)?.[1]) === number && !within(folder, path.join(parent, name))) add({ ticket: number, kind: `${name.split("-")[0]} directory`, path: path.join(parent, name), artifact: true });
+      if (behindLink(parent, { mainRoot }, deps)) { if (there(parent, deps)) add({ ticket: number, kind: "artifact folder", path: parent, ...unowned }); continue; }
+      for (const name of deps.listDirs(parent)) if (Number(ARTIFACT_DIR.exec(name)?.[1]) === number && !within(folder, path.join(parent, name))) add({ ticket: number, kind: `${name.split("-")[0]} directory`, path: path.join(parent, name), artifact: true, ...unowned });
     }
     const own = path.join(writerJobRootOf(mainRoot), `issue-${number}`);
-    if (number !== record.issue && there(own, deps)) add({ ticket: number, kind: "ticket folder", path: own });
+    if (number !== record.issue && there(own, deps)) add({ ticket: number, kind: "ticket folder", path: own, ...unowned });
   }
   for (const name of deps.listDirs(filerJobRootOf(mainRoot))) {
     const dir = path.join(filerJobRootOf(mainRoot), name);
@@ -116,8 +120,9 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
   for (const parent of sharedParents(record, folder, deps)) {
     if (behindLink(parent, { mainRoot }, deps)) continue;
     for (const entry of deps.readEntries(parent).filter((e) => !e.isDirectory())) {
-      const mine = entry.isFile() && numbers.has(Number(FILER_FILE.exec(entry.name)?.[1]));
-      add({ kind: mine ? "filer file" : "loose file", path: path.join(parent, entry.name), mine, ...(!mine && { reason: "it lies beside the run's writer directories, and nothing in its name says that this run made it" }) });
+      const issue = Number(FILER_FILE.exec(entry.name)?.[1]);
+      const mine = entry.isFile() && numbers.has(issue);
+      add({ kind: mine ? "filer file" : "loose file", path: path.join(parent, entry.name), mine, issue, ...(!mine && { reason: "it lies beside the run's writer directories, and nothing in its name says that this run made it" }) });
     }
   }
   return [...items.values()];
@@ -127,15 +132,42 @@ function sharedParents(record, folder, deps) {
   return artifactParentsOf(record, Object.keys(record.tickets ?? {})).filter((p) => ticketOfFolder(p) === null && path.basename(p) !== "scratchpad" && !within(p, folder) && there(p, deps));
 }
 
-function otherRunHolding(file, number, mainRoot, deps) {
-  for (const { record: named } of runPointers({ mainRoot }, deps).records) {
-    if (samePath(named, file)) continue;
-    let other;
-    try { other = JSON.parse(deps.readFile(named)); } catch { continue; }
-    const ticket = other?.tickets?.[number];
-    if (ticket?.owner || ticket?.pending) return `the run of #${other.issue} has a writer or a pending start on #${number}`;
+function otherRuns(file, mainRoot, deps) {
+  const { records, unreadable } = runPointers({ mainRoot }, deps);
+  const runs = [];
+  let unknown = unreadable.length ? `the coordinator pointer ${unreadable[0].pointer} could not be read (${unreadable[0].why}), so whether another run needs it cannot be told` : null;
+  for (const named of records.filter((p) => !samePath(p.record, file))) {
+    try {
+      const record = JSON.parse(deps.readFile(named.record));
+      if (!record || typeof record !== "object") throw new Error("it is not a run record");
+      runs.push({ record, sessions: sessionsOf(record).add(named.coordinator) });
+    } catch (error) {
+      if (error.code !== "ENOENT") unknown ??= `the run record ${named.record} could not be read (${firstLine(error)}), so whether another run needs it cannot be told`;
+    }
   }
-  return null;
+  return { runs, unknown };
+}
+
+function heldTicket(file, number, mainRoot, deps) {
+  const { runs, unknown } = otherRuns(file, mainRoot, deps);
+  if (unknown) return unknown;
+  const other = runs.find(({ record }) => record.tickets?.[number]?.owner || record.tickets?.[number]?.pending);
+  if (other) return `the run of #${other.record.issue} has a writer or a pending start on #${number}`;
+  const record = readRecord(file);
+  const unreported = record.tickets?.[number] ? unreportedOutcome(record, number) : null;
+  return unreported && !unreported.evidence ? `#${number}'s last writer (${unreported.id}) has no report recorded since it started; record the report with result, or run clean-artifacts with --evidence saying where its outcome is kept` : null;
+}
+
+function heldFiler(file, owner, mainRoot, deps) {
+  const { runs, unknown } = otherRuns(file, mainRoot, deps);
+  const other = runs.find(({ sessions }) => sessions.has(owner));
+  return unknown ?? (other ? `its session ${owner} also works for the run of #${other.record.issue}` : null);
+}
+
+function usedBy(at, listing, deps) {
+  if (!listing.ok) return `the processes on this machine could not be listed (${listing.err})`;
+  const users = usersOf(at, listing.list, deps.pid());
+  return users.length ? `its path is on the command line of pid ${users.map((p) => p.pid).join(", ")}` : null;
 }
 
 async function sized(item, mainRoot, deps) {
@@ -167,11 +199,11 @@ export async function cleanRun(file, { coordinator, snapshot, left, over = {}, f
   const tickets = [...new Set(before.filter((i) => i.ticket && !i.foreign && !i.elsewhere).map((i) => i.ticket))];
   for (const number of tickets) {
     const own = before.filter((i) => i.ticket === number && !i.foreign && !i.elsewhere);
-    const held = otherRunHolding(file, number, mainRoot, deps);
+    const held = heldTicket(file, number, mainRoot, deps);
     if (held) { for (const item of own) keep(item, held); continue; }
     if (own.some((i) => i.artifact)) {
       try {
-        const { output } = updateRecord(file, { expectRevision: readRecord(file).revision, coordinator }, (r) => cleanArtifacts(r, { ticket: number, processes: deps.processes }));
+        const { output } = updateRecord(file, { expectRevision: readRecord(file).revision, coordinator }, (r) => cleanArtifacts(r, { ticket: number, evidence: unreportedOutcome(r, number)?.evidence, processes: deps.processes }));
         for (const k of output.kept) keep({ path: k.dir }, k.reason);
       } catch (error) { for (const item of own) keep(item, firstLine(error)); continue; }
     }
@@ -192,29 +224,39 @@ export async function cleanRun(file, { coordinator, snapshot, left, over = {}, f
   }
 
   const filers = before.filter((i) => i.filer);
-  for (const item of filers.filter((i) => i.filer.active)) await attempt([item], () => finishFiler(path.join(item.path, "owner.json"), item.filer.owner));
+  for (const item of filers) {
+    const held = heldFiler(file, item.filer.owner, mainRoot, deps);
+    if (held) keep(item, held);
+  }
+  for (const item of filers.filter((i) => i.filer.active && !reasons.has(itemKey(i)))) await attempt([item], () => finishFiler(path.join(item.path, "owner.json"), item.filer.owner, { refuseChanges: true }));
   const ended = new Set(filers.filter((i) => !reasons.has(itemKey(i))).map((i) => i.filer.name));
   if (ended.size) await attempt(filers.filter((i) => ended.has(i.filer.name)), () => cleanTicketLeftovers({ mainRoot, filers: (name) => ended.has(name) }, deps));
 
   const files = before.filter((i) => i.mine);
   const listing = files.length ? deps.processes() : null;
   for (const item of files) await attempt([item], () => {
-    if (!listing.ok) throw new Error(`the processes on this machine could not be listed (${listing.err})`);
-    const users = usersOf(item.path, listing.list, deps.pid());
-    if (users.length) throw new Error(`its path is on the command line of pid ${users.map((p) => p.pid).join(", ")}`);
+    const held = heldTicket(file, item.issue, mainRoot, deps) ?? usedBy(item.path, listing, deps);
+    if (held) throw new Error(held);
     linkGuard(item.path, { mainRoot }, deps).remove(() => deps.removeFile(item.path));
   });
+  const empties = [];
   for (const parent of sharedParents(record, path.dirname(path.resolve(file)), deps)) {
-    if (!behindLink(parent, { mainRoot }, deps) && !deps.readEntries(parent).length) deps.removeEmptyDir(parent);
+    try {
+      if (behindLink(parent, { mainRoot }, deps) || deps.readEntries(parent).length) continue;
+      const used = usedBy(parent, deps.processes(), deps);
+      if (used) throw new Error(used);
+      linkGuard(parent, { mainRoot }, deps).remove(() => deps.removeEmptyDir(parent));
+    } catch (error) { empties.push({ kind: "artifact folder", path: parent, reason: firstLine(error) }); }
   }
 
   const after = look();
   const stays = new Set(after.map(itemKey));
+  const listed = new Set([...after, ...empties].map(itemKey));
   const kept = after.map((item) => ({ ...item, reason: item.reason ?? reasons.get(itemKey(item)) ?? rows.get(itemKey(item))?.why ?? "the cleanup gave no reason; run retire again" }));
-  const unknown = left.folders === null ? [{ kind: "scratch directory", path: null, reason: left.reason }] : left.folders.filter((dir) => there(dir, deps) && !stays.has(keyOf(dir))).map((dir) => ({ kind: "unrecognised folder", path: dir, reason: UNRECOGNISED }));
+  const unknown = left.folders === null ? [{ kind: "scratch directory", path: null, reason: left.reason }] : left.folders.filter((dir) => there(dir, deps) && !listed.has(keyOf(dir))).map((dir) => ({ kind: "unrecognised folder", path: dir, reason: UNRECOGNISED }));
   return {
     cleaned: before.filter((i) => !stays.has(itemKey(i))).map((i) => ({ ...named(i), ...(ignored.get(itemKey(i))?.length && { ignored: ignored.get(itemKey(i)) }) })),
-    kept: await withSizes([...kept, ...unknown], mainRoot, deps),
+    kept: await withSizes([...kept, ...empties, ...unknown], mainRoot, deps),
   };
 }
 
@@ -231,6 +273,14 @@ export function keptReport(kept) {
   return ["This run left these on this machine:", ...kept.map((k) => `- ${k.kind}${k.ticket ? ` of #${k.ticket}` : ""} ${k.path ?? k.branch ?? "(not listed)"}${k.files ? ` (${k.files.length} files)` : ""}, ${k.bytes === null ? (k.branch ? "no files of its own" : "size unknown") : formatBytes(k.bytes)}: ${k.reason}`)].join("\n");
 }
 
+function recordFolderInUse(dir, mainRoot, deps) {
+  const { records, unreadable } = runPointers({ mainRoot }, deps);
+  const named = records.find((p) => within(p.record, dir));
+  if (named) return `the coordinator pointer ${named.pointer} names its run record ${named.record}`;
+  if (unreadable.length) return `the coordinator pointer ${unreadable[0].pointer} could not be read (${unreadable[0].why}), so whether it names a run record here cannot be told`;
+  return usedBy(dir, deps.processes(), deps);
+}
+
 export async function cleanRecordFolder(file, { record, kept, over = {} }) {
   const mainRoot = mainCheckout(record.checkout);
   const dir = path.dirname(path.resolve(file));
@@ -245,13 +295,20 @@ export async function cleanRecordFolder(file, { record, kept, over = {} }) {
   };
   let rows = await sweep(), problem = null;
   if (there(dir, deps)) {
-    const guard = linkGuard(dir, { mainRoot }, deps);
-    try {
-      emptyRecordFolder(dir, removeJobDir, [], guard);
-      guard.remove(() => { fs.rmSync(path.join(dir, "owner.json"), { force: true }); });
-      guard.remove(() => deps.removeEmptyDir(dir));
+    const lock = await deps.lockApply(mainRoot, "a retired run's record folder", deps.log, lockOptions(deps));
+    if (lock.refused) problem = lock.refused;
+    else try {
+      problem = recordFolderInUse(dir, mainRoot, deps);
+      if (!problem) {
+        const guard = linkGuard(dir, { mainRoot }, deps);
+        emptyRecordFolder(dir, removeJobDir, [], guard);
+        const owner = path.join(dir, "owner.json");
+        if (there(owner, deps)) guard.remove(() => deps.removeFile(owner));
+        guard.remove(() => deps.removeEmptyDir(dir));
+      }
     } catch (error) { problem = firstLine(error); }
-    rows = await sweep();
+    finally { lock.release(); }
+    if (!problem) rows = await sweep();
   }
   const seen = new Set(kept.filter((k) => k.path).map((k) => keyOf(k.path)));
   const removed = !there(dir, deps);

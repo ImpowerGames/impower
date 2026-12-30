@@ -1794,7 +1794,7 @@ function ancestorsOf(pid, list) {
   return chain;
 }
 
-const lockOptions = (deps) => ({
+export const lockOptions = (deps) => ({
   processes: () => {
     const listed = deps.processes();
     if (!listed.ok) return listed;
@@ -4041,7 +4041,7 @@ export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch =
       ctx.processStarts = processStartsOf(ctx.processes);
       return filers ? await cleanFilerJobs(ctx, deps, true, record, filers) : await cleanWriterArtifacts(ctx, deps, true, record, { dirs: writer, tickets: new Set([ticket]), scratch });
     }
-    return await cleanLeftoversOf({ path: worktree, branch }, ctx, deps, record, { writer, ticket });
+    return await cleanLeftoversOf({ path: worktree, branch: ctx.defaultBranches.has(branch) ? null : branch }, ctx, deps, record, { writer, ticket });
   } finally {
     lock.release();
   }

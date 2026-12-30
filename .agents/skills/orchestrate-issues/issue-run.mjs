@@ -2360,19 +2360,26 @@ function streamed(pending, number) {
   try { return fs.statSync(path.join(launchDirOf(pending, number), "out.jsonl")).size > 0; } catch (error) { return error.code !== "ENOENT"; }
 }
 
-function unreportedWriter(ticket, number) {
+function lastStartOf(ticket, number) {
   const starts = (ticket.history ?? []).flatMap(({ owner, pending }) => (owner
     ? [latestWriterStart(owner), Date.parse(owner.unconfirmedResume?.time)].map((time) => ({ time, id: owner.launchId ?? "adopted" }))
     : streamed(pending, number) ? [{ time: Date.parse(pending.time), id: pending.launchId }] : []));
-  const last = starts.filter((s) => !Number.isNaN(s.time)).reduce((a, b) => (a && a.time > b.time ? a : b), null);
-  return !last || (ticket.results ?? []).some((r) => Date.parse(r.time) >= last.time) ? null : last.id;
+  return starts.filter((s) => !Number.isNaN(s.time)).reduce((a, b) => (a && a.time > b.time ? a : b), null);
+}
+
+export function unreportedOutcome(record, number) {
+  const ticket = ticketOf(record, number);
+  const last = lastStartOf(ticket, number);
+  if (!last || (ticket.results ?? []).some((r) => Date.parse(r.time) >= last.time)) return null;
+  const accepted = (record.log ?? []).findLast((e) => e.event === "artifacts-cleaned" && e.ticket === number && e.unreported === last.id && Date.parse(e.time) >= last.time);
+  return { id: last.id, evidence: accepted?.evidence ?? null };
 }
 
 export function cleanArtifacts(record, { ticket: number, evidence, processes = liveDeps.processes, remove = removeJobDir }) {
   const ticket = ticketOf(record, number);
   if (ticket.owner) throw new Error(`#${number} still has a writer; release it before its artifacts go`);
   if (ticket.pending) throw new Error(`#${number} has a pending start; settle it before its artifacts go`);
-  const unreported = unreportedWriter(ticket, number);
+  const unreported = unreportedOutcome(record, number)?.id ?? null;
   if (unreported && !evidence?.trim()) throw new Error(`#${number}'s last writer (${unreported}) has no report recorded since it started, and its artifacts may hold the only copy; record the report with result, or pass --evidence saying where its outcome is kept`);
   const parents = artifactParentsOf(record, [number]);
   const listing = processes();

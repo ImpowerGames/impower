@@ -12,6 +12,7 @@ import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
 import * as ig from "../../../skills/orchestrate-issues/integration.mjs";
 import * as watch from "../../../skills/orchestrate-issues/watch-liveness.mjs";
 import { processIdentity } from "../../../../scripts/reviewer-slots.mjs";
+import { create as createFiler } from "../../../scripts/filer-worktree.mjs";
 
 const GITHUB = "https://github.com/acme/widget.git";
 const REPO = "acme/widget";
@@ -268,6 +269,114 @@ try {
     const refused = await f.retire();
     assert.deepEqual([refused.retired, fs.existsSync(launch), fs.existsSync(filer)], [false, false, true], shown(refused));
     assert.match(keptAt(refused, filer).reason, /lock names no process/);
+  });
+
+  await check("an unfinished filing run loses nothing it has not committed, and goes once its tree is clean", async (f) => {
+    const filer = await createFiler({ root: f.repo, owner: COORDINATOR, toolingOnly: true });
+    const draft = write(path.join(filer.tree, "repro.txt"), "the only copy");
+    f.start();
+    const refused = await f.retire();
+    assert.equal(refused.retired, false, shown(refused));
+    assert.match(keptAt(refused, filer.artifacts).reason, /holds uncommitted changes \(1\); copy out what matters/);
+    assert.equal(fs.readFileSync(draft, "utf8"), "the only copy");
+    assert.equal(fs.existsSync(path.join(filer.artifacts, "leftovers")), false);
+    fs.unlinkSync(draft);
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, fs.existsSync(filer.tree), fs.existsSync(filer.artifacts)], [true, [], false, false], shown(done));
+  });
+
+  await check("a ticket whose writer left no report keeps everything without an artifact directory too, until its outcome is accepted", async (f) => {
+    const tree = f.ticket("feat/41-mine", 141);
+    const notes = write(path.join(f.folder(41), "notes.txt")), draft = write(path.join(f.scratch, "w", "filer-41-body.md"));
+    const held = f.held(41, "feat/41-mine", { results: [{ time: "2025-12-15T00:00:00Z", report: { pr: 141 } }] });
+    held.history.unshift({ released: "it ended", owner: { ...held.history[0].owner, since: "2025-12-01T00:00:00Z", artifactParent: path.dirname(draft) } });
+    f.start({ tickets: { 41: held } });
+    const refused = await f.retire();
+    assert.equal(refused.retired, false, shown(refused));
+    for (const at of [tree, "feat/41-mine", f.driver("feat/41-mine"), f.job(141), f.folder(41), draft]) assert.match(keptAt(refused, at).reason, /no report recorded/);
+    assert.deepEqual([standing(f, "feat/41-mine", 141), fs.existsSync(notes)], [ALL, true]);
+    run.updateRecord(f.record, { expectRevision: refused.revision, coordinator: COORDINATOR }, (r) => run.cleanArtifacts(r, { ticket: 41, evidence: "its outcome is on the ticket", processes: f.over.processes }));
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, standing(f, "feat/41-mine", 141), fs.existsSync(draft)], [true, [], NONE, false], shown(done));
+  });
+
+  await check("a pointer or a run record that cannot be read keeps every ticket, and a missing record keeps none", async (f) => {
+    f.ticket("feat/41-mine", 141);
+    const filer = f.filer("33333333-3333-4333-8333-333333333333", WRITER);
+    f.start({ tickets: { 41: f.held(41, "feat/41-mine") } });
+    const pointer = write(run.pointerFile(f.repo, REPO, 43), "{corrupt");
+    const damaged = write(path.join(f.at, "elsewhere", "run.json"), "{cut");
+    const unreadable = await f.retire();
+    assert.deepEqual([unreadable.retired, standing(f, "feat/41-mine", 141)], [false, ALL], shown(unreadable));
+    for (const at of [f.tree("feat/41-mine"), filer]) assert.match(keptAt(unreadable, at).reason, /pointer .* could not be read/);
+    fs.writeFileSync(pointer, JSON.stringify({ record: damaged }));
+    const cut = await f.retire();
+    assert.deepEqual([cut.retired, standing(f, "feat/41-mine", 141)], [false, ALL], shown(cut));
+    assert.match(keptAt(cut, f.tree("feat/41-mine")).reason, /run record .* could not be read/);
+    fs.unlinkSync(damaged);
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, standing(f, "feat/41-mine", 141), fs.existsSync(filer)], [true, [], NONE, false], shown(done));
+  });
+
+  await check("filer files of a ticket another run works on, and filer jobs of a session another run has, stay", async (f) => {
+    const beside = path.join(f.scratch, "w");
+    f.ticket("feat/41-mine", 141);
+    const held = f.held(41, "feat/41-mine");
+    held.history[0].owner.artifactParent = beside;
+    const draft = write(path.join(beside, "filer-42-body.md")), filer = f.filer("33333333-3333-4333-8333-333333333333", COORDINATOR);
+    f.start({ tickets: { 41: held } });
+    const otherRecord = write(path.join(f.folder(43), "writer-43-run", "run.json"), JSON.stringify({ issue: 43, tickets: { 42: { owner: { worktree: f.repo } } } }));
+    write(run.pointerFile(f.repo, REPO, 43), JSON.stringify({ record: otherRecord, coordinator: COORDINATOR }));
+    const r = await f.retire();
+    assert.deepEqual([r.retired, fs.existsSync(draft), fs.existsSync(filer)], [false, true, true], shown(r));
+    assert.match(keptAt(r, draft).reason, /the run of #43 has a writer or a pending start on #42/);
+    assert.match(keptAt(r, filer).reason, /also works for the run of #43/);
+  });
+
+  await check("a ticket whose only writer ran on another machine loses nothing on this one", async (f) => {
+    f.ticket("feat/41-mine", 141);
+    const dirs = f.artifacts(41);
+    const held = f.held(41, "feat/41-mine");
+    held.history[0].owner.handle.host = "another-machine";
+    f.start({ tickets: { 41: held } });
+    const r = await f.retire();
+    assert.deepEqual([r.retired, standing(f, "feat/41-mine", 141), dirs.every((d) => fs.existsSync(d))], [false, ALL, true], shown(r));
+    assert.ok(r.kept.some((k) => k.path === f.tree("feat/41-mine") && /made on another-machine/.test(k.reason)), shown(r));
+    for (const at of [f.job(141), f.folder(41), ...dirs]) assert.match(keptAt(r, at).reason, /names no writer on this machine/);
+  });
+
+  await check("a record folder another process or cleanup holds keeps its owner.json, and is listed", async (f) => {
+    f.start();
+    f.processes.push({ pid: 777, name: "node.exe", cmd: `node inspect.mjs "${f.private}"` });
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.removed, fs.existsSync(path.join(f.private, "owner.json"))], [true, false, true], shown(done));
+    assert.match(keptAt(done, f.private).reason, /command line of pid 777/);
+    const g = fixture("refused-lock");
+    g.start();
+    g.over.lockApply = async () => ({ refused: "another cleanup is running" });
+    const waits = await g.retire();
+    assert.deepEqual([waits.retired, waits.removed, fs.existsSync(path.join(g.private, "owner.json"))], [true, false, true], shown(waits));
+    assert.match(keptAt(waits, g.private).reason, /another cleanup is running/);
+  });
+
+  await check("an emptied artifact folder that cannot go is listed, and does not stop the retirement half-way", async (f) => {
+    const beside = path.join(f.scratch, "w");
+    f.ticket("feat/41-mine", 141);
+    f.artifacts(41, beside);
+    const held = f.held(41, "feat/41-mine");
+    held.history[0].owner.artifactParent = beside;
+    f.start({ tickets: { 41: held } });
+    f.over.removeEmptyDir = (p) => { if (p === beside) throw Object.assign(new Error("EBUSY: busy"), { code: "EBUSY" }); fs.rmdirSync(p); };
+    const refused = await f.retire();
+    assert.equal(refused.retired, false, shown(refused));
+    assert.match(keptAt(refused, beside).reason, /EBUSY/);
+    assert.equal(refused.kept.filter((k) => k.path === beside).length, 1, shown(refused));
+    delete f.over.removeEmptyDir;
+    f.processes.push({ pid: 778, name: "bash.exe", cmd: `bash -c "cd '${beside}'"` });
+    assert.match(keptAt(await f.retire(), beside).reason, /command line of pid 778/);
+    f.processes.length = 0;
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, fs.existsSync(beside)], [true, [], false], shown(done));
   });
 
   await check("a command that names the record does not keep the run's own folder", async (f) => {
