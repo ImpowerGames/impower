@@ -89,9 +89,9 @@ export async function scanTree(dir) {
   return { bytes, newestMs, links, unreadable, repos, stores };
 }
 
-export function linkReason(scan, dir) {
+export function linkReason(scan, dir, { outward = false } = {}) {
   const rel = (p) => path.relative(dir, p);
-  const out = scan.links.filter((l) => !samePath(l.target, dir) && !isUnder(l.target, dir));
+  const out = outward ? [] : scan.links.filter((l) => !samePath(l.target, dir) && !isUnder(l.target, dir));
   if (out.length) return `${n(out.length, "link")} inside it ${out.length === 1 ? "points" : "point"} outside it (${listSome(out.map((l) => `${rel(l.link)} -> ${l.target}`), 3)}); git worktree remove follows a junction and deletes what it points at, so remove the link itself by hand and run again`;
   if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether a link inside it points outside it cannot be told; left for a person`;
   return null;
@@ -1594,6 +1594,33 @@ function pruneDeadRecords(entries, ctx, deps) {
   return { pruned: dead.map((e) => path.resolve(e.path)) };
 }
 
+async function scratchFolder(abs, ctx, deps, entries) {
+  ctx.ticketStates ??= new Map();
+  const at = { ...ctx, pointers: runPointers(ctx, deps), ownWorktrees: ownWorktreesOf(entries, deps.readLog(path.join(ctx.mainRoot, ".git", LOG_NAME))) };
+  const jobs = ticketFolders(at, deps);
+  const item = scratchesToJudge(at, deps, jobs.folders, jobs.folders, null).find(({ scratch }) => isInside(abs, scratch));
+  if (!item) return null;
+  const refuse = (reason) => ({ reason });
+  if (samePath(abs, item.scratch)) return refuse("it is a session's scratch directory itself, and only a folder in it goes by name");
+  const link = behindLink(abs, at, deps);
+  if (link) return refuse(link);
+  if (item.layout === null) return refuse(outsideLayouts(item.scratch));
+  if (isGone(abs, deps)) return refuse("it does not exist");
+  if (item.dirs.some((dir) => isInside(abs, dir))) return refuse("it is or lies in a writer, launch or resume directory, which a run without --remove removes once its ticket is finished");
+  if (!item.others.some((dir) => samePath(abs, dir))) return refuse(`the dry run does not list it as a folder kept in ${item.scratch}; name one that it lists there`);
+  const pointed = pointerReason(abs, at.pointers);
+  if (pointed) return refuse(pointed);
+  const waits = scratchWaits(item.key, jobs, at, deps, () => true)?.why;
+  if (waits) return refuse(`a session may still be using ${item.scratch}: ${waits}`);
+  const foreign = foreignOwner(item, at, deps);
+  for (const dir of item.dirs) {
+    const scan = await deps.scan(dir).catch(() => null);
+    const verdict = unlinked(dir, at, deps, () => judgeArtifactDir(dir, item.layout, foreign, scan, true, new Map(), at, deps));
+    if (!verdict.remove) return refuse(`a session may still be using ${item.scratch}: ${path.relative(item.scratch, dir)} in it stays (${verdict.reason})`);
+  }
+  return { reason: null };
+}
+
 async function removeOne(target, ctx, deps, entries, record) {
   const log = deps.log;
   const abs = path.resolve(target);
@@ -1612,8 +1639,10 @@ async function removeOne(target, ctx, deps, entries, record) {
   const known = entry ? null : worktreeLeftovers(deps.readLog(path.join(ctx.mainRoot, ".git", LOG_NAME)), ctx, deps).find((r) => samePath(r.at, abs));
   const shared = sharedReason(abs, Boolean(entry), inventory, deps);
   if (shared) die(`${rel}: ${shared}; nothing was touched`);
-  if (!isWithin(abs, ctx.root, deps) && !entry && !inside && !known && !job) die(`${abs} ${isUnder(abs, ctx.root) ? "leads through a link out of" : "is not under"} ${ctx.root}, and neither git nor this tool's log knows it as a worktree of this repository; nothing was touched`);
-  if (abs.endsWith(PROBE_SUFFIX) && !job) die(`${abs} is the directory an interrupted run's probe renamed; rename it back by hand instead, since removing it would leave the record it points at`);
+  const scratch = isWithin(abs, ctx.root, deps) || entry || inside || known || job ? null : await scratchFolder(abs, ctx, deps, entries);
+  if (scratch?.reason) die(`${rel}: ${scratch.reason}; nothing was touched`);
+  if (!isWithin(abs, ctx.root, deps) && !entry && !inside && !known && !job && !scratch) die(`${abs} ${isUnder(abs, ctx.root) ? "leads through a link out of" : "is not under"} ${ctx.root}, and neither git nor this tool's log knows it as a worktree of this repository; nothing was touched`);
+  if (abs.endsWith(PROBE_SUFFIX) && !job && !scratch) die(`${abs} is the directory an interrupted run's probe renamed; rename it back by hand instead, since removing it would leave the record it points at`);
   if (nesting.unknown) die(`${rel}: ${heldReason(nesting)}; nothing was touched`);
   if (nesting.holds.length) die(`${abs} holds another worktree (${listSome(nesting.holds, 2)}); name that worktree instead`);
   if (inside && !entry && !known) die(`${rel} is inside the worktree ${path.relative(path.dirname(ctx.mainRoot), inside)}; name the worktree itself, since removing part of a tree deletes uncommitted work the status check never sees; nothing was touched`);
@@ -1652,7 +1681,7 @@ async function removeOne(target, ctx, deps, entries, record) {
   for (const s of serverRows(probeServers(abs, deps))) holds.push(`its ${s.driver ?? "driver"} reports ${s.state === "unknown" ? `an unknown server state (${s.detail})` : `dev servers ${s.state}${s.url ? ` at ${s.url}` : ""}`}; the driver's \`down\` settles it`);
   if (holds.length) die(`${rel} is in use: ${holds.join("; ")}; nothing was touched`);
   const scan = await deps.scan(abs);
-  const blocked = linkReason(scan, abs);
+  const blocked = linkReason(scan, abs, { outward: Boolean(scratch) });
   if (blocked) die(`${rel}: ${blocked}; nothing was touched`);
   const embedded = repoReason(abs, scan, ctx, deps, { any: !live && !known });
   if (embedded) die(`${rel}: ${embedded}; nothing was touched`);
@@ -1664,6 +1693,10 @@ async function removeOne(target, ctx, deps, entries, record) {
   };
   const changed = changedReason(abs, entry, ctx, deps);
   if (changed) die(`${rel}: ${changed}; nothing was touched`);
+  if (scratch) {
+    const now = await scratchFolder(abs, ctx, deps, entries);
+    if (!now || now.reason) die(`${rel}: ${now?.reason ?? "the dry run no longer lists its scratch directory"}; nothing was touched`);
+  }
   if (deps.dirIdentity(abs) !== dir || strangeGit()) die(`${rel} changed while it was checked: another directory or a new checkout is there now; nothing was touched`);
   const dumps = live ? refuseDirty() : [];
   const barred = deps.barsRemoval?.(abs);
@@ -3299,8 +3332,10 @@ export function unrecognisedDirs(scratch, deps, failed) {
   return found;
 }
 
-function unrecognisedReason(dir, scan, foreign, ctx, deps) {
-  const reasons = ["not a folder this tool knows (writer-<N>-, launch-<N>- or resume-<N>-), so whose it is cannot be told; left for a person"];
+const SCRATCH_BY_NAME = "; `--apply --root <main> --remove <path>` removes it by name, unless its session's work is not finished or a repository inside it stops that";
+
+function unrecognisedReason(dir, scan, foreign, ctx, deps, named) {
+  const reasons = [`not a folder this tool knows (writer-<N>-, launch-<N>- or resume-<N>-), so whose it is cannot be told${named ? SCRATCH_BY_NAME : "; left for a person"}`];
   if (foreign) reasons.push(`its session also holds an owner.json naming ${foreign}, outside this checkout`);
   const holding = holdingReason(dir, scan, ctx, deps, false);
   if (holding) reasons.push(holding);
@@ -3683,6 +3718,12 @@ function layoutOf(scratch, ctx, deps) {
   return kind ? { layout: "desktop", label: kind.label, ...at } : null;
 }
 
+const outsideLayouts = (scratch) => `it is in ${scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed`;
+
+const foreignOwner = (item, ctx, deps) => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
+
+const judgeArtifactDir = (dir, layout, foreign, scan, fresh, judged, ctx, deps) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, { judged }));
+
 function scratchesToJudge(ctx, deps, folders, chosen, only) {
   const recorded = new Map();
   for (const folder of folders) for (const { key, scratch } of folder.records) {
@@ -3803,7 +3844,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   const going = new Set();
   const gone = (dir) => lost.has(dir) || isGone(dir, deps);
   const goes = (item, entry) => going.add(norm(path.join(item.key, path.relative(item.scratch, entry))));
-  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh, { judged }));
+  const judge = (dir, layout, foreign, scan, fresh, judged = new Map()) => judgeArtifactDir(dir, layout, foreign, scan, fresh, judged, ctx, deps);
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
     const again = classify();
@@ -3827,11 +3868,11 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     sessions.header(`session scratch under ${item.root} (${item.label}):`);
     const inLayout = item.layout !== null;
     const link = behindLink(item.scratch, ctx, deps);
-    const outside = link || !inLayout ? { remove: false, reason: link ?? `it is in ${item.scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed` } : null;
+    const outside = link || !inLayout ? { remove: false, reason: link ?? outsideLayouts(item.scratch) } : null;
     const lasting = Boolean(outside);
     const sizeOf = async (dir) => (link ? null : scanOf(dir));
     const verdicts = [];
-    const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
+    const foreignOf = () => foreignOwner(item, ctx, deps);
     const foreign = link ? null : foreignOf();
     const label = (dir) => path.relative(item.root, dir) || path.basename(dir);
     const judgeDir = (dir, from, scan, fresh, judged) => unlinked(dir, ctx, deps, () => judge(dir, item.layout, from(), scan, fresh, judged));
@@ -3845,7 +3886,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
     }
     for (const dir of item.others) {
       const scan = await sizeOf(dir);
-      await sessions.settle(dir, label(dir), { remove: false, reason: link ?? unrecognisedReason(dir, scan, foreign, ctx, deps) }, scan?.bytes ?? null, null, { lasting: true });
+      await sessions.settle(dir, label(dir), { remove: false, reason: link ?? unrecognisedReason(dir, scan, foreign, ctx, deps, inLayout && !samePath(dir, item.scratch)) }, scan?.bytes ?? null, null, { lasting: true });
     }
     if (item.files.length) {
       const unjudged = outside ? [] : sessionArtifactDirs(item.scratch, deps).filter((dir) => !item.dirs.includes(dir)).map(() => ({ writer: false, remove: false }));

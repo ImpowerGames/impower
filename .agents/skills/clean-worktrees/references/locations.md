@@ -19,7 +19,16 @@ A repository with no remote, a linked worktree, a submodule, a bare repository, 
 
 ## Other folders in a session's scratch
 
-Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. `--apply` never removes one. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
+Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. A full run never removes one. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
+
+The row names the command that removes the folder once you have looked at it, `--apply --root <main> --remove <path>`. It refuses, and removes nothing, when:
+
+- the folder is or holds a registered worktree, a Git checkout or a repository, a process names it, or part of it cannot be read;
+- a coordinator pointer names a run record inside it, or a pointer cannot be read;
+- the session may still be using the scratch directory: a ticket whose folder records it is open or its state cannot be read, or a writer, launch or resume directory in it is one the full run keeps;
+- the path is anything but a listed folder: the scratch directory itself, a writer, launch or resume directory, a path deeper inside a listed folder, or a folder in a scratch directory the dry run does not list or that is in no session layout.
+
+A scratch directory that no ticket folder records and that holds no writer, launch or resume directory counts as finished. The command reads the whole folder first, then unlinks every link in it without following it, also one that leads outside the folder, such as a `node_modules` junction into a live checkout, and deletes the folder. This differs from the job folders and from worktrees, where a link that leads outside is a refusal. When the last entry of a recorded scratch directory is gone, the next full run removes its [record and the ticket folder](#ticket-folders) that waited for it.
 
 ## Loose files among the worktrees
 
@@ -94,7 +103,7 @@ Once the ticket is closed and every writer, launch and resume directory in the f
 
 ### A recorded scratch directory
 
-A scratch directory a ticket folder records is judged as a session's scratch of this checkout, once, however many folders record it and whether or not its place would have found it. It is finished once every ticket folder that records it has its ticket closed and has lost its writer, launch and resume directories. Then `--apply` removes the loose files at its top. A writer, launch or resume directory in it goes by the rule for [writer artifact directories](#writer-artifact-directories); every other folder stays, with its own row. Nothing goes from a scratch directory that is a link or has one above it below the system temp directory, and a record that names such a directory stays and says nothing about the one the link leads to. Only a directory in one of the [session layouts](../../references/runner-writing.md) loses anything: one elsewhere, and any one while the system temp directory is not known, is listed and left as it is. No run searches the system temp directory for these: the records say where they are.
+A scratch directory a ticket folder records is judged as a session's scratch of this checkout, once, however many folders record it and whether or not its place would have found it. It is finished once every ticket folder that records it has its ticket closed and has lost its writer, launch and resume directories. Then `--apply` removes the loose files at its top. A writer, launch or resume directory in it goes by the rule for [writer artifact directories](#writer-artifact-directories); every other folder stays, with its own row, until it is [removed by name](#other-folders-in-a-sessions-scratch). Nothing goes from a scratch directory that is a link or has one above it below the system temp directory, and a record that names such a directory stays and says nothing about the one the link leads to. Only a directory in one of the [session layouts](../../references/runner-writing.md) loses anything: one elsewhere, and any one while the system temp directory is not known, is listed and left as it is. No run searches the system temp directory for these: the records say where they are.
 
 ## Writer artifact directories
 
