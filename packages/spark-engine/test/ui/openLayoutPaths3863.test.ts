@@ -317,7 +317,7 @@ end
 
   const pickFirst = async (h: Harness) => {
     const ui = h.game.module.ui;
-    const [first] = [...ui.findIds("choice 0"), ...ui.findIds("textstreamoption")];
+    const [first] = [...ui.findIds("choice 0"), ...(ui as any).findElements("pick").map(({ id }: { id: string }) => id)];
     expect(first).toBeDefined();
     h.emitEvent("click", first!, { button: 0 });
     await flushMicrotasks(20);

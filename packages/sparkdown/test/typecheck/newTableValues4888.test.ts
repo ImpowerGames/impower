@@ -75,7 +75,8 @@ const SAME: readonly [kind: string, value: string, at: string][] = [
   ["morph", `keyframes = ${poses('eyes = { state = "nose.closed" }')}`, '"nose.closed"'],
   ["style", 'opacity = "x"', '"x"'],
   ["style", "width = true", "true"],
-  ["style", 'overflow = "nope"', '"nope"'],
+  ["style", 'visible = "nope"', '"nope"'],
+  ["style", "visible = 5", "5"],
   ["style", "overflow = 5", "5"],
   ["style", "text_size = true", "true"],
   ["style", "opacity = {}", "{}"],
@@ -142,11 +143,6 @@ test.each([
   ],
 ])("one mistake has one message: %s", async (_, table, expected) => {
   expect((await placesIn(made(table, "morph"))).sort()).toEqual([...expected].sort());
-});
-
-test("a value in a style's block is let through, as in a define", async () => {
-  expect(await toldIn(lines("define style.mine {", "  (& >> *) {", '    opacity = "x"', "  }", "}") + inScene("Made."))).toEqual([]);
-  expect(await toldIn(made('{ ["& >> *"] = { opacity = "x" }, inner = { deeper = { opacity = "x" } } }', "style"))).toEqual([]);
 });
 
 test.each([

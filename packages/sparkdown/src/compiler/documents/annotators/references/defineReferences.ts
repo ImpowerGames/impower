@@ -1,6 +1,8 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
+import { fieldsInBlocks } from "../../../lower/define/configDefineEval";
+import { readConfigDefine } from "../../../lower/define/configDefineReading";
 import { storyTextRun } from "../../../lower/expression/lowerStoryText";
 import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { assignmentValues, listValue, propertyNameNode } from "../../../syntax/declarations";
@@ -301,26 +303,58 @@ function structKeyReference(
   }).range(from, to);
 }
 
+const assignedProperty = (state: DefineTraversalState, property: string): SparkDeclaration => ({
+  modifier: "define",
+  type: state.defineType,
+  name: state.defineName,
+  property,
+});
+
+const writtenValueReference = (state: DefineTraversalState, property: string, from: number, to: number): RefRange =>
+  SparkdownAnnotation.mark<Reference>({
+    assigned: assignedProperty(state, property),
+    prop: true,
+    ...(state.amends ? { amends: true as const } : {}),
+  }).range(from, to);
+
+const namedValueReference = (state: DefineTraversalState, property: string, from: number, to: number): RefRange =>
+  SparkdownAnnotation.mark<Reference>({ assigned: assignedProperty(state, property) }).range(from, to);
+
+function isAccessPathAt(define: SyntaxNode, from: number, to: number, read: ReadText): boolean {
+  let node: SyntaxNode | null = define.resolveInner(from, 1);
+  while (node && node.from === from) {
+    if (node.name === "LuauAccessPath") return node.to >= to && !read(to, node.to).trim();
+    node = node.parent;
+  }
+  return false;
+}
+
 function assignedValueReferences(
   state: DefineTraversalState,
   property: string,
   values: SyntaxNode[],
 ): RefRange[] {
+  if (state.defineType === "style") return [];
   const first = values[0];
   const last = values.at(-1);
   if (!first || !last) return [];
-  const assigned: SparkDeclaration = {
-    modifier: "define",
-    type: state.defineType,
-    name: state.defineName,
-    property,
-  };
-  const amends = state.amends ? { amends: true as const } : {};
-  const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true, ...amends }).range(first.from, last.to)];
+  const references = [writtenValueReference(state, property, first.from, last.to)];
   if (values.length === 1 && first.name === "LuauAccessPath") {
-    references.push(SparkdownAnnotation.mark<Reference>({ assigned }).range(first.from, first.to));
+    references.push(namedValueReference(state, property, first.from, first.to));
   }
   return references;
+}
+
+export function collectStyleValueReferences(define: SyntaxNode, state: DefineTraversalState, read: ReadText): RefRange[] {
+  if (state.defineType !== "style") return [];
+  const fields = readConfigDefine(define, read)?.fields ?? [];
+  return [...fields, ...fieldsInBlocks(fields)].flatMap((field) => {
+    if (field.kind !== "field" || (field.value.kind === "table" && field.value.form === "block")) return [];
+    const { from, to } = field.value.span;
+    if (from >= to) return [];
+    const written = writtenValueReference(state, field.key, from, to);
+    return isAccessPathAt(define, from, to, read) ? [written, namedValueReference(state, field.key, from, to)] : [written];
+  });
 }
 
 function characterAliasReferences(

@@ -12,8 +12,6 @@ import type { Presented } from "../types/Presented";
 import type { LineClock } from "../utils/lineClock";
 import type { TextChannel } from "./TextChannel";
 
-export const PAGE_COLUMN = "textstreamcolumn";
-
 type PresentedPage = Omit<Presented, "complete"> & { instant: boolean };
 
 export interface PagePort {
@@ -45,7 +43,7 @@ export class PageChannel {
 
   constructor(
     protected readonly _store: UIStateStore,
-    protected readonly _tree: Pick<ElementTree, "findElements" | "listen">,
+    protected readonly _tree: Pick<ElementTree, "listen" | "notePageElement" | "page">,
     protected readonly _motions: Pick<BeatMotions, "resumeTime">,
     protected readonly _composer: Pick<BeatComposer, "enqueue">,
     protected readonly _text: Pick<TextChannel, "writeElements">,
@@ -229,7 +227,7 @@ export class PageChannel {
     }
     const instant = presented?.instant ?? true;
     const time = presented && this._motions.resumeTime(presented, fresh);
-    const column = this._tree.findElements(PAGE_COLUMN)[0];
+    const column = this._tree.page();
     if (!column) {
       this.forget();
       return;
@@ -276,6 +274,12 @@ export class PageChannel {
     }
   }
 
+  protected create(parent: Element, state: ElementState): Element {
+    const el = this._port.createElement(parent, state);
+    this._tree.notePageElement(el);
+    return el;
+  }
+
   protected build(
     column: Element,
     entry: PageEntry,
@@ -285,31 +289,31 @@ export class PageChannel {
     clock?: LineClock,
   ): Element {
     if (entry.kind === "rule") {
-      return this._port.createElement(column, { type: "hr", name: "textstreamrule" });
+      return this.create(column, { type: "hr", name: "rule" });
     }
     if (entry.kind === "ending") {
       const ending = entry.ending ?? "out";
-      return this._port.createElement(column, {
+      return this.create(column, {
         name:
           ending === "error"
-            ? "textstreamend alert"
-            : "textstreamend muted",
+            ? "closing alert"
+            : "closing muted",
         attributes: { role: "status" },
         content: { text: endingStatusText(ending) },
       });
     }
     if (entry.kind === "options") {
-      const group = this._port.createElement(column, {
-        name: "textstreamoptions",
+      const group = this.create(column, {
+        name: "picks",
         attributes: { role: "group", "aria-label": "Choices" },
       });
       const buttons = (entry.options ?? []).map((option, index) => {
-        const button = this._port.createElement(group, {
+        const button = this.create(group, {
           type: "button",
-          name: "textstreamoption",
+          name: "pick",
           attributes: { type: "button", ...(current ? {} : { disabled: "" }) },
         });
-        this._port.createElement(button, { name: "text accent" });
+        this.create(button, { name: "text accent" });
         void this._text.writeElements(button.id, [button], option, !typed, time, 0, false, false, clock);
         if (current) {
           this._port.markHandler(button);
@@ -334,21 +338,20 @@ export class PageChannel {
       }
       return group;
     }
-    const names: Record<string, string> = {
-      action: "textstreamaction",
-      dialogue: "textstreamdialogue",
-      heading: "textstreamheading muted",
-      chosen: "textstreamchosen muted",
-    };
-    const el = this._port.createElement(column, { name: names[entry.kind] });
+    const el = this.create(
+      column,
+      entry.kind === "chosen"
+        ? { name: "chosen muted" }
+        : { name: entry.kind === "heading" ? "line muted" : "line", attributes: { "data-kind": entry.kind } },
+    );
     if (entry.name) {
-      this._port.createElement(el, {
+      this.create(el, {
         type: "span",
-        name: "textstreamname accent",
+        name: "name accent",
         content: { text: entry.name },
       });
     }
-    this._port.createElement(el, { name: "text" });
+    this.create(el, { name: "text" });
     this.writeEntry(el, entry, !typed, time, clock);
     return el;
   }
@@ -362,7 +365,7 @@ export class PageChannel {
   ): void {
     if (entry.kind === "options") {
       const buttons = el.children.filter((child) =>
-        child.name.split(" ").includes("textstreamoption"),
+        child.name.split(" ").includes("pick"),
       );
       buttons.forEach((button, index) => {
         const option = entry.options?.[index];

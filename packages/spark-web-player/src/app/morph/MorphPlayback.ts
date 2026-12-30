@@ -41,6 +41,7 @@ import {
   type MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils/placePicture";
+import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import {
@@ -1412,6 +1413,7 @@ export class MorphPlayback {
   protected startUnpainted() {
     this.holdWaiters();
     if (this.gated || this.told.early) return;
+    tickAround(this.startingChanges());
     for (const layer of this.layers) layer.paintedChanges();
     this.told.set(undefined);
   }
@@ -1446,10 +1448,18 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
+  bending(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange() || layer.changing()).map((layer) => layer.span);
+  }
+
+  protected startingChanges(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
+  }
+
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
     const { late } = this.told;
-    const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
+    const holding = new Set(this.startingChanges());
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {
       if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;
@@ -4664,6 +4674,11 @@ export class MorphLayer {
     const bitmap = files.bitmaps.get(layer.file);
     const opacity = layer.alpha * alpha;
     if (!bitmap || opacity <= 0) return;
+    const assembled = layer.matrix && this.drawnInPieces(view, layer, bitmap) ? this.groupCanvas(view, layer.wrappers.length) : undefined;
+    if (assembled) {
+      clearCanvas(assembled.context, assembled.canvas, view.smooth !== false);
+      this.drawLayer(view, assembled.context, layer, bitmap);
+    }
     context.globalAlpha = opacity;
     if (layer.matrix) {
       const [a, b, c, d, e, f] = layer.matrix;
@@ -4671,14 +4686,31 @@ export class MorphLayer {
       const sy = canvas.height / files.height;
       context.setTransform(a, (b * sy) / sx, (c * sx) / sy, d, e * sx, f * sy);
     }
+    if (assembled) context.drawImage(assembled.canvas, 0, 0, canvas.width, canvas.height);
+    else this.drawLayer(view, context, layer, bitmap);
+    if (layer.matrix) context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+  }
+
+  protected resliceWant(view: CanvasView, raster: { sliceKey?: string }, bitmap: PictureBitmap): RasterWant | undefined {
+    const want = bitmap.vector ? this.canvasVectorWant(bitmap, view) : undefined;
+    return want?.slice && (raster.sliceKey ?? "") !== (want.sliceKey ?? "") ? want : undefined;
+  }
+
+  protected drawnInPieces(view: CanvasView, layer: PaintedLayer, bitmap: PictureBitmap): boolean {
+    const raster = layer.pose ?? view.files.rasters.get(layer.file);
+    return raster ? !!this.resliceWant(view, raster, bitmap) : !bitmap.vector && !!this.imageSlice();
+  }
+
+  protected drawLayer(view: CanvasView, context: PictureCanvasContext, layer: PaintedLayer, bitmap: PictureBitmap) {
+    const { canvas, files } = view;
     const raster = layer.pose ?? files.rasters.get(layer.file);
     const sliceSpec = this.imageSlice();
     if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = raster && (raster.width > canvas.width || raster.height > canvas.height) ? "high" : "low";
     if (raster) {
-      const want = bitmap.vector ? this.canvasVectorWant(bitmap, view) : undefined;
+      const want = this.resliceWant(view, raster, bitmap);
       const resliced =
         !!want?.slice &&
-        (raster.sliceKey ?? "") !== (want.sliceKey ?? "") &&
         drawReslicedRaster(
           context,
           raster.image,
@@ -4713,8 +4745,6 @@ export class MorphLayer {
           : undefined,
       );
     }
-    if (layer.matrix) context.setTransform(1, 0, 0, 1, 0, 0);
-    context.globalAlpha = 1;
   }
 
   protected groupCanvas(view: CanvasView, depth: number) {
@@ -5238,6 +5268,8 @@ function drawFitted(context: Pick<PictureCanvasContext, "drawImage">, image: Can
   if (source.width > 0 && source.height > 0) context.drawImage(image, source.x, source.y, source.width, source.height, target.x, target.y, target.width, target.height);
 }
 
+const SAME_EDGE = 1e-6;
+
 const vectorSliceGeometries = new WeakMap<SvgLayerSource, SvgSliceGeometry | null>();
 
 function vectorSliceGeometry(bitmap: PictureBitmap): SliceSourceGeometry {
@@ -5259,6 +5291,16 @@ function vectorSliceGeometry(bitmap: PictureBitmap): SliceSourceGeometry {
     srcBox: { width: bitmap.width, height: bitmap.height },
     ...(vector?.intrinsic ? { intrinsicCss: vector.intrinsic } : {}),
   };
+}
+
+function wholePixelBands(start: number, size: number, lead: number, trail: number): readonly [number, number, number, number] {
+  const end = start + size;
+  const first = start + lead;
+  const second = end - trail;
+  const cut = (at: number) =>
+    at - start < SAME_EDGE ? start : end - at < SAME_EDGE ? end : Math.min(end, Math.max(start, Math.round(at)));
+  const from = cut(first);
+  return [start, from, second - first < SAME_EDGE ? from : Math.max(from, cut(second)), end];
 }
 
 function drawReslicedRaster(
@@ -5310,8 +5352,8 @@ function drawReslicedRaster(
   const dstB = dstBands.dst.bottom * dstUnitY;
   const sx = [0, srcL, imgW - srcR, imgW] as const;
   const sy = [0, srcT, imgH - srcB, imgH] as const;
-  const dx = [x, x + dstL, x + width - dstR, x + width] as const;
-  const dy = [y, y + dstT, y + height - dstB, y + height] as const;
+  const dx = wholePixelBands(x, width, dstL, dstR);
+  const dy = wholePixelBands(y, height, dstT, dstB);
   for (let row = 0; row < 3; row++) {
     const sy0 = sy[row]!;
     const sy1 = sy[row + 1]!;
@@ -5364,8 +5406,8 @@ function drawSlicedRaster(
   const dstB = bands.dst.bottom * unitY;
   const sx = [0, bands.src.left, bitmap.width - bands.src.right, bitmap.width] as const;
   const sy = [0, bands.src.top, bitmap.height - bands.src.bottom, bitmap.height] as const;
-  const dx = [x, x + dstL, x + width - dstR, x + width] as const;
-  const dy = [y, y + dstT, y + height - dstB, y + height] as const;
+  const dx = wholePixelBands(x, width, dstL, dstR);
+  const dy = wholePixelBands(y, height, dstT, dstB);
   const box = bitmap.box;
   for (let row = 0; row < 3; row++) {
     const sy0 = sy[row]!;

@@ -35,7 +35,7 @@ Each figure is in ms and read from the first frame that draws it. A frame is rea
 - `sound`: whether the page's sound was running and the delay its output reports. The page holds every line for that delay plus 20 ms, so compare figures from two machines only with it in hand.
 - `loadBefore`: the machine's CPU load for three seconds before the browser's first click. At or over `--quiet-limit` percent (25 by default) the run is marked not quiet and its figures are not to be judged.
 
-Letters, pictures and text places are found by what the player writes in every game: `.textletter`, `span.instance[image]`, a `content` and `data-display-target`, whose `speakername` and `speakerparen` places hold the speaker's name. A picture change drawn inside a picture, such as a morph's bend, is not seen as a change of its own.
+Letters, pictures and text places are found by what the player writes in every game: `.textletter`, `span.instance[image]`, `.content`, and the elements named `speakername`, `speakerparen`, `choice`, `backdrop` and `portrait`, the first two of which hold the speaker's name. A picture change drawn inside a picture, such as a morph's bend, is not seen as a change of its own.
 
 ## A slowed page
 

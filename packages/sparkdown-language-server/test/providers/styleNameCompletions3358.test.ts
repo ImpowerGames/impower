@@ -6,7 +6,7 @@ const program = {
   context: {
     style: {
       exchange_bubble: { $type: "style", $name: "exchange_bubble" },
-      textboxcontent: { $type: "style", $name: "textboxcontent" },
+      bubble_tail: { $type: "style", $name: "bubble_tail" },
       base: { $type: "style", $name: "base" },
     },
     animation: {
@@ -22,7 +22,7 @@ describe("style name completion in a define style header", () => {
   it("offers matching style names at the name position", () => {
     const offered = labels("define style.exch|\n");
     expect(offered).toContain("exchange_bubble");
-    expect(offered).not.toContain("textboxcontent");
+    expect(offered).not.toContain("bubble_tail");
     expect(offered).not.toContain("exchange_fade");
   });
 
@@ -42,7 +42,7 @@ describe("style name completion in a define style header", () => {
     const items = completeAt(source, program);
     const item = items.find((i) => i.label === "exchange_bubble");
     expect(item).toBeDefined();
-    expect(items.map((i) => String(i.label))).not.toContain("textboxcontent");
+    expect(items.map((i) => String(i.label))).not.toContain("bubble_tail");
     expect(accept(source, item!).text).toBe("define style.exchange_bubblech\n");
     expect(labels("define style.ex|foo\n")).toContain("exchange_bubble");
   });
@@ -55,7 +55,7 @@ describe("style name completion in a define style header", () => {
   it("offers every style name right after the kind", () => {
     const offered = labels("define style.|\n");
     expect(offered).toEqual(
-      expect.arrayContaining(["exchange_bubble", "textboxcontent", "base"]),
+      expect.arrayContaining(["exchange_bubble", "bubble_tail", "base"]),
     );
     expect(offered).not.toContain("exchange_fade");
   });
@@ -70,7 +70,7 @@ describe("style name completion in a define style header", () => {
 
   it("offers style names after as", () => {
     expect(labels("define style.panel as |\n")).toEqual(
-      expect.arrayContaining(["exchange_bubble", "textboxcontent", "base"]),
+      expect.arrayContaining(["exchange_bubble", "bubble_tail", "base"]),
     );
     expect(labels("define style.panel as exch|\n")).toContain(
       "exchange_bubble",
@@ -101,58 +101,24 @@ describe("style name completion in a define style header", () => {
     const styleLabels = completeAt("define style.|\n", preludeProgram).map((item) => String(item.label));
     expect(styleLabels).toEqual(
       expect.arrayContaining([
-        "speakerinfo",
-        "speakername",
-        "speakerparen",
-        "continuemark",
-        "endmark",
         "textline",
         "textword",
         "textspace",
         "textletter",
         "cutscenevideo",
+        "loading",
+        "ending",
+        "stage",
+        "textbox",
         "dialogue",
         "action",
         "title",
         "heading",
         "transitional",
-        "layoutchoices",
-        "layouttextbox",
-        "layouttextstream",
-        "loadingbackdrop",
-        "loadingcontent",
-        "loadingbar",
-        "loadingfill",
-        "textboxbackground",
-        "textboxcontent",
-        "exchangenames",
-        "exchangename",
-        "exchangelines",
-        "exchangeline",
-        "chatwindow",
-        "chatthread",
-        "chatmessage",
-        "chatbody",
-        "chatname",
-        "chatrow",
-        "chatavatar",
-        "chatbubble",
-        "chattyping",
-        "chatdot",
-        "chattext",
-        "chatnote",
-        "chatreplies",
-        "chatreply",
-        "textstreamcolumn",
-        "textstreamaction",
-        "textstreamdialogue",
-        "textstreamname",
-        "textstreamheading",
-        "textstreamrule",
-        "textstreamoptions",
-        "textstreamoption",
-        "textstreamchosen",
-        "textstreamend",
+        "exchange",
+        "chat",
+        "choices",
+        "textstream",
       ]),
     );
     expect(styleLabels).not.toContain(["character", "name"].join("_"));
@@ -160,6 +126,9 @@ describe("style name completion in a define style header", () => {
     expect(styleLabels).not.toContain(["continue", "indicator"].join("_"));
     expect(styleLabels).not.toContain(["chat", "text"].join("_"));
     expect(styleLabels).not.toContain(["textbox", "content"].join("_"));
+    for (const part of ["bubble", "choice", "speakername", "continuemark", "page", "paper", "accent"]) {
+      expect(styleLabels, part).not.toContain(part);
+    }
 
     const typewriterLabels = completeAt("define typewriter.|\n", preludeProgram).map((item) => String(item.label));
     expect(typewriterLabels).toEqual(

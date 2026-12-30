@@ -69,13 +69,13 @@ The built-in exchange looks plain: the lines sit on two sides, older lines are d
 
 ```sparkdown
 replace layout exchange {
-  exchangenames {
-    speakername.exchangename #variant=left { stroke; text }
-    speakername.exchangename #variant=right { stroke; text }
+  names {
+    speakername #variant=left { stroke; text }
+    speakername #variant=right { stroke; text }
   }
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left { stroke; text }
-    template.exchangeline #kind=dialogue #variant=right { stroke; text }
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left { stroke; text }
+    template.line #kind=dialogue #variant=right { stroke; text }
   }
 }
 ```
@@ -86,12 +86,12 @@ To show each speaker's name above every line they say instead of in one row, put
 
 ```sparkdown
 replace layout exchange {
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left {
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left {
       speakername { stroke; text }
       content { stroke; text }
     }
-    template.exchangeline #kind=dialogue #variant=right {
+    template.line #kind=dialogue #variant=right {
       speakername { stroke; text }
       content { stroke; text }
     }
@@ -158,22 +158,25 @@ When two of your layouts limit elements of one kind to one variant, the editor w
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-override style.speakername {
-  (#variant=left) { align_self = "start" }
-  (#variant=right) { align_self = "end" }
+override style.exchange {
+  (>> speakername) {
+    (#variant=left) { align_self = "start" }
+    (#variant=right) { align_self = "end" }
+  }
 }
 ```
 
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-override style.speakername {
-  (@speaker(raffles)) { text_color = "red40" }
-  (@speaker(bunny)) { text_color = "sky60" }
-}
-
 override style.dialogue {
   (@variant(shout)) { text_size = "32px" }
+  (@speaker(raffles)) {
+    (>> speakername) { text_color = "red40" }
+  }
+  (@speaker(bunny)) {
+    (>> speakername) { text_color = "sky60" }
+  }
 }
 ```
 
