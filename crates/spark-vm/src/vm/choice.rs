@@ -359,8 +359,8 @@ impl Story {
         if self.choices.own().is_empty() {
             return false;
         }
-        let at = self.executing.map(Position::sequence);
-        let left = at.and_then(|at| flow_symbol(&self.program, at));
+        let left = self.last_sequence;
+        let left = left.and_then(|at| flow_symbol(&self.program, at));
         self.choices.menu = Some(Opened { left });
         true
     }
@@ -603,6 +603,78 @@ mod tests {
 
         assert_eq!(vm.global("visits"), Ok(number(2.0)));
         assert_eq!(vm.global("starts"), Ok(number(1.0)));
+    }
+
+    /// The statement that raises a choice whose body assigns how often the scene `start` and its branch `start.pick` were visited to the globals `starts` and `picks`.
+    fn counting_choice() -> Statement {
+        Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::new(),
+            },
+            Code::Done,
+            Code::GetCount("start".into()),
+            Code::set("starts"),
+            Code::GetCount("start.pick".into()),
+            Code::set("picks"),
+            Code::Done,
+        ])
+    }
+
+    /// The visits that the choice of [`counting_choice`] counts where the scene `start` forks the branch that raises it and goes on with `after`, whose functions are `functions`. Each run executes at most `steps` instructions.
+    fn visits(
+        after: &[Statement],
+        functions: &[Function],
+        steps: Option<u64>,
+    ) -> [SurfaceValue; 2] {
+        let mut statements = Vec::from([Statement::new(&[
+            Code::Thread { to: 2 },
+            Code::jump_sym("start.pick"),
+        ])]);
+        statements.extend_from_slice(after);
+        let mut packed = Packed::new();
+        packed.scene(&statements);
+        packed.add_scene(Scene::named("start.pick", &[counting_choice()]));
+        let raises = Statement::new(&[Code::str("no"), Code::call_std("error", 1), Code::Pop]);
+        packed.add_scene(Scene::named("fails", &[raises]));
+        for function in functions {
+            packed.function(function.clone());
+        }
+        let mut library = library();
+        library.define("extended", Builtin::new(extended));
+        let mut vm = vm_with(&packed, library);
+        let options = RunOptions {
+            steps,
+            ..RunOptions::default()
+        };
+        while !matches!(vm.run(&options).stop, Stop::Choices { .. }) {}
+        vm.choose(0).unwrap();
+        run(&mut vm);
+        ["starts", "picks"].map(|name| vm.global(name).unwrap())
+    }
+
+    #[test]
+    fn a_choice_counts_the_same_where_the_run_that_shows_its_menu_executes_nothing() {
+        let line = Statement::new(&[Code::text("a"), Code::run_std("extended", 0)]);
+        let counted = [number(1.0), number(2.0)];
+
+        assert_eq!(visits(&[], &[], None), counted);
+        assert_eq!(visits(&[], &[], Some(1)), counted);
+        assert_eq!(visits(&[line], &[], None), counted);
+    }
+
+    #[test]
+    fn a_choice_counts_the_same_after_an_error_that_the_story_handled_in_a_fork_of_a_call() {
+        let guarded = Statement::new(&[Code::get("forks"), Code::run_std("pcall", 1)]);
+        let forks = Function::named("forks").statements(&[
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("fails")]),
+            Statement::new(&[Code::Nil, Code::Return]),
+        ]);
+
+        assert_eq!(
+            visits(&[guarded], &[forks], None),
+            [number(1.0), number(2.0)]
+        );
     }
 
     /// Writes a line that the next one may join.

@@ -31,7 +31,7 @@ use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Place, Program};
+use spark_program::{Address, Place, Program, SequenceId};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
 use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
@@ -186,6 +186,8 @@ pub(crate) struct Story {
     beginning: Option<Beginning>,
     position: Option<Position>,
     previous: Option<Address>,
+    /// The sequence of the instruction that the thread which runs executed last. It stays through the end of a run, a call and an error that the story handled.
+    last_sequence: Option<SequenceId>,
     executing: Option<Position>,
     running: Option<Address>,
     abort: Option<VmAbort>,
@@ -356,6 +358,7 @@ impl Story {
             beginning,
             position: None,
             previous: None,
+            last_sequence: None,
             executing: None,
             running: None,
             abort: None,

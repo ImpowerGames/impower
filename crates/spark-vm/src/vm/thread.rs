@@ -184,7 +184,7 @@ impl Story {
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
-        self.executing = self.position;
+        self.last_sequence = Some(thread.resume.sequence());
         true
     }
 

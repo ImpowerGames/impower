@@ -753,7 +753,7 @@ impl Story {
         let callee = self.heap.single(callee);
         let depth = self.frames.depth();
         let threads = self.threads.waiting();
-        let at = (self.executing, self.running);
+        let at = (self.executing, self.running, self.last_sequence);
         let around = if self.executing.is_some() {
             Around::Line
         } else {
@@ -780,7 +780,6 @@ impl Story {
         if let Some(window) = window {
             self.line.resume(window);
         }
-        (self.executing, self.running) = at;
         if done.is_err() {
             while self.end_thread(threads) {}
             if let Some(frame) = self.frames.unwind(depth) {
@@ -788,6 +787,7 @@ impl Story {
             }
             self.stack.truncate(floor);
         }
+        (self.executing, self.running, self.last_sequence) = at;
         self.ended_by(done)
     }
 

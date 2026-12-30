@@ -298,6 +298,7 @@ impl Story {
         let after = Some(next.at.at(next.at.instruction().saturating_add(1)));
         self.previous = Some(next.address);
         self.position = after;
+        self.last_sequence = Some(next.at.sequence());
         self.executing = Some(next.at);
         self.running = Some(next.address);
         self.note_address(next.address);
