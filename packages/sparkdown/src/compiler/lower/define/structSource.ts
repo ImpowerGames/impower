@@ -1,12 +1,18 @@
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { normalizeKeyframes } from "../../syntax/contextEntries";
-import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { statementSource } from "../weave/debugMetadata";
+import diagnostics from "./structSource.diagnostics.ts";
 
 export interface SourceSpan {
   from: number;
   to: number;
+}
+
+export interface IgnoredField {
+  span: SourceSpan;
+  code: string;
 }
 
 export interface OffsetEntry {
@@ -19,7 +25,7 @@ export interface StructSource {
   position?: string;
   dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
   mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
-  ignored?: SourceSpan[];
+  ignored?: IgnoredField[];
   offsets?: OffsetEntry[];
   unresolved?: Map<string, string>;
   unresolvedItems?: { name: string; span: SourceSpan }[];
@@ -78,17 +84,9 @@ function diagnose(
   sink: InkDiagnostic[] | undefined,
   ctx: LowerContext,
   node: SourceSpan,
-  message: string,
-  code?: string,
-  severity = ErrorType.Error,
+  problem: Reported,
 ): void {
-  if (!sink) return;
-  sink.push({
-    message,
-    severity,
-    source: statementSource(node, ctx),
-    ...(code ? { code } : {}),
-  });
+  sink?.push({ report: problem, source: statementSource(node, ctx) });
 }
 
 const writtenItem = (item: unknown): string => {
@@ -99,16 +97,16 @@ const writtenItem = (item: unknown): string => {
     : "";
 };
 
-const KEYFRAMES_MIXED_PROBLEM =
-  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+export const IGNORED_FIELD_CODES: ReadonlySet<string | undefined> = new Set([
+  diagnostics["ignored-list-field"].code,
+  diagnostics["ignored-field-in-unnamed-list"].code,
+  diagnostics["ignored-field-beside-positions"].code,
+]);
 
-const listHolds = (containerKey: string): string =>
-  containerKey
-    ? `A \`${containerKey}\` list holds only \`{ … }\` items.`
-    : "A list holds only `{ … }` items.";
-
-const POSITIONS_HOLD =
-  "A `keyframes` block with positions holds only positions such as `(from)`.";
+function ignoredField(field: string, list: string, hasArrayItems: boolean): Reported {
+  if (!hasArrayItems) return report(diagnostics["ignored-field-beside-positions"], { field });
+  return list ? report(diagnostics["ignored-list-field"], { field, list }) : report(diagnostics["ignored-field-in-unnamed-list"], { field });
+}
 
 export function reportIgnoredFields(
   containerKey: string,
@@ -128,18 +126,11 @@ export function reportIgnoredFields(
   ];
   if (fields.length === 0) return;
   fields.sort((a, b) => a.span.from - b.span.from);
-  source.ignored = fields.map((field) => field.span);
-  const holds = hasArrayItems ? listHolds(containerKey) : POSITIONS_HOLD;
-  for (const { name, span } of fields) {
-    diagnose(
-      sink,
-      ctx,
-      span,
-      `\`${name}\` is ignored here. ${holds}`,
-      IGNORED_LIST_FIELD_CODE,
-      ErrorType.Warning,
-    );
-  }
+  source.ignored = fields.map(({ name, span }) => {
+    const ignored = ignoredField(name, containerKey, hasArrayItems);
+    diagnose(sink, ctx, span, ignored);
+    return { span, code: ignored.code };
+  });
 }
 
 interface PositionedFrame {
@@ -158,15 +149,10 @@ function buildPositionedFrames(
   for (const h of headers) {
     const offset = h.offset!;
     if (offset < 0 || offset > 1) {
-      diagnose(sink, ctx, h.node, `Keyframe position \`(${h.key})\` must be between 0% and 100%.`);
+      diagnose(sink, ctx, h.node, report(diagnostics["keyframe-position-out-of-range"], { position: h.key }));
     }
     if (seen.has(offset)) {
-      diagnose(
-        sink,
-        ctx,
-        h.node,
-        `Duplicate keyframe position \`(${h.key})\`. Each position may appear once in a \`keyframes { … }\` block (\`(from)\` is 0% and \`(to)\` is 100%).`,
-      );
+      diagnose(sink, ctx, h.node, report(diagnostics["duplicate-keyframe-position"], { position: h.key }));
     }
     seen.add(offset);
     const body = h.value;
@@ -243,7 +229,7 @@ export function keyframesFromPositionKeys(
   const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
     if (positioned) {
-      diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM, KEYFRAMES_MIXED_CODE);
+      diagnose(sink, ctx, headers[0]!.node, report(diagnostics["keyframes-mixed"]));
     }
     if (valueSource) {
       valueSource.mixed = {

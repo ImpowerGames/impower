@@ -3,6 +3,7 @@
 //! A [`Vm`] is made of a program, a library and a host, and everything else it holds is its own: no two VMs share state, and none is kept outside a VM. Making a VM links its program, which resolves each string, each function and each global the program names once, so the instructions look nothing up by name while they run, and then runs the program's declarations, which give the globals their first values. Between two instructions and at the end of a run, everything the story uses is in one of its roots, and those are the places where it lets its heap collect. A VM moves to another thread whenever its host does, which this module holds at compile time.
 
 mod access;
+mod alternator;
 mod call;
 mod choice;
 mod count;
@@ -31,7 +32,7 @@ use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Place, Program};
+use spark_program::{Address, Place, Program, SequenceId};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
 use crate::heap::{Heap, Marker, StringId, TextId, Trace};
@@ -42,6 +43,7 @@ use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
+pub use choice::{Choice, ChooseError, Menu};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
@@ -49,6 +51,7 @@ pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 pub use work::{Meter, Strings};
 
 use call::{Catch, Waited};
+use choice::Choices;
 use count::Counts;
 use declare::Declaring;
 use flow::{Ended, Position};
@@ -154,7 +157,7 @@ pub struct Declared {
     pub conditions: Vec<ConditionTaken>,
 }
 
-/// What a VM holds for its program: where the story stands, its threads and its call stack, its counts, its globals, its objects and the line it is writing.
+/// What a VM holds for its program: where the story stands, its threads and its call stack, the choices it raised, its counts, its globals, its objects and the line it is writing.
 #[derive(Debug)]
 pub(crate) struct Story {
     program: Arc<Program>,
@@ -179,11 +182,14 @@ pub(crate) struct Story {
     ambient_reads: u32,
     frames: Frames,
     threads: Threads,
+    choices: Choices,
     pub(crate) globals: Globals,
     counts: Counts,
     beginning: Option<Beginning>,
     position: Option<Position>,
     previous: Option<Address>,
+    /// The sequence of the instruction that the thread which runs executed last, or `None` where the story has executed none since it was placed. It stays through the end of a run, a call and an error that the story handled.
+    last_sequence: Option<SequenceId>,
     executing: Option<Position>,
     running: Option<Address>,
     abort: Option<VmAbort>,
@@ -244,15 +250,18 @@ impl<H: Host> Vm<H> {
         (Self { host, story }, declared)
     }
 
-    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator takes its seed from the host's time. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer.
-    pub fn reset(&mut self) -> Declared {
+    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator begins from `seed`, or from a seed taken from the host's time where it is given none. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer.
+    pub fn reset(&mut self, seed: Option<i64>) -> Declared {
         let story = &mut self.story;
         story.begin_operation();
         story.abandon();
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
-        story.seed_afresh(&mut self.host);
+        match seed {
+            Some(seed) => story.random = Random::new(seed),
+            None => story.seed_afresh(&mut self.host),
+        }
         let declared = story.run_declarations(&mut self.host);
         story.place_at_beginning();
         story.untouched = true;
@@ -346,10 +355,12 @@ impl Story {
             ambient_reads: 0,
             frames: Frames::default(),
             threads: Threads::default(),
+            choices: Choices::default(),
             counts,
             beginning,
             position: None,
             previous: None,
+            last_sequence: None,
             executing: None,
             running: None,
             abort: None,
@@ -436,6 +447,7 @@ impl Story {
                 line: &self.line,
                 frames: &self.frames,
                 threads: &self.threads,
+                choices: &self.choices,
                 globals: &self.globals,
                 library: self.library_tables.as_ref(),
             };
@@ -446,7 +458,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames and of those of the threads that wait, its globals and the tables it reads the library through.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals and the tables it reads the library through.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -460,6 +472,7 @@ struct Roots<'story> {
     line: &'story Line,
     frames: &'story Frames,
     threads: &'story Threads,
+    choices: &'story Choices,
     globals: &'story Globals,
     library: Option<&'story LibraryTables>,
 }
@@ -490,6 +503,7 @@ impl Trace for Roots<'_> {
         self.line.trace(marker);
         self.frames.trace(marker);
         self.threads.trace(marker);
+        self.choices.trace(marker);
         self.globals.trace(marker);
         if let Some(tables) = self.library {
             tables.trace(marker);
@@ -522,8 +536,9 @@ mod tests {
     use crate::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
     use crate::value::{SurfaceValue, Value};
 
-    /// The opcode of `Choice`, an instruction this VM does not run.
-    const CHOICE: u8 = 49;
+    /// The opcode of `VarPtr`, and the flag of a reference to a variable kept in a root slot, which this VM does not run.
+    const VAR_PTR: u8 = 35;
+    const ROOT_SLOT: u8 = 1;
 
     /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
     const CONST: u8 = 9;
@@ -1001,10 +1016,10 @@ mod tests {
         let unknown = Packed::of_scene(&[Code::call_std("nowhere", 0), Code::Done]);
         let unread = Packed::of_scene(&[Code::get("nowhere"), Code::Pop, Code::Done]);
         let refused = Packed::of_scene(&[
-            Code::Int(1),
+            Code::str("held"),
             Code::Raw {
-                opcode: CHOICE,
-                flags: 0,
+                opcode: VAR_PTR,
+                flags: ROOT_SLOT,
                 aux: 0,
                 arg: 0,
             },

@@ -112,7 +112,7 @@ const ROWS: [string, string, string[]][] = [
     "`// note` after a `define` field",
     `define character.hero {\n  name = "Hero" // note\n}\n${scene("Hello.")}`,
     [
-      '1:9-1:23 "Hero" // note | 1 | Initial value must be a number, string, boolean, or reference',
+      `1:9-1:23 "Hero" // note | 1 | ${coded("unreadable-property-value")}`,
       `1:19-1:23 note | 2 | ${variable("note")}`,
     ],
   ],

@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 function compile(body: string) {
   const text = `define animation.fade {\n${body}\n}\n\nscene start\n  The end.\nend\n`;
   const { program } = compileScript(text);
   const messages = Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => reportText(d));
   return { fade: (program.context as any)?.animation?.fade, messages };
 }
 
@@ -52,7 +53,7 @@ describe("non-finite and computed numbers in a config define", () => {
     (line) => {
       const { fade, messages } = compile(`  declare ${line}`);
       expect(fade?.odd).toBeUndefined();
-      expect(messages).toContain("Initial value must be a number, string, boolean, or reference");
+      expect(messages).toContain(coded("unreadable-property-value"));
     },
   );
 });
@@ -63,7 +64,7 @@ describe("numbers in a style define", () => {
     const { program } = compileScript(text);
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      .map((d) => reportText(d));
     return { card: (program.context as any)?.style?.card, messages };
   }
 
@@ -77,6 +78,6 @@ describe("numbers in a style define", () => {
   test.each(["width = 1 + 2", "width = 1/2"])("%s is not a style value and reports a diagnostic", (line) => {
     const { card, messages } = compileStyle(`  ${line}`);
     expect(card?.width).toBeUndefined();
-    expect(messages).toContain("Initial value must be a number, string, boolean, or reference");
+    expect(messages).toContain(coded("unreadable-property-value"));
   });
 });

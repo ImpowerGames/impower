@@ -8,7 +8,7 @@ import { currentOwner } from "../../../scripts/process-table.mjs";
 import { ticketsRepo } from "../../repos.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
 import { describeRecord, holderOf, listRecords, lockRow, logLine, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } from "./after-merge-records.mjs";
-import { cleanTicketLeftovers, liveDeps, main as cleanWorktrees, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
+import { LOG_NAME, cleanTicketLeftovers, killedRemoval, liveDeps, main as cleanWorktrees, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
 import { stopSessionServers } from "./session-servers.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -213,10 +213,12 @@ function uncarried(record, pull, deps) {
   const entry = parseWorktreeList(listed.out).find((e) => samePath(e.path, at));
   if (!entry) return null;
   if (entry.branch !== record.branch) return `the worktree ${at} has ${entry.branch ?? "no branch"} checked out now, not ${record.branch}`;
-  const head = git(at, ["rev-parse", "HEAD"]);
+  const killed = killedRemoval(entry, { mainRoot: record.mainRoot }, deps, deps.readLog(path.join(record.mainRoot, ".git", LOG_NAME)));
+  const inTree = (args) => (killed ? killed.deps.exec("git", args, at, GIT_TIMEOUT_MS) : git(at, args));
+  const head = inTree(["rev-parse", "HEAD"]);
   if (head.status !== 0) return `the last commit in ${at} could not be read (${firstLine(head.err)})`;
   if (head.out !== pull.sha && git(record.mainRoot, ["merge-base", "--is-ancestor", head.out, "refs/remotes/origin/main"]).status !== 0) return `the worktree ${at} has work the merge did not carry: its commit ${head.out.slice(0, 12)} is neither the head that merged nor on origin/main`;
-  const status = git(at, ["status", "--porcelain"]);
+  const status = inTree(["status", "--porcelain"]);
   if (status.status !== 0) return `git status failed in ${at} (${firstLine(status.err)})`;
   const changes = status.out.split(/\r?\n/).filter((l) => l && !/^\?\? .*\.stackdump"?$/.test(l));
   if (changes.length) return `the worktree ${at} has uncommitted changes (${changes.length} ${changes.length === 1 ? "file" : "files"})`;

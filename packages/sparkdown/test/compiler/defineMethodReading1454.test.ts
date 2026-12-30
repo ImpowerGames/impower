@@ -3,6 +3,7 @@ import { errors, expectIncrementalEqualsCold, methodReadings } from "./defineRea
 import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { coded } from "../reportText";
 
 const FUNCTION = "function ";
 
@@ -132,9 +133,7 @@ describe("a define that is really unclosed keeps its missing `}`", () => {
   for (const body of ["  f()\n    x = 1\n  end\n", "  print(1)\n", "  x = 1\n"]) {
     const text = `define X {\n${body}${STORY}`;
     test(`${JSON.stringify(body)}: reports the define's missing \`}\` alone`, () => {
-      expect(errors(text).map((e) => e.replace(/^\S+ /, ""))).toEqual([
-        expect.stringMatching(/^This define is missing its closing `\}`/),
-      ]);
+      expect(errors(text).map((e) => e.replace(/^\S+ /, ""))).toEqual([coded("unclosed-define")]);
     });
   }
 });

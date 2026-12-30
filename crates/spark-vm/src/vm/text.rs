@@ -80,6 +80,7 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
                 | Value::VarPtr(_) => Err(Raised::TextResult.into()),
             };
@@ -90,7 +91,9 @@ impl Story {
                 let shown = shown_text(self.heap.text(text).unwrap_or_default());
                 return Ok(self.heap.intern(&shown));
             }
-            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) => "nil".into(),
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) | Value::Tag(_) => {
+                "nil".into()
+            }
             Value::Bool(true) => "true".into(),
             Value::Bool(false) => "false".into(),
             Value::Number(number) => number_text(number),
@@ -129,7 +132,7 @@ impl Story {
             Value::Number(number) if number % 1.0 == 0.0 => Shown::Whole(number_text(number)),
             Value::Number(number) => Shown::Text(number_text(number)),
             Value::Bool(boolean) => Shown::Text(boolean.to_string()),
-            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) => {
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) | Value::Tag(_) => {
                 Shown::Text("nil".into())
             }
             Value::Text(_)

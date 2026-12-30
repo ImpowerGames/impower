@@ -21,4 +21,20 @@ export default defineDiagnostics({
     severity: "error",
     text: "This `repeat` loop is missing its closing `until`. Without it, the lines below it are read as part of this loop, up to the next `scene`, `branch` or the end of the file.",
   },
+  "unclosed-one-line-conditional": {
+    severity: "error",
+    text: "This one-line `{{keyword}}` is missing its closing `end` keyword at the end of its line.",
+  },
+  "unclosed-block-on-line": {
+    severity: "error",
+    text: "This `{{keyword}}` block is missing its closing `end` keyword on this `&` line. The following line remains story text.",
+  },
+  "unclosed-loop-on-line": {
+    severity: "error",
+    text: "This `{{keyword}}` loop is missing its closing `end` keyword on this `&` line. The following line remains story text.",
+  },
+  "unclosed-repeat-loop-on-line": {
+    severity: "error",
+    text: "This `repeat` loop is missing its closing `until` keyword on this `&` line. The following line remains story text.",
+  },
 });

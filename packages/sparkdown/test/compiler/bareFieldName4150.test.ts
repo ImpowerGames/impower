@@ -28,7 +28,7 @@ function compile(define: string) {
   return { reports, context: (program.context ?? {}) as Record<string, Record<string, Record<string, unknown>>> };
 }
 
-const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
+const missing = (key: string) => coded("unassigned-field", { key });
 const unknown = (name: string) => coded("unresolved-variable", { name });
 
 const POSES = 'keyframes { (from) { eyes { state = "open" } }; (to) { eyes { state = "closed" } } }';
@@ -68,7 +68,7 @@ describe.each(["morph", "animation", "texteffect"])("a field's name alone in the
 
   test("a name that is no field stays a list entry", () => {
     const { reports } = compile(withTiming(kind, "duration = 0.25", "foo"));
-    expect(reports).toContainEqual([2, "duration", "`duration` is ignored here. A `timing` list holds only `{ … }` items."]);
+    expect(reports).toContainEqual([2, "duration", coded("ignored-list-field", { field: "duration", list: "timing" })]);
     expect(reports.map(([, , message]) => message)).not.toContain(missing("foo"));
   });
 
@@ -88,7 +88,7 @@ describe("the other fields beside a bare name are still checked (I-4150)", () =>
   test("in the `timing` of a texteffect", () => {
     expect(compile(withTiming("texteffect", "easing", 'delay = "soon"')).reports).toEqual([
       [2, "easing", missing("easing")],
-      [3, '"soon"', expect.stringMatching(/^text-as-time |`delay` takes a time/)],
+      [3, '"soon"', coded("invalid-text-effect-delay")],
     ]);
   });
 
@@ -98,7 +98,7 @@ describe("the other fields beside a bare name are still checked (I-4150)", () =>
     );
     expect(reports).toEqual([
       [4, "opacity", missing("opacity")],
-      [5, "true", expect.stringContaining("`scale` takes")],
+      [5, "true", coded("invalid-text-effect-scale")],
     ]);
   });
 });
@@ -125,7 +125,7 @@ describe("a field's name alone in the other blocks of a morph (I-4150)", () => {
     expect(compile(morph("clips {", "  { targets }", "}", POSES)).reports).toContainEqual([
       3,
       "targets",
-      "Nothing is set here, because `targets` holds a block. Write `targets { … }`.",
+      coded("unset-block-field", { key: "targets" }),
     ]);
   });
 });

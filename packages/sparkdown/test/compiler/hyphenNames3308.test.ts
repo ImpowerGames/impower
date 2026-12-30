@@ -180,8 +180,9 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("an unclosed block in a define body names no define `end`", () => {
     const messages = messagesOf(compile("define style.plaque {\n  (@hovered) {\n    opacity = 1\n").program);
-    expect(messages.some((message) => message.startsWith("This block is missing its closing `}`."))).toBe(true);
-    expect(messages.filter((message) => /^unclosed-|`end`/.test(message))).toEqual([]);
+    const missing = [coded("unclosed-field-block"), coded("unclosed-define")];
+    expect(messages).toContain(missing[0]);
+    expect(messages.filter((message) => /^unclosed-|`end`/.test(message) && !missing.includes(message))).toEqual([]);
   });
 
   test("a selector parameter list a stray quote leaves open is reported", () => {

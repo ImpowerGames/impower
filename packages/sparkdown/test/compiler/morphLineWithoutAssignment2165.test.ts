@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -14,12 +15,12 @@ function reportsOf(define: string, images: object[] = []): [line: number, at: st
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program;
   const lines = define.split("\n");
   return (program.diagnostics?.[URI] ?? [])
-    .map(({ message, range: { start, end } }): [number, string, string] => {
-      const text = message as string | { value: string };
+    .map((diagnostic): [number, string, string] => {
+      const { start, end } = diagnostic.range;
       return [
         start.line,
         lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined),
-        typeof text === "string" ? text : text.value,
+        reportText(diagnostic),
       ];
     })
     .sort((a, b) => a[0] - b[0]);
@@ -34,9 +35,9 @@ const KEYFRAMES = [
 
 const morph = (header: string, ...body: string[]) => `define morph.${header} {\n${body.map((line) => `  ${line}\n`).join("")}}\n`;
 
-const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
+const missing = (key: string) => coded("unassigned-field", { key });
 const missingInBlock = (key: string) =>
-  `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`, or put \`,\` between two list entries.`;
+  coded("unassigned-field-or-entries", { key });
 
 const NEEDS_TWO = "A morph needs at least two keyframes to move between.";
 const PLAIN_DELAY = "Timing values are numbers of seconds.";
@@ -76,7 +77,7 @@ describe("a morph line without its `=` is reported on its own line (I-2165)", ()
       [3, "true", expect.any(String)],
     ]);
     expect(keyframes('state = "open"; rim 1; opacity = true')).toEqual([
-      [3, "rim 1", "Nothing is set here, because `rim` has neither an `=` nor a `{ … }` after it."],
+      [3, "rim 1", coded("unassigned-unknown-field", { key: "rim" })],
       [3, "true", expect.any(String)],
     ]);
   });
@@ -168,7 +169,7 @@ describe("no report follows from the line alone (I-2165)", () => {
     const keyframes = line.startsWith("keyframes") ? [] : KEYFRAMES;
     expect(reportsOf(morph("blink", 'method = "bend"', line, ...keyframes)).map(([, , message]) => message)).toEqual([
       expect.stringContaining("Expected the end of the expression"),
-      "Put `,` or `;` between fields written on the same line.",
+      coded("unseparated-fields"),
     ]);
   });
 
@@ -194,7 +195,7 @@ describe("no report follows from the line alone (I-2165)", () => {
     const warnings = (line: string, from: string) =>
       reportsOf(morph("blink", 'method = "bend"', line, "keyframes {", `  (from) { eyes { ${from} } }`, '  (to) { eyes { state = "wide" } }', "}"), [face])
         .map(([, , message]) => message)
-        .filter((message) => !message.startsWith("Nothing is set here"));
+        .filter((message) => !message.startsWith("unassigned-field"));
     const NO_WIDE = "No image's `eyes` group has a `wide` state.";
     const UNFIT = "`blink` does not apply to image `face`: its `eyes` group has no `wide` state.";
     expect(warnings("timing { duration 1 }", 'state = "open"')).toEqual([UNFIT, NO_WIDE]);

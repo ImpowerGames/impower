@@ -1,2 +1,6 @@
+ends-at-a-line-back-at-the-bar-s-indentation-which-plays-in-the-same-arm
+ends-at-the-next-arm-s-bar-even-when-that-bar-is-indented-deepe-a066fced
 plays-its-lines-as-one-beat-as-the-same-block-in-an-if-branch-does
+plays-its-lines-as-one-beat-as-the-same-block-in-an-if-branch-does-2
 plays-its-lines-as-the-speaker-s-dialogue-as-the-same-dialogue-72281aa4
+plays-its-lines-as-the-speaker-s-dialogue-as-the-same-dialogue-72281aa4-2

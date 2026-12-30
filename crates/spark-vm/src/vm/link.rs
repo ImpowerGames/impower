@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Address, Assignment, Constant, DoneForm, Instruction, Mark, Place, PointerScope, Program,
-    StrForm, StringIndex, SymbolId, SymbolKind, TableForm,
+    Address, Assignment, Constant, Instruction, Mark, Place, PointerScope, Program, StrForm,
+    StringIndex, SymbolId, SymbolKind, TableForm,
 };
 
 use super::flow::Position;
@@ -382,13 +382,16 @@ impl<'program> Linker<'program> {
             | Instruction::EnterBlock(_)
             | Instruction::Leave(_)
             | Instruction::GetCount(_)
+            | Instruction::VisitIndex(_)
+            | Instruction::ShuffleIndex(_)
             | Instruction::CountOf(_)
             | Instruction::Visit(_)
             | Instruction::JumpSym { .. }
             | Instruction::Tunnel { .. }
             | Instruction::TunnelReturn
             | Instruction::Thread { .. }
-            | Instruction::Done(DoneForm::Always)
+            | Instruction::Choice { .. }
+            | Instruction::Done(_)
             | Instruction::End => {}
             Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
@@ -399,11 +402,7 @@ impl<'program> Linker<'program> {
                 form: TableForm::Written,
                 ..
             }
-            | Instruction::SetVar { .. }
-            | Instruction::VisitIndex(_)
-            | Instruction::ShuffleIndex(_)
-            | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait) => {
+            | Instruction::SetVar { .. } => {
                 return Err(LinkError::Instruction { address });
             }
         }

@@ -1,4 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -6,7 +7,7 @@ const FIELD = "field_at_cursor";
 
 const VALUE = 7177;
 
-const SEPARATOR_MESSAGES = ["Put `,` or `;` between fields", "Expected ',' after table constructor element"];
+const SEPARATOR_REPORTS = [coded("unseparated-fields"), "Expected ',' after table constructor element"];
 
 const compiler = new SparkdownCompiler();
 
@@ -31,10 +32,7 @@ export function compilerReadsFieldAt(marked: string): boolean {
   const line = before.split("\n").length - 1;
   const asksForSeparator = Object.values(diagnostics ?? {})
     .flat()
-    .some(({ message, range }) => {
-      const text = typeof message === "string" ? message : message.value;
-      return range.start.line === line && SEPARATOR_MESSAGES.some((expected) => text.startsWith(expected));
-    });
+    .some((diagnostic) => diagnostic.range.start.line === line && SEPARATOR_REPORTS.some((expected) => reportText(diagnostic).startsWith(expected)));
   const emitted = chunks?.initialization.some((chunk) => chunk.includes(VALUE)) ?? false;
   return !asksForSeparator && (holdsField(context) || emitted);
 }

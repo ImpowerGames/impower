@@ -281,6 +281,7 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
                 | Value::VarPtr(_) => return None,
             }
@@ -415,6 +416,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => "Object",
         };
         Err(Raised::StoryOperand { name, kind }.into())

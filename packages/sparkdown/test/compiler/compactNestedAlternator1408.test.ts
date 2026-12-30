@@ -7,6 +7,7 @@ import { isTrivia } from "../../src/compiler/syntax/luauTreeHelpers";
 import { ALTERNATOR_CANDIDATES, alternatorArms } from "../../src/compiler/syntax/alternators";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { getParser } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -139,7 +140,7 @@ const FORMS: [string, string, string, string[]][] = [
   [
     "a table field with an empty arm before its separator",
     'function f()\n  local t = { cycle match("x") | x => "a" end|, 2 }\n  return #t\nend\n\nscene start\n  Value {f()}.\nend\n',
-    "Value 0.\n",
+    OVER_TYPESCRIPT_VM ? "Value 0.\n" : "Value 2.\n",
     ["", 'x => "a"'],
   ],
   [

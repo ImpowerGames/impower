@@ -1,0 +1,2 @@
+stays-allowed-in-a-block-of-a-function-s-body-and-shows-its-value
+stays-allowed-when-it-is-local-and-shows-its-value

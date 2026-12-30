@@ -1,4 +1,4 @@
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ValueCheck";
@@ -10,23 +10,24 @@ import { FRAMING_FIELDS } from "../../syntax/fixedFields";
 import { isStartAfterValue, START_AFTER } from "../../syntax/startAfter";
 import { rangeOf } from "../luau/luauAst";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
+import diagnostics from "./validateConfigDefineBody.diagnostics.ts";
 
 // value-level: the shape of one framing field's already-read value
 const PERCENTAGE = /^-?(?:\d+(?:[.]\d*)?|[.]\d+)%$/;
 
-function framingValueProblem(key: string, value: unknown): string | null {
+function framingValueProblem(key: string, value: unknown): Reported | null {
   if (key === "zoom") {
     return typeof value === "number" && Number.isFinite(value) && value > 0
       ? null
-      : "`zoom` should be a number above zero, where `1` is the picture's size on its layer\n> e.g. `zoom = 1.2`";
+      : report(diagnostics["invalid-framing-zoom"]);
   }
   // value-level: the already-read value of the `x` or `y` field
   return typeof value === "string" && PERCENTAGE.test(value)
     ? null
-    : `\`${key}\` should be a percentage, where \`0%\` sets the picture's ${key === "x" ? "left" : "top"} edge on the layer's and \`100%\` its ${key === "x" ? "right" : "bottom"} edge\n> e.g. \`${key} = "60%"\``;
+    : report(diagnostics[key === "x" ? "invalid-framing-x" : "invalid-framing-y"]);
 }
 
-function readValueProblem(key: string, value: ConfigVariable): string | null {
+function readValueProblem(key: string, value: ConfigVariable): Reported | null {
   if (value instanceof ConfigConstant) return value.isRead ? framingValueProblem(key, value.value) : null;
   const { expression } = value;
   return expression instanceof DefinitionReference && expression.namesDefinition
@@ -40,9 +41,7 @@ export function validateTypewriterBody(properties: readonly DefineProperty[], ct
     if (value === undefined || value === UNREAD_VALUE || value instanceof ContextVariable || isStartAfterValue(value)) continue;
     const { from, to } = prop.value ? rangeOf(prop.value.expr.location, ctx) : prop.node;
     ctx.diagnostics?.push({
-      message:
-        "`start_after` should be `resize`, where the text waits for its box to have its size, `motion`, where it waits until nothing in its box is moving, or `nothing`, where it starts with the line",
-      severity: ErrorType.Warning,
+      report: report(diagnostics["invalid-start-after"]),
       source: makeSource(from, to, ctx),
     });
   }
@@ -55,28 +54,21 @@ export function validateFramingBody(
   ctx: LowerContext,
   checks: ValueCheck[],
 ): InkDiagnostic[] {
-  const diagnostics: InkDiagnostic[] = [];
-  const report = (message: string, span: SourceSpan | undefined) => {
+  const found: InkDiagnostic[] = [];
+  const push = (problem: Reported, span: SourceSpan | undefined) => {
     const at = span ?? fallback;
-    diagnostics.push({
-      message,
-      severity: ErrorType.Error,
-      source: makeSource(at.from, at.to, ctx),
-    });
+    found.push({ report: problem, source: makeSource(at.from, at.to, ctx) });
   };
   for (const [key, value] of Object.entries(body)) {
     if (!FRAMING_FIELDS.has(key)) {
-      report(
-        `\`${key}\` is not a framing field. A framing sets \`x\`, \`y\` and \`zoom\`.\n> e.g. \`define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }\``,
-        source?.keys.get(key),
-      );
+      push(report(diagnostics["unknown-framing-field"], { field: key }), source?.keys.get(key));
     } else if (value instanceof ConfigVariable) {
       const { from, to } = source?.values.get(key) ?? fallback;
       checks.push(new ValueCheck(() => readValueProblem(key, value), buildDebugMetadata(from, to, ctx)));
     } else {
       const problem = framingValueProblem(key, value);
-      if (problem !== null) report(problem, source?.values.get(key));
+      if (problem !== null) push(problem, source?.values.get(key));
     }
   }
-  return diagnostics;
+  return found;
 }
