@@ -32,6 +32,6 @@ pub use story_part::{
 };
 pub use value::SurfaceValue;
 pub use vm::{
-    Beat, Called, ConditionTaken, Declared, Ending, LineEnd, RunOptions, RunResult, Standing,
-    StartError, StartTarget, Status, Stop, TunnelAtBase, Vm, VmOptions,
+    Beat, Called, Choice, ChooseError, ConditionTaken, Declared, Ending, LineEnd, Menu, RunOptions,
+    RunResult, Standing, StartError, StartTarget, Status, Stop, TunnelAtBase, Vm, VmOptions,
 };

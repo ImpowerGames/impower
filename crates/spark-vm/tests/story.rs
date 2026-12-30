@@ -219,8 +219,9 @@ mod story {
     fn a_program_with_an_instruction_the_vm_does_not_run_makes_no_vm() {
         let mut program = plain_line();
         let done = [13, 0, 0, 0, 0, 0, 0, 0];
+        let cleared_property = [9, 0, 4, 0, 0, 0, 0, 0];
         let at = program.windows(8).rposition(|words| words == done).unwrap();
-        program[at] = 49;
+        program[at..at + 8].copy_from_slice(&cleared_property);
         let program = Arc::new(Program::from_bytes(&program).unwrap());
         let last = program.chunks().last().unwrap();
         let end = last.address(u32::try_from(last.code().len() - 1).unwrap());

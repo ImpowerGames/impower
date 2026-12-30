@@ -1568,6 +1568,9 @@ export class StoryVm implements Vm {
     if (thrown !== null && !raised) {
       throw thrown;
     }
+    if (raised) {
+      story.state.generatedChoices.length = 0;
+    }
     return { raised, diagnostics, conditions, reads, counted };
   }
 

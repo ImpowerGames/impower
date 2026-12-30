@@ -215,7 +215,9 @@ mod tests {
                     beats.extend(last);
                     return (beats, warned);
                 }
-                Stop::StepLimit | Stop::DepthLimit => panic!("the run was given no limit"),
+                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                    panic!("{other:?}")
+                }
             }
         }
     }
