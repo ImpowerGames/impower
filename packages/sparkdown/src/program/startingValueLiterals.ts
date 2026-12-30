@@ -704,9 +704,13 @@ export interface StartSetting {
 const playedFieldsOf = (
   played: Readonly<PlayedValueSet>,
   set: Readonly<StartingValueSet>,
+  values: StartSetting["values"],
 ): Pick<StartSetting, "draw" | "turn" | "visitedAt"> => {
   const { draw, turn } = played;
-  const visitedAt = Object.entries(played.visitedAt ?? {}).filter(([key]) => !Object.hasOwn(set, key));
+  const applied = new Set(values.map(({ key }) => key));
+  const visitedAt = Object.entries(played.visitedAt ?? {}).filter(
+    ([key]) => applied.has(key) && !Object.hasOwn(set, key),
+  );
   return {
     ...(draw === undefined || Object.hasOwn(set, SEED_KEY) ? {} : { draw }),
     ...(turn === undefined ? {} : { turn }),
@@ -751,7 +755,7 @@ export const startSettingOf = (
     seed,
     values,
     ...(lastArg >= 0 ? { args: Array.from({ length: lastArg + 1 }, (_, i) => args[i] ?? null) } : {}),
-    ...(played ? playedFieldsOf(played, set ?? {}) : {}),
+    ...(played ? playedFieldsOf(played, set ?? {}, values) : {}),
   };
 };
 

@@ -1,5 +1,6 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
 import type { PlayedValues, PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
 import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
 import { silentHost } from "@impower/sparkdown/src/program/silentHost";
@@ -321,7 +322,7 @@ export class SaveValueEditor {
   playedValuesOf(arrivals: ReadonlyMap<string, SceneArrival>): PlayedValues {
     const played: PlayedValues = {};
     for (const [scene, arrival] of arrivals) {
-      if (this._view.root.flowNamed(scene)) {
+      if (this._view.root.flowNamed(scene)?.kind === SymbolKind.Scene) {
         setOwnEntry(played, scene, this.playedSetOf(scene, arrival));
       }
     }

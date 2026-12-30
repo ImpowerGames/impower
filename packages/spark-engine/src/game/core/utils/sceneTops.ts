@@ -26,6 +26,7 @@ export interface SceneTop {
 
 export interface SceneTops {
   readonly byAddress: ReadonlyMap<ProgramAddress, SceneTop>;
+  readonly byScene: ReadonlyMap<string, SceneTop>;
   readonly jumps: ReadonlySet<ProgramAddress>;
 }
 
@@ -57,6 +58,7 @@ const leadsToTop = (root: ProgramRoot, chunk: ProgramChunk, offset: number): boo
 
 export const sceneTops = (root: ProgramRoot): SceneTops => {
   const byAddress = new Map<ProgramAddress, SceneTop>();
+  const byScene = new Map<string, SceneTop>();
   root.table.symbols.forEach((scene, symbol) => {
     const place = root.kindOf(symbol) === SymbolKind.Scene ? root.place(symbol) : undefined;
     const chunk = place?.sequence.arrays.chunks[place.entry];
@@ -65,11 +67,13 @@ export const sceneTops = (root: ProgramRoot): SceneTops => {
       return;
     }
     const parameters = entryParameters(root, place.sequence).length;
-    byAddress.set(address, {
+    const top = {
       scene,
       address,
       lastBinding: parameters > 0 ? address + 2 * (parameters - 1) : null,
-    });
+    };
+    byAddress.set(address, top);
+    byScene.set(scene, top);
   });
   const jumps = new Set<ProgramAddress>();
   for (const sequence of root.sequences()) {
@@ -81,5 +85,5 @@ export const sceneTops = (root: ProgramRoot): SceneTops => {
       }
     }
   }
-  return { byAddress, jumps };
+  return { byAddress, byScene, jumps };
 };

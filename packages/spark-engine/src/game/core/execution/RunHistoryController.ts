@@ -145,6 +145,12 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     this._checkpointByteBudget = options?.byteBudget ?? CHECKPOINT_BYTE_BUDGET;
   }
 
+  beginRun(): void {
+    this._run.clear();
+    this._playedMenus = [];
+    this._sceneArrivals = new Map();
+  }
+
   notePlayedMenu(menu: RunMenu): void {
     this._playedMenus.push(menu);
   }

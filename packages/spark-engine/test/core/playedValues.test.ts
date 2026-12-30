@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
+import type { Game } from "../../src/game/core/classes/Game";
 import {
   INTERROGATION,
   MARKET,
@@ -14,6 +15,21 @@ import {
 import { URI, decisionsOf, recompile, shown } from "../harness/startingValuesGame";
 
 afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+const CROSSROADS = [
+  "scene start",
+  "  choose",
+  "    * [Cellar.] -> cellar",
+  "    * [Attic.] -> attic",
+  "  end",
+  "end",
+  "scene cellar",
+  "  A dark cellar.",
+  "end",
+  "scene attic",
+  "  A dusty attic.",
+  "end",
+];
 
 describe("the values a run brings to each scene's top", () => {
   test("hold the arguments, stores and visits of a scene entered by a divert", () => {
@@ -82,23 +98,7 @@ describe("the values a run brings to each scene's top", () => {
   });
 
   test("lose the arrivals a rollback undid once the run goes on from the beat it went back to", async () => {
-    const lines = [
-      "scene start",
-      "  choose",
-      "    * [Cellar.]",
-      "      -> cellar",
-      "    * [Attic.]",
-      "      -> attic",
-      "  end",
-      "end",
-      "scene cellar",
-      "  A dark cellar.",
-      "end",
-      "scene attic",
-      "  A dusty attic.",
-      "end",
-    ];
-    const { game, playTo } = playing(lines);
+    const { game, playTo } = playing(CROSSROADS);
     playTo("A dark cellar.", ["Cellar."]);
     expect(Object.keys(game.playedArrivals())).toEqual(["cellar"]);
     expect((await game.rollBack("beat")).moved).toBe(true);
@@ -107,12 +107,122 @@ describe("the values a run brings to each scene's top", () => {
     expect(Object.keys(game.playedArrivals())).toEqual(["attic"]);
   });
 
-  test("leave out a scene an edit removed while the run stood in it", () => {
+  test("leave out a scene an edit removed or made a function while the run stood in it", () => {
     const { game, playTo, compiler } = playing(MARKET);
     playTo("A word aside.");
     recompile(compiler, game, MARKET.join("\n").replaceAll("aside", "nook"));
     expect(Object.keys(game.playedArrivals())).toEqual(["market"]);
+    const made = playing(MARKET);
+    made.playTo("A word aside.");
+    const kept = MARKET.slice(0, lineWith(MARKET, "scene aside")).filter((line) => !line.includes("-> aside ->"));
+    recompile(made.compiler, made.game, [...kept, "function aside()", "  return 1", "end"].join("\n"));
+    expect(Object.keys(made.game.playedArrivals())).toEqual(["market"]);
   });
+
+  test("hold a scene the run was stepping into when an edit moved it", () => {
+    const lines = ["scene start", "  Start.", "  -> cellar(1, 2)", "end", "scene cellar(a, b)", "  Here {a} {b}.", "end"];
+    const { game, playTo, compiler } = playing(lines);
+    const observer = (game as any)._scenes;
+    for (let steps = 0; steps < 200 && observer._entering === null; steps += 1) {
+      game.step("in");
+    }
+    expect(observer._entering).toBe("cellar");
+    expect(game.playedArrivals()).toEqual({});
+    recompile(compiler, game, ["scene attic", "  Attic.", "end", ...lines].join("\n"));
+    playTo("Here 1 2.");
+    expect(game.playedArrivals()["cellar"]?.values).toMatchObject({ "param:a": "1", "param:b": "2" });
+  });
+
+  test("are only the new run's when the same game starts again", () => {
+    const { game, playTo } = playing(CROSSROADS);
+    playTo("A dark cellar.", ["Cellar."]);
+    expect(Object.keys(game.playedArrivals())).toEqual(["cellar"]);
+    game.reset();
+    game.setStartFrom({ file: URI, line: 0 });
+    game.simulate();
+    game.start();
+    expect(game.playedArrivals()).toEqual({});
+    playTo("A dusty attic.", ["Attic."]);
+    expect(Object.keys(game.playedArrivals())).toEqual(["attic"]);
+  });
+
+  test("are those of the lap a rollback plays again, for a run stepped onto the divert that begins it", async () => {
+    const lines = [
+      "store laps = 0",
+      "scene start",
+      "  Start.",
+      "  -> track",
+      "end",
+      "scene track",
+      "  laps += 1",
+      "  Lap {laps}.",
+      "  -> track",
+      "end",
+    ];
+    const lapsOf = (game: Game) => game.playedArrivals()["track"]?.values["store:laps"];
+    const { game, playTo } = playing(lines);
+    playTo("Lap 3.");
+    expect(lapsOf(game)).toBe("2");
+    for (let steps = 0; steps < 50 && lapsOf(game) !== "3"; steps += 1) {
+      game.step("in");
+    }
+    expect(lapsOf(game)).toBe("3");
+    expect((await game.rollBack("beat")).moved).toBe(true);
+    expect(lapsOf(game)).toBe("3");
+    playTo("Lap 4.");
+    expect(lapsOf(game)).toBe("3");
+  });
+
+  test("are held from the beat whose checkpoint already stands in the scene, where a stream reads ahead", () => {
+    const lines = [
+      "store gold = 0",
+      "layout main {",
+      "  textbox {",
+      "    dialogue #clear { text }",
+      "  }",
+      "}",
+      "layout phone {",
+      "  thread {",
+      "    stream #advance=auto #pause=0.6s {",
+      "      template.dialogue.bubble { text }",
+      "    }",
+      "  }",
+      "}",
+      "define character.GUIDE {",
+      '  name = "Guide"',
+      "}",
+      "scene start",
+      "  GUIDE: Before.",
+      "  [[open phone]]",
+      "  GUIDE: First bubble.",
+      "  gold = 5",
+      "  -> cellar",
+      "end",
+      "scene cellar",
+      "  GUIDE: Second bubble.",
+      "end",
+    ];
+    const { game, playTo } = playing(lines, { from: "GUIDE: Before." });
+    playTo("First bubble.");
+    expect(shownText(game)).not.toContain("Second bubble.");
+    expect(game.playedArrivals()["cellar"]?.values).toMatchObject({ "store:gold": "5" });
+    expect(game.restoreCheckpoint(game.checkpoints.length - 1)).toBe(true);
+    expect(game.program.chunks!.sceneAt(game.vm.standing().previous!)).toBe("cellar");
+  });
+
+  test.each(["fail", "none"] as const)(
+    "are none for a scene that opens with a divert, for a run placed at its top after a simulation of %s",
+    (simulation) => {
+      const lines = ["scene start", "  -> cellar", "end", "scene cellar", "  A dark cellar.", "end"];
+      const { game } = gameOf(lines);
+      game.setStartFrom({ file: URI, line: 0 });
+      if (simulation === "fail") {
+        game.simulation = "fail";
+      }
+      game.start();
+      expect(Object.keys(game.playedArrivals())).toEqual(["cellar"]);
+    },
+  );
 });
 
 const previewing = (

@@ -130,6 +130,17 @@ describe("the beats of a run", () => {
     expect(history.history.behindLatest).toBe(false);
   });
 
+  test("are forgotten when a new run begins, with their menus and the scenes it arrived in", () => {
+    const { history, play } = historyOf();
+    history.noteArrival("cellar", {} as never);
+    history.notePlayedMenu({ sources: ["1"], taken: "1" });
+    play(beat("A"));
+    history.beginRun();
+    expect(history.run.beats).toEqual([]);
+    expect(history.playedMenus).toEqual([]);
+    expect(history.sceneArrivals.size).toBe(0);
+  });
+
   test("tell what the player can do, and why not", () => {
     const { history } = historyOf({ host: { stoppedDepth: () => 2 } });
     expect(history.history).toMatchObject({

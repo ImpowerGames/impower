@@ -158,6 +158,17 @@ describe("the played values an editor holds (I-4636)", () => {
     expect(plan).toEqual({ from: "start", seed: 0, values: [{ key: "store:gold", value: 5 }], draw: 11, turn: 4 });
   });
 
+  test("bring no turn of a visit where no store or visit of theirs applies", () => {
+    const plan = planOf({
+      start: { values: { "param:hour": '"nine"', "visits:gone": "3" }, turn: 4, visitedAt: { "visits:gone": 2 } },
+    });
+    expect(plan).toEqual({ from: "start", seed: 0, values: [], args: ["nine"], turn: 4 });
+    const unread = planOf({
+      start: { values: { "param:hour": '"nine"' }, turn: 4, visitedAt: { "visits:start": 2 } },
+    });
+    expect(unread).toEqual({ from: "start", seed: 0, values: [], args: ["nine"], turn: 4 });
+  });
+
   test("change the start of the scenes they name and of no other, and leave a scene without them as it was", () => {
     const { editor } = editorOf([...SOURCE, "scene cellar(hour)", "  Cellar.", "end"]);
     editor.setStartingValues({ cellar: { "store:gold": "3", "param:hour": '"two"', seed: "9" } });

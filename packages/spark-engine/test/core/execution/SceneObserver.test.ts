@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SceneObserver } from "../../../src/game/core/execution/SceneObserver";
 import { ProgramView } from "../../../src/game/core/program/ProgramView";
+import { sceneTops } from "../../../src/game/core/utils/sceneTops";
 import { storyPositions } from "../../../src/game/core/utils/storyPositions";
 import { compileSrc, newGame, URI } from "../../harness/startingValuesGame";
 
@@ -90,8 +91,22 @@ const observedStory = (lines: readonly string[]) => {
     entered: () => {},
     arrived: (scene) => arrived.push(scene),
   });
+  let passed = vm.standing().previous;
+  const run = (pace: "batches" | "steps") => {
+    vm.run(pace === "steps" ? { steps: 1 } : { breakpoints: observer.arrivals() });
+    const { previous } = vm.standing();
+    if (previous != null && previous !== passed) {
+      passed = previous;
+      observer.observePassed(previous);
+    }
+  };
+  const stepTo = (reached: () => boolean) => {
+    for (let runs = 0; runs < MAX_RUNS && !reached(); runs += 1) {
+      run("steps");
+    }
+    expect(reached()).toBe(true);
+  };
   const play = (pace: "batches" | "steps"): string[] => {
-    let passed = vm.standing().previous;
     for (let runs = 0; runs < MAX_RUNS; runs += 1) {
       const { status } = vm.standing();
       if (status === "stopped") {
@@ -100,16 +115,11 @@ const observedStory = (lines: readonly string[]) => {
       if (status === "choosing") {
         vm.choose(0);
       }
-      vm.run(pace === "steps" ? { steps: 1 } : { breakpoints: observer.arrivals() });
-      const { previous } = vm.standing();
-      if (previous !== passed) {
-        passed = previous;
-        observer.observe(previous);
-      }
+      run(pace);
     }
     throw new Error(`The story did not end within ${MAX_RUNS} runs.`);
   };
-  return { vm, root, observer, play };
+  return { vm, root, view, observer, arrived, play, stepTo };
 };
 
 const scene = (name: string, ...lines: string[]) => [`scene ${name}`, ...lines.map((line) => `  ${line}`), "end", ""];
@@ -139,6 +149,17 @@ const CASES: readonly [ways: string, lines: readonly string[], arrivals: readonl
   [
     "a tunnel that goes on to another scene",
     [...scene("start", "-> cellar ->", "Start."), ...scene("cellar", "Cellar.", "->-> hall"), ...scene("hall", "Hall.")],
+    ["cellar", "hall"],
+  ],
+  [
+    "a tunnel call through a variable, and a tunnel that goes on through one",
+    [
+      "store way = -> cellar",
+      "store onward = -> hall",
+      ...scene("start", "Start.", "-> way(1) ->", "Never."),
+      ...scene("cellar(a)", "Cellar {a}.", "->-> onward"),
+      ...scene("hall", "Hall."),
+    ],
     ["cellar", "hall"],
   ],
   [
@@ -185,6 +206,27 @@ const CASES: readonly [ways: string, lines: readonly string[], arrivals: readonl
   ],
 ];
 
+describe("a scene a run is entering when its program changes (I-4636)", () => {
+  const lines = [...scene("start", "Start.", "-> cellar(1, 2)"), ...scene("cellar(a, b)", "Cellar {a} {b}.")];
+  const updated = (edited: readonly string[]) => {
+    const { view, observer, stepTo } = observedStory(lines);
+    stepTo(() => Reflect.get(observer, "_entering") === "cellar");
+    const { program } = compileSrc(edited.join("\n"));
+    view.update(program);
+    return { observer, tops: sceneTops(program.chunks!) };
+  };
+
+  test("is waited for at its place in the new program", () => {
+    const { observer, tops } = updated([...scene("attic", "Attic."), ...scene("hall", "Hall."), ...lines]);
+    expect(observer.arrivals()).toContain(tops.byScene.get("cellar")!.lastBinding);
+  });
+
+  test("is waited for no more where the new program has no such scene", () => {
+    const { observer, tops } = updated(lines.map((line) => line.replace("cellar", "attic")));
+    expect(observer.arrivals()).not.toContain(tops.byScene.get("attic")!.lastBinding);
+  });
+});
+
 describe.each(["batches", "steps"] as const)("the arrivals at a scene's top, run in %s (I-4636)", (pace) => {
   test.each(CASES)("are reported for %s", (_, lines, arrivals) => {
     expect(observedStory(lines).play(pace)).toEqual(arrivals);
@@ -199,6 +241,35 @@ describe.each(["batches", "steps"] as const)("the arrivals at a scene's top, run
     expect(vm.start({ kind: "flow", name: "cellar", args: [1, 2] }).ok).toBe(true);
     observer.observeStanding();
     expect(play(pace)).toEqual(["hall"]);
+  });
+
+  test.each([
+    ["divert", ["-> cellar"]],
+    ["divert through a variable", ["-> where"]],
+    ["tunnel call", ["-> cellar ->", "Start."]],
+  ])("leave out a scene a run is placed at the top of, where its first line is a %s", (_, lines) => {
+    const { vm, root, observer, play } = observedStory([
+      "store where = -> cellar",
+      ...scene("start", ...lines),
+      ...scene("cellar", "Cellar."),
+    ]);
+    const { address } = sceneTops(root).byScene.get("start")!;
+    expect(vm.start({ kind: "address", address }).ok).toBe(true);
+    observer.observe(address);
+    expect(play(pace)).toEqual(["cellar"]);
+  });
+
+  test("leave out a scene a new run starts in, though the run before stopped as it entered that scene", () => {
+    const { vm, observer, arrived, play, stepTo } = observedStory([
+      ...scene("start", "Start.", "-> cellar(1, 2)"),
+      ...scene("cellar(a, b)", "Cellar {a} {b}."),
+    ]);
+    stepTo(() => Reflect.get(observer, "_entering") === "cellar");
+    expect(arrived).toEqual([]);
+    expect(vm.start({ kind: "flow", name: "cellar", args: [9, 8] }).ok).toBe(true);
+    observer.forgetEntering();
+    observer.observeStanding();
+    expect(play(pace)).toEqual([]);
   });
 
   test("leave out the scene a save resumes in", () => {

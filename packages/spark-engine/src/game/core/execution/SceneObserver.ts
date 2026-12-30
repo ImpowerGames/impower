@@ -17,6 +17,9 @@ export interface SceneHost {
   arrived(scene: string): void;
 }
 
+const bindsAt = ({ address: first, lastBinding }: SceneTop, address: ProgramAddress): boolean =>
+  lastBinding !== null && address >= first && address < lastBinding;
+
 export class SceneObserver {
   protected readonly _view: ProgramView;
 
@@ -34,7 +37,7 @@ export class SceneObserver {
 
   protected _tops: { root: ProgramRoot; tops: SceneTops } | null = null;
 
-  protected _entering: SceneTop | null = null;
+  protected _entering: string | null = null;
 
   constructor(view: ProgramView, host: SceneHost) {
     this._view = view;
@@ -48,6 +51,10 @@ export class SceneObserver {
 
   reset(): void {
     this._tracker.reset();
+    this.forgetEntering();
+  }
+
+  forgetEntering(): void {
     this._entering = null;
   }
 
@@ -68,8 +75,9 @@ export class SceneObserver {
     }
     if (this._host.recordsArrivals) {
       addresses.push(...this.sceneTops().jumps);
-      if (this._entering) {
-        addresses.push(this._entering.lastBinding ?? this._entering.address);
+      const entering = this.entering();
+      if (entering) {
+        addresses.push(entering.lastBinding ?? entering.address);
       }
     }
     return addresses;
@@ -95,6 +103,10 @@ export class SceneObserver {
     return this._tops.tops;
   }
 
+  protected entering(): SceneTop | undefined {
+    return this._entering === null ? undefined : this.sceneTops().byScene.get(this._entering);
+  }
+
   protected isElsewhere(scene: string | null): boolean {
     return (
       scene !== null &&
@@ -105,14 +117,18 @@ export class SceneObserver {
 
   observe(address: ProgramAddress | null | undefined): void {
     this.observeAt(address, this._view.sceneOf(address));
+  }
+
+  observePassed(address: ProgramAddress): void {
+    this.observe(address);
     this.observeArrival(address);
   }
 
-  protected observeArrival(address: ProgramAddress | null | undefined): void {
-    if (address == null || !this._host.observes || !this._host.recordsArrivals) {
+  protected observeArrival(address: ProgramAddress): void {
+    if (!this._host.observes || !this._host.recordsArrivals) {
       return;
     }
-    const entering = this._entering;
+    const entering = this.entering();
     if (entering?.lastBinding === address) {
       this._entering = null;
       this._host.arrived(entering.scene);
@@ -122,18 +138,13 @@ export class SceneObserver {
     const next = jumps.has(address) ? this._host.positions.next() : undefined;
     const top = next === undefined ? undefined : byAddress.get(next);
     if (top) {
-      this._entering = top;
+      this._entering = top.scene;
       if (top.lastBinding === null) {
         this._host.arrived(top.scene);
       }
-    } else if (!this.isBinding(address)) {
+    } else if (!entering || !bindsAt(entering, address)) {
       this._entering = null;
     }
-  }
-
-  protected isBinding(address: ProgramAddress): boolean {
-    const { address: first, lastBinding } = this._entering ?? {};
-    return first !== undefined && lastBinding != null && address >= first && address < lastBinding;
   }
 
   observeStanding(): void {
