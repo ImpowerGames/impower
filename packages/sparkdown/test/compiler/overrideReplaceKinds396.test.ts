@@ -573,7 +573,7 @@ end
 
   test.each(["override", "replace"])("`%s` inside a function or a method is refused and changes nothing", (word) => {
     const plain = compile(LAMP);
-    const refused = `'${word}' is a top-level declaration and cannot be written inside a function`;
+    const refused = coded("declaration-inside-body", { body: "function", declaration: word });
     for (const value of ["9", "a", "v", "{ width = a }"]) {
       for (const target of word === "override" ? ["ware.lamp", "ware"] : ["ware.lamp"]) {
         const body = ["local a = v", `${word} ${target} {`, `  price = ${value}`, "}", "return a"].map((line) => `  ${line}`);
@@ -709,7 +709,7 @@ end
       expect(oneLine.reports.join(), member).not.toContain("top-level-statement");
     }
     expect(errorsOf(compile(`${LAMP}\noverride ware { @hover = 9 }\n`)).map(([, message]) => message)).toEqual([
-      expect.stringContaining("Expected a field here"),
+      coded("unread-define-line"),
     ]);
     expect((clean(`${LAMP}\noverride ware.lamp { store price = 9 }\n`).context as Tables)["ware"]!["lamp"].price).toBe(9);
   });
@@ -767,6 +767,6 @@ end
 
   test("a missing brace is a warning that names the word that was written", () => {
     const program = compile(`${LAMP}\noverride ware.lamp {\n  price = 9\n`);
-    expect(messagesOf(program).some((message) => message.startsWith("This `override` is missing its closing"))).toBe(true);
+    expect(messagesOf(program)).toContain(coded("unclosed-amendment", { mode: "override", form: "override ware.lamp { … }" }));
   });
 });

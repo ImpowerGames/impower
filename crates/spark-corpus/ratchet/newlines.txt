@@ -1,4 +1,6 @@
 a-line-inside-an-if-a-function-call-gates-starts-on-its-own-lin-2f6fe392
 newline-at-start-of-multiline-conditional-scene-rewrite-of-newl-8b07ab7e
+newline-consistency-choice-next-line-divert
+newline-consistency-same-line-choice-divert-hello-there
 newline-consistency-same-line-divert
 newlines-around-value-returning-function-rewrite-of-newlines-wi-1ccf99f2

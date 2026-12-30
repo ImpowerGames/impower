@@ -247,7 +247,7 @@ describe("a define field written as a literal is story text in the program's con
     const program = compile(
       ["define character.mia {", "  name = @`[[show portrait hero]]Mia`", "}", "scene start", "  Hi.", "end", ""].join("\n"),
     );
-    expect(errorsOf(program)).toContain("Property story text cannot hold a directive; write it on the line that shows the text.");
+    expect(errorsOf(program)).toContain(coded("directive-in-property-text"));
   });
 
   const MIA = ["define character.mia {", "  name = @`<color=red>Mia</color>`", "}"];
@@ -328,7 +328,7 @@ describe("story text in round-2 edges (I-3276)", () => {
     const errors = (compile([...lines, "scene start", "  Hi.", "end", ""].join("\n")).diagnostics?.[URI] ?? [])
       .filter((d) => d.severity === 1)
       .map(messageOf);
-    expect(errors).toEqual(["Property story text cannot hold a directive; write it on the line that shows the text."]);
+    expect(errors).toEqual([coded("directive-in-property-text")]);
   });
 
   test("a directive in a literal a define's method returns is code, and is not refused", () => {

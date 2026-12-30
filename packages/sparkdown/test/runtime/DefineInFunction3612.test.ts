@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
-const MISPLACED = (kind: string) => `'${kind}' is a top-level declaration and cannot be written inside a function`;
+const MISPLACED = (kind: string) => coded("declaration-inside-body", { body: "function", declaration: kind });
 
 const KINDS = [
   {

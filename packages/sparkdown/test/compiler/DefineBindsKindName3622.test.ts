@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { declarationKind } from "../../src/compiler/inspector/synthInspection";
 import { testCompiler } from "../engineUnderTest";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 type Diagnostic = { message: string; severity: number; line: number };
 
@@ -107,7 +107,7 @@ host_record(character.companion.O)
   test("a KIND.NAME as parent gets only the header's own error", () => {
     const { diagnostics } = compile(`define character.companion { }\n\ndefine character.Q as character.companion { }\n${run("")}`);
     expect(diagnostics.map((d) => [d.line, d.severity])).toEqual([[2, 1]]);
-    expect(diagnostics[0]!.message).toMatch(/^This define header cannot be read past `define character\.Q as character`\./);
+    expect(diagnostics[0]!.message).toBe(coded("unread-define-header", { header: "define character.Q as character" }));
   });
 
   test("new with a bare instance name finds no such name", () => {
@@ -128,7 +128,7 @@ host_record(new companion())
 
   test("new KIND.NAME() makes the kind a type name and leaves the define's name free", () => {
     const shadow = (source: string) =>
-      compile(source).diagnostics.filter((d) => d.message.includes("bare name now refers to this variable"));
+      compile(source).diagnostics.filter((d) => isCoded(d.message, "builtin-type-name", "shadowed-define-type"));
     const make = `define character.left { }\n\nfunction f()\n  return new character.left()\nend\n`;
     expect(shadow(`${make}store left = 1\n${run("")}`)).toEqual([]);
     expect(shadow(`define pet { }\n\ndefine pet.cat { }\n\nfunction f()\n  return new pet.cat()\nend\nstore pet = 1\n${run("")}`)).toHaveLength(1);

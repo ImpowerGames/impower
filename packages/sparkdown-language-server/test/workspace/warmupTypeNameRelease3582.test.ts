@@ -2,15 +2,15 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
+import { reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///project/main.sd";
 
 type Range = { start: { line: number; character: number }; end: { line: number; character: number } };
-type Published = { uri: string; version?: number; diagnostics: { range: Range; message: unknown; code?: unknown; severity?: number }[] };
+type Published = { uri: string; version?: number; diagnostics: { range: Range; message: any; code?: any; severity?: number; data?: any }[] };
 
-const messageOf = (message: unknown) => (typeof message === "string" ? message : (message as { value: string }).value);
 const at = (range: Range) => `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
-const described = (d: Published["diagnostics"][number]) => `${at(d.range)} ${d.severity ?? ""} ${d.code ?? ""} ${messageOf(d.message)}`;
+const described = (d: Published["diagnostics"][number]) => `${at(d.range)} ${d.severity ?? ""} ${d.code ?? ""} ${reportText(d)}`;
 
 const SCENES = 300;
 
@@ -131,7 +131,7 @@ describe("a builtin type-name change while a fast-tier publish waits for the war
     expect(publishes).toHaveLength(1);
     const typed = registry.get(MAIN).getText();
     const actual = publishes[0]!.diagnostics.map(described).sort();
-    expect(actual.some((line) => line.includes(`'${BUILTIN_TYPE}' is a reserved builtin type/namespace`))).toBe(true);
+    expect(actual.some((line) => line.includes(" builtin-type-name"))).toBe(true);
     expect(actual).toEqual(coldDiagnostics(workspace, typed, true));
   }, 60_000);
 
@@ -211,7 +211,7 @@ describe("a builtin type-name change while a fast-tier publish waits for the war
     expect(publishes).toHaveLength(1);
     const typed = registry.get(MAIN).getText();
     const actual = publishes[0]!.diagnostics.map(described).sort();
-    expect(actual.some((line) => line.includes(`'${BUILTIN_TYPE}' is a reserved builtin type/namespace`))).toBe(true);
+    expect(actual.some((line) => line.includes(" builtin-type-name"))).toBe(true);
     expect(actual).toEqual(coldDiagnostics(workspace, typed, true));
   }, 60_000);
 });

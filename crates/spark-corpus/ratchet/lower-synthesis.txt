@@ -12,6 +12,7 @@ a-trailing-tag-rides-the-call-s-table
 a-transition-takes-the-display-path-with-target-transitional
 an-escaped-mark-and-a-raw-span-ride-as-text-without-the-escape-1a4e7af3
 an-inline-conditional-rides-the-table-evaluated-at-call-time
+an-inline-sequence-alternator-rides-the-table-first-pass-captured
 an-interpolation-inside-a-span-is-text-that-keeps-the-span-s-marks
 block-dialogue-takes-the-display-path-with-the-cue
 interpolation-rides-the-table-as-a-live-value-string

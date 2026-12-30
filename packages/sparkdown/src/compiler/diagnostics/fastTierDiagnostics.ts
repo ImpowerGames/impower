@@ -1,7 +1,6 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import {
-  BUILTIN_TYPE_NAME_CODE,
   COVERS_LUAU_SYNTAX,
   DiagnosticSeverity,
   DUPLICATE_NAME_CODE,
@@ -13,6 +12,7 @@ import {
   type LuauSyntaxDiagnostic,
   type Range,
   type RuleDiagnostic,
+  type ShadowedTypeData,
   type SparkDiagnostic,
   type SuppressionScope,
   type ValidationMark,
@@ -91,6 +91,9 @@ export function relationOf(rule: RuleDiagnostic, rangeFrom: (from: number, to: n
     ...(rule.suppressedAt ? { suppressedAt: mapScope(rule.suppressedAt, ({ from, to }) => rangeFrom(from, to)) } : {}),
   };
 }
+
+export const loweringRelationOf = ({ data }: Pick<SparkDiagnostic, "data">): FastTierRelation | undefined =>
+  (data as Partial<ShadowedTypeData> | undefined)?.shadowsBuiltinType ? { suppressedBy: [DUPLICATE_NAME_CODE] } : undefined;
 
 const messageOf = ({ message }: Pick<SparkDiagnostic, "message">) => (typeof message === "string" ? message : message.value);
 
@@ -289,7 +292,8 @@ export function fastTierDiagnostics(
   const relations = new Map<SparkDiagnostic, FastTierRelation>(sources.rules?.relations ?? []);
   const { rules, lowering = [], lints = [] } = sources;
   for (const diagnostic of lowering) {
-    if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
+    const relation = loweringRelationOf(diagnostic);
+    if (relation) relations.set(diagnostic, relation);
   }
   const ofRules = [...validationDiagnostics(uri, document, validations, relations, sources.tree), ...(rules?.diagnostics ?? [])];
   const marks = [...lowering, ...ofRules];

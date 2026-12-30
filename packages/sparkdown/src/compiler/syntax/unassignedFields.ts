@@ -5,8 +5,6 @@ import { readsDefineStatement } from "./defineSyntax";
 import { isLineContinuation, isSyntaxTrivia } from "./luauTreeHelpers";
 import { nodeNameSet } from "./ruleNames";
 
-export const FIELD_COLON = "Expected '=' when parsing field, got ':'";
-
 type Mistake =
   | { kind: "unassigned"; valueIsName: boolean }
   | { kind: "colon"; colon: SyntaxNodeLike }

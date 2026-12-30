@@ -554,7 +554,7 @@ try {
     await stop(holder);
   });
 
-  check("a removal git stops part-way is tried again with its reason, and the next try finishes it", async () => {
+  check("a removal git stops part-way is tried again with its reason, and the next try finishes it, unless a file was written since", async () => {
     const repo = repository();
     const t = ticketIn(repo, 41, 141);
     const got = await t.start();
@@ -577,8 +577,15 @@ try {
     assert.match(first.reason, /^failed\b.*nothing more was removed; once nothing holds it, .*--remove <path>. deletes it$/);
     assert.deepEqual([stops, t.standing(), fs.existsSync(probe), fs.existsSync(file)], [1, all, true, false], first.lines.join("\n"));
     assert.ok(!git(repo, "worktree", "list", "--porcelain").includes("41-work"), "git still lists the worktree");
-    const second = await attempt(record);
-    assert.deepEqual([second.reason, t.standing()], [null, none], second.lines.join("\n"));
+    const mine = path.join(t.tree, "notes-written-after-the-stop.txt");
+    fs.writeFileSync(mine, "later work");
+    for (const kept of [await attempt(record), await attempt(record)]) {
+      holds(kept.reason, "notes-written-after-the-stop.txt in it was written after that");
+      assert.deepEqual([t.standing(), fs.existsSync(mine)], [all, true], kept.lines.join("\n"));
+    }
+    fs.unlinkSync(mine);
+    const last = await attempt(record);
+    assert.deepEqual([last.reason, t.standing()], [null, none], last.lines.join("\n"));
   });
 
   for (const [state, gone] of [["git holds", [".git"]], ["git dropped", ["record"]], ["git dropped after its .git", [".git", "record"]]]) {

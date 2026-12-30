@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { PROJECT_DECIDED_CODES } from "../../src/compiler/types/diagnosticTypes";
+import { PROJECT_DECIDED_CODES } from "../../src/compiler/diagnostics/loweringDiagnostics";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import {
   GROUP_VALIDATORS,

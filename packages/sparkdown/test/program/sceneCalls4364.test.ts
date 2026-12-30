@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession, recordedScript, storyBeats } from "./programHarness";
+import { reportText } from "../reportText";
 
 const OTHER = ["scene other", "  Hello.", "end", ""];
 const START = ["scene start", "  A.", "end", ""];
@@ -12,9 +13,9 @@ const errorsIn = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map(({ range: { start, end }, message }) => {
-      const text = typeof message === "string" ? message : message.value;
-      return `${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
+    .map((diagnostic) => {
+      const { start, end } = diagnostic.range;
+      return `${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`;
     });
 
 const compiled = (lines: readonly string[]) => compileScript(lines.join("\n")).program;
@@ -146,7 +147,7 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
     const lines = ["function other()", "  return 1", "end", "", "define item {", "  price = 0", "}", ""];
     const session = programSession([...lines, "define item.x {", "  price = other()", "}", "", ...START].join("\n"));
     const refused = errorsIn(session.program);
-    expect(refused).toEqual([expect.stringContaining("Initial value must be a number")]);
+    expect(refused).toEqual([expect.stringMatching(/ unreadable-property-value$/)]);
     session.edit("function other()\n  return 1", "scene other\n  Hello.");
     expect(errorsIn(session.program)).toEqual([expect.stringContaining(NO_VALUE)]);
     session.edit("scene other\n  Hello.", "function other()\n  return 1");

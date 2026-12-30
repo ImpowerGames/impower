@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent } from "../programListing";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -136,9 +136,7 @@ const INSERTS = [
     reads: (p: ReturnType<typeof pick>) =>
       expect(
         ((p.diagnostics as any)?.[URI] ?? []).some((d: any) =>
-          (reportText(d)).startsWith(
-            "There is no element for this line to continue",
-          ),
+          d.code === "stray-element-line",
         ),
       ).toBe(true),
   },
@@ -199,7 +197,7 @@ describe("deleting and retyping the `}` of a closure that spans lines", () => {
     expect(
       ((coldDeleted.diagnostics as any)?.[URI] ?? [])
         .filter((d: any) =>
-          reportText(d).startsWith("This layout is missing its closing `}`"),
+          reportText(d) === coded("unclosed-element-body", { keyword: "layout" }),
         )
         .map((d: any) => d.range.start),
     ).toEqual([posAt(SOURCE, open)]);

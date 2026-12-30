@@ -10,12 +10,12 @@ import { checkingUnits, documentLine, documentPosition, type CheckingUnits, type
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorRange";
-import { BUILTIN_TYPE_NAME_CODE, DIAGNOSTIC_ORIGINS, DUPLICATE_NAME_CODE, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
 import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
-import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
+import { loweringRelationOf, relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { hasUnreadLuauExtension, isLuauFile } from "../../src/compiler/syntax/parser";
 import { scriptLintDiagnostics } from "../../src/compiler/lint/scriptLints";
 import { defineReader } from "../../src/compiler/lower/define/defineReader";
@@ -279,7 +279,8 @@ class PreSliceCompiler extends SparkdownCompiler {
       const lowered = this._workspace.loweredStatements(scriptUri);
       const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];
       for (const diagnostic of lowering) {
-        if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
+        const relation = loweringRelationOf(diagnostic);
+        if (relation) relations.set(diagnostic, relation);
       }
       const tree = this.documents.tree(scriptUri);
       const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree, defineReader).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];

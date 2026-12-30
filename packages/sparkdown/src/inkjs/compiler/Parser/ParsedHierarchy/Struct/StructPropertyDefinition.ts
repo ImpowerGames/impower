@@ -1,5 +1,8 @@
 import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
+import { report as reportOf } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import type { PlainText, Reported } from "../../../../../compiler/types/diagnosticTypes";
+import valueDiagnostics from "../../../../../compiler/lower/define/configDefineEval.diagnostics.ts";
 import { publishedConstant, publishedReference } from "../../../../../compiler/lower/define/publishedValues";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
 import { DivertTarget } from "../Divert/DivertTarget";
@@ -16,7 +19,7 @@ import { ParsedObject } from "../Object";
 import { DefinitionReference } from "../Variable/DefinitionReference";
 import { VariableReference } from "../Variable/VariableReference";
 
-type PropertyValueReport = (message: string, expression: Expression) => void;
+type PropertyValueReport = (worded: Reported | PlainText, expression: Expression) => void;
 
 export class StructPropertyDefinition extends ParsedObject {
   override get typeName(): string {
@@ -37,7 +40,7 @@ export class StructPropertyDefinition extends ParsedObject {
   }
 
   public readonly GetValue = (
-    report: PropertyValueReport = (message, expression) => this.Error(message, expression),
+    report: PropertyValueReport = (worded, expression) => (typeof worded === "string" ? this.Error(worded, expression) : this.Report(worded, expression)),
   ): unknown => {
     if (this.expression === null) {
       return undefined;
@@ -54,8 +57,8 @@ export class StructPropertyDefinition extends ParsedObject {
   }
 
   private ValueOf(expression: Expression, report: PropertyValueReport | null): unknown {
-    const fail = (message: string): undefined => {
-      report?.(message, expression);
+    const fail = (worded: Reported | PlainText): undefined => {
+      report?.(worded, expression);
       return undefined;
     };
     if (expression instanceof NumberExpression) {
@@ -119,7 +122,7 @@ export class StructPropertyDefinition extends ParsedObject {
     if (report && expression instanceof DivertTarget) {
       expression.isRefusedValue = true;
     }
-    return fail("Initial value must be a number, string, boolean, or reference");
+    return fail(reportOf(valueDiagnostics["unreadable-property-value"]));
   }
 
   protected override Prepare(): boolean {
