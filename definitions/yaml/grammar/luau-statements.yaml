@@ -1,4 +1,12 @@
 variables:
+  # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
+  LUAU_LOOP_BLOCK_KEYWORDS:
+    words: [break, continue]
+
+  # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
+  LUAU_LOCAL_DECLARATION_KEYWORDS:
+    words: [local, const, function]
+
   LUAU_THEN_LINE_GOES_ON:
     - '{{WS}}*{{LUAU_IF_BLOCK_KEYWORDS}}'
     - '{{LUAU_EXPRESSION_LINE_CONTINUATION}}'

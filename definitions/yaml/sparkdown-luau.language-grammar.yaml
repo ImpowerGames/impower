@@ -51,11 +51,7 @@ variables:
   LUAU_DEFINE_TYPE_REST: (?:[,;]|{{LUAU_DEFINE_UNFINISHED_TYPE_PART}})
   LUAU_DECLARE_KEYWORDS: ["declare"]
   LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS: ["match", "plural"]
-  # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
-  LUAU_LOOP_BLOCK_KEYWORDS: ["break", "continue"]
   LUAU_MATCH_CASE_END_KEYWORDS: ["case", "else", "end"]
-  # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
-  LUAU_LOCAL_DECLARATION_KEYWORDS: ["local", "const", "function"]
   LUAU_REASSIGNMENT_PATH_PART: (?:{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}|{{WS}}*{{LUAU_REASSIGNMENT_CALL}}|{{LUAU_REASSIGNMENT_METHOD_FIELD}})
   # lookaround: a path whose last part is a call's `)`, which `LuauDefineCallBeforeComma` reads; any other path before a comma is a target of `LuauReassignment`.
   LUAU_PATH_TO_CALL: (?:{{LUAU_IDENTIFIER}}{{LUAU_PATH_PART_BEFORE_CALL}}*(?<=[)]))

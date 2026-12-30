@@ -170,6 +170,48 @@ variables:
     - '{{WS}}'
     - '{{LUAU_COMMENTS_TO_LINE_END}}'
 
+  # lookaround: LuauExpression owns value keywords; LuauTypeLiteral accepts only names that can introduce a type.
+  LUAU_SHARED_TYPE_KEYWORD_GUARD: (?!{{LUAU_NON_TYPE_KEYWORDS}})
+
+  LUAU_CONSTANT_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - nil
+    - 'true'
+    - 'false'
+
+  LUAU_NAME_OR_CONSTANT:
+    - '{{LUAU_CONSTANT_WORD}}{{LUAU_NAME_END}}'
+    - '{{LUAU_IDENTIFIER}}'
+
+  LUAU_TYPE_GOES_ON_AFTER_WHITESPACE:
+    - '{{LUAU_TYPE_OPTIONAL_OPERATOR}}'
+    - '[&]'
+    - '[|]'
+
+  # lookaround: LuauTypeOptionalOperator and LuauTypeBinaryOperation read a `?`, a `&` or a `|` after whitespace, which goes on with the type.
+  LUAU_TYPE_WHITESPACE_END: '{{WS}}(?!{{WS}}*{{LUAU_TYPE_GOES_ON_AFTER_WHITESPACE}})'
+
+  # lookaround: as LUAU_VALUE_OPERATOR_AHEAD, after a type. LuauNamedTypeArguments and LuauTypeGenerics read a `<` or a `>`, so the whitespace before one is no operator's.
+  LUAU_TYPE_OPERATOR_AHEAD:
+    - '{{#OptionalWhitespace}}(?![<>])(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})'
+    - '{{#ExtraWhitespace}}(?=[<>])'
+    - (?={{LUAU_LINE_END_OR_CHARACTER}})
+
+  LUAU_TYPE_START:
+    - '{{LUAU_SHARED_TYPE_KEYWORD_GUARD}}{{LUAU_NAME_OR_CONSTANT}}'
+    - '[?]'
+    - '[&]'
+    - '[|]'
+    - '[{]'
+    - '[(]'
+    - '[<]'
+    - '["]'
+    - "[']"
+    - '[`]'
+    - '[-][>]'
+    - '{{LUAU_TYPE_COLON}}'
+    - '[.][.][.]'
+
 repository:
   LuauVariadicType:
     match: '{{LUAU_IDENTIFIER}}[.][.][.]'
