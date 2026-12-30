@@ -10,8 +10,6 @@ const SOURCE = `define config.ui {
 
 layout main {
   content #kind=action #clear { text }
-  screen { animation }
-  backdrop #persistent { image }
 }
 
 layout menu {
