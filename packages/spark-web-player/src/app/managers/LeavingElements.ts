@@ -31,6 +31,7 @@ const UNPAINTED: Readonly<Record<string, string>> = {
   "background-color": "transparent",
   "background-image": "none",
   "box-shadow": "none",
+  "border-color": "transparent",
 };
 
 const INSETS = {
@@ -368,8 +369,7 @@ export class LeavingElements {
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
-    const stood = this.standing(parent);
-    const on = new Set([...stood].filter((other) => other !== el && !this._leaving.has(other) && covers(other, rect)));
+    const on = new Set([...this.drawn(parent)].filter((other) => other !== el && !this._leaving.has(other) && covers(other, rect)));
     const hides = ({ positioned, z }: PaintPlace) => positioned && z >= 0;
     const buried = !paintPlace(el).positioned && [...on].some((other) => hides(paintPlace(other)));
     const leaver: Leaver = {
@@ -379,7 +379,7 @@ export class LeavingElements {
       stays,
       inert: el.hasAttribute("inert"),
       place: paintPlace(el, buried),
-      stood,
+      stood: this.standing(parent),
       on,
       fix: { x: 0, y: 0 },
       moved: { x: 0, y: 0 },
@@ -393,10 +393,11 @@ export class LeavingElements {
     leaver.scale = this._host.motion.scaleAround(el);
     leaver.size = this.sizeOf(el, style, leaver.scale);
     leaver.spot = this.spotOf(el, parent, leaver.scale);
+    const unpainted = buried && leaver.place.positioned;
     if (!leaver.free && holdsPlaced(el)) {
-      this.cover(el, style, leaver);
+      this.cover(el, style, leaver, unpainted);
     }
-    if (buried && leaver.place.positioned) {
+    if (unpainted) {
       leaver.cover = { ...leaver.cover, ...UNPAINTED };
     }
     return leaver;
@@ -415,11 +416,11 @@ export class LeavingElements {
     return { width: across("width"), height: across("height") };
   }
 
-  protected cover(el: HTMLElement, style: CSSStyleDeclaration, leaver: Leaver): void {
+  protected cover(el: HTMLElement, style: CSSStyleDeclaration, leaver: Leaver, unpainted: boolean): void {
     const box = el.offsetParent as HTMLElement | null;
     const around = box ? el.ownerDocument.defaultView?.getComputedStyle(box) : undefined;
     const { size, spot, scale } = leaver;
-    if (!box || !around || !size || !spot || (paints(style) && size.width > 0 && size.height > 0)) {
+    if (!box || !around || !size || !spot || (!unpainted && paints(style) && size.width > 0 && size.height > 0)) {
       return;
     }
     const at = this.within(leaver, box);

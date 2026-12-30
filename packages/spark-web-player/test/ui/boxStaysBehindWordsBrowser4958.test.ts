@@ -9,24 +9,30 @@ interface Boxed {
   thread?: string;
   content?: string;
   box?: string;
+  frame?: string;
+  back?: string;
+  beside?: string;
+  bubble?: string;
 }
 
-const BOXED = ({ slot = "action | thread", action = "", thread = "", content = "", box = "" }: Boxed) => `define character.mia {
+const BOXED = ({ slot = "action | thread", action = "", thread = "", content = "", box = "", frame = "", back = "box", beside = "", bubble = "" }: Boxed) => `define character.mia {
   name = "MIA"
 }
 
 replace layout textbox {
   frame {
-    box
+    ${back}
     slot { ${slot} }
   }
 }
 
 replace layout action {
+  ${beside}
   content.told #clear { text }
 }
 
 layout thread {
+  ${beside}
   stream.messages {
     template.bubble #kind=dialogue #variant=receive { text }
   }
@@ -47,7 +53,12 @@ define style.frame {
   top = "0"
   width = "300px"
   height = "200px"
+  ${frame}
 }
+
+define style.backdrop { position = "static" }
+
+define style.heading_room { position = "static" }
 
 define style.box {
   position = "absolute"
@@ -93,6 +104,7 @@ define style.bubble {
   background = "rgb(255, 0, 0)"
   opacity = 1
   transition = "opacity 2s linear"
+  ${bubble}
   (@hide) { opacity = 0 }
 }
 
@@ -106,10 +118,10 @@ end
 
 const { inPage } = streamPagesBrowser();
 
-const OLD_WORDS = 50;
+const OLD_WORDS = 10;
 const BOTH = 125;
 const NEW_WORDS = 175;
-const BOX_ONLY = 250;
+const BOX_ONLY = 275;
 
 const drawnAt = async (page: Page, lefts: readonly number[]): Promise<number[][]> => {
   const spots = await page.evaluate((lefts) => {
@@ -142,6 +154,21 @@ describe("in Chromium, a box's background stays behind the words in the box whil
     ["with a `z_index` on the box and a higher one on what the layouts hold", { box: "z_index = 1", content: "z_index = 2" }],
     ["with a background on the layout that arrives", { action: 'position = "static" background = "rgb(90, 90, 90)"' }],
     ["with a background on the layout that leaves", { thread: 'position = "static" height = "200px" background = "rgb(90, 90, 90)"' }],
+    [
+      "in a padded box, with a border and a background on the layout that leaves",
+      {
+        frame: 'padding = "20px" box_sizing = "border-box"',
+        thread: 'position = "static" height = "100px" background = "rgb(90, 90, 90)" border = "10px solid rgb(255, 255, 0)"',
+      },
+    ],
+    [
+      "beside a box in a wrapper with no size, with a background on the layout that leaves",
+      { back: "backdrop { box }", thread: 'position = "static" height = "200px" background = "rgb(90, 90, 90)"' },
+    ],
+    [
+      "with something empty in each, and a `z_index` on the box and a higher one on what the layouts hold",
+      { slot: "action | thread", beside: "heading_room", box: "z_index = 2", content: "z_index = 3" },
+    ],
     ["with `position = static` on both", { action: 'position = "static"', thread: 'position = "static"' }],
   ])("the old words fade out over the box and the new ones show at once, for two layouts in a slot %s", async (_name, boxed) => {
     await inPage(BOXED(boxed), undefined, async (page) => {
@@ -154,6 +181,19 @@ describe("in Chromium, a box's background stays behind the words in the box whil
       expect(next, "the new words are on screen").toEqual(GREEN);
       expect(both, "the new words are over the old ones").toEqual(GREEN);
       expect(beside, "the rest of the box is as it was").toEqual(BLUE);
+    });
+  }, 120_000);
+
+  test("a layout that leaves keeps a background that only its own messages cover", async () => {
+    const thread = 'position = "static" height = "200px" background = "rgb(90, 90, 90)"';
+    const bubble = 'width = "300px" height = "200px" background = "rgba(255, 0, 0, 0.5)"';
+    await inPage(BOXED({ back: "", thread, bubble }), undefined, async (page) => {
+      const [before] = await drawnAt(page, [OLD_WORDS]);
+      expect(before![2]).toBeLessThan(60);
+      await call(page, "press", [], 1);
+      await call(page, "freezeBoth", ".bubble", ".told");
+      const [during] = await drawnAt(page, [OLD_WORDS]);
+      expect(during![2], "the background is behind the message as it fades").toBeLessThan(100);
     });
   }, 120_000);
 });

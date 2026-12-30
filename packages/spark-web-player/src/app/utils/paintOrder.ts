@@ -114,44 +114,51 @@ export const paints = (style: CSSStyleDeclaration): boolean =>
 
 const REPLACED = "img, canvas, video, svg, iframe, object, embed, input, textarea, select, progress, meter";
 
-const paintsItself = (el: HTMLElement): boolean =>
-  paints(styleOf(el)) ||
+const holdsUnplaced = (el: HTMLElement): boolean =>
   el.matches(REPLACED) ||
   Array.from(el.childNodes).some(({ nodeType, textContent }) => nodeType === 3 && textContent?.trim()) ||
   decorations(el).some(({ position }) => position === "static");
 
-const placedContent = (el: HTMLElement, buried: boolean): number | undefined => {
-  if (!buried && paintsItself(el)) {
+const NOTHING = Number.POSITIVE_INFINITY;
+
+const placedContent = (el: HTMLElement, buried = false): number | undefined => {
+  if (holdsUnplaced(el) || (!buried && paints(styleOf(el)))) {
     return undefined;
   }
-  const layers = decorations(el).filter(({ position }) => position !== "static").map(({ zIndex }) => Number.parseInt(zIndex, 10) || 0);
+  const layers = decorations(el).map(({ zIndex }) => Number.parseInt(zIndex, 10) || 0);
   for (const child of childrenOf(el)) {
     if (styleOf(child).display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE)) {
       const { positioned, z } = ownPlace(child);
-      const layer = positioned ? z : placedContent(child, buried);
-      if (layer !== undefined) {
-        layers.push(layer);
-      } else if (!buried) {
+      const layer = positioned ? z : placedContent(child);
+      if (layer === undefined) {
         return undefined;
+      }
+      if (layer !== NOTHING) {
+        layers.push(layer);
       }
     }
   }
   const raised = layers.filter((z) => z >= 0);
-  return layers.length === 0 && !buried ? 0 : raised.length > 0 ? Math.min(...raised) : undefined;
+  return layers.length === 0 && !buried ? NOTHING : raised.length > 0 ? Math.min(...raised) : undefined;
 };
 
 export const paintPlace = (el: HTMLElement, buried = false): PaintPlace => {
   const place = ownPlace(el);
   const z = place.positioned || !el.ownerDocument.defaultView ? undefined : placedContent(el, buried);
-  return z === undefined ? place : { ...place, z, positioned: true };
+  return z === undefined ? place : { ...place, z: z === NOTHING ? 0 : z, positioned: true };
 };
 
 export const covers = (el: HTMLElement, over: DOMRect): boolean => {
   const { left, top, right, bottom } = el.getBoundingClientRect();
-  const around = left <= over.left && top <= over.top && right >= over.right && bottom >= over.bottom;
+  const around = right > left && bottom > top && left <= over.left && top <= over.top && right >= over.right && bottom >= over.bottom;
+  if (!around && el.childElementCount === 0) {
+    return false;
+  }
   const style = styleOf(el);
-  const seen = style.visibility !== "hidden" && style.opacity !== "0";
-  return around && seen && (paints(style) || childrenOf(el).some((child) => covers(child, over)));
+  if (style.display === "none" || style.opacity === "0") {
+    return false;
+  }
+  return (around && style.visibility !== "hidden" && paints(style)) || childrenOf(el).some((child) => covers(child, over));
 };
 
 const paintsBehind = (el: HTMLElement | null): boolean =>
