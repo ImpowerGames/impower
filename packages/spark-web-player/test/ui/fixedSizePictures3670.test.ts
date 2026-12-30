@@ -7,12 +7,12 @@ import { createDOMHarness, untilShown } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `layout main {
-  stage {
-    backdrop {
-      image
-    }
+const SOURCE = `replace layout stage {
+  backdrop {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue {
       text

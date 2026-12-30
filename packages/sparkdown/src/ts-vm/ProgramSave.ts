@@ -2178,6 +2178,12 @@ export const readSaveValues = (
     if (typeof beat["storySeed"] === "number") {
       state.storySeed = beat["storySeed"];
     }
+    if (typeof beat["previousRandom"] === "number") {
+      state.previousRandom = beat["previousRandom"];
+    }
+    if (typeof beat["turnIdx"] === "number") {
+      state.currentTurnIndex = beat["turnIdx"];
+    }
   }
   state.ResetErrors();
   return frames;

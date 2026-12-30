@@ -31,15 +31,15 @@ scene other
 end
 `;
 
-const OWN_LAYOUT = `layout main {
-  stage {
-    backdrop {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const OWN_LAYOUT = `replace layout stage {
+  backdrop {
+    image
   }
+  portrait #clear {
+    image
+  }
+}
+layout main {
   textbox {
     speakername #clear {
       text
@@ -134,18 +134,18 @@ define audio.storm {
   src = "https://example.com/storm.mp3"
 }
 
-layout main {
-  stage {
-    backdrop {
-      image
-    }
-    portrait #clear {
-      image
-    }
-    illustration {
-      image
-    }
+replace layout stage {
+  backdrop {
+    image
   }
+  portrait #clear {
+    image
+  }
+  illustration {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=title #clear {
       text

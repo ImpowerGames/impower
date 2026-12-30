@@ -30,10 +30,12 @@ define style.told {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -316,6 +318,7 @@ define style.portrait {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
 define style.told {
@@ -325,10 +328,12 @@ define style.told {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content.told #kind=action #clear {
     text
   }

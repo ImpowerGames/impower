@@ -181,13 +181,11 @@ describe.each(NAMES)("a cast template's element named %s (I-2834)", (name) => {
   name = "MIA"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-        ${name} { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
+      ${name} { image }
     }
   }
 }
@@ -224,7 +222,7 @@ describe.each(NAMES)("a style's picture on an element named %s (I-4138)", (name)
   name = "HERO"
 }
 
-layout main {
+replace layout stage {
   backdrop { image }
   ${name} #clear { image }
 }

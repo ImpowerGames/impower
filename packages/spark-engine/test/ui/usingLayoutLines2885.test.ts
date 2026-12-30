@@ -11,6 +11,10 @@ const MAIN = `layout main {
 }
 `;
 
+const NO_CURTAIN = `replace layout curtain {
+}
+`;
+
 const STYLED = `define style.bag {
   opacity = 1
   (@initial) { opacity = 0 }
@@ -310,9 +314,6 @@ end
       text
     }
   }
-  screen {
-    animation
-  }
 }
 layout inventory {
   text "Bag"
@@ -346,7 +347,7 @@ end
   );
 
   test("a part whose layer is inside the layout the line opens does not play", async () => {
-    const { h, ui } = await start(`${MAIN}layout inventory {
+    const { h, ui } = await start(`${MAIN}${NO_CURTAIN}layout inventory {
   screen {
     animation
   }
@@ -365,7 +366,7 @@ end
   });
 
   test("a part whose layer is in the outer layout the line opens does not play", async () => {
-    const { h, ui } = await start(`${MAIN}layout menu {
+    const { h, ui } = await start(`${MAIN}${NO_CURTAIN}layout menu {
   screen {
     animation
   }
@@ -388,7 +389,7 @@ end
 
   test("without a composing line, a part whose layer is inside the closing layout does not play, and the layout leaves after its own half", async () => {
     const h = createHarness(
-      `${MAIN}layout inventory {
+      `${MAIN}${NO_CURTAIN}layout inventory {
   screen {
     animation
   }
@@ -420,9 +421,6 @@ end
     content #kind=dialogue #clear {
       text
     }
-  }
-  screen {
-    animation
   }
 }
 layout inventory {
@@ -488,7 +486,7 @@ layout inventory {
     return { release, restore: () => prepare.mockRestore() };
   };
 
-  const HUD = `${MAIN}layout hud {
+  const HUD = `${MAIN}${NO_CURTAIN}layout hud {
   screen {
     animation
   }
@@ -532,9 +530,6 @@ layout inventory {
       text
     }
   }
-  screen {
-    animation
-  }
 }
 layout menu {
   screen {
@@ -555,7 +550,7 @@ layout inventory {
 
   const layers = (ui: any) => {
     const ids: string[] = ui.findIds("screen");
-    return { main: ids.find((id) => id.includes("-main-")), menu: ids.find((id) => !id.includes("-main-")) };
+    return { curtain: ids.find((id) => id.includes("-curtain-")), menu: ids.find((id) => id.includes("-menu-")) };
   };
 
   test("a font-delayed open sends no part to a layer whose layout started leaving while it waited", async () => {
@@ -583,12 +578,12 @@ layout inventory {
     }
   });
 
-  test("`open … to …` that only cancels a pending open beside the layout it names pulses main", async () => {
+  test("`open … to …` that only cancels a pending open beside the layout it names pulses the curtain", async () => {
     const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;
     await ui.openLayout("settings", undefined, true);
-    const { main } = layers(ui);
+    const { curtain } = layers(ui);
     const fonts = holdFonts(h, "pause");
     const opening = ui.openLayout("pause", undefined, true);
     try {
@@ -599,7 +594,7 @@ layout inventory {
         false,
       );
       await flushMicrotasks(40);
-      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
+      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([curtain]);
     } finally {
       fonts.release();
       await opening;
@@ -690,7 +685,7 @@ end
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
     await ui.openLayout("inventory", undefined, true);
-    const { main, menu } = layers(ui);
+    const { curtain, menu } = layers(ui);
     h.reset();
     void ui.closeLayout("menu", [{ using: "fade", over: 3 }]);
     await flushMicrotasks(40);
@@ -698,7 +693,7 @@ end
     void ui.applyLayoutInstructions([{ control: "close", name: "inventory", using: "screenfade", over: 2 }], false);
     await flushMicrotasks(40);
     const pulses = effects(h).filter((a) => a.name === "blackpulse");
-    expect(pulses.map((a) => a.element)).toEqual([main]);
+    expect(pulses.map((a) => a.element)).toEqual([curtain]);
     h.releaseAnimations();
     await flushMicrotasks(60);
   });
@@ -747,9 +742,6 @@ layout settings {
       text
     }
   }
-  screen {
-    animation
-  }
 }
 define style.panel {
   transition_duration = "1s"
@@ -777,15 +769,15 @@ layout inventory {
       effects(h)
         .filter((a) => a.name === "blackpulse")
         .map((a) => a.element);
-    const mainLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-main-"));
+    const curtainLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-curtain-"));
     const menuLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-menu-"));
 
-    test("closing a layout whose slot is waiting for fonts to turn pulses only main", async () => {
+    test("closing a layout whose slot is waiting for fonts to turn pulses only the curtain", async () => {
       const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       const ui: any = h.game.module.ui;
       await ui.openLayout("pause", undefined, true);
-      const main = mainLayer(ui);
+      const curtain = curtainLayer(ui);
       const fonts = holdFonts(h, "settings");
       const opening = ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["settings"] }], false);
       try {
@@ -795,8 +787,8 @@ layout inventory {
         await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
         await opening;
         await flushMicrotasks(40);
-        expect(ui.findIds("screen")).toEqual([main]);
-        expect(pulses(h)).toEqual([main]);
+        expect(ui.findIds("screen")).toEqual([curtain]);
+        expect(pulses(h)).toEqual([curtain]);
       } finally {
         fonts.release();
         await opening;
@@ -809,22 +801,22 @@ layout inventory {
       await h.ready;
       const ui: any = h.game.module.ui;
       await ui.openLayout("pause", undefined, true);
-      const main = mainLayer(ui);
+      const curtain = curtainLayer(ui);
       expect(menuLayer(ui)).toBeDefined();
       h.reset();
       await ui.applyLayoutInstructions([{ control: "open", name: "inventory", using: "screenfade", over: 2 }], false);
       await flushMicrotasks(40);
-      expect(pulses(h)).toEqual([main]);
+      expect(pulses(h)).toEqual([curtain]);
     });
   });
 
-  const SWAP = (pauseScreen: boolean) => `layout main {
+  const SWAP = (pauseScreen: boolean) => `${pauseScreen ? NO_CURTAIN : ""}layout main {
   textbox {
     content #kind=dialogue #clear {
       text
     }
   }
-${pauseScreen ? "" : "  screen {\n    animation\n  }\n"}}
+}
 layout menu {
   slot { pause | settings }
 }
@@ -869,7 +861,7 @@ layout settings {
     return { h, ui, screen, answer };
   };
 
-  test("`open … to … using screenfade` starts both halves with the pulse on main's screen, and a `wait` holds the line for all three", async () => {
+  test("`open … to … using screenfade` starts both halves with the pulse on the curtain's screen, and a `wait` holds the line for all three", async () => {
     const { h, ui, screen } = await composedSwap(false);
     expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
       expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),

@@ -100,7 +100,7 @@ export const applySaveValuesTo = (
 export const saveValuesOf = (story: ProgramStory, loaded: LoadedFrames | null): SaveValues => {
   const read = readStoryValues(story);
   return loaded
-    ? { values: read.values, frames: savedFrameValues(story, loaded.frames, loaded.edits) }
+    ? { ...read, frames: savedFrameValues(story, loaded.frames, loaded.edits) }
     : read;
 };
 

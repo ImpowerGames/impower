@@ -17,7 +17,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { pathKey } from "../navigation/layoutPaths";
-import { layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
+import { ALWAYS_OPEN_LAYOUTS, layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -32,6 +32,8 @@ export interface LayoutCatalogPort {
   sparkle(): SparkProgram["sparkle"];
   context(): LayoutCatalogContext | undefined;
 }
+
+const ALWAYS_OPEN_ROOTS = ALWAYS_OPEN_LAYOUTS.map((name) => `layout:${name}`);
 
 export type ContentKind = "text" | "image";
 
@@ -556,7 +558,7 @@ export class LayoutCatalog {
       }
     };
     for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
-      if (layout && (name === "main" || !MANAGED_LAYOUTS.has(name))) {
+      if (layout && (ALWAYS_OPEN_LAYOUTS.includes(name) || !MANAGED_LAYOUTS.has(name))) {
         add(this.rootsOf(name), name, layout.children);
       }
     }
@@ -604,7 +606,7 @@ export class LayoutCatalog {
   }
 
   protected shownRoots(layouts: readonly OpenLayout[]): ShownRoot[] {
-    const tops = new Map<string, ShownRoot>([["layout:main", { root: "layout:main", inside: new Map() }]]);
+    const tops = new Map<string, ShownRoot>(ALWAYS_OPEN_ROOTS.map((root) => [root, { root, inside: new Map() }]));
     for (const { path } of layouts) {
       let inside = tops;
       for (const { root } of this.tree.showings(path).filter(({ name }) => this.tree.isLayout(name))) {
@@ -653,7 +655,7 @@ export class LayoutCatalog {
 
   drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
     const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
-    const trees = this.treesOf(placesIn, new Set(["layout:main", ...open]));
+    const trees = this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open]));
     return this.numberedPlaces(target, this.openPlaces(layouts, trees), "all").places;
   }
 
@@ -704,7 +706,8 @@ export class LayoutCatalog {
     const sparkle = this.sparkle;
     const layout = ownEntry(sparkle?.layouts, layoutName);
     const sources = new LayoutFontSources(sparkle?.components ?? {});
-    for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {
+    const always = ALWAYS_OPEN_LAYOUTS.includes(layoutName) ? layoutName : "main";
+    for (const name of ["layouts", always, layoutName, this.layoutRootName(layoutName)]) {
       sources.names.add(name);
     }
     sources.visit(layout?.children);
