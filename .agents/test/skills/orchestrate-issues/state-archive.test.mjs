@@ -19,7 +19,7 @@ const github = {
   create: (issue, body) => { const c = { id: comments.size + 1, issue, body, url: `https://example.invalid/${comments.size + 1}` }; comments.set(c.id, c); return c; },
   update: (id, body) => Object.assign(comments.get(id), { body }),
 };
-const noGh = (exec) => (cmd, ...rest) => (cmd === "gh" ? { status: 1, out: "", err: "no GitHub here" } : exec(cmd, ...rest));
+const noGh = (base) => (cmd, ...rest) => (cmd === "gh" ? { status: 1, out: "", err: "no GitHub here" } : base(cmd, ...rest));
 const cleanup = { over: { exec: noGh(liveDeps.exec), execAsync: noGh(liveDeps.execAsync), tmpdir: () => tmp, processes: () => ({ ok: true, list: [] }) } };
 const GB = 2 ** 30, REPO = "acme/widgets", DAY = 24 * 60 * 60 * 1000;
 

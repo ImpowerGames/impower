@@ -821,8 +821,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
 }
 
 function checkInLeft(record, removedJob, defaults, now = Date.now()) {
-  const { job, expires } = record.checkIn ?? {};
-  if (removedJob !== undefined && removedJob !== job) throw new Error(`--check-in-removed names ${removedJob}, but the run's check-in job is ${job ?? "none"}; nothing was changed`);
+  const { job, expires, removed } = record.checkIn ?? {};
+  if (removedJob !== undefined && removedJob !== job && removedJob !== removed) throw new Error(`--check-in-removed names ${removedJob}, but the run's check-in job is ${job ?? "none"}; nothing was changed`);
   if (!job || job === removedJob || (expires && now > Date.parse(expires))) return null;
   return { job, remove: defaults.orchestrators[record.coordinator.harness]?.checkIn?.remove ?? "your runner's scheduling capability" };
 }
@@ -831,6 +831,10 @@ export async function finishRun(file, { coordinator, expectRevision, evidence, s
   const { record } = retirePremises(file, { coordinator, evidence, snapshot });
   if (!record.retired && record.revision !== expectRevision) throw new Error(`The run record is at revision ${record.revision}, not ${expectRevision}; nothing was changed`);
   const checkIn = record.retired ? null : checkInLeft(record, checkInRemoved, defaults);
+  if (!record.retired && checkInRemoved && record.checkIn.job === checkInRemoved) updateRecord(file, { expectRevision, coordinator }, (r) => {
+    r.checkIn = { ...r.checkIn, job: null, state: "none", none: "removed for the run's retirement", removed: checkInRemoved };
+    r.log.push({ time: new Date().toISOString(), event: "check-in-removed", job: checkInRemoved });
+  });
   const { cleaned, kept } = record.retired ? { cleaned: [], kept: record.retired.kept ?? [] } : await cleanRun(file, { coordinator, snapshot, left, ...cleanup });
   const held = kept.length > 0 && !keep && !record.retired;
   if (held || checkIn) {

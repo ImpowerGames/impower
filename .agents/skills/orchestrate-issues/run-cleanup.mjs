@@ -68,6 +68,8 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
   const refs = deps.exec("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads"], mainRoot);
   if (refs.status !== 0) throw new Error(`The local branches could not be listed (${firstLine(refs.err || refs.out)}); nothing was changed`);
   const branches = new Set(refs.out.split(/\r?\n/).filter(Boolean));
+  const originHead = deps.exec("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], mainRoot);
+  const defaults = new Set(["main", ...(originHead.status === 0 ? [originHead.out.trim().replace(/^origin\//, "")] : [])]);
   const folder = path.dirname(path.resolve(file));
   const driverHome = deps.driverHome?.();
   const known = new Map([...(snapshot.tickets ?? []), ...(snapshot.flakes ?? [])].map((t) => [t.number, t]));
@@ -87,7 +89,7 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
       }
       const entry = entries.find((e) => samePath(e.path, tree.worktree)) ?? null;
       if (entry || there(tree.worktree, deps)) add({ ticket: number, kind: "worktree", path: tree.worktree, tree: trees.find((t) => samePath(t.worktree, tree.worktree) && t.branch === entry?.branch) ?? tree, entry });
-      if (tree.branch && tree.branch !== "main" && branches.has(tree.branch)) add({ ticket: number, kind: "branch", branch: tree.branch, tree });
+      if (tree.branch && !defaults.has(tree.branch) && branches.has(tree.branch)) add({ ticket: number, kind: "branch", branch: tree.branch, tree });
       if (driverHome) for (const spelling of checkoutSpellings(tree.worktree)) {
         const dir = checkoutDir(spelling, { IMPOWER_DRIVER_HOME: driverHome });
         if (there(dir, deps)) add({ ticket: number, kind: "driver directory", path: dir, tree });
@@ -114,7 +116,13 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
     const dir = path.join(filerJobRootOf(mainRoot), name);
     let owner;
     try { owner = JSON.parse(deps.readFile(path.join(dir, "owner.json"))); } catch { continue; }
-    if (sessions.has(owner?.owner)) add({ kind: "filer job directory", path: dir, filer: { name, owner: owner.owner, active: owner.state === "active" } });
+    if (!sessions.has(owner?.owner)) continue;
+    const worktree = absolute(owner.tree) ? path.resolve(owner.tree) : null;
+    const branch = typeof owner.branch === "string" && owner.branch.startsWith("repro/filer-") && branches.has(owner.branch) ? owner.branch : null;
+    const filer = { name, owner: owner.owner, worktree, branch, live: worktree !== null && (entries.some((e) => samePath(e.path, worktree)) || there(worktree, deps)) };
+    add({ kind: "filer job directory", path: dir, filer });
+    if (filer.live) add({ kind: "filer worktree", path: worktree, filer });
+    if (branch) add({ kind: "branch", branch, filer });
   }
   const numbers = numbersOf(record, snapshot);
   for (const parent of sharedParents(record, folder, deps)) {
@@ -218,19 +226,23 @@ export async function cleanRun(file, { coordinator, snapshot, left, over = {}, f
       if (!item.entry) await attempt(mine, () => cleanTicketLeftovers({ mainRoot, worktree: item.path, branch: item.tree.branch, ticket: number }, deps));
     }
     const loose = [...new Set(own.map((i) => i.tree).filter((t) => t && !settled.has(t)))];
-    for (const tree of loose) await attempt(own.filter((i) => i.tree === tree), () => cleanTicketLeftovers({ mainRoot, worktree: tree.worktree, branch: tree.branch === "main" ? null : tree.branch, ticket: number }, deps));
+    for (const tree of loose) await attempt(own.filter((i) => i.tree === tree), () => cleanTicketLeftovers({ mainRoot, worktree: tree.worktree, branch: tree.branch, ticket: number }, deps));
     const folder = own.find((i) => i.kind === "ticket folder");
     if (folder && there(folder.path, deps)) await attempt([folder], () => cleanTicketLeftovers({ mainRoot, ticket: number }, deps));
   }
 
-  const filers = before.filter((i) => i.filer);
-  for (const item of filers) {
-    const held = heldFiler(file, item.filer.owner, mainRoot, deps);
-    if (held) keep(item, held);
+  const jobs = before.filter((i) => i.kind === "filer job directory");
+  for (const job of jobs) {
+    const { filer } = job, own = before.filter((i) => i.filer === filer);
+    const held = heldFiler(file, filer.owner, mainRoot, deps);
+    if (held) { for (const item of own) keep(item, held); continue; }
+    if (filer.live) { await attempt(own, () => finishFiler(path.join(job.path, "owner.json"), filer.owner, { refuseChanges: true })); continue; }
+    if (!filer.branch) continue;
+    if (filer.worktree) await attempt(own.filter((i) => i.branch), () => cleanTicketLeftovers({ mainRoot, worktree: filer.worktree, branch: filer.branch }, deps));
+    if (deps.exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${filer.branch}`], mainRoot).status !== 1) keep(job, `its branch ${filer.branch} stays`);
   }
-  for (const item of filers.filter((i) => i.filer.active && !reasons.has(itemKey(i)))) await attempt([item], () => finishFiler(path.join(item.path, "owner.json"), item.filer.owner, { refuseChanges: true }));
-  const ended = new Set(filers.filter((i) => !reasons.has(itemKey(i))).map((i) => i.filer.name));
-  if (ended.size) await attempt(filers.filter((i) => ended.has(i.filer.name)), () => cleanTicketLeftovers({ mainRoot, filers: (name) => ended.has(name) }, deps));
+  const ended = new Set(jobs.filter((i) => !reasons.has(itemKey(i))).map((i) => i.filer.name));
+  if (ended.size) await attempt(jobs.filter((i) => ended.has(i.filer.name)), () => cleanTicketLeftovers({ mainRoot, filers: (name) => ended.has(name) }, deps));
 
   const files = before.filter((i) => i.mine);
   const listing = files.length ? deps.processes() : null;
@@ -252,7 +264,8 @@ export async function cleanRun(file, { coordinator, snapshot, left, over = {}, f
   const after = look();
   const stays = new Set(after.map(itemKey));
   const listed = new Set([...after, ...empties].map(itemKey));
-  const kept = after.map((item) => ({ ...item, reason: item.reason ?? reasons.get(itemKey(item)) ?? rows.get(itemKey(item))?.why ?? "the cleanup gave no reason; run retire again" }));
+  const why = (item) => item.reason ?? reasons.get(itemKey(item)) ?? rows.get(itemKey(item))?.why ?? (item.path && rows.get(keyOf(path.dirname(item.path)))?.why) ?? (item.kind === "review job directory" ? `no pull request of ${item.tree.branch ?? "the run's worktree"} is ${path.basename(item.path)}, so nothing ties it to this run` : "the cleanup gave no reason; run retire again");
+  const kept = after.map((item) => ({ ...item, reason: why(item) }));
   const unknown = left.folders === null ? [{ kind: "scratch directory", path: null, reason: left.reason }] : left.folders.filter((dir) => there(dir, deps) && !listed.has(keyOf(dir))).map((dir) => ({ kind: "unrecognised folder", path: dir, reason: UNRECOGNISED }));
   return {
     cleaned: before.filter((i) => !stays.has(itemKey(i))).map((i) => ({ ...named(i), ...(ignored.get(itemKey(i))?.length && { ignored: ignored.get(itemKey(i)) }) })),

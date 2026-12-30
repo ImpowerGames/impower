@@ -379,6 +379,61 @@ try {
     assert.deepEqual([done.retired, done.kept, fs.existsSync(beside)], [true, [], false], shown(done));
   });
 
+  await check("a removed check-in job is accepted once, though something kept refuses that retirement", async (f) => {
+    const folder = path.join(f.scratch, "compare-main");
+    write(path.join(folder, "note.txt"));
+    f.start({ checkIn: { state: "scheduled", job: "cron-7" } });
+    const refused = await f.retire({ "--check-in-removed": "cron-7" });
+    assert.deepEqual([refused.retired, refused.checkIn], [false, undefined], shown(refused));
+    assert.equal(refused.revision, run.readRecord(f.record).revision);
+    const again = await f.retire({ "--check-in-removed": "cron-7" });
+    assert.deepEqual([again.retired, again.checkIn], [false, undefined], shown(again));
+    await assert.rejects(async () => f.retire({ "--check-in-removed": "cron-8" }), /names cron-8, but the run's check-in job is/);
+    fs.rmSync(folder, { recursive: true });
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.removed, done.checkIn], [true, true, undefined], shown(done));
+  });
+
+  await check("a filing run whose tree is already gone is removed with its branch, unless the branch holds work", async (f) => {
+    const plain = await createFiler({ root: f.repo, owner: COORDINATOR, toolingOnly: true });
+    const worked = await createFiler({ root: f.repo, owner: COORDINATOR, toolingOnly: true });
+    git(worked.tree, "commit", "-q", "--allow-empty", "-m", "only here");
+    for (const { tree } of [plain, worked]) git(f.repo, "worktree", "remove", "--force", tree);
+    f.start();
+    const refused = await f.retire();
+    assert.deepEqual([refused.retired, fs.existsSync(plain.artifacts), f.hasBranch(plain.branch)], [false, false, false], shown(refused));
+    assert.ok(keptAt(refused, worked.branch).reason);
+    assert.match(keptAt(refused, worked.artifacts).reason, /its branch repro\/filer-.* stays/);
+    assert.equal(f.hasBranch(worked.branch), true);
+    git(f.repo, "branch", "-D", worked.branch);
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, fs.existsSync(worked.artifacts)], [true, [], false], shown(done));
+  });
+
+  await check("a review job directory that stays gives the reason GitHub or its folder gave", async (f) => {
+    f.ticket("feat/41-mine", 141);
+    f.start({ tickets: { 41: f.held(41, "feat/41-mine") } });
+    const { exec: answer, execAsync: answerLater } = f.over;
+    const offline = (cmd, args) => cmd === "gh" && /\/pulls\?/.test(args[1]);
+    f.over.exec = (cmd, args, ...rest) => (offline(cmd, args) ? { status: 1, out: "", err: "rate limit exceeded" } : answer(cmd, args, ...rest));
+    f.over.execAsync = async (cmd, args, ...rest) => (offline(cmd, args) ? { status: 1, out: "", err: "rate limit exceeded" } : answerLater(cmd, args, ...rest));
+    const refused = await f.retire();
+    assert.equal(refused.retired, false, shown(refused));
+    assert.match(keptAt(refused, f.job(141)).reason, /rate limit exceeded/);
+    Object.assign(f.over, { exec: answer, execAsync: answerLater });
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, fs.existsSync(f.job(141))], [true, [], false], shown(done));
+  });
+
+  await check("a default branch with another name is neither listed nor removed", async (f) => {
+    git(f.repo, "branch", "trunk", "main");
+    git(f.repo, "push", "-q", "origin", "trunk");
+    git(f.repo, "remote", "set-head", "origin", "trunk");
+    f.start({ tickets: { 41: f.held(41, "trunk") } });
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.kept, f.hasBranch("trunk")], [true, [], true], shown(done));
+  });
+
   await check("a command that names the record does not keep the run's own folder", async (f) => {
     f.start();
     f.processes.push({ pid: 777, name: "bash.exe", cmd: `bash -c "node .agents/skills/orchestrate-issues/integration.mjs retire --record '${f.record}' --evidence done"` });
