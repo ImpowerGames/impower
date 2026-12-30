@@ -1,4 +1,4 @@
-import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
+import { PROJECT_DECIDED_CODES } from "../diagnostics/loweringDiagnostics";
 import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
@@ -148,7 +148,7 @@ export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY,
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
-  validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],
+  validateMorphs: [...PROJECT_DECIDED_CODES],
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [

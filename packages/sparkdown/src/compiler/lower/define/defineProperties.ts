@@ -8,6 +8,7 @@ import {
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { defineKeywordAround } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode, writtenKeyNode } from "../../syntax/declarations";
@@ -48,16 +49,16 @@ import { containerValueNodes, isSyntaxTrivia as isTrivia, lineTextSpan } from ".
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   blockFieldWithoutAssignment,
-  FIELD_COLON,
   type FieldForm,
   type FieldText,
   type UnassignedField,
 } from "../../syntax/unassignedFields";
+import fieldDiagnostics from "../../syntax/unassignedFields.diagnostics.ts";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
 import { nextLuauToken, readLuauTrivia, readLuauTypeErrors } from "../../typecheck/bridge/readLuauAst";
-import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
@@ -74,7 +75,6 @@ import {
   type DefineProperty,
   type DefineValue,
   type PropertyValues,
-  NOT_A_FIELD,
   OPEN_MARK,
   constantBracketKey,
   fieldEndLine,
@@ -87,6 +87,7 @@ import {
   reportUnseparated,
   skipSiblingThrough,
 } from "./defineScalars";
+import diagnostics from "./defineProperties.diagnostics.ts";
 
 const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDefinition",
@@ -98,16 +99,12 @@ const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownExplicitChainedFunctionCall",
 ]);
 
-const DEFINE_STORY_TEXT_DIRECTIVE =
-  "Property story text cannot hold a directive; write it on the line that shows the text.";
-
 export function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): void {
   if (DEFINE_CODE.has(node.name)) return;
   if (node.name === "LuauStoryTextLiteral") {
     if (getDescendent(["ImageCommand", "AudioCommand"], node)) {
       ctx.diagnostics?.push({
-        message: DEFINE_STORY_TEXT_DIRECTIVE,
-        severity: ErrorType.Error,
+        report: report(diagnostics["directive-in-property-text"]),
         source: makeSource(node.from, node.to, ctx),
       });
     }
@@ -154,8 +151,7 @@ function reportUnfinishedType(node: SyntaxNode, ctx: LowerContext): boolean {
   const operator = unfinishedTypeOperator(node);
   if (!operator) return false;
   ctx.diagnostics?.push({
-    message: `Expected a type after \`${ctx.read(operator.from, operator.to)}\`.`,
-    severity: ErrorType.Error,
+    report: report(diagnostics["missing-type-after-operator"], { operator: ctx.read(operator.from, operator.to) }),
     source: makeSource(operator.from, operator.to, ctx),
   });
   return true;
@@ -173,8 +169,6 @@ function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean 
   });
   return true;
 }
-
-const holdsBlock = (key: string): string => `Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`;
 
 function valueFollowsStrayCloser(property: SyntaxNode): boolean {
   const closer = nextOnLine(property);
@@ -196,42 +190,36 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
   const key = before.trim();
   const from = property.from + before.length - before.trimStart().length;
   if (configForm === "block") {
-    ctx.diagnostics?.push({ message: holdsBlock(key), severity: ErrorType.Error, source: makeSource(from, type.to, ctx) });
+    ctx.diagnostics?.push({ report: report(diagnostics["unset-block-field"], { key }), source: makeSource(from, type.to, ctx) });
     return true;
   }
   const unknownWord = type.word !== null && !getDescendent("LuauPrimitiveType", annotation);
   if (configForm && (unknownWord || !takesTypes(property, ctx))) {
     ctx.diagnostics?.push({
-      message: FIELD_COLON,
-      severity: ErrorType.Error,
+      report: report(fieldDiagnostics["colon-in-field"]),
       source: makeSource(type.colon.from, type.colon.to, ctx),
     });
     return true;
   }
   if (reportEqualsInType(annotation, ctx)) return true;
-  const withType = `${key}: ${type.text} = …`;
-  const advice = type.word
-    ? `Write \`${withType}\` to give it a value, or \`${key} = ${type.word}\` if \`${type.word}\` is the value.`
-    : `Write \`${withType}\`.`;
+  const field = `${key}: ${type.text} = …`;
   ctx.diagnostics?.push({
-    message: `Nothing is set here. ${advice}`,
-    severity: ErrorType.Error,
+    report: type.word ? report(diagnostics["unset-field-with-word"], { field, key, word: type.word }) : report(diagnostics["unset-field-with-type"], { field }),
     source: makeSource(from, type.to, ctx),
   });
   return true;
 }
 
 export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): SyntaxNode {
-  const report = (message: string, from: number, to: number) =>
-    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+  const push = (problem: Reported, from: number, to: number) => ctx.diagnostics?.push({ report: problem, source: makeSource(from, to, ctx) });
   const last = lastOpenNode(mark);
   if (reportUnfinishedType(last, ctx)) return last;
   const missing = openMissingType(mark);
-  if (missing) report("Expected a type after `...:`, as in `...: number`.", mark.from, missing.to);
+  if (missing) push(report(diagnostics["missing-type-after-open-mark"]), mark.from, missing.to);
   const after = last === mark ? null : lineTextSpan(last.to, mark.parent?.to ?? last.to, ctx);
   if (!after || ctx.lineNumber(after.from) !== fieldEndLine(last, ctx)) return last;
   if (nextLuauToken(0, after.text)?.text !== "=") return last;
-  report("`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.", after.from, after.to);
+  push(report(diagnostics["valued-open-mark"]), after.from, after.to);
   return skipSiblingThrough(last, after.to);
 }
 
@@ -285,18 +273,18 @@ function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {
   return path ? (getDescendent("LuauFunctionName", path) ?? null) : null;
 }
 
-function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
+function ignoredStatement(start: SyntaxNode, ctx: LowerContext): Reported {
   const method = ownedFunctionName(start);
-  if (method && !isDefineMemberContent(start.parent)) return NOT_A_FIELD;
+  if (method && !isDefineMemberContent(start.parent)) return report(diagnostics["ignored-statement"]);
   if (method) {
-    return `Nothing is set here, because a method is named on its own. Write \`function ${ctx.read(method.from, method.to)}(…)\`.`;
+    return report(diagnostics["ignored-method-of-other-table"], { method: ctx.read(method.from, method.to) });
   }
   const keys = dottedKeyNodes(start)?.map((key) => ctx.read(key.from, key.to));
-  if (!keys) return NOT_A_FIELD;
+  if (!keys) return report(diagnostics["ignored-statement"]);
   const written = (path: readonly string[]) => nestedBlocks(path.slice(0, -1), `${path[path.length - 1]} = …`);
   return keys[0] === "declare"
-    ? `Nothing is set here. To add \`${keys[1]}\`, write \`declare ${written(keys.slice(1))}\`.`
-    : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
+    ? report(diagnostics["ignored-dotted-declaration"], { key: keys[1]!, field: written(keys.slice(1)) })
+    : report(diagnostics["ignored-dotted-field"], { field: written(keys) });
 }
 
 function beforeSeparator(first: SyntaxNode, last: SyntaxNode): SyntaxNode {
@@ -324,8 +312,7 @@ export function reportUnreadLine(
     return last;
   }
   ctx.diagnostics?.push({
-    message: NOT_A_FIELD,
-    severity: ErrorType.Error,
+    report: report(diagnostics["unread-define-line"]),
     source: makeSource(line.from, line.to, ctx),
   });
   const last = skipSiblingThrough(child, line.to);
@@ -338,43 +325,43 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
   lineOf: (pos) => ctx.lineNumber(pos),
 });
 
-function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, mayHoldList: boolean, form: FieldForm, ctx: LowerContext): string {
-  const { mistake, keyFrom, key } = field;
-  if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
-  const written = ctx.read(keyFrom, key.to).trim();
+function acceptedFieldReport({ mistake, keyFrom, key: keyNode }: UnassignedField<SyntaxNode>, ctx: LowerContext): Reported {
+  if (mistake.kind === "colon") return report(fieldDiagnostics["ignored-colon-field"]);
+  const key = ctx.read(keyFrom, keyNode.to).trim();
+  if (mistake.kind === "split") return report(diagnostics["ignored-split-field"], { opener: mistake.opener, field: splitField(key, mistake.opener) });
+  return report(diagnostics["ignored-unassigned-field"], { key });
+}
+
+const splitField = (key: string, opener: "=" | "{"): string => (opener === "=" ? `${key} = …` : `${key} { … }`);
+
+function unassignedFieldReport(field: UnassignedField<SyntaxNode>, mayHoldList: boolean, form: FieldForm, ctx: LowerContext): Reported {
+  const { mistake } = field;
+  if (mistake.kind === "colon" && form !== "block") return report(fieldDiagnostics["colon-in-field"]);
+  const key = ctx.read(field.keyFrom, field.key.to).trim();
   const opener = mistake.kind === "split" ? mistake.opener : null;
-  if (form === "block" && opener !== "{") return holdsBlock(written);
+  if (form === "block" && opener !== "{") return report(diagnostics["unset-block-field"], { key });
   if (opener && !(form === "value" && opener === "{")) {
-    const later = `Nothing is set here, because the \`${opener}\` is on a later line.`;
     return form === "unknown"
-      ? `${later} A key and its \`${opener}\` go on one line.`
-      : `${later} Write \`${opener === "=" ? `${written} = …` : `${written} { … }`}\` with the \`${opener}\` on the line of its key.`;
+      ? report(diagnostics["split-unknown-field"], { opener })
+      : report(diagnostics["split-field"], { opener, field: splitField(key, opener) });
   }
   const maybeEntries = mayHoldList && mistake.kind === "unassigned" && mistake.valueIsName;
   if (form === "unknown") {
-    const bare = `Nothing is set here, because \`${written}\` has neither an \`=\` nor a \`{ … }\` after it.`;
-    return maybeEntries ? `${bare} If these are two list entries, put \`,\` between them.` : bare;
+    return report(diagnostics[maybeEntries ? "unassigned-unknown-field-or-entries" : "unassigned-unknown-field"], { key });
   }
-  const missing = `Nothing is set here, because the \`=\` after \`${written}\` is missing. Write \`${written} = …\``;
-  return maybeEntries ? `${missing}, or put \`,\` between two list entries.` : `${missing}.`;
+  return report(diagnostics[maybeEntries ? "unassigned-field-or-entries" : "unassigned-field"], { key });
 }
 
 function reportUnassignedField(
   field: UnassignedField<SyntaxNode>,
-  mayHoldList: boolean,
-  accepted: boolean,
+  problem: Reported,
   form: FieldForm,
   ctx: LowerContext,
 ): void {
   const { mistake, keyFrom, key, last } = field;
   const written = lineTextSpan(keyFrom, mistake.kind === "split" ? key.to : last.to, ctx) ?? key;
   const { from, to } = mistake.kind === "colon" && form !== "block" ? mistake.colon : written;
-  ctx.diagnostics?.push({
-    message: unassignedFieldMessage(field, mayHoldList, form, ctx),
-    ...(accepted ? { code: IGNORED_STATEMENT_CODE } : {}),
-    severity: accepted ? ErrorType.Warning : ErrorType.Error,
-    source: makeSource(from, to, ctx),
-  });
+  ctx.diagnostics?.push({ report: problem, source: makeSource(from, to, ctx) });
 }
 
 export function reportUnassignedBodyField(
@@ -388,13 +375,13 @@ export function reportUnassignedBodyField(
   ctx.unreadLines?.keys.push(field.key.from);
   const { mistake } = field;
   if (config || (mistake.kind === "split" && mistake.opener === "=")) {
-    reportUnassignedField(field, false, false, form, ctx);
+    reportUnassignedField(field, unassignedFieldReport(field, false, form, ctx), form, ctx);
     return;
   }
   const { read } = fieldTextOf(ctx);
   const { errors } = luauStatementErrors(start, field.keyFrom, read, field.last.to, ctx.documentText, ctx.luauCache);
-  const accepted = errors.length === 0;
-  if (!accepted || structureErrors.length === 0) reportUnassignedField(field, false, accepted, form, ctx);
+  if (errors.length > 0) reportUnassignedField(field, unassignedFieldReport(field, false, form, ctx), form, ctx);
+  else if (structureErrors.length === 0) reportUnassignedField(field, acceptedFieldReport(field, ctx), form, ctx);
 }
 
 export function reportUnassignedBlockField(
@@ -404,16 +391,14 @@ export function reportUnassignedBlockField(
   mayHoldList = true,
 ): void {
   ctx.unreadLines?.keys.push(field.key.from);
-  reportUnassignedField(field, mayHoldList, false, form, ctx);
+  reportUnassignedField(field, unassignedFieldReport(field, mayHoldList, form, ctx), form, ctx);
 }
 
 function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {
   const line = lineTextSpan(start.from, last.to, ctx);
   if (!line) return;
   ctx.diagnostics?.push({
-    message: ignoredStatementMessage(start, ctx),
-    code: IGNORED_STATEMENT_CODE,
-    severity: ErrorType.Warning,
+    report: ignoredStatement(start, ctx),
     source: makeSource(line.from, line.to, ctx),
   });
 }
@@ -432,10 +417,8 @@ function errorsWithin(errors: LuauStatementError[], nextField: number): LuauStat
 
 export function reportCompoundAssignment(propNode: SyntaxNode, operator: SyntaxNode, ctx: LowerContext): void {
   const key = writtenKeyNode(propNode);
-  const written = key ? ctx.read(key.from, key.to).trim() : "key";
   ctx.diagnostics?.push({
-    message: `Nothing is set here, because only \`=\` sets a property. Write \`${written} = …\`.`,
-    severity: ErrorType.Error,
+    report: report(diagnostics["compound-field-assignment"], { key: key ? ctx.read(key.from, key.to).trim() : "key" }),
     source: makeSource(operator.from, operator.to, ctx),
   });
 }

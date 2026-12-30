@@ -1,4 +1,5 @@
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../../../../compiler/syntax/defineSyntax";
+import type { Reported } from "../../../../../compiler/types/diagnosticTypes";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
@@ -21,7 +22,7 @@ export class DefinitionReference extends VariableReference {
 
   public warnsOfUnknownName = true;
 
-  public libraryRefusal: string | null = null;
+  public libraryRefusal: Reported | null = null;
 
   public isPublishedOnly = false;
 
@@ -68,7 +69,7 @@ export class DefinitionReference extends VariableReference {
     this._namesDefinition = this.namesFile || !context.ReadsGlobalField($type, $name);
     this._isDefined = this._namesDefinition && context.HoldsDefinition($type, $name);
     if (this.libraryRefusal !== null && !this._namesDefinition && !context.HidesLibrary($type)) {
-      if (isStdLibFunctionName(this.name)) this.Error(this.libraryRefusal, this.diagnosticSource);
+      if (isStdLibFunctionName(this.name)) this.Report(this.libraryRefusal, this.diagnosticSource);
       else this.ReportMissingPath(this.name, this.diagnosticSource, true);
       return;
     }

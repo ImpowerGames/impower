@@ -23,6 +23,10 @@ export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
   IGNORED_LIST_FIELD_CODE,
 ]);
 
+export interface ShadowedTypeData {
+  shadowsBuiltinType: true;
+}
+
 export interface UnknownPropertyData {
   unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
   expect: string;
@@ -335,6 +339,7 @@ export type InkDiagnostic = {
   source: SourceMetadata | null;
   tags?: number[];
   messageLinesInChunk?: true;
+  data?: object;
 } & Worded<{ message: PlainText; code?: string; severity: ErrorType }>;
 
 export interface LoweredBlockLike {

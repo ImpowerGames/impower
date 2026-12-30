@@ -9,7 +9,7 @@ import { EXPLICIT, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DE
 import { COMMENT, isExplicitRuleName, luauNameAtStart, NEUTRAL, RESERVED } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
 import { endsOptionBody } from "./alternators";
-import { asBlock, blockLabel, REPEAT_LOOPS } from "./storyBlocks";
+import { asBlock, REPEAT_LOOPS } from "./storyBlocks";
 import diagnostics from "./declarationPlacement.diagnostics.ts";
 import statementDiagnostics from "./declarations.diagnostics.ts";
 
@@ -82,33 +82,48 @@ const ALTERNATOR_BLOCKS = nodeNameSet([
 
 export const isFunctionBody = (name: string): boolean => FUNCTION_BODIES.has(name);
 
-const storyBlockLabel = (
+export interface DeclarationPlace {
+  form: "define" | "function" | "block" | "loop";
+  keyword: string;
+}
+
+const storyBlockPlace = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
-): string | undefined => {
-  if (REPEAT_LOOPS.has(node.name)) return "repeat loop";
-  if (CHOOSE_BLOCKS.has(node.name)) return "choose block";
+): DeclarationPlace | undefined => {
+  if (REPEAT_LOOPS.has(node.name)) return { form: "loop", keyword: "repeat" };
+  if (CHOOSE_BLOCKS.has(node.name)) return { form: "block", keyword: "choose" };
   if (ALTERNATOR_BLOCKS.has(node.name)) {
     const keyword = findWithin(node, "LuauControlKeyword");
-    return `${keyword ? read(keyword.from, keyword.to) : "alternator"} block`;
+    return keyword ? { form: "block", keyword: read(keyword.from, keyword.to) } : undefined;
   }
-  const block = asBlock(node);
-  return block ? blockLabel(block.kind).replaceAll("`", "") : undefined;
+  return asBlock(node)?.kind;
 };
+
+export const positionOf = ({ form, keyword }: DeclarationPlace): string =>
+  form === "block" || form === "loop" ? `${keyword} ${form}` : keyword;
 
 export function nestedDeclarationPosition(
   declaration: SyntaxNode,
   read: (from: number, to: number) => string,
 ): string | undefined {
-  let block: string | undefined;
+  const place = nestedDeclarationPlace(declaration, read);
+  return place && positionOf(place);
+}
+
+export function nestedDeclarationPlace(
+  declaration: SyntaxNode,
+  read: (from: number, to: number) => string,
+): DeclarationPlace | undefined {
+  let block: DeclarationPlace | undefined;
   let inDefine = false;
   let statement = declaration;
   while (!isTopLevelNode(statement)) {
     statement = statement.parent!;
-    if (isFunctionBody(statement.name)) return "function";
+    if (isFunctionBody(statement.name)) return { form: "function", keyword: "function" };
     if (!block) {
       inDefine = DEFINES.has(statement.name);
-      block = inDefine ? "define" : storyBlockLabel(statement, read);
+      block = inDefine ? { form: "define", keyword: "define" } : storyBlockPlace(statement, read);
     }
   }
   return block && (inDefine || !insideFlow(statement)) ? block : undefined;

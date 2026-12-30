@@ -1,11 +1,10 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { amendKeywordNode, configKindOf } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
-import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
+import { isFunctionBody, nestedDeclarationPlace, positionOf, type DeclarationPlace } from "../../syntax/declarationPlacement";
 import {
   OWN_KEYWORD_KINDS,
   configDefineKind,
@@ -21,31 +20,17 @@ import {
 import { missingParentValues, parentWordWithoutName } from "../../syntax/parentClause";
 import parentDiagnostics from "../../syntax/parentClause.diagnostics.ts";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { InkDiagnostic, ShadowedTypeData } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 import { amendStructureProblems } from "./validateAmendStructure";
+import diagnostics from "./validateDefineStructure.diagnostics.ts";
 
-const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
+type PlaceReport = (report: Reported, from: number, to: number) => InkDiagnostic;
 
-export function capitalizedArticle(word: string): string {
-  return VOWELS.has(word.charAt(0).toLowerCase()) ? "An" : "A";
-}
-
-const BRACE_HEADER = "`define KIND.NAME [as PARENT] {`";
-const BRACE_FORM = "`define KIND.NAME [as PARENT] { … }`";
-const NAME_RULE =
-  "Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).";
-
-type DefineError = (message: string, from: number, to: number) => InkDiagnostic;
-
-const defineError =
-  (ctx: LowerContext): DefineError =>
-  (message, from, to) => ({
-    message,
-    severity: ErrorType.Error,
-    source: makeSource(from, to, ctx),
-  });
+const placedIn =
+  (ctx: LowerContext): PlaceReport =>
+  (reported, from, to) => ({ report: reported, source: makeSource(from, to, ctx) });
 
 export function validateDefineStructure(
   node: SyntaxNode,
@@ -55,7 +40,7 @@ export function validateDefineStructure(
   if (!headerLine) return [];
   const amended = amendStructureProblems(node, ctx, headerLine);
   if (amended) return amended;
-  const error = defineError(ctx);
+  const placed = placedIn(ctx);
   const onHeaderLine = (pos: number) =>
     ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
 
@@ -70,40 +55,21 @@ export function validateDefineStructure(
         ? lineTextSpan(first.from, first.to, ctx)
         : null;
     if (token) {
-      return [
-        error(
-          `\`${token.text}\` cannot be a define name. ${NAME_RULE}`,
-          token.from,
-          token.to,
-        ),
-      ];
+      return [placed(report(diagnostics["invalid-define-name"], { name: token.text }), token.from, token.to)];
     }
-    return [
-      error(
-        `This define has no name: ${BRACE_FORM}.`,
-        headerLine.from,
-        headerLine.to,
-      ),
-    ];
+    return [placed(report(diagnostics["unnamed-define"]), headerLine.from, headerLine.to)];
   }
-  return validateBraceDefine(node, ctx, headerLine, error, onHeaderLine);
+  return validateBraceDefine(node, ctx, headerLine, placed, onHeaderLine);
 }
 
 function structKeywordKind(
   node: SyntaxNode | null,
   ctx: LowerContext,
-  error: DefineError,
+  placed: PlaceReport,
 ): InkDiagnostic | null {
   if (!node) return null;
-  const type = ctx.read(node.from, node.to).trim();
-  if (OWN_KEYWORD_KINDS.has(type)) {
-    return error(
-      `${capitalizedArticle(type)} ${type} is declared with its own keyword: \`${type} NAME { … }\`.`,
-      node.from,
-      node.to,
-    );
-  }
-  return null;
+  const element = ctx.read(node.from, node.to).trim();
+  return OWN_KEYWORD_KINDS.has(element) ? placed(report(diagnostics["element-in-define"], { element }), node.from, node.to) : null;
 }
 
 export function validateWholeKindDefine(
@@ -115,7 +81,7 @@ export function validateWholeKindDefine(
   if (!defineBody(define) || defineKindNode(define) || amendKeywordNode(define)) return;
   // value-level: the name of a property or method, already read
   if (members.length > 0 && members.every(({ name }) => name.startsWith("$"))) return;
-  const kindError = structKeywordKind(nameNode, ctx, defineError(ctx));
+  const kindError = structKeywordKind(nameNode, ctx, placedIn(ctx));
   if (kindError) ctx.diagnostics?.push(kindError);
 }
 
@@ -137,7 +103,7 @@ function headerTrailingDiagnostic(
   body: SyntaxNode | null,
   headerLine: { from: number; to: number; text: string },
   ctx: LowerContext,
-  error: DefineError,
+  placed: PlaceReport,
 ): InkDiagnostic {
   const onHeaderLine = (pos: number) =>
     ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
@@ -156,80 +122,47 @@ function headerTrailingDiagnostic(
     if (isCommentNode(next)) commented = true;
   }
   if (parent && !commented) {
-    return error(
-      `\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`,
-      parent.from,
-      parent.to,
-    );
+    return placed(report(diagnostics["invalid-define-parent"], { parent: parent.text }), parent.from, parent.to);
   }
   const readable = lineTextSpan(headerLine.from, first.from, ctx) ?? headerLine;
-  return error(
-    `This define header cannot be read past \`${readable.text}\`. A define header is ${BRACE_HEADER} or \`define NAME {\`, and its body goes inside the braces. ${NAME_RULE}`,
-    readable.from,
-    readable.to,
-  );
+  return placed(report(diagnostics["unread-define-header"], { header: readable.text }), readable.from, readable.to);
 }
 
 function validateBraceDefine(
   node: SyntaxNode,
   ctx: LowerContext,
   headerLine: { from: number; to: number; text: string },
-  error: DefineError,
+  placed: PlaceReport,
   onHeaderLine: (pos: number) => boolean,
 ): InkDiagnostic[] {
   const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
   if (unnamedParent) {
-    return [
-      {
-        report: report(parentDiagnostics["missing-parent-name"], missingParentValues(node, "define")),
-        source: makeSource(unnamedParent.from, unnamedParent.to, ctx),
-      },
-    ];
+    return [placed(report(parentDiagnostics["missing-parent-name"], missingParentValues(node, "define")), unnamedParent.from, unnamedParent.to)];
   }
   const header = defineHeader(node);
   const body = defineBody(node);
   const first = firstUnexpectedHeaderToken(node);
   if (header && first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)) {
-    return [headerTrailingDiagnostic(node, header, first, body, headerLine, ctx, error)];
+    return [headerTrailingDiagnostic(node, header, first, body, headerLine, ctx, placed)];
   }
   if (!body) {
     if (first?.name === "LuauTable") {
-      return [
-        error(
-          `A define's \`{\` goes at the end of its header line: ${BRACE_HEADER}.`,
-          first.from,
-          first.from + 1,
-        ),
-      ];
+      return [placed(report(diagnostics["define-brace-on-later-line"]), first.from, first.from + 1)];
     }
-    return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
+    return [placed(report(diagnostics["unbraced-define-body"]), headerLine.from, headerLine.to)];
   }
-  const diagnostics: InkDiagnostic[] = [];
+  const found: InkDiagnostic[] = [];
   const kindNode = header ? (getDescendent("LuauDefineKindName", header) ?? null) : null;
   const parentNode = header ? (getDescendent("LuauDefineParentName", header) ?? null) : null;
   const nameNode = header ? (getDescendent("LuauDefineName", header) ?? null) : null;
   const kindError =
-    structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
-  if (kindError) diagnostics.push(kindError);
+    structKeywordKind(kindNode, ctx, placed) ?? structKeywordKind(parentNode, ctx, placed);
+  if (kindError) found.push(kindError);
   if (parentNode && !kindNode && nameNode) {
-    diagnostics.push(
-      error(
-        `A define with an \`as\` parent names its kind before its name: ${BRACE_FORM}.`,
-        nameNode.from,
-        parentNode.to,
-      ),
-    );
+    found.push(placed(report(diagnostics["missing-kind-before-parent"]), nameNode.from, parentNode.to));
   }
-  if (!blockIsClosed(body)) {
-    diagnostics.push(
-      error(
-        `This define is missing its closing \`}\`: ${BRACE_FORM}. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.`,
-        headerLine.from,
-        headerLine.to,
-      ),
-    );
-  }
-  return diagnostics;
+  if (!blockIsClosed(body)) found.push(placed(report(diagnostics["unclosed-define"]), headerLine.from, headerLine.to));
+  return found;
 }
 
 export function validateDefineTypeShadow(
@@ -242,17 +175,9 @@ export function validateDefineTypeShadow(
   const isInDocumentType = ctx.defineTypeNames?.has(trimmed) ?? false;
   const isBuiltinType = ctx.builtinTypeNames?.has(trimmed) ?? false;
   if (!isInDocumentType && !isBuiltinType) return;
-  const message = !isInDocumentType
-    ? `'${trimmed}' is a reserved builtin type/namespace. The bare name now ` +
-      `refers to this variable, which will break '${trimmed}.<member>' access — ` +
-      `rename this variable.`
-    : `'${trimmed}' shadows the define type of the same name. The bare name ` +
-      `now refers to this variable — reference the define as '${trimmed}.<member>' ` +
-      `or rename this variable.`;
   ctx.diagnostics.push({
-    message,
-    ...(isBuiltinType ? { code: BUILTIN_TYPE_NAME_CODE } : {}),
-    severity: ErrorType.Warning,
+    report: report(diagnostics[isInDocumentType ? "shadowed-define-type" : "builtin-type-name"], { name: trimmed }),
+    ...(isBuiltinType ? { data: { shadowsBuiltinType: true } satisfies ShadowedTypeData } : {}),
     source: makeSource(range.from, range.to, ctx),
   });
 }
@@ -271,6 +196,13 @@ function misplacedDeclaration(
   return keyword && { keyword: ctx.read(keyword.from, keyword.to), at: keyword };
 }
 
+function misplacedReport(declaration: string, { form, keyword }: DeclarationPlace): Reported {
+  if (form === "loop") return report(diagnostics["declaration-inside-loop"], { declaration, loop: keyword });
+  if (form !== "block") return report(diagnostics["declaration-inside-body"], { declaration, body: keyword });
+  if (keyword === "if") return report(diagnostics["declaration-inside-if-block"], { declaration });
+  return report(diagnostics["declaration-inside-block"], { declaration, block: keyword });
+}
+
 export function validateTopLevelDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -280,18 +212,16 @@ export function validateTopLevelDeclaration(
   }
   const declaration = misplacedDeclaration(node, ctx);
   if (!declaration || isTopLevelNode(node)) return undefined;
-  const position = nestedDeclarationPosition(node, (from, to) => ctx.read(from, to));
+  const place = nestedDeclarationPlace(node, (from, to) => ctx.read(from, to));
   ctx.recordRead?.({
     kind: "declarationPosition",
-    value: position ?? "",
+    value: place ? positionOf(place) : "",
     node: node.name,
     from: node.from,
   });
-  if (!position) return undefined;
-  const article = capitalizedArticle(position).toLowerCase();
+  if (!place) return undefined;
   return {
-    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside ${article} ${position}`,
-    severity: ErrorType.Error,
+    report: misplacedReport(declaration.keyword, place),
     source: makeSource(declaration.at.from, declaration.at.to, ctx),
   };
 }

@@ -1,6 +1,6 @@
 import { ownEntry } from "../../../program/startingValueLiterals";
 import type { DefineKeyword, OpenMark } from "../../types/definitionTypes";
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -62,6 +62,7 @@ import {
   type SourceSpan,
   type StructSource,
 } from "./structSource";
+import diagnostics from "./configDefineEval.diagnostics.ts";
 
 export type ConfigValue =
   | { kind: "scalar"; expr: AstExpr; span: SourceSpan; reported: boolean }
@@ -151,8 +152,6 @@ interface EvaluateConfigContext {
 }
 
 const MATH = "math";
-
-const UNREADABLE_VALUE = "Initial value must be a number, string, boolean, or reference";
 
 export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
   ["Infinity", Infinity],
@@ -322,7 +321,7 @@ function readName(
     if (names.length > 1) expression.valueRange = buildDebugMetadata(from, to, ctx);
     if (expression instanceof DefinitionReference) {
       expression.namesFile = isPicture;
-      if (isStdLibNamespaceName(names[0]!.name)) expression.libraryRefusal = UNREADABLE_VALUE;
+      if (isStdLibNamespaceName(names[0]!.name)) expression.libraryRefusal = report(diagnostics["unreadable-property-value"]);
     }
     return new ConfigVariable(expression);
   }
@@ -364,8 +363,7 @@ function keyframeOffset(key: string): number | null {
   return Number(key.slice(0, -1)) / 100;
 }
 
-const nilRefusal = (keyword: DefineKeyword): string =>
-  `\`nil\` does not clear a property here. Leave the property out, so that it ${keyword === "override" ? "keeps the value it has" : "has the value it inherits"}.`;
+const nilRefusal = (keyword: DefineKeyword): Reported => report(diagnostics[keyword === "override" ? "nil-in-override" : "nil-in-definition"]);
 
 export const isNil = (expr: AstExpr): boolean =>
   expr instanceof AstExprConstantNil || ((expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) && isNil(expr.expr));
@@ -383,8 +381,7 @@ function reportUnreadableConfigValue(
     return;
   }
   evalCtx.diagnostics?.push({
-    message: isNil(value.expr) ? nilRefusal(evalCtx.keyword) : UNREADABLE_VALUE,
-    severity: ErrorType.Error,
+    report: isNil(value.expr) ? nilRefusal(evalCtx.keyword) : report(diagnostics["unreadable-property-value"]),
     source: makeSource(value.span.from, value.span.to, evalCtx.ctx),
   });
 }
