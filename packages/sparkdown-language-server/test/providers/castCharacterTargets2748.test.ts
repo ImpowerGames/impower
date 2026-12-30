@@ -12,12 +12,10 @@ define character.nobody {
   name = "NOBODY"
 }
 
-replace layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
     }
   }
 }

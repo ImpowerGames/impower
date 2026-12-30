@@ -33,8 +33,10 @@ describe("in Chromium, whose box a line's words wait for (I-3801)", () => {
   margin { slot { main } }
 }
 
-layout main {
+replace layout stage {
   portrait #clear { image }
+}
+layout main {
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }

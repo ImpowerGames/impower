@@ -132,14 +132,14 @@ describe("the starting display mode chooses the text layout a game opens with (#
   test("a game started in Visual Novel opens the layouts the story names and no page", () => {
     const h = play(`${WITH_HUD}\n${HUD}\n${STORY}`);
     h.game.start();
-    expect(h.open()).toEqual(["main", "hud"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "hud"]);
     expect(h.page()).toEqual([]);
   });
 
   test("a game started in Interactive Fiction opens textstream and the other initial layouts, and writes each beat to the page", () => {
     const h = play(`${WITH_HUD}\n${HUD}\n${STORY}`, "textstream");
     h.game.start();
-    expect(h.open()).toEqual(["main", "textstream", "hud"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream", "hud"]);
     h.tapTo("Did you hear that?");
     expect(h.page().map(words)).toEqual([
       "The train rattles on.",
@@ -154,7 +154,7 @@ describe("the starting display mode chooses the text layout a game opens with (#
 
 ${STORY}`);
     h.game.start();
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     h.tapTo("Did you hear that?");
     expect(h.page().map(words)).toEqual([
       "The train rattles on.",
@@ -165,9 +165,9 @@ ${STORY}`);
   test("in Visual Novel, a script that opens textstream still switches to the page", () => {
     const h = play(OPENS_PAGE);
     h.game.start();
-    expect(h.open()).toEqual(["main"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain"]);
     h.tapTo("Now it reads as a page.");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     expect(h.page().map(words)).toEqual(["Now it reads as a page."]);
   });
 
@@ -178,7 +178,7 @@ ${STORY}`);
     const checkpoints = h.game.checkpoints.length;
 
     h.game.setStartingDisplayMode("textstream");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     expect(h.text()).toBe("Did you hear that?");
     expect(h.game.checkpoints.length).toBe(checkpoints);
     expect(h.page().map(words)).toEqual(["Did you hear that?"]);
@@ -190,7 +190,7 @@ ${STORY}`);
     ]);
 
     h.game.setStartingDisplayMode("textbox");
-    expect(h.open()).toEqual(["main", "textbox", "dialogue"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textbox", "dialogue"]);
     expect(h.text()).toBe("Something is wrong.");
     h.game.clickedToContinue();
     (h.game as any)._coordinator?.onUpdate({ deltaMS: 0 } as Clock);
@@ -209,14 +209,14 @@ ${STORY}`);
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
     expect(h.text()).toBe("Did you hear that?");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     expect(h.page().map(words).at(-1)).toBe("Did you hear that?");
 
     h.game.setStartingDisplayMode("textbox");
     h.tapTo("Something is wrong.");
     const again = await h.game.rollBack("beat");
     expect(again.moved).toBe(true);
-    expect(h.open()).toEqual(["main", "textbox", "dialogue"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textbox", "dialogue"]);
   });
 
   test("returning to Interactive Fiction after Visual Novel beats keeps every page entry", () => {
@@ -248,14 +248,14 @@ ${STORY}`);
     const h = play(OPENS_PAGE);
     h.game.start();
     h.tapTo("Now it reads as a page.");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
 
     h.game.setStartingDisplayMode("textstream");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     expect(h.text()).toBe("Now it reads as a page.");
 
     h.game.setStartingDisplayMode("textbox");
-    expect(h.open()).toEqual(["main", "textbox", "action"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textbox", "action"]);
     expect(h.text()).toBe("Now it reads as a page.");
   });
 
@@ -360,11 +360,11 @@ ${STORY}`);
     const h = play(`${WITH_PAGE}\n${STORY}`, "textstream");
     h.game.start();
     h.tapTo("Did you hear that?");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     h.game.setStartingDisplayMode("textbox");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
     h.game.setStartingDisplayMode("textstream");
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
   });
 
   test("Skip back in Visual Novel keeps the page a script opened", async () => {
@@ -387,7 +387,7 @@ ${STORY}`);
     expect(resumed.game.loadToResume(saved!.data)).toBe(true);
     resumed.game.start();
     expect(resumed.text()).toBe("Did you hear that?");
-    expect(resumed.open()).toEqual(["main", "textstream"]);
+    expect(resumed.open()).toEqual(["stage", "main", "curtain", "textstream"]);
   });
 
   test("the mode chosen mid-run is the one the next game starts in", () => {
@@ -397,7 +397,7 @@ ${STORY}`);
     expect(h.game.startingDisplayMode).toBe("textstream");
     h.game.reset();
     h.game.start();
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
   });
 
   test("a game that has not opened its layouts yet only records the mode", () => {
@@ -405,6 +405,6 @@ ${STORY}`);
     h.game.setStartingDisplayMode("textstream");
     expect(h.game.module.ui.initialLayoutsOpened).toBe(false);
     h.game.start();
-    expect(h.open()).toEqual(["main", "textstream"]);
+    expect(h.open()).toEqual(["stage", "main", "curtain", "textstream"]);
   });
 });

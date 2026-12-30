@@ -63,7 +63,7 @@ const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const mounted = (h: Harness): string[] =>
   [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
-    (name: string) => !["main", "loading", "ending"].includes(name),
+    (name: string) => !["stage", "main", "curtain", "loading", "ending"].includes(name),
   );
 
 const said = (entry: StreamEntry): string =>

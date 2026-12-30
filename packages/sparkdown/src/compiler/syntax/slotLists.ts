@@ -3,7 +3,9 @@ import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode } from "../types/sparkleTypes";
 import { controlFlowBodies } from "./outerElements";
 
-export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", "ending"]);
+export const ALWAYS_OPEN_LAYOUTS: readonly string[] = ["stage", "main", "curtain"];
+
+export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set([...ALWAYS_OPEN_LAYOUTS, "loading", "ending"]);
 
 const NONE: readonly string[] = [];
 

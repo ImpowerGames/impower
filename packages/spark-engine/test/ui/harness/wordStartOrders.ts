@@ -103,8 +103,10 @@ override typewriter.action {
   start_after = "motion"
 }
 
-layout main {
+replace layout stage {
   portrait { image }
+}
+layout main {
   box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }

@@ -191,7 +191,8 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     expect(messages(defines + scene)).toEqual([]);
     expect(program.context.view).toMatchObject(held);
     expect(Object.keys(program.context.view)).toEqual(Object.keys(held));
-    expect(plain.context.layout.main).toMatchObject({ $type: "layout", $name: "main", stage: { backdrop: { image: "transparent" } } });
+    expect(plain.context.layout.stage).toMatchObject({ $type: "layout", $name: "stage", backdrop: { image: "transparent" } });
+    expect(plain.context.layout.main).toMatchObject({ $type: "layout", $name: "main" });
     expect(program.context.layout).toEqual(plain.context.layout);
     expect(program.sparkle.layouts).toEqual(plain.sparkle.layouts);
   });

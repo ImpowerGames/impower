@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StartingDisplayMode } from "../../src/game/core/types/StartingDisplayMode";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
+import { besideStage } from "./harness/besideStage";
 import { drawnElements } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
@@ -173,7 +174,7 @@ const openLayouts = (h: Harness): string[] =>
   ((h.game.module.ui.state.layout ?? []) as OpenLayout[]).map(({ path, auto }) => `${path.join("/")}${auto ? " auto" : ""}`);
 
 const mounted = (h: Harness): string[] =>
-  [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name).sort();
+  besideStage([...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name)).sort();
 
 const expectedMounts = (open: string[]): string[] =>
   ["main", ...open.flatMap((entry) => entry.replace(" auto", "").split("/"))].sort();

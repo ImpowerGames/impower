@@ -20,12 +20,10 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
     }
   }
 }
@@ -82,7 +80,7 @@ async function play() {
     );
   const reserved = () => (game.module.ui as any)._state.streams?.["phone/0"]?.reserved ?? 0;
   const cast = () =>
-    (game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => {
+    (game.module.ui.casts.entries("stage") as CastEntry[]).map((entry) => {
       const events = entry.image?.["portrait"] ?? [];
       return [entry.speaker, [...(events.findLast((e) => e.assets?.length)?.assets ?? [])]];
     });

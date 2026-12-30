@@ -134,11 +134,9 @@ ${story("[[show illustration script_picture]]")}`,
   test("a cast portrait whose style picture changed after the line showed it", async () => {
     const h = await startHeld(
       `${PICTURES}${TEXTBOX}
-layout main {
-  stage {
-    cast {
-      template.actor { portrait { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait { image } }
   }
 }
 

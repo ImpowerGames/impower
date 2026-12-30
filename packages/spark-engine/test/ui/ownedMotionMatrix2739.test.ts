@@ -48,10 +48,12 @@ define style.panel {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }

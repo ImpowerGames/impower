@@ -14,12 +14,10 @@ define typewriter.earlier {
   letter_pause = 0
 }
 
-replace layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }
@@ -69,6 +67,15 @@ layout phone {
 
 override style.stage {
   background_color = "#46536a"
+  (>> portrait) {
+    position = "absolute"
+    inset = 0
+    filter = "brightness(55%) saturate(85%)"
+    transition_property = "opacity, filter"
+    transition_duration = "0.26s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0, transition_duration = "0.02s" }
+  }
 }
 
 define style.actor {
@@ -89,16 +96,6 @@ define style.actor {
   }
   (#variant=right) { left = "74%" }
   (@latest) { (> portrait) { filter = "none" } }
-}
-
-override style.portrait {
-  position = "absolute"
-  inset = 0
-  filter = "brightness(55%) saturate(85%)"
-  transition_property = "opacity, filter"
-  transition_duration = "0.26s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0, transition_duration = "0.02s" }
 }
 
 override style.textbox {

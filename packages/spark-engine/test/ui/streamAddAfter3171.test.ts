@@ -843,7 +843,7 @@ MIA [receive]: later
   name = "SAM"
 }
 
-layout stage {
+replace layout stage {
   cast.actors {
     template.actor {
       content #kind=dialogue #clear { text }

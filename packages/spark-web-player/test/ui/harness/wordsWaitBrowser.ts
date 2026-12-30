@@ -27,6 +27,8 @@ export const LAYOUTS = `layout page {
   margin { slot { main } }
 }
 
+replace layout stage {
+}
 layout main {
   portrait #clear { image }
   box {
@@ -83,6 +85,8 @@ define style.said {
 }
 
 define style.portrait {
+  position = "absolute"
+  top = "10%"
   width = "120px"
   height = "160px"
   opacity = 1
