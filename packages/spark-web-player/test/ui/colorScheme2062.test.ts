@@ -43,8 +43,18 @@ async function showBeats(h: DOMHarness, count: number) {
 const stylesheet = (h: DOMHarness) =>
   [...h.overlay.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
 
+const outermost = (css: string, opener: string): number => {
+  let depth = 0;
+  for (let i = 0; i < css.length; i += 1) {
+    if (depth === 0 && css.startsWith(opener, i)) return i;
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") depth -= 1;
+  }
+  return -1;
+};
+
 const block = (css: string, opener: string): string | undefined => {
-  const start = css.indexOf(opener);
+  const start = outermost(css, opener);
   if (start < 0) return undefined;
   let depth = 0;
   for (let i = start + opener.length - 1; i < css.length; i += 1) {
@@ -67,8 +77,15 @@ const declaration = (body: string | undefined, property: string): string | undef
   return m?.[1]?.trim();
 };
 
-const resolveRole = (css: string, style: string, property: string, scheme: string | null, scope = "#game") => {
-  const body = block(css, `${scope} .${style} {`);
+const PAGE_COLORS = ["paper", "ink"];
+
+const roleBlock = (css: string, role: string, scope = "#game") => {
+  const page = block(css, `${scope} .textstream {`);
+  return PAGE_COLORS.includes(role) ? page : block(page ?? "", `.${role} {`);
+};
+
+const resolveRole = (css: string, role: string, property: string, scheme: string | null, scope?: string) => {
+  const body = roleBlock(css, role, scope);
   const variant = scheme === "dark" ? declaration(block(body ?? "", `${DARK_RULE} {`), property) : undefined;
   return variant ?? declaration(body, property);
 };
@@ -168,7 +185,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     const h = await mount(`${config("system")}${STORY}`, 4);
     expect(attribute(h)).toBe("light");
     expect(device.listeners.size).toBe(1);
-    const page = h.overlay.querySelector(".textstreamcolumn")!;
+    const page = h.overlay.querySelector(".page")!;
     expect(page.children.length).toBeGreaterThan(0);
     const nodes = [...h.overlay.querySelectorAll("*")];
     const entries = [...page.children].map((el) => el.textContent);
@@ -180,7 +197,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     expect(after.length).toBe(nodes.length);
     expect(after.filter((node, i) => node !== nodes[i]).length).toBe(0);
     expect(nodes.every((node) => node.isConnected)).toBe(true);
-    const current = h.overlay.querySelector(".textstreamcolumn")!;
+    const current = h.overlay.querySelector(".page")!;
     expect(current === page).toBe(true);
     expect([...current.children].map((el) => el.textContent)).toEqual(entries);
     expect(stylesheet(h)).toBe(cssBefore);
@@ -215,13 +232,12 @@ describe("only the page roles change between schemes (#2062)", () => {
     expect(textbox, h.overlay.innerHTML).not.toBeNull();
     const classes = new Set([textbox!, ...textbox!.querySelectorAll("*")].flatMap((el) => [...el.classList]));
     for (const name of classes) {
-      if (name in ROLES) continue;
       expect(block(css, `#game .${name} {`) ?? "", name).not.toContain("data-color-scheme");
     }
     const variants = [...css.matchAll(/#game \.([a-z_]+) \{/g)]
       .map((m) => m[1]!)
       .filter((name) => (block(css, `#game .${name} {`) ?? "").includes("data-color-scheme"));
-    expect([...new Set(variants)].sort()).toEqual(Object.keys(ROLES).sort());
+    expect([...new Set(variants)].sort()).toEqual(["muted", "textstream"]);
   });
 
   test("the engine's stream to the player, apart from random request ids, is the same whichever scheme the preview simulates", async () => {
@@ -245,10 +261,10 @@ describe("only the page roles change between schemes (#2062)", () => {
     "an author's ink with its own dark variant, written with %s, puts the variant after its base colour",
     async (spelling) => {
       const h = await mount(
-        `${config("system")}${STORY}\ndefine style.ink {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
+        `${config("system")}${STORY}\ndefine style.textstream {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
         1,
       );
-      const body = block(stylesheet(h), "#game#game .ink {") ?? "";
+      const body = block(stylesheet(h), "#game#game .textstream {") ?? "";
       const variantAt = body.indexOf(DARK_RULE);
       expect(variantAt).toBeGreaterThan(-1);
       expect(body.lastIndexOf("--theme-color-red50")).toBeLessThan(variantAt);
@@ -258,7 +274,7 @@ describe("only the page roles change between schemes (#2062)", () => {
   );
 
   test("an author's own ink applies in both schemes", async () => {
-    const h = await mount(`${config("system")}${STORY}\ndefine style.ink {\n  text_color = "red50"\n}\n`, 1);
+    const h = await mount(`${config("system")}${STORY}\ndefine style.textstream {\n  text_color = "red50"\n}\n`, 1);
     const css = stylesheet(h);
     expect(paletteVariable(resolveRole(css, "ink", "color", "light", "#game#game"))).toBe(getThemeVariableName("color", "red50"));
     expect(paletteVariable(resolveRole(css, "ink", "color", "dark", "#game#game"))).toBe(getThemeVariableName("color", "red50"));

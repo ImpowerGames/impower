@@ -15,7 +15,6 @@ import type { StyleImageController } from "../media/StyleImageController";
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import type { UIStateStore } from "../state/UIStateStore";
 import type { ElementState } from "../types/ElementState";
-import type { DisplayTargetMarks } from "./DisplayTargetMarks";
 import type { ElementTree } from "./ElementTree";
 
 export interface ScreenElementParts {
@@ -36,7 +35,6 @@ export interface ScreenElementParts {
   readonly timeline: Pick<PresenceTimeline, "dropExits" | "noteLayoutStyle">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "elementsGone" | "refreshing">;
   readonly showing: Pick<ShowingClaims, "noteContent" | "noteDisplay" | "noteElementShowing">;
-  readonly displayTargets: Pick<DisplayTargetMarks, "noteChanged">;
 }
 
 export interface ScreenElementPort {
@@ -62,7 +60,7 @@ export class ScreenElements {
   ) {}
 
   createElement(parent: Element | null, state?: ElementState, before?: Element | null): Element {
-    const { tree, styleImages, composer, timeline, showing, displayTargets } = this._parts;
+    const { tree, styleImages, composer, timeline, showing } = this._parts;
     const name = state?.name || "";
     const type = state?.type || "div";
     const id = generateId(parent, name, type);
@@ -76,7 +74,6 @@ export class ScreenElements {
     showing.noteElementShowing(el, state);
     showing.noteDisplay(el, style);
     tree.screenEdits += 1;
-    displayTargets.noteChanged(el);
     const isRootElement = !parent;
     if (isRootElement) {
       tree.root = el;
@@ -129,7 +126,7 @@ export class ScreenElements {
   }
 
   destroyElement(element: Element, retired = false): void {
-    const { store, tree, styleImages, composer, timeline, reconciler, displayTargets } = this._parts;
+    const { store, tree, styleImages, composer, timeline, reconciler } = this._parts;
     const siblingParent = element.parent;
     const siblingIndex = siblingParent ? siblingParent.children.indexOf(element) : -1;
     tree.screenEdits += 1;
@@ -142,7 +139,6 @@ export class ScreenElements {
     const collect = (el: Element) => {
       subtree.push(el.id);
       destroyed.add(el);
-      displayTargets.noteChanged(el);
       for (const child of el.children) {
         collect(child);
       }
