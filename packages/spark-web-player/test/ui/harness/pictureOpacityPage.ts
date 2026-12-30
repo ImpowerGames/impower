@@ -131,8 +131,32 @@ async function record(selector: string, ms: number): Promise<Frame[]> {
   return frames;
 }
 
+let held: Animation[] = [];
+
+async function advanceAndHold(selector: string, ms: number): Promise<Frame[]> {
+  const frames = await advance(selector, ms);
+  held = Array.from(document.querySelectorAll(`#game-ui ${selector}`))
+    .flatMap((el) => el.getAnimations({ subtree: true }))
+    .filter(({ playState }) => playState === "running");
+  for (const animation of held) {
+    animation.pause();
+    animation.currentTime = ms;
+  }
+  await Promise.all(held.map(({ ready }) => ready));
+  return frames;
+}
+
+async function resumeHeld(): Promise<void> {
+  const resuming = held.splice(0);
+  for (const animation of resuming) {
+    animation.play();
+  }
+  await Promise.all(resuming.map(({ ready }) => ready));
+}
+
 async function advance(selector: string, ms: number): Promise<Frame[]> {
   await rest();
+  await resumeHeld();
   const before = { at: 0, looks: looks(selector), playing: false };
   click();
   return [before, ...(await record(selector, ms))];
@@ -255,6 +279,7 @@ export async function loadSave(source: string, css: string, selector: string, du
   boot,
   rest,
   advance,
+  advanceAndHold,
   cut,
   reconnect,
   interrupt,
