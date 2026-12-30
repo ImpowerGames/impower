@@ -39,8 +39,6 @@ variables:
   # here.
   # referenced-from: definitions/src/language.ts
   STORY_NAME_START: (?<![0-9_\p{L}]|[0-9_\p{L}][@])
-  # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
-  AFTER_LUAU_GLUED_THEN: (?:(?<={{LUAU_GLUED_THEN_BEHIND}})(?:(?<!{{LUAU_COMMENT_START}}.*)|(?<=^{{LUAU_LINE_CODE_BEHIND}}*then)))
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
   # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued
