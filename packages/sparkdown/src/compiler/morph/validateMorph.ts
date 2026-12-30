@@ -141,6 +141,14 @@ export function validateMorphDefaults(decl: MorphDeclaration): MorphIssue[] {
   return issues;
 }
 
+export function validateGivenMorph(decl: MorphDeclaration): MorphIssue[] {
+  const issues: MorphIssue[] = [...decl.own.issues];
+  const ctx = { ...createValidationContext(decl, issues), checkFields: () => {} };
+  validateOwnBody(ctx);
+  validateDefaultFlag(ctx);
+  return issues;
+}
+
 export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const issues: MorphIssue[] = [...decl.own.issues];
   const ctx = createValidationContext(decl, issues);

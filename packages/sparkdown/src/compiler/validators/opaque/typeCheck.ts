@@ -396,6 +396,7 @@ export function checkTypes(
     const calls = readDefinitionCalls(input, definitions, reported, stores.mayGiveName);
     definitionCalls.set(input.uri, calls.calls);
     for (const { range, report } of calls.warnings) publish(program, input.uri, { range, ...publishedReport(report, { uri: input.uri, range }), source: LANGUAGE_NAME, origin: "definition-calls" });
+    for (const refused of givenToNew.refused) publish(program, input.uri, refused);
     for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
