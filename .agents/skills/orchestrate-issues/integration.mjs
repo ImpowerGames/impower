@@ -691,12 +691,14 @@ function foldersLeftIn(scratch, own, deps) {
   return unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(own, dir) && !within(dir, own));
 }
 
-function recordedScratches(file, ticket, deps) {
+function recordedScratches(file, ticket, at, deps) {
   const root = path.dirname(ticket);
   const numbers = new Set([ticketOfFolder(ticket), ...Object.keys(JSON.parse(deps.readFile(file)).tickets ?? {}).map(Number)]);
   const found = new Map();
   for (const number of numbers) {
     const folder = path.join(root, `issue-${number}`);
+    const link = behindLink(folder, at, deps);
+    if (link) throw new Error(link);
     let entries;
     try { entries = deps.readEntries(folder); }
     catch (error) { if (error.code === "ENOENT") continue; throw error; }
@@ -717,8 +719,8 @@ export function leftInScratch(file, deps = liveDeps) {
   if (ticketOfFolder(parent) !== null && path.basename(path.dirname(parent)).endsWith(".writer-jobs")) {
     let scratch = null;
     try {
-      scratch = recordedScratches(file, parent, deps);
       const at = { mainRoot: path.dirname(parent).slice(0, -".writer-jobs".length) };
+      scratch = recordedScratches(file, parent, at, deps);
       const folders = scratch.flatMap((dir) => {
         const link = behindLink(dir, at, deps);
         if (link) throw new Error(link);

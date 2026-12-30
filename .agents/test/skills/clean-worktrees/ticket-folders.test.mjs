@@ -334,6 +334,15 @@ try {
     const dangling = await f.sweep(true);
     assert.ok(fs.existsSync(notes), dangling.out);
     assert.match(dangling.rows.find((x) => x.path === f.jobs)?.why ?? dangling.out, /^the ticket folders could not be read \(it is a link\)$/);
+    for (const kind of ["review", "filer"]) {
+      fs.mkdirSync(target);
+      fs.symlinkSync(target, `${f.repo}.${kind}-jobs`, LINK);
+      fs.rmdirSync(target);
+    }
+    const says = (r, kind) => r.lines.some((l) => new RegExp(`^(keep|kept)\\s+impower\\.${kind}-jobs\\s+.*${kind}-jobs is a link`).test(l));
+    for (const r of [await f.dry(), await f.apply()]) assert.deepEqual(["review", "filer"].map((kind) => says(r, kind)), [true, true], r.out);
+    const named = await f.run(["--apply", "--root", f.repo, "--remove", f.tree("feat/50-named")]);
+    assert.match(named.lines.at(-1), /still there, for the reasons above: its review job directory, if it has one, its ticket folder, if it has one\.$/);
   });
 
   await check("a link at a scratch directory or above it loses nothing behind it", async (f) => {
@@ -368,6 +377,20 @@ try {
     const scratch = path.join(claude, "s", "000000000037", "scratchpad"), target = path.join(f.at, "unmounted");
     fs.mkdirSync(target);
     fs.mkdirSync(path.dirname(scratch), { recursive: true });
+    fs.symlinkSync(target, scratch, LINK);
+    fs.rmdirSync(target);
+    fs.unlinkSync(scratch);
+    const shared = path.join(f.at, "shared"), listed = [], file = write(path.join(shared, "keep-me.txt"));
+    write(path.join(shared, "sub", "launch-36-a", "out.jsonl"));
+    fs.symlinkSync(shared, scratch, LINK);
+    for (const issue of [36, 99]) f.records(issue, scratch);
+    f.asked.length = 0;
+    const byName = await cleanWriterArtifacts({ mainRoot: f.repo, processes: { ok: true, list: [] } }, f.deps([], { listDirs: (p, ...rest) => { listed.push(p); return liveDeps.listDirs(p, ...rest); } }), true, () => {}, { dirs: null, tickets: new Set([36]) });
+    assert.ok(fs.existsSync(file) && byName.rows.some((x) => x.files && x.why.includes(`${scratch} is a link`)));
+    assert.deepEqual([f.asked.filter((a) => a.endsWith("/issues/99")), listed.filter((p) => p === path.join(scratch, "sub")).length], [[], 2], "a linked scratch directory is judged after it is listed");
+    fs.rmSync(f.jobs, { recursive: true });
+    fs.unlinkSync(scratch);
+    fs.mkdirSync(target);
     fs.symlinkSync(target, scratch, LINK);
     fs.rmdirSync(target);
     const kept = f.records(36, scratch), swept = await f.sweep(true);
@@ -418,9 +441,13 @@ try {
       fs.mkdirSync(path.dirname(at), { recursive: true });
       fs.symlinkSync(target, at, LINK);
       const pointerRow = (r) => r.lines.find((l) => /^\w+\s+acme\/tickets#74\s/.test(l)) ?? r.out;
-      const scanned = [];
-      const r = await f.apply({ scan: (p) => { scanned.push(p); return liveDeps.scan(p); } });
-      assert.deepEqual(scanned.filter((p) => p.startsWith(f.jobs)), []);
+      const scanned = [], seen = (name) => (p, ...rest) => { if (p.startsWith(f.jobs)) scanned.push(`${name} ${p}`); return liveDeps[name](p, ...rest); };
+      f.closed.delete(74);
+      const open = await f.apply({ scan: seen("scan"), readFile: seen("readFile") });
+      f.closed.add(74);
+      const r = await f.apply({ scan: seen("scan"), readFile: seen("readFile") });
+      assert.deepEqual(scanned, [], "a run record behind a link is opened");
+      assert.match(pointerRow(open), /^kept .* is there; \S*(-jobs|issue-74) is a link, so what is in it lies somewhere else/);
       assert.match(pointerRow(r), /^kept .* is a link, so what is in it lies somewhere else/);
       assert.deepEqual(files.filter((p) => !fs.existsSync(p)), [], r.out);
       fs.renameSync(target, `${target}-unmounted`);
@@ -490,6 +517,13 @@ try {
     const streams = launches(elsewhere), swept = await f.sweep(true, { record: ({ decision, path: p }) => { if (decision === "removing" && p.startsWith(nested) && !fs.existsSync(moved)) swap(nested); } });
     assert.deepEqual([fs.existsSync(moved), streams.filter((p) => !fs.existsSync(p))], [true, []], swept.out);
     back(nested);
+    const desktop = f.session("000000000049"), late = [];
+    write(path.join(desktop, "writer-46-d", "owner.json"), JSON.stringify({ issue: 46, worktree: f.repo }));
+    write(path.join(elsewhere, "writer-46-d", "owner.json"), JSON.stringify({ issue: 46, worktree: path.join(f.at, "another") }));
+    const swapped = await f.sweep(true, { readFile: (p, ...rest) => { if (p.startsWith(desktop) && fs.existsSync(moved)) late.push(p); return liveDeps.readFile(p, ...rest); }, record: ({ decision, path: p }) => { if (decision === "removing" && p.startsWith(desktop) && !fs.existsSync(moved)) swap(desktop); } });
+    assert.deepEqual([fs.existsSync(moved), late], [true, []], "an owner.json behind a link is read before the link is looked for");
+    assert.match(swapped.rows.find((x) => x.path.startsWith(desktop))?.why ?? swapped.out, /is a link, so what is in it lies somewhere else/);
+    back(desktop);
     const run = path.join("issue-48", "writer-48-a"), fillRun = (at) => [
       write(path.join(at, run, "run.json"), JSON.stringify({ version: 2, revision: 1, runId: "run-48", repository: "acme/code", ticketsRepository: "acme/tickets", issue: 48, checkout: f.repo, coordinator: { session: "local_48", host: "OTHERHOST" }, operations: [], log: [], tickets: {} })),
       write(path.join(at, run, "owner.json"), JSON.stringify({ issue: 48, worktree: f.repo })), write(path.join(at, run, "dir-a", "x.txt")), write(path.join(at, run, "dir-b", "x.txt")),
@@ -661,7 +695,17 @@ try {
     assert.deepEqual([linked.scratch, linked.folders, linked.next], [[mine, writers], null, undefined], "what lies behind a linked scratch directory is named as left by the run");
     assert.ok(linked.reason.includes(`${writers} is a link`), linked.reason);
     fs.unlinkSync(writers);
-    fs.mkdirSync(writers);
+    write(path.join(writers, "compare", "note.txt"));
+    for (const at of [f.folder(41), f.jobs]) {
+      fs.renameSync(at, `${at}-moved`);
+      fs.symlinkSync(`${at}-moved`, at, LINK);
+      const behind = leftInScratch(run);
+      assert.deepEqual([behind.folders, behind.next], [null, undefined], "what a linked ticket folder records is named as left by the run");
+      assert.ok(behind.reason.includes(`${at} is a link`), behind.reason);
+      fs.unlinkSync(at);
+      fs.renameSync(`${at}-moved`, at);
+    }
+    fs.rmSync(path.join(writers, "compare"), { recursive: true });
     write(path.join(f.folder(41), "scratch-b.json"), "{");
     assert.match(leftInScratch(run).reason, /scratch-b\.json could not be read/);
   });
