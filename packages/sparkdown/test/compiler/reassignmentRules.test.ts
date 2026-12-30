@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { endsBut, endsWritten, expanded } from "./grammarSource";
+import { endsBut, endsWritten, expanded, patternEndsInOrder } from "./grammarSource";
 
 type Patterns = { include: string }[];
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
@@ -40,11 +40,13 @@ describe("the two reassignment rules", () => {
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauAssignmentOperation");
   });
 
-  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&` and its own reading of a comment's closing brackets", () => {
+  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&` and its own reading of a comment's closing brackets, which comes first", () => {
     expect(narrative.endCaptures).toEqual({ 1: { patterns: [{ include: "#LuauSparkdownCommentClose" }] } });
     expect(luau.endCaptures).toBeUndefined();
     const luauOwn = endsWritten("(?<=^{{WS}}*)(?={{LUAU_LIST_LINE_START_STATEMENT}})", "(?={{WS}}*[|])");
-    const narrativeOwn = endsWritten("({{LUAU_COMMENT_CLOSE_BEFORE_CODE}})", "{{LUAU_DIVERT_AFTER_VALUE}}", "(?={{WS}}*[&])");
+    const commentClose = endsWritten("({{LUAU_COMMENT_CLOSE_BEFORE_CODE}})");
+    const narrativeOwn = [...commentClose, ...endsWritten("{{LUAU_DIVERT_AFTER_VALUE}}", "(?={{WS}}*[&])")];
+    expect(patternEndsInOrder(narrative.end!).slice(0, 1)).toEqual(commentClose);
     expect(endsBut(narrative, narrativeOwn)).toEqual(endsBut(luau, luauOwn));
   });
 });

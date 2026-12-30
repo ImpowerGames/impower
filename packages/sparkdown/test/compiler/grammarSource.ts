@@ -35,7 +35,9 @@ const endsIn = (node: PatternNode): string[] => {
   return [JSON.stringify(node)];
 };
 
-export const patternEnds = (pattern: string): string[] => endsIn(JSON.parse(patternForm(pattern))).sort();
+export const patternEndsInOrder = (pattern: string): string[] => endsIn(JSON.parse(patternForm(pattern)));
+
+export const patternEnds = (pattern: string): string[] => patternEndsInOrder(pattern).sort();
 
 const variables = resolveVariables(
   GRAMMAR_DEFINITION.variables,

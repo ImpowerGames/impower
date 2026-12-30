@@ -191,7 +191,7 @@ repository:
     patterns: [LuauTypeBinaryOperation, LuauAssignmentOperation, LuauComment, LuauTypeLiteral]
     end:
       - (?<={{LUAU_TYPE_END}})(?={{LUAU_DECLARATION_STOP}})
-      - (?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})
+      - '{{LUAU_TYPE_COMMENT_BEFORE_STATEMENT}}'
       - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
       - '{{LUAU_STATEMENT_AFTER_TYPE}}'
     stopBefore:
@@ -427,7 +427,7 @@ repository:
     patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
     # lookaround: LuauTypeTrailingBlockCommentClose reads a closer that code follows, after the type around this comment has ended.
     # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
-    end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])(?!{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_TYPE_COMMENT}})
+    end: '{{LUAU_LONG_COMMENT_CLOSE}}(?!{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_TYPE_COMMENT}})'
     stopBefore: \]\k<level>\]{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}}
 
   LuauTypeTrailingBlockCommentClose:

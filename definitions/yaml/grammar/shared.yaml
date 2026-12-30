@@ -1270,6 +1270,9 @@ variables:
   # lookaround: LuauComment reads the comment, and LuauAccessPath the statement that begins with the `(` after it.
   LUAU_BLOCK_COMMENT_THEN_PAREN_AHEAD: (?={{LUAU_BLOCK_COMMENT_ON_LINE}}[(])
 
+  # lookaround: as for LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD. Only the text before the comment shows that the type is complete.
+  LUAU_TYPE_COMMENT_BEFORE_STATEMENT: (?<={{LUAU_TYPE_END}}{{WS}}*){{LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD}}
+
   LUAU_VALUE_COMMENT_BEFORE_STATEMENT:
     - '{{AFTER_LUAU_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD}}'
     - '{{AFTER_LUAU_UNCALLABLE_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_PAREN_AHEAD}}'
@@ -1899,6 +1902,8 @@ variables:
     - '{{WS}}'
     - '{{LUAU_COMMENT_START}}'
 
+  LUAU_LONG_COMMENT_CLOSE: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])
+
   LUAU_LONG_COMMENT_METHOD_REST:
     - '{{WS}}'
     - '{{LUAU_COMMENT_START}}'
@@ -1931,6 +1936,11 @@ variables:
 
   LUAU_UNTIL_CONDITION_END_KEYWORDS:
     words: [until, if, while, for, repeat, do, function, end, return, local, break, continue, elseif, else, then]
+
+  LUAU_STATEMENT_AFTER_VALUE:
+    - '{{LUAU_UNTIL_CONDITION_END_KEYWORDS}}'
+    - '{{LUAU_REASSIGNMENT_START}}'
+    - '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(]'
 
   LUAU_EXPRESSION_FIRST_TEXT:
     - '[a-zA-Z0-9_"''`({#@-]'
@@ -1988,9 +1998,7 @@ variables:
     - (?=\]=*\]{{LUAU_CODE_AFTER_UNCALLABLE_VALUE}})
     - (?={{WS}}*;)
     - (?={{WS}}*[)\]}])
-    - (?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})
-    - (?={{WS}}+{{LUAU_REASSIGNMENT_START}})
-    - (?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])
+    - (?={{WS}}+{{LUAU_STATEMENT_AFTER_VALUE}})
     - $
     - '{{LUAU_COLUMN_0_LINE_START}}'
 
