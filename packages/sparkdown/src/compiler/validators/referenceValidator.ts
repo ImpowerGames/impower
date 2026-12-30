@@ -30,6 +30,8 @@ import {
   CHARACTER_NAME_OWNERS,
 } from "./tables/characterNames";
 import {
+  type AssignedValueType,
+  type DeclarationKey,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
@@ -256,6 +258,17 @@ function checkSelectors(
   reportUnresolvedSelector(reference, selector, expectedSelectorTypes, read, push);
 }
 
+export function wrongPropertyType(
+  declaration: DeclarationKey,
+  assigned: AssignedValueType,
+  read: ProjectReadView,
+): Reported | undefined {
+  const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
+  if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
+  if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
+  return report(diagnostics["property-type"], { type: assigned.typeOf, type_expected: expected.label });
+}
+
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
   written: string,
@@ -265,13 +278,8 @@ function checkPropertyValue(
   const [type, name] = declaration;
   if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type) || type === SYNTH_TYPE)) return;
   const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
-  if (assigned === undefined) return;
-  const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
-  if (!expected || satisfiesExpectedType(assigned, expected)) return;
-  const scalarTypes = read.get(SCHEMA_SCALAR_TYPES, declaration);
-  if (!scalarTypes?.includes(assigned.typeOf)) {
-    push(report(diagnostics["property-type"], { type: assigned.typeOf, type_expected: expected.label }));
-  }
+  const wrong = assigned && wrongPropertyType(declaration, assigned, read);
+  if (wrong) push(wrong);
 }
 
 const COLLIDING_TYPES: readonly string[] = ASSET_TYPES;
