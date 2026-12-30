@@ -10,6 +10,7 @@ import {
   CALL_TUNNEL,
   ConstValue,
   Op,
+  auxOf,
   flagsOf,
   opOf,
 } from "@impower/sparkdown/src/program/ProgramInstructions";
@@ -47,9 +48,10 @@ const leadsToTop = (root: ProgramRoot, chunk: ProgramChunk, offset: number): boo
       if (offset < 2) {
         return true;
       }
-      const onward = opOf(chunk[HEADER_WORDS + offset - 2]!);
-      const target = chunk[HEADER_WORDS + offset - 1]!;
-      return onward === Op.Sym ? isScene(target) : !(onward === Op.Const && target === ConstValue.Void);
+      const onward = chunk[HEADER_WORDS + offset - 2]!;
+      return opOf(onward) === Op.Sym
+        ? isScene(chunk[HEADER_WORDS + offset - 1]!)
+        : !(opOf(onward) === Op.Const && auxOf(onward) === ConstValue.Void);
     }
     default:
       return false;

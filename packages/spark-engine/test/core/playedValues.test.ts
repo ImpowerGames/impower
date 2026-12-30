@@ -108,6 +108,31 @@ describe("the values a run brings to each scene's top", () => {
     expect(Object.keys(game.playedArrivals())).toEqual(["attic"]);
   });
 
+  test.each(["rolled back and forward", "rolled back to the menu itself"])(
+    "lose an arrival no line followed, once the run is %s",
+    async (way) => {
+      const lines = CROSSROADS.toSpliced(1, 0, "  First.", "  Second.");
+      const { game, playTo } = playing(lines);
+      playTo("Second.");
+      game.clickedToContinue();
+      const menu = game.history.heldChoices.at(-1);
+      game.setBreakpoints([{ file: URI, line: lineWith(lines, "A dark cellar.") }]);
+      game.chosePathToContinue(0);
+      expect(Object.keys(game.playedArrivals())).toEqual(["cellar"]);
+      if (way === "rolled back to the menu itself") {
+        expect((await game.rollBack("beat", menu)).moved).toBe(true);
+      } else {
+        expect((await game.rollBack("beat")).moved).toBe(true);
+        expect((await game.rollForward("beat")).moved).toBe(true);
+      }
+      expect(game.history.behindLatest).toBe(false);
+      expect(game.playedArrivals()).toEqual({});
+      game.setBreakpoints([]);
+      playTo("A dusty attic.", ["Attic."]);
+      expect(Object.keys(game.playedArrivals())).toEqual(["attic"]);
+    },
+  );
+
   test("leave out a scene an edit removed or made a function while the run stood in it", () => {
     const { game, playTo, compiler } = playing(MARKET);
     playTo("A word aside.");
@@ -169,7 +194,7 @@ describe("the values a run brings to each scene's top", () => {
     }
     expect(lapsOf(game)).toBe("3");
     expect((await game.rollBack("beat")).moved).toBe(true);
-    expect(lapsOf(game)).toBe("3");
+    expect(lapsOf(game)).toBe("2");
     playTo("Lap 4.");
     expect(lapsOf(game)).toBe("3");
   });

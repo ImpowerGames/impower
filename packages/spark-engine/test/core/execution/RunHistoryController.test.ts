@@ -130,6 +130,19 @@ describe("the beats of a run", () => {
     expect(history.history.behindLatest).toBe(false);
   });
 
+  test("keep the menus and arrivals of the latest one when the run rolls back, and drop what came after it", async () => {
+    const { history, play } = historyOf();
+    play(beat("A"));
+    history.notePlayedMenu({ sources: ["1"], taken: "1" });
+    history.noteArrival("cellar", {} as never);
+    play(beat("B"));
+    history.notePlayedMenu({ sources: ["2"], taken: "2" });
+    history.noteArrival("attic", {} as never);
+    await history.rollBack("beat");
+    expect(history.playedMenus).toEqual([{ sources: ["1"], taken: "1" }]);
+    expect([...history.sceneArrivals.keys()]).toEqual(["cellar"]);
+  });
+
   test("are forgotten when a new run begins, with their menus and the scenes it arrived in", () => {
     const { history, play } = historyOf();
     history.noteArrival("cellar", {} as never);

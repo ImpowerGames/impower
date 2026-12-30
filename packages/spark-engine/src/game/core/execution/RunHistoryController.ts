@@ -7,7 +7,7 @@ import type { UIModule, UIState } from "../../modules/ui/classes/UIModule";
 import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
-import { RunRecord } from "../classes/RunRecord";
+import { RunRecord, type RunBeat } from "../classes/RunRecord";
 import {
   HISTORY_REASONS,
   type HistoryReason,
@@ -179,9 +179,13 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     }
     this._run.truncateAfterCurrent();
     this._checkpoints.truncate(beat.checkpoint + 1);
+    this.returnTo(beat);
+    return true;
+  }
+
+  protected returnTo(beat: RunBeat): void {
     this._playedMenus.length = beat.menus;
     this._sceneArrivals = beat.arrivals;
-    return true;
   }
 
   get history(): GameHistory {
@@ -283,6 +287,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     if (!host.restoreCheckpoint(beat.checkpoint)) {
       throw new Error("This beat can no longer be restored.");
     }
+    this.returnTo(this._run.beats.at(-1)!);
     const shown = ui.scopes.due(beat.shown);
     const menu = shown.choices?.length ? host.rerunToMenu() : [];
     host.connection.beginEpoch();

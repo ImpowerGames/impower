@@ -206,6 +206,23 @@ const CASES: readonly [ways: string, lines: readonly string[], arrivals: readonl
   ],
 ];
 
+describe("the jumps a recording run stops at (I-4636)", () => {
+  test("leave out a tunnel's plain return and an onward divert to a branch", () => {
+    const jumpsOf = (last: string): number => {
+      const { root } = observedStory([
+        ...scene("start", "Start."),
+        ...scene("plain", "Plain.", last),
+        ...scene("hall", "Hall.", "branch side", "  Side.", "end"),
+      ]);
+      return sceneTops(root).jumps.size;
+    };
+    const none = jumpsOf("Last.");
+    expect(jumpsOf("->->")).toBe(none);
+    expect(jumpsOf("->-> hall.side")).toBe(none);
+    expect(jumpsOf("->-> hall")).toBe(none + 1);
+  });
+});
+
 describe("a scene a run is entering when its program changes (I-4636)", () => {
   const lines = [...scene("start", "Start.", "-> cellar(1, 2)"), ...scene("cellar(a, b)", "Cellar {a} {b}.")];
   const updated = (edited: readonly string[]) => {
