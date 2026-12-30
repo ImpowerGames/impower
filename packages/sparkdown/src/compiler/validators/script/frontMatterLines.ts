@@ -1,5 +1,6 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { startsFrontMatterField, TRAILING_FRONT_MATTER_COMMENT } from "../../syntax/frontMatterSyntax";
+import { withoutFrontMatterComment } from "../../syntax/codeComments";
+import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { findExplicitChild } from "../../syntax/ruleNames";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
@@ -35,7 +36,7 @@ export const FRONT_MATTER_LINES: ScriptRule = {
       for (const node of unreadLines(frontMatter)) {
         const line = lineTextSpan(node.from, frontMatter.to, { read });
         if (!line) continue;
-        const text = line.text.replace(TRAILING_FRONT_MATTER_COMMENT, "");
+        const text = withoutFrontMatterComment(line.text);
         outcomes.push(validationDiagnostic(unreadLine(text), line.from, line.from + text.length));
       }
     }
