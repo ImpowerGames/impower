@@ -487,9 +487,9 @@ defines structural styles used by the running game; the **prototype** defined wi
 templates. v1 builtins = the union the reactive layouts need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
-`portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
-`speakerinfo`/`speakername`/`speakerparen`, `content`, `continuemark`, `row`, `column`, `stack`,
-`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loadingbackdrop`/`loadingcontent`/`loadingbar`/`loadingfill`,
+`portrait`, `choices` (+ `choice`), `textbox` (+ `background`, `body`, `continuemark`),
+`dialogue` (+ `speakerinfo`, `speakername`, `speakerparen`, `content`), `row`, `column`, `stack`,
+`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading` (+ `background`, `body`, `bar`, `level`),
 `cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
 
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.

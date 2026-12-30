@@ -205,11 +205,9 @@ A layout of your own named `choices` takes the built-in one's place, and since t
 
 ```sparkdown
 replace layout choices {
-  choices {
-    choice.0 #clear { text }
-    choice.1 #clear { text }
-    choice.2 #clear { text }
-  }
+  choice.0 #clear { text }
+  choice.1 #clear { text }
+  choice.2 #clear { text }
 }
 
 override style.choices {
@@ -247,7 +245,7 @@ replace layout main {
 
 #### How the box is styled and stacked
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `layouttextbox`, and `override style.textbox { … }` styles the box itself. `override style.dialogue { … }` styles the `dialogue` layout, and `(> content)` in it styles the layout's text:
+A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. An element inside the layout that has the layout's name gets the same style, margins and all, so give it another name or leave it out. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
 
 ```sparkdown
 override style.dialogue {
@@ -437,11 +435,13 @@ The bend a line causes starts in the frame the line starts, together with any ch
 The continue indicator and a menu button are drawn as layered pictures too. The continue indicator is driven by `@initial`, `@show`, and `@hide` presence states rather than inline opacity: while a line is typing it rests in `@initial`, when the line finishes it plays `@show` and settles into its normal style, and on the next line it plays `@hide` (if it declares finite hide motion) before returning to `@initial`. Any idle morph (`trigger = "appear"`, the default) inside an element restarts its timing—including any `delay`—whenever that element appears via presence `show`, so `ui_arrow` can hold its rest pose during a reveal transition and begin bobbing right as it settles. The button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
-override style.continuemark {
-  image = "ui_arrow"
-  (@initial) { opacity = 0 }
-  (@show) { transition = "opacity 0.25s linear" }
-  (@hide) { opacity = 0 }
+override style.textbox {
+  (>> continuemark) {
+    image = "ui_arrow"
+    (@initial) { opacity = 0 }
+    (@show) { transition = "opacity 0.25s linear" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define morph.arrow_bob {
@@ -535,36 +535,24 @@ The page follows the newest entry. Scroll up to reread, and it stays where you a
 
 With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and the box behind it stays empty until `[[close textstream]]`. A layout of your own that the story opens beside the page still takes the lines it holds or lists.
 
-The page draws every colour from five styles, so a game re-themes the whole page by redefining them:
+The page draws every colour from the style of its layout, so a game re-themes the whole page with one `override style.textstream`. It sets five colours:
 
-| Style | What it colours | Built-in value | Dark value |
+| In `style.textstream` | What it colours | Built-in value | Dark value |
 | --- | --- | --- | --- |
-| `paper` | The page's ground | `neutral99` | `neutral10` |
-| `ink` | The text | `slate20` | `slate90` |
-| `accent` | Speaker names and option buttons | `orange30` | `orange80` |
-| `muted` | Headings, the picked option and the line that ends the story | `slate60` | `slate70` |
-| `alert` | The line that ends the story when an error stopped it | `red40` | `red80` |
+| `background_color` | The page's ground | `neutral99` | `neutral10` |
+| `text_color` | The text | `slate20` | `slate90` |
+| `(>> accent) { text_color }` | Speaker names and option buttons | `orange30` | `orange80` |
+| `(>> muted) { text_color }` | Headings, the picked option and the line that ends the story | `slate60` | `slate70` |
+| `(>> alert) { text_color }` | The line that ends the story when an error stopped it | `red40` | `red80` |
 
 ```sparkdown
-override style.paper {
+override style.textstream {
   background_color = "slate10"
-  color_scheme = "dark"
-}
-
-override style.ink {
   text_color = "slate95"
-}
-
-override style.accent {
-  text_color = "orange80"
-}
-
-override style.muted {
-  text_color = "slate70"
-}
-
-override style.alert {
-  text_color = "red80"
+  color_scheme = "dark"
+  (>> accent) { text_color = "orange80" }
+  (>> muted) { text_color = "slate70" }
+  (>> alert) { text_color = "red80" }
 }
 ```
 
@@ -586,7 +574,7 @@ override config.ui {
 
 `light` or `dark` pins the whole game. Any other value acts as `system`, and the play log says once per run: "ui.color_scheme must be system, light or dark. Using system."
 
-Only styles with a dark variant change. Of the built-in styles, only these five have one, so the dialogue box and the other built-in elements look the same in both schemes. Give a style of your own a dark variant with `@theme(dark)`:
+Only styles with a dark variant change. Of the built-in layouts, only `textstream` has one, so the dialogue box and the other layouts look the same in both schemes. Give a style of your own a dark variant with `@theme(dark)`:
 
 ```sparkdown
 define style.note {
@@ -599,11 +587,11 @@ define style.note {
 
 `@theme` takes `(light)` or `(dark)`. Anything else, such as `@theme(darkness)` or `@theme[dark]`, gets a warning, because the block would never apply.
 
-A colour you set on one of the five styles replaces its dark value too, so the page keeps your colour in both schemes: the example above shows the same dark page whatever the reader's setting. A style you leave alone still follows the scheme, so restyle all five together, or none, to keep the page readable. To give your own colour a dark value, add an `@theme(dark)` block to your style.
+A page colour you set replaces its dark value too, so the page keeps your colour in both schemes: the example above shows the same dark page whatever the reader's setting. A colour you leave alone still follows the scheme, so set all five together, or none, to keep the page readable. To give your own colour a dark value, add an `@theme(dark)` block beside it.
 
 The scheme is not part of a save or a checkpoint. Loading a save shows the same page in the scheme the reader has now. An exported game uses `ui.color_scheme` and the reader's device the same way.
 
-The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `stage` and below `main` and `curtain`.
+The other parts of the page are `page` (the column of text inside the scrolling layout), `line` (one paragraph, whose `#kind` is `action`, `dialogue` or `heading`), `name` (a speaker's name), `rule`, `picks` and `pick` (the options), `chosen` (the option the reader picked) and `closing` (the line at the foot of the page saying how the story ended). Restyle them in the same style, as in `override style.textstream { (>> line) { (#kind=dialogue) { margin = "0 2em" } } }`. The `textstream` layout stacks with `textbox`: above `stage` and below `main` and `curtain`.
 
 ---
 
@@ -752,7 +740,7 @@ The editor also reports a name after `to` that is not in the list ("`menu` does 
 - `[[open inventory]]` adds a layout that is in no list to what is showing, and `[[close inventory]]` takes it off again. Good for dialogs, HUD panels and popups.
 - `[[open menu to settings]]` changes which layout shows inside `menu`. Good for the pages of a menu.
 
-A layout's root element is named after the layout, so `override style.menu { … }` styles it, unless its body holds an element of that name, in which case the root is named `layoutmenu`. Checkpoints and saves restore an open layout with the layouts showing in it.
+A layout's root element is named after the layout, so `override style.menu { … }` styles it. Checkpoints and saves restore an open layout with the layouts showing in it.
 
 ### The text box's shared elements
 
@@ -892,7 +880,7 @@ end
 
 Every other ending holds the last frame without opening the ending screen: a `done` with nothing to return to, the closing `end` of a scene that nothing follows, running off the end of the script, and a runtime error. In each case the ▼ disappears and clicks no longer advance the story, because there is nothing left to show. To give players an ending screen, end the story with `fin`.
 
-Replace the ending screen with `replace layout ending` (an empty one shows nothing), or restyle the default mark with `override style.endmark`:
+Replace the ending screen with `replace layout ending` (an empty one shows nothing), or restyle the default mark inside `override style.ending`:
 
 ```sparkdown
 replace layout ending {
@@ -909,8 +897,8 @@ define style.thanks {
   background_color = "rgb(0 0 0 / 60%)"
 }
 
-override style.endmark {
-  color = "sky60"
+override style.ending {
+  (>> endmark) { color = "sky60" }
 }
 ```
 

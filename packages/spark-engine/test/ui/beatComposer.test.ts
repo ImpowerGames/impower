@@ -76,7 +76,6 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     settling: { gone: [], hidden: [] } as SettlingElements,
     styled: [] as Element[],
     unreported: [] as Element[],
-    marks: 0,
     log: [] as string[],
     stood: [] as StandingScreen[],
   };
@@ -118,9 +117,6 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       swaps: () => NO_SWAPS,
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),
       settlingElements: () => now.settling,
-      markDisplayTargets: () => {
-        now.marks += 1;
-      },
       startMotions: (beat) => now.log.push(`start ${beat.number}`),
       settleBeat: (beat) => now.log.push(`settle ${beat.number}`),
       beatSent: (beat, waits) => now.log.push(`sent ${beat.number} ${waits}`),
@@ -146,7 +142,6 @@ describe("the batch of changes to the screen", () => {
     expect(t.sent.map((m) => m.method)).toEqual(["ui/batch"]);
     expect(names(t.sent[0]!.params.messages)).toEqual(["ui/update a", "ui/update b", "ui/update c"]);
     expect(t.sent[0]!.params).not.toHaveProperty("beat");
-    expect(t.now.marks).toBe(1);
 
     t.composer.enqueue(update("d"));
     await answered();

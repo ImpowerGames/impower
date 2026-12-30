@@ -41,6 +41,7 @@ import {
   type MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils/placePicture";
+import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import {
@@ -1412,6 +1413,7 @@ export class MorphPlayback {
   protected startUnpainted() {
     this.holdWaiters();
     if (this.gated || this.told.early) return;
+    tickAround(this.startingChanges());
     for (const layer of this.layers) layer.paintedChanges();
     this.told.set(undefined);
   }
@@ -1446,10 +1448,18 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
+  bending(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange() || layer.changing()).map((layer) => layer.span);
+  }
+
+  protected startingChanges(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
+  }
+
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
     const { late } = this.told;
-    const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
+    const holding = new Set(this.startingChanges());
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {
       if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;

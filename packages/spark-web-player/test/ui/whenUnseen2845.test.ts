@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+// @vitest-environment node
+import { build } from "esbuild";
 import { resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import ts from "typescript";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 interface Run {
@@ -11,19 +11,23 @@ interface Run {
   settled: boolean;
 }
 
-const unseenScript = () => {
-  const source = readFileSync(resolve("../spark-dom/src/utils/whenUnseen.ts"), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  return `var exports = {};\n${compiled}\nwindow.whenUnseen = exports.whenUnseen;`;
+const unseenScript = async () => {
+  const { outputFiles } = await build({
+    entryPoints: [resolve("../spark-dom/src/utils/whenUnseen.ts")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "unseen",
+    footer: { js: "window.whenUnseen = unseen.whenUnseen;" },
+  });
+  return outputFiles[0]!.text;
 };
 
 let browser: Browser;
 let script: string;
 
 beforeAll(async () => {
-  script = unseenScript();
+  script = await unseenScript();
   browser = await chromium.launch();
 }, 30_000);
 
@@ -591,6 +595,18 @@ test("a picture whose held fade names display, even as a constant, waits for its
     ),
   );
   expect(result).toEqual({ early: false, seen: false, settled: false, seenAtEnd: false });
+});
+
+test("a picture whose held fade the page ticks is unseen before the fade ends (I-4863)", async () => {
+  const result = await scenario(
+    held(
+      "portrait",
+      `[{ opacity: "0", "--page-tick": "1" }, { opacity: "0", "--page-tick": "0" }]`,
+      `{ duration: 6000, fill: "both" }`,
+      1000,
+    ),
+  );
+  expect(result.early).toBe(true);
 });
 
 test("a picture whose held fade sets display at one end only waits for its effects (#2845)", async () => {

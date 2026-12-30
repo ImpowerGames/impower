@@ -1,5 +1,4 @@
 import {
-  DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   carriesComponentName,
   isBuiltInLineKind,
@@ -18,6 +17,7 @@ import { CONTENT_TAGS, type LayoutCatalog, type NamesRead } from "../inspect/Lay
 import type { MountedLayout } from "../navigation/MountedLayouts";
 import type { LineLabels } from "../state/UIStateStore";
 import type { ElementState } from "../types/ElementState";
+import { isPagePlace, PAGE } from "../types/PageState";
 import type { TextReasonRule } from "../types/TextReason";
 import type { LiveClears } from "../utils/liveClears";
 
@@ -56,7 +56,7 @@ export class ElementTree {
 
   protected readonly _slots = new WeakMap<Element, Element[]>();
 
-  protected readonly _displayTargetMarks = new WeakMap<Element, string | null>();
+  protected readonly _pageElements = new WeakSet<Element>();
 
   protected readonly _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
 
@@ -152,18 +152,10 @@ export class ElementTree {
     );
   }
 
-  noteDisplayTarget(element: Element, mark: string | null): boolean {
-    if (this._displayTargetMarks.get(element) === mark) {
-      return false;
-    }
-    this._displayTargetMarks.set(element, mark);
-    return true;
-  }
-
   noteEntryUpdate(element: Element, state: ElementState | undefined): void {
     const style = state?.style ? Object.keys(state.style) : [];
     const attributes = Object.keys(state?.attributes ?? {}).filter(
-      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
+      (name) => name !== PRESENCE_ATTRIBUTE,
     );
     if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
       return;
@@ -367,6 +359,23 @@ export class ElementTree {
     this._castElements.add(el);
   }
 
+  notePageElement(el: Element): void {
+    this._pageElements.add(el);
+  }
+
+  protected isPage(el: Element): boolean {
+    const layout = this._layoutOf(el);
+    return layout !== undefined && layout.element !== el && isPagePlace(layout.name, el.name);
+  }
+
+  pagesIn(root: Element): Element[] {
+    return this.searchForAll(root, PAGE).filter((el) => this.isPage(el) && !this._insideLeaving(el));
+  }
+
+  page(): Element | undefined {
+    return this._root && this.pagesIn(this._root)[0];
+  }
+
   inside(el: Element, holders: WeakSet<Element>): boolean {
     for (let node = el.parent; node; node = node.parent) {
       if (holders.has(node)) {
@@ -391,14 +400,6 @@ export class ElementTree {
     return this.inside(el, this._streamElements);
   }
 
-  protected entryRoot(el: Element): Element | undefined {
-    let node = el;
-    while (node.parent && !this._castElements.has(node.parent)) {
-      node = node.parent;
-    }
-    return node.parent ? node : undefined;
-  }
-
   insideCast(el: Element): boolean {
     return this.inside(el, this._castElements);
   }
@@ -419,24 +420,6 @@ export class ElementTree {
     );
   }
 
-  displayTargetElements(root: Element, target: string): Element[] {
-    if (target !== "choice") {
-      const entries = new Set(this.searchForAll(root, target).flatMap((el) => this.entryRoot(el) ?? []));
-      return [...this.findElements(target, true), ...[...entries].flatMap((entry) => this.entryTargets([entry], target))];
-    }
-    const indexes = new Set<string>();
-    for (const element of this.searchForAll(root, target)) {
-      for (const c of element.name.split(" ")) {
-        if (/^\d+$/.test(c)) {
-          indexes.add(c);
-        }
-      }
-    }
-    return [...indexes].flatMap((i) =>
-      this.findElements(`${target} ${i}`, true),
-    );
-  }
-
   writeCandidates(name: string, names: NamesRead = "line"): Element[] {
     return this._root
       ? this.named(this.searchForAll(this._root, name), name, names).filter(
@@ -444,6 +427,8 @@ export class ElementTree {
             !(
               this._streamElements.has(el) ||
               this._castElements.has(el) ||
+              this._pageElements.has(el) ||
+              this.isPage(el) ||
               this.insideStream(el) ||
               this.insideCast(el) ||
               this._insideLeaving(el)
@@ -477,6 +462,10 @@ export class ElementTree {
       return elements;
     }
     return found;
+  }
+
+  elementsCalled(name: string): Element[] {
+    return this._root ? this.searchForAll(this._root, name).filter((el) => el.name === name) : [];
   }
 
   textElements(target: string, names: NamesRead = "line"): Element[] {
@@ -529,10 +518,14 @@ export class ElementTree {
     admit?: (el: Element) => boolean,
   ): Element[] {
     if (!writes) {
-      const own = matches.filter((el) => !this._contentKinds.has(el));
+      const elements = matches.filter((el) => !this._contentKinds.has(el));
+      const yields = (root: Element) =>
+        this._layoutRoots.has(root) && elements.some((el) => el !== root && this._layoutOf(el)?.element === root);
+      const reached = matches.filter((el) => !yields(el));
+      const own = reached.filter((el) => !this._contentKinds.has(el));
       const named = own.filter((el) => this.isNamed(el, name));
-      const exact = named.length > 0 ? named : matches.filter((el) => this.isNamed(el, name));
-      return exact.length > 0 ? exact : matches;
+      const exact = named.length > 0 ? named : reached.filter((el) => this.isNamed(el, name));
+      return exact.length > 0 ? exact : reached;
     }
     const pool = admit ? matches.filter(admit) : matches;
     const named = pool.filter((el) => this.isNamed(el, name));
