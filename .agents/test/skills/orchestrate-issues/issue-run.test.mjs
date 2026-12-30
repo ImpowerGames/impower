@@ -267,7 +267,7 @@ function writerAccountingChecks() {
   const claimBefore = JSON.stringify(claimRecord);
   const healthy = plan({}, { machine: machine(foreign({})) });
   const healthyFile = write("accounting-healthy-plan.json", healthy);
-  assert.throws(() => run.claim(claimRecord, { plan: healthyFile, ticket: 101, worktree: path.join(tmp, "claim-tree"), branch: "fix/101-claim-tree", artifactParent: tmp, defaults, machine: machine(foreign({}), { resources: { ...resources, physicalAvailableBytes: 0.4 * GB } }) }), /physical|memory|resources/i, "claim remeasures admission instead of trusting a previously healthy plan");
+  assert.throws(() => run.claim(claimRecord, { plan: healthyFile, ticket: 101, worktree: path.join(tmp, "claim-tree"), branch: "fix/101-claim-tree", defaults, machine: machine(foreign({}), { resources: { ...resources, physicalAvailableBytes: 0.4 * GB } }) }), /physical|memory|resources/i, "claim remeasures admission instead of trusting a previously healthy plan");
   assert.equal(JSON.stringify(claimRecord), claimBefore, "an admission refusal creates no partial claim");
   console.log("writer accounting focused checks passed");
   const resumeFile = path.join(tmp, "accounting-run.json");
@@ -332,7 +332,7 @@ const timer = setInterval(() => { if (fs.existsSync(${JSON.stringify(stop)}) || 
     const current = run.initRecord({ record: file, checkout, repository: "acme/widgets", issue: 110, coordinator: ids.parent, harness: "codex", coordinatorModel: "gpt-6.2-sol", coordinatorEffort: "medium", coordinatorMode: "bypassPermissions", slug: "writer-continuation", invocation: "Use orchestrate-issues for #110." }, { defaults, freeBytes: 100 * GB, totalMemory: 16 * GB }).record;
     const snapshot = { repository: current.repository, issue: { number: 110, state: "open" }, tickets: [{ ...ticket(111), parent: 110, prs: [{ number: 500, state: "OPEN", isDraft: true, branch: "fix/111-existing", head: "fixture-head", rounds: 1 }] }] };
     const savedPlan = write("continuation-plan.json", run.planDispatch({ record: current, snapshot, preflights: [{ route: "codex-app", model: current.writer.model, verdicts: [{ ticket: 111, effort: "medium", verdict: "available" }] }], defaults, freeBytes: 100 * GB }));
-    const update = run.updateRecord(file, { coordinator: ids.parent, expectRevision: current.revision }, (r) => run.claim(r, { plan: savedPlan, ticket: 111, operation: "continue", worktree: path.join(tmp, "continuation-tree"), branch: "fix/111-existing", artifactParent: tmp, evidence: "the previous writer's session was observed archived" }));
+    const update = run.updateRecord(file, { coordinator: ids.parent, expectRevision: current.revision }, (r) => run.claim(r, { plan: savedPlan, ticket: 111, operation: "continue", worktree: path.join(tmp, "continuation-tree"), branch: "fix/111-existing", evidence: "the previous writer's session was observed archived" }));
     const pendingStart = update.record.tickets[111].pending;
     assert.equal(pendingStart.operation, "dispatch");
     assert.equal(pendingStart.continues.pr, 500);
@@ -408,6 +408,7 @@ try {
   git(checkout, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "base");
   const artifacts = path.join(tmp, "artifacts");
   fs.mkdirSync(artifacts);
+  const folder101 = path.join(fs.realpathSync.native(tmp), "checkout.writer-jobs", "issue-101");
 
   assert.deepEqual(run.resolveWriterModel("claude", undefined, defaults), { model: "claude-opus-5-6", source: "claude orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("codex", undefined, defaults), { model: "gpt-6.2-sol", source: "codex orchestrator default" });
@@ -679,7 +680,7 @@ try {
   const diskFull = plan({ freeBytes: 13 * GB });
   assert.deepEqual([diskFull.concurrency.capacityNow, all.map((n) => actions(diskFull)[n])], [0, ["wait-capacity", "wait-capacity", "wait-capacity", "wait-capacity"]], "no free place admits no ready ticket");
   assert.match(diskFull.tickets.find((t) => t.number === 101).reason, /free disk does not admit another writer/);
-  assert.throws(() => run.claim(structuredClone(run.readRecord(record)), { plan: write("plan-disk.json", diskFull), ticket: 101, worktree: path.join(tmp, "wt-101"), branch: "fix/101-thing", artifactParent: artifacts }), /admits no new writer: 2 writer places are held against a limit of 3, and free disk does not admit another writer/, "under its limit, the refusal names what else holds the room");
+  assert.throws(() => run.claim(structuredClone(run.readRecord(record)), { plan: write("plan-disk.json", diskFull), ticket: 101, worktree: path.join(tmp, "wt-101"), branch: "fix/101-thing" }), /admits no new writer: 2 writer places are held against a limit of 3, and free disk does not admit another writer/, "under its limit, the refusal names what else holds the room");
 
   const blocked = plan({ preflights: [available("claude-cli", "claude-sonnet-5-5", all), available("claude-desktop", "claude-opus-5-6", all), { route: "claude-cli", model: "claude-opus-5-6", verdicts: [{ ticket: 101, effort: "medium", verdict: "blocked", reason: "the Claude CLI probe exited 1: not signed in" }] }] }).tickets.find((t) => t.number === 101);
   assert.equal(blocked.action, "blocked-route");
@@ -689,29 +690,31 @@ try {
   const planFile = write("plan.json", p1);
   const wt101 = path.join(tmp, "wt-101");
   const mutate = (rev, fn) => run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, fn).record.revision;
-  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 102, worktree: path.join(tmp, "wt-102"), branch: "fix/102-thing", artifactParent: artifacts })), /action for #102 is wait-dependency/);
+  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 102, worktree: path.join(tmp, "wt-102"), branch: "fix/102-thing" })), /action for #102 is wait-dependency/);
   assert.throws(() => run.updateRecord(record, { expectRevision: 1, coordinator: "local_b" }, () => {}), /coordinated by local_a/);
-  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/999-thing", artifactParent: artifacts })), /--branch must be <type>\/101-<slug>/);
+  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts })), /takes no --artifact-parent/);
+  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/999-thing" })), /--branch must be <type>\/101-<slug>/);
   {
     const chosen = structuredClone(run.readRecord(record));
-    const pending = run.claim(chosen, { plan: planFile, ticket: 109, worktree: path.join(tmp, "wt-109"), branch: "fix/109-thing", artifactParent: artifacts });
+    const pending = run.claim(chosen, { plan: planFile, ticket: 109, worktree: path.join(tmp, "wt-109"), branch: "fix/109-thing" });
     assert.equal(pending.operation, "dispatch", "the coordinator claims the dispatch ticket it chooses, whatever its number");
     assert.deepEqual(Object.keys(pending).sort(), ["artifactParent", "branch", "coordinator", "effort", "host", "launchId", "model", "operation", "permissionMode", "reportFields", "route", "time", "worktree"], "the claim records no reason or ordering for the choice");
     assert.deepEqual(Object.keys(chosen.log.at(-1)).sort(), ["event", "launchId", "route", "ticket", "time"]);
   }
-  let rev = mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts }));
+  let rev = mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing" }));
+  assert.equal(run.readRecord(record).tickets[101].pending.artifactParent, folder101, "the claim records the ticket's folder beside the main checkout");
   assert.equal(rev, 2);
-  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts })), /revision 2, not 1/, "a duplicate invocation on a stale revision changes nothing");
-  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts })), /made at revision 1/);
+  assert.throws(() => mutate(1, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing" })), /revision 2, not 1/, "a duplicate invocation on a stale revision changes nothing");
+  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: planFile, ticket: 101, worktree: wt101, branch: "fix/101-thing" })), /made at revision 1/);
   const p2 = plan();
   const p2File = write("plan2.json", p2);
   assert.equal(actions(p2)[101], "reconcile-pending", "a claimed ticket waits for its launch outcome");
   assert.deepEqual([p2.concurrency.capacityNow, [103, 108, 109].map((n) => actions(p2)[n])], [0, ["wait-capacity", "wait-capacity", "wait-capacity"]], "the claim holds its place in the next plan, which admits no other start");
   const beforeRefusal = fs.readFileSync(record, "utf8");
-  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 109, worktree: path.join(tmp, "wt-109"), branch: "fix/109-thing", artifactParent: artifacts })), /admits no new writer: 3 writer places are held against a limit of 3;/);
+  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 109, worktree: path.join(tmp, "wt-109"), branch: "fix/109-thing" })), /admits no new writer: 3 writer places are held against a limit of 3;/);
   assert.equal(fs.readFileSync(record, "utf8"), beforeRefusal, "a refused claim leaves the record unchanged");
-  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts })), /admits no new writer/);
-  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts, operation: "continue", evidence: "x" })), /action for #101 is reconcile-pending/);
+  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 101, worktree: wt101, branch: "fix/101-thing" })), /admits no new writer/);
+  assert.throws(() => mutate(2, (r) => run.claim(r, { plan: p2File, ticket: 101, worktree: wt101, branch: "fix/101-thing", operation: "continue", evidence: "x" })), /action for #101 is reconcile-pending/);
 
   assert.throws(() => mutate(2, (r) => run.launched(r, { ticket: 101, handleKind: "session", handle: "local_w101" })), /started with launch and confirmed with reconcile/);
   assert.throws(() => mutate(2, (r) => run.withdraw(r, { ticket: 101 })), /--evidence must say why/);
@@ -730,7 +733,7 @@ try {
   const prompt = write("prompt.txt", "Resolve #101.");
   const cliPreflights = [available("claude-cli", "claude-opus-5-6", all)];
   const p3File = write("plan3.json", plan({ preflights: cliPreflights }));
-  rev = mutate(rev, (r) => run.claim(r, { plan: p3File, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts }));
+  rev = mutate(rev, (r) => run.claim(r, { plan: p3File, ticket: 101, worktree: wt101, branch: "fix/101-thing" }));
   const stop101 = path.join(tmp, "stop-101");
   const args101 = [standIn, "-p", "--model", "claude-opus-5-6", "--effort", "medium", "--permission-mode", "bypassPermissions", "--stop", stop101];
   assert.throws(() => mutate(rev, (r) => run.launch(r, { ticket: 101, executable: process.execPath, args: [standIn, "-p", "--model", "claude-opus-5-6", "--effort", "high", "--permission-mode", "bypassPermissions", "--stop", stop101], prompt })), /--effort must be medium/, "a launch at another effort is refused");
@@ -749,7 +752,7 @@ try {
   const wt103 = path.join(tmp, "wt-103");
   const widened = (limit) => ({ ...settled105(run.readRecord(record)), concurrency: { limit, basis: "test" } });
   const p4File = write("plan4.json", plan({ record: widened(4), preflights: cliPreflights }));
-  assert.throws(() => mutate(rev, (r) => run.claim(r, { plan: p4File, ticket: 103, worktree: wt101, branch: "fix/103-thing", artifactParent: artifacts })), /assigned to #101/, "one worktree per writer");
+  assert.throws(() => mutate(rev, (r) => run.claim(r, { plan: p4File, ticket: 103, worktree: wt101, branch: "fix/103-thing" })), /assigned to #101/, "one worktree per writer");
 
   assert.throws(() => mutate(rev, (r) => run.verify(r, { ticket: 101, preflight: write("confirm-other.json", { route: "claude-desktop", model: "claude-opus-5-6", verdicts: [{ ticket: 101, effort: "medium", verdict: "confirmed" }] }) })), /not claude-cli claude-opus-5-6/);
   rev = mutate(rev, (r) => run.verify(r, { ticket: 101, preflight: write("confirm.json", { route: "claude-cli", model: "claude-opus-5-6", verdicts: [{ ticket: 101, effort: "medium", verdict: "confirmed" }] }) }));
@@ -768,7 +771,7 @@ try {
   assert.equal(actions(plan({ preflights: cliPreflights }))[101], "dispatch");
 
   const p5File = write("plan5.json", plan({ preflights: cliPreflights }));
-  rev = mutate(rev, (r) => run.claim(r, { plan: p5File, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts }));
+  rev = mutate(rev, (r) => run.claim(r, { plan: p5File, ticket: 101, worktree: wt101, branch: "fix/101-thing" }));
   const stopLost = path.join(tmp, "stop-lost");
   assert.throws(() => mutate(rev, (r) => run.launch(r, { ticket: 101, executable: process.execPath, args: [standIn, "-p", "--model", "claude-opus-5-6", "--effort", "medium", "--permission-mode", "bypassPermissions", "--stop", stopLost], prompt, spawner: (o) => { const out = run.startDetachedWriter(o); started.push({ stop: stopLost, pid: out.pid }); throw new Error("the host lost the reply"); } })), /outcome of launch .* is uncertain/);
   assert.equal(run.readRecord(record).tickets[101].pending.operation, "dispatch", "the uncertain launch stays pending");
@@ -791,7 +794,7 @@ try {
   assert.equal(run.ownerStatus({ handle: { kind: "task", id: "t1" } }, { tasks: { t1: { state: "completed" } } }).status, "exited");
 
   const p6File = write("plan6.json", plan());
-  rev = mutate(rev, (r) => run.claim(r, { plan: p6File, ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts }));
+  rev = mutate(rev, (r) => run.claim(r, { plan: p6File, ticket: 101, worktree: wt101, branch: "fix/101-thing" }));
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, ["No stacked branches."], defaults), /brief takes the number of an answered maintainer request with --maintainer-request, never typed decision text/, "a brief refuses typed decision text");
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [waitingRequest()], defaults), /Maintainer request #9001 has no answer yet: it is waiting/, "a brief refuses an unanswered request");
   assert.throws(() => run.brief(run.readRecord(record), p6File, 101, [requestOf({ state: "went-ahead", answered: false, recorded: false })], defaults), /has no answer yet: it is went-ahead/, "a fallback is not the maintainer's decision");
@@ -810,7 +813,7 @@ try {
   const text = run.brief(run.readRecord(record), p6File, 101, [requestOf()], defaults);
   assert.ok(text.includes('- Maintainer request #9001 (https://github.com/acme/widgets/issues/9001) asked "Should branches stack?"; the maintainer answered in the words quoted below.\n\nTheir comment at 2026-11-13 16:09 UTC (https://github.com/acme/widgets/issues/9001#issuecomment-1):\n> No stacked branches.\n'), "the brief carries the maintainer's recorded words and links them");
   assert.ok(run.brief(run.readRecord(record), p6File, 101, [requestOf({ state: "accepted", words: [] })], defaults).includes('asked "Should branches stack?"; the maintainer accepted the recommendation, A · No stacking, by closing without comment at 2026-11-13 16:10 UTC.'), "a close without comment carries the accepted recommendation");
-  for (const needle of ["#101", "a sub-issue of issue #100", "The design of record is the body of issue #100, as its template structures it", "coordinator session local_a", "claude-cli, model claude-opus-5-6 at effort medium in permission mode bypassPermissions", defaults.routes.claude[0].selfCheck, "never substitute", "resolve-issue", wt101, "fix/101-thing", artifacts, "coordinator's decision", "machine-wide reviewer and test reservations", "Never merge", ...run.REPORT_FIELDS]) assert.ok(text.includes(needle), `brief names ${needle}`);
+  for (const needle of ["#101", "a sub-issue of issue #100", "The design of record is the body of issue #100, as its template structures it", "coordinator session local_a", "claude-cli, model claude-opus-5-6 at effort medium in permission mode bypassPermissions", defaults.routes.claude[0].selfCheck, "never substitute", "resolve-issue", wt101, "fix/101-thing", "resolve-issue's allocator, naming with --scratch the scratch directory your runner gave your own session", "coordinator's decision", "machine-wide reviewer and test reservations", "Never merge", ...run.REPORT_FIELDS]) assert.ok(text.includes(needle), `brief names ${needle}`);
 
   const p7File = write("plan7.json", plan());
   rev = mutate(rev, (r) => run.adopt(r, { plan: p7File, ticket: 104, handleKind: "session", handle: "local_w104", route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree: path.join(tmp, "wt-104") }));
@@ -879,13 +882,15 @@ try {
   assert.equal(run.readRecord(record).diskRecoveries.length, 1);
 
   const artifactDir = (issue, name, owner = { issue }) => {
-    const dir = path.join(artifacts, `writer-${issue}-${name}`);
+    const dir = path.join(folder101, `writer-${issue}-${name}`);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify(owner));
     fs.writeFileSync(path.join(dir, "evidence.png"), "bytes");
     return dir;
   };
   const gone101 = artifactDir(101, "a"), busy101 = artifactDir(101, "b"), mislabelled101 = artifactDir(101, "c", { issue: 7 }), other = artifactDir(777, "d");
+  const scratchRecord = path.join(folder101, "scratch-a.json");
+  fs.writeFileSync(scratchRecord, JSON.stringify({ issue: 101, scratch: artifacts }));
   assert.throws(() => mutate(rev, (r) => run.cleanArtifacts(r, { ticket: 104 })), /still has a writer/, "a ticket with a writer keeps its artifacts");
   assert.throws(() => mutate(rev, (r) => run.cleanArtifacts(r, { ticket: 101 })), /pending start/, "a ticket with a pending start keeps its artifacts");
   rev = mutate(rev, (r) => run.withdraw(r, { ticket: 101, evidence: "the brief's claim started no writer" }));
@@ -893,11 +898,12 @@ try {
   rev = cleaned.record.revision;
   assert.ok(cleaned.output.removed.includes(gone101), JSON.stringify(cleaned.output));
   assert.ok(cleaned.output.removed.filter((d) => d !== gone101).every((d) => path.basename(d).startsWith("launch-101-")), "clean-artifacts removed more than the ticket's writer and launch directories");
-  assert.ok(!fs.readdirSync(artifacts).some((name) => name.startsWith("launch-101-")), "a launch directory of the released ticket survived");
+  assert.ok(![artifacts, folder101].some((dir) => fs.readdirSync(dir).some((name) => name.startsWith("launch-101-"))), "a launch directory of the released ticket survived");
   assert.deepEqual(cleaned.output.kept.map((k) => [path.basename(k.dir), k.reason.split(" ").slice(0, 3).join(" ")]).sort(), [["writer-101-b", "its path is"], ["writer-101-c", "its owner.json names"]]);
   assert.ok(!fs.existsSync(gone101) && fs.existsSync(busy101) && fs.existsSync(mislabelled101) && fs.existsSync(other), "clean-artifacts removed the wrong directories");
+  assert.ok(fs.existsSync(scratchRecord), "clean-artifacts leaves the ticket's scratch records");
   assert.equal(run.readRecord(record).log.filter((e) => e.event === "artifacts-cleaned").length, 1);
-  rev = mutate(rev, (r) => run.claim(r, { plan: write("plan6b.json", plan()), ticket: 101, worktree: wt101, branch: "fix/101-thing", artifactParent: artifacts }));
+  rev = mutate(rev, (r) => run.claim(r, { plan: write("plan6b.json", plan()), ticket: 101, worktree: wt101, branch: "fix/101-thing" }));
   assert.equal(run.readRecord(record).tickets[101].pending.operation, "dispatch", "the brief's claim is restored for the checks below");
 
   const lock = `${record}.lock`;
@@ -917,9 +923,9 @@ try {
   assert.equal(actions(unlisted)[101], "decision-needed", "a pending start outside the parent issue is reported");
   assert.equal(unlisted.concurrency.active, 3, "and still occupies capacity beside #104 and #110");
   const p8File = write("plan8.json", plan({ record: widened(8) }));
-  assert.throws(() => mutate(rev, (r) => run.claim(r, { plan: p8File, ticket: 103, worktree: wt103, branch: "fix/103-thing", artifactParent: artifacts })), /already exists; adopt/, "existing work is adopted, never claimed for a second writer");
+  assert.throws(() => mutate(rev, (r) => run.claim(r, { plan: p8File, ticket: 103, worktree: wt103, branch: "fix/103-thing" })), /already exists; adopt/, "existing work is adopted, never claimed for a second writer");
   const wt109 = path.join(tmp, "wt-109");
-  rev = mutate(rev, (r) => run.claim(r, { plan: p8File, ticket: 109, worktree: wt109, branch: "feat/109-thing", artifactParent: artifacts }));
+  rev = mutate(rev, (r) => run.claim(r, { plan: p8File, ticket: 109, worktree: wt109, branch: "feat/109-thing" }));
   git(checkout, "worktree", "add", "-q", "-b", "feat/109-thing", wt109);
   const admin = git(wt109, "rev-parse", "--path-format=absolute", "--git-dir");
   const before = fs.readdirSync(admin).sort();
@@ -1097,7 +1103,7 @@ try {
     const slicePlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-6", [212])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(slicePlan)[211], actions(slicePlan)[212]], ["blocked-route", "dispatch"]);
     const taskPlanFile = write("plan-200.json", slicePlan);
-    run.updateRecord(taskRecord, { expectRevision: 1, coordinator: "local_a" }, (r) => run.claim(r, { plan: taskPlanFile, ticket: 212, worktree: path.join(tmp, "wt-212"), branch: "fix/212-thing", artifactParent: artifacts }));
+    run.updateRecord(taskRecord, { expectRevision: 1, coordinator: "local_a" }, (r) => run.claim(r, { plan: taskPlanFile, ticket: 212, worktree: path.join(tmp, "wt-212"), branch: "fix/212-thing" }));
     const taskBrief = run.brief(run.readRecord(taskRecord), taskPlanFile, 212, [], defaults);
     assert.match(taskBrief, /You are the writer for acme\/widgets ticket #212 \(slice with bugs\), a sub-issue of Task #200, coordinated by/);
     assert.match(taskBrief, /Your PR also delivers #213, #214 \(sub-issues of #212, or tickets its body or PR closes\), never dispatched to another writer, so the PR body carries a closing reference for each of them beside the one for #212/);
@@ -1308,7 +1314,7 @@ try {
     const splitSnapshot = parentSnapshot(6, [{ ...ticket(7), parent: 6 }]);
     const splitPlanFile = write("split-plan.json", run.planDispatch({ record: splitRecord, snapshot: splitSnapshot, preflights: [available("claude-cli", "claude-opus-5-6", [7])], freeBytes: 100 * GB, defaults }));
     assert.match(readJsonFile(splitPlanFile).remaining[0], /on the slice's ticket, its review thread\.$/);
-    run.updateRecord(file, { expectRevision: 1, coordinator: "local_split" }, (r) => run.claim(r, { plan: splitPlanFile, ticket: 7, worktree: path.join(dir, "wt-7"), branch: "feat/7-thing", artifactParent: dir }));
+    run.updateRecord(file, { expectRevision: 1, coordinator: "local_split" }, (r) => run.claim(r, { plan: splitPlanFile, ticket: 7, worktree: path.join(dir, "wt-7"), branch: "feat/7-thing" }));
     {
       const listedWith8 = [pr(701, "feat/7-thing", "shared", [ref(INTERNAL, 7), ref(INTERNAL, 8)])];
       const { client: split8 } = ghCalls({ repository: "acme/widgets", ticketsRepository: INTERNAL }, replies(listedWith8, { [`repos/${INTERNAL}/issues/7/comments`]: [] }));
@@ -1390,7 +1396,7 @@ try {
     const legacyPlan = readJsonFile(legacyPlanFile);
     assert.deepEqual(actions(legacyPlan), { 1901: "done", 1902: "dispatch" });
     assert.equal(legacyPlan.remaining[0], "Review rounds, extensions and acceptance of unreviewed corrections are the coordinator's decision; the coordinator publishes each decision with review-checkpoint.mjs on the PR.");
-    const claimed = run.updateRecord(file, { expectRevision: 119, coordinator: "local_legacy" }, (r) => run.claim(r, { plan: legacyPlanFile, ticket: 1902, worktree: path.join(dir, "wt-1902"), branch: "feat/1902-thing", artifactParent: dir }));
+    const claimed = run.updateRecord(file, { expectRevision: 119, coordinator: "local_legacy" }, (r) => run.claim(r, { plan: legacyPlanFile, ticket: 1902, worktree: path.join(dir, "wt-1902"), branch: "feat/1902-thing" }));
     assert.equal(claimed.record.revision, 120);
     assert.ok(!("ticketsRepository" in claimed.record), "a change adds no tickets repository to the record");
     const legacyBrief = run.brief(run.readRecord(file), legacyPlanFile, 1902, [], defaults);
@@ -1403,7 +1409,7 @@ try {
   }
 
   const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", windowsHide: true });
-  const refused = cli("claim", "--record", record, "--coordinator", "local_a", "--expect-revision", String(rev - 1), "--plan", p8File, "--ticket", "108", "--worktree", path.join(tmp, "wt-108"), "--branch", "fix/108-thing", "--artifact-parent", artifacts);
+  const refused = cli("claim", "--record", record, "--coordinator", "local_a", "--expect-revision", String(rev - 1), "--plan", p8File, "--ticket", "108", "--worktree", path.join(tmp, "wt-108"), "--branch", "fix/108-thing");
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, new RegExp(`at revision ${rev}, not ${rev - 1}`));
   assert.equal(run.readRecord(record).revision, rev);
@@ -1507,7 +1513,7 @@ try {
     const f = fresh("r1");
     const snap = snapshotOf(300, [{ ...ticket(301), parent: 300 }]);
     const pre = [available("claude-cli", "claude-opus-5-6", [301])];
-    f.change((r) => run.claim(r, { plan: write("r1-plan.json", planOf(f, snap, { preflights: pre })), ticket: 301, worktree: path.join(f.dir, "wt-301"), branch: "fix/301-thing", artifactParent: f.artifacts }));
+    f.change((r) => run.claim(r, { plan: write("r1-plan.json", planOf(f, snap, { preflights: pre })), ticket: 301, worktree: path.join(f.dir, "wt-301"), branch: "fix/301-thing" }));
     const stop = path.join(f.dir, "stop-301");
     const owner = f.change((r) => run.launch(r, { ticket: 301, executable: process.execPath, args: [standIn, "-p", "--model", "claude-opus-5-6", "--effort", "medium", "--permission-mode", "bypassPermissions", "--stop", stop], prompt })).owner;
     started.push({ stop, pid: owner.handle.pid });
@@ -1583,15 +1589,15 @@ try {
     const planFile = write("r4-plan.json", planOf(f, snap, { preflights: pre }));
     const entry = readJsonFile(planFile).tickets.find((t) => t.number === 401);
     assert.deepEqual([entry.action, entry.continueWith.route], ["adopt-pr", "claude-cli"]);
-    assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", artifactParent: f.artifacts, operation: "continue" })), /--evidence must say/);
-    assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-other", artifactParent: f.artifacts, operation: "continue", evidence: "x" })), /existing branch fix\/401-thing/);
-    f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", artifactParent: f.artifacts, operation: "continue", evidence: "the previous writer's session is archived" }));
+    assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", operation: "continue" })), /--evidence must say/);
+    assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-other", operation: "continue", evidence: "x" })), /existing branch fix\/401-thing/);
+    f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", operation: "continue", evidence: "the previous writer's session is archived" }));
     const pending = run.readRecord(f.file).tickets[401].pending;
     assert.deepEqual([pending.operation, pending.route, pending.continues.pr], ["dispatch", "claude-cli", 801]);
     assert.match(run.brief(run.readRecord(f.file), planFile, 401, [], defaults), /checked out from the existing origin branch on branch fix\/401-thing and its PR #801\./);
     const plan2 = write("r4-plan2.json", planOf(f, snap, { preflights: pre }));
-    assert.throws(() => f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: path.join(f.dir, "elsewhere"), branch: "feat/402-thing", artifactParent: f.artifacts, operation: "continue", evidence: "ended" })), /one the plan found for #402/);
-    f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: wt, branch: "feat/402-thing", artifactParent: f.artifacts, operation: "continue", evidence: "ended" }));
+    assert.throws(() => f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: path.join(f.dir, "elsewhere"), branch: "feat/402-thing", operation: "continue", evidence: "ended" })), /one the plan found for #402/);
+    f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: wt, branch: "feat/402-thing", operation: "continue", evidence: "ended" }));
     assert.match(run.brief(run.readRecord(f.file), plan2, 402, [], defaults), new RegExp(`Continue the existing work in ${wt.replace(/[\\.]/g, (c) => `\\${c}`)} on branch feat/402-thing`));
   }
 
@@ -1638,7 +1644,7 @@ try {
     assert.equal(freed.tickets.find((t) => t.number === 701).continueWith.route, "claude-cli");
     assert.match(freed.tickets.find((t) => t.number === 702).continueBlocked, /1 other writers, .* fill the limit of 1/, "the ended writer's ticket waits for the other ticket's possibly running writer");
     const planFile = write("r7-plan.json", run.planDispatch({ record: run.readRecord(f.file), snapshot: snapshotOf(300, [{ ...ticket(701), parent: 300, prs: [pr(701)] }, { ...ticket(703), parent: 300, prs: [pr(703)] }]), preflights: pre, freeBytes: 100 * GB, defaults }));
-    f.change((r) => run.claim(r, { plan: planFile, ticket: 701, worktree: path.join(f.dir, "wt-701"), branch: "fix/701-thing", artifactParent: f.artifacts, operation: "continue", evidence: "archived" }));
+    f.change((r) => run.claim(r, { plan: planFile, ticket: 701, worktree: path.join(f.dir, "wt-701"), branch: "fix/701-thing", operation: "continue", evidence: "archived" }));
     const after = run.planDispatch({ record: { ...run.readRecord(f.file), concurrency: { limit: 1, basis: "test" } }, snapshot: snapshotOf(300, [{ ...ticket(701), parent: 300, prs: [pr(701)] }, { ...ticket(703), parent: 300, prs: [pr(703)] }]), preflights: pre, freeBytes: 100 * GB, defaults });
     assert.match(after.tickets.find((t) => t.number === 703).continueBlocked, /fill the limit of 1/, "a claimed continuation holds its place");
   }
@@ -1651,7 +1657,7 @@ try {
     const second = path.join(f.artifacts, "b.json");
     run.initRecord({ record: second, checkout: f.dir, repository: "acme/widgets", issue: 300, coordinator: "local_b", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #300.", concurrency: 1, takeover: true, observations: { sessions: { local_r: { state: "archived" } } } }, { defaults, freeBytes: 40 * GB, totalMemory: 64 * GB });
     assert.equal(run.readRecord(second).revision, 1, "the new run also starts at revision 1");
-    assert.throws(() => run.updateRecord(second, { expectRevision: 1, coordinator: "local_b" }, (r) => run.claim(r, { plan: oldPlan, ticket: 1202, worktree: path.join(f.dir, "wt-1202"), branch: "fix/1202-thing", artifactParent: f.artifacts })), /made for another run/);
+    assert.throws(() => run.updateRecord(second, { expectRevision: 1, coordinator: "local_b" }, (r) => run.claim(r, { plan: oldPlan, ticket: 1202, worktree: path.join(f.dir, "wt-1202"), branch: "fix/1202-thing" })), /made for another run/);
   }
 
   {
@@ -1659,7 +1665,7 @@ try {
     const pr = { number: 1301, state: "OPEN", isDraft: true, branch: "fix/1301-thing", head: "h", rounds: 1 };
     const snapNew = snapshotOf(300, [{ ...ticket(1301), parent: 300 }]);
     const pre = [available("claude-cli", "claude-opus-5-6", [1301])];
-    f.change((r) => run.claim(r, { plan: write("r12-plan.json", planOf(f, snapNew, { preflights: pre })), ticket: 1301, worktree: path.join(f.dir, "wt-1301"), branch: "fix/1301-thing", artifactParent: f.artifacts }));
+    f.change((r) => run.claim(r, { plan: write("r12-plan.json", planOf(f, snapNew, { preflights: pre })), ticket: 1301, worktree: path.join(f.dir, "wt-1301"), branch: "fix/1301-thing" }));
     fs.mkdirSync(run.launchDirOf(run.readRecord(f.file).tickets[1301].pending, 1301), { recursive: true });
     assert.equal(f.change((r) => run.reconcile(r, { ticket: 1301, census: () => [] })).outcome, "not running");
     const withPr = snapshotOf(300, [{ ...ticket(1301), parent: 300, prs: [pr] }]);
@@ -1763,7 +1769,7 @@ try {
     const f = fresh("r17");
     const withPr = snapshotOf(300, [{ ...ticket(2001), parent: 300, prs: [{ number: 2101, state: "OPEN", isDraft: true, branch: "fix/2001-thing", head: "h", rounds: 1 }] }, { ...ticket(2002), parent: 300 }]);
     const pre = [available("claude-cli", "claude-opus-5-6", [2001, 2002])];
-    f.change((r) => run.claim(r, { plan: write("r17-plan.json", planOf(f, withPr, { preflights: pre })), ticket: 2001, worktree: path.join(f.dir, "wt-2001"), branch: "fix/2001-thing", artifactParent: f.artifacts, operation: "continue", evidence: "the previous writer's session is archived" }));
+    f.change((r) => run.claim(r, { plan: write("r17-plan.json", planOf(f, withPr, { preflights: pre })), ticket: 2001, worktree: path.join(f.dir, "wt-2001"), branch: "fix/2001-thing", operation: "continue", evidence: "the previous writer's session is archived" }));
     assert.equal(f.change((r) => run.reconcile(r, { ticket: 2001 })).outcome, "not started");
     const after = run.planDispatch({ record: { ...run.readRecord(f.file), concurrency: { limit: 1, basis: "test" } }, snapshot: withPr, preflights: pre, freeBytes: 100 * GB, defaults });
     assert.equal(after.concurrency.active, 0, "neither the never-started continuation nor the ended writer holds a place");
@@ -1862,7 +1868,7 @@ try {
     const f = fresh("filed");
     const pre = [available("claude-cli", "claude-opus-5-6", [3001, 3003])];
     assert.ok(run.REPORT_FIELDS.includes("filed"), "the report has a field for filed tickets");
-    const claimed = f.change((r) => run.claim(r, { plan: write("filed-plan.json", planOf(f, snapshotOf(300, [{ ...ticket(3001), parent: 300 }]), { preflights: pre })), ticket: 3001, worktree: path.join(f.dir, "wt-3001"), branch: "fix/3001-thing", artifactParent: f.artifacts }));
+    const claimed = f.change((r) => run.claim(r, { plan: write("filed-plan.json", planOf(f, snapshotOf(300, [{ ...ticket(3001), parent: 300 }]), { preflights: pre })), ticket: 3001, worktree: path.join(f.dir, "wt-3001"), branch: "fix/3001-thing" }));
     assert.deepEqual(claimed.reportFields, run.REPORT_FIELDS, "the claim keeps the fields its brief asks for");
     f.change((r) => { const t = r.tickets[3001]; t.owner = { ...t.pending, handle: { kind: "session", id: "local_w3001" }, since: new Date().toISOString() }; t.pending = null; });
     const base = { model: "claude-opus-5-6", effort: "medium", permissionMode: "bypassPermissions", pr: 3901, reviewedHead: "abc1234", rounds: { codex: 1 }, findings: "None", verification: "tests", ci: "test-suite passed", next: "none" };

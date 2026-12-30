@@ -140,7 +140,7 @@ try {
 
   const snap500 = { repository: "acme/widgets", issue: { number: 500, state: "open" }, originMain: "x", observedAt: "2026-10-12T00:00:00Z", tickets: [ticket(501), ticket(502), ticket(503, { prs: [{ number: 603, state: "OPEN", isDraft: true, branch: "feat/503-gamma", head: "a".repeat(40), rounds: 1 }] }), ticket(504)] };
   const plan501 = write("plan-501.json", run.planDispatch({ record: run.readRecord(rec500), snapshot: snap500, preflights: [available("claude-cli", [501, 502, 504])], freeBytes: 100 * GB, defaults, host: SRC }));
-  mutate(rec500, "local_src", (r) => run.claim(r, { plan: plan501, ticket: 501, worktree: path.join(tmp, "src-wt-501"), branch: "feat/501-alpha", artifactParent: srcPrivate, host: SRC }));
+  mutate(rec500, "local_src", (r) => run.claim(r, { plan: plan501, ticket: 501, worktree: path.join(tmp, "src-wt-501"), branch: "feat/501-alpha", host: SRC }));
   assert.equal(run.readRecord(rec500).tickets[501].pending.host, SRC, "the claim records the host it was made on");
   mutate(rec500, "local_src", (r) => { r.authority = { ...r.authority, merge: "delegated by the maintainer to local_src" }; });
   const intentSaved = cp.ensureSaved(rec500, { coordinator: "local_src", github, host: SRC });
@@ -293,7 +293,7 @@ try {
   assert.equal(entry503.action, "adopt-pr");
   assert.equal(entry503.continueWith.model, "gpt-6.2-sol");
   const cplanFile = write("cplan.json", cplan);
-  mutate(rec500d, "local_dst", (r) => run.claim(r, { plan: cplanFile, ticket: 503, worktree: path.join(tmp, "dst-wt-503"), branch: "feat/503-gamma", artifactParent: dstPrivate, operation: "continue", evidence: "released after the maintainer's observation on src-host", host: DST }));
+  mutate(rec500d, "local_dst", (r) => run.claim(r, { plan: cplanFile, ticket: 503, worktree: path.join(tmp, "dst-wt-503"), branch: "feat/503-gamma", operation: "continue", evidence: "released after the maintainer's observation on src-host", host: DST }));
   const brief503 = run.brief(run.readRecord(rec500d), cplanFile, 503, [], defaults);
   assert.match(brief503, /branch feat\/503-gamma and its PR #603\./);
   assert.ok(!brief503.includes("local_w503"), "the new writer is never given the old writer's session as its own");
@@ -361,7 +361,7 @@ try {
   const start700 = (number, slug) => {
     const plan = write(`plan-${number}.json`, run.planDispatch({ record: run.readRecord(rec700), snapshot: snap700, preflights: [astra([701, 702, 703])], freeBytes: 100 * GB, defaults, host: SRC }));
     const worktree = path.join(tmp, `src-wt-${number}`);
-    mutate(rec700, "local_src7", (r) => run.claim(r, { plan, ticket: number, worktree, branch: `feat/${number}-${slug}`, artifactParent: srcPrivate, host: SRC }));
+    mutate(rec700, "local_src7", (r) => run.claim(r, { plan, ticket: number, worktree, branch: `feat/${number}-${slug}`, host: SRC }));
     git(src, "worktree", "add", "-q", "-b", `feat/${number}-${slug}`, worktree, "main");
     mutate(rec700, "local_src7", (r) => run.launched(r, { ticket: number, handleKind: "task", handle: `task-${number}`, host: SRC }));
     return worktree;
@@ -908,7 +908,7 @@ try {
   assert.throws(() => cp.main(["resume", "--record", path.join(dstPrivate, "run-800b.json"), "--checkout", dst, "--repo", "acme/widgets", "--issue", "800", "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-6", "--coordinator-effort", "high", "--invocation", "Use orchestrate-issues for #800."], { github }), /--slug must be two to four lowercase words/);
   const snap800 = { repository: "acme/widgets", issue: { number: 800, state: "open" }, originMain: "x", tickets: [ticket(801, { parent: 800 })] };
   const plan800 = write("plan-800.json", run.planDispatch({ record: run.readRecord(rec800), snapshot: snap800, preflights: [available("claude-cli", [801])], freeBytes: 100 * GB, defaults }));
-  const claim800 = () => run.main(["claim", "--record", rec800, "--coordinator", "local_cli", "--expect-revision", String(rev(rec800)), "--plan", plan800, "--ticket", "801", "--worktree", path.join(tmp, "dst-wt-801"), "--branch", "feat/801-cli", "--artifact-parent", dstPrivate], { defaults, github });
+  const claim800 = () => run.main(["claim", "--record", rec800, "--coordinator", "local_cli", "--expect-revision", String(rev(rec800)), "--plan", plan800, "--ticket", "801", "--worktree", path.join(tmp, "dst-wt-801"), "--branch", "feat/801-cli"], { defaults, github });
   const unavailable = () => { throw new Error("fixture host memory sample unavailable"); };
   const remoteCheckpoint800 = () => cp.fetchState(dst, "origin", "acme/widgets", 800).commit;
   const beforeClaim800 = run.readRecord(rec800);
@@ -978,7 +978,7 @@ try {
   let seenAtOpen = null;
   const runners = { open: () => { seenAtOpen = cp.fetchState(dst, "origin", "acme/widgets", 800).checkpoint.tickets[802].owner.opened.steps.at(-1); return { requested: true, pid: 1 }; } };
   const endedWriter = (n) => {
-    withWriterMemory(() => cli("claim", "--plan", cliPlan(), "--ticket", String(n), "--worktree", path.join(tmp, `dst-wt-${n}`), "--branch", `feat/${n}-ended`, "--artifact-parent", dstPrivate));
+    withWriterMemory(() => cli("claim", "--plan", cliPlan(), "--ticket", String(n), "--worktree", path.join(tmp, `dst-wt-${n}`), "--branch", `feat/${n}-ended`));
     const launchDir = run.launchDirOf(run.readRecord(rec800).tickets[n].pending, n);
     const spawner = () => { fs.writeFileSync(path.join(launchDir, "out.jsonl"), `${JSON.stringify({ type: "system", subtype: "init", session_id: `00000000-0000-4000-8000-000000000${n}` })}\n`); return { started: true, pid: 2 ** 24 + n * 4 }; };
     mutate(rec800, "local_cli", (r) => run.launch(r, { ticket: n, executable: process.execPath, args: ["-p", "--model", "claude-opus-5-6", "--effort", "medium", "--permission-mode", "bypassPermissions"], prompt: plan800, spawner }));
