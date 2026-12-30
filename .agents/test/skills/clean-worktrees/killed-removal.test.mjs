@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LOG_NAME, liveDeps, main, readLogRows } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
+import { killedTreeView } from "../../../skills/clean-worktrees/killed-removal.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const STATES = ["git-gone", "git-kept", "record-gone", "both-gone"];
@@ -173,13 +174,26 @@ for (const state of STATES) {
     const applied = await f.run("apply");
     f.stays(applied, [late, "b.txt"]);
     assert.ok(f.rowsOf(applied.out).some((l) => /^kept\s/.test(l) && l.includes(late)), applied.out);
-    if (state !== "both-gone") {
-      const named = await f.run("name");
-      f.stays(named, [late, "b.txt"]);
-      assert.ok(named.status === 1 && named.out.includes(late) && named.out.includes("nothing was touched"), named.out);
-    }
+    const named = await f.run("name");
+    f.stays(named, [late, "b.txt"]);
+    assert.ok(named.status === 1 && named.out.includes(late) && named.out.includes("nothing was touched"), named.out);
     fs.unlinkSync(path.join(f.tree, late));
     f.finished(await f.run("apply"));
+  });
+
+  await check(`${state}: a file written between the first look and the deletion keeps the directory`, async () => {
+    const f = fixture();
+    f.kill(state);
+    const late = path.join("node_modules", "late.js");
+    let looks = 0;
+    const writtenSince = async (...args) => {
+      const seen = await liveDeps.writtenSince(...args);
+      if (++looks === 1) fs.writeFileSync(path.join(f.tree, late), "work\n");
+      return seen;
+    };
+    const r = await f.run("apply", { writtenSince });
+    f.stays(r, [late, "b.txt"]);
+    assert.ok(f.rowsOf(r.out).some((l) => /^kept\s/.test(l) && l.includes(late)), r.out);
   });
 
   await check(`${state}: another directory at the same path is not finished`, async () => {
@@ -233,6 +247,49 @@ for (const state of ["git-gone", "git-kept"]) {
     assert.match(applied.out, /^kept\s.*1 commit not on origin\/main/m);
     f.finished(await f.run("name"));
     assert.ok(f.hasBranch(), "the unmerged branch went too");
+  });
+}
+
+await check("git-gone: the .git that git's record stands in for is read from the disk once one is there", async () => {
+  const f = fixture();
+  f.kill("git-gone");
+  const dotGit = path.join(f.tree, ".git");
+  const { readFile } = killedTreeView(f.tree, f.record, liveDeps);
+  assert.equal(readFile(dotGit), `gitdir: ${f.record}\n`);
+  fs.writeFileSync(dotGit, "gitdir: elsewhere\n");
+  assert.equal(readFile(dotGit), "gitdir: elsewhere\n");
+  fs.unlinkSync(dotGit);
+  fs.mkdirSync(dotGit);
+  assert.throws(() => readFile(dotGit), { code: "EISDIR" });
+});
+
+await check("git-gone: a deleted file whose name starts with a space does not hold the removal up", async () => {
+  const f = fixture();
+  fs.writeFileSync(path.join(f.tree, " lead.txt"), "l\n");
+  git(f.tree, "add", "-A");
+  git(f.tree, "commit", "-q", "-m", "a name with a space");
+  git(f.tree, "push", "-q", "origin", `${f.branch}:main`);
+  git(f.repo, "fetch", "-q", "origin");
+  f.kill("git-gone");
+  fs.unlinkSync(path.join(f.tree, " lead.txt"));
+  f.finished(await f.run("apply"));
+});
+
+for (const [what, put] of [
+  ["a repository", (p) => fs.mkdirSync(p)],
+  ["another repository's .git file", (p) => fs.writeFileSync(p, "gitdir: elsewhere\n")],
+]) {
+  await check(`git-gone: ${what} put there after the first look keeps the directory`, async () => {
+    for (const how of ["apply", "name"]) {
+      const f = fixture();
+      f.kill("git-gone");
+      const dotGit = path.join(f.tree, ".git");
+      const writtenSince = async () => {
+        if (!fs.existsSync(dotGit)) put(dotGit);
+        return null;
+      };
+      f.stays(await f.run(how, { writtenSince }), [".git", "b.txt"]);
+    }
   });
 }
 

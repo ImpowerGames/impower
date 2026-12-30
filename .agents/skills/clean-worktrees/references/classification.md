@@ -41,7 +41,7 @@ A run killed while it removes a worktree leaves `removing` as the log's last row
 - while git holds the record, `git status` reports nothing but deleted files. It is asked through that record, on a temporary copy of its index in which the missing files count as unchanged, so a deleted `.gitignore` still applies. A modified, staged or untracked file refuses as in any worktree, and so do the other rules on this page: a full run still needs the branch merged;
 - once git has dropped the record, the `.git` left there, if any, names that dropped record.
 
-Such a tree is deleted directly, links unlinked first, and then its record is dropped. `--remove` takes a directory with neither a record nor a `.git` whatever its dates, as it takes any directory that is not a worktree. A run that keeps it, fails or is killed again leaves the `removing` row in force, so a later run finishes it. A directory with an ignored folder whose own untracked `.gitignore` was already deleted reads as untracked and stays for a person. So does one an older version of this script logged as `kept` after the kill.
+Such a tree is deleted directly, links unlinked first, and then its record is dropped. A run that keeps it, fails or is killed again leaves the `removing` row in force, so a later run finishes it. A directory with an ignored folder whose own untracked `.gitignore` was already deleted reads as untracked and stays for a person. So does one with a read-only file that a program held open while git tried to delete it, since that changes the file's date. So does one an older version of this script logged as `kept` after the kill.
 
 ### What a removal by name refuses
 

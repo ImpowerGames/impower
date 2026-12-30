@@ -15,7 +15,7 @@ export async function writtenSince(dir, sinceMs, stop = () => false) {
     for (const item of await fs.promises.readdir(at, { withFileTypes: true })) {
       const p = path.join(at, item.name);
       if (item.isDirectory()) dirs.push(p);
-      else if (!item.isSymbolicLink() && !item.name.endsWith(".stackdump")) files.push(p);
+      else if (!item.name.endsWith(".stackdump")) files.push(p);
     }
     for (let i = 0; i < files.length; i += BATCH) {
       const batch = files.slice(i, i + BATCH);
@@ -42,7 +42,8 @@ function copyOfRecord(gitDir, tempRoot) {
   }
 }
 
-const deletedIn = (gitDir, tree, deps) => deps.exec("git", onTree(gitDir, tree, ["ls-files", "-z", "--deleted"]), tree);
+const deletedIn = (gitDir, tree, deps) => deps.exec("git", onTree(gitDir, tree, ["ls-files", "-z", "-t", "--deleted"]), tree);
+const pathsIn = (tagged) => tagged.split("\0").filter((item) => item.startsWith("R ")).map((item) => `${item.slice(2)}\0`).join("");
 
 function statusWithoutDeletions(gitDir, tree, args, deps) {
   let copy;
@@ -51,7 +52,7 @@ function statusWithoutDeletions(gitDir, tree, args, deps) {
     const deleted = deletedIn(copy, tree, deps);
     if (deleted.status !== 0) return deleted;
     if (deleted.out) {
-      const marked = deps.exec("git", onTree(copy, tree, ["update-index", "-z", "--skip-worktree", "--stdin"]), tree, undefined, deleted.out);
+      const marked = deps.exec("git", onTree(copy, tree, ["update-index", "-z", "--skip-worktree", "--stdin"]), tree, undefined, pathsIn(deleted.out));
       if (marked.status !== 0) return marked;
     }
     return deps.exec("git", onTree(copy, tree, args), tree);
@@ -74,7 +75,14 @@ export function killedTreeView(tree, gitDir, deps, runAsync) {
       if (!inTree(cmd, cwd)) return runAsync(deps, cmd, args, cwd, ...rest);
       return args[0] === "status" ? statusWithoutDeletions(gitDir, tree, args, deps) : runAsync(deps, cmd, onTree(gitDir, tree, args), cwd, ...rest);
     },
-    readFile: (p) => (samePath(p, path.join(tree, ".git")) ? `gitdir: ${gitDir}\n` : deps.readFile(p)),
+    readFile: (p) => {
+      try {
+        return deps.readFile(p);
+      } catch (err) {
+        if (err.code !== "ENOENT" || !samePath(p, path.join(tree, ".git"))) throw err;
+        return `gitdir: ${gitDir}\n`;
+      }
+    },
   };
 }
 

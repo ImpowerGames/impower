@@ -1593,6 +1593,8 @@ export async function removeWorktree(entry, ctx, deps, { mergedPr = null, starti
   }
   const changed = changedReason(abs, entry, ctx, deps);
   if (changed) return kept(`changed since it was classified: ${changed}; the tree is untouched`);
+  const written = entry.killed ? await writtenReason(abs, entry.killed.since, deps) : null;
+  if (written) return kept(`changed since it was classified: ${written}; the tree is untouched`);
   starting();
   const held = await probeHeld(abs, deps);
   if (held) return held;
@@ -1754,7 +1756,6 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
   if (!entry && deps.isLink(abs)) die(`${rel} is itself a link, and unlinking the links inside it would act on what it points at, wherever that is; remove the link by hand; nothing was touched`);
   if (entry?.prunable && !killed) die(`${rel} is a worktree git can no longer read (${entry.prunable}), so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   const strangeGit = () => !entry && deps.exists(path.join(abs, ".git")) && !((known?.dropped || rest) && namesDroppedRecord(abs, ctx, deps));
-  const datesFiles = Boolean(killed || (rest && (report || (!rest.dropped && deps.exists(path.join(abs, ".git"))))));
   if (strangeGit()) die(`${rel} holds a .git but is not a registered worktree, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   const live = Boolean(entry);
   const refuseDirty = () => {
@@ -1779,7 +1780,7 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
   if (blocked) die(`${rel}: ${blocked}; nothing was touched`);
   const embedded = repoReason(abs, scan, ctx, deps, { any: !live && !known });
   if (embedded) die(`${rel}: ${embedded}; nothing was touched`);
-  const written = datesFiles ? await writtenReason(abs, since, deps) : null;
+  const written = since ? await writtenReason(abs, since, deps) : null;
   if (written) die(`${rel}: ${written}; nothing was touched`);
   const finish = (decision, note, size) => {
     if (report) {
