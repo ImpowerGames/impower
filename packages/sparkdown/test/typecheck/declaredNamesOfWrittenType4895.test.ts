@@ -139,6 +139,20 @@ describe("a name that was not declared stays reported (I-4895)", { timeout: LIMI
     expect([await read("hero.ann", "yy"), await read("new hero.ann()", "yy"), await read("new hero()", "yy"), await read("hero.ann", "yz")]).toEqual([["held.p.yy"], ["held.p.yy"], ["held.p.yy"], ["held.p.yz"]]);
   });
 
+  test.each([
+    ["a table of the script", "p: Point = { x = 1 }", ["& local held: { read yy: any } = { yy = 1 }", "& held.yy = 2"], "held.yy"],
+    ["a union of the script", "p: Point = { x = 1 }", ["& local held: { read yy: any } | { yy: number } = { yy = 1 }", "& held.yy = 2"], "held.yy"],
+    ["an intersection that may be nil", "p: Point = { x = 1 }", ["& local held: ({ read yy: any } & { z: number })? = nil", "& if held then held.yy = 2 end"], "held.yy"],
+    ["the written type itself", "p: { x: number } | { read yy: any } = { x = 1 }", ["& hero.bob.p.yy = 3"], "hero.bob.p.yy"],
+  ])("a write to a read-only field of the same name in %s", async (_, declared, body, expected) => {
+    expect(await names(STRICT + holding(declared, "p { declare yy = 2 }", "& print(hero.bob.p.yy)", ...body))).toEqual([expected]);
+  });
+
+  test("a read of a missing name where nothing is declared", async () => {
+    const missing = ["& print((nil).yy)", "& local gone: nil = nil", "& print(gone.yy)", "& local either: { x: number } | { yy: number } = { x = 1 }", "& print(either.yy)"];
+    expect(await names(STRICT + holding(POINT, DECLARED, "& print(hero.bob.p.yy)", ...missing))).toEqual(["(nil).yy", "gone.yy", "either.yy"]);
+  });
+
   test("a write to a read-only field of the type", async () => {
     const text = holding("p: { read x: number } = { x = 1 }", DECLARED, "& hero.bob.p.yy = 3", "& hero.bob.p.x = 3");
     expect(await names(STRICT + text)).toEqual(["hero.bob.p.x"]);
