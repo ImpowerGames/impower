@@ -13,6 +13,7 @@ a-library-member-read-by-its-name-stays-the-library-s-after-a-s-b04c8d4e
 a-library-read-as-a-value-is-a-table
 a-library-read-as-a-value-stays-the-library-s-after-a-store-of-d1530687
 a-line-of-text-writes-a-very-small-number-as-tostring-does
+a-loop-that-calls-next-comes-to-each-entry-it-began-with-once
 a-method-call-of-a-userdata-asks-its-namecall-before-its-index
 a-named-function-differs-from-a-builtin
 a-named-function-differs-from-a-closure

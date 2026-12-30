@@ -609,6 +609,24 @@ print(t[1] .. t[2] .. t[3] .. tostring(t[4]) .. " " .. #t)`,
   ]);
 });
 
+describe("a loop that calls next, whose body gives each entry a new key", () => {
+  checks([
+    [
+      "a loop that calls next comes to each entry it began with once",
+      `local t = { a = 1, b = 2, c = 3, d = 4 }
+local visits, sum = 0, 0
+for k, v in next, t do
+  t[k] = nil
+  t[k .. "x"] = v
+  visits = visits + 1
+  sum = sum + v
+end
+print(visits .. " " .. sum)`,
+      "4 10",
+    ],
+  ]);
+});
+
 describe("a random number from 0 to 1", () => {
   checks([
     [
