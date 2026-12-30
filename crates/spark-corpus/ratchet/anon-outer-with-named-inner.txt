@@ -1,0 +1,7 @@
+basic-luau-line-59-shape-nested-fn-then-call-it
+inline-local-function-decl-inside-iife
+inline-non-local-function-decl-inside-iife
+multiline-local-function-decl-inside-iife
+regression-anonymous-fn-at-top-of-file-still-works
+regression-nested-named-function-not-in-iife-still-works
+regression-top-level-named-function-still-works

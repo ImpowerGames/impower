@@ -1,0 +1,10 @@
+a-call-returning-nothing-then-a-literal
+a-call-spreading-two-values
+a-member-the-replacement-lacks-with-its-own-arguments
+a-member-the-replacement-lacks-with-more-arguments-than-it-takes
+a-member-the-replacement-lacks-with-no-argument-raises
+a-variadic-member-s-replacement
+math-abs-3
+math-abs-3-2
+math-abs-raises
+two-literals

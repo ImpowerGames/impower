@@ -1,4 +1,5 @@
 a-single-const-still-declares-its-constant
+commas-inside-a-single-value-call-arguments-are-not-extra-values
 commas-inside-a-single-value-string-are-not-extra-values
 commas-inside-a-single-value-table-are-not-extra-values
 one-name-two-values-declares-its-names

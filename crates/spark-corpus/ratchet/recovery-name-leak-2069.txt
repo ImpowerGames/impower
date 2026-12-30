@@ -10,11 +10,16 @@ a-function-header-ending-in-a-colon-before-a-call-defines-the-f-37e67ee1
 a-function-header-ending-in-a-colon-defines-the-function-it-names
 a-function-header-ending-in-a-dot-defines-the-function-it-names
 a-function-header-with-no-method-name-leaves-a-const-of-its-rec-8f214dea
+a-function-header-with-no-method-name-leaves-a-const-that-is-fa-13f7ada6
+a-function-header-with-no-method-name-leaves-a-const-that-is-fa-9b5eeda3
 a-function-header-with-no-method-name-leaves-a-const-written-af-70ac1b97
 a-function-header-with-no-method-name-leaves-a-function-of-its-9467c1a3
 a-function-header-with-no-method-name-leaves-a-function-written-1696b6c2
 a-function-header-with-no-method-name-leaves-a-store-of-its-rec-5b2dd278
+a-function-header-with-no-method-name-leaves-a-store-that-is-fa-a505e1a9
+a-function-header-with-no-method-name-leaves-a-store-that-is-fa-fe6c9600
 a-function-header-with-no-method-name-leaves-a-store-written-af-b97a0f81
+a-generic-loop-with-no-first-variable-is-luau-s-syntax-error-al-e6282a28
 a-local-function-with-no-name-is-luau-s-syntax-error-alone-and-a99c7b93
 a-local-with-no-name-is-luau-s-syntax-error-alone-and-the-story-runs
 a-method-function-with-no-name-is-luau-s-syntax-error-alone-and-91f687d1

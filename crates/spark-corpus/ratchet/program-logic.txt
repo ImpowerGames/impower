@@ -3,6 +3,7 @@ emits-and-runs-a-local-the-parser-left-without-its-value
 emits-and-runs-an-assignment-the-parser-left-without-its-value
 emits-and-runs-several-locals-the-parser-left-without-its-value
 ends-a-while-body-s-local-with-its-pass
+shows-a-generic-for-over-a-table
 shows-a-loop-that-breaks-from-inside-a-nested-if
 shows-a-loop-that-continues-from-inside-a-nested-if
 shows-a-match-with-keyed-and-keyless-arms

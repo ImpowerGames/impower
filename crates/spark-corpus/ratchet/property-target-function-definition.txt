@@ -1,0 +1,10 @@
+equivalent-to-explicit-a-f-function-form
+multi-level-function-a-b-c-f-p
+multiple-args-function-a-f-p-q
+multiple-methods-on-the-same-table-both-colon-form
+self-is-bound-to-the-receiver
+self-property-reads-the-receiver-s-field
+self-user-arg-calls-luau-line-36-pattern
+simplest-function-a-f-end
+two-methods-on-the-same-table
+with-arg-function-a-f-p

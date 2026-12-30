@@ -1,8 +1,15 @@
 hides-a-library-member-named-like-a-builtin-method-from-a-dot-call
 hides-the-library-from-a-direct-call-in-a-closure-written-after-it
 hides-the-library-from-a-direct-call-in-a-local-function-writte-e90b1293
+hides-the-library-from-a-direct-call-in-its-scope
 hides-the-library-from-a-direct-call-inside-the-block-of-the-sc-298add7f
 hides-the-library-from-a-direct-call-written-after-it-a-function-name
 hides-the-library-from-a-direct-call-written-after-it-a-namespace
 hides-the-library-from-a-direct-call-written-after-it-tostring
 hides-the-library-from-the-call-shorthand-written-after-it
+leaves-the-builtin-to-a-call-written-before-it
+leaves-the-builtin-to-a-call-written-before-it-with-no-outer-local
+leaves-the-builtin-to-a-top-level-function
+leaves-the-outer-local-to-a-call-after-the-block-that-declared-it
+leaves-the-outer-local-to-a-call-written-before-it
+leaves-the-outer-local-to-a-closure-written-before-it

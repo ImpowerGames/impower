@@ -1,1 +1,9 @@
+iife-function-end-anon-fn-immediately-invoked
+iife-inside-assert-assert-function-return-x-end-x
+iife-inside-binary-op-arg-f-function-return-x-end-1
+iife-with-args-function-x-return-x-end-5
+local-fn-returning-passed-in-value-then-called
+named-fn-returning-anon-fn-chained-call-make-5
+named-fn-returning-anon-fn-two-step-f-make-f-5
+regression-single-call-f-a-still-works-no-chain
 three-level-chain-f-a-b-c-folds-into-nested-call-value-expressions

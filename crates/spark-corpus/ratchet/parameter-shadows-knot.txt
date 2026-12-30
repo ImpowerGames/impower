@@ -1,0 +1,4 @@
+closure-upval-as-parameter-named-after-a-top-level-function
+local-shadows-a-top-level-function
+parameter-shadows-a-top-level-function
+regression-top-level-callable-not-affected-if-no-shadowing

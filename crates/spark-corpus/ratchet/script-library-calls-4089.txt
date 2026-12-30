@@ -2,4 +2,15 @@ calls-nothing-when-the-table-has-no-such-member-a-const
 calls-nothing-when-the-table-has-no-such-member-a-local
 calls-nothing-when-the-table-has-no-such-member-a-store
 calls-nothing-when-the-table-has-no-such-member-an-assigned-global
+calls-the-library-s-function-then-the-script-s
+calls-the-library-s-function-where-the-argument-leaves-no-table
+calls-the-library-until-the-assignment-runs
+calls-the-local-in-a-match-arm-and-the-library-in-what-follows
+calls-the-local-in-an-if-and-the-library-after-it
+calls-the-script-s-functions-a-local
+passes-the-table-as-self-a-const
+passes-the-table-as-self-a-local
+passes-the-table-as-self-a-local-2
+passes-the-table-as-self-a-store
+passes-the-table-as-self-an-assigned-global
 runs-the-script-s-method-written-as-a-statement

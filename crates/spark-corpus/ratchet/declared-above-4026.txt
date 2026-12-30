@@ -1,1 +1,3 @@
+in-a-generic-loop-whose-variables-redeclare-a-local
+in-a-loop-that-redeclares-the-name-its-header-and-bodies-read
 in-the-condition-of-a-repeat-whose-body-redeclares-the-name

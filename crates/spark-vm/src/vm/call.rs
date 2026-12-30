@@ -589,7 +589,7 @@ impl Story {
         let first = self.stack.get(base).copied();
         let first = first.map(|first| self.heap.single(first));
         let named = first.and_then(|first| self.named_call(first));
-        if receiver == ReceiverPlace::Last {
+        if receiver == ReceiverPlace::Last && self.is_function(called) {
             self.drop_namespace(base);
         }
         self.calls = self.calls.saturating_add(1);

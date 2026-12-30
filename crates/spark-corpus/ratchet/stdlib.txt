@@ -1,0 +1,1 @@
+ipairs-over-an-empty-table-runs-zero-iterations

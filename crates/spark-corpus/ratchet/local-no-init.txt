@@ -1,0 +1,3 @@
+bare-local-doesn-t-leak-to-enclosing-scope
+declares-variable-initialized-to-nil
+subsequent-re-assignment-writes-to-the-local-not-a-new-global

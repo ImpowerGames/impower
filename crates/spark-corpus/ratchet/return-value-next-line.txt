@@ -1,0 +1,9 @@
+a-blank-line-between-return-and-its-value
+a-comment-after-return-and-on-the-line-before-the-value
+a-comment-and-then-end
+an-expression-on-the-next-line
+else-and-elseif-on-the-next-line
+end-on-the-next-line
+inside-an-if-block
+several-values-on-the-next-line
+until-on-the-next-line

@@ -3,6 +3,7 @@ in-a-scene-for-i-1-2-do-if-i-2-then-total-10-end-end
 in-a-scene-for-i-1-3-do-total-i-end
 in-a-scene-for-i-1-3-do-total-total-i-end
 in-a-scene-for-i-1-3-do-while-total-i-do-total-1-end-end
+in-a-scene-for-v-in-1-2-3-do-total-v-end
 in-a-scene-if-false-then-total-7-else-total-8-end
 in-a-scene-if-false-then-total-7-elseif-true-then-total-9-end
 in-a-scene-if-true-then-total-7-end

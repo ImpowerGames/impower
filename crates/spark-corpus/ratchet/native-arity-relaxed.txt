@@ -1,0 +1,6 @@
+compile-only-math-abs-with-0-args-produces-no-errors
+compile-only-math-max-with-0-args-produces-no-errors
+interpolation-unresolved-dotted-root-raises-lua-s-index-error
+regression-correct-arity-still-works
+regression-defined-dotted-path-still-resolves
+undefined-path-g-bar-reads-as-nil-at-runtime

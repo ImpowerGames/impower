@@ -4,9 +4,12 @@ a-field-write-through-a-local
 a-literal-key-compound-assignment-of-another-name-keeps-the-direct-call
 a-literal-key-multiple-assignment-of-another-name-keeps-the-direct-call
 a-multiple-assignment-through-a-local
+a-rawget-keeps-the-direct-call
+a-rawset-through-a-local
 a-store-through-a-local-of-another-table-keeps-the-direct-call
 a-string-key-index-write-through-a-local
 a-write-of-another-name
+a-write-through-a-builtin-s-result
 a-write-through-a-closure-s-result
 a-write-through-a-conditional-s-value
 a-write-through-a-global
@@ -18,6 +21,11 @@ a-write-through-a-returned-table
 a-write-through-a-stored-field
 a-write-through-a-table-s-field
 a-write-through-a-vararg
+a-write-through-getfenv-s-result
+a-write-through-the-result-of-a-parenthesized-getfenv
+a-write-through-the-result-of-getfenv-held-in-a-local
 a-write-through-the-second-name-of-a-local
+a-write-through-what-pcall-of-getfenv-returns
+a-write-through-what-rawset-returns
 an-index-read-keeps-the-direct-call
 an-index-write-with-a-local-key-through-a-local

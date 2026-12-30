@@ -1,0 +1,2 @@
+bare-call-fires-the-bound-external
+prefixed-call-still-works-regression-guard

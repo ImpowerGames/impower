@@ -1,1 +1,3 @@
 holds-nil-after-a-function-it-calls-leaves-scopes-text-and-frames-open
+is-one-error-at-the-statement-and-the-declarations-around-it-ho-b4ce4fb2
+is-one-error-on-its-value-and-gives-a-program-that-plays

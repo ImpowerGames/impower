@@ -257,6 +257,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_corpus::{Code, Function};
+    use spark_program::ReceiverPlace;
 
     use crate::fixture;
     use crate::native::{Builtin, Library, LibraryConstant, NativeContext, NativeFault};
@@ -294,6 +295,7 @@ mod tests {
         library.define("after", Builtin::new(after));
         library.define("sums.add", Builtin::new(keys));
         library.define("sums.far.sub", Builtin::new(keys));
+        library.define("sums.next", Builtin::new(after));
         library.define("__hidden", Builtin::new(keys));
         library.define_constant("sums.first", LibraryConstant::Number(1.0));
         library.define_constant("NAME", LibraryConstant::String(b"spark"));
@@ -316,7 +318,7 @@ mod tests {
     #[test]
     fn a_namespace_read_as_a_value_is_one_read_only_table_of_its_members() {
         let listed = [Code::get("sums"), Code::call_std("keys", 1), Code::Return];
-        assert_eq!(returned(&[], &listed), text("add far first"));
+        assert_eq!(returned(&[], &listed), text("add far first next"));
 
         let far = [
             Code::get("sums"),
@@ -351,6 +353,33 @@ mod tests {
         assert_eq!(
             returned(&[], &write),
             Err("attempt to modify a readonly table".into())
+        );
+    }
+
+    #[test]
+    fn a_method_call_on_a_namespace_gives_its_function_the_arguments_that_were_written() {
+        let called = |member: &str| {
+            let code = [
+                Code::MakeTable { pairs: 0 },
+                Code::Nil,
+                Code::get("sums"),
+                Code::get("sums"),
+                Code::str(member),
+                Code::Index,
+                Code::CallMethod {
+                    name: member.into(),
+                    arguments: 3,
+                    receiver: ReceiverPlace::Last,
+                },
+                Code::Return,
+            ];
+            returned(&[], &code)
+        };
+
+        assert_eq!(called("next"), Ok(Vec::from([SurfaceValue::Nil])));
+        assert_eq!(
+            called("nowhere"),
+            Err("attempt to call missing method 'nowhere' of table".into())
         );
     }
 
@@ -472,7 +501,7 @@ mod tests {
         );
 
         for _ in 0..3 {
-            assert_eq!(fixture::called(&mut vm, "main"), text("add far first"));
+            assert_eq!(fixture::called(&mut vm, "main"), text("add far first next"));
         }
     }
 }

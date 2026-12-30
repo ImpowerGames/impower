@@ -15,6 +15,7 @@ after-an-optional-type-in-a-local
 after-an-optional-type-in-a-return-type
 after-an-optional-type-in-a-type-alias
 after-an-optional-type-in-a-type-function-s-return-type
+is-read-as-a-call
 is-read-as-a-number
 is-read-as-an-indented-if-expression-over-several-lines
 is-read-as-two-values-over-two-lines
@@ -35,4 +36,6 @@ with-a-comment-line-in-a-type-alias
 with-a-header-ending-in-a-colon-which-is-reported
 with-a-line-comment-between-union-members
 with-a-typed-local-on-the-header-s-line
+with-call-values-after-a-comma
 with-statements-right-after-the-header
+with-statements-separated-by-semicolons-on-the-header-s-line

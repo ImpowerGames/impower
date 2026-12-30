@@ -1,6 +1,7 @@
 a-stray-bar-after-an-assignment-outside-a-set-is-still-luau-s-error
 match-1-2-n-1-where-the-option-has-to-give-a-value-after-local-v
 match-1-2-n-1-where-the-option-has-to-give-a-value-after-return
+match-1-2-n-1-where-the-option-has-to-give-a-value-after-return-tostring
 match-1-after-an-on-its-own-line
 match-1-in-a-one-line-set-in-a-function
 match-1-in-a-one-line-set-in-a-function-words-around-an-equals-sign
@@ -10,8 +11,10 @@ match-1-in-braces
 match-1-in-braces-words-around-an-equals-sign
 match-1-n-1-2-where-the-option-has-to-give-a-value-after-local-v
 match-1-n-1-2-where-the-option-has-to-give-a-value-after-return
+match-1-n-1-2-where-the-option-has-to-give-a-value-after-return-tostring
 match-1-n-1-where-the-option-has-to-give-a-value-after-local-v
 match-1-n-1-where-the-option-has-to-give-a-value-after-return
+match-1-n-1-where-the-option-has-to-give-a-value-after-return-tostring
 match-1-on-its-own-line-in-a-function
 match-1-on-its-own-line-in-a-function-words-around-an-equals-sign
 match-1-on-its-own-line-in-a-scene

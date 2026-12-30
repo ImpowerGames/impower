@@ -1,1 +1,5 @@
+keeps-its-table-key-distinct-from-the-string-tostring-gives
+prints-a-closure-and-a-builtin-as-tostring-does
+prints-a-function-that-captures-a-local-the-same-way
+prints-as-function-name-as-tostring-does
 prints-the-first-of-several-returned-values-as-a-function

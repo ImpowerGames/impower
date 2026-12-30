@@ -1,13 +1,8 @@
 //! The calls that are running, and how a level counts to one of them.
 //!
-//! Luau numbers the calls that are running from the newest: level 0 is the library function that asks, level 1 what called it, and so on down. Here they stand in two lists, the frames of the script and the functions of the library ([`Running`] in [`Story`]'s `callees`). A library function notes how many frames stood when it was called, so the frames above that number belong to what it called back, and the two lists read as one. A frame notes the instruction that pushed it, which is what the code beneath it is executing.
-
-use alloc::vec::Vec;
-
-use spark_program::Address;
+//! Luau numbers the calls that are running from the newest: level 0 is the library function that asks, level 1 what called it, and so on down. Here they stand in two lists, the frames of the script and the functions of the library (a [`Callee`] for each). A library function notes how many frames stood when it was called, so the frames above that number belong to what it called back, and the two lists read as one. A frame notes the instruction that pushed it, which is what the code beneath it is executing.
 
 use super::Story;
-use crate::error::Diagnostic;
 use crate::native::Running;
 use crate::value::Value;
 
@@ -75,10 +70,5 @@ impl Story {
         let member = name.rsplit('.').next().unwrap_or(name);
         let method = member.strip_prefix(METHOD);
         method.or_else(|| (!member.starts_with(UNNAMED)).then_some(member))
-    }
-
-    /// What a line the script prints now is given beside its text: the instruction that is executing, and the warnings raised since the last line, which no later line is given.
-    pub(crate) fn logged(&mut self) -> (Option<Address>, Vec<Diagnostic>) {
-        (self.running, core::mem::take(&mut self.unlogged))
     }
 }

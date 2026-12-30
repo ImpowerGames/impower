@@ -1,0 +1,10 @@
+assigning-the-loop-variable-doesn-t-affect-iteration-line-188
+index-turning-nan-mid-iteration-exits-lines-214-215-math-huge
+local-variables-named-nan-and-inf-work
+math-huge-compiles-to-true-infinity-not-3-4e-38
+nan-limits-and-steps-lines-201-211
+one-line-numeric-for-trailing-return-line-178
+one-line-repeat-until-trailing-return-line-165
+one-line-while-trailing-return-basic-luau-line-164
+step-expression-referencing-an-outer-local-captures-it-lines-196-197
+zero-step-iterates-backward-lines-194-197

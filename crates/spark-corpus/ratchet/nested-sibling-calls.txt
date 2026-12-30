@@ -1,0 +1,3 @@
+external-declarations-are-not-wrongly-captured-as-upvals
+function-checkmessage-calls-function-doit-declared-earlier-in-t-07f68483
+stdlib-calls-inside-nested-function-bodies-stay-routed-to-stdlib

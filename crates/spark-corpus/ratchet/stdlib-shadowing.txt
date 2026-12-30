@@ -1,0 +1,2 @@
+function-parameter-can-shadow-a-stdlib-name
+local-count-can-be-reassigned-from-inside-a-closure-body

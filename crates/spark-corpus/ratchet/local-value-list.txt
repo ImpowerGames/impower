@@ -3,6 +3,11 @@ a-store-reads-its-value-past-its-table-type
 a-store-still-reads-a-typed-name-after-a-string-typed-name
 a-store-takes-a-later-constant-as-a-value
 a-store-takes-later-booleans-as-values
+reads-a-boolean-after-a-backtick-string-naming-a-keyword-as-a-value
+reads-a-boolean-after-a-field-named-const-as-a-value
+reads-a-boolean-after-a-long-string-naming-a-keyword-as-a-value
+reads-a-boolean-after-a-number-as-a-value
+reads-a-boolean-after-a-single-quoted-string-naming-a-keyword-a-7cf4ac69
 reads-a-captured-name-in-a-value-list-inside-a-local-function
 reads-a-captured-name-in-a-value-list-inside-a-local-function-a-bf7a124c
 reads-a-captured-name-in-a-value-list-inside-an-anonymous-function
@@ -21,10 +26,14 @@ reads-a-name-after-a-typed-name-as-a-value
 reads-a-name-as-a-value
 reads-a-name-before-a-comment-as-a-value
 reads-a-name-in-a-second-local-on-the-line-as-a-value
+reads-booleans-as-a-value
+reads-nil-as-a-value
+reads-no-value-for-a-bare-name-with-a-table-type
 reads-the-first-value-past-a-later-name-s-table-type
 reads-the-only-name-s-value-past-its-table-type
 reads-three-names-as-a-value
 reads-two-names-as-a-value
+still-reads-a-bare-list
 still-reads-a-bare-local-then-a-reassignment
 still-reads-a-block-comment-before-the-names
 still-reads-a-block-comment-between-the-names

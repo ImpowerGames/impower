@@ -1,0 +1,4 @@
+regression-local-bound-closure-still-captures-locals
+regression-non-variadic-top-level-fn-referenced-from-iife
+variadic-sibling-of-sibling-call
+variadic-top-level-fn-called-from-inside-an-iife

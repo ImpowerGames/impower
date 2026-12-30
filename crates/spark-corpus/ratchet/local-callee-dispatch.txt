@@ -1,0 +1,7 @@
+compile-route-local-user-fn-called-from-inner-closure
+regression-bare-stdlib-calls-still-work
+regression-top-level-user-function-calls-still-work
+regression-variadic-sibling-sub-flow-call-still-routes-via-divert
+runtime-stdlib-fn-marker-captured-by-inner-closure-basic-luau-803
+runtime-stdlib-fn-marker-in-an-iife-called-directly
+runtime-variable-divert-dispatch-on-stdlib-fn-marker

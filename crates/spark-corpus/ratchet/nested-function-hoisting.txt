@@ -1,1 +1,6 @@
+function-in-do-block-called-after-do-block
+function-in-if-block-called-after-if-block
+function-in-while-block-called-after-while-exits
 local-function-in-do-block-stays-local
+self-referential-local-function-still-works
+top-level-function-definition-unchanged

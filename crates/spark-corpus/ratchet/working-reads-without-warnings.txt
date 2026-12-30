@@ -1,0 +1,4 @@
+called-through-a-table-field-runs-without-a-warning
+reads-the-function-assigned-to-its-name-without-a-warning
+runs-as-luau-does-without-a-warning
+shows-in-a-display-line-without-a-warning

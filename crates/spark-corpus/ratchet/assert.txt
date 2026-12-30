@@ -1,0 +1,4 @@
+assert-0-and-assert-pass-under-lua-truthiness
+falsy-condition-false-default-message
+falsy-condition-with-custom-message
+truthy-condition-no-error

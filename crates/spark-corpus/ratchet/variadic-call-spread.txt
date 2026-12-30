@@ -1,0 +1,6 @@
+concat-pcall-empty-fn-basic-luau-line-36
+concat-pcall-fn-returning-1-2-3-basic-luau-line-38
+concat-pcall-with-nil-return-basic-luau-line-37
+pack-tuple-0-spreads-a-multi-value-into-the-regular-arg-vararg
+regression-variadic-call-with-multi-extras
+regression-variadic-call-with-single-non-mv-last-arg

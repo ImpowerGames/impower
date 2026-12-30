@@ -1,0 +1,12 @@
+called-arg-s-bind-correctly-even-with-padding
+empty-function-compared-to-nil-is-true
+explicit-empty-return-compared-to-nil-is-true
+regression-exact-arg-count-still-binds-correctly
+regression-overflow-args-still-bind-correctly
+select-function-end-0
+select-function-return-end-0
+select-with-multi-return-fn-counts-correctly
+select-with-single-return-fn-still-counts-as-1
+single-param-fn-called-with-zero-args
+three-param-fn-called-with-one-arg
+two-param-fn-called-with-one-arg-basic-luau-line-31

@@ -1,0 +1,4 @@
+auto-global-with-non-function-value-referenceable
+local-y-baseline-already-worked
+re-assignment-to-auto-global-doesn-t-duplicate-register
+y-function-y-f-closure-stored-in-auto-global
