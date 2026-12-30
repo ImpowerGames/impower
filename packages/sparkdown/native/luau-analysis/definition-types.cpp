@@ -35,6 +35,7 @@ constexpr char kNextPart = '\x02';
 constexpr char kNextHeld = '\x03';
 constexpr char kHeldAt = '\x04';
 const std::string kLevelMark = "\x01level ";
+const std::string kDeclaredMark = "\x01new ";
 const std::string kPlaceMark = "\x01place ";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
@@ -116,6 +117,7 @@ struct ShapeReader {
                 read.inner.emplace(key, level()).first->second.type = std::move(written);
                 break;
             }
+            case 'A': read.entries.emplace(key, level()); break;
             case 'K': read.keyed = true; [[fallthrough]];
             case 'I': read.items = inner(); break;
             case 'D': read.made = inner(); break;
@@ -137,9 +139,10 @@ struct ShapeReader {
 };
 
 bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
-    if (left.type != right.type || left.maker != right.maker || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || left.absent != right.absent || left.held != right.held || left.lists != right.lists || left.tables != right.tables || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
+    if (left.type != right.type || left.maker != right.maker || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || left.absent != right.absent || left.held != right.held || left.lists != right.lists || left.tables != right.tables || !left.items != !right.items || left.inner.size() != right.inner.size() || left.entries.size() != right.entries.size()) return false;
     if (left.items && !sameShape(*left.items, *right.items)) return false;
-    return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); });
+    auto areSame = [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); };
+    return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), areSame) && std::equal(left.entries.begin(), left.entries.end(), right.entries.begin(), areSame);
 }
 
 void addLevel(ShapeLevel& all, const ShapeLevel& level);
@@ -214,6 +217,8 @@ void addWritten(ShapeLevel& all, const ShapeLevel& written) {
         inner->second.type = joinTypes(inner->second.type, block.type);
         addWritten(inner->second, block);
     }
+    for (const auto& [key, entry] : written.entries)
+        if (auto inner = all.inner.find(key); inner != all.inner.end()) addWritten(inner->second, entry);
     if (!written.items) return;
     if (!all.items) all.items = std::make_unique<ShapeLevel>();
     addWritten(*all.items, *written.items);
@@ -608,8 +613,7 @@ struct TableBuilder {
                 return;
             }
             for (const auto& [key, property] : table->props) names.keys[key].push_back(property.readTy ? *property.readTy : builtins.anyType);
-            auto number = table->indexer ? get<PrimitiveType>(follow(table->indexer->indexType)) : nullptr;
-            if (number && number->type == PrimitiveType::Number) names.items.push_back(table->indexer->indexResultType);
+            if (table->indexer && isOfItems(*table->indexer)) names.items.push_back(table->indexer->indexResultType);
             else if (table->indexer || table->state != TableState::Sealed) names.others.push_back(table->indexer ? table->indexer->indexResultType : builtins.anyType);
         }
     }
@@ -689,6 +693,79 @@ struct TableBuilder {
         return written;
     }
 
+    static bool isOfItems(const TableIndexer& indexer) {
+        auto key = get<PrimitiveType>(follow(indexer.indexType));
+        return key && key->type == PrimitiveType::Number;
+    }
+    static std::string nameWithDeclared(TableType shown) {
+        if (shown.name || shown.syntheticName) return "";
+        for (auto& [key, property] : shown.props)
+            if (std::find(shown.tags.begin(), shown.tags.end(), kDeclaredMark + key) != shown.tags.end()) property = Property::rw(*property.readTy);
+        TypeArena arena;
+        return toString(arena.addType(std::move(shown)));
+    }
+    TypeId withDeclared(TypeId type, const ShapeLevel& level) {
+        const WrittenNames known = namesOf({type});
+        std::set<std::string> added;
+        auto addNew = [&](const auto& entries) {
+            for (const auto& [key, entry] : entries)
+                if (known.others.empty() && std::none_of(known.tables.begin(), known.tables.end(), [&, &key = key](TypeId table) { return get<TableType>(table)->props.count(key) != 0; })) added.insert(key);
+        };
+        addNew(level.leaves);
+        addNew(level.inner);
+        addNew(level.entries);
+        return withDeclared(type, level, added);
+    }
+    TypeId withDeclared(TypeId type, const ShapeLevel& level, const std::set<std::string>& added) {
+        type = follow(type);
+        auto eachOf = [&](const std::vector<TypeId>& parts) {
+            std::vector<TypeId> found;
+            for (TypeId part : parts) found.push_back(withDeclared(part, level, added));
+            return found;
+        };
+        if (auto options = get<UnionType>(type)) {
+            const std::vector<TypeId> found = eachOf(options->options);
+            return found == options->options ? type : unionOf(found);
+        }
+        if (auto parts = get<IntersectionType>(type)) {
+            std::vector<TypeId> found = eachOf(parts->parts);
+            if (found == parts->parts) return type;
+            TypeId joined = tables.arena.addType(IntersectionType{std::move(found)});
+            persist(joined);
+            return joined;
+        }
+        auto table = get<TableType>(type);
+        if (!table) return type;
+        TableType next = *table;
+        bool isChanged = false;
+        for (const std::string& key : added) {
+            if (!next.props.emplace(key, Property::readonly(builtins.anyType)).second) continue;
+            next.tags.push_back(kDeclaredMark + key);
+            isChanged = true;
+        }
+        auto addInside = [&](const std::string& key, const ShapeLevel& inside) {
+            if (added.count(key)) return;
+            auto held = table->props.find(key);
+            const bool isEntry = held == table->props.end() && table->indexer && !isOfItems(*table->indexer);
+            if (!isEntry && (held == table->props.end() || !held->second.readTy)) return;
+            TypeId before = isEntry ? table->indexer->indexResultType : *held->second.readTy;
+            TypeId after = withDeclared(before, inside);
+            if (after == follow(before)) return;
+            next.props[key] = isEntry || held->second.isShared() ? Property::rw(after) : held->second.writeTy ? Property::rw(after, *held->second.writeTy) : Property::readonly(after);
+            isChanged = true;
+        };
+        for (const auto& [key, inside] : level.inner) addInside(key, inside);
+        for (const auto& [key, inside] : level.entries) addInside(key, inside);
+        if (level.items && table->indexer && isOfItems(*table->indexer)) {
+            TypeId after = withDeclared(table->indexer->indexResultType, *level.items);
+            if (after != follow(table->indexer->indexResultType)) {
+                next.indexer->indexResultType = after;
+                isChanged = true;
+            }
+        }
+        return isChanged ? add(next, nameWithDeclared(next)) : type;
+    }
+
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
         TypeId type = tables.arena.addType(TableType{});
         fill(type, level, isTyped, names);
@@ -718,7 +795,7 @@ struct TableBuilder {
         }
         for (const auto& [key, inner] : level.inner) {
             if (!isTyped) table.props[key] = Property::rw(within(key, [&, &key = key, &inner = inner] { return withNames(inner, writtenFor(key, inner.type, names, true)); }), any);
-            else if (!inner.type.empty()) table.props[key] = Property::rw(typed(inner.type, Use::Read), typed(inner.type, Use::Write));
+            else if (!inner.type.empty()) table.props[key] = Property::rw(withDeclared(typed(inner.type, Use::Read), inner), typed(inner.type, Use::Write));
             else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), writeOf(key));
         }
         std::optional<TypeId> item;
@@ -736,7 +813,8 @@ struct TableBuilder {
         if (names) {
             for (const auto& [key, types] : names->keys) {
                 if (table.props.count(key)) continue;
-                table.props[key] = Property::rw(namesAlone(key, types), any);
+                auto entry = level.entries.find(key);
+                table.props[key] = Property::rw(entry == level.entries.end() ? namesAlone(key, types) : within(key, [&, &types = types] { return withNames(entry->second, types); }), any);
                 place.added.push_back(key);
             }
             for (const std::string& key : names->methods) table.props.emplace(key, Property::readonly(any));
@@ -881,6 +959,21 @@ std::vector<TypeId> optionsOf(TypeId type) {
     type = follow(type);
     auto options = get<UnionType>(type);
     return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
+}
+
+bool isDeclaredName(const TypeError& error) {
+    auto locked = get<PropertyAccessViolation>(error);
+    if (!locked || locked->context != PropertyAccessViolation::CannotWrite) return false;
+    bool isDeclared = false;
+    for (TypeId option : optionsOf(locked->table))
+        for (TypeId part : flattenIntersection(option)) {
+            auto table = get<TableType>(follow(part));
+            auto property = table ? table->props.find(locked->key) : TableType::Props::const_iterator{};
+            if (!table || property == table->props.end() || property->second.writeTy) continue;
+            if (std::find(table->tags.begin(), table->tags.end(), kDeclaredMark + locked->key) == table->tags.end()) return false;
+            isDeclared = true;
+        }
+    return isDeclared;
 }
 
 bool isTable(TypeId type) {
@@ -1225,6 +1318,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         return isDeclared && !(isKnown && isMissing);
     };
     auto isReportedApart = [&](const TypeError& error) {
+        if (isDeclaredName(error)) return true;
         if (auto called = get<CannotCallNonFunction>(error)) {
             const std::vector<TypeId> options = optionsOf(called->ty);
             return options.size() > 1 && std::all_of(options.begin(), options.end(), [](TypeId option) { return get<FunctionType>(follow(option)) != nullptr; }) &&

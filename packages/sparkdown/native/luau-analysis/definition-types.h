@@ -46,6 +46,7 @@ struct ShapeLevel {
     std::string maker;
     std::map<std::string, std::string> leaves;
     std::map<std::string, ShapeLevel> inner;
+    std::map<std::string, ShapeLevel> entries;
     std::unique_ptr<ShapeLevel> items;
     std::unique_ptr<ShapeLevel> made;
     bool keyed = false;

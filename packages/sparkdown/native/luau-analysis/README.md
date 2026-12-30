@@ -80,6 +80,8 @@ A unit that mentions a definition type is checked with the types of its definiti
 - `a<document>\x02<text>` is an annotation. Its type is the one that the prelude of that document gives the local named `\x04<text>`, which the compiler adds for it.
 - `f<document>\x02<text>` is a function whose header gives the type, resolved as an annotation is. It is the type of a read; a write, and a value of a definition, may be anything.
 
+An `A<name>` line opens a key below a written type which holds names that a definition declares, though no default names the key: the entry `b` in `points { b { declare yy = 2 } }`, or a table inside that the default leaves out. The first set of tables below adds those names to the written type. The second does so only where the type names the key, since a map takes any name there.
+
 A `Q` line before an `N` or a `P` line says that the property may be absent from its block, since its value may be `nil`.
 
 A `C<type>` line gives the function that `new` calls with its arguments, the nearest `init`. Without one, `new` takes any arguments.

@@ -1,0 +1,165 @@
+import { describe, expect, test } from "vitest";
+import { askType, sparkdownCompletions } from "./luauCompletions";
+import { inScene, livingSession, reports, STRICT } from "./typeReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+
+const LIMIT = 240_000;
+
+const TYPES = lines(
+  "type Point = { x: number, y: number? }",
+  "type Outer = { inner: Point?, n: number? }",
+  "type Box<T> = { value: T }",
+  "type Node = { v: number, next: Node? }",
+  "define weapon {",
+  "  power = 3",
+  "}",
+  "define weapon.axe {}",
+);
+const POINT = "p: Point = { x = 1 }";
+const DECLARED = "p { x = 1, declare yy = 2 }";
+const LOOSE_READS = ["Got {hero.bob.p.yy}."];
+
+const holding = (declared: string, given: string, ...body: string[]) =>
+  TYPES + lines("define hero {", `  ${declared}`, "}", "define hero.bob {", `  ${given}`, "}", "define hero.ann {}") + inScene(...body);
+
+const names = async (text: string, files: Record<string, string> = {}): Promise<string[]> => (await reports(text, files)).map((report) => report.split(":")[0]!);
+
+const inEachMode = async (text: string) => ({ nonstrict: await names(text), strict: await names(STRICT + text) });
+
+const silent = { nonstrict: [], strict: [] };
+
+describe("a name added with `declare` below a property of a written type (I-4895)", { timeout: LIMIT }, () => {
+  test.each<[string, string, string, string[]]>([
+    ["a property", POINT, DECLARED, LOOSE_READS],
+    ["a function as the value", POINT, "p { x = 1, declare go = function() return 1 end }", ["& print(hero.bob.p.go())"]],
+    ["an entry of a map", "points: { [string]: Point } = { a = { x = 1 } }", "points { a { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.a.yy}."]],
+    ["an entry that only the definition gives", "points: { [string]: Point } = {}", "points { b { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
+    ["a map in a map", "m: { [string]: { [string]: Point } } = {}", "m { a { b { declare yy = 2 } } }", ["Got {hero.bob.m.a.b.yy}."]],
+    ["an item of a list", "pts: { Point } = { { x = 1 } }", "pts { { x = 1, declare yy = 2 } }", ["Got {hero.bob.pts[1].yy}.", "& for _, point in hero.bob.pts do print(point.yy) end"]],
+    ["a list in a map", "m: { [string]: { Point } } = {}", "m { a { { x = 1, declare yy = 2 } } }", ["Got {hero.bob.m.a[1].yy}."]],
+    ["a map in a list", "m: { { [string]: Point } } = {}", "m { { b { x = 1, declare yy = 2 } } }", ["Got {hero.bob.m[1].b.yy}."]],
+    ["a table inside", "o: Outer = { inner = { x = 1 } }", "o { inner { declare yy = 2 } }", ["& if hero.bob.o.inner then print(hero.bob.o.inner.yy) end"]],
+    ["a table inside that the default leaves out", "o: Outer = {}", "o { inner { x = 1, declare yy = 2 } }", ["& if hero.bob.o.inner then print(hero.bob.o.inner.yy) end"]],
+    ["a block", POINT, "p { declare more { zed = 1 } }", ["Got {hero.bob.p.more.zed}."]],
+    ["a type that may be nil", "p: Point? = { x = 1 }", DECLARED, ["& if hero.bob.p then print(hero.bob.p.yy) end"]],
+    ["a union of tables", "p: Point | Box<number> = { x = 1, value = 1 }", DECLARED, ["& print(hero.bob.p.yy)", "& hero.bob.p.yy = 3"]],
+    ["an intersection", "p: Point & { z: number } = { x = 1, z = 2 }", DECLARED, ["& print(hero.bob.p.yy, hero.bob.p.z)", "& hero.bob.p.yy = 3"]],
+    ["a generic alias", "b: Box<Point> = { value = { x = 1 } }", "b { value { declare yy = 2 } }", ["Got {hero.bob.b.value.yy}.", "& local b: Box<Point> = hero.bob.b", "& print(b)"]],
+    ["a type that names itself", "n: Node = { v = 1 }", "n { next { v = 2, declare yy = 3 } }", ["& if hero.bob.n.next then print(hero.bob.n.next.yy) end"]],
+    ["`typeof`", "p: typeof({ x = 1 }) = { x = 1 }", DECLARED, LOOSE_READS],
+    ["`...: Type`", "...: Point", "declare q { x = 1, declare yy = 2 }", ["Got {hero.bob.q.yy}."]],
+    ["a kind", "held: weapon = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
+    ["a union of kinds", "held: weapon | hero = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
+    ["a kind beside a table", "held: weapon | Point = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
+    ["a kind in a table", "o: { w: weapon? } = {}", "o { w { declare luck = 2 } }", ["& if hero.bob.o.w then print(hero.bob.o.w.luck) end"]],
+    ["any value", "p: any = { x = 1 }", DECLARED, LOOSE_READS],
+    ["what `new` makes", POINT, DECLARED, ["& local made = new hero.bob()", "& print(made.p.yy)"]],
+    ["a local", POINT, DECLARED, ["& local p = hero.bob.p", "& local bob = hero.bob", "& print(p.yy, bob.p.yy)"]],
+    ["a write", POINT, DECLARED, ["& hero.bob.p.yy = 3", "& hero.bob.p.yy += 1", "& hero.bob.p.x = 3"]],
+  ])("is known in both modes: %s", async (_, declared, given, body) => {
+    expect(await inEachMode(holding(declared, given, ...body))).toEqual(silent);
+  });
+
+  test.each([
+    ["an `override`", ["define hero.bob {}", "override hero.bob {", `  ${DECLARED}`, "}"]],
+    ["a `replace`", ["define hero.bob {}", "replace hero.bob {", `  ${DECLARED}`, "}"]],
+    ["an `override` of the kind", ["define hero.bob {}", "override hero {", `  ${DECLARED}`, "}"]],
+    ["a definition above", ["define hero.kim {", `  ${DECLARED}`, "}", "define hero.bob as kim {", "  p { yy = 4 }", "}"]],
+  ])("is known in both modes when it stands in %s", async (_, given) => {
+    const text = TYPES + lines("define hero {", `  ${POINT}`, "}", ...given);
+    expect(await inEachMode(text + inScene(...LOOSE_READS))).toEqual(silent);
+  });
+
+  test("is known through a function's variable, and not on a parameter of the kind", async () => {
+    const functions = lines("function known()", "  local bob = hero.bob", "  print(bob.p.yy)", "end", "function unknown(h: hero)", "  print(h.p.yy)", "end");
+    expect(await inEachMode(holding(POINT, DECLARED, "Go.") + functions)).toEqual({ nonstrict: ["yy"], strict: ["yy"] });
+  });
+
+  test("is known where the definition is in another file", async () => {
+    const other = { [OTHER]: TYPES + lines("define hero {", `  ${POINT}`, "}", "define hero.bob {", `  ${DECLARED}`, "}") };
+    expect(await names(STRICT + inScene(...LOOSE_READS), other)).toEqual([]);
+  });
+});
+
+describe("a name that was not declared stays reported (I-4895)", { timeout: LIMIT }, () => {
+  test.each<[string, string, string, string, Record<string, string[]>]>([
+    ["another definition", POINT, DECLARED, "hero.ann.p.yy", { nonstrict: ["yy"], strict: ["yy"] }],
+    ["a misspelt name", POINT, DECLARED, "hero.bob.p.yz", { nonstrict: ["yz"], strict: ["yz"] }],
+    ["a misspelt name in a list", "pts: { Point } = { { x = 1 } }", "pts { { x = 1, declare yy = 2 } }", "hero.bob.pts[1].yz", { nonstrict: ["yz"], strict: ["yz"] }],
+    ["a misspelt name in a block", POINT, "p { declare more { zed = 1 } }", "hero.bob.p.more.zad", { nonstrict: ["zad"], strict: ["zad"] }],
+    ["another entry of a map", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.c.yy", { nonstrict: [], strict: ["hero.bob.points.c.yy"] }],
+    ["a misspelt name in an entry that only the definition gives", "points: { [string]: Point } = {}", "points { b { declare yy = 2 } }", "hero.bob.points.b.yz", { nonstrict: [], strict: ["hero.bob.points.b.yz"] }],
+  ])("%s", async (_, declared, given, read, expected) => {
+    expect(await inEachMode(holding(declared, given, `Got {${read}}.`))).toEqual(expected);
+  });
+
+  test("a write to a read-only field of the type", async () => {
+    const text = holding("p: { read x: number } = { x = 1 }", DECLARED, "& hero.bob.p.yy = 3", "& hero.bob.p.x = 3");
+    expect(await names(STRICT + text)).toEqual(["hero.bob.p.x"]);
+  });
+});
+
+describe("a property with a declared name and its written type take each other's values (I-4895)", { timeout: LIMIT }, () => {
+  const ALL = lines("  p: Point = { x = 1 }", "  points: { [string]: Point } = { a = { x = 1 } }", "  pts: { Point } = { { x = 1 } }");
+  const GIVEN = lines("  p { declare yy = 2 }", "  points { a { declare yy = 2 } }", "  pts { { x = 1, declare yy = 2 } }");
+  const text = (...body: string[]) => STRICT + TYPES + `define hero {\n${ALL}}\ndefine hero.bob {\n${GIVEN}}\ndefine hero.ann {}\n` + inScene(...body);
+
+  test.each([
+    ["a read", ["& local p: Point = hero.bob.p", "& local a: Point = hero.bob.points.a", "& local points: { [string]: Point } = hero.bob.points", "& local pts: { Point } = hero.bob.pts", "& print(p, a, points, pts)"]],
+    ["a list of both", ["& local both = { hero.bob.p }", "& local points: { Point } = both", "& table.insert(points, hero.bob.p)", "& table.insert(hero.bob.pts, { x = 3 })"]],
+    ["the definition as one of its kind", ["& local one: hero = hero.bob", "& local all: { hero } = { hero.bob, hero.ann }", "& print(one, all)"]],
+    ["a write", ["& hero.bob.p = { x = 2 }", "& hero.bob.p = hero.ann.p", "& hero.bob.points.a = { x = 2 }", "& hero.bob.points.b = { x = 2 }", "& hero.bob.pts[1] = { x = 2 }", "& hero.bob.pts = { { x = 1 } }"]],
+    ["a loop", ["& for key, point in hero.bob.points do print(key, point.x) end", "& for key, point in pairs(hero.bob.points) do print(key, point.x) end"]],
+  ])("%s", async (_, body) => {
+    expect(await reports(text(...body))).toEqual([]);
+  });
+
+  test("a wrong value is still reported", async () => {
+    expect(await names(text("& local s: string = hero.bob.p.x", '& hero.bob.p.x = "a"', '& hero.bob.p = { x = "a" }', "& print(s)"))).toEqual(["hero.bob.p.x", '"a"', '"a"']);
+  });
+});
+
+describe("the editor's lists and types with a declared name (I-4895)", { timeout: LIMIT }, () => {
+  const text = (at: string) => holding("p: { x: number } = { x = 1 }", DECLARED, `& print(${at})`);
+
+  test("offer the name where it was declared", async () => {
+    const offered = async (at: string) => Object.keys((await sparkdownCompletions(STRICT + text(at))).entries);
+    expect(await offered("hero.bob.p.¦x")).toEqual(expect.arrayContaining(["x", "yy"]));
+    expect(await offered("hero.ann.p.¦x")).not.toContain("yy");
+  });
+
+  test("show it in the type of the property", async () => {
+    const typeAt = async (at: string) => {
+      const answer = await askType(STRICT + text(at));
+      return answer.status === "ok" ? answer.type : answer.status;
+    };
+    expect([await typeAt("hero.bob.¦p"), await typeAt("hero.ann.¦p"), await typeAt("hero.bob.p.¦yy")]).toEqual(["{ x: number, yy: any }", "{ x: number }", "any"]);
+  });
+});
+
+describe("an edit of the declared name (I-4895)", { timeout: LIMIT }, () => {
+  const KIND = TYPES + lines("define hero {", `  ${POINT}`, "  points: { [string]: Point } = {}", "}");
+  const BOB = lines("define hero.bob {", "  p { x = 1, yy = 2 }", "  points { b { x = 1, yy = 2 } }", "}");
+  const READS = inScene("Got {hero.bob.p.yy}.", "Got {hero.bob.points.b.yy}.");
+
+  test.each([
+    ["in the same file", { [MAIN]: STRICT + READS + KIND + BOB }, MAIN],
+    ["in another file", { [MAIN]: STRICT + READS, [OTHER]: KIND + BOB }, OTHER],
+  ])("%s renews the warning", async (_, files, uri) => {
+    const { edit, step } = livingSession(files);
+    const isReported = async () => {
+      const { found } = await step();
+      return ["hero.bob.points.b.yy", "yy"].map((name) => found.some((report) => report.startsWith(`${name}: `)));
+    };
+    edit(uri, "  p { x = 1, yy", "  p { x = 1, declare yy");
+    edit(uri, "b { x = 1, yy", "b { x = 1, declare yy");
+    expect(await isReported()).toEqual([false, false]);
+    edit(uri, "b { x = 1, declare yy", "b { x = 1, declare zz");
+    expect(await isReported()).toEqual([true, false]);
+    edit(uri, "  p { x = 1, declare yy", "  p { x = 1, declare zz");
+    expect(await isReported()).toEqual([true, true]);
+    edit(uri, "b { x = 1, declare zz", "b { x = 1, declare yy");
+    edit(uri, "  p { x = 1, declare zz", "  p { x = 1, declare yy");
+    expect(await isReported()).toEqual([false, false]);
+  });
+});
