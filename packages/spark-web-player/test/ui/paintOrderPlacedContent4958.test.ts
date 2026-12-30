@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { PresenceElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LeavingElements } from "../../src/app/managers/LeavingElements";
-import { covers, hides, paintPlace, paintStyles } from "../../src/app/utils/paintOrder";
+import { paintPlace, paintStyles } from "../../src/app/utils/paintOrder";
 
 const box = (style: Partial<CSSStyleDeclaration>, ...children: HTMLElement[]): HTMLElement => {
   const el = document.createElement("div");
@@ -54,55 +54,27 @@ describe("an element that paints nothing itself has the place of what it holds (
   });
 });
 
-describe("what is drawn around an element (I-4958)", () => {
+describe("the background of a layout that leaves (I-4958)", () => {
   const AREA = { left: 0, top: 0, right: 300, bottom: 200 } as DOMRect;
+  const GREY = "rgb(90, 90, 90)";
 
-  const filled = (style: Partial<CSSStyleDeclaration> = {}): HTMLElement => {
-    const el = box({ position: "absolute", backgroundColor: "rgb(0, 0, 200)", ...style });
+  const drawn = (el: HTMLElement): HTMLElement => {
     el.getBoundingClientRect = () => AREA;
+    el.getClientRects = () => [AREA] as unknown as DOMRectList;
     return el;
   };
 
-  const both = (el: HTMLElement) => {
-    document.body.append(el);
-    return { covers: covers(el, AREA), hides: hides(el, AREA) };
+  const filled = (style: Partial<CSSStyleDeclaration> = {}): HTMLElement =>
+    drawn(box({ position: "absolute", backgroundColor: "rgb(0, 0, 200)", ...style }));
+
+  const wrapped = (...children: HTMLElement[]): HTMLElement => {
+    const wrapper = box({}, ...children);
+    wrapper.getClientRects = () => [AREA] as unknown as DOMRectList;
+    return wrapper;
   };
 
-  test("a filled box covers and hides it, also from a wrapper with no size", () => {
-    expect(both(filled())).toEqual({ covers: true, hides: true });
-    expect(both(box({}, filled()))).toEqual({ covers: true, hides: true });
-  });
-
-  test("a box that may show it, or that it is drawn over, covers it and does not hide it", () => {
-    for (const style of [
-      { backgroundColor: "rgba(0, 0, 200, 0.5)" },
-      { opacity: "0.5" },
-      { backgroundColor: "transparent", backgroundImage: "url(box.png)" },
-      { position: "static" },
-    ]) {
-      expect(both(filled(style)), JSON.stringify(style)).toEqual({ covers: true, hides: false });
-    }
-  });
-
-  test("a border, a shadow, a backdrop behind it and something that is leaving do neither", () => {
-    const leaving = filled();
-    leaving.setAttribute("data-leaving", "");
-    for (const el of [
-      filled({ backgroundColor: "transparent", border: "2px solid rgb(255, 215, 0)", boxShadow: "inset 0 0 20px black" }),
-      box({}, filled({ zIndex: "-1" }), box({ position: "absolute", zIndex: "1" })),
-      box({}, leaving),
-    ]) {
-      expect(both(el), el.outerHTML).toEqual({ covers: false, hides: false });
-    }
-  });
-
-  test("a layout whose background is hidden gets back every colour it was given when it returns", () => {
-    const back = filled();
-    const thread = box({ backgroundColor: "rgb(90, 90, 90)", borderTopColor: "rgb(255, 0, 0)" }, box({ position: "absolute" }));
-    thread.getBoundingClientRect = () => AREA;
-    for (const el of [back, thread]) {
-      el.getClientRects = () => [AREA] as unknown as DOMRectList;
-    }
+  const leaveBeside = (back: HTMLElement, style: Partial<CSSStyleDeclaration> = {}) => {
+    const thread = drawn(box({ backgroundColor: GREY, ...style }, box({ position: "absolute" })));
     const overlay = box({ position: "absolute" }, back, thread);
     document.body.append(overlay);
     const leaving = new LeavingElements({
@@ -112,8 +84,35 @@ describe("what is drawn around an element (I-4958)", () => {
     });
     leaving.take([PresenceElementsMessage.type.request({ effects: [{ element: "thread", presence: "hide", lifts: true }] })]);
     leaving.pin();
+    return { thread, leaving };
+  };
+
+  test("is not drawn when a solid box hid it, also from a wrapper with no size", () => {
+    for (const back of [filled(), wrapped(filled())]) {
+      expect(leaveBeside(back).thread.style.backgroundColor, back.outerHTML).toBe("transparent");
+    }
+  });
+
+  test("stays when what is around it may show it or is drawn below it", () => {
+    const leaving = filled();
+    leaving.setAttribute("data-leaving", "");
+    for (const back of [
+      filled({ backgroundColor: "rgba(0, 0, 200, 0.5)" }),
+      filled({ opacity: "0.5" }),
+      filled({ backgroundColor: "transparent", backgroundImage: "url(box.png)" }),
+      filled({ backgroundColor: "transparent", border: "2px solid rgb(255, 215, 0)", boxShadow: "inset 0 0 20px black" }),
+      filled({ position: "static" }),
+      wrapped(filled({ zIndex: "-1" }), box({ position: "absolute", zIndex: "1" })),
+      wrapped(leaving),
+    ]) {
+      expect(leaveBeside(back).thread.style.backgroundColor, back.outerHTML).toBe(GREY);
+    }
+  });
+
+  test("comes back with every border colour the layout was given when the layout returns", () => {
+    const { thread, leaving } = leaveBeside(filled(), { borderTopColor: "rgb(255, 0, 0)" });
     expect([thread.style.backgroundColor, thread.style.borderTopColor]).toEqual(["transparent", "transparent"]);
     leaving.restore(thread);
-    expect([thread.style.backgroundColor, thread.style.borderTopColor]).toEqual(["rgb(90, 90, 90)", "rgb(255, 0, 0)"]);
+    expect([thread.style.backgroundColor, thread.style.borderTopColor]).toEqual([GREY, "rgb(255, 0, 0)"]);
   });
 });
