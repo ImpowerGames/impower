@@ -327,6 +327,8 @@ describe("composing a beat", () => {
     const t = composerOf();
     const beat = beatOf(7);
     expect(t.composer.entersWithWords(beat)).toBe(false);
+    beat.held.push(update("sound"));
+    expect(t.composer.entersWithWords(beat)).toBe(false);
     const words = text("dialogue");
     beat.held.push(words);
     t.composer.noteWaiting(words, [elementOf("entry")], { waits: "resize", until: ["phone"] });

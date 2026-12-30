@@ -166,7 +166,7 @@ describe("the motions of a line", () => {
     expect(t.motions.beat).toBeUndefined();
   });
 
-  test("an entry that follows the join comes in with its words, and once for all entries (I-4855)", async () => {
+  test("an entry that follows the join comes in with its words, in one batch with all that arrives then (I-4855)", async () => {
     const t = motionsOf();
     t.now.entersWithWords = true;
     const { beat } = t.beatOf();
@@ -183,7 +183,7 @@ describe("the motions of a line", () => {
     await t.play(beat);
     expect(t.said()).toEqual(["start join"]);
     await join.end();
-    expect(t.said()).toEqual([`enter 1 1000 ${LED}`, "start first", "start second", "entered", "start picture", "ask entered 1 1000", `words: 1000 1000 ${LED}`]);
+    expect(t.said()).toEqual([`enter 1 1000 ${LED}`, "start picture", "start first", "start second", "entered", "ask entered 1 1000", `words: 1000 1000 ${LED}`]);
   });
 
   test("a line whose motions moved nothing keeps the time it was given", async () => {

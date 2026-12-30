@@ -400,11 +400,12 @@ export class BeatMotions {
 
   protected startArrivals(beat: BeatWait, arrivals: readonly OwnedMotion[]): void {
     const inTurn = beat.motions.filter(arrivesInTurn);
-    const start = (motions: readonly OwnedMotion[]) => motions.forEach((motion) => (motion.started ??= motion.start()));
+    const start = () => arrivals.forEach((motion) => (motion.started ??= motion.start()));
     if (inTurn.length > 0 && !beat.started && inTurn.every((motion) => arrivals.includes(motion)) && this._composer.entersWithWords(beat)) {
-      this._composer.enterWithWords(beat, () => start(inTurn), this.lineTime(beat), this.leadTime());
+      this._composer.enterWithWords(beat, start, this.lineTime(beat), this.leadTime());
+    } else {
+      start();
     }
-    start(arrivals);
   }
 
   protected async joinsEnded(beat: BeatWait): Promise<boolean> {

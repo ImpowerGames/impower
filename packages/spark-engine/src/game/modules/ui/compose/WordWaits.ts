@@ -133,7 +133,8 @@ export class WordWaits {
       const { text, elements } = this._texts.get(write)!;
       return text.waits === "motion" || this._port.resizesOnArrival(elements);
     };
-    return beat.held.length > 0 && !this.unasked(beat).some(waitsForEntry);
+    const texts = this.unasked(beat);
+    return texts.length > 0 && !texts.some(waitsForEntry);
   }
 
   askWithEntry(beat: BeatWait, line: number): RequestMessage {
