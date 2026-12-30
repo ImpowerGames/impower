@@ -53,7 +53,7 @@ define style.frame {
   ${frame}
 }
 
-define style.badge { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
+define style.ribbon { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
 
 define style.backdrop { position = "static" }
 
@@ -182,7 +182,7 @@ describe("in Chromium, a box's background stays behind the words in the box whil
     ["only a border is drawn around", { box: 'background_color = "transparent" border = "2px solid rgb(255, 215, 0)"' }],
     ["shows through the box", { box: 'background_color = "rgba(0, 0, 0, 0.1)"' }],
     ["shows through a faint box", { box: 'background_color = "rgb(0, 0, 0)" opacity = 0.1' }],
-    ["stands before a backdrop beside something above it", { back: "backdrop { box badge }", box: "z_index = -1" }],
+    ["stands before a backdrop beside something above it", { back: "backdrop { box ribbon }", box: "z_index = -1" }],
   ])("a layout that leaves keeps a background that %s", async (_name, boxed) => {
     const thread = 'position = "static" height = "200px" background = "rgb(90, 90, 90)"';
     const bubble = 'width = "300px" height = "200px" background = "rgba(255, 0, 0, 0.5)"';
