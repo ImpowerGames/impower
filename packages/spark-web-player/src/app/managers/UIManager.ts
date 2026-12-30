@@ -815,7 +815,6 @@ export default class UIManager extends Manager {
     picture: (holder) => this.pictureNamed(holder),
     sample: (holder) => this.sampleStyleImage(holder).picture,
     applying: () => this._applying > 0,
-    draws: drawsPicture,
     drawn: (instructions) => !this.morphs || !this.stageSlot() || instructions.every((each) => !drawsPicture(each) || this._prepared.has(each)),
     discard: (instructions) => this.discardPrepared(instructions),
     write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
@@ -3044,7 +3043,7 @@ export default class UIManager extends Manager {
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends;
+    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
     const all = [...ops, ...waiting];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -3088,6 +3087,15 @@ export default class UIManager extends Manager {
     }
     for (const each of bends ? this._styleBends.drawnAhead(page, ops) : []) {
       stagePrepared(each.write, each.later);
+    }
+    for (const write of this.openingWritesFor(page, params)) {
+      ops.push(write);
+      stagePrepared(write.params);
+      for (const src of write.params.instructions.flatMap((instruction) => instruction.content?.srcs ?? [])) {
+        if (typeof src === "string" && src) {
+          srcs.add(src);
+        }
+      }
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
@@ -3167,7 +3175,8 @@ export default class UIManager extends Manager {
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
   ): void {
-    if (!params.settled || !params.settledPictures?.length) {
+    const settles = params.settled && params.settledPictures?.length;
+    if (!settles && !params.openingPictures?.length) {
       return;
     }
     const page = this.batchPage(true);
@@ -3180,12 +3189,32 @@ export default class UIManager extends Manager {
     if (params.sweep) {
       page?.sweep();
     }
+    ops.push(...this.openingWritesFor(page, params));
+    if (!settles) {
+      return;
+    }
     for (const op of params.waitsForPictures ?? []) {
       page?.apply(op);
     }
     for (const write of this.settledWritesFor(page, params)) {
       ops.push(write);
     }
+  }
+
+  protected openingWritesFor(page: BatchPage | undefined, params: BatchElementsParams): RequestMessage<string, WriteImageParams>[] {
+    return this.chosenWrites(page, params.openingPictures ?? [], new Set());
+  }
+
+  protected chosenWrites(
+    page: BatchPage | undefined,
+    pictures: readonly IMessage[],
+    hidden: ReadonlySet<string>,
+  ): RequestMessage<string, WriteImageParams>[] {
+    const chosen = this._styleBends.chooseSettled(page, pictures, hidden);
+    for (const write of chosen) {
+      this._settledChoices.add(write);
+    }
+    return chosen;
   }
 
   protected settledWritesFor(
@@ -3208,11 +3237,7 @@ export default class UIManager extends Manager {
         }
       }
     }
-    const chosen = this._styleBends.chooseSettled(page, settled, settledHidden);
-    for (const write of chosen) {
-      this._settledChoices.add(write);
-    }
-    return chosen;
+    return this.chosenWrites(page, settled, settledHidden);
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {

@@ -82,7 +82,7 @@ export class BeatComposer {
     catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
     protected readonly _styleImages: Pick<
       StyleImageController<BeatWait>,
-      "registerStyleBends" | "styleImageElements"
+      "registerStyleBends" | "styleImageElements" | "unreportedStyleElements"
     >,
     protected readonly _pictures: Pick<SettledPictures, "afterBeat" | "now">,
     protected readonly _port: ComposePort,
@@ -788,6 +788,7 @@ export class BeatComposer {
     if (waiting) {
       waiting.settledBySent = true;
     }
+    const openingPictures = settled && !settling ? [] : this.openingPictures(c);
     const messages = this.withoutPicturesOf(styled, c.messages);
     return {
       messages: holder ? this.releasedFrom(holder, messages) : messages,
@@ -798,6 +799,7 @@ export class BeatComposer {
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),
+      ...(openingPictures.length > 0 ? { openingPictures } : {}),
       ...(settledBy ? { settledBy } : {}),
       ...(settledPictures.length > 0 ? { settledPictures } : {}),
       ...(c.source ? { source: this._port.locate(c.source) } : {}),
@@ -810,6 +812,15 @@ export class BeatComposer {
       return this._pictures.afterBeat(settling, (c.bending ?? []).filter((element) => !carried.has(element.id)));
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
+  }
+
+  protected openingPictures(c: Composition): IMessage[] {
+    const unreported = this._styleImages.unreportedStyleElements();
+    if (unreported.length === 0) {
+      return [];
+    }
+    const carried = this.carriedBends(c);
+    return this._pictures.now(unreported.filter((element) => !carried.has(element.id)));
   }
 
   protected carriedBends(c: Composition): Set<string> {

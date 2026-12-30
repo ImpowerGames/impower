@@ -32,7 +32,6 @@ export interface StyleBendsHost {
   picture(holder: HTMLElement): string;
   sample(holder: HTMLElement): string;
   applying(): boolean;
-  draws(instruction: WriteImageInstruction): boolean;
   drawn(instructions: readonly WriteImageInstruction[]): boolean;
   discard(instructions: readonly WriteImageInstruction[]): void;
   write(target: string, instructions: WriteImageInstruction[], elements: string[]): Promise<void>;
@@ -247,7 +246,7 @@ export class StyleBends implements PresenceTurns {
         }
         const active = pictureNamed(view, twin);
         const instructions = active
-          ? write.params.instructions.filter((instruction) => this._host.draws(instruction) && instruction.content!.imageNames === active)
+          ? write.params.instructions.filter((instruction) => instruction.control !== "hide" && instruction.content?.imageNames === active)
           : [];
         const key = `${id}|${active}`;
         if (instructions.length === 0 || seen.has(key)) {

@@ -1025,6 +1025,23 @@ describe("a checkpoint in the middle of a bend", () => {
   });
 });
 
+describe("the holders whose style picture the page has not told of", () => {
+  test("are those that still take the picture their style chooses", () => {
+    const always = { always: true } as const;
+    const t = controllerOf({ fresh: always, told: always, scripted: always, going: always });
+    const fresh = t.holder("fresh");
+    const told = t.holder("told");
+    const scripted = t.holder("scripted");
+    const going = t.holder("going");
+    expect(t.styles.unreportedStyleElements()).toEqual([fresh, told, scripted, going]);
+
+    t.report(told, "calm");
+    t.styles.holdStyleImageElements([scripted], [{ control: "show", assets: ["written"], speaker: "" }]);
+    t.now.leaving.add(going);
+    expect(t.styles.unreportedStyleElements()).toEqual([fresh]);
+  });
+});
+
 describe("the mark on an element whose style gives a picture", () => {
   test("follows a sibling rule as an element moves, and takes the picture off with the mark", () => {
     const t = controllerOf({ "lamp + box": { always: true } });
