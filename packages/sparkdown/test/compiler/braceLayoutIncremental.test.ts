@@ -9,27 +9,27 @@ const SOURCE = `scene main
   Hello.
 end
 
-component card(title) {
-  column.card {
-    text.title "{title}"
+component tile(title) {
+  column.tile {
+    text.heading_text "{title}"
     slot
   }
 }
 
 layout inventory {
   column.panel #child_gap=8 {
-    text.title "Inventory"
+    text.heading_text "Inventory"
     choice.0 { text }
-    for item in bag do
-      row.item {
-        image #src={item.icon}
-        button "Use" @click=use_item(item)
+    for entry in bag do
+      row.entry {
+        image #src={entry.icon}
+        button "Use" @click=use_item(entry)
       }
     else
       text.empty "Your bag is empty."
     end
     content #kind=title { stroke; text }
-    card("Inventory") { text "body" }
+    tile("Inventory") { text "body" }
   }
 }
 
@@ -85,10 +85,10 @@ function posAt(text: string, offset: number) {
 
 const EDITS = [
   { name: "after a one-line block", after: "choice.0 { text }" },
-  { name: "inside a block in a `for` branch", after: "        image #src={item.icon}" },
+  { name: "inside a block in a `for` branch", after: "        image #src={entry.icon}" },
   { name: "after a block with two entries", after: "content #kind=title { stroke; text }" },
   { name: "inside a component body", after: "    slot" },
-  { name: "after the outermost block", after: "card(\"Inventory\") { text \"body\" }\n  }" },
+  { name: "after the outermost block", after: "tile(\"Inventory\") { text \"body\" }\n  }" },
 ];
 
 function diagnostics(program: ReturnType<typeof pick>) {
@@ -128,7 +128,7 @@ describe("typing and deleting a `}` in a layout or component brace body", () => 
 const CLOSERS = [
   { name: "the component's block", before: "    slot\n  ", text: "}" },
   { name: "a one-line block", before: "choice.0 { text ", text: "}" },
-  { name: "a block in a `for` branch", before: "use_item(item)\n      ", text: "}" },
+  { name: "a block in a `for` branch", before: "use_item(entry)\n      ", text: "}" },
   { name: "the `for`", before: "Your bag is empty.\"\n    ", text: "end" },
   { name: "a block with two entries", before: "content #kind=title { stroke; text ", text: "}" },
   { name: "a component call's block", before: "{ text \"body\" ", text: "}" },

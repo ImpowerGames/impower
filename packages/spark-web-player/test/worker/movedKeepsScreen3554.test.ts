@@ -74,7 +74,7 @@ const OWN_LAYOUT = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=title #clear {
       text
     }
@@ -118,7 +118,7 @@ const STORY_BEATS = [
 ];
 
 const LIMITED = `layout main {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
@@ -161,7 +161,7 @@ layout main {
   hud {
     text "Gold {${binding}}."
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -190,7 +190,7 @@ function set_mode(v)
 end
 
 layout main {
-  textbox {
+  talkbox {
     if mode then
       content.loud #kind=dialogue #clear {
         text
@@ -261,7 +261,7 @@ end
 `;
 
 const DEFAULTED = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue {
       text "Says:"
     }
@@ -279,7 +279,7 @@ end
 `;
 
 const CLEARED_WORDS = `layout main {
-  textbox {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -308,7 +308,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
@@ -323,7 +323,7 @@ layout main {
       }
     }
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -372,7 +372,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -403,7 +403,7 @@ layout main {
   badge {
     text "{count.visits(-> f)}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -429,14 +429,14 @@ scene other
 end
 `;
 
-const TEXTBOX = `  textbox {
+const TEXTBOX = `  talkbox {
     speakername #clear { text }
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }
   }`;
 
 const ANIMATED_DIALOGUE = `layout main {
-  textbox {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue {
       image
@@ -478,7 +478,7 @@ end
     name: "a picture in an element whose name the player's own layouts clear",
     text: `${IMAGES}
 layout main {
-  textbox {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue {
       image
@@ -517,10 +517,10 @@ end
   {
     name: "own words in a child named by its class",
     text: `layout main {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
-    content #kind=title #clear { caption.text "Meanwhile" }
-    subtitle #clear { outline.stroke "Meanwhile" }
+    content #kind=title #clear { caption.text_look "Meanwhile" }
+    subtitle #clear { outline.stroke_look "Meanwhile" }
   }
 }
 scene start
@@ -576,7 +576,7 @@ end
     text: `component inner { slot }
 component outer { inner { slot } }
 layout main {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=title #clear { outer { text "Meanwhile" } }
   }
@@ -602,7 +602,7 @@ end
   {
     name: "an animated element with words only whose name the player's own layouts clear",
     text: `layout main {
-  textbox {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue { text }
     content #kind=action #clear { text }
@@ -644,7 +644,7 @@ const REBUILDING: { name: string; text: string }[] = [
     name: "a component that wraps an empty content element",
     text: `component wrap { slot }
 layout main {
-  textbox { content #kind=dialogue #clear { wrap { text } } }
+  talkbox { content #kind=dialogue #clear { wrap { text } } }
 }
 scene start
   HERO: Line one.
@@ -681,7 +681,7 @@ const KEEPING: { name: string; text: string }[] = [
     name: "a box with a picture of its own and words from each line",
     text: `${IMAGES}
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       image "BOX"
       text
@@ -702,7 +702,7 @@ replace layout stage {
   portrait #clear { image #opacity="0.9" }
 }
 layout main {
-  textbox { content #kind=dialogue #clear { text #color="white" } }
+  talkbox { content #kind=dialogue #clear { text #color="white" } }
 }
 scene start
   HERO:
@@ -722,7 +722,7 @@ layout main {
   if mode == "dark" then
     badge { text "Dark" }
   end
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 scene start
   HERO: Line one.
@@ -1030,7 +1030,7 @@ const markTense = (game: any) => {
 const OWN_CHOICE = `store open = true
 
 layout main {
-  choices {
+  options {
     choice.0 {
       text "Default option"
     }
@@ -1038,7 +1038,7 @@ layout main {
       text
     }
   }
-  textbox {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -1061,7 +1061,7 @@ end
 `;
 
 const OWN_CLEARED = `layout main {
-  textbox {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -1087,7 +1087,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=action #clear {
       text
     }

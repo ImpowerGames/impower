@@ -55,8 +55,8 @@ describe("dom semantic elements", () => {
   strong "important"
   emphasis "stressed"
   text "<b>bold</b> <i>italic</i> <u>u</u> <s>s</s>"
-  text.code "x = 1"
-  text.kbd "Ctrl"
+  text.code_look "x = 1"
+  text.kbd_look "Ctrl"
   kbd "Esc"
   h2 "Heading"
   small "fine print"
@@ -171,7 +171,7 @@ describe("dom semantic elements", () => {
 
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
     const h = await render(`layout main {
-  text.small "Small print"
+  text.little "Small print"
   nav #child_gap=8 {
     link "Home"
   }
@@ -193,7 +193,7 @@ describe("dom semantic elements", () => {
   quote {
     text "q"
   }
-  text.code "c"
+  text.code_look "c"
 }
 `);
     const css = [...h.overlay.querySelectorAll("style")]

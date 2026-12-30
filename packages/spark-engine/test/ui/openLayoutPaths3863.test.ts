@@ -223,7 +223,7 @@ end
   test("records no closed screen after `[[close textbox]]`, and loads a save that holds one", async () => {
     const source = `${INTERFACE}
 layout note {
-  note { text }
+  memo { text }
 }
 
 scene start

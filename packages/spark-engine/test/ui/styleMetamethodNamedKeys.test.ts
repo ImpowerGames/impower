@@ -5,12 +5,12 @@ const source = (keys: string) => `define style.base {
   padding = "4px"
 }
 
-define style.card as base {
+define style.tile as base {
 ${keys}  color = "red"
 }
 
 layout main {
-  content.card #kind=action {
+  content.tile #kind=action {
     text
   }
 }

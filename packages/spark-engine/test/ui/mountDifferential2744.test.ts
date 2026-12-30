@@ -139,7 +139,7 @@ layout phone {
   {
     name: "a stream that carries the kind as a class",
     source: `layout phone {
-  stream.dialogue #variant=receive {
+  stream.speech #variant=receive {
     template #kind=action { text }
   }
 }`,
@@ -213,7 +213,7 @@ layout phone {
 }
 
 layout phone {
-  frame.dialogue #variant=receive
+  frame.speech #variant=receive
 }`,
   },
   {
@@ -257,7 +257,7 @@ layout phone {
   incoming
 }
 
-layout radio {
+layout poll {
   incoming
 }`,
   },
@@ -417,7 +417,7 @@ layout phone {
   },
   {
     name: "a component used as a template that holds a stream",
-    source: `component box {
+    source: `component box_view {
   stream {
     template #kind=dialogue #variant=receive { text }
   }
@@ -913,7 +913,7 @@ describe("a content limited to a variant beside one with no limit in another ope
   test("the line shows in at least one open layout", async () => {
     const h = createHarness(
       `${DEFS}
-layout radio {
+layout poll {
   content #kind=dialogue { text }
 }
 
@@ -923,7 +923,7 @@ layout phone {
 
 scene start
   [[close textbox]]
-  [[open radio]]
+  [[open poll]]
   [[open phone]]
   BUNNY [receive]: one
 end
@@ -942,6 +942,6 @@ end
     );
     expect(writtenTo(h, "one").some((id) => open.includes(id))).toBe(true);
     expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
-    expect(ui(h).showingHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("poll", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
   });
 });

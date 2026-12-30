@@ -3,21 +3,21 @@ import { formatSource } from "./formatSource";
 
 describe("formatting a layout body written with brace blocks", () => {
   test("well-formed source round-trips unchanged", () => {
-    const source = `component card(title) {
-  column.card {
-    text.title "{title}"
+    const source = `component tile(title) {
+  column.tile {
+    text.heading_text "{title}"
     slot
   }
 }
 
 layout inventory {
   column.panel #child_gap=8 {
-    text.title "Inventory"
-    for item in player.bag do
-      row.item {
-        image #src={item.icon}
-        text "{item.name}"
-        button "Use" @click=use_item(item)
+    text.heading_text "Inventory"
+    for entry in player.bag do
+      row.entry {
+        image #src={entry.icon}
+        text "{entry.name}"
+        button "Use" @click=use_item(entry)
       }
     else
       text.empty "Your bag is empty."
@@ -25,9 +25,9 @@ layout inventory {
     choice.0 { text }
     content #kind=title { stroke; text }
     row { text "a" #width=5; text "b" }
-    card("Inventory") { text "body" }
+    tile("Inventory") { text "body" }
   }
-  stage {
+  playfield {
     mask.shadow_1
   }
 }
@@ -50,7 +50,7 @@ layout inventory {
   }
   column {
     text
-      .title
+      .heading_text
       "Inventory"
     button "Go" @click={
       score = score + 1
@@ -95,24 +95,24 @@ layout inventory {
   test("lines inside a block indent by its braces, and the lines after it keep their level", () => {
     const source = `layout hud {
       column.panel {
-text.title "Inventory"
-          row.item {
+text.heading_text "Inventory"
+          row.entry {
    text "a"
         }
   }
-    stage {
+    playfield {
       mask.shadow_1
     }
 }
 `;
     expect(formatSource(source)).toBe(`layout hud {
   column.panel {
-    text.title "Inventory"
-    row.item {
+    text.heading_text "Inventory"
+    row.entry {
       text "a"
     }
   }
-  stage {
+  playfield {
     mask.shadow_1
   }
 }

@@ -28,7 +28,7 @@ describe("completion in a compiled project's layout and component bodies", () =>
         `${keyword} hud {\n  @0\n}\n`,
         `${keyword} hud {\n  te@0\n}\n`,
         `${keyword} hud {\n  row {\n    te@0\n  }\n}\n`,
-        `${keyword} hud {\n  row.item { te@0 }\n}\n`,
+        `${keyword} hud {\n  row.entry { te@0 }\n}\n`,
         `${keyword} hud {\n  row { text "x"; @0 }\n}\n`,
       ]) {
         const labels = labelsAt(`${PROJECT}\n${body}`, { program });

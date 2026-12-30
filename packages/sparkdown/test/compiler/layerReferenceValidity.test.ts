@@ -42,7 +42,7 @@ describe("layer reference validity", () => {
     const program = compile(
       [
         "layout main {",
-        "  stage {",
+        "  playfield {",
         "    weather_overlay",
         "  }",
         "}",
@@ -62,7 +62,7 @@ describe("layer reference validity", () => {
     const program = compile(
       [
         "layout main {",
-        "  stage {",
+        "  playfield {",
         "    portrait {",
         "      mask.shadow_1",
         "    }",
@@ -80,7 +80,7 @@ describe("layer reference validity", () => {
       [
         "layout main {",
         "  column {",
-        '    text.h1 "Sparkle x Pico"',
+        '    text.big "Sparkle x Pico"',
         '    label "plain"',
         "  }",
         "}",

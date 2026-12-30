@@ -9,7 +9,7 @@ const SOURCE = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -191,7 +191,7 @@ ${SOURCE.replace("  slot { pause | settings }", `  page ${swap} { slot { pause |
   test("a textless layout line with `wait` closes a text box that opened by itself", async () => {
     const h = createHarness(`layout note {
   paper {
-    note {
+    memo {
       text
     }
   }

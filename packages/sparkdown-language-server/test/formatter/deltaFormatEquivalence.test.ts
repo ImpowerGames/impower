@@ -87,7 +87,7 @@ layout settings {
 
 layout hud {
   column.panel {
-    text.title "Inventory"
+    text.heading_text "Inventory"
     row { text "a"; text "b" }
     button
       .primary

@@ -52,7 +52,7 @@ define config.ui {
 }
 
 ${name === "textbox" ? "replace " : ""}layout ${name} {
-  textbox {
+  talkbox {
 ${children}
     content #kind=action #clear { text }
   }
@@ -152,7 +152,7 @@ describe("state written before a layout edit (I-2732)", () => {
         await h.ready;
         expect(h.errors).toEqual([]);
         const ui: any = h.game.module.ui;
-        const root = source.includes("layout box") ? "box" : "textbox";
+        const root = source.includes("layout panel") ? "box" : "textbox";
         const every: any[] = ui.textElements(k.tag);
         const elements = every.filter((el) => inLayout(ui.elementPath(el), root));
         expect(elements).toHaveLength(roles.length);
@@ -213,7 +213,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox.${classes} {
+  talkbox.${classes} {
 ${children}
     content #kind=action #clear { text }
   }

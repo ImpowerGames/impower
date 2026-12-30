@@ -92,7 +92,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange }
@@ -173,7 +173,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange | led }
@@ -182,9 +182,9 @@ replace layout textbox {
 }
 
 layout led {
-  led #clear { text }
+  lamp #clear { text }
   stream {
-    template.item #variant={mode} {
+    template.entry #variant={mode} {
       note { text }
     }
   }
@@ -259,7 +259,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     ribbon { image }
     body {

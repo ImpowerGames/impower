@@ -25,23 +25,23 @@ layout people {
 }
 
 layout tablet {
-  sheet { slot { notes | card } }
+  sheet { slot { notes | tile } }
 }
 
 layout desk {
-  drawer { slot { card } }
+  drawer { slot { tile } }
 }
 
 layout notes {
   text "Notes"
 }
 
-layout card {
+layout tile {
   badge { text "Card" }
 }
 
 define style.badge {
-  (@showing(card)) {
+  (@showing(tile)) {
     color = "red"
   }
   (@showing(notes)) {
@@ -52,7 +52,7 @@ define style.badge {
 
 const STORY = `${INTERFACE}
 scene start
-  [[open phone]] [[open desk]] [[open tablet to card]] MIA: One.
+  [[open phone]] [[open desk]] [[open tablet to tile]] MIA: One.
 end
 `;
 
@@ -83,17 +83,17 @@ describe("one layout that shows in two places (I-3864)", () => {
     await h.ready;
     expect(showing(h)).toEqual([]);
     await apply(h, open("desk"));
-    expect(showing(h)).toEqual(["card"]);
-    await apply(h, open("tablet", "card"));
+    expect(showing(h)).toEqual(["tile"]);
+    await apply(h, open("tablet", "tile"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(2);
-    expect(showing(h)).toEqual(["card"]);
+    expect(showing(h)).toEqual(["tile"]);
     await apply(h, open("tablet", "notes"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(1);
-    expect(showing(h)).toEqual(["card", "notes"]);
-    await apply(h, open("tablet", "card"));
+    expect(showing(h)).toEqual(["tile", "notes"]);
+    await apply(h, open("tablet", "tile"));
     await apply(h, close("desk"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(1);
-    expect(showing(h)).toEqual(["card"]);
+    expect(showing(h)).toEqual(["tile"]);
     await apply(h, close("tablet"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(0);
     expect(showing(h)).toEqual([]);
@@ -121,7 +121,7 @@ describe("the page of a tree of layouts (I-3864)", () => {
     const h = createDOMHarness(STORY, line, { reactive: true, autoOpenAll: false });
     await h.ready;
     await h.edit(STORY, line);
-    const roots = [...h.overlay.querySelectorAll<HTMLElement>(".card")];
+    const roots = [...h.overlay.querySelectorAll<HTMLElement>(".tile")];
     expect(roots).toHaveLength(2);
     const around = [".phone", ".chat", ".room", ".desk", ".drawer", ".tablet", ".sheet", ".note", ".content[data-kind=heading]"];
     const nodes = around.map((selector) => at(h, selector));
@@ -137,7 +137,7 @@ describe("the page of a tree of layouts (I-3864)", () => {
     expect([...h.overlay.querySelectorAll(".badge")].map((node) => node.textContent)).toEqual(["Edited", "Edited"]);
     expect(around.map((selector) => at(h, selector))).toEqual(nodes);
     expect(nodes.map((node) => [...node.children])).toEqual(inside);
-    const cards = [...h.overlay.querySelectorAll(".card")];
+    const cards = [...h.overlay.querySelectorAll(".tile")];
     const within = changed.filter((node) => nodes.some((around) => around.contains(node)));
     expect(within.length).toBeGreaterThan(0);
     expect(within.filter((node) => !cards.some((card) => card.contains(node)))).toEqual([]);

@@ -210,8 +210,8 @@ end
   test("the stage's picture elements have a look that an author's elements of their names do not", async () => {
     const source = `layout inventory {
   column {
-    text.backdrop "Inventory"
-    text.portrait "Mia"
+    text.scenery "Inventory"
+    text.actor "Mia"
   }
 }
 scene start

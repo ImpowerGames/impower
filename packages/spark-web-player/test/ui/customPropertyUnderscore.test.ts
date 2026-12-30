@@ -32,12 +32,12 @@ describe("a custom property written with a leading __", () => {
 
   test("a style key sets the custom property and a value in the same style reads it", async () => {
     const h = createDOMHarness(
-      `define style.card {
+      `define style.tile {
   __accent = "red"
   border_color = "var(__accent)"
 }
 layout main {
-  box.card
+  box.tile
 }
 `,
       0,
@@ -180,12 +180,12 @@ layout main {
 
   test("a style key __myValue sets --myValue and var(__myValue) reads it", async () => {
     const h = createDOMHarness(
-      `define style.card {
+      `define style.tile {
   __myValue = "red"
   border_color = "var(__myValue)"
 }
 layout main {
-  box.card
+  box.tile
 }
 `,
       0,

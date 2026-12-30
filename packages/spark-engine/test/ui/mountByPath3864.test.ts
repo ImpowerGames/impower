@@ -39,18 +39,18 @@ layout photos {
 }
 
 layout tablet {
-  sheet { slot { notes | card } }
+  sheet { slot { notes | tile } }
 }
 
 layout desk {
-  drawer { slot { card } }
+  drawer { slot { tile } }
 }
 
 layout notes {
   text "Notes"
 }
 
-layout card {
+layout tile {
   badge { text "Card" }
   stream.lines {
     template.bubble #kind=dialogue { text }
@@ -239,24 +239,24 @@ describe("slots with lists three levels deep (I-3864)", () => {
 const TWICE = story(`
   [[open desk]] MIA: One.
   MIA: Two.
-  [[open tablet to card]] MIA: Three.
+  [[open tablet to tile]] MIA: Three.
   MIA: Four.
   [[open tablet to notes]] MIA: Five.
-  [[open tablet to card]] MIA: Six.
-  [[clear card]] MIA: Seven.
+  [[open tablet to tile]] MIA: Six.
+  [[clear tile]] MIA: Seven.
   [[close desk]] MIA: Eight.
 `);
 
 const CARDS: [string, Record<string, string[]>][] = [
-  ["Two.", { "desk/card/0": ["One.", "Two."] }],
-  ["Four.", { "desk/card/0": ["One.", "Two.", "Three.", "Four."], "tablet/card/0": ["Three.", "Four."] }],
-  ["Five.", { "desk/card/0": ["One.", "Two.", "Three.", "Four.", "Five."] }],
+  ["Two.", { "desk/tile/0": ["One.", "Two."] }],
+  ["Four.", { "desk/tile/0": ["One.", "Two.", "Three.", "Four."], "tablet/tile/0": ["Three.", "Four."] }],
+  ["Five.", { "desk/tile/0": ["One.", "Two.", "Three.", "Four.", "Five."] }],
   [
     "Six.",
-    { "desk/card/0": ["One.", "Two.", "Three.", "Four.", "Five.", "Six."], "tablet/card/0": ["Six."] },
+    { "desk/tile/0": ["One.", "Two.", "Three.", "Four.", "Five.", "Six."], "tablet/tile/0": ["Six."] },
   ],
-  ["Seven.", { "desk/card/0": ["Seven."], "tablet/card/0": ["Seven."] }],
-  ["Eight.", { "tablet/card/0": ["Seven.", "Eight."] }],
+  ["Seven.", { "desk/tile/0": ["Seven."], "tablet/tile/0": ["Seven."] }],
+  ["Eight.", { "tablet/tile/0": ["Seven.", "Eight."] }],
 ];
 
 describe("one layout that shows in two places (I-3864)", () => {
@@ -265,7 +265,7 @@ describe("one layout that shows in two places (I-3864)", () => {
     for (const [text, lines] of CARDS) {
       await playTo(h, text);
       expect(streams(h), text).toEqual(lines);
-      expect(mounted(h).filter((key) => key.endsWith("/card")), text).toEqual(
+      expect(mounted(h).filter((key) => key.endsWith("/tile")), text).toEqual(
         Object.keys(lines).map((key) => key.replace("/0", "")).sort(),
       );
     }
@@ -275,15 +275,15 @@ describe("one layout that shows in two places (I-3864)", () => {
     const h = await start(TWICE);
     await playTo(h, "Four.");
     const mountedAt = (key: string) => ui(h)._mountedLayouts.get(key);
-    const desk = mountedAt("desk/card");
-    const tablet = mountedAt("tablet/card");
+    const desk = mountedAt("desk/tile");
+    const tablet = mountedAt("tablet/tile");
     expect(desk.element).not.toBe(tablet.element);
     expect(desk.scope).not.toBe(tablet.scope);
     expect(desk.scope.base).toMatch(/^layout:desk[/]card@/);
     expect(tablet.scope.base).toMatch(/^layout:tablet[/]card@/);
     await playTo(h, "Six.");
-    expect(mountedAt("desk/card")).toBe(desk);
-    expect(mountedAt("tablet/card").element).not.toBe(tablet.element);
+    expect(mountedAt("desk/tile")).toBe(desk);
+    expect(mountedAt("tablet/tile").element).not.toBe(tablet.element);
   });
 
   test.each(CARDS)("is the same after a save on `%s`, and in the stopped preview", async (text, lines) => {
@@ -302,8 +302,8 @@ describe("one layout that shows in two places (I-3864)", () => {
     const played = await start(TWICE);
     await playTo(played, "Four.");
     const restored = await loadedCheckpoint(played, TWICE);
-    expect(mounted(restored)).toEqual(["desk", "desk/card", "main", "tablet", "tablet/card"]);
-    const [desk, tablet] = [rootOf(restored, "desk/card"), rootOf(restored, "tablet/card")];
+    expect(mounted(restored)).toEqual(["desk", "desk/tile", "main", "tablet", "tablet/tile"]);
+    const [desk, tablet] = [rootOf(restored, "desk/tile"), rootOf(restored, "tablet/tile")];
     expect(desk && tablet && desk !== tablet).toBe(true);
     expect(streams(restored)).toEqual(streams(played));
   });

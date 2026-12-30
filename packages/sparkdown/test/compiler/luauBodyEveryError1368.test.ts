@@ -38,7 +38,7 @@ describe("a define's method reports every error Luau reports for its body (I-136
   for (const line of FORMS) {
     const official = officialErrorList(`\n  function f()\n    ${line}\n  end\n`).sort();
     test(`${JSON.stringify(line)} in a method`, () => {
-      expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
+      expect(official.length, "the official parser reports the sheet").toBeGreaterThan(0);
       expect(sparkdownErrors(`define X {\n  f()\n    ${line}\n  end\n}\n`)).toEqual(official);
     });
     test(`${JSON.stringify(line)} in a method spelled as a function`, () => {
@@ -60,7 +60,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
       const official = officialErrorList(`local _ = function()\n    ${line}\nend\n`)
         .map((e) => e.replace(/^1:(\d+)-1:(\d+)/, "2:$1-2:$2"))
         .sort();
-      expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
+      expect(official.length, "the official parser reports the sheet").toBeGreaterThan(0);
       expect(sparkdownErrors(`layout main {\n  button @click={\n    ${line}\n  }\n}\n`)).toEqual(official);
     });
   }
@@ -77,7 +77,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   });
 
   const closure = (body: string) =>
-    `store a, g, x = 0, 0, 0\nlayout form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
+    `store a, g, x = 0, 0, 0\nlayout sheet {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
     `1:0-1:13 ${coded("unclosed-element-body", { keyword: "layout" })}`;
   const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";

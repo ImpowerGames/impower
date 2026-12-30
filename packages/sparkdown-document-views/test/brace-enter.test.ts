@@ -44,8 +44,8 @@ describe.each([
   it.each([
     [
       "an accepted block completion, `{ | }`",
-      "layout hud {\n  column.panel {\n    row.item { | }\n  }\n}\n",
-      "layout hud {\n  column.panel {\n    row.item {\n      |\n    }\n  }\n}\n",
+      "layout hud {\n  column.panel {\n    row.entry { | }\n  }\n}\n",
+      "layout hud {\n  column.panel {\n    row.entry {\n      |\n    }\n  }\n}\n",
     ],
     [
       "an auto-closed `{|}`",

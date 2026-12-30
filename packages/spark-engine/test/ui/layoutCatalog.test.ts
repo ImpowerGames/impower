@@ -58,7 +58,7 @@ describe("LayoutCatalog", () => {
 
   test("the root of a layout whose element shares its name takes no line", () => {
     const { catalog } = catalogOf(`layout menu {
-  menu { text "a" }
+  menu_list { text "a" }
 }
 layout plain {
   text "b"

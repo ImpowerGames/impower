@@ -62,7 +62,7 @@ const joining = (late: string, line: string) => `define character.SAM {
   name = "SAM"
 }
 
-layout box {
+layout panel {
   content.near #kind=dialogue #clear { text }
 }
 

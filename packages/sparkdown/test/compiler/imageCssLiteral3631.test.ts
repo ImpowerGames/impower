@@ -45,7 +45,7 @@ const style = (value: string) => lines(`define style.card { image = "${value}" }
 
 describe("image content the engine draws as CSS (#3631)", () => {
   test.each(["black", "Black", "transparent", "#000000", "#fff", GRADIENT, "rgba(0, 0, 0, 0.5)", "none"])(
-    "component image %s reports no missing picture",
+    "component image_view %s reports no missing picture",
     (value) => {
       expect(missing(component(value))).toEqual([]);
     },

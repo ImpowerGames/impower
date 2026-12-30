@@ -46,7 +46,7 @@ describe("reactive sparkle AST", () => {
 
   test("layout body lowers to a typed element tree (read from grammar tokens)", () => {
     const ast = layoutAst(`layout main {
-  stage {
+  playfield {
     backdrop {
       image "black"
     }
@@ -173,7 +173,7 @@ describe("reactive sparkle AST", () => {
 
   test("adjacency content `tag \"...\"` lowers to an element with content", () => {
     const ast = layoutAst(`layout main {
-  stage {
+  playfield {
     image "black"
     text "HP: {hp}"
   }
@@ -229,7 +229,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`@event={ ... }` lowers to a closure EventBinding (statements, not a table)", () => {
-    const ast = layoutAst(`layout form {
+    const ast = layoutAst(`layout form_view {
   field @input={ name = event.value }
   button "Reset" @click={ score = 0; combo = 0 }
 }
@@ -286,7 +286,7 @@ describe("reactive sparkle AST", () => {
 
   test("class + adjacency content + trailing attribute coexist on one line", () => {
     const ast = layoutAst(`layout main {
-  stage {
+  playfield {
     button.primary "Use" @click=use_item
     label.big "HP: {hp}" #color={team_color}
   }
@@ -314,7 +314,7 @@ describe("reactive sparkle AST", () => {
 
   test("if/elseif/else lowers to an IfNode (branches + else, grammar children)", () => {
     const ast = layoutAst(`layout hud {
-  stage {
+  playfield {
     if player.dead then
       text "GAME OVER"
     elseif player.hp < 10 then
@@ -519,7 +519,7 @@ describe("reactive sparkle AST", () => {
     expect(label.binding.source).toBe("{{format_hp(hp, max_hp)}}");
   });
 
-  test("component header params lower to ComponentNode.params", () => {
+  test("component masthead params lower to ComponentNode.params", () => {
     const ast = componentAst(`component stat_row(label, value) {
   row {
     text "{value}"

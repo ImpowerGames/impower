@@ -156,7 +156,7 @@ describe("provider · element completion in layout and component brace blocks", 
       expect(labelsIn(`${keyword} hud {\n  row {\n    te|\n  }\n}\n`)).toContain(
         "text",
       );
-      expect(labelsIn(`${keyword} hud {\n  row.item { te| }\n}\n`)).toContain(
+      expect(labelsIn(`${keyword} hud {\n  row.item_look { te| }\n}\n`)).toContain(
         "text",
       );
     },
@@ -167,7 +167,7 @@ describe("provider · element completion in layout and component brace blocks", 
       `layout hud {\n  row { text "a; te|" }\n}\n`,
       `layout hud {\n  row { text 'a; te|' }\n}\n`,
       `layout hud {\n  row { text'a; te|' }\n}\n`,
-      `layout hud {\n  row { text.title'a; te|' }\n}\n`,
+      `layout hud {\n  row { text.heading_text'a; te|' }\n}\n`,
       `layout hud {\n  row { text #label='a; te|' }\n}\n`,
       `component hud {\n  row { text #label='a; te|' }\n}\n`,
     ]) {

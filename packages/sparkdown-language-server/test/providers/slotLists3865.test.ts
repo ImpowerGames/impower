@@ -205,7 +205,7 @@ describe("the hover on a slot's list (I-3865)", { timeout: 60_000 }, () => {
   });
 
   test("on the name of a kind's layout, keeps the hover that layout has", async () => {
-    const hover = await hoverAt(story("layout letter {\n  slot { home | note }\n}", "", "layout note {\n  note { text }\n}\n"), "| note", "note");
+    const hover = await hoverAt(story("layout letter {\n  slot { home | note }\n}", "", "layout note {\n  memo { text }\n}\n"), "| note", "note");
     expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it or an element named `note`");
     expect(hover?.value).toContain("`[[open letter to note]]` shows `note` here.");
   });

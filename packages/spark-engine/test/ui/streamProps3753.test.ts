@@ -21,7 +21,7 @@ ${streams.map((props) => `    stream ${props} {\n      template.bubble #kind=dia
 `;
 
 const NOTE = `layout note {
-  note { text }
+  memo { text }
 }
 `;
 
@@ -318,11 +318,11 @@ describe("two streams in one layout that differ (I-3753)", () => {
         `layout phone {
   handset {
     stream #advance=auto #replace=run {
-      template.phone { text }
+      template.phone_look { text }
       template #kind=dialogue { text }
     }
     stream #advance=auto {
-      template.phone { text }
+      template.phone_look { text }
       template #kind=dialogue { text }
     }
     compose {
@@ -431,7 +431,7 @@ describe("where a run ends (I-3753)", () => {
 
   const apart = `layout phone {
   stream #advance=auto #pause=0.6s #replace=run {
-    template.phone { text }
+    template.phone_look { text }
     template #kind=dialogue { text }
   }
   stream #advance=auto #pause=0.6s {
@@ -497,7 +497,7 @@ end
 
   const clickBesideAuto = `layout phone {
   stream #advance=click #replace=run {
-    template.phone { text }
+    template.phone_look { text }
     template #kind=dialogue { text }
   }
   stream #advance=auto {

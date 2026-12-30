@@ -12,7 +12,7 @@ layout settings {
 }
 
 layout aside {
-  aside #clear { text }
+  aside_part #clear { text }
 }
 
 scene start
@@ -74,9 +74,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it("offers what a component can extend after `as`, and no type", () => {
-    const items = completed(`component chip as c@0 {\n  text "Hi"\n}\n\ncomponent card {\n  text "Hi"\n}\n\n${STORY}`);
+    const items = completed(`component chip as c@0 {\n  text "Hi"\n}\n\ncomponent tile {\n  text "Hi"\n}\n\n${STORY}`);
     const details = new Map(items.map((item) => [item.label, item.labelDetails?.description]));
-    expect(details.get("card")).toBe("component");
+    expect(details.get("tile")).toBe("component");
     for (const name of ["chip", "settings", "menu", "layout", "view", "component", "style"]) expect([...details.keys()]).not.toContain(name);
   });
 
@@ -201,8 +201,8 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it("completion of a custom property names the layout that sets it", () => {
-    const items = completed(`layout card {\n  column #__gutter=20px {\n    text #__@0\n  }\n}\n\n${STORY}`);
-    expect(wordsOf(items.find(({ label }) => label === "__gutter")!)).toContain("layout `card`");
+    const items = completed(`layout tile {\n  column #__gutter=20px {\n    text #__@0\n  }\n}\n\n${STORY}`);
+    expect(wordsOf(items.find(({ label }) => label === "__gutter")!)).toContain("layout `tile`");
   });
 
   it.each([

@@ -4,7 +4,7 @@ import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SOURCE = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

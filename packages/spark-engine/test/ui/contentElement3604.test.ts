@@ -151,7 +151,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     ],
     [
       "every content of the kind, whatever classes it carries",
-      "layout note {\n  content.wide { text }\n  content.small #kind=note { stroke text }\n  content.other #kind=action { text }\n}\n",
+      "layout note {\n  content.wide { text }\n  content.little #kind=note { stroke text }\n  content.other #kind=action { text }\n}\n",
       "",
       { open: ["note auto"], words: { note: ["Noted.", "Noted."] } },
     ],
@@ -196,7 +196,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
 
   test("a content in a cast takes no other kind's words by its class, and a `#clear` that is computed empties it", async () => {
     const cast = (template: string) => story(`store wipe = true\n\nlayout phone {\n  cast {\n    ${template}\n  }\n}\n`, "[[open phone]]\nMARA: One.\nTOM: Two.");
-    const classed = await played(cast("template { content #kind=dialogue { text } content.portrait #kind=action { text } }"), ["One."]);
+    const classed = await played(cast("template { content #kind=dialogue { text } content.portrait_look #kind=action { text } }"), ["One."]);
     expect(classed["One."]!.words["phone"]).toEqual(["One."]);
     for (const template of [
       "template { content #kind=dialogue #clear={wipe} { text } }",
@@ -217,7 +217,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
       expect(stepOf(await started(source, h.game.saveHere()!.data)).words["phone"], `${template}, loaded`).toEqual(words);
       expect(drawnInLayouts(await previewed(source, "Two."))["phone"]?.filter((text) => !NAMES.has(text)), `${template}, preview`).toEqual(words);
     }
-    const other = await played(cast("template { content #kind=dialogue { text } content.dialogue #kind=action #clear={wipe} { text } }"), ["Two."]);
+    const other = await played(cast("template { content #kind=dialogue { text } content.speech #kind=action #clear={wipe} { text } }"), ["Two."]);
     expect(other["Two."]!.words["phone"]).toEqual(["One.", "Two."]);
   });
 
@@ -261,8 +261,8 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     ["a marked template beside an unmarked content that is not drawn", inCast("template #kind=dialogue #clear { if fancy then\n content { text }\n else\n text\n end }"), emptied],
     ["a template whose #clear is computed beside a content that is not drawn", inCast("template #kind=dialogue #clear={wipe} { if fancy then\n content { text }\n else\n text\n end }"), emptied],
     ["a marked content in every branch of an unmarked template", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n content.plain #clear { text }\n end }"), last],
-    ["a component named after a kind that holds no place for it", inCast("template { dialogue }", "component dialogue {\n  box { text }\n}\n\n"), none],
-    ["a text with a kind's name as its class inside a marked element", inCast("template { content.bubble #kind=dialogue #clear { text.dialogue } }"), last],
+    ["a component named after a kind that holds no place for it", inCast("template { dialogue }", "component dialogue_view {\n  box { text }\n}\n\n"), none],
+    ["a text with a kind's name as its class inside a marked element", inCast("template { content.bubble #kind=dialogue #clear { text.speech } }"), last],
     ["a marked content in a component's slot", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear { text } }"), last],
     ["a content in a component's slot whose #clear is computed", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear={wipe} { text } }"), last],
     ["a content in a component's slot that names the kind itself", inCast("", troupe("template { slot }"), "troupe { content #kind=dialogue { text } }"), both],
@@ -403,7 +403,7 @@ ${troupe("template { slot }")}layout phone {
   });
 
   test("a class on a content takes no picture", async () => {
-    const template = "template #speaker=MARA { portrait.frame { image } content.portrait #kind=dialogue { text } }\n    template.actor #kind=dialogue { text }";
+    const template = "template #speaker=MARA { portrait.frame { image } content.portrait_look #kind=dialogue { text } }\n    template.actor #kind=dialogue { text }";
     const source = story(inCast(template), "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nTOM: Two.");
     const happy = { uri: "file:///MARA@happy.png", type: "image", name: "MARA@happy", ext: "png", src: "https://example.com/MARA@happy.png", text: "", version: 1, languageId: "image" };
     const h = await playTo(await started(source, undefined, [happy]), "Two.");
@@ -686,7 +686,7 @@ layout duel {
 
   test("in the text box when the author's own text box lists it", async () => {
     const defs = `replace layout textbox {
-  textbox { slot { dialogue | duel } }
+  talkbox { slot { dialogue | duel } }
 }
 
 ${limited("duel", ["left"])}`;
@@ -757,7 +757,7 @@ layout main {
       plate { text "?" }
     end
   }
-  caption #clear { text }
+  byline #clear { text }
 }
 `;
 
@@ -781,7 +781,7 @@ layout main {
     expect(taker).toHaveLength(1);
     const [first] = lineBatches(h);
     expect(looks([first])).toContainEqual([old, "hide"]);
-    expect(writes([first], ids(h, "caption"))).toHaveLength(1);
+    expect(writes([first], ids(h, "byline"))).toHaveLength(1);
     expect(writes(h.messages, taker)).toEqual([]);
     expect(destroyed(h.messages)).not.toContain(old);
     h.reset();
@@ -797,7 +797,7 @@ layout main {
 describe("the name and the classes of an ordinary element (I-3605)", () => {
   test("a kind's name as a class takes no line, so the line goes to its own layout", async () => {
     const board = `layout board {
-  frame.dialogue { text }
+  frame.speech { text }
 }
 `;
     const steps = await played(story(board, `[[open board]]
@@ -808,12 +808,12 @@ describe("the name and the classes of an ordinary element (I-3605)", () => {
   test("a name no layout has still takes the lines written with it, by name and by class", async () => {
     const board = `layout board {
   note { text }
-  frame.caption { text }
+  frame.byline { text }
 }
 `;
     const steps = await played(story(board, `[[open board]]
       @note: Noted.
-      @caption: Captioned.`), ["Noted.", "Captioned."]);
+      @byline: Captioned.`), ["Noted.", "Captioned."]);
     expect(steps["Noted."]).toEqual({ open: ["board"], words: { board: ["Noted."] } });
     expect(steps["Captioned."]!.words["board"]).toContain("Captioned.");
   });
@@ -840,7 +840,7 @@ describe("the name and the classes of an ordinary element (I-3605)", () => {
     const saved = async (name: string) => {
       const main = `replace layout main {
   frame.${name} { text "Still" }
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=dialogue #clear { text }
   }

@@ -141,7 +141,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   });
 
   test("an element with content declared in its layout is marked while it is on screen", async () => {
-    const source = `layout overlay {
+    const source = `layout cover {
   ribbon {
     text "Status"
   }
@@ -171,7 +171,7 @@ end
     await flushMicrotasks(10);
     const ui: any = h.game.module.ui;
     expect(ui.showingNames()).toEqual([]);
-    await ui.openLayout("overlay");
+    await ui.openLayout("cover");
     await flushMicrotasks(10);
     expect(marked(h)).toEqual(["ribbon", "text"]);
     ui.hide("ribbon");
@@ -352,14 +352,14 @@ define style.frame {
   });
 
   test("an element written in a leaving layout stops counting as showing with the layout", async () => {
-    const source = `layout overlay {
+    const source = `layout cover {
   ribbon #clear {
     text
   }
 }
 
 define style.frame {
-  (@showing(overlay)) {
+  (@showing(cover)) {
     opacity = 1
   }
   (@showing(ribbon)) {
@@ -378,14 +378,14 @@ end
     await h.ready;
     await flushMicrotasks(10);
     const ui: any = h.game.module.ui;
-    await ui.openLayout("overlay");
+    await ui.openLayout("cover");
     await flushMicrotasks(10);
-    expect(ui.showingNames()).toEqual(["overlay"]);
+    expect(ui.showingNames()).toEqual(["cover"]);
     await ui.text.change("line write", "ribbon", [{ text: "Status" }], true);
     await flushMicrotasks(10);
-    expect(ui.showingNames()).toEqual(["overlay", "ribbon", "text"]);
+    expect(ui.showingNames()).toEqual(["cover", "ribbon", "text"]);
     expect(ui.beginCompose()).toBe(true);
-    void ui.closeLayout("overlay", [{ with: "fadeout", over: 0.5 }]);
+    void ui.closeLayout("cover", [{ with: "fadeout", over: 0.5 }]);
     await flushMicrotasks(10);
     expect(ui.timeline._retiring.size).toBe(1);
     expect(ui.showingNames()).toEqual([]);

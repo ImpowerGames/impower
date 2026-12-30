@@ -71,7 +71,7 @@ define image.special {
 describe("a picture written for a part inside a layout's style (#3607)", () => {
   test("does not replace one that a line named for the part before the layout opened", async () => {
     const h = await openStage(`${PICTURES}
-define style.card {
+define style.tile {
   (>> photo) { image = "usual" }
 }
 
@@ -79,13 +79,13 @@ layout main {
   caption #clear { text }
 }
 
-layout card {
+layout tile {
   photo { image }
 }
 `);
     await play(h, { ...caption, image: { photo: [{ control: "show", assets: ["special"] }] } });
     await settle(h);
-    await h.game.module.ui.openLayout("card", undefined, true);
+    await h.game.module.ui.openLayout("tile", undefined, true);
     await settle(h);
     const ui = h.game.module.ui as any;
     const [photo] = ui.findElements("photo");
@@ -129,7 +129,7 @@ layout main {
 }
 
 layout photo {
-  photo { image }
+  photo_part { image }
 }
 `);
     const ui = h.game.module.ui as any;

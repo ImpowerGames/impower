@@ -50,8 +50,8 @@ function compile(source: string): {
 const DECLARATIONS = [
   {
     keyword: "layout",
-    name: "form",
-    lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
+    name: "sheet",
+    lines: ["layout sheet {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "panel", lines: ["component panel {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },

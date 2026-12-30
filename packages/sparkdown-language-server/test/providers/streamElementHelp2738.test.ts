@@ -16,14 +16,14 @@ const LAYOUTS = `layout phone {
   }
 }
 
-layout card {
+layout tile {
   content #kind=dialogue { text }
 }
 `;
 
 const program = compileProject(`${LAYOUTS}
 scene start
-  [[clear card]]
+  [[clear tile]]
   [[clear phone]]
 end
 `);
@@ -79,7 +79,7 @@ describe("editor help for the stream element (#2738)", () => {
 
   it("warns when clear names a layout with no stream, and is quiet for one with a stream", () => {
     expect(messages.filter((m) => m.includes("clear"))).toEqual([
-      coded("clear-target", { layout: "card" }),
+      coded("clear-target", { layout: "tile" }),
     ]);
   });
 });

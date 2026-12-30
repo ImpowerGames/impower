@@ -116,7 +116,7 @@ hero: Hi.
 
   test("layout: layer names emit layer ids + interdependent style ids", () => {
     const refs = collectReferences(`layout title_screen {
-  stage {
+  playfield {
     backdrop {
       image = "bg"
     }

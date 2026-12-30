@@ -16,7 +16,7 @@ const HEAD = `layout menu {
   slot { pause | settings }
 }
 replace layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

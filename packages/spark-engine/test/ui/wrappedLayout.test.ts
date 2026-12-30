@@ -78,7 +78,7 @@ layout hud {
     #child_gap=8
   {
     text
-      .title
+      .heading_text
       "Inventory"
     button
       .primary
@@ -92,7 +92,7 @@ layout hud {
     const oneLine = createHarness(`${STATE}
 layout hud {
   column.panel #child_gap=8 {
-    text.title "Inventory"
+    text.heading_text "Inventory"
     button.primary "Use" { text "inside" }
   }
 }

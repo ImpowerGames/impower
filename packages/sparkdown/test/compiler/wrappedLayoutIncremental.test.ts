@@ -11,10 +11,10 @@ end
 
 store score = 0
 
-component card(title) {
-  column.card {
+component tile(title) {
+  column.tile {
     text
-      .title
+      .heading_text
       "{title}"
     slot
   }
@@ -98,7 +98,7 @@ function shape(nodes: any[]): string[] {
 const layoutShape = (program: ReturnType<typeof pick>) =>
   shape((program.sparkle as any)?.layouts?.["inventory"]?.children);
 const componentShape = (program: ReturnType<typeof pick>) =>
-  shape((program.sparkle as any)?.components?.["card"]?.children);
+  shape((program.sparkle as any)?.components?.["tile"]?.children);
 
 const INSERTS = [
   {

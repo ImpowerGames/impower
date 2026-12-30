@@ -22,7 +22,7 @@ const CLEAR = { clear: { kind: "literal", value: true } };
 describe("the cast element (#2746)", () => {
   test("a cast with a two-level template compiles to a cast node holding the template", () => {
     const ast = layoutAst(`layout main {
-  stage {
+  playfield {
     cast {
       template.actor {
         portrait #clear { image }
@@ -63,8 +63,8 @@ describe("the cast element (#2746)", () => {
 
   test("a cast with a one-level template compiles to a cast node holding the picture element", () => {
     const ast = layoutAst(`layout main {
-  stage {
-    cast { template.portrait #clear { image } }
+  playfield {
+    cast { template.portrait_look #clear { image } }
   }
 }
 `);

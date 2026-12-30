@@ -579,7 +579,7 @@ end
 
   test("a component named template does not take over a stream's entries", async () => {
     const h = await resume(`${CHARACTERS}
-component template {
+component template_view {
   banner
 }
 

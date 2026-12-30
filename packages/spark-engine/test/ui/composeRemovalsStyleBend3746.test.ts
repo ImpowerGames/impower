@@ -138,7 +138,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | led }
   }
@@ -149,7 +149,7 @@ replace layout action {
 }
 
 layout led {
-  led #clear { text }
+  lamp #clear { text }
 }
 
 define style.textbox {
@@ -243,7 +243,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | led }
   }
@@ -254,7 +254,7 @@ replace layout action {
 }
 
 layout led {
-  led #clear { text }
+  lamp #clear { text }
 }
 
 define style.action {
@@ -337,7 +337,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | display }
   }
@@ -348,7 +348,7 @@ replace layout action {
 }
 
 layout display {
-  display #clear { text }
+  screenful #clear { text }
 }
 
 define style.textbox {
@@ -453,7 +453,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange }
   }

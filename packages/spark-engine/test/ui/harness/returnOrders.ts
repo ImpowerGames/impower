@@ -38,15 +38,15 @@ const KINDS: ((n: number) => string[])[] = [
   (n) => [`& items = {2}`, `<speed=0>W${n}w one thing. >>`],
   (n) => [`& items = {1, 3}`, `W${n}w other things.`],
   (n) => [`& items = {}`, `<speed=0>W${n}w nothing. >>`],
-  (n) => [`[[close card]]`, `[[open card]]`, `W${n}w the card turns round.`],
-  (n) => [`[[open card]]`, `[[close card]]`, `<speed=0>W${n}w the card goes. >>`],
-  (n) => [`[[close card wait]]`, `[[open card]]`, `W${n}w the card comes after it went.`],
+  (n) => [`[[close tile]]`, `[[open tile]]`, `W${n}w the tile turns round.`],
+  (n) => [`[[open tile]]`, `[[close tile]]`, `<speed=0>W${n}w the tile goes. >>`],
+  (n) => [`[[close tile wait]]`, `[[open tile]]`, `W${n}w the tile comes after it went.`],
   (n) => [`[[open menu to settings]]`, `<speed=0>W${n}w the page turns. >>`],
   (n) => [`[[open menu to home]]`, `SAM: [[show portrait SAM]] W${n}w the page turns back.`],
 ];
 
 const SOURCE = (lines: readonly string[]) => `define config.ui {
-  layouts_initial = { "main", "menu", "home", "card" }
+  layouts_initial = { "main", "menu", "home", "tile" }
 }
 
 define character.MIA {
@@ -69,7 +69,7 @@ store shown = false
 store place = "inside"
 store items = {1, 2}
 
-${fades("said", "told", "actor", "player", "badge", "plate", "lamp", "moon", "flag", "bare", "item", "piece", "home", "settings", "card")}
+${fades("said", "told", "actor", "player", "badge", "plate", "lamp", "moon", "flag", "bare", "item", "piece", "home", "settings", "tile")}
 
 replace layout stage {
   cast {
@@ -137,7 +137,7 @@ layout settings {
   text "Settings"
 }
 
-layout card {
+layout tile {
   text "Card"
 }
 
@@ -162,7 +162,7 @@ const CAME: Record<string, ReturnEvent> = {
   card: "a layout came back",
 };
 
-const ALONE = ["badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings", "card"];
+const ALONE = ["badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings", "tile"];
 
 export class ReturnOrder extends SwapOrder<ReturnEvent> {
   protected override readonly leavers = Object.keys(CAME);
@@ -192,8 +192,8 @@ export class ReturnOrder extends SwapOrder<ReturnEvent> {
         stage.place = row.includes("outside") ? "outside" : "inside";
       } else if (list) {
         stage.items = list[1] ? list[1].split(",").length : 0;
-      } else if (row.startsWith("[[") && row.includes("card")) {
-        stage.card = row.includes("open card");
+      } else if (row.startsWith("[[") && row.includes("tile")) {
+        stage.card = row.includes("open tile");
       } else if (row.includes("open menu")) {
         stage.menu = row.includes("settings") ? "settings" : "home";
       }

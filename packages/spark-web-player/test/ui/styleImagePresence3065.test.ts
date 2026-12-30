@@ -20,7 +20,7 @@ const source = (blocks: string) => `define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange | talk }

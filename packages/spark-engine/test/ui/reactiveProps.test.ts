@@ -35,7 +35,7 @@ describe("inline props on generic elements", () => {
     const h = createHarness(
       `layout main {
   column.panel #gap=16 #background_color=navy {
-    text.title "Hi"
+    text.heading_text "Hi"
   }
 }
 `,

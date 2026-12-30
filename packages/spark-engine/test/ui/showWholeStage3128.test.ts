@@ -783,7 +783,7 @@ end
 `;
 
 const HUD = `layout main {
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 
 layout hud {

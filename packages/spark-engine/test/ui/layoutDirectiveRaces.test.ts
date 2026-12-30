@@ -12,7 +12,7 @@ const drive = async (h: any, instant = true) => {
 
 describe("close and open of the SAME layout in one beat", () => {
   const SOURCE = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -48,13 +48,13 @@ end
 
 describe("two opens inside the same outer layout in one beat", () => {
   const SOURCE = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
   }
 }
-layout box {
+layout panel {
   slot { hud | menu }
 }
 layout hud {

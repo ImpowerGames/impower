@@ -44,7 +44,7 @@ function compileUI(source: string): {
 describe("layout · named-element tree", () => {
   test("nested elements + scalars + bare markers", () => {
     const r = compileUI(`layout main {
-  stage {
+  playfield {
     backdrop {
       image "black"
     }
@@ -79,7 +79,7 @@ describe("layout · classed element with content", () => {
   test("`text.h1 \"…\"` splits into key = tag + classes, value = content", () => {
     const r = compileUI(`layout main {
   column {
-    text.h1 "Sparkle x Pico"
+    text.big "Sparkle x Pico"
     text "plain"
     image
   }
@@ -103,7 +103,7 @@ end
   test("inline attributes are still excised from a classed content line", () => {
     const r = compileUI(`layout main {
   column {
-    text.h1 #padding=8 "Titled"
+    text.big #padding=8 "Titled"
     button.primary "Go" @click=noop
   }
 }
@@ -136,7 +136,7 @@ end
 describe("layout · adjacency content", () => {
   test("`tag \"content\"` puts its content in the context struct", () => {
     const r = compileUI(`layout main {
-  stage {
+  playfield {
     backdrop {
       image "black"
     }
@@ -176,9 +176,9 @@ end
 describe("layout · classes", () => {
   test("classes stay in the static struct key; content is the value", () => {
     const r = compileUI(`layout main {
-  stage {
+  playfield {
     mask.shadow_1
-    text.title "Inventory"
+    text.heading_text "Inventory"
   }
 }
 scene start
@@ -288,7 +288,7 @@ describe("layout · coexistence", () => {
   font_size = "lg"
 }
 layout s {
-  textbox {
+  talkbox {
     content #kind=title {
       text
     }

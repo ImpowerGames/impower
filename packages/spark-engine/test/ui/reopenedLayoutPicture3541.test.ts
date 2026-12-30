@@ -330,7 +330,7 @@ end
     "[[close box]] [[open box to b]]",
   ]) {
     test(`forgets an outer layout's picture when ${swap} takes that layout down and brings it back`, async () => {
-      const h = await start(`layout box {
+      const h = await start(`layout panel {
   ribbon { image }
   slot { a | b }
 }
@@ -582,7 +582,7 @@ end
   });
 
   test("keeps the picture of an outer layout that stays while its slot's layouts take turns", async () => {
-    const h = await start(`layout box {
+    const h = await start(`layout panel {
   ribbon { image }
   slot { dialogue | action }
 }
