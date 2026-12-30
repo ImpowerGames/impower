@@ -40,7 +40,6 @@ const INTEGER_DIVERGENCE = "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-inte
 const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately rejects native 64-bit integers";
 const CLASS_DIVERGENCE = "docs/runtime/DIVERGENCES.md#no-class-declarations";
 const CLASS_REASON = "`class` opens no declaration, so the `:` before the table type of a `public` field is left unread";
-const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
 const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
 
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
@@ -56,9 +55,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 1575,
     reason: "the unit is broken Luau, and the `:` in `userda290013136ta:(0x...` is left unread, as a method's colon with no name before a `(` is after any name",
   },
-  { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
-  { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
-  { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/read_nested_field_of_uninitialized", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/typeof_indexing_ice_in_class_prop_typeof", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },

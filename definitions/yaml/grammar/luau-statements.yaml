@@ -339,6 +339,11 @@ variables:
     - for
     - while
 
+  # lookaround: a loop ends after any `end` it stands behind, since LuauDoBlock consumes the one that closes the body. A header whose value ends in an `end` (a function value, an alternator) therefore reads the whitespace after that `end` before it ends, so that the loop never stands right behind it; after any other value the whitespace is left to LuauDoBlock.
+  LUAU_LOOP_DO_AHEAD:
+    - (?=do{{LUAU_NAME_END}})
+    - (?<!{{LUAU_NAME_START_BEHIND}}end)(?={{WS}}+do{{LUAU_NAME_END}})
+
   # lookaround: LuauForCondition and LuauWhileCondition would read the body of a loop that has no `do` as more of the header, and its first inner block would lose its `end` to the loop. They end before an indented line that begins with a word only a statement begins with, and LuauLoopBodyWithoutDo reads the lines from there. A header may go on over any other line. An `if` may also begin a value, and a value on a line after `for`, `while`, `in`, `,` or `=` is read by the rule that carries that line break (`LuauLoopHeaderLineBreakWhitespace`, `LuauAssignmentLineBreak`), so an `if` begins the body here unless its line shows a value (`LUAU_LOOP_BODY_IF`).
   LUAU_LOOP_BODY_LINE_WITHOUT_DO:
     - ^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})
@@ -1088,7 +1093,7 @@ repository:
       - '{{BEAT}}'
       - '{{WS}}*{{LUAU_CLOSER}}'
       - '[)\]}]'
-      - '{{WS}}*do{{LUAU_NAME_END}}'
+      - '{{LUAU_LOOP_DO_AHEAD}}'
 
   # lookaround: Newline and LuauComment read a line break in a loop's header one line at a time, and nothing then shows that a value is still to come, so an `if` on the next line would begin the body (`LUAU_LOOP_BODY_LINE_WITHOUT_DO`). This rule holds the break after `for`, `while`, `in` or `,`, whose own rules have read them, and ends at the value. Its name ends in `Whitespace` so that the readers of a header step over it as over the whitespace and comments in it.
   LuauLoopHeaderLineBreakWhitespace:
@@ -1144,7 +1149,7 @@ repository:
       - '{{BEAT}}'
       - '{{WS}}*{{LUAU_CLOSER}}'
       - '[)\]}]'
-      - '{{WS}}*do{{LUAU_NAME_END}}'
+      - '{{LUAU_LOOP_DO_AHEAD}}'
 
   LuauSparkdownRepeatLoop:
     begin: '{{#OptionalWhitespace}}{{#LuauRepeatKeyword}}{{#OptionalWhitespace}}'
@@ -1225,7 +1230,7 @@ repository:
       - '{{BEAT}}'
       - '{{END}}'
       - '[)\]}]'
-      - '{{WS}}*do{{LUAU_NAME_END}}'
+      - '{{LUAU_LOOP_DO_AHEAD}}'
       - $
 
   LuauSparkdownExplicitBlockStatement:
@@ -2138,7 +2143,7 @@ variants:
         stopBefore:
           - '{{BEAT}}'
           - '{{END}}'
-          - '{{WS}}*do{{LUAU_NAME_END}}'
+          - '{{LUAU_LOOP_DO_AHEAD}}'
           - $
       LuauSparkdownExplicitUntilCondition:
         begin: (?<={{LUAU_NAME_START_BEHIND}}until){{#OptionalWhitespace}}{{LUAU_UNTIL_CONDITION_START}}

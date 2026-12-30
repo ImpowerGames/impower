@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
-import { liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
+import { mainCheckout } from "../../scripts/review-job-root.mjs";
+import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
+import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
@@ -682,15 +684,55 @@ export function closeContainer(file, { coordinator, expectRevision, ticket, evid
 
 const OPEN_STATES = new Set(["intent", "uncertain"]);
 
+const NEXT_FOR_LEFT = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
+
+function foldersLeftIn(scratch, own, deps) {
+  if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("it is not a session's scratch directory");
+  return unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(own, dir) && !within(dir, own));
+}
+
+function recordedScratches(file, ticket, at, deps) {
+  const root = path.dirname(ticket);
+  const numbers = new Set([ticketOfFolder(ticket), ...Object.keys(JSON.parse(deps.readFile(file)).tickets ?? {}).map(Number)]);
+  const found = new Map();
+  for (const number of numbers) {
+    const folder = path.join(root, `issue-${number}`);
+    const link = behindLink(folder, at, deps);
+    if (link) throw new Error(link);
+    let entries;
+    try { entries = deps.readEntries(folder); }
+    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    for (const { file: record, scratch, unread } of scratchRecordsIn(folder, entries, deps.readFile)) {
+      if (unread) throw new Error(`${record} could not be read (${unread})`);
+      found.set(process.platform === "win32" ? scratch.toLowerCase() : scratch, scratch);
+    }
+  }
+  return [...found.values()].filter((scratch) => {
+    try { deps.lstat(scratch); return true; }
+    catch (error) { if (error.code === "ENOENT") return false; throw error; }
+  });
+}
+
 export function leftInScratch(file, deps = liveDeps) {
   const folder = path.dirname(path.resolve(file));
   const parent = path.dirname(folder);
+  if (ticketOfFolder(parent) !== null && path.basename(path.dirname(parent)).endsWith(".writer-jobs")) {
+    let scratch = null;
+    try {
+      const at = { mainRoot: path.dirname(parent).slice(0, -".writer-jobs".length) };
+      scratch = recordedScratches(file, parent, at, deps);
+      const folders = scratch.flatMap((dir) => {
+        const link = behindLink(dir, at, deps);
+        if (link) throw new Error(link);
+        return foldersLeftIn(dir, folder, deps);
+      });
+      return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
+    } catch (error) { return { scratch, folders: null, reason: `the scratch directories this run's sessions recorded could not be checked: ${error.message}; list them by hand` }; }
+  }
   const scratch = [parent, path.dirname(parent)].find((dir) => path.basename(dir) === "scratchpad") ?? parent;
-  const next = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
   try {
-    if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("the record folder is not in a session's scratch directory");
-    const folders = unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(folder, dir) && !within(dir, folder));
-    return { scratch, folders, ...(folders.length && { next }) };
+    const folders = foldersLeftIn(scratch, folder, deps);
+    return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
   } catch (error) { return { scratch, folders: null, reason: `the run's scratch directory could not be checked: ${error.message}; list it by hand` }; }
 }
 
@@ -726,6 +768,10 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   const dir = path.dirname(path.resolve(file));
   const problem = recordFolderProblem(file, record);
   if (problem) throw new Error(`${problem}; nothing was changed`);
+  const at = { mainRoot: mainCheckout(record.checkout) };
+  const linked = () => behindLink(dir, at, liveDeps);
+  const link = linked();
+  if (link) throw new Error(`${link}; nothing was changed`);
   const pointer = pointerFile(record.checkout, repositoriesOf(record).tickets, record.issue);
   let named = null;
   try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
@@ -740,6 +786,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   }
   const checkpoint = record.checkpoints ? save() : null;
   if (checkpoint && !checkpoint.saved) throw new Error(`The retirement is recorded at revision ${revision}, but its checkpoint was not saved (${checkpoint.reason}); the pointer and the record folder stay. Run retire again once the remote is reachable`);
+  const late = linked();
+  if (late) throw new Error(`The retirement is recorded at revision ${revision}, but ${late}; the pointer and the record folder stay`);
   const releaseRecord = acquire(file);
   try {
     const now = readRecord(file);
@@ -761,8 +809,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
     } finally { release(); }
   }
   let removed = true, reason = null;
-  try { emptyRecordFolder(dir, removeDir); }
-  catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
+  try { emptyRecordFolder(dir, removeDir, [], linkGuard(dir, at, liveDeps)); }
+  catch (error) { removed = false; reason = linked() ? error.message : `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
   return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
 }
 
