@@ -18,6 +18,7 @@ use core::fmt;
 
 use spark_program::Address;
 
+use crate::error::Raised;
 use crate::heap::{NativeIterator, Table, TableId, Userdata};
 use crate::host::{Host, LogLevel};
 use crate::num::number_text;
@@ -256,7 +257,7 @@ fn starts_an_entry<T>(entries: &[(Box<str>, T)], start: &[u8]) -> bool {
 
 /// An error that a script raised, or that the VM or a library function raised for it, which a protected call catches.
 ///
-/// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with a script and a line before it, as Luau writes the errors it raises: those of the instruction that raised it, or of the instruction that called the library function that did, or of the call that [`NativeContext::error_from`] named. A message that a library function raised while another library function was calling it has no such line, and reads alone.
+/// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with a script and a line before it, as Luau writes the errors it raises: those of the instruction that raised it, or of the instruction that called the library function that did, or of the call that [`NativeContext::error_from`] named. A message that a library function raised while another library function was calling it has no such line, and reads alone. So does the message of an operation of [`NativeContext`] that fails by itself, as a write to a frozen table, since no code of the script was making it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScriptError {
     payload: Payload,
@@ -707,7 +708,7 @@ impl<'vm> NativeContext<'vm> {
     /// A [`ScriptError`] with Luau's message when a part would be larger than a table can have.
     pub fn new_table(&mut self, array: usize, hash: usize) -> Result<TableId, NativeFault> {
         let table = Table::with_capacity(array, hash);
-        let table = table.map_err(|error| self.error(error))?;
+        let table = table.map_err(|error| self.unplaced(error))?;
         Ok(self.story.heap.new_table(table))
     }
 
@@ -726,7 +727,7 @@ impl<'vm> NativeContext<'vm> {
     pub fn raw_set(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
         let (key, value) = (self.story.plain(key), self.story.plain(value));
         let written = self.story.raw_set(table, key, value);
-        self.story.ended_by(written)
+        self.reads_alone(written)
     }
 
     /// Puts `value` under `key` of `table`, which holds something of the function's own that no script reaches, as an iterator's count. A story that goes back to a snapshot goes back in it too, and whoever asks what the story wrote does not hear of it.
@@ -760,12 +761,61 @@ impl<'vm> NativeContext<'vm> {
     ) -> Result<Option<(Value, Value)>, NativeFault> {
         let key = self.story.plain(key);
         let next = self.story.entry_after(table, key);
-        next.map_err(|error| self.error(error))
+        next.map_err(|error| self.unplaced(error))
     }
 
     /// How many values `table` itself holds in a row from the key 1, as `#` counts them: its metatable is not asked.
     pub fn length(&mut self, table: TableId) -> usize {
         self.story.heap.length(table).unwrap_or(0)
+    }
+
+    /// How many slots the array part of `table` has, whether or not each holds a value. The values that [`NativeContext::length`] counts are all in it, and it stays as it is until a key arrives that the table has no place for, so a function that calls the script back can tell from it whether the table was sized again.
+    #[must_use]
+    pub fn array_size(&self, table: TableId) -> usize {
+        let held = self.story.heap.table(table);
+        held.map_or(0, Table::array_size)
+    }
+
+    /// Gives the array part of `table` at least `size` slots, as a function does before it fills a run of keys.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the table is frozen, and when the array part would be larger than a table can have.
+    pub fn resize_array(&mut self, table: TableId, size: usize) -> Result<(), NativeFault> {
+        let resized = self.story.resize_array(table, size);
+        self.reads_alone(resized)
+    }
+
+    /// Clears every entry of `table` itself and keeps its parts at their sizes. The table of globals loses every global.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the table is frozen.
+    pub fn clear_table(&mut self, table: TableId) -> Result<(), NativeFault> {
+        let cleared = self.story.clear_table(table);
+        self.reads_alone(cleared)
+    }
+
+    /// Whether `left` and `right` are equal as `==` holds them, which for two tables or two userdata can be what an `__eq` says. That runs script, so the function keeps what it needs afterwards in slots.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] that an `__eq` raised.
+    pub fn equal(&mut self, left: Value, right: Value) -> Result<bool, NativeFault> {
+        let (left, right) = (self.story.plain(left), self.story.plain(right));
+        let equal = self.story.equals(self.host, left, right);
+        self.reads_alone(equal)
+    }
+
+    /// Whether `left` is before `right` as `<` orders them, which for two tables or two userdata is what an `__lt` says. That runs script, so the function keeps what it needs afterwards in slots.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] that an `__lt` raised, and a [`ScriptError`] with Luau's message for two values that `<` does not order.
+    pub fn less(&mut self, left: Value, right: Value) -> Result<bool, NativeFault> {
+        let (left, right) = (self.story.plain(left), self.story.plain(right));
+        let less = self.story.less(self.host, left, right);
+        self.reads_alone(less)
     }
 
     /// The table a script reads its globals through, which `_G` names, as the environment of the script's functions: from now on the script reads every name through the table, the names of the library's functions among them, as Luau does once a script holds an environment.
@@ -776,8 +826,7 @@ impl<'vm> NativeContext<'vm> {
 
     /// Makes a table of the entries of `table` itself, with no metatable and not frozen, or `None` when the heap holds no such table. It is the function's to keep alive, as a table it makes is.
     pub fn copy_table(&mut self, table: TableId) -> Option<TableId> {
-        let copy = self.story.heap.table(table)?.detached();
-        Some(self.story.heap.new_table(copy))
+        self.story.copy_table(table)
     }
 
     /// Joins `values` into story text: the parts of a value that is story text, and one part that shows a string as it is written. Any other value adds nothing.
@@ -800,6 +849,18 @@ impl<'vm> NativeContext<'vm> {
     pub fn is_frozen(&self, table: TableId) -> bool {
         let held = self.story.heap.table(table);
         held.is_some_and(Table::is_frozen)
+    }
+
+    /// Whether a function may write to `table`, for one that has to say so before it does anything else.
+    ///
+    /// # Errors
+    ///
+    /// The [`ScriptError`] that a write to the table raises when it is frozen.
+    pub fn check_writable(&self, table: TableId) -> Result<(), NativeFault> {
+        if self.is_frozen(table) {
+            return Err(self.unplaced(Raised::Readonly));
+        }
+        Ok(())
     }
 
     /// Freezes `table`: from then on a write to it, and a change of its metatable, raises Luau's error. A table that is frozen already stays so.
@@ -863,7 +924,8 @@ impl<'vm> NativeContext<'vm> {
         table: TableId,
         metatable: Option<TableId>,
     ) -> Result<(), NativeFault> {
-        self.story.set_metatable(table, metatable)
+        let given = self.story.set_metatable(table, metatable);
+        self.reads_alone(given)
     }
 
     /// Calls the function in the slot below the last `arguments` slots with those as its arguments, takes the function and the arguments off, and leaves what the call returned in their place. The answer is how many values that is.
@@ -913,6 +975,19 @@ impl<'vm> NativeContext<'vm> {
     /// The error that says `message`, for the function to return.
     pub fn error(&self, message: impl fmt::Display) -> NativeFault {
         NativeFault::ScriptError(ScriptError::message(message.to_string()))
+    }
+
+    /// The error that says `message`, which a script reads alone, as Luau gives the errors of the operations a library function makes through it.
+    fn unplaced(&self, message: impl fmt::Display) -> NativeFault {
+        self.error_from(0, message.to_string().as_bytes())
+    }
+
+    /// `done`, where the message of an error that the operation raised itself is one a script reads alone. An error of the script that the operation called keeps its place.
+    fn reads_alone<T>(&mut self, done: Result<T, NativeFault>) -> Result<T, NativeFault> {
+        self.story.ended_by(done).map_err(|fault| match fault {
+            NativeFault::ScriptError(error) => error.raised_for_library().into(),
+            NativeFault::VmAbort(abort) => abort.into(),
+        })
     }
 
     /// The error that says `message`, for the function to return, which names the place of the call that `level` counts to, as [`NativeContext::running`] counts them: a script that catches the message reads it after that call's script and line. It reads the message alone at level 0, and where the level counts to a function of the library or to no call.
@@ -985,6 +1060,7 @@ mod tests {
     };
     use crate::error::CallError;
     use crate::fixture;
+    use crate::heap::{TableId, Tracking};
     use crate::value::{SurfaceValue, Value};
     use crate::vm::LineEnd;
 
@@ -1183,6 +1259,127 @@ mod tests {
             calling("keeps_under_no_key", keeps_under_no_key, &code),
             Ok(Vec::from([SurfaceValue::Bool(true)]))
         );
+    }
+
+    type Write = fn(&mut NativeContext<'_>, TableId) -> Result<(), NativeFault>;
+
+    /// Every operation by which a function changes a table that a script reaches.
+    const WRITES: [Write; 6] = [
+        |context, table| context.raw_set(table, Value::Number(1.0), Value::Nil),
+        |context, table| context.raw_set(table, Value::Number(2.0), Value::Bool(true)),
+        |context, table| context.resize_array(table, 9),
+        |context, table| context.clear_table(table),
+        |context, table| context.set_metatable(table, Some(table)),
+        |context, table| {
+            context.freeze(table);
+            Ok(())
+        },
+    ];
+
+    /// Makes a table for each of the writes, holds the version it has as a snapshot would, and makes the write. Returns whether each write gave its table a version of its own, left the held one as it was and is on each of the three lists.
+    fn writes_while_shared(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        for write in WRITES {
+            let table = context.new_table(1, 0)?;
+            context.push(Value::Table(table));
+            context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
+            let heap = &mut context.story.heap;
+            let shared = heap.version_of(table).unwrap();
+            heap.retain_version(shared);
+            heap.take_dirty();
+            heap.track_writes(Tracking::On);
+            heap.track_changes(Tracking::On);
+
+            write(context, table)?;
+
+            let heap = &mut context.story.heap;
+            let held = heap.version(shared).unwrap();
+            let kept = held.entries().collect::<Vec<_>>()
+                == [(Value::Number(1.0), Value::Bool(true))]
+                && (held.array_size(), held.metatable(), held.is_frozen()) == (1, None, false);
+            let forked = heap.version_of(table) != Some(shared);
+            let listed = [
+                heap.take_dirty().tables,
+                heap.take_written().tables,
+                heap.take_changed(),
+            ];
+            let noted = listed.iter().all(|tables| tables.contains(&table));
+            context.push(Value::Bool(kept && forked && noted));
+        }
+        for (slot, place) in (0..).zip(WRITES.iter().enumerate()) {
+            context.set(slot, context.value(place.0 * 2 + 1));
+        }
+        context.truncate(WRITES.len());
+        Ok(WRITES.len())
+    }
+
+    #[test]
+    fn every_write_of_a_function_s_forks_a_shared_table_and_is_noted_for_the_three_who_ask() {
+        let code = [Code::call_std("writes_while_shared", 0), Code::Return];
+
+        assert_eq!(
+            calling("writes_while_shared", writes_while_shared, &code),
+            Ok(Vec::from([const { SurfaceValue::Bool(true) }; 6]))
+        );
+    }
+
+    /// `fails_by(which)`: makes the operation of the context that `which` counts fail by itself.
+    fn fails_by(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let which = context.number(context.value(0)).unwrap_or(0.0) as usize;
+        let table = context.new_table(0, 0)?;
+        context.push(Value::Table(table));
+        if which < 5 {
+            context.freeze(table);
+        }
+        match which {
+            0 => context.raw_set(table, Value::Bool(true), Value::Nil)?,
+            1 => context.resize_array(table, 1)?,
+            2 => context.clear_table(table)?,
+            3 => context.set_metatable(table, None)?,
+            4 => context.check_writable(table)?,
+            5 => context.raw_set(table, Value::Nil, Value::Nil)?,
+            6 => drop(context.next_entry(table, Value::Bool(true))?),
+            7 => drop(context.less(Value::Table(table), Value::Table(table))?),
+            _ => drop(context.new_table(usize::MAX, 0)?),
+        }
+        Ok(0)
+    }
+
+    #[test]
+    fn an_operation_that_fails_by_itself_gives_a_message_that_a_script_reads_alone() {
+        let readonly = "attempt to modify a readonly table";
+        for (which, message) in (0..).zip([
+            readonly,
+            readonly,
+            readonly,
+            readonly,
+            readonly,
+            "table index is nil",
+            "invalid key to 'next'",
+            "attempt to compare table < table",
+            "table overflow",
+        ]) {
+            let fails = Function::named("failing").body(&[
+                Code::Int(which),
+                Code::call_std("fails_by", 1),
+                Code::Return,
+            ]);
+            let code = [
+                Code::get("failing"),
+                Code::call_std("pcall", 1),
+                Code::Return,
+            ];
+            let mut library = fixture::library();
+            library.define("fails_by", Builtin::new(fails_by));
+            let story = fixture::story(&[fails, fixture::main(&code)]);
+
+            assert_eq!(
+                fixture::called(&mut fixture::vm_with(&story, library), "main"),
+                Ok(Vec::from([
+                    SurfaceValue::Bool(false),
+                    fixture::text(message)
+                ]))
+            );
+        }
     }
 
     fn guards(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {

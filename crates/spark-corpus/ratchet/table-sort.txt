@@ -1,0 +1,2 @@
+default-comparator-errors-on-mismatched-types
+refuses-a-frozen-table

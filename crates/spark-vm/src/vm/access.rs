@@ -638,6 +638,43 @@ impl Story {
             Err(WriteError::Stale) => Ok(()),
         }
     }
+
+    /// Gives the array part of `table` at least `size` slots.
+    pub(crate) fn resize_array(&mut self, table: TableId, size: usize) -> Result<(), Fault> {
+        match self.heap.table_mut(table) {
+            Ok(mut held) => Ok(held.resize_array(size)?),
+            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+            Err(WriteError::Stale) => Ok(()),
+        }
+    }
+
+    /// Clears every entry of `table` itself, and every global where it is the table of globals: the names of the script's scenes and functions then hold nil.
+    pub(crate) fn clear_table(&mut self, table: TableId) -> Result<(), Fault> {
+        if self.globals.is_table(table) {
+            for (key, _) in self.entries_of(table) {
+                self.raw_set(table, key, Value::Nil)?;
+            }
+        }
+        match self.heap.table_mut(table) {
+            Ok(mut held) => {
+                held.clear();
+                Ok(())
+            }
+            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+            Err(WriteError::Stale) => Ok(()),
+        }
+    }
+
+    /// Makes a table of the entries of `table` itself, each global among them where it is the table of globals, with no metatable and not frozen. `None` when the heap holds no such table.
+    pub(crate) fn copy_table(&mut self, table: TableId) -> Option<TableId> {
+        let mut copy = self.heap.table(table)?.detached();
+        if self.globals.is_table(table) {
+            for (key, value) in self.entries_of(table) {
+                copy.set(key, value).ok()?;
+            }
+        }
+        Some(self.heap.new_table(copy))
+    }
 }
 
 /// What the global of a dotted name's first part holds, where it holds no value to index.

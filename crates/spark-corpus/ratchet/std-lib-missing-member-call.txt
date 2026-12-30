@@ -2,5 +2,6 @@ a-local-receiver-is-read-after-the-arguments
 a-local-that-shadows-a-library-calls-its-own-member-named-like-b9201e45
 a-local-that-shadows-a-library-receives-itself-as-self
 a-local-that-shadows-a-library-still-calls-its-own-member
+before-a-local-that-shadows-a-library-the-name-is-the-library
 the-call-fails-and-pcall-catches-it
 the-call-fails-at-run-time-and-pcall-catches-it
