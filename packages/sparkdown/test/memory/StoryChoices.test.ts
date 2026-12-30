@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StopRecord } from "../corpus/caseFormat";
 import type { CorpusStory } from "../corpus/CorpusStory";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { choicesOf, lines, memoryStory, playOn, run, runText } from "./memoryRecordingHarness";
 
 const choose = (story: CorpusStory, index: number) => story.perform({ op: "choose", index });
@@ -201,6 +202,80 @@ describe("the thread a choice holds", () => {
     choose(story, 0);
     expect(call(story, "held")).toMatchObject({ values: [3] });
     expect(playOn(story).beats).toEqual(["Deep 3", "In 3 3 3.", "In 9 9 9."]);
+  });
+
+  test("is told from the fork's own by a closure that was made in a fork after the choice was raised", (context) => {
+    const story = memoryStory(
+      lines(
+        "store before = nil",
+        "store middle = nil",
+        "store late = nil",
+        "scene start",
+        "  local x = 1",
+        "  & before = function() return x end",
+        "  <- options",
+        "  & x = 5",
+        "  -> DONE",
+        "  label options",
+        "  & x = 2",
+        "  <- deeper",
+        "  & x = 20",
+        "  & middle = function() return x end",
+        "  -> DONE",
+        "  label deeper",
+        "  choose",
+        "    for i = 3, 4 do",
+        "      & x = i",
+        "      if i == 4 then",
+        "        & late = function() return x end",
+        "      end",
+        "      + Go at {x}",
+        "        In {x} {before()} {middle()} {late()}.",
+        "        & x = 9",
+        "        Then {x} {before()} {middle()} {late()}.",
+        "    end",
+        "  end",
+        "  -> DONE",
+        "end",
+      ),
+      context,
+    );
+    expect(menuOf(run(story).stop)).toEqual(["Go at 3", "Go at 4"]);
+    expect(played(story, 0)).toEqual(["Go at 3", "In 3 3 20 4.", "Then 9 9 20 4."]);
+    story.perform({ op: "reset" });
+    menuOf(run(story).stop);
+    expect(played(story, 1)).toEqual(["Go at 4", "In 4 4 20 4.", "Then 9 9 20 9."]);
+  });
+
+  test("stays one variable for a closure made before the fork and one made in it, once the scene is left", (context) => {
+    const story = memoryStory(
+      lines(
+        "store get = nil",
+        "store set = nil",
+        "scene start",
+        "  local x = 1",
+        "  & get = function() return x end",
+        "  <- options",
+        "  -> DONE",
+        "  label options",
+        "  & set = function(v) x = v end",
+        "  choose",
+        "    + Go",
+        "      & set(2)",
+        "      In {x} {get()}.",
+        "      -> other",
+        "  end",
+        "end",
+        "scene other",
+        "  Left {get()}.",
+        "  & set(3)",
+        "  Then {get()}.",
+        "end",
+      ),
+      context,
+    );
+    menuOf(run(story).stop);
+    expect(played(story, 0)).toEqual(["Go", "In 2 2.", "Left 2.", OVER_TYPESCRIPT_VM ? "Then 2." : "Then 3."]);
   });
 
   test("counts the scene it goes on in where the story left it, and begins a turn", (context) => {

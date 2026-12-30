@@ -156,8 +156,7 @@ impl Story {
 
     /// Ends the flow that is running, where `ended` is what that is for the story where the flow is the story's own and raised no choice. A forked thread ends alone, and the thread it was forked from goes on. A flow that the VM waits for ends the wait, unless it goes on with a fallback: a scene that a caller outside the VM called does so inside a tunnel of its own. The call stack of a story that ended this way, or that shows a menu, stays as the end found it, so a caller sees the tunnels the story is inside.
     pub(super) fn end_flow(&mut self, ended: Ended) -> Result<(), Fault> {
-        let floor = self.waiting.last().map_or(0, |waited| waited.threads);
-        if self.end_thread(floor) {
+        if self.end_thread(self.thread_floor()) {
             self.settle();
             return Ok(());
         }
@@ -176,6 +175,11 @@ impl Story {
             return Ok(());
         }
         self.finish_waited()
+    }
+
+    /// How many of the threads that wait do not belong to the code that is running: those that waited when the VM began to wait for that code.
+    pub(super) fn thread_floor(&self) -> usize {
+        self.waiting.last().map_or(0, |waited| waited.threads)
     }
 
     /// `Done`: ends the flow that is running, as running out of it does.

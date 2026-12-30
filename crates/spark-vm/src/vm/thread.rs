@@ -39,7 +39,7 @@ struct Waiting {
     frames: Frames,
     /// Where the thread goes on.
     resume: Position,
-    /// The variables that the fork has in the place of the thread's own.
+    /// The variables that the fork has in the place of the thread's own, by their place.
     links: Vec<Link>,
 }
 
@@ -70,17 +70,30 @@ impl Threads {
         links.into_iter().any(|link| link.original == cell)
     }
 
-    /// Each variable of a thread that waits which leads, through the forks after it, to one of `cells`, the captured variables of the thread that runs, with the variable of its fork that it refers to. The newest fork's come first.
-    pub(crate) fn links_to(&self, cells: &[CellId]) -> Vec<(CellId, CellId)> {
-        let mut reached = cells.to_vec();
-        let mut links = Vec::new();
-        for link in self.waiting.iter().rev().flat_map(|thread| &thread.links) {
-            if reached.contains(&link.copy) {
-                reached.push(link.original);
-                links.push((link.original, link.copy));
+    /// The call stack of the oldest thread, past the first `floor` that wait, whose captured variable at `place` among the locals led to that of `running`, the call stack of the thread that runs. It is `running` itself where the variable is no copy. The cell of each copy on the way that something but its call stack may refer to is added to `copies`.
+    pub(crate) fn origin<'threads>(
+        &'threads self,
+        running: &'threads Frames,
+        place: usize,
+        floor: usize,
+        copies: &mut Vec<CellId>,
+    ) -> &'threads Frames {
+        let mut frames = running;
+        for thread in self.waiting.iter().skip(floor).rev() {
+            let link = thread.links.binary_search_by_key(&place, |link| link.place);
+            let link = link.ok().and_then(|at| thread.links.get(at));
+            let Some(copy) = link.map(|link| link.copy) else {
+                break;
+            };
+            if frames.captured(place) != Some(copy) {
+                break;
             }
+            if frames.is_given_out(place) {
+                copies.push(copy);
+            }
+            frames = &thread.frames;
         }
-        links
+        frames
     }
 
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
@@ -142,7 +155,7 @@ impl Story {
             let kept = self.heap.cell(original).unwrap_or(Value::Nil);
             let copy = self.heap.new_cell(kept);
             self.heap.set_cell(original, Value::VarPtr(copy));
-            self.frames.capture(place, copy);
+            self.frames.copy_capture(place, copy);
             links.push(Link {
                 place,
                 original,

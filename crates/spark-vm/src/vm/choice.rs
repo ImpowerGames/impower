@@ -4,7 +4,9 @@
 //!
 //! # The thread a choice holds
 //!
-//! A choice goes on in the flow that raised it as that flow stood when it did, whatever ran since. So each holds a copy of the call stack, as a fork of the thread does, and taking it puts that copy in the place of the story's own. A local that a closure captured lives in a cell that the copy refers to as well, and the story writes the cell as it runs on, so a choice keeps what each such cell held. Where the choice was raised in a forked thread, the cells of the threads that waited refer to the fork's, and that ends with the fork: the choice keeps which cell referred to which. Taking the choice puts both back, so a closure made before the menu reads and writes the variable of the flow that goes on.
+//! A choice goes on in the flow that raised it as that flow stood when it did, whatever ran since. So each holds a copy of the call stack, as a fork of the thread does, and taking it puts that copy in the place of the story's own. A local that a closure captured lives in a cell that the copy refers to as well, and the story writes the cell as it runs on, so a choice keeps what each such cell held, and taking it writes that back.
+//!
+//! A forked thread has copies of the captured variables, in cells of their own (see [`super::thread`]), which are the fork's alone once it has ended. The variable of a choice that a fork raised therefore lives in the cell of the oldest thread that has it, which every closure made before the fork refers to. Where a closure was made in the fork before the choice was raised, it refers to the copy, and taking the choice makes the copy refer to that oldest cell. So a closure made before the choice reads and writes the variable of the flow that goes on, one that the fork made after it keeps the fork's, and a variable is reached through as few references however many choices were taken.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -81,12 +83,12 @@ struct Offer {
     fallback: bool,
     /// Where the flow goes on.
     target: Position,
-    /// The call stack of the thread that raised the choice.
+    /// The call stack of the thread that raised the choice, whose captured variables live in the cells of the oldest thread that has them.
     frames: Frames,
-    /// What each captured variable of that call stack held.
+    /// The cell of each captured variable of that call stack, with what the variable held.
     kept: Vec<(CellId, Value)>,
-    /// Each captured variable of a thread that waited, with the one of its fork that it referred to, the newest fork's first.
-    links: Vec<(CellId, CellId)>,
+    /// Each fork's copy of a captured variable that something referred to, with the variable's cell.
+    copies: Vec<(CellId, CellId)>,
 }
 
 /// The choices a story has raised since one was last taken.
@@ -174,9 +176,9 @@ impl Trace for Choices {
                 marker.cell(*cell);
                 marker.value(*held);
             }
-            for (cell, copy) in &offer.links {
-                marker.cell(*cell);
+            for (copy, cell) in &offer.copies {
                 marker.cell(*copy);
+                marker.cell(*cell);
             }
         }
     }
@@ -264,11 +266,17 @@ impl Story {
         for part in &only {
             append_part(&mut parts, part);
         }
-        let captures: Vec<CellId> = self.frames.captures().map(|(_, cell)| cell).collect();
-        let kept = captures.iter().map(|cell| {
-            let held = self.heap.cell(*cell).unwrap_or(Value::Nil);
-            (*cell, held)
-        });
+        let floor = self.thread_floor();
+        let mut frames = self.frames.clone();
+        let (mut kept, mut copies) = (Vec::new(), Vec::new());
+        for (place, cell) in self.frames.captures() {
+            let mut copied = Vec::new();
+            let origin = self.threads.origin(&self.frames, place, floor, &mut copied);
+            let variable = origin.captured(place).unwrap_or(cell);
+            copies.extend(copied.into_iter().map(|copy| (copy, variable)));
+            frames.take_back(place, origin);
+            kept.push((variable, self.heap.cell(cell).unwrap_or(Value::Nil)));
+        }
         let offer = Offer {
             choice: Choice {
                 address: self.running.ok_or(VmAbort::Unlinked)?,
@@ -277,9 +285,9 @@ impl Story {
             },
             fallback: form.is_invisible_default(),
             target: at.at(to),
-            frames: self.frames.clone(),
-            kept: kept.collect(),
-            links: self.threads.links_to(&captures),
+            frames,
+            kept,
+            copies,
         };
         self.choices.push(offer);
         Ok(())
@@ -370,11 +378,11 @@ impl Story {
 
     /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
     fn take(&mut self, offer: Offer) {
-        for (cell, copy) in offer.links {
-            self.heap.set_cell(cell, Value::VarPtr(copy));
-        }
         for (cell, held) in offer.kept {
             self.heap.set_cell(cell, held);
+        }
+        for (copy, cell) in offer.copies {
+            self.heap.set_cell(copy, Value::VarPtr(cell));
         }
         self.frames = offer.frames;
         self.position = Some(offer.target);
@@ -701,7 +709,7 @@ mod tests {
     }
 
     /// A story whose closure `get`, made before the menu, reads the local `x`, which is 1 when the first choice is raised, 2 when the second is, and 3 when the menu shows. Taking a choice assigns `x` and what `get` returns to globals.
-    fn with_a_captured_local(raising: &[Statement]) -> Vm<Silent> {
+    fn with_a_captured_local(raising: &[Statement]) -> Packed {
         let reads = [Code::get("x"), Code::Return];
         let mut packed = Packed::new();
         let mut statements = Vec::from([
@@ -716,7 +724,7 @@ mod tests {
             Code::call_value(0),
             Code::Return,
         ]));
-        vm(&packed)
+        packed
     }
 
     /// The statement that raises a choice whose body assigns the globals `x` and `got`, and ends the story.
@@ -751,7 +759,7 @@ mod tests {
             Statement::new(&[Code::Done]),
         ];
         for (index, held) in [(0, 1.0), (1, 2.0)] {
-            let mut vm = with_a_captured_local(&raising);
+            let mut vm = vm(&with_a_captured_local(&raising));
             menu(&mut vm);
             assert_eq!(vm.call("read", &[]).unwrap().values, [number(3.0)]);
 
@@ -766,7 +774,7 @@ mod tests {
     #[test]
     fn a_choice_of_a_forked_thread_goes_on_with_the_fork_s_variables_and_closures_read_those() {
         let fork = Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]);
-        let mut vm = with_a_captured_local(&[
+        let mut vm = vm(&with_a_captured_local(&[
             fork,
             assign(5),
             Statement::new(&[Code::Done]),
@@ -775,7 +783,7 @@ mod tests {
             reading_choice(),
             assign(4),
             Statement::new(&[Code::Done]),
-        ]);
+        ]));
         menu(&mut vm);
         assert_eq!(vm.call("read", &[]).unwrap().values, [number(5.0)]);
 
@@ -784,6 +792,81 @@ mod tests {
         assert_eq!(vm.call("read", &[]).unwrap().values, [number(2.0)]);
         run(&mut vm);
         assert_eq!(vm.global("got"), Ok(number(2.0)));
+    }
+
+    #[test]
+    fn a_closure_reaches_its_variable_through_no_reference_however_many_forks_raised_a_taken_choice()
+     {
+        let goes_round = Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::new(),
+            },
+            Code::Done,
+            Code::jump_sym("start.again"),
+        ]);
+        let mut vm = vm(&with_a_captured_local(&[
+            Statement::label("start.again"),
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            goes_round,
+        ]));
+
+        for _ in 0..3 {
+            menu(&mut vm);
+            vm.choose(0).unwrap();
+        }
+
+        let story = &mut vm.story;
+        let name = story.heap.intern(b"getter");
+        let slot = story.globals.slot_of(name).unwrap();
+        let Some(Value::Closure(getter)) = story.globals.get(slot, &story.heap) else {
+            panic!("the global holds a closure");
+        };
+        let cells = story.heap.closure(getter).unwrap().captures();
+        assert_eq!(story.heap.cell(cells[0]), Some(Value::Number(1.0)));
+    }
+
+    #[test]
+    fn a_fallback_that_a_call_inside_a_fork_takes_leaves_the_fork_and_its_thread_their_variables() {
+        let to_global = |name: &str| Statement::new(&[Code::get("x"), Code::global(name)]);
+        let statements = [
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            to_global("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            assign(2),
+            Statement::new(&[Code::text("a"), Code::run_std("extended", 0)]),
+            to_global("inside"),
+            Statement::new(&[Code::Done]),
+        ];
+        let fallback = Statement::new(&[
+            Code::Choice {
+                to: 2,
+                form: Vec::from([ChoiceMark::Fallback]),
+            },
+            Code::Done,
+            Code::Void,
+            Code::TunnelReturn,
+        ]);
+        let mut packed = with_a_captured_local(&statements);
+        packed.add_scene(Scene::named(
+            "deep",
+            &[Statement::new(&[Code::tunnel("inner")])],
+        ));
+        packed.add_scene(Scene::named("inner", &[fallback]));
+        let mut library = library();
+        library.define("extended", Builtin::new(extended));
+        let mut vm = vm_with(&packed, library);
+        assert!(matches!(run(&mut vm), Stop::Beat { .. }));
+        assert_eq!(vm.story.threads.waiting(), 1);
+
+        vm.call("deep", &[]).unwrap();
+        run(&mut vm);
+
+        assert_eq!(vm.global("inside"), Ok(number(2.0)));
+        assert_eq!(vm.global("after"), Ok(number(1.0)));
     }
 
     #[test]
@@ -818,7 +901,7 @@ mod tests {
             Statement::new(&[Code::Int(0), Code::set("plain")]),
             Statement::new(&[Code::Done]),
         ];
-        let mut vm = with_a_captured_local(&raising);
+        let mut vm = vm(&with_a_captured_local(&raising));
         menu(&mut vm);
         while !vm.story.heap.wants_collection() {
             let table = Table::with_capacity(4096, 0).unwrap();

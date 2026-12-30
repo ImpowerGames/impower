@@ -380,6 +380,7 @@ impl Story {
     pub(super) fn cell_of_local(&mut self, place: usize) -> Option<CellId> {
         let local = self.frames.at(place)?;
         if let Value::VarPtr(cell) = local.value {
+            self.frames.give_out(place);
             return Some(cell);
         }
         let cell = self.heap.new_cell(local.value);
