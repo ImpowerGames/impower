@@ -102,10 +102,12 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     for (const [written, errors, held] of [
       ["image.mia: sad", ["Expected function call arguments after '('"], ""],
       ["image.mia.sad", [coded("refused-path", { path: "image.mia.sad" })], ""],
-      ["image.mia:face.sad.happy", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
+      ['image.mia:face.sad.happy "x"', ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["images.mia:sad", ["Expected function call arguments after '('"], ""],
       ["mia:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["image.:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'", "Expected identifier, got ':'"], ""],
+      ["image.mia :face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
+      ["image.mia:.sad", ["Expected identifier when parsing method name, got '.'", "Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["image.mia face.sad", ["Incomplete statement: expected assignment or a function call"], plain],
     ] as const) {
       const text = avatar(written) + SCENE;
@@ -159,16 +161,26 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     }
   });
 
-  test("a second dot left after an option is told from an option that is missing", () => {
-    for (const written of ["image.mia:face.sad.", "image.mia:sad:face.sad."]) {
+  test("a second dot in an option is one error on the dot, and keeps the options before it and the field below", () => {
+    for (const [reference, extra] of [
+      ["image.mia:face.sad", "."],
+      ["image.mia:sad:face.sad", "."],
+      ["image.mia:face.sad", ".happy"],
+      ["image.mia:sad:face.sad", ".happy"],
+      ["image.mia:face.sad", ".zoom.2"],
+      ["image.mia:face.sad", ".happy:zoom.2"],
+      ["image.mia:face.sad", ".happy:"],
+    ] as const) {
+      const written = `${reference}${extra}`;
       const text = lines("define character.MIA {", `  avatar = ${written}`, '  name = "Mia"', "}") + SCENE;
       const program = compile(text);
       const errors = (program.diagnostics?.[uri] ?? []).filter(({ severity }) => severity === 1);
       expect(errors.map(reportText), written).toEqual([coded("second-dot-in-picture-option", { option: "face.sad" })]);
-      const end = `  avatar = ${written}`.length;
-      expect(errors[0]!.range, written).toEqual({ start: { line: 1, character: end - 1 }, end: { line: 1, character: end } });
-      const look = written.slice("image.".length, -1);
+      const at = `  avatar = ${reference}`.length;
+      expect(errors[0]!.range, written).toEqual({ start: { line: 1, character: at }, end: { line: 1, character: at + 1 } });
+      const look = reference.slice("image.".length);
       expect(program.context?.["character"]?.["MIA"], written).toMatchObject({ name: "Mia", avatar: { $type: "filteredimage", $name: look } });
+      expect(looksOf(program), written).toEqual([look]);
     }
   });
 

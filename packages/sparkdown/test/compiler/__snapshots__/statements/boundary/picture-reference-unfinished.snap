@@ -7,7 +7,11 @@ LuauSparkdownExplicitStatement 79-140
 Newline 140-141
 LuauSparkdownExplicitStatement 141-177
 Newline 177-178
-ImplicitAction 178-186
-Newline 186-187
-LuauEndKeyword 187-190
-Newline 190-191
+LuauSparkdownExplicitStatement 178-214
+Newline 214-215
+LuauSparkdownExplicitStatement 215-289
+Newline 289-290
+ImplicitAction 290-298
+Newline 298-299
+LuauEndKeyword 299-302
+Newline 302-303

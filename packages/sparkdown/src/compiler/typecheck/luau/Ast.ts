@@ -1231,6 +1231,7 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
     if (node.definitionName instanceof AstExprLocal) visitAst(node.definitionName, v);
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
+  else if (node instanceof AstExprSparkdownPicture) visitAst(node.base, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
   } else if (node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) {

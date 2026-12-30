@@ -14,7 +14,6 @@ import {
   TableItemKind,
   visitAst,
   type AstNode,
-  type AstVisitor,
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, OPTION_HOLDERS, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
@@ -44,6 +43,7 @@ const LINTED_NODES = nodeNameSet([
   "LuauSparkdownExplicitIfBlock",
   "LuauSparkdownExplicitLoop",
   "LuauAccessPath",
+  "LuauPictureReference",
   "LuauChainedFunctionCall",
   "LuauNumericDecimal",
   "LuauNumericHex",
@@ -172,11 +172,7 @@ function unplacedMention(tree: Tree, text: string, placed: ReadonlySet<number>, 
 function fieldNames(roots: NameRoot[]): Set<number> {
   const found = new Set<number>();
   for (const { root, offsets } of roots) {
-    const visitor: AstVisitor = {
-      visitSparkdownPicture({ base }) {
-        visitAst(base, visitor);
-        return true;
-      },
+    visitAst(root, {
       visit(node) {
         if (node instanceof AstExprIndexName) {
           let receiver = node.expr;
@@ -189,8 +185,7 @@ function fieldNames(roots: NameRoot[]): Set<number> {
         }
         return true;
       },
-    };
-    visitAst(root, visitor);
+    });
   }
   return found;
 }
@@ -260,6 +255,7 @@ function isExpandedExpressionNode(name: string): boolean {
     isExplicitRuleName(name, "LuauCompareOperator") ||
     isExplicitRuleName(name, "LuauAccessPath") ||
     isExplicitRuleName(name, "LuauChainedFunctionCall") ||
+    name === "LuauPictureReference" ||
     name === "LuauSparkleValueCallee" ||
     name.startsWith("LuauNumeric")
   );

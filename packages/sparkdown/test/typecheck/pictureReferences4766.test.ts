@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
+import { undeclaredKey } from "../missingNames";
 import { coded } from "../reportText";
 import { reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
@@ -48,6 +49,36 @@ describe.each(MODES)("the type checker reads a picture with options as the pictu
   });
 });
 
+describe("a picture with options is checked in every place the plain picture is (I-4766)", () => {
+  const inScene = (...rows: string[]) => lines("scene start", ...rows.map((row) => `  ${row}`), "end");
+  const PICK = lines("function pick(x)", "  return x", "end");
+
+  test.each<[string, (picture: string) => string]>([
+    ["a layout's handler", (picture) => PICK + lines("layout hud {", `  button "A" @click=pick((${picture}).nosuch)`, "}") + SCENE],
+    ["a layout's handler with a body", (picture) => PICK + lines("layout hud {", `  button "A" @click={ pick((${picture}).nosuch) }`, "}") + SCENE],
+    ["a definition's comparison", (picture) => lines("define hero {", `  a = (${picture}).nosuch == 1`, "}") + SCENE],
+    ["a definition's `if` expression", (picture) => lines("define hero {", `  a = if (${picture}).nosuch then 1 else 2`, "}") + SCENE],
+    ["a definition's `not`", (picture) => lines("define hero {", `  a = not (${picture}).nosuch`, "}") + SCENE],
+    ["a property given to `new`", (picture) => lines("define hero {", "  a = 1", "}", "function make()", `  return new hero { a = (${picture}).nosuch }`, "end") + SCENE],
+    ["a table in a definition", (picture) => lines("define hero {", `  a = { (${picture}).nosuch }`, "}") + SCENE],
+    ["a definition's method", (picture) => lines("define hero {", "  look()", `    return (${picture}).nosuch`, "  end", "}") + SCENE],
+    ["a function", (picture) => lines("function pick()", `  return (${picture}).nosuch`, "end") + SCENE],
+    ["a function in a store", (picture) => lines(`store shown = (${picture}).nosuch`) + SCENE],
+    ["a line's value", (picture) => inScene(`Hello {(${picture}).nosuch}.`)],
+    ["a scene's local", (picture) => inScene(`& local shown = (${picture}).nosuch`, "Hello {shown}.")],
+    ["a scene's condition", (picture) => inScene(`if (${picture}).nosuch then`, "  Hello.", "end")],
+    ["an arm of a scene's alternator", (picture) => inScene("queue", `  | Hello {(${picture}).nosuch}.`, "  | Hello.", "end")],
+    ["a choice's text", (picture) => inScene("choose", `  * Go {(${picture}).nosuch}`, "    Hello.", "end")],
+  ])("%s", async (_place, text) => {
+    for (const [, header] of MODES) {
+      const plain = await reports(`${header}${PICTURE}${text("image.mia")}`);
+      const look = await reports(`${header}${PICTURE}${text("image.mia:face.sad")}`);
+      expect(look.map((report) => report.replace("image.mia:face.sad", "image.mia"))).toEqual(plain);
+      expect(plain.filter((report) => report.startsWith("nosuch: "))).toEqual([`nosuch: ${undeclaredKey("nosuch", "mia")}`]);
+    }
+  });
+});
+
 test("a local, a parameter or a scene's own value named `image` does not stand for the picture", async () => {
   const inFunction = (...rows: string[]) => `${STRICT}${PICTURE}${lines(...rows, "end")}${SCENE}`;
   const inScene = (...rows: string[]) =>
@@ -58,4 +89,7 @@ test("a local, a parameter or a scene's own value named `image` does not stand f
   expect(await reports(inFunction("function pick()", "  local image = { mia = 42 }", ...pictures))).toEqual(wrongSize);
   expect(await reports(inScene("scene start", "  & local image = 1"))).toEqual(wrongSize);
   expect(await reports(inScene("scene start", "  -> later(1)", "end", "scene later(image: number)"))).toEqual(wrongSize);
+  const missing = `nosuch: ${undeclaredKey("nosuch", "mia")}`;
+  expect(await reports(inFunction("function pick()", "  local image = 1", "  define hero {", "    a = not (image.mia:sad).nosuch", "  }", "  return image"))).toContain(missing);
+  expect(await reports(inFunction("function pick()", "  local image = 1", "  return (image.mia:sad).nosuch, image"))).toEqual([missing]);
 });

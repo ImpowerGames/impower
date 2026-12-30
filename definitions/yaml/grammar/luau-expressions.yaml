@@ -183,6 +183,8 @@ variables:
 
   LUAU_PICTURE_OPTION: '[:]{{LUAU_PICTURE_OPTION_WORD}}([.]{{LUAU_PICTURE_OPTION_WORD}})?'
 
+  LUAU_SURPLUS_PICTURE_OPTION: '[.]{{LUAU_PICTURE_OPTION_WORD}}([:.]{{LUAU_PICTURE_OPTION_WORD}})*([:.](?={{WS}}*{{LUAU_PICTURE_END}}))?'
+
   LUAU_PICTURE_OPTION_GOES_ON:
     - '[:.]?{{LUAU_NAME_GOES_ON}}'
     - '{{LUAU_METHOD_TRIVIA}}{{LUAU_FUNCTION_CALL_START}}'
@@ -412,7 +414,12 @@ repository:
 
   # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written. A `:` or `.` after the last option is this rule's own only where the value ends, since LuauTypeCastOperation, LuauConcatOperation and LuauTypeAnnotationOperation read the others.
   LuauPictureReference:
-    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?!{{LUAU_PICTURE_OPTION_GOES_ON}})((?<#LuauUnfinishedPictureOption>[:.])(?={{WS}}*{{LUAU_PICTURE_END}}))?{{LUAU_VALUE_OPERATOR_AHEAD}}
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?<#LuauSurplusPictureOption>{{LUAU_SURPLUS_PICTURE_OPTION}})?(?!{{LUAU_PICTURE_OPTION_GOES_ON}})((?<#LuauUnfinishedPictureOption>[:.])(?={{WS}}*{{LUAU_PICTURE_END}}))?{{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauSurplusPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '{{LUAU_SURPLUS_PICTURE_OPTION}}'
 
   LuauUnfinishedPictureOption:
     tag: invalid
