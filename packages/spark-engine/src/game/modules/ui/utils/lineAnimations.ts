@@ -1,11 +1,13 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
+import { morphReplayStretch } from "@impower/sparkdown/src/morph/timeline";
+import type { MorphTiming } from "@impower/sparkdown/src/morph/types";
 import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { Element } from "../classes/helpers/Element";
-import type { LineAnimation } from "../classes/messages/WriteImageMessage";
+import type { LineAnimation, MorphPlay, WriteImageInstruction } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
 import { opensInside } from "./openPath";
@@ -472,6 +474,34 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 const layoutEnd = (animations: readonly Animation[]): number =>
   Math.max(0, ...animations.map((animation) => (Number.isFinite(Number(animation.timing?.iterations ?? 1)) ? activeEnd(animation) : 0)));
+
+const seconds = (time: number | undefined): number => Math.max(0, time || 0);
+
+const longestPass = ({ duration, easing, replay = [] }: MorphTiming): number =>
+  replay.reduce((length, { from, to, chance, count, delay_max }) => {
+    const stretch = chance > 0 ? morphReplayStretch(easing, from, to) : undefined;
+    return stretch ? length + count * ((stretch.to - stretch.from) * seconds(duration) + seconds(delay_max)) : length;
+  }, seconds(duration));
+
+const morphEnd = (timing: MorphTiming): number => {
+  const passes = Number(timing.iterations);
+  return timing.trigger !== "speech" && Number.isFinite(passes) && passes > 0
+    ? seconds(timing.delay) + longestPass(timing) * passes + seconds(timing.iteration_delay_max) * (passes - 1)
+    : 0;
+};
+
+const morphsEnd = (plays: readonly Pick<MorphPlay, "timing">[]): number => Math.max(0, ...plays.map(({ timing }) => morphEnd(timing)));
+
+export const pictureWriteLength = (instructions: readonly WriteImageInstruction[]): number =>
+  instructions.reduce((length, { targetAnimations = [], travel, content }) => {
+    const { enterAnimations = [], exitAnimations = [], previousHideAnimations = [], morph, pictures = [] } = content ?? {};
+    const plays = [...(morph?.plays ?? []), ...pictures.flatMap(({ files }) => files.flatMap((file) => file.plays ?? []))];
+    const moves = Math.max(
+      layoutEnd([...enterAnimations, ...exitAnimations, ...previousHideAnimations]),
+      travel ? (getTimeValue(travel.timing.delay) ?? 0) + (getTimeValue(travel.timing.duration) ?? 0) : 0,
+    );
+    return length + Math.max(layoutEnd(targetAnimations) + moves, morphsEnd(plays)) * 1000;
+  }, 0);
 
 export const layoutLineEnd = (
   context: AnimationContext | undefined,
