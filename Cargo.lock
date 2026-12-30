@@ -235,6 +235,8 @@ version = "0.1.0"
 name = "spark-stdlib"
 version = "0.1.0"
 dependencies = [
+ "libm",
+ "serde_json",
  "spark-corpus",
  "spark-program",
  "spark-vm",

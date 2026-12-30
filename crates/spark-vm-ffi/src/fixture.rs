@@ -11,8 +11,8 @@ use crate::vm::{SparkVm, spark_vm_free, spark_vm_run, spark_vm_start};
 /// What the functions of a test's host were called with, and what they were told when they called the VM back.
 #[derive(Debug)]
 pub(crate) struct Heard {
-    /// Each logged line: its level and its text.
-    pub(crate) logged: Vec<(u32, String)>,
+    /// Each logged line: its level, its text, the address that printed it and the bytes of the warnings before it.
+    pub(crate) logged: Vec<(u32, String, Option<i64>, Vec<u8>)>,
     /// Each time `local_offset` was asked for.
     pub(crate) offsets_asked: Vec<f64>,
     /// The address each `progress` call was given.
@@ -70,18 +70,27 @@ pub(crate) fn host(heard: *mut Heard) -> SparkHost {
     }
 }
 
-unsafe extern "C" fn log(user_data: *mut c_void, level: u32, text: *const u8, text_len: usize) {
-    // SAFETY: the VM hands back the `Heard` its host was made with.
-    let heard = unsafe { &mut *user_data.cast::<Heard>() };
-    let text = if text.is_null() {
-        &[]
-    } else {
-        // SAFETY: the VM gives `text_len` bytes of UTF-8 at a pointer that is not null.
-        unsafe { slice::from_raw_parts(text, text_len) }
+unsafe extern "C" fn log(
+    user_data: *mut c_void,
+    level: u32,
+    text: SparkBytes,
+    at: *const i64,
+    warned_before: SparkBytes,
+) {
+    let read = |view: SparkBytes| {
+        if view.data.is_null() {
+            &[]
+        } else {
+            // SAFETY: the VM gives `len` bytes at a pointer that is not null, which last for the call.
+            unsafe { slice::from_raw_parts(view.data, view.len) }
+        }
     };
+    // SAFETY: the VM hands back the `Heard` its host was made with, and `at` is null or points to a number.
+    let (heard, at) = unsafe { (&mut *user_data.cast::<Heard>(), at.as_ref().copied()) };
+    let text = String::from_utf8_lossy(read(text)).into_owned();
     heard
         .logged
-        .push((level, String::from_utf8_lossy(text).into_owned()));
+        .push((level, text, at, read(warned_before).to_vec()));
 }
 
 unsafe extern "C" fn unix_time(_: *mut c_void) -> f64 {

@@ -53,6 +53,7 @@ impl Story {
         let mut diagnostics = Vec::new();
         let mut errors = Vec::new();
         self.conditions.clear();
+        self.random.begin_count();
         self.callback_limit = None;
         self.callback_left = None;
         if !self.program.is_luau() {
@@ -64,6 +65,7 @@ impl Story {
         diagnostics.extend(errors);
         self.stop();
         self.previous = None;
+        self.unlogged.clear();
         self.begin_line();
         self.collect_when_wanted();
         Declared {
@@ -85,7 +87,8 @@ impl Story {
         };
         let start = Position::new(sequence, entry, 0);
         let floor = self.stack.len();
-        self.frames.push(FrameKind::Function, None, floor, None);
+        self.frames
+            .push(FrameKind::Function, None, floor, None, None);
         self.declaring = Some(Declaring {
             chunk: declaration,
             start,

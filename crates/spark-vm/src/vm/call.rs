@@ -13,6 +13,7 @@ use core::mem;
 use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
 
 use super::frame::{FrameKind, MOST_FRAMES};
+use super::level::Callee;
 use super::link::{Linkage, Target};
 use super::meta::Event;
 use super::output::Around;
@@ -90,6 +91,7 @@ impl<H: Host> Vm<H> {
         let conditions = mem::take(&mut story.conditions);
         let mut diagnostics = mem::take(&mut story.warnings);
         let ambient_reads = story.ambient_reads;
+        let draws = story.random.draws();
         story.line.forget_addresses();
         let called = match done {
             Ok(()) => {
@@ -104,7 +106,7 @@ impl<H: Host> Vm<H> {
                         .collect(),
                     diagnostics,
                     conditions,
-                    draws: 0,
+                    draws,
                     ambient_reads,
                 })
             }
@@ -116,7 +118,7 @@ impl<H: Host> Vm<H> {
                 Err(CallError::Raised {
                     diagnostics,
                     conditions,
-                    draws: 0,
+                    draws,
                     ambient_reads,
                 })
             }
@@ -278,8 +280,13 @@ impl Story {
             self.stack.splice(base..base, cells);
         }
         let output = self.executing.map(|_| self.line.length());
-        self.frames
-            .push(FrameKind::Function, self.position, base, output);
+        self.frames.push(
+            FrameKind::Function,
+            self.position,
+            base,
+            output,
+            self.running,
+        );
         self.position = Some(entered.target.position);
         Ok(())
     }
@@ -377,7 +384,10 @@ impl Story {
             arguments = usize::from(most);
             self.stack.truncate(base.saturating_add(arguments));
         }
-        self.callees.push(callee);
+        self.callees.push(Callee {
+            value: callee,
+            depth: self.frames.depth(),
+        });
         let mut context = NativeContext::new(self, host, base, arguments, callee);
         let returned = (builtin.function())(&mut context);
         self.callees.pop();
@@ -414,7 +424,7 @@ impl Story {
         }
     }
 
-    /// `Native`: calls the library function that `name` names with the `arguments` values the call wrote, and pushes what it returns. Where a script gave the global of the function's namespace a table, the table's function of that name is called in the library's place. Where the function is a built-in method and its receiver, the first argument, is a table or a userdata that holds a function under the method's name, that function is called in the method's place, as Luau calls a method.
+    /// `Native`: calls the library function that `name` names with the `arguments` values the call wrote, and pushes what it returns. Where a script assigns the global of the function's namespace and gave it a table, the table's function of that name is called in the library's place. Where the function is a built-in method and its receiver, the first argument, is a table or a userdata that holds a function under the method's name, that function is called in the method's place, as Luau calls a method.
     ///
     /// The stack holds the values the call wrote, except in the fixed form of a function that takes a fixed number: there the code brought them to that number, popping the values past it and pushing a value for each one missing, which the function is not given.
     pub(super) fn call_native(
@@ -447,13 +457,25 @@ impl Story {
             written.rotate_right(1.min(written.len()));
         }
         self.count_call(function);
-        if let Some(replacement) = self.replacement(name, function) {
+        let imported = self.is_imported(self.linked.name(name));
+        if !imported && let Some(replacement) = self.replacement(name, function) {
             return self.call(host, replacement, base, None);
         }
         if let Some(own) = self.own_method(host, name, base)? {
+            if form == NativeForm::ReceiverLast {
+                self.drop_namespace(base);
+            }
             return self.call(host, own, base, None);
         }
         self.call_builtin(host, function.id, base, Value::Builtin(function.id))
+    }
+
+    /// Takes the first of the arguments from `base` on off the stack where it is the table of a namespace of the library, for a call written on the namespace's name with a colon, as `math:floor(1.5)`. The compiler writes such a call with no receiver where the script never assigns the namespace, and with the receiver last where it does, so either way the library's function is given the arguments that were written.
+    fn drop_namespace(&mut self, base: usize) {
+        let receiver = self.stack.get(base).copied();
+        if receiver.is_some_and(|receiver| self.is_namespace(self.heap.single(receiver))) {
+            self.stack.remove(base);
+        }
     }
 
     /// What a method call reaches on its receiver in the place of the built-in method that the string `name` names, as Luau looks a method up. The receiver is the first of the arguments from `base` on. A table gives what it holds under the method's own name, by its own entry or through its `__index`, and the library's function answers where it holds nothing. A userdata gives its `__namecall` where it has one, and otherwise what its `__index` gives under the method's name. `None` where `name` names no built-in method or the receiver leaves the method to the library.
@@ -567,6 +589,9 @@ impl Story {
         let first = self.stack.get(base).copied();
         let first = first.map(|first| self.heap.single(first));
         let named = first.and_then(|first| self.named_call(first));
+        if receiver == ReceiverPlace::Last {
+            self.drop_namespace(base);
+        }
         self.calls = self.calls.saturating_add(1);
         self.call(host, named.unwrap_or(called), base, Some(name))
     }
@@ -677,25 +702,23 @@ impl Story {
         }
     }
 
-    /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line it was raised at where an instruction of the script raised it or called the library function that did, as Luau writes the errors it raises.
+    /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line of the place the error names, as Luau writes the errors it raises.
     fn raised_value(&mut self, error: &ScriptError) -> Value {
         let message = match error.payload() {
             Payload::Value(value) => return self.plain(*value),
             Payload::Message(message) => message,
         };
-        let address = error.address().filter(|_| !error.is_bare());
+        let address = error.named_place();
         let location = address.and_then(|address| self.program.location_of(address));
-        let text = match location {
-            Some(location) => {
-                let file = location.script.rsplit(|byte| *byte == b'/').next();
-                let name = file.and_then(|file| file.split(|byte| *byte == b'.').next());
-                let name = String::from_utf8_lossy(name.unwrap_or_default());
-                let line = location.start_line.saturating_add(1);
-                alloc::format!("{name}:{line}: {message}")
-            }
-            None => message.clone(),
-        };
-        Value::String(self.heap.intern(text.as_bytes()))
+        let place = location.map(|location| {
+            let file = location.script.rsplit(|byte| *byte == b'/').next();
+            let name = file.and_then(|file| file.split(|byte| *byte == b'.').next());
+            let line = location.start_line.saturating_add(1);
+            let line = alloc::format!(":{line}: ");
+            [name.unwrap_or_default(), line.as_bytes()].concat()
+        });
+        let text = [&place.unwrap_or_default()[..], message].concat();
+        Value::String(self.heap.intern(&text))
     }
 }
 

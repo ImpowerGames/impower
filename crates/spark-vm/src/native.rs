@@ -18,7 +18,8 @@ use core::fmt;
 use spark_program::Address;
 
 use crate::heap::{NativeIterator, Table, TableId, Userdata};
-use crate::host::Host;
+use crate::host::{Host, LogLevel};
+use crate::num::number_text;
 use crate::story_part::{append_part, value_part};
 use crate::value::Value;
 use crate::vm::{LineEnd, Story};
@@ -123,7 +124,18 @@ impl Builtin {
     }
 }
 
-/// The functions a program may call by name.
+/// A value a library holds under a name beside its functions, as `math.pi`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LibraryConstant {
+    /// A number.
+    Number(f64),
+    /// A string's bytes.
+    String(&'static [u8]),
+}
+
+/// The functions a program may call by name, and the constants it may read by name.
+///
+/// A name with a dot is the member of a namespace: `math.floor` is the function `floor` of `math`. A script reads a namespace as a table of its members, and the names with no dot through the table of globals. A name that begins with two underscores is the compiler's own, or that of a function that a function of the library hands out: a program calls it by that name, and no table a script reads holds it.
 ///
 /// ```
 /// use spark_vm::LineEnd;
@@ -143,6 +155,7 @@ impl Builtin {
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     functions: Vec<(Box<str>, Builtin)>,
+    constants: Vec<(Box<str>, LibraryConstant)>,
 }
 
 impl Library {
@@ -154,6 +167,7 @@ impl Library {
     pub const fn new() -> Self {
         Self {
             functions: Vec::new(),
+            constants: Vec::new(),
         }
     }
 
@@ -172,6 +186,38 @@ impl Library {
         }
     }
 
+    /// Holds the constant `value` under `name`, in place of a constant the library held under that name.
+    pub fn define_constant(&mut self, name: &str, value: LibraryConstant) {
+        let place = self
+            .constants
+            .binary_search_by(|(held, _)| held.as_bytes().cmp(name.as_bytes()));
+        match place {
+            Ok(held) => {
+                if let Some(entry) = self.constants.get_mut(held) {
+                    entry.1 = value;
+                }
+            }
+            Err(place) => self.constants.insert(place, (name.into(), value)),
+        }
+    }
+
+    /// The name of each function the library holds, in order.
+    pub fn functions(&self) -> impl Iterator<Item = &str> {
+        self.functions.iter().map(|(name, _)| &**name)
+    }
+
+    /// Each constant the library holds, with its name, in the order of their names.
+    pub fn constants(&self) -> impl Iterator<Item = (&str, LibraryConstant)> {
+        let constants = self.constants.iter();
+        constants.map(|(name, constant)| (&**name, *constant))
+    }
+
+    /// Whether the library holds something under `name` that a script reads from a table of the library and that is no function: a constant, or a namespace.
+    pub(crate) fn holds_value(&self, name: &[u8]) -> bool {
+        let mut constants = self.constants.iter();
+        constants.any(|(held, _)| held.as_bytes() == name) || self.has_namespace(name)
+    }
+
     /// The function the library holds under `name`, or `None` when it holds none.
     pub(crate) fn find(&self, name: &[u8]) -> Option<BuiltinId> {
         let place = self.search(name).ok()?;
@@ -179,7 +225,7 @@ impl Library {
     }
 
     /// Whether `name` is the name of a namespace of the library: the part before a dot in the name of a function it holds, as `math` in `math.floor`.
-    pub(crate) fn has_namespace(&self, name: &[u8]) -> bool {
+    fn has_namespace(&self, name: &[u8]) -> bool {
         let dotted = [name, b"."].concat();
         let functions = &self.functions;
         let place = functions.partition_point(|(held, _)| held.as_bytes() < dotted.as_slice());
@@ -205,12 +251,23 @@ impl Library {
 
 /// An error that a script raised, or that the VM or a library function raised for it, which a protected call catches.
 ///
-/// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with the script and line it was raised at before it, as Luau writes the errors it raises: the line of the instruction that raised it, or of the instruction that called the library function that did. A message that a library function raised while another library function was calling it has no such line, and reads alone.
+/// It is either a value, which is what `error` was given, or a message. A message reads as itself in the diagnostic of a story it ends. A script that catches it reads it with a script and a line before it, as Luau writes the errors it raises: those of the instruction that raised it, or of the instruction that called the library function that did, or of the call that [`NativeContext::error_from`] named. A message that a library function raised while another library function was calling it has no such line, and reads alone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScriptError {
     payload: Payload,
     address: Option<Address>,
-    bare: bool,
+    named: Named,
+}
+
+/// The place that a script reads before the message of an error it catches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Named {
+    /// The instruction that was executing when the error was raised.
+    Raising,
+    /// This instruction.
+    At(Address),
+    /// None: the message reads alone.
+    Nothing,
 }
 
 /// What a script error carries.
@@ -218,18 +275,18 @@ pub struct ScriptError {
 pub(crate) enum Payload {
     /// The value a script raised.
     Value(Value),
-    /// A message, without the place it was raised at.
-    Message(String),
+    /// The bytes of a message, without the place it was raised at.
+    Message(Vec<u8>),
 }
 
 impl ScriptError {
     /// The error that says `message`.
     #[must_use]
-    pub fn message(message: impl Into<String>) -> Self {
+    pub fn message(message: impl Into<Vec<u8>>) -> Self {
         Self {
             payload: Payload::Message(message.into()),
             address: None,
-            bare: false,
+            named: Named::Raising,
         }
     }
 
@@ -241,7 +298,7 @@ impl ScriptError {
         Self {
             payload: Payload::Value(value),
             address: None,
-            bare: false,
+            named: Named::Raising,
         }
     }
 
@@ -261,15 +318,28 @@ impl ScriptError {
         self
     }
 
-    /// Whether a script that catches the error's message reads the message alone, with no script and line before it.
-    pub(crate) const fn is_bare(&self) -> bool {
-        self.bare
+    /// The instruction whose script and line a script that catches the error's message reads before it, or `None` for a message it reads alone.
+    pub(crate) const fn named_place(&self) -> Option<Address> {
+        match self.named {
+            Named::Raising => self.address,
+            Named::At(address) => Some(address),
+            Named::Nothing => None,
+        }
+    }
+
+    /// The same error, whose message a script reads after the place of the instruction at `address`, or alone where `address` is `None`.
+    fn naming(mut self, address: Option<Address>) -> Self {
+        self.named = address.map_or(Named::Nothing, Named::At);
+        self
     }
 
     /// The same error where an instruction of the script raised it. Where none did, which is where a library function raised it while another was calling it, its message is one a script reads alone, as Luau gives the message of an error that no function of the script was running for.
-    pub(crate) fn raised_for_library(mut self) -> Self {
-        self.bare |= self.address.is_none();
-        self
+    pub(crate) fn raised_for_library(self) -> Self {
+        if self.address.is_none() && self.named == Named::Raising {
+            self.naming(None)
+        } else {
+            self
+        }
     }
 }
 
@@ -352,6 +422,18 @@ impl From<VmAbort> for NativeFault {
     }
 }
 
+/// A call that is running, as [`NativeContext::running`] counts to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Running {
+    /// A function of the library.
+    Library,
+    /// Code of the script: a function, or the story's own flow.
+    Script {
+        /// The instruction the code is executing, which is the one that called on where another call runs above it.
+        address: Address,
+    },
+}
+
 /// What a protected call did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Protected {
@@ -406,7 +488,7 @@ pub enum Protected {
 /// library.define("collect", Builtin::new(collect));
 ///
 /// let program = Arc::new(Program::from_bytes(&story.pack())?);
-/// let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost, VmOptions::default())?;
+/// let (mut vm, _) = Vm::new(program, Arc::new(library), CorpusHost::new(), VmOptions::default())?;
 /// let called = vm.call("main", &[])?;
 ///
 /// let doubles = [2.0, 4.0, 6.0].map(SurfaceValue::Number).to_vec();
@@ -495,6 +577,18 @@ impl<'vm> NativeContext<'vm> {
         self.callee
     }
 
+    /// The name an error calls the function by: the last part of the name the library holds it under, without the `__method_` of a built-in method. `None` for a function whose name is no script's to say, as Luau's errors name no function it made for itself.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.story.called_name(self.callee)
+    }
+
+    /// The call that `level` counts to, as Luau counts the levels of `error`: this function is level 0, what called it is level 1, and what called that is level 2. `None` past the call that everything else runs in. A function that [`NativeContext::name`] gives no name is no level, so the code of the script that called it is one level up from what it calls.
+    #[must_use]
+    pub fn running(&self, level: usize) -> Option<Running> {
+        self.story.running_call(level)
+    }
+
     /// Puts `value` in the next slot, and gives the slot's number.
     pub fn push(&mut self, value: Value) -> usize {
         let slot = self.slots();
@@ -554,6 +648,27 @@ impl<'vm> NativeContext<'vm> {
         self.story.number_of(value)
     }
 
+    /// The bytes of `value` as Luau takes a value for a string: those of a string, and the text of a number. `None` for any other value.
+    #[must_use]
+    pub fn string_bytes(&self, value: Value) -> Option<Vec<u8>> {
+        if let Value::Number(number) = value {
+            Some(number_text(number).into_bytes())
+        } else {
+            self.bytes(value).map(Vec::from)
+        }
+    }
+
+    /// What `value` reads as in text, as a string: what `tostring` returns for it, and what a line shows for it.
+    ///
+    /// A table or a userdata that has no `__tostring` reads as a number that the story gives it the first time it is written, and each such reading counts as something the operation read from outside the story. A `__tostring` runs script, so the function keeps what it needs afterwards in slots.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] that a `__tostring` raised, and a [`ScriptError`] with Luau's message where it returned neither a string nor a number.
+    pub fn text(&mut self, value: Value) -> Result<Value, NativeFault> {
+        self.story.text_of(self.host, value).map(Value::String)
+    }
+
     /// What Luau's `type` calls `value`.
     #[must_use]
     pub fn type_name(&self, value: Value) -> &'static str {
@@ -592,13 +707,37 @@ impl<'vm> NativeContext<'vm> {
 
     /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived.
     #[must_use]
-    pub fn entries(&self, table: TableId) -> Vec<(Value, Value)> {
-        let held = self.story.heap.table(table);
-        let entries = held.map(|held| held.entries().collect::<Vec<_>>());
-        let entries = entries.unwrap_or_default().into_iter();
+    pub fn entries(&mut self, table: TableId) -> Vec<(Value, Value)> {
+        let entries = self.story.entries_of(table).into_iter();
         entries
             .map(|(key, value)| (key, self.story.plain(value)))
             .collect()
+    }
+
+    /// The entry of `table` itself that comes after the one under `key`, or the first where `key` is nil, in the order [`NativeContext::entries`] gives them. `None` when no entry is left. The key may be one whose value was cleared since the walk reached it.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the table has no place for `key`.
+    pub fn next_entry(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NativeFault> {
+        let key = self.story.plain(key);
+        let next = self.story.entry_after(table, key);
+        next.map_err(|error| self.error(error))
+    }
+
+    /// How many values `table` itself holds in a row from the key 1, as `#` counts them: its metatable is not asked.
+    pub fn length(&mut self, table: TableId) -> usize {
+        self.story.heap.length(table).unwrap_or(0)
+    }
+
+    /// The table a script reads its globals through, which `_G` names, as the environment of the script's functions: from now on the script reads every name through the table, the names of the library's functions among them, as Luau does once a script holds an environment.
+    pub fn environment(&mut self) -> TableId {
+        self.story.globals.note_environment();
+        self.story.globals_table()
     }
 
     /// Makes a table of the entries of `table` itself, with no metatable and not frozen, or `None` when the heap holds no such table. It is the function's to keep alive, as a table it makes is.
@@ -731,6 +870,33 @@ impl<'vm> NativeContext<'vm> {
         NativeFault::ScriptError(ScriptError::message(message.to_string()))
     }
 
+    /// The error that says `message`, for the function to return, which names the place of the call that `level` counts to, as [`NativeContext::running`] counts them: a script that catches the message reads it after that call's script and line. It reads the message alone at level 0, and where the level counts to a function of the library or to no call.
+    #[must_use]
+    pub fn error_from(&self, level: usize, message: &[u8]) -> NativeFault {
+        let place = match self.running(level) {
+            Some(Running::Script { address }) if level > 0 => Some(address),
+            Some(Running::Script { .. } | Running::Library) | None => None,
+        };
+        NativeFault::ScriptError(ScriptError::message(message).naming(place))
+    }
+
+    /// Hands the host `text` as a line the script printed, with the instruction that is executing and the warnings raised since the last such line. A byte that is no part of UTF-8 reaches the host as U+FFFD.
+    pub fn log(&mut self, text: &[u8]) {
+        let text = String::from_utf8_lossy(text);
+        let (at, warned) = self.story.logged();
+        self.host.log(LogLevel::Info, &text, at, &warned);
+    }
+
+    /// Draws from the story's random generator: a whole number from 1 to 2,147,483,646, which the generator's seed and its last draw decide. The operation that runs the story says how often it drew.
+    pub const fn draw(&mut self) -> u32 {
+        self.story.random.draw()
+    }
+
+    /// Seeds the story's random generator with `seed`, so that what it draws from now on follows from `seed` alone.
+    pub const fn seed(&mut self, seed: i64) {
+        self.story.random.seed(seed);
+    }
+
     /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics.
     pub fn warn(&mut self, message: impl fmt::Display) {
         self.story.warn(message.to_string());
@@ -761,16 +927,16 @@ impl<'vm> NativeContext<'vm> {
 
 #[cfg(test)]
 mod tests {
-    use alloc::string::String;
+    use alloc::string::{String, ToString};
     use alloc::vec::Vec;
     use core::ptr::fn_addr_eq;
 
-    use spark_corpus::{Code, Function};
+    use spark_corpus::{Code, Function, Statement};
     use spark_program::Instruction;
 
     use super::{
-        Builtin, Counted, Library, NativeContext, NativeFault, NativeFunction, Parameters,
-        Protected, ScriptError,
+        Builtin, Counted, Library, LibraryConstant, NativeContext, NativeFault, NativeFunction,
+        Parameters, Protected, ScriptError,
     };
     use crate::error::CallError;
     use crate::fixture;
@@ -1132,5 +1298,223 @@ mod tests {
             diagnostics[0].address,
             raising.map(|chunk| chunk.address(1))
         );
+    }
+
+    fn names_itself(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let name = context.name().unwrap_or("nobody").to_string();
+        let name = context.string(name.as_bytes());
+        context.push(name);
+        Ok(1)
+    }
+
+    #[test]
+    fn an_error_calls_a_function_by_the_last_part_of_its_name_and_the_compiler_s_own_by_none() {
+        for (name, called) in [
+            ("names", "names"),
+            ("library.names", "names"),
+            ("outer.inner.names", "names"),
+            ("__method_names", "names"),
+            ("__names", "nobody"),
+        ] {
+            let code = [Code::call_std(name, 0), Code::Return];
+
+            assert_eq!(
+                calling(name, names_itself, &code),
+                Ok(Vec::from([fixture::text(called)])),
+                "{name}"
+            );
+        }
+    }
+
+    /// `blames(level)`: raises `no` from the call that the level counts to.
+    fn blames(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let level = context.number(context.value(0)).unwrap_or(0.0) as usize;
+        Err(context.error_from(level, b"no"))
+    }
+
+    /// What `main` catches for an error that `blames` raises from `level`, where `main` has `pcall` call `outer` on its third statement, `outer` calls `inner` through `passes_on` on its second, and `inner` calls `blames` on its only one. The three functions stand one after another in the program's source.
+    fn blamed_at(level: i32) -> (SurfaceValue, [SurfaceValue; 3]) {
+        let inner = Function::named("inner").body(&[
+            Code::Int(level),
+            Code::call_std("blames", 1),
+            Code::Return,
+        ]);
+        let nothing = Statement::new(&[Code::Nil, Code::Pop]);
+        let outer = Function::named("outer").statements(&[
+            nothing.clone(),
+            Statement::new(&[
+                Code::get("inner"),
+                Code::call_std("passes_on", 1),
+                Code::Return,
+            ]),
+        ]);
+        let main = Function::named("main").statements(&[
+            nothing.clone(),
+            nothing,
+            Statement::new(&[
+                Code::get("outer"),
+                Code::call_std("pcall", 1),
+                Code::Unpack(2),
+                Code::Pop,
+                Code::Return,
+            ]),
+        ]);
+        let mut library = fixture::library();
+        library.define("blames", Builtin::new(blames));
+        library.define("passes_on", Builtin::new(passes_on));
+        let mut vm = fixture::vm_with(&fixture::story(&[inner, outer, main]), library);
+
+        let caught = fixture::called(&mut vm, "main").unwrap();
+
+        let calling = |call: usize| {
+            let chunks = vm.program().chunks();
+            let calls = chunks.filter_map(|chunk| {
+                let calls =
+                    |instruction: &&Instruction| matches!(instruction, Instruction::CallStd { .. });
+                let index = chunk.code().iter().position(|each| calls(&each))?;
+                Some(chunk.address(u32::try_from(index).unwrap()))
+            });
+            calls.collect::<Vec<_>>()[call]
+        };
+        let at = [0, 1, 2].map(|call| fixture::caught_at(&vm, calling(call), "no"));
+        (caught[0].clone(), at)
+    }
+
+    #[test]
+    fn a_level_counts_the_calls_that_are_running_and_names_the_place_of_one_of_the_script_s() {
+        let bare = fixture::text("no");
+        let (caught, [inner, outer, main]) = blamed_at(1);
+        assert_eq!(caught, inner);
+        assert_ne!(inner, outer);
+        assert_ne!(outer, main);
+
+        assert_eq!(blamed_at(0).0, bare);
+        assert_eq!(
+            blamed_at(2).0,
+            bare,
+            "`passes_on` is a function of the library"
+        );
+        assert_eq!(blamed_at(3).0, outer);
+        assert_eq!(blamed_at(4).0, bare, "`pcall` is a function of the library");
+        assert_eq!(blamed_at(5).0, main);
+        assert_eq!(blamed_at(6).0, bare);
+        assert_eq!(blamed_at(99).0, bare);
+    }
+
+    #[test]
+    fn a_level_passes_over_a_function_that_only_the_compiler_calls() {
+        let inner = Function::named("inner").body(&[
+            Code::Int(2),
+            Code::call_std("blames", 1),
+            Code::Return,
+        ]);
+        let main = fixture::main(&[
+            Code::get("inner"),
+            Code::call_std("__passes_on", 1),
+            Code::Return,
+        ]);
+        let guarded = Function::named("guarded").body(&[
+            Code::get("main"),
+            Code::call_std("pcall", 1),
+            Code::Unpack(2),
+            Code::Pop,
+            Code::Return,
+        ]);
+        let mut library = fixture::library();
+        library.define("blames", Builtin::new(blames));
+        library.define("__passes_on", Builtin::new(passes_on));
+        let mut vm = fixture::vm_with(&fixture::story(&[inner, main, guarded]), library);
+
+        let caught = fixture::called(&mut vm, "guarded").unwrap();
+
+        let passing = fixture::address_where(&vm, |instruction| {
+            matches!(instruction, Instruction::GetVar(_))
+        });
+        assert_eq!(caught, [fixture::caught_at(&vm, passing, "no")]);
+    }
+
+    fn says(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let text = context.text(context.value(0))?;
+        let text = context.bytes(text).unwrap_or_default().to_vec();
+        context.log(&text);
+        context.warn("mind");
+        Ok(0)
+    }
+
+    #[test]
+    fn a_printed_line_reaches_the_host_with_its_place_and_the_warnings_since_the_last() {
+        let code = [
+            Code::Num(1e-7),
+            Code::call_std("says", 1),
+            Code::Pop,
+            Code::str("b"),
+            Code::call_std("says", 1),
+            Code::Return,
+        ];
+        let mut library = fixture::library();
+        library.define("says", Builtin::new(says));
+        let mut vm = fixture::vm_with(&fixture::story(&[fixture::main(&code)]), library);
+
+        let called = vm.call("main", &[]).unwrap();
+        vm.call("main", &[]).unwrap();
+
+        assert_eq!(called.diagnostics.len(), 2);
+        let first = fixture::address_where(&vm, |instruction| {
+            matches!(instruction, Instruction::CallStd { .. })
+        });
+        let printed = &vm.host_mut().printed;
+        let [one, two, again, _] = printed.as_slice() else {
+            panic!("{printed:?}");
+        };
+        assert_eq!(one, &("1e-07".into(), Some(first), Vec::new()));
+        assert_eq!((two.0.as_str(), &two.2), ("b", &Vec::from(["mind".into()])));
+        assert_eq!(again, one, "a warning is no later operation's");
+    }
+
+    fn draws_twice(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        if let Some(seed) = context.number(context.value(0)) {
+            context.seed(seed as i64);
+        }
+        let drawn = [context.draw(), context.draw()];
+        for drawn in drawn {
+            context.push(Value::Number(f64::from(drawn)));
+        }
+        Ok(2)
+    }
+
+    #[test]
+    fn a_draw_follows_from_the_seed_and_counts_among_the_operation_s_draws() {
+        let code = [Code::Int(1), Code::call_std("draws_twice", 1), Code::Return];
+        let mut library = fixture::library();
+        library.define("draws_twice", Builtin::new(draws_twice));
+        let mut vm = fixture::vm_with(&fixture::story(&[fixture::main(&code)]), library);
+
+        for _ in 0..2 {
+            let called = vm.call("main", &[]).unwrap();
+
+            assert_eq!(called.values, [number(48_271.0), number(182_654_065.0)]);
+            assert_eq!(called.draws, 2);
+        }
+    }
+
+    #[test]
+    fn a_library_names_its_functions_and_its_constants_in_order() {
+        let mut library = Library::new();
+        library.define("b.c", Builtin::new(ends_line));
+        library.define("a", Builtin::new(ends_line));
+        library.define_constant("b.pi", LibraryConstant::Number(3.0));
+        library.define_constant("b.e", LibraryConstant::Number(2.0));
+        library.define_constant("b.pi", LibraryConstant::Number(3.5));
+
+        assert_eq!(library.functions().collect::<Vec<_>>(), ["a", "b.c"]);
+        assert_eq!(
+            library.constants().collect::<Vec<_>>(),
+            [
+                ("b.e", LibraryConstant::Number(2.0)),
+                ("b.pi", LibraryConstant::Number(3.5))
+            ]
+        );
+        assert!(library.holds_value(b"b.pi") && library.holds_value(b"b"));
+        assert!(!library.holds_value(b"a") && !library.holds_value(b"b.c"));
     }
 }

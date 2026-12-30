@@ -626,6 +626,7 @@ impl Story {
             message,
             address: self.running,
         };
+        self.unlogged.push(warning.clone());
         if let Some(warning) = self.warn_in_declaration(warning) {
             self.warnings.push(warning);
         }

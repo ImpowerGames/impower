@@ -55,7 +55,14 @@ impl Impatient {
 }
 
 impl Host for Impatient {
-    fn log(&mut self, _level: LogLevel, _text: &str) {}
+    fn log(
+        &mut self,
+        _level: LogLevel,
+        _text: &str,
+        _at: Option<Address>,
+        _warned_before: &[Diagnostic],
+    ) {
+    }
 
     fn unix_time(&mut self) -> f64 {
         0.0

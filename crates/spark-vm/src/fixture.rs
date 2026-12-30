@@ -12,22 +12,37 @@ use core::cell::Cell;
 use spark_corpus::{Body, BodyKind, Code, Function, Packed, Statement};
 use spark_program::{Address, Instruction, Program};
 
-use crate::error::CallError;
+use crate::error::{CallError, Diagnostic};
 use crate::heap::TableId;
 use crate::host::{Host, LogLevel};
 use crate::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use crate::value::{SurfaceValue, Value};
 use crate::vm::{Declared, RunOptions, Stop, Vm, VmOptions};
 
-/// A host that answers with zeros and keeps each address it is told the VM is at.
+/// A line that a host was told the script printed: its text, the instruction that printed it and the messages of the warnings before it.
+pub(crate) type Printed = (String, Option<Address>, Vec<String>);
+
+/// A host that answers with zeros and keeps each address it is told the VM is at, and each line it is told the script printed.
 #[derive(Debug, Default)]
 pub(crate) struct Silent {
     /// The address of each progress call, in order.
     pub(crate) progress: Vec<Option<Address>>,
+    /// Each line the script printed, in order.
+    pub(crate) printed: Vec<Printed>,
 }
 
 impl Host for Silent {
-    fn log(&mut self, _level: LogLevel, _text: &str) {}
+    fn log(
+        &mut self,
+        _level: LogLevel,
+        text: &str,
+        at: Option<Address>,
+        warned_before: &[Diagnostic],
+    ) {
+        let warned = warned_before.iter();
+        let warned = warned.map(|warning| warning.message.clone()).collect();
+        self.printed.push((text.to_string(), at, warned));
+    }
 
     fn unix_time(&mut self) -> f64 {
         0.0

@@ -34,7 +34,7 @@ typedef struct SparkErrorBuffer {
 
 typedef struct SparkHost {
   void *user_data;
-  void (*log)(void *user_data, uint32_t level, const uint8_t *text, size_t text_len);
+  void (*log)(void *user_data, uint32_t level, SparkBytes text, const int64_t *at, SparkBytes warned_before);
   double (*unix_time)(void *user_data);
   double (*clock)(void *user_data);
   int32_t (*local_offset)(void *user_data, double unix_time);

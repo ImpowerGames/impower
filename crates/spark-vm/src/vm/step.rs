@@ -177,7 +177,7 @@ impl<H: Host> Vm<H> {
             diagnostics,
             conditions: mem::take(&mut story.conditions),
             beat_addresses: story.beat_addresses.take().unwrap_or_default(),
-            draws: 0,
+            draws: story.random.draws(),
             ambient_reads: story.ambient_reads,
         }
     }
@@ -334,7 +334,7 @@ impl Story {
     /// What the diagnostic of a script error that ends the story says: the message, or the value that was raised when it is a string or a number, or what kind of value it is.
     fn message_of(&self, error: &ScriptError) -> String {
         match error.payload() {
-            Payload::Message(message) => message.clone(),
+            Payload::Message(message) => String::from_utf8_lossy(message).into_owned(),
             Payload::Value(value) => match self.plain(*value) {
                 Value::String(string) => {
                     let bytes = self.heap.string(string).unwrap_or_default();

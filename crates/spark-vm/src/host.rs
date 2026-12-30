@@ -4,6 +4,8 @@
 
 use spark_program::Address;
 
+use crate::error::Diagnostic;
+
 /// How many instructions a VM executes between two calls of [`Host::progress`].
 pub(crate) const PROGRESS_STEPS: u64 = 1024;
 
@@ -17,7 +19,15 @@ pub enum LogLevel {
 /// What a VM asks of, and tells, its environment.
 pub trait Host {
     /// Takes a line the script printed.
-    fn log(&mut self, level: LogLevel, text: &str);
+    ///
+    /// `at` is the instruction that called what printed it, or `None` when there is none. `warned_before` is the warnings the operation has raised since its last line, in order, so a host can place the line among them. The operation returns them again: what its lines were given are the first warnings among its diagnostics.
+    fn log(
+        &mut self,
+        level: LogLevel,
+        text: &str,
+        at: Option<Address>,
+        warned_before: &[Diagnostic],
+    );
 
     /// Seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given.
     fn unix_time(&mut self) -> f64;

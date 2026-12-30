@@ -6,7 +6,7 @@
 
 use alloc::vec::Vec;
 
-use spark_program::SequenceId;
+use spark_program::{Address, SequenceId};
 
 use super::flow::Position;
 use super::place::Mark;
@@ -61,6 +61,8 @@ pub(crate) struct Frame {
     pub(crate) stack: usize,
     /// Where in the line a function began to write, until it shows something. `None` from then on, and for a frame whose line ends are the line's own.
     pub(crate) output: Option<usize>,
+    /// The instruction that pushed the frame, which is what the code beneath it is executing. `None` where no instruction did.
+    pub(crate) called_at: Option<Address>,
     locals: usize,
     scopes: usize,
     blocks: usize,
@@ -95,12 +97,17 @@ impl Frames {
         self.locals.clear();
         self.scopes.clear();
         self.blocks.clear();
-        self.push(FrameKind::Flow, None, 0, None);
+        self.push(FrameKind::Flow, None, 0, None, None);
     }
 
     /// How many frames the call stack holds.
     pub(crate) const fn depth(&self) -> usize {
         self.frames.len()
+    }
+
+    /// The instruction that pushed the frame numbered `depth`, counted from 1 at the bottom of the call stack.
+    pub(crate) fn called_at(&self, depth: usize) -> Option<Address> {
+        self.frames.get(depth.checked_sub(1)?)?.called_at
     }
 
     /// The newest frame.
@@ -134,19 +141,21 @@ impl Frames {
         }
     }
 
-    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. The frame has one scope, which is its own for as long as it lives.
+    /// Pushes a frame of `kind` that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. `called_at` is the instruction that pushes it. The frame has one scope, which is its own for as long as it lives.
     pub(crate) fn push(
         &mut self,
         kind: FrameKind,
         return_to: Option<Position>,
         stack: usize,
         output: Option<usize>,
+        called_at: Option<Address>,
     ) {
         self.frames.push(Frame {
             kind,
             return_to,
             stack,
             output,
+            called_at,
             locals: self.locals.len(),
             scopes: self.scopes.len(),
             blocks: self.blocks.len(),
@@ -355,7 +364,7 @@ mod tests {
         assert!(frames.holds(extras));
         assert!(!frames.holds(returned), "another value that holds none");
 
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, 0, None, None);
         assert!(!frames.holds(extras), "a local of the frame beneath");
         frames.declare(x, 0, returned);
         assert!(frames.holds(returned));
@@ -404,7 +413,7 @@ mod tests {
         frames.end_scope();
         assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(12.0)));
 
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, 0, None, None);
         assert_eq!(read(&frames, &Mark::Deepest(2)), None);
     }
 
@@ -430,7 +439,7 @@ mod tests {
         let mut frames = Frames::default();
         frames.declare(x, 0, Value::Number(1.0));
 
-        frames.push(FrameKind::Function, None, 3, None);
+        frames.push(FrameKind::Function, None, 3, None, None);
         frames.declare(y, 0, Value::Number(2.0));
         assert_eq!(held(&frames, x), None);
         assert!(!set(&mut frames, x, Value::Nil));
@@ -460,7 +469,7 @@ mod tests {
             block: 0,
         };
         frames.enter_block(block);
-        frames.push(FrameKind::Function, None, 0, None);
+        frames.push(FrameKind::Function, None, 0, None, None);
 
         assert_eq!(frames.leave_block(), None);
         frames.pop();
@@ -471,9 +480,9 @@ mod tests {
     #[test]
     fn unwinding_gives_back_the_frame_called_from_the_one_left_on_top() {
         let mut frames = Frames::default();
-        frames.push(FrameKind::Function, None, 1, None);
-        frames.push(FrameKind::Function, None, 2, None);
-        frames.push(FrameKind::Function, None, 3, None);
+        frames.push(FrameKind::Function, None, 1, None, None);
+        frames.push(FrameKind::Function, None, 2, None, None);
+        frames.push(FrameKind::Function, None, 3, None, None);
 
         let last = frames.unwind(2).unwrap();
 

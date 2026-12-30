@@ -5,12 +5,15 @@ import {
   formatOperatorCases,
   formatReadCases,
   formatTableCases,
+  LIBRARY_RULES,
+  libraryToRecord,
   NUMBER_READ,
   NUMBER_TEXT,
   numbersToRecord,
   OPERATOR_RULES,
   operatorsToRecord,
   parseTableCases,
+  playedLibrary,
   playedOperators,
   playedTable,
   readNumbers,
@@ -43,11 +46,16 @@ const operators = operatorsToRecord();
 const results = playedOperators(vm, operators);
 const rules = formatOperatorCases(operators.map((each, at) => ({ ...each, result: results[at] ?? "" })));
 
+const calls = libraryToRecord();
+const answers = playedLibrary(vm, calls);
+const library = formatOperatorCases(calls.map((each, at) => ({ ...each, result: answers[at] ?? "" })));
+
 const files: readonly (readonly [URL, string])[] = [
   [TABLE_RULES, tables],
   [NUMBER_TEXT, numbers],
   [NUMBER_READ, readings],
   [OPERATOR_RULES, rules],
+  [LIBRARY_RULES, library],
 ];
 
 if (mode === CHECK) {

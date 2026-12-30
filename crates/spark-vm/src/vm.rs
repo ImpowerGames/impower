@@ -9,12 +9,15 @@ mod declare;
 mod flow;
 mod frame;
 mod globals;
+mod level;
+mod library;
 mod link;
 mod meta;
 mod operate;
 mod output;
 mod piece;
 mod place;
+mod random;
 mod step;
 mod text;
 
@@ -25,7 +28,7 @@ use alloc::vec::Vec;
 use spark_program::{Address, Place, Program};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
-use crate::heap::{Heap, Marker, StringId, TextId, Trace};
+use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
 use crate::host::Host;
 use crate::native::Library;
 use crate::refs::Refs;
@@ -41,10 +44,13 @@ use declare::Declaring;
 use flow::Position;
 use frame::Frames;
 use globals::Globals;
+use level::Callee;
+use library::LibraryTables;
 use link::Linked;
 use meta::Metanames;
 use output::{Line, Reading};
 use place::Marked;
+use random::Random;
 use text::Identities;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
@@ -61,7 +67,7 @@ use text::Identities;
 /// let case = Case::read("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
 /// let program = Arc::new(Program::from_bytes(&case.program)?);
 /// let library = Arc::new(spark_stdlib::library());
-/// let (mut vm, declared) = Vm::new(program, library, CorpusHost, VmOptions::default())?;
+/// let (mut vm, declared) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
 /// assert!(declared.diagnostics.is_empty());
 /// assert_eq!(vm.standing().status, Status::Ready);
 ///
@@ -154,10 +160,13 @@ pub(crate) struct Story {
     reading: Reading,
     beat_addresses: Option<Vec<Address>>,
     warnings: Vec<Diagnostic>,
+    unlogged: Vec<Diagnostic>,
+    pub(crate) random: Random,
+    library_tables: Option<LibraryTables>,
     identities: Identities,
     ambient_reads: u32,
     frames: Frames,
-    globals: Globals,
+    pub(crate) globals: Globals,
     position: Option<Position>,
     previous: Option<Address>,
     executing: Option<Position>,
@@ -170,7 +179,7 @@ pub(crate) struct Story {
     callback_limit: Option<u64>,
     callback_left: Option<u64>,
     waiting: Vec<usize>,
-    callees: Vec<Value>,
+    callees: Vec<Callee>,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
 }
@@ -206,8 +215,9 @@ impl<H: Host> Vm<H> {
         Self::of(story, host)
     }
 
-    /// The VM that plays `story` from its beginning, once its declarations have run.
+    /// The VM that plays `story` from its beginning, once its declarations have run. The story's random generator takes its seed from the host's time.
     fn of(mut story: Story, mut host: H) -> (Self, Declared) {
+        story.random = Random::new(Random::fresh_seed(host.unix_time()));
         let declared = story.run_declarations(&mut host);
         story.place_at_beginning();
         story.untouched = true;
@@ -292,6 +302,9 @@ impl Story {
             reading,
             beat_addresses: None,
             warnings: Vec::new(),
+            unlogged: Vec::new(),
+            random: Random::default(),
+            library_tables: None,
             identities: Identities::default(),
             ambient_reads: 0,
             frames: Frames::default(),
@@ -313,12 +326,14 @@ impl Story {
         }
     }
 
-    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read counted, and no instruction is executing and no library function running.
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read and no draw counted, and no instruction is executing and no library function running.
     fn begin_operation(&mut self) {
         self.untouched = false;
         self.refs.begin_run();
         self.conditions.clear();
         self.warnings.clear();
+        self.unlogged.clear();
+        self.random.begin_count();
         self.beat_addresses = None;
         self.ambient_reads = 0;
         self.executing = None;
@@ -365,6 +380,7 @@ impl Story {
                 line: &self.line,
                 frames: &self.frames,
                 globals: &self.globals,
+                library: self.library_tables.as_ref().map(|tables| tables.names),
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -373,7 +389,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames, its globals and the table it reads the library through.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -382,10 +398,11 @@ struct Roots<'story> {
     metanames: &'story Metanames,
     refs: &'story Refs,
     stack: &'story [Value],
-    callees: &'story [Value],
+    callees: &'story [Callee],
     line: &'story Line,
     frames: &'story Frames,
     globals: &'story Globals,
+    library: Option<TableId>,
 }
 
 impl Trace for Roots<'_> {
@@ -405,10 +422,15 @@ impl Trace for Roots<'_> {
         self.metanames.trace(marker);
         self.refs.trace(marker);
         self.stack.trace(marker);
-        self.callees.trace(marker);
+        for callee in self.callees {
+            marker.value(callee.value);
+        }
         self.line.trace(marker);
         self.frames.trace(marker);
         self.globals.trace(marker);
+        if let Some(table) = self.library {
+            marker.table(table);
+        }
     }
 }
 
@@ -430,7 +452,7 @@ mod tests {
     use spark_program::{Address, IntrinsicOp, Program};
 
     use super::{Ending, LineEnd, RunOptions, Stop, Vm, VmOptions};
-    use crate::error::{GlobalError, LinkError};
+    use crate::error::{Diagnostic, GlobalError, LinkError};
     use crate::fixture;
     use crate::heap::{Heap, Table};
     use crate::host::{Host, LogLevel};
@@ -448,7 +470,14 @@ mod tests {
     struct Silent;
 
     impl Host for Silent {
-        fn log(&mut self, _level: LogLevel, _text: &str) {}
+        fn log(
+            &mut self,
+            _level: LogLevel,
+            _text: &str,
+            _at: Option<Address>,
+            _warned_before: &[Diagnostic],
+        ) {
+        }
 
         fn unix_time(&mut self) -> f64 {
             0.0

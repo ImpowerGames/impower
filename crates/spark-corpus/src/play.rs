@@ -91,7 +91,7 @@ pub fn play(case: &Case) -> Result<(), Failure> {
                 address: address.to_number(),
             },
         })?;
-        if let Some(difference) = first_difference(&line.expected, &record) {
+        if let Some(difference) = first_difference(&line.expected, &record, case.tolerance) {
             return Err(Failure::Differs { step, difference });
         }
     }
@@ -130,7 +130,7 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             let made = Vm::new(
                 Arc::new(program),
                 Arc::new(spark_stdlib::library()),
-                CorpusHost,
+                CorpusHost::new(),
                 options,
             );
             let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
@@ -141,7 +141,15 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
         (_, _, None) => unsupported("a step before createVm"),
         ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), case)?),
         ("run", _, Some(vm)) => match run_options(step) {
-            Some(options) => Ok(record::ran(&vm.run(&options), &options, case)?),
+            Some(options) => {
+                vm.host_mut().take_logged();
+                let record = record::ran(&vm.run(&options), &options, case)?;
+                Ok(record::printing(
+                    record,
+                    &vm.host_mut().take_logged(),
+                    case,
+                )?)
+            }
             None => unsupported(
                 "run with an option other than steps, callbackSteps, callDepth and recordBeatAddresses",
             ),
@@ -153,7 +161,13 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             let arguments: Option<Vec<SurfaceValue>> = arguments.and_then(Iterator::collect);
             match (name, arguments) {
                 (Some(name), Some(arguments)) => {
-                    Ok(record::called(&vm.call(name, &arguments), case)?)
+                    vm.host_mut().take_logged();
+                    let record = record::called(&vm.call(name, &arguments), case)?;
+                    Ok(record::printing(
+                        record,
+                        &vm.host_mut().take_logged(),
+                        case,
+                    )?)
                 }
                 _ => unsupported("a call whose name or arguments this runner does not read"),
             }

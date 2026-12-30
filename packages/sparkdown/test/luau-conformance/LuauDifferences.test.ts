@@ -291,6 +291,26 @@ print(lineAt(2) - lineAt(1))`,
       "4",
     ],
     [
+      "error at level 2 names the place of the call that reached it",
+      `local function g() error("nope", 2) end
+local _, blamed = pcall(function() g() end) local _, raised = pcall(function() error("nope") end)
+print(blamed == raised)`,
+      "true",
+    ],
+    [
+      "error at level 2 in a function that pcall calls raises the bare message",
+      `local _, e = pcall(function() error("nope", 2) end)
+print(e)`,
+      "nope",
+    ],
+    [
+      "error at level 2 counts through a metamethod",
+      `local t = setmetatable({}, { __index = function() error("nope", 2) end })
+local _, blamed = pcall(function() return t.x end) local _, raised = pcall(function() error("nope") end)
+print(blamed == raised)`,
+      "true",
+    ],
+    [
       "debug.info gives the function running at level 1",
       `local function f() return debug.info(1, "f") == f end
 print(f())`,
@@ -313,6 +333,118 @@ describe("the globals table", () => {
   checks([
     ["the globals table equals itself", `print(_G == _G)`, "true"],
     ["the globals table is rawequal to itself", `print(rawequal(_G, _G))`, "true"],
+    ["the globals table gives a library function", `print(type(_G.pcall))`, "function"],
+    [
+      "the globals table holds itself under its own name",
+      `local held = rawget(_G, "_G")
+print(held ~= nil and rawequal(held, _G))`,
+      "true",
+    ],
+    [
+      "the globals table gives a library and holds none of it",
+      `print(type(rawget(_G, "math")) .. " " .. type(_G.math))`,
+      "nil table",
+    ],
+    [
+      "the globals table begins with a read-only metatable that leads to the library",
+      `local ok, got = pcall(function()
+  local metatable = getmetatable(_G)
+  local index = metatable.__index
+  return index.pcall == pcall and not pcall(rawset, index, "pcall", 1) and not pcall(rawset, metatable, "x", 1)
+end)
+print(got == true)`,
+      "true",
+    ],
+    [
+      "a read of a global that holds nothing asks the metatable of the globals table",
+      `local _, got = pcall(function()
+  setmetatable(_G, { __index = function(_, k) return "from index " .. k end })
+  return nowhere
+end)
+print(tostring(got))`,
+      "from index nowhere",
+    ],
+    [
+      "a write of a new global goes to the __newindex of the globals table",
+      `local store = {}
+setmetatable(_G, { __newindex = function(_, k, v) store[k] = v end })
+fresh = 99
+print(tostring(rawget(_G, "fresh")) .. " " .. tostring(store.fresh))`,
+      "nil 99",
+    ],
+    [
+      "a frozen globals table refuses a write of a global",
+      trapped(inFunction("table.freeze(_G) late = 1")),
+      "false",
+    ],
+    [
+      "pairs visits each global of the script once",
+      `one, two, three = 1, 10, 100
+local step, globals, first = pairs(_G)
+local function visited(name, value)
+  return name == nil and 0 or ((name == "one" or name == "two" or name == "three") and value or 0) + visited(step(globals, name))
+end
+print(visited(step(globals, first)))`,
+      "111",
+    ],
+    [
+      "next visits each global of the script once while the walk clears them",
+      `one, two, three = 1, 10, 100
+local function cleared(name, value)
+  return name == nil and 0 or ((name == "one" or name == "two" or name == "three") and rawset(_G, name, nil) and value or 0) + cleared(next(_G, name))
+end
+print(cleared(next(_G)) .. " " .. tostring(one) .. tostring(two) .. tostring(three))`,
+      "111 nilnilnil",
+    ],
+  ]);
+});
+
+describe("a library name after a store through the globals table", () => {
+  checks([
+    [
+      "a library function read by its name stays the library's after a store in the globals table",
+      `_G.select = 5
+print(type(select))`,
+      "function",
+    ],
+    [
+      "a library function read by its name stays the library's after its global is cleared",
+      `local G = _G
+G.pcall = nil
+local f = pcall
+print(type(f))`,
+      "function",
+    ],
+    [
+      "a library member read by its name is not the global of the dotted name",
+      `_G["math.floor"] = 5
+print(type(math.floor))`,
+      "function",
+    ],
+    [
+      "a library member read by its name stays the library's after a store of its library's global",
+      `_G.math = { floor = "own" }
+print(type(math.floor))`,
+      "function",
+    ],
+    [
+      "a library member called by its name stays the library's after a store of its library's global",
+      `_G.math = { floor = function() return "own" end }
+print(tostring(math.floor(2.5)))`,
+      "2",
+    ],
+    [
+      "a library read as a value stays the library's after a store of its global",
+      `_G.math = { floor = "own" }
+local m = math
+print(type(m) .. " " .. type((m or {}).floor))`,
+      "table function",
+    ],
+    [
+      "an index of a library constant names the constant's type",
+      messageOf(inFunction("return math.pi.x")),
+      "attempt to index number with 'x'",
+    ],
   ]);
 });
 
@@ -340,6 +472,53 @@ print((string.gsub(tostring(got), "^[^:]+:%d+: ", "")))`,
       "a bare call of a nil global raises Luau's error",
       messageOf(inFunction("return missing()")),
       "attempt to call a nil value",
+    ],
+  ]);
+});
+
+describe("a read or a method call of a userdata", () => {
+  const both = `local both = newproxy(true)
+getmetatable(both).__index = function() return function() return "from index" end end
+getmetatable(both).__namecall = function() return "from namecall" end`;
+  checks([
+    [
+      "a read of a userdata with no __index raises an error whatever its __namecall",
+      `local named = newproxy(true)
+getmetatable(named).__namecall = function() return "from namecall" end
+${trapped(inFunction("return named.foo"))}`,
+      "false",
+    ],
+    [
+      "a read of a userdata with an empty metatable raises an error",
+      `local bare = newproxy(true)
+${trapped(inFunction("return bare.foo"))}`,
+      "false",
+    ],
+    [
+      "a method call of a userdata asks its __namecall before its __index",
+      `${both}
+print(both:foo(1))`,
+      "from namecall",
+    ],
+    [
+      "a method call of a userdata by a built-in method's name asks its __namecall",
+      `${both}
+local _, got = pcall(function() return both:gsub(1) end)
+print(got)`,
+      "from namecall",
+    ],
+    [
+      "a method call of a userdata with no __index names the index",
+      `local bare = newproxy(true)
+${messageOf(inFunction("return bare:foo()"))}`,
+      "attempt to index userdata with 'foo'",
+    ],
+    [
+      "a method call of a userdata whose __index gives nil names the missing built-in method",
+      `local empty = newproxy(true)
+getmetatable(empty).__index = function() return nil end
+${messageOf(inFunction("return empty:gsub()"))}`,
+      "attempt to call missing method 'gsub' of userdata",
     ],
   ]);
 });
@@ -386,6 +565,41 @@ describe("the length of a constructor with a nil before its end", () => {
     ["a constructor that starts with nil has its full length", `print(#{ nil, 2 })`, "2"],
     ["a constructor with nil in its middle has its full length", `print(#{ 1, nil, 3 })`, "3"],
   ]);
+});
+
+describe("a constructor whose last call gives nil for a key an earlier entry has", () => {
+  const passes = "local function pass(...) return ... end";
+  checks([
+    [
+      "a nil from a constructor's last call clears the entry an earlier key made",
+      `${passes}
+local t = { [3] = "keep", "a", "b", pass(nil) }
+print(t[1] .. t[2] .. tostring(t[3]) .. " " .. #t)`,
+      "abnil 2",
+    ],
+    [
+      "a nil after a value from a constructor's last call clears the entry an earlier key made",
+      `${passes}
+local t = { [4] = "keep", "a", "b", pass("c", nil) }
+print(t[1] .. t[2] .. t[3] .. tostring(t[4]) .. " " .. #t)`,
+      "abcnil 3",
+    ],
+  ]);
+});
+
+describe("a very small number", () => {
+  checks([["tostring writes the exponent of a very small number with two digits", `print(tostring(1e-7))`, "1e-07"]]);
+
+  test("a line of text writes a very small number as tostring does", (context) => {
+    expect(vm("return tostring(1e-7)").returned).toBe("1e-07");
+    const script = `scene start
+  Got {1e-7} and {tostring(1e-7)}.
+end
+`;
+    const result = runRecordedSource(script, context, "story");
+    expect(result.errorMessages).toEqual([]);
+    expect(result.output).toMatch(/^Got ([^ ]+) and \1[.]$/m);
+  });
 });
 
 describe("a string key and the number it spells", () => {
