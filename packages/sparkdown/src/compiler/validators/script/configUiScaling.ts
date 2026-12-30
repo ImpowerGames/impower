@@ -13,12 +13,12 @@ import {
   UnaryOp,
 } from "../../typecheck/luau/Ast";
 import { LuauDocumentCache, luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { defineHeader, defineKindNode, defineMemberContent, propertyAssignment } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
-
-export const INVALID_UI_SCALE_CONFIG_CODE = "InvalidUIScaleConfig";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./configUiScaling.diagnostics.ts";
 
 const VALID_SCREEN_MATCH_MODES = new Set(["match", "expand", "shrink"]);
 
@@ -27,37 +27,12 @@ const REMOVED_ROOT_TEXT_SIZE = "root_text_size";
 export const isRemovedUiSetting = (type: string, name: string, path: readonly string[], key: string): boolean =>
   type === "config" && name === "ui" && path.length === 0 && key === REMOVED_ROOT_TEXT_SIZE;
 
-const REMOVED_ROOT_TEXT_SIZE_MESSAGE =
-  "config.ui.root_text_size was removed; use reference_resolution, scale_with_screen_size, screen_match_mode, and match instead";
-
-const SCREEN_MATCH_MODE_MESSAGE =
-  'config.ui.screen_match_mode must be "match", "expand", or "shrink"';
-
-const MATCH_RANGE_MESSAGE = "config.ui.match must be a number between 0 and 1";
-
-const SCALE_WITH_SCREEN_SIZE_MESSAGE = "config.ui.scale_with_screen_size must be a boolean";
-
-const REFERENCE_RESOLUTION_MESSAGE =
-  "config.ui.reference_resolution must be a table with positive width and height";
-
-const dimensionMessage = (axis: "width" | "height") =>
-  `config.ui.reference_resolution.${axis} must be a positive number`;
+const invalidSide = (side: "width" | "height"): Reported => report(diagnostics["invalid-reference-resolution-side"], { side });
 
 function exprRange(expr: AstExpr, docText: string, cache: LuauDocumentCache): { from: number; to: number } {
   return {
     from: luauPositionOffset(expr.location.begin, docText, cache),
     to: luauPositionOffset(expr.location.end, docText, cache),
-  };
-}
-
-function warning(from: number, to: number, message: string): Outcome {
-  return {
-    kind: "diagnostic",
-    from,
-    to,
-    code: INVALID_UI_SCALE_CONFIG_CODE,
-    severity: DiagnosticSeverity.Warning,
-    message,
   };
 }
 
@@ -108,14 +83,14 @@ function validateDimensionExpr(
   const unwrapped = unwrapGroup(expr);
   if (unwrapped instanceof AstExprTable) {
     const { from, to } = exprRange(expr, docText, cache);
-    outcomes.push(warning(from, to, dimensionMessage(axis)));
+    outcomes.push(validationDiagnostic(invalidSide(axis), from, to));
     return;
   }
   const literal = scalarLiteralOf(expr);
   if (!literal) return;
   if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value <= 0) {
     const { from, to } = exprRange(expr, docText, cache);
-    outcomes.push(warning(from, to, dimensionMessage(axis)));
+    outcomes.push(validationDiagnostic(invalidSide(axis), from, to));
   }
 }
 
@@ -140,49 +115,49 @@ function validatePropertyExpr(
   outcomes: Outcome[],
 ): void {
   if (key === REMOVED_ROOT_TEXT_SIZE) {
-    outcomes.push(warning(keySpan.from, keySpan.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE));
+    outcomes.push(validationDiagnostic(report(diagnostics["removed-root-text-size"]), keySpan.from, keySpan.to));
     return;
   }
   const unwrapped = unwrapGroup(expr);
   if (key === "screen_match_mode") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match-mode"]), from, to));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "string" || !VALID_SCREEN_MATCH_MODES.has(literal.value)) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match-mode"]), from, to));
     }
     return;
   }
   if (key === "match") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match"]), from, to));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value < 0 || literal.value > 1) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match"]), from, to));
     }
     return;
   }
   if (key === "scale_with_screen_size") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-scale-with-screen-size"]), from, to));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "boolean") {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-scale-with-screen-size"]), from, to));
     }
     return;
   }
@@ -200,7 +175,7 @@ function validatePropertyExpr(
     }
     if (scalarLiteralOf(expr)) {
       const { from, to } = exprRange(expr, docText, cache);
-      outcomes.push(warning(from, to, REFERENCE_RESOLUTION_MESSAGE));
+      outcomes.push(validationDiagnostic(report(diagnostics["invalid-reference-resolution"]), from, to));
     }
   }
 }
@@ -268,7 +243,7 @@ function validateReferenceResolutionBlock(
       const nestedKey = read(nestedBlock.keyNode.from, nestedBlock.keyNode.to).trim();
       if (nestedKey === "width" || nestedKey === "height") {
         outcomes.push(
-          warning(nestedBlock.block.from, nestedBlock.block.to, dimensionMessage(nestedKey)),
+          validationDiagnostic(invalidSide(nestedKey), nestedBlock.block.from, nestedBlock.block.to),
         );
       }
       continue;
@@ -300,15 +275,15 @@ function validateUiMembers(
         validateReferenceResolutionBlock(blockParts.blockContent, read, docText, cache, outcomes);
       } else if (key === REMOVED_ROOT_TEXT_SIZE) {
         outcomes.push(
-          warning(blockParts.keyNode.from, blockParts.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
+          validationDiagnostic(report(diagnostics["removed-root-text-size"]), blockParts.keyNode.from, blockParts.keyNode.to),
         );
       } else if (key === "screen_match_mode") {
-        outcomes.push(warning(blockParts.block.from, blockParts.block.to, SCREEN_MATCH_MODE_MESSAGE));
+        outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match-mode"]), blockParts.block.from, blockParts.block.to));
       } else if (key === "match") {
-        outcomes.push(warning(blockParts.block.from, blockParts.block.to, MATCH_RANGE_MESSAGE));
+        outcomes.push(validationDiagnostic(report(diagnostics["invalid-screen-match"]), blockParts.block.from, blockParts.block.to));
       } else if (key === "scale_with_screen_size") {
         outcomes.push(
-          warning(blockParts.block.from, blockParts.block.to, SCALE_WITH_SCREEN_SIZE_MESSAGE),
+          validationDiagnostic(report(diagnostics["invalid-scale-with-screen-size"]), blockParts.block.from, blockParts.block.to),
         );
       }
       continue;
@@ -318,7 +293,7 @@ function validateUiMembers(
     const key = read(assigned.keyNode.from, assigned.keyNode.to).trim();
     if (key === REMOVED_ROOT_TEXT_SIZE) {
       outcomes.push(
-        warning(assigned.keyNode.from, assigned.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
+        validationDiagnostic(report(diagnostics["removed-root-text-size"]), assigned.keyNode.from, assigned.keyNode.to),
       );
       continue;
     }

@@ -20,7 +20,7 @@ import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/cla
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
 import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
 import { OUTSIDE_EVERY_SCENE_REFUSAL } from "@impower/spark-web-player/src/main/workers/messages/PlayMessage";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { programSummary } from "@impower/sparkdown/src/compiler/workspace";
@@ -2093,9 +2093,9 @@ describe("PLAY for a story with no start scene", () => {
   });
 
   it("disables PLAY with the missing-start message until a start scene compiles", async () => {
-    compiled(STORY, NO_START_SCENE_MESSAGE);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
     expect(play()?.getAttribute("aria-disabled")).toBe("true");
-    expect(play()?.getAttribute("title")).toBe(NO_START_SCENE_MESSAGE);
+    expect(play()?.getAttribute("title")).toBe(startSceneDiagnostics["no-start-scene"].text);
     play()!.click();
     win.toggleGameRunning();
     await Promise.resolve();
@@ -2126,11 +2126,11 @@ describe("PLAY for a story with no start scene", () => {
 
   it("keeps the story's refusal when a script the story does not include compiles on its own", () => {
     compiled(STORY);
-    compiled("file://proj/elsewhere/stray.sd", NO_START_SCENE_MESSAGE);
+    compiled("file://proj/elsewhere/stray.sd", startSceneDiagnostics["no-start-scene"].text);
     expect(game().playRefusal).toBeUndefined();
-    compiled(STORY, NO_START_SCENE_MESSAGE);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
     compiled("file://proj/elsewhere/stray.sd");
-    expect(game().playRefusal).toBe(NO_START_SCENE_MESSAGE);
+    expect(game().playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
   });
 
   it("stops showing a game as running when the player refuses a PLAY asked for before the refusal arrived", () => {
@@ -2138,11 +2138,11 @@ describe("PLAY for a story with no start scene", () => {
     win.toggleGameRunning();
     expect(started).toHaveLength(1);
     expect(game().starting).toBe(true);
-    compiled(STORY, NO_START_SCENE_MESSAGE);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
     sendProtocolMessage(
       StartGameMessage.type.error(started[0]!.id, {
         code: 1,
-        message: NO_START_SCENE_MESSAGE,
+        message: startSceneDiagnostics["no-start-scene"].text,
       }),
     );
     expect(game().running).toBe(false);

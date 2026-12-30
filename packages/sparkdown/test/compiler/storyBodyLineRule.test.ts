@@ -275,7 +275,7 @@ describe("a story `if` header ends at its line", () => {
 
   test.each<[string, string, string, string[]?]>([
     ["a trailing operator", "store a = 1\nscene start\n  if a == 1 and\n    a == 1\n  then\n    Text.\n  end\nend\n", "  if a == 1 and"],
-    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then", ["4:2-4:16 `else` opens the last part of a block here, and nothing can follow it on its line. To show this line as text, write `\\else true then`."]],
+    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then", [`4:2-4:16 ${coded("text-starts-with-else", { escaped: "`\\else true then`" })}`]],
     ["an `elseif` comparison", "store a = 1\nscene start\n  if a == 2 then\n    Two.\n  elseif a ==\n    1 then\n    One.\n  end\nend\n", "  elseif a =="],
   ])("a condition that ends its line with %s is missing its expression there", (_name, source, header, others = []) => {
     const line = source.split("\n").indexOf(header);
@@ -300,7 +300,7 @@ describe("a story `if` header ends at its line", () => {
 
   test("a whole condition followed by a token on its line is no header, and its error names `then`", () => {
     expect(errorsOf("store flag = true\nscene start\n  if flag print(1)\n    Text.\n  end\nend\n")).toEqual([
-      "2:2-2:18 `if` opens a block here, and only a condition and `then` can follow it on its line. To show this line as text, write `\\if flag print(1)`.",
+      `2:2-2:18 ${coded("text-starts-with-if", { escaped: "`\\if flag print(1)`" })}`,
     ]);
   });
 });
@@ -371,8 +371,8 @@ describe("a story loop header ends at its line", () => {
   });
 
   test.each([
-    ["while true print(1)", "1:2-1:21 `while` opens a loop here, and only a condition and `do` can follow it on its line. To show this line as text, write `\\while true print(1)`."],
-    ["for i = 1, 3 print(i)", "1:2-1:23 `for` opens a loop here, and only a loop's values and `do` can follow it on its line. To show this line as text, write `\\for i = 1, 3 print(i)`."],
+    ["while true print(1)", `1:2-1:21 ${coded("text-starts-with-while", { escaped: "`\\while true print(1)`" })}`],
+    ["for i = 1, 3 print(i)", `1:2-1:23 ${coded("text-starts-with-for", { escaped: "`\\for i = 1, 3 print(i)`" })}`],
   ])("`%s`, with a token where its `do` should be, is no header, and its error names `do`", (header, error) => {
     expect(errorsOf(inScene(`${header}\nStory.\n`))).toEqual([error]);
   });

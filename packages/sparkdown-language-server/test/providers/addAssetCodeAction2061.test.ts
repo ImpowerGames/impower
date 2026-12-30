@@ -9,6 +9,8 @@ import {
   getCodeActions,
   getDiagnosticActions,
 } from "../../src/utils/providers/getCodeActions";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
+import { isUnresolved } from "../../../sparkdown/test/missingNames";
 
 const MAIN = "file:///proj/main.sd";
 const NEWLINE = String.fromCharCode(10);
@@ -53,12 +55,11 @@ const compile = (
   }
 };
 
-const messageOf = (d: { message: string | { value: string } }) =>
-  typeof d.message === "string" ? d.message : d.message.value;
+const messageOf = reportText;
 
 const cannotFind = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).filter((d) =>
-    messageOf(d).startsWith("Cannot find"),
+    isUnresolved(messageOf(d)) || d.code === "missing-handler",
   ) as Diagnostic[];
 
 const actionsFor = (text: string, diagnostics: Diagnostic[]) =>
@@ -80,7 +81,7 @@ describe("the Add to assets quick fix", () => {
   test("offers a command, not an edit, for a missing sound", () => {
     const text = play("boom");
     const diagnostics = cannotFind(compile(text));
-    expect(diagnostics.map(messageOf)).toEqual(["Cannot find audio named `boom`"]);
+    expect(diagnostics.map(messageOf)).toEqual([coded("unresolved-name", { type: "audio", name: "boom" })]);
     const actions = actionsFor(text, diagnostics);
     expect(actions.map(({ title, kind, edit, command }) => ({ title, kind, edit, command }))).toEqual([
       {
@@ -97,7 +98,7 @@ describe("the Add to assets quick fix", () => {
     const text = show("alcie");
     const image = asset("image", "png");
     const diagnostics = cannotFind(compile(text, [image("alice"), image("bob")]));
-    expect(diagnostics.map(messageOf)).toEqual(["Cannot find image named `alcie`"]);
+    expect(diagnostics.map(messageOf)).toEqual([coded("unresolved-name", { type: "image", name: "alcie" })]);
     expect(
       actionsFor(text, diagnostics).map(({ title, isPreferred, command }) => ({
         title,
@@ -120,7 +121,7 @@ describe("the Add to assets quick fix", () => {
       "",
     );
     const diagnostics = cannotFind(compile(text));
-    expect(diagnostics.map(messageOf)).toEqual(["Cannot find image named `backdrp`"]);
+    expect(diagnostics.map(messageOf)).toEqual([coded("unresolved-name", { type: "image", name: "backdrp" })]);
     expect(actionsFor(text, diagnostics).map((action) => action.command)).toEqual([
       addAsset("backdrp", "image"),
     ]);
@@ -171,7 +172,7 @@ describe("the Add to assets quick fix", () => {
     const text = lines("layout s {", "  button @click=go", "}", "");
     const diagnostics = cannotFind(compile(text));
     expect(diagnostics.map(messageOf)).toEqual([
-      expect.stringMatching(/^Cannot find function `go`/),
+      coded("missing-handler", { name: "go" }),
     ]);
     expect(actionsFor(text, diagnostics)).toEqual([]);
   });

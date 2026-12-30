@@ -18,9 +18,8 @@ import { Op } from "../../../../../program/ProgramInstructions";
 import {
   OUTSIDE_VARARG_MESSAGE,
   SYNTAX_ERROR_CODE,
-  UNRESOLVED_PATH_CODE,
-  unresolvedVariable,
 } from "../../../../../compiler/types/diagnosticTypes";
+import { unresolvedPath, unresolvedVariable } from "../../../../../compiler/diagnostics/unresolvedNames";
 import {
   NUMBERED_SYNTHETIC_NAME,
   readableVariableName,
@@ -211,8 +210,8 @@ export class VariableReference extends Expression {
       // still surfaces in the IDE as a probable typo / forgotten
       // declaration. The runtime falls back to `NullValue` (see
       // Story.PerformLogicAndFlowControl's variable-reference branch).
-      const { message, detail } = unresolvedVariable(this.name);
-      this.Error(message, this.diagnosticSource, true, this, detail);
+      const { message, isWarning, detail } = unresolvedVariable(this.name);
+      this.Error(message, this.diagnosticSource, isWarning, this, detail);
     }
   }
 
@@ -304,14 +303,12 @@ export class VariableReference extends Expression {
     // back to `NullValue` for property reads (`_G.bar`,
     // `unknown.field`, ...). The diagnostic still surfaces in the
     // IDE as a probable typo / forgotten declaration.
-    this.ReportMissingPath(pathStr, source, true);
+    this.ReportMissingPath(pathStr, source, false);
   }
 
-  protected ReportMissingPath(path: string, source: ParsedObject | Identifier, isWarning: boolean): void {
-    this.Error(`Cannot find item or path named \`${path}\``, source, isWarning, this, {
-      code: UNRESOLVED_PATH_CODE,
-      data: { unresolved: path },
-    });
+  protected ReportMissingPath(path: string, source: ParsedObject | Identifier, isRefused: boolean): void {
+    const { message, isWarning, detail } = unresolvedPath(path, isRefused);
+    this.Error(message, source, isWarning, this, detail);
   }
 
   // Where a diagnostic about this reference is reported: the name or path

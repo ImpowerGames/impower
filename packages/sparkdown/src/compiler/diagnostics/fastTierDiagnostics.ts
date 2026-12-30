@@ -6,9 +6,7 @@ import {
   DiagnosticSeverity,
   DUPLICATE_NAME_CODE,
   FAST_TIER_ORIGIN,
-  KEYWORD_LINE_CODE,
   mapScope,
-  START_SCENE_CODES,
   SYNTAX_ERROR_CODE,
   VALIDATION_CODE,
   type AnnotatedRangeValue,
@@ -24,6 +22,8 @@ import { PLACEMENT_CODES } from "../syntax/declarationPlacement";
 import { MALFORMED_NUMBER } from "../syntax/literals";
 import literalDiagnostics from "../syntax/literals.diagnostics.ts";
 import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
+import startSceneParameterDiagnostics from "../validators/script/startSceneParameters.diagnostics.ts";
+import startSceneDiagnostics from "../validators/statement/startScene.diagnostics.ts";
 import {
   rangeContains,
   rangeCovers,
@@ -32,8 +32,10 @@ import {
   rangesStartTogether,
 } from "./compilerDiagnostics";
 import { diagnosticMarkup } from "./defineDiagnostics.ts";
-import { isLineInFlow, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
+import { isLineInFlow, KEYWORD_LINE_CODES, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
 import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
+
+const START_SCENE_CODES: ReadonlySet<string> = new Set([startSceneDiagnostics, startSceneParameterDiagnostics].flatMap((table) => Object.keys(table)));
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -203,7 +205,7 @@ export function validationDiagnostics(
   const cur = validations.iter();
   while (cur.value) {
     const mark = cur.value.type;
-    if (mark.code === KEYWORD_LINE_CODE && tree && !isLineInFlow(cur.from, document, tree)) {
+    if (KEYWORD_LINE_CODES.has(mark.report?.code) && tree && !isLineInFlow(cur.from, document, tree)) {
       cur.next();
       continue;
     }

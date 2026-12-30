@@ -1,10 +1,10 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { readStylePictureProps } from "../../documents/stylePictureProp";
-import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import type { NodeView, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { SUBJECT_HOLDS_IMAGE } from "../tables/layoutTrees";
 import { statementReader } from "../viewReader";
-
-export const STYLE_IMAGE_HOLDER_CODE = "style-image-holder";
+import diagnostics from "./styleImageHolders.diagnostics.ts";
 
 const imageProps = (node: NodeView, text: (from: number, to: number) => string) =>
   readStylePictureProps(node, text).filter((prop) => prop.property === "image");
@@ -21,16 +21,7 @@ export const STYLE_IMAGE_HOLDERS: StatementValidator<NodeView> = {
       .flatMap((prop) =>
         (prop.targets ?? [])
           .filter((target) => read.get(SUBJECT_HOLDS_IMAGE, target) === false)
-          .map(
-            (target): Outcome => ({
-              kind: "diagnostic",
-              from: prop.key.from,
-              to: prop.key.to,
-              code: STYLE_IMAGE_HOLDER_CODE,
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
-            }),
-          ),
+          .map((target) => validationDiagnostic(report(diagnostics["style-image-holder"], { target }), prop.key.from, prop.key.to)),
       );
   },
 };

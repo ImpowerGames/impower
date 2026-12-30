@@ -20,6 +20,7 @@ import {
   type AddMenuFolders,
   type AddMenuKind,
 } from "../../src/modules/spark-editor/utils/addMenuFolders";
+import { isCoded, reportText } from "../../../packages/sparkdown/test/reportText";
 
 const FOLDERS: AddMenuFolders = {
   backdrop: "Backdrops",
@@ -200,7 +201,7 @@ const compiled = (text: string, files: readonly { path: string; type: string; sr
     const { program } = compiler.compile({ textDocument: { uri: MAIN_URI } });
     const messagesOf = (uri: string) =>
       (program.diagnostics?.[uri] ?? []).map((diagnostic) =>
-        typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value,
+        reportText(diagnostic),
       );
     return {
       messages: messagesOf(MAIN_URI),
@@ -366,10 +367,10 @@ describe("what the pickers insert", () => {
     const { messagesOf } = compiled(SCRIPT, files);
     const collisions = files
       .flatMap((candidate) => messagesOf(`file:///${candidate.path}`))
-      .filter((message) => message.startsWith("Asset name collision"));
+      .filter((message) => isCoded(message, "asset-collision", "asset-collision-in-file"));
     const warned = files
       .map((candidate) => candidate.path)
-      .filter((path) => collisions.some((message) => message.includes("`" + path + "`")));
+      .filter((path) => collisions.some((message) => message.includes("`" + path + "`") || message.includes(`"${path}"`)));
     const leftOut = ADD_MENU_KINDS.flatMap((kind) => {
       const offered = new Set(pickerItems(kind, files, FOLDERS).map((item) => item.path));
       return files.filter((candidate) => addMenuFiles([candidate], kind, FOLDERS).length && !offered.has(candidate.path)).map((candidate) => candidate.path);

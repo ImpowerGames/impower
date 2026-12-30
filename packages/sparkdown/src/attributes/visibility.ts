@@ -1,3 +1,4 @@
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { resolveAttributes } from "./resolveAttributes";
 import type {
   AttributeDiagnostic,
@@ -7,6 +8,7 @@ import type {
   AttributeVocabulary,
 } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";
+import entries from "./visibility.diagnostics.ts";
 
 export const evaluateAttributeVisibility = (
   vocabulary: AttributeVocabulary,
@@ -64,13 +66,11 @@ export const evaluateAttributeVisibility = (
       choices("eyes", key).includes("closed")
     ) {
       diagnostics.push({
-        code: "look-with-closed-eyes",
-        severity: "warning",
         group: "look",
         folder: scope.name,
         path: key,
         attribute: `look.${selection["look"]}`,
-        message: `Folder "${scope.name}" has closed eyes, so look.${selection["look"]} is not visible. Select eyes.open to show the pupils.`,
+        report: report(entries["look-with-closed-eyes"], { folder: scope.name, look: selection["look"]!, path: key }),
       });
     }
   }

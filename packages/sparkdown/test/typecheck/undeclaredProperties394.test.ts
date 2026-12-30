@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { closeMatchesOf } from "../../src/compiler/diagnostics/messageFormatting";
-import { UNRESOLVED_PATH_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { UNRESOLVED_PATH_CODES } from "../../src/compiler/diagnostics/unresolvedNames";
 import { DEADLINE, disposeAnalyses, newAnalysis } from "../analysis-backend/analysisSession";
 import { asScript, guideChapters, guideExamples } from "../compiler/guideExamples";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, extended, inFunction, lines, MAIN, missing, OTHER, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
+import { coded, reportText } from "../reportText";
 
 const LIMIT = 240_000;
 const REPOSITORY = join(__dirname, "../../../..");
@@ -37,7 +38,7 @@ afterAll(disposeAnalyses);
 
 const missingPaths = async (text: string) => {
   const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-  return (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === UNRESOLVED_PATH_CODE).map(({ message }) => (typeof message === "string" ? message : message.value));
+  return (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => UNRESOLVED_PATH_CODES.includes(String(code))).map(reportText);
 };
 
 const found = (...body: string[]) => check(DEFINITIONS + inFunction(...body));
@@ -119,15 +120,15 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
     );
     expect(await check(DEFINITIONS + definitions)).toEqual([missing("mood", "hero")]);
     expect(await missingPaths(DEFINITIONS + definitions)).toEqual([
-      "Cannot find item or path named `layer.self.zzqx`",
-      "Cannot find item or path named `animation.glide.timing.durration`. Did you mean `animation.glide.timing.duration`?",
+      coded("refused-path", { path: "layer.self.zzqx" }),
+      coded("refused-path-with-match", { path: "animation.glide.timing.durration", match: "animation.glide.timing.duration" }),
     ]);
   });
 
   test("is reported in a definition a function holds, as a path that names nothing", async () => {
     const body = ["define character.guest {", "  name = character.hero.mood", "}"];
     expect(await found(...body)).toEqual([]);
-    expect(await missingPaths(DEFINITIONS + inFunction(...body))).toEqual(["Cannot find item or path named `character.hero.mood`"]);
+    expect(await missingPaths(DEFINITIONS + inFunction(...body))).toEqual([coded("refused-path", { path: "character.hero.mood" })]);
   });
 
   test("carries its close names, as they are to be written there", async () => {
@@ -249,9 +250,9 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
   test("keeps the checker's warnings about other values", async () => {
     const text = `---\ntypecheck: strict\n---\n${DEFINITIONS}${inFunction("local point = { x = 1 }", "print(point.y, character.hero.mood)")}`;
     const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-    const messages = undeclaredIn(program).map(({ message }) => message);
+    const messages = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:undeclared-|UnknownProperty$)/.test(String(code))).map(reportText);
     expect(messages).toHaveLength(2);
-    expect(messages).toEqual(expect.arrayContaining(["Key `mood` not found in table `hero`", expect.stringContaining("'y'")]));
+    expect(messages).toEqual(expect.arrayContaining([coded("undeclared-key", { property: "mood", table: "hero" }), expect.stringContaining("'y'")]));
   });
 });
 

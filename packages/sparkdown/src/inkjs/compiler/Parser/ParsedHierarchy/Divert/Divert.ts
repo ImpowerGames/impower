@@ -2,7 +2,7 @@ import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata
 import { argumentCount } from "../../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
-import { unresolvedVariable } from "../../../../../compiler/types/diagnosticTypes";
+import { unresolvedVariable } from "../../../../../compiler/diagnostics/unresolvedNames";
 import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
@@ -910,8 +910,8 @@ export class Divert extends ParsedObject {
     ) {
       return;
     }
-    const { message, detail } = unresolvedVariable(name);
-    this.Error(message, this.pathIdentifiers?.[0], true, this, detail);
+    const { message, isWarning, detail } = unresolvedVariable(name);
+    this.Error(message, this.pathIdentifiers?.[0], isWarning, this, detail);
   }
 
   // Returns false if there's an error

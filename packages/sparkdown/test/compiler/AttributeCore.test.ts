@@ -235,7 +235,7 @@ describe("portrait attributes", () => {
     ]);
     expect(result.selection).toEqual({ face: "happy", eyebrows: "happy" });
     expect(
-      result.diagnostics.filter((d) => d.code === "unknown-attribute"),
+      result.diagnostics.filter((d) => d.report?.code === "unknown-attribute"),
     ).toHaveLength(2);
   });
 
@@ -272,7 +272,7 @@ describe("portrait attributes", () => {
       expect(result.visible["face"]).toBe(true);
     }
     expect(resolveAttributes(vocabulary, ["arms.missing"]).diagnostics).toContainEqual(
-      expect.objectContaining({ code: "unknown-attribute" }),
+      expect.objectContaining({ report: expect.objectContaining({ code: "unknown-attribute" }) }),
     );
   });
 
@@ -284,7 +284,7 @@ describe("portrait attributes", () => {
       { key: "brows", name: "eyebrows.happy" },
     ]);
     expect(resolveAttributes(vocabulary, ["down"]).diagnostics).toContainEqual(
-      expect.objectContaining({ code: "ambiguous-attribute" }),
+      expect.objectContaining({ report: expect.objectContaining({ code: "ambiguous-attribute" }) }),
     );
     expect(resolveAttributes(vocabulary, ["happy"]).diagnostics).toEqual([]);
   });
@@ -394,7 +394,7 @@ describe("portrait attributes", () => {
       evaluateAttributeVisibility(vocabulary, { look: "down" }).diagnostics,
     ).toContainEqual(
       expect.objectContaining({
-        code: "look-with-closed-eyes",
+        report: expect.objectContaining({ code: "look-with-closed-eyes" }),
         folder: "face.panicking default",
       }),
     );
@@ -432,7 +432,7 @@ describe("portrait attributes", () => {
     );
     expect(
       resolveAttributes(vocabulary, ["toString"]).diagnostics,
-    ).toContainEqual(expect.objectContaining({ code: "unknown-attribute" }));
+    ).toContainEqual(expect.objectContaining({ report: expect.objectContaining({ code: "unknown-attribute" }) }));
   });
 
   it("does not interpret SVG resources as portrait layers", () => {
@@ -468,7 +468,7 @@ describe("portrait attributes", () => {
     ).toEqual(evaluateAttributeVisibility(vocabulary, {}).visible);
     expect(
       evaluateAttributeVisibility(vocabulary, { face: "absent" }).diagnostics,
-    ).toContainEqual(expect.objectContaining({ code: "unknown-attribute" }));
+    ).toContainEqual(expect.objectContaining({ report: expect.objectContaining({ code: "unknown-attribute" }) }));
   });
 
   it("corroborates rare spellings across character files, once per layer", () => {

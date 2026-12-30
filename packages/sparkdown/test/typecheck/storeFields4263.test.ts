@@ -3,6 +3,8 @@ import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { compileTyped } from "./compiledTypes";
 import { livingSession, STRICT } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { coded, reportText } from "../reportText";
+import { undeclaredKey, undeclaredProperty } from "../missingNames";
 
 vi.setConfig({ testTimeout: 120000 });
 afterEach(disposeAnalyses);
@@ -17,14 +19,17 @@ async function warnings(head: string, text: string, others: Record<string, strin
   const shift = head.split("\n").length - 1;
   return Object.keys(files).flatMap((uri) =>
     (program.diagnostics?.[uri] ?? [])
-      .filter(({ origin, code }) => origin === "types" && ["UnknownProperty", "CannotExtendTable", "MissingUnionProperty"].includes(String(code)))
-      .map(({ range: { start, end }, message }) => `${uri === MAIN ? "" : "other "}${start.line - shift}:${start.character}-${end.character} ${typeof message === "string" ? message : message.value}`)
+      .filter(({ origin, code }) => origin === "types" && /^(?:MissingUnionProperty|undeclared-.*)$/.test(String(code)))
+      .map((diagnostic) => {
+        const { start, end } = diagnostic.range;
+        return `${uri === MAIN ? "" : "other "}${start.line - shift}:${start.character}-${end.character} ${reportText(diagnostic)}`;
+      })
       .sort(),
   );
 }
 
-const missing = (at: string, key: string, table: string, near = "") => `${at} Key \`${key}\` not found in table \`${table}\`${near && `. Did you mean \`${near}\`?`}`;
-const refused = (at: string, key: string, table: string, near = "") => `${at} Cannot add property \`${key}\` to store \`${table}\`${near && `. Did you mean \`${near}\`?`}`;
+const missing = (at: string, key: string, table: string, near = "") => `${at} ${undeclaredKey(key, table, near)}`;
+const refused = (at: string, key: string, table: string, near = "") => `${at} ${undeclaredProperty(key, `store \`${table}\``, near)}`;
 const szie = (at: string) => missing(at, "szie", "cfg", "size");
 
 describe.each(Object.entries(MODES))("a misspelt field of a store's table in %s (I-4263)", (_mode, head) => {
@@ -120,7 +125,7 @@ describe.each(Object.entries(MODES))("a misspelt field of a store's table in %s 
 test("the name of the nearest field is a quick fix (I-4263)", async () => {
   const text = STORE + lines("function f()", '  return cfg.szie, cfg["szie"]', "end") + SCENE;
   const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-  const data = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "UnknownProperty").map((diagnostic) => diagnostic.data);
+  const data = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => String(code).startsWith("undeclared-key")).map((diagnostic) => diagnostic.data);
   expect(data).toEqual([expect.objectContaining({ expect: "szie" }), expect.objectContaining({ expect: '"szie"' })]);
   expect(JSON.stringify(data[0])).toContain("size");
 });
@@ -130,7 +135,7 @@ test("an edit in one file updates the reports of the other without checking it a
     [MAIN]: STORE + lines("function f()", "  return cfg.extra", "end") + SCENE,
     [OTHER]: lines("function add(key)", "  local n = 1", "end"),
   });
-  const reported = ["extra: Key `extra` not found in table `cfg`"];
+  const reported = [`extra: ${coded("undeclared-key", { property: "extra", table: "cfg" })}`];
   expect((await session.step()).found).toEqual(reported);
   session.edit(OTHER, "local n = 1", "cfg.extra = 1");
   expect(await session.step()).toEqual({ found: [], checked: 1 });

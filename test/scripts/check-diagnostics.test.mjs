@@ -67,10 +67,14 @@ test("a code declared twice is refused and names both files", async () => {
   ]);
 });
 
-test("two entries with one severity and text are refused", async () => {
+test("two entries with one severity, text and note are refused", async () => {
   await refuses({ [TABLE]: table({ "unknown-tag": TAG }), [OTHER]: table({ "stray-tag": TAG }) }, [
-    /`stray-tag` in .*marks\.diagnostics\.ts and `unknown-tag` in .*tags\.diagnostics\.ts have the same severity and text/,
+    /`stray-tag` in .*marks\.diagnostics\.ts and `unknown-tag` in .*tags\.diagnostics\.ts have the same severity, text and note/,
   ]);
+});
+
+test("two entries that differ only in their note pass", async () => {
+  await passes({ [TABLE]: table({ "unknown-tag": TAG, "stray-tag": { ...TAG, note: "The tag opens here." } }) });
 });
 
 test("a blank name in another form is refused in the text, the example and the note", async () => {
@@ -120,6 +124,22 @@ test("a fixture that quotes a table's text is refused, inside nested JSON too", 
   }
 });
 
+test("a piece of a text inside another message is no quote, and beside a value alone it is one", async () => {
+  const files = { [TABLE]: table({ "text-after-end": { severity: "error", text: "Nobody may follow `{{keyword}}` on this street. Send {{text}} home by a quieter road." } }) };
+  await passes({ ...files, [TEST]: 'expect(message).toBe("`shop` is a very noisy place: call `Bye.` home by a quieter road.");\n' });
+  await refuses({ ...files, [TEST]: 'expect(message).toContain("Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
+  await refuses({ ...files, [TEST]: 'expect(message).toContain("`Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
+  await refuses({ ...files, [TEST]: 'expect(message).toBe("Nobody may follow `fin` on this street. Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
+});
+
+test("a name joined by `_` is one word, and a ported Luau case quotes Luau", async () => {
+  const files = { [TABLE]: table({ "removed-size": { severity: "warning", text: "`config.root_text_size` is gone. Set the size of a style instead." } }) };
+  await passes({ ...files, [TEST]: 'expect(marked).toEqual(["root_text_size"]);\n' });
+  const quote = 'expect(message).toContain("the size of a style");\n';
+  await passes({ ...files, "packages/sparkdown/test/luau-conformance/typecheck/TypeInfer.test.ts": quote });
+  await refuses({ ...files, "packages/sparkdown/test/luau-conformance/Lint.test.ts": quote }, [/quotes the text of `removed-size`/]);
+});
+
 test("a test's own words, its script text and a source file are not quotes", async () => {
   await passes({
     ...TAG_TABLE,
@@ -145,6 +165,7 @@ test("a string that only names a test's case is not a quote", async () => {
     `test.each([{ name: "${LABEL}", n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
     `test.each([{ name: "${LABEL}", n: 1 }])("$name", (row) => { expect(row.n).toBe(1); });`,
     `test.each(["${LABEL}"])("%s", () => { expect(1).toBe(1); });`,
+    `test.for([["${LABEL}", 1]] as const)("%s", ([_label, n], context) => { expect(n).toBe(1); });`,
     `const CASES = [["${LABEL}", 1]];\ndescribe.each(CASES)("%s", (_, n) => { test("runs", () => expect(n).toBe(1)); });`,
     `const CASES = { "${LABEL}": { n: 1 } };\ntest.each(Object.entries(CASES))("%s", (_, { n }) => { expect(n).toBe(1); });`,
     `const CASES = { "${LABEL}": 1 };\nfor (const name of Object.keys(CASES)) test(name, () => {});`,
@@ -172,6 +193,7 @@ test("a case's string that the test reads is a quote", async () => {
   for (const source of [
     `test.each([["b2", "${LABEL}"]])("%s", (_label, text) => { expect(message).toContain(text); });`,
     `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect(messages[n]).toContain(label); });`,
+    `test.for([["${LABEL}", 1]])("%s", ([label, n]) => { expect(messages[n]).toContain(label); });`,
     `test.each([["${LABEL}", 1]])("%s", (...row) => { expect(message).toContain(row[0]); });`,
     `test.each([["${LABEL}", 1]])("%s", check);`,
     `test.each([{ text: "${LABEL}" }])("$text", ({ text }) => { expect(message).toContain(text); });`,

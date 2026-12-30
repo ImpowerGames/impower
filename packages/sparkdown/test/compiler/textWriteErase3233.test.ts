@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -36,7 +37,7 @@ const diagnosticsOf = (program: ReturnType<typeof compile>, uri = URI) =>
     line: d.range.start.line,
     character: d.range.start.character,
     end: d.range.end.character,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 
 describe("text directives (write TARGET text) and (erase TARGET) compiler & guide (#3233)", () => {
@@ -174,16 +175,16 @@ scene start
 end
 `;
     const diags = diagnosticsOf(compile(source));
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("Did you mean `location`?"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("`text.clock`"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("write to `location`"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("`this`"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("(erase location)"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("takes no text after `location`"))).toBe(true);
-    expect(diags.some((d) => d.code === "write-target" && d.message.includes("`location:`"))).toBe(true);
-    expect(diags.some((d) => d.message.includes("Cannot find character named"))).toBe(false);
-    expect(diags.filter((d) => d.code === "write-target")).toHaveLength(8);
-    expect(diags.every((d) => d.code === "write-target")).toBe(true);
+    expect(diags.map((d) => d.message)).toEqual([
+      coded("unknown-write-target-with-match", { target: "locaton", match: "location" }),
+      coded("class-as-write-target", { target: "clock", element: "text.clock" }),
+      coded("path-as-write-target", { target: "hud.location", element: "location" }),
+      coded("unknown-write-target", { target: "this" }),
+      coded("empty-write", { target: "location" }),
+      coded("unknown-write-target-with-match", { target: "locaton", match: "location" }),
+      coded("text-after-erase", { target: "location" }),
+      coded("unknown-write-target-with-match", { target: "location:", match: "location" }),
+    ]);
 
     const multi = compile({
       [URI]: "scene start\n  (write location Beach)\n  (erase location)\nend\n",
@@ -199,7 +200,7 @@ end
     const undeclaredCueBold = compile(
       'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  location { text }\n}\nscene start\n  (write locaton *Beach*) MC: Hi!\nend\n',
     );
-    expect(diagnosticsOf(undeclaredCueBold).some((d) => d.code === "write-target")).toBe(true);
+    expect(diagnosticsOf(undeclaredCueBold).some((d) => d.code === "unknown-write-target-with-match")).toBe(true);
 
     const parenColonTree = stripAnsi(
       dumpTree(

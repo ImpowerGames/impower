@@ -3,7 +3,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
+import { unknownProperty, unknownPropertyInTable } from "../missingNames";
 
 const MAIN = "inmemory:///main.sd";
 const STORY = "scene start\n  A coin.\nend\n\n";
@@ -32,13 +33,13 @@ const reported = (program: ReturnType<typeof compile>) =>
 const problems = (text: string): string[] => reported(compile(text)).map((diagnostic) => diagnostic.text);
 
 const unknown = (key: string, owner: string, suggestion?: string) =>
-  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`declare ${key}\`.`;
+  unknownProperty(key, owner, key, suggestion);
 
 const unknownInTable = (key: string, owner: string, table: string, suggestion?: string) =>
-  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write it in a block instead of a table: \`${table.replace("…", `declare ${key} = …`)}\`.`;
+  unknownPropertyInTable(key, owner, table.replace("…", `declare ${key} = …`), suggestion);
 
 const redundant = (key: string, owner: string) =>
-  `Property \`${key}\` is already declared by ${owner}; remove \`declare\` to override it.`;
+  coded("redundant-declare", { property: key, owner });
 
 const SPELL = [
   "define spell {",
@@ -122,7 +123,7 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
           "  }",
           "}",
         ),
-      ).filter((text) => text.includes("property") || text.includes("Property")),
+      ).filter((text) => /propert|redundant-declare/i.test(text)),
     ).toEqual([]);
   });
 
@@ -157,7 +158,7 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
     expect(problems(define(`${kind.list} {`, "  declare zzqx = 1", "}"))).toEqual([]);
     expect(problems(define(`${kind.list} = { [1] = { ${kind.item} = 1 } }`))).toEqual([]);
     expect(problems(define(`${kind.list} {`, '  ["1"] = 1', "}"))).toEqual([
-      `Cannot add property \`1\` to ${owner}. To add it on purpose, write \`declare ["1"]\`.`,
+      coded("unknown-property", { property: "1", owner, declaration: "[\"1\"]" }),
     ]);
   });
 
@@ -257,7 +258,7 @@ describe("a root define", () => {
   test("reports a `...` in an inline table, where it opens nothing", () => {
     const text = "define gadget {\n  contacts = { ... }\n}\n";
     expect(problems(text)).toEqual([
-      "`...` opens a block, not a table. To let any property be added to `contacts`, write `contacts { … }` without the `=`.",
+      coded("open-mark-in-table", { name: "contacts", block: "contacts { … }" }),
     ]);
     expect(reported(compile(text))[0]).toMatchObject({
       severity: DiagnosticSeverity.Warning,
@@ -266,7 +267,7 @@ describe("a root define", () => {
       data: { openMarkInTable: { name: "contacts" }, expect: "..." },
     });
     const opens = (table: string, block: string) =>
-      `\`...\` opens a block, not a table. To let any property be added to \`${table}\`, write \`${block}\` without the \`=\`.`;
+      coded("open-mark-in-table", { name: table, block });
     expect(problems("define gadget {\n  book {\n    contacts = { list = { 1, ... } }\n  }\n}\n")).toEqual([
       opens("list", "contacts { list { … } }"),
     ]);
@@ -428,7 +429,7 @@ describe("the built-in types", () => {
   test("an unknown property in a table within a table names every block to write", () => {
     const table = "define tool {\n  parts {\n    grip {\n      size = 1\n    }\n  }\n}\n\n";
     expect(problems(`${table}define tool.mine {\n  parts = { grip = { zzqx = 1 } }\n}\n`)).toEqual([
-      "Cannot add property `zzqx` to tool `mine`. To add it on purpose, write it in a block instead of a table: `parts { grip { declare zzqx = … } }`.",
+      coded("unknown-property-in-table", { property: "zzqx", owner: "tool `mine`", block: "parts { grip { declare zzqx = … } }" }),
     ]);
   });
 
@@ -436,8 +437,10 @@ describe("the built-in types", () => {
     expect(problems("define synth.mine {\n  envelope = { points = { { time = 0, level = 1, lelevel = 0.9 } } }\n}\n")).toEqual([
       unknownInTable("lelevel", "synth `mine`", "envelope { points { { … } } }", "level"),
     ]);
-    const opened = (level: string, written: string) =>
-      `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${written}\` without the \`=\`.`;
+    const opened = (level: string, written: string) => {
+      const [, item, name] = /^(an item of )?`(.+)`$/.exec(level)!;
+      return coded(item ? "open-mark-in-table-item" : "open-mark-in-table", { name: name!, block: written });
+    };
     expect(problems("define synth.mine {\n  envelope = { points = { { ... } } }\n}\n")).toContain(
       opened("an item of `points`", "envelope { points { { … } } }"),
     );
@@ -469,7 +472,7 @@ describe("the built-in types", () => {
     ["a block with aliases", 'define character.hero {\n  my-block {\n    aliases = { "BOB" }\n  }\n}\n'],
     ["a block with a property", `${gadget}define gadget.mine {\n  my-block {\n    power = 1\n  }\n}\n`],
   ])("a hyphenated name does not take a name from its value: %s", (_label, text) => {
-    const found = problems(text).filter((problem) => !problem.startsWith("Cannot find variable"));
+    const found = problems(text).filter((problem) => !isCoded(problem, "unresolved-variable"));
     expect(found).toEqual([HYPHENATED]);
   });
 
@@ -544,9 +547,9 @@ describe("the built-in types", () => {
   });
 
   test("a hyphenated name inside a table is the level a `...` there opens", () => {
-    const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => problem.startsWith("`...`"));
+    const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
     expect(opens).toEqual([
-      "`...` opens a block, not a table. To let any property be added to `my-parts`, write `timing { [\"my-parts\"] { … } }` without the `=`.",
+      coded("open-mark-in-table", { name: "my-parts", block: "timing { [\"my-parts\"] { … } }" }),
     ]);
   });
 
@@ -563,7 +566,7 @@ describe("the built-in types", () => {
       expect(placed, block).toEqual([unknown("cell", "grid `mine`", `${written} { cell }`)]);
       expect(problems(`${grid}define grid.mine {\n  ${written} {\n    cell = 2\n  }\n}\n`), block).toEqual([]);
       expect(problems(`${grid}define grid.mine {\n  ["the cell"] = 2\n}\n`), block).toEqual([
-        `Cannot add property \`the cell\` to grid \`mine\`. Did you mean \`${written} { ["the cell"] }\`? To add it on purpose, write \`declare ["the cell"]\`.`,
+        coded("unknown-property-with-match", { property: "the cell", owner: "grid `mine`", match: `${written} { ["the cell"] }`, declaration: "[\"the cell\"]" }),
       ]);
     }
   });
@@ -586,8 +589,8 @@ describe("the built-in types", () => {
     const mine = (body: string) => `${grid}define grid.mine {\n  ${body}\n}\n`;
     expect(problems(mine(`${key} = { zzqx = 2 }`))).toEqual([unknownInTable("zzqx", "grid `mine`", `${block} { … }`)]);
     expect(problems(mine(`${block} { declare zzqx = 2 }`))).toEqual([]);
-    const [opened] = problems(mine(`${key} = { ... }`)).filter((problem) => problem.startsWith("`...`"));
-    const written = /write `(.*)` without/.exec(opened!)![1]!;
+    const [opened] = problems(mine(`${key} = { ... }`)).filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
+    const written: string = JSON.parse(opened!.slice(opened!.indexOf("{"))).block;
     expect(errorsIn(mine(written.replace("…", "...")))).toEqual([]);
   });
 
@@ -597,14 +600,14 @@ describe("the built-in types", () => {
   ])("a bracketed key inside a table keeps its brackets in the block to write: %s", (entry, block, key) => {
     const grid = 'define grid {\n  row {\n    ["0"] {\n      cell = 1\n    }\n  }\n}\n\n';
     expect(problems(`${grid}define grid.mine {\n  row = { ${entry} }\n}\n`)).toEqual([
-      `Cannot add property \`${key}\` to grid \`mine\`. To add it on purpose, write it in a block instead of a table: \`${block}\`.`,
+      coded("unknown-property-in-table", { property: key, owner: "grid `mine`", block }),
     ]);
     expect(problems(`${grid}define grid.mine {\n  ${block.replace("…", "2")}\n}\n`)).toEqual([]);
   });
 
   test("a computed key around a `...` stays as it was written", () => {
-    const [opened] = problems('define gadget.mine {\n  ["a" .. "b"] = { ... }\n}\n').filter((problem) => problem.startsWith("`...`"));
-    expect(opened).toContain('write `["a" .. "b"] { … }` without');
+    const [opened] = problems('define gadget.mine {\n  ["a" .. "b"] = { ... }\n}\n').filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
+    expect(opened).toBe(coded("open-mark-in-table", { name: '["a" .. "b"]', block: '["a" .. "b"] { … }' }));
   });
 
   test("a bracketed key with a letter outside ASCII is the same key in a table and in a block", () => {
@@ -645,7 +648,7 @@ describe("the built-in types", () => {
 
   test("a project's define of a built-in name is checked against it and its type", () => {
     expect(problems("define transition.screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([
-      "Redefinition of transition `screenfade`, previously defined in the built-in definitions. Use `override transition.screenfade { … }` to change it.",
+      coded("redefined-builtin", { definition: "transition `screenfade`", form: "override transition.screenfade { … }" }),
     ]);
     expect(problems("define transition.mine as screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([]);
     expect(problems("define transition.mine {\n  screen = animation.whitepulse\n}\n")).toEqual([
@@ -665,14 +668,14 @@ describe("the built-in types", () => {
   });
 
   test("a type marked `$recursive` is skipped", () => {
-    expect(problems("define style.mine {\n  zzqx = 1\n  inner {\n    zzqy = 2\n  }\n}\n").filter((text) => text.includes("Cannot add"))).toEqual([]);
+    expect(problems("define style.mine {\n  zzqx = 1\n  inner {\n    zzqy = 2\n  }\n}\n").filter((text) => text.includes("unknown-property"))).toEqual([]);
     expect(
       problems("define tree {\n  [\"$recursive\"] = true\n  one = 1\n}\n\ndefine tree.mine {\n  zzqx = 1\n}\n"),
     ).toEqual([]);
   });
 
   test("a definition of an unknown type is left alone", () => {
-    expect(problems("define nowhere.mine {\n  zzqx = 1\n}\n").filter((text) => text.includes("Cannot add"))).toEqual([]);
+    expect(problems("define nowhere.mine {\n  zzqx = 1\n}\n").filter((text) => text.includes("unknown-property"))).toEqual([]);
   });
 });
 
@@ -682,7 +685,7 @@ describe("the reported diagnostics", () => {
     const line = FIRST_LINE + SPELL.split("\n").length;
     expect(misspelled).toMatchObject({
       severity: DiagnosticSeverity.Warning,
-      code: "unknown-property",
+      code: "unknown-property-with-match",
       range: { start: { line, character: 2 }, end: { line, character: 6 } },
       data: { unknownProperty: { name: "powr", suggestion: "power" }, expect: "powr" },
     });

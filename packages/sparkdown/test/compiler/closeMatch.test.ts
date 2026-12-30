@@ -103,7 +103,7 @@ const compilerFor = (text: string) => {
 
 const misspelling = (compiler: SparkdownCompiler, name: string) =>
   quiet(() => compiler.compile({ textDocument: { uri: URI } })).program.diagnostics?.[URI]?.find((d) =>
-    (typeof d.message === "string" ? d.message : d.message.value).endsWith(`named \`${name}\``),
+    d.code === "unresolved-name" && d.data?.values.name === name,
   );
 
 const positionAt = (text: string, offset: number) => {
@@ -131,7 +131,7 @@ const warmed = (misspelled: string) => {
   return { compiler, text };
 };
 
-const missing = (name: string) => ({ missingAsset: { name, type: "image" } });
+const missing = (name: string) => ({ missingAsset: { name, type: "image" }, values: { name, type: "image" } });
 
 describe("close match after an edit", () => {
   test("follows names a define in another chunk adds and removes, as a cold compile does", () => {

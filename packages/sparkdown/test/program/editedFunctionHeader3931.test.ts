@@ -3,6 +3,8 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { luauInputs } from "../compiler/luauFixtures";
 import { loweredOutsideRebuilt } from "./memoLowering";
 import { describeRoot, MAIN_URI, programCompiler, programSession } from "./programHarness";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const quietly = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -20,8 +22,8 @@ type Session = ReturnType<typeof programSession>;
 
 const reported = (program: SparkProgram): string[] =>
   (program.diagnostics?.[MAIN_URI] ?? [])
-    .map(({ range, message }) => {
-      const text = typeof message === "string" ? message : message.value;
+    .map(({ code, data, range, message }) => {
+      const text = reportText({ code, message, data });
       return `${range.start.line + 1}:${range.start.character + 1} ${text}`;
     })
     .sort();
@@ -80,16 +82,16 @@ describe("an edit to a function's parameters reports what a new compile of the t
     s.edit("function i(", "scene intro\n  Hi.\nend\n\nfunction i(");
     expectSameAsNewCompile(s);
     s.edit("(x: number", "");
-    expect(expectSameAsNewCompile(s)).toContain("9:8 Cannot find variable named `x`");
+    expect(expectSameAsNewCompile(s)).toContain(`9:8 ${coded("unresolved-variable", { name: "x" })}`);
   });
 
   it.each([
-    ["renamed", "a, b", "a, c", ["9:19 Cannot find variable named `b`"]],
-    ["removed", "a, b", "a", ["9:19 Cannot find variable named `b`"]],
+    ["renamed", "a, b", "a, c", [`9:19 ${coded("unresolved-variable", { name: "b" })}`]],
+    ["removed", "a, b", "a", [`9:19 ${coded("unresolved-variable", { name: "b" })}`]],
     ["added", "a", "a, b", []],
   ])("a parameter %s, and put back", (_, before, after, expected) => {
     const s = programSession(sumScript(before));
-    const missing = (lines: string[]) => lines.filter((line) => line.includes("Cannot find"));
+    const missing = (lines: string[]) => lines.filter((line) => isUnresolved(line));
     const first = missing(expectSameAsNewCompile(s));
     s.edit(`sum(${before})`, `sum(${after})`);
     expect(missing(expectSameAsNewCompile(s))).toEqual(expected);
@@ -102,9 +104,9 @@ describe("an edit to a function's parameters reports what a new compile of the t
       script("function first(table)", ...UNREAD, "  print(table.x)", "end"),
     );
     s.edit("first(table)", "first(list)");
-    expect(expectSameAsNewCompile(s)).toContain("8:9 Cannot find item or path named `table.x`");
+    expect(expectSameAsNewCompile(s)).toContain(`8:9 ${coded("unresolved-path", { path: "table.x" })}`);
     s.edit("first(list)", "first(table)");
-    expect(expectSameAsNewCompile(s)).not.toContain("8:9 Cannot find item or path named `table.x`");
+    expect(expectSameAsNewCompile(s)).not.toContain(`8:9 ${coded("unresolved-path", { path: "table.x" })}`);
   });
 
   it("a parameter of a nested function that hides a library", () => {
@@ -120,7 +122,7 @@ describe("an edit to a function's parameters reports what a new compile of the t
         "end",
       ),
     );
-    const missing = "9:11 Cannot find variable named `math`";
+    const missing = `9:11 ${coded("unresolved-variable", { name: "math" })}`;
     s.edit("inner(math)", "inner(list)");
     expect(expectSameAsNewCompile(s)).toContain(missing);
     s.edit("inner(list)", "inner(math)");
@@ -138,7 +140,7 @@ describe("an edit to a function's parameters reports what a new compile of the t
         "end",
       ),
     );
-    const missing = "9:11 Cannot find variable named `n`";
+    const missing = `9:11 ${coded("unresolved-variable", { name: "n" })}`;
     s.edit("self, n", "self, m");
     expect(expectSameAsNewCompile(s)).toContain(missing);
     s.edit("self, m", "self, n");
@@ -147,7 +149,7 @@ describe("an edit to a function's parameters reports what a new compile of the t
 
   it("a parameter lost when its function is renamed back", () => {
     const s = programSession(script("function sum(a, c)", ...UNREAD, "  print(b)", "end"));
-    const missing = "8:9 Cannot find variable named `b`";
+    const missing = `8:9 ${coded("unresolved-variable", { name: "b" })}`;
     expect(expectSameAsNewCompile(s)).toContain(missing);
     s.edit("sum(a, c)", "add(a, b)");
     expect(expectSameAsNewCompile(s)).not.toContain(missing);
@@ -211,7 +213,7 @@ describe("an edit that changes what a name refers to reports what a new compile 
         "end",
       ),
     );
-    const missing = "17:11 Cannot find item or path named `table.x`";
+    const missing = `17:11 ${coded("unresolved-path", { path: "table.x" })}`;
     s.edit("print(0)", "print(10)");
     expect(expectSameAsNewCompile(s)).toContain(missing);
     s.edit(closed, "local table = {}");

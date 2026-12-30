@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -21,11 +22,11 @@ const errorsOf = (text: string): string[] => {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => (reportText(d)));
 };
 
 const again = (kind: string, name: string, line: number): string =>
-  `Redefinition of ${kind} \`${name}\`, previously defined at line ${line}. Use \`override ${kind}.${name} { … }\` to change it.`;
+  coded("redefinition", { definition: `${kind} \`${name}\``, line, form: `override ${kind}.${name} { … }` });
 
 const CONFIG_KINDS = ["animation", "theme", "framing", "texteffect"];
 
