@@ -3,6 +3,8 @@ import type { MorphPlayback } from "../morph/MorphPlayback";
 
 export const PREPARED_FRAME_MS = 1000 / 60;
 
+export const nextFire = (now: number, precise: number): number => now + PREPARED_FRAME_MS * Math.ceil((precise - now) / PREPARED_FRAME_MS + 1);
+
 const PREPARED_FIRE_LIMIT_MS = 100;
 
 const TOLD_FRAME_SLACK_MS = 1;
@@ -14,6 +16,7 @@ export interface PreparedStartHost<Batch> {
   now(): number;
   preciseNow(now: number): number;
   lag(now?: number): number;
+  paused(): boolean;
   framed(): boolean;
   inFrame(run: () => void): void;
   fired(batch: Batch): void;
@@ -24,7 +27,11 @@ export interface PreparedStartHost<Batch> {
 interface Armed<Batch> {
   batch: Batch;
   timer?: ReturnType<typeof setTimeout>;
+  frame?: number;
   at?: number;
+  due: number;
+  begins: number;
+  schedule?: () => void;
 }
 
 export class PreparedStart<Batch> {
@@ -68,8 +75,24 @@ export class PreparedStart<Batch> {
     }
   }
 
+  firesAt(): number | undefined {
+    const armed = this._armed;
+    if (!armed) {
+      return undefined;
+    }
+    const at = (armed.at ?? armed.begins) + this._host.lag();
+    return armed.at !== undefined || at > this._host.preciseNow(this._host.now()) ? at : undefined;
+  }
+
+  resume(): void {
+    this._armed?.schedule?.();
+  }
+
   arm(batch: Batch, now: boolean): void {
-    const armed: Armed<Batch> = { batch };
+    const painted = this._host.now();
+    const precise = this._host.preciseNow(painted);
+    const lag = this._host.lag(precise);
+    const armed: Armed<Batch> = { batch, due: precise + PREPARED_FRAME_MS - lag, begins: nextFire(painted, precise) - lag };
     this._armed = armed;
     const view = this._host.view();
     if (now || !view?.requestAnimationFrame) {
@@ -77,24 +100,30 @@ export class PreparedStart<Batch> {
       return;
     }
     const fireThenDrain = () => {
-      if (this._armed === armed) {
+      if (this._armed === armed && !this._host.paused()) {
         this.fire();
         setTimeout(() => this._host.drain(), 0);
       }
     };
-    const due = this._host.preciseNow(this._host.now()) + PREPARED_FRAME_MS;
     const frame = (time: number) => {
-      if (this._armed !== armed) {
+      armed.frame = undefined;
+      if (this._armed !== armed || this._host.paused()) {
         return;
       }
-      if (time < (armed.at === undefined ? due : armed.at + this._host.lag(time) - TOLD_FRAME_SLACK_MS)) {
-        view.requestAnimationFrame(frame);
+      if (time < this._host.lag(time) + (armed.at === undefined ? armed.due : armed.at - TOLD_FRAME_SLACK_MS)) {
+        armed.frame = view.requestAnimationFrame(frame);
         return;
       }
       this._host.inFrame(fireThenDrain);
     };
-    armed.timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
-    view.requestAnimationFrame(frame);
+    armed.schedule = () => {
+      this.stopWaiting(armed);
+      armed.timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+      armed.frame = view.requestAnimationFrame(frame);
+    };
+    if (!this._host.paused()) {
+      armed.schedule();
+    }
   }
 
   protected startOf({ at }: Armed<Batch>): number | undefined {
@@ -114,8 +143,18 @@ export class PreparedStart<Batch> {
   protected disarm(): Armed<Batch> | undefined {
     const armed = this._armed;
     this._armed = undefined;
-    clearTimeout(armed?.timer);
+    if (armed) {
+      this.stopWaiting(armed);
+    }
     return armed;
+  }
+
+  protected stopWaiting(armed: Armed<Batch>): void {
+    clearTimeout(armed.timer);
+    if (armed.frame !== undefined) {
+      this._host.view()?.cancelAnimationFrame?.(armed.frame);
+      armed.frame = undefined;
+    }
   }
 
   protected latenessOf(at: number): () => number {

@@ -49,7 +49,10 @@ export const DIRECTIVE_CLAUSE_DESCRIPTIONS: Readonly<Record<DirectiveClausePlace
     ...LAYOUT_CLAUSES,
     to: "Opens the layout named next inside the one before it, as in `[[open menu to settings]]`, closing the other layouts open there. It goes right after the layout's name, before the line's other clauses.",
   },
-  close: LAYOUT_CLAUSES,
+  close: {
+    ...LAYOUT_CLAUSES,
+    loop: "Does not repeat on a `close` line: the animation of the `with` it is written after plays through one time, as with `once`, so that the layout can leave.",
+  },
   clear: {
     over: clearIsNotTimed("over"),
     after: clearIsNotTimed("after"),
