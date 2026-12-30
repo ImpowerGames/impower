@@ -55,7 +55,7 @@ import {
   type SliceSourceGeometry,
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
-import { ToldStart } from "./ToldStart";
+import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
@@ -1401,12 +1401,24 @@ export class MorphPlayback {
     this.told.set(undefined);
   }
 
+  protected get late(): number {
+    return this.gated ? FRAME_SECONDS : this.told.late;
+  }
+
+  pose() {
+    if (!this.holdUnpainted()) return;
+    this.render();
+    this.holdWaiters();
+  }
+
   open(advanced: boolean, lateness?: () => number) {
     this.gated = false;
-    this.told.set(lateness);
-    if (!advanced || this.paused || !this.holdUnpainted()) return;
-    this.render();
-    this.startUnpainted();
+    this.told.set(lateness ?? (advanced ? () => FRAME_SECONDS : undefined));
+    if (advanced && !this.paused && this.holdUnpainted()) {
+      this.render();
+      this.startUnpainted();
+    }
+    if (!lateness) this.told.set(undefined);
   }
 
   protected startUnpainted() {
@@ -1417,7 +1429,7 @@ export class MorphPlayback {
   }
 
   protected holdUnpainted(): boolean {
-    const { late } = this.told;
+    const { late } = this;
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
@@ -1448,7 +1460,7 @@ export class MorphPlayback {
 
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
-    const { late } = this.told;
+    const { late } = this;
     const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {

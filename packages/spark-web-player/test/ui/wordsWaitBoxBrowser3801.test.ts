@@ -579,7 +579,7 @@ end
   (@showing(dialogue)) { image = "ui_box:shape.action" }`;
     const { seen, told, typed, appears, heard, at } = read(await follow(BOX({ shape }), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
     expect(appears, told).toBeGreaterThan(0);
-    expect(longest(seen, appears, typed), told).toBeGreaterThan(290);
+    expect(longest(seen, appears, typed), told).toBeGreaterThan(290 - FRAME_MS);
     expect(shortest(seen, appears, typed - 1), told).toBeLessThan(360);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);

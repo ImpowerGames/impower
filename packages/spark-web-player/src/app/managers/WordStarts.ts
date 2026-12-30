@@ -117,9 +117,10 @@ export class WordStarts {
     const now = this._host.now();
     const precise = this._host.preciseNow(now);
     const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
+    const stands = fired ? fires + FRAME_MS : fires;
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires, stands));
     }
     return fires;
   }
@@ -131,13 +132,13 @@ export class WordStarts {
     });
   }
 
-  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number): Starts {
+  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, stands: number): Starts {
     const shown = (line === undefined ? undefined : this._host.displayTime(line)) ?? fires;
     const starts: Starts = { line: line ?? this._host.clockTime(fires) };
     const soonest = this.soonest();
     const own: Record<string, number> = {};
     for (const text of texts) {
-      const start = Math.max(fires, soonest, this.endOf(text, now, fires));
+      const start = Math.max(fires, soonest, this.endOf(text, now, stands));
       if (!text.told) {
         this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
       }

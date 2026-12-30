@@ -4,6 +4,8 @@ import { STYLE_IMAGE_ATTRIBUTE } from "../../../sparkle-style-transformer/src/ut
 import { StartWordsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
 import { WordStarts } from "../../src/app/managers/WordStarts";
 
+const FRAME = 1000 / 60;
+
 const pictureIn = (attribute?: string) => {
   const side = document.createElement("div");
   if (attribute) {
@@ -92,20 +94,20 @@ describe("a style's picture that changes beside a text (I-3801)", () => {
   afterEach(() => document.body.replaceChildren());
 
   test.each([
-    ["resize", "stays", undefined, 600],
-    ["motion", "stays", undefined, 600],
+    ["resize", "stays", undefined, FRAME + 600],
+    ["motion", "stays", undefined, FRAME + 600],
     ["resize", "leaves", LEAVING_ATTRIBUTE, 10],
-    ["motion", "leaves", LEAVING_ATTRIBUTE, 600],
+    ["motion", "leaves", LEAVING_ATTRIBUTE, FRAME + 600],
   ] as const)("start_after = %s, where the element that draws it %s", async (waits, _, attribute, waited) => {
-    expect(await startsBeside(attribute, waits)).toBe(waited);
+    expect(await startsBeside(attribute, waits)).toBeCloseTo(waited);
   });
 
   test.each([
-    [8, 600],
-    [16, 600],
-    [400, 1000],
-    [1200, 1800],
-  ])("a bend that starts with a line shown %i ms after the last painted frame", async (behind, waited) => {
+    [8, FRAME + 600],
+    [16, FRAME + 600],
+    [400, FRAME + 1000],
+    [1200, FRAME + 1800],
+  ])("a bend held at its first step, which starts with a line shown %i ms after the last painted frame", async (behind, waited) => {
     expect(await startsBeside(undefined, "resize", behind)).toBeCloseTo(waited);
   });
 

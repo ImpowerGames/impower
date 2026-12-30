@@ -3783,12 +3783,14 @@ export default class UIManager extends Manager {
     hold: this._hold,
     morphs: () => this.morphs,
     view: () => this.app.overlay?.ownerDocument.defaultView,
+    root: () => this.app.overlay ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
     lag: (now) => this.lag(now),
     paused: () => this._heldAt != null,
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
+    posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
     fired: (params) => this._batchMarks.fired(params),
     dropped: (params) => this._batchMarks.dropped(params),
     drain: () => this.drainWaiting(),
@@ -4066,7 +4068,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending) ?? false;
+    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {

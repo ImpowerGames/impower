@@ -1,3 +1,5 @@
+import { AudioClockMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
+import { AudioClock } from "../../../src/app/AudioClock";
 import { frameTime } from "../../../src/app/frameClock";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../../src/app/morph/svgLayerFile";
@@ -133,6 +135,34 @@ function holdStartingFrames() {
 }
 
 holdStartingFrames();
+
+const ACTS = {
+  click: () => click(),
+  pause: () => booted.ui.onPause(),
+  "step back": () => void stepBack(),
+  stop: () => letPageGo(booted),
+};
+
+let heldAt = -1;
+
+function whileHeld(act: keyof typeof ACTS) {
+  heldAt = -1;
+  const look = () => {
+    if (booted.ui._unfired.pending) {
+      heldAt = performance.now();
+      ACTS[act]();
+    } else {
+      requestAnimationFrame(look);
+    }
+  };
+  requestAnimationFrame(look);
+}
+
+function delaySound(ms: number) {
+  const { app } = booted.ui;
+  app.audioClock = new AudioClock(0, () => performance.now());
+  app.emit(AudioClockMessage.type.notification(app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 })));
+}
 
 const canvas = document.createElement("canvas");
 canvas.width = 100;
@@ -274,5 +304,9 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  whileHeld,
+  heldAt: () => heldAt,
+  resume: () => booted.ui.onUnpause(),
+  delaySound,
   letGo: () => letPageGo(booted),
 };

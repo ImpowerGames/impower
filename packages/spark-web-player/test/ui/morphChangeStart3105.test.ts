@@ -188,22 +188,23 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([100, 100, 100, 100]);
   });
 
-  test("a change drawn while the player holds a line's motions starts in the frame that lets them go (#3800)", async () => {
+  test("a change drawn while the player holds a line's motions stands at its first step and goes on in the frame that lets them go (#3800, I-4950)", async () => {
     const { h, playback, edge, ready } = await changed();
     playback.attachClock(h);
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);
     await until(ready, "the change morph's view");
     playback.gate();
-    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 40, 40, 40]);
-    playback.open(false);
-    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([70, 70, 70, 70]);
+    playback.open(true);
+    expect(edge()).toBe(70);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([100, 100, 100, 100]);
   });
 
   test("a change let go outside a frame starts at the time the words were told, whether its next frame is late or early (I-4732)", async () => {
     for (const [first, poses] of [
       [FRAME, [70, 100, 100, 100]],
-      [-FRAME, [40, 40, 70, 100]],
+      [-FRAME, [70, 70, 70, 100]],
     ] as const) {
       const { h, playback, edge, ready } = await changed();
       playback.attachClock(h);

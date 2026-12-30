@@ -195,7 +195,7 @@ const turnsRound = (shots: readonly Shot[], name: string, told: string, leaveMs 
   expect(old.shown, told).toBeGreaterThan(0.05);
   const passed = shots[at]!.at - shots[at - 1]!.at;
   expect(back.shown, told).toBeGreaterThan(old.shown - passed / leaveMs - 0.02);
-  expect(back.shown, told).toBeLessThan(old.shown + passed / arriveMs + 0.02);
+  expect(back.shown, told).toBeLessThan(old.shown + (passed + FRAME_MS) / arriveMs + 0.02);
   const after = own.slice(at).map(([seen]) => seen!);
   after.forEach((seen, i) => {
     expect(seen?.id, told).toBe(back.id);

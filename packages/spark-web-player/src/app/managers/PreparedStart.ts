@@ -3,7 +3,7 @@ import type { MorphPlayback } from "../morph/MorphPlayback";
 
 export const PREPARED_FRAME_MS = 1000 / 60;
 
-export const nextFire = (now: number, precise: number): number => now + PREPARED_FRAME_MS * Math.ceil((precise - now) / PREPARED_FRAME_MS + 1);
+export const nextFire = (now: number, precise: number): number => now + PREPARED_FRAME_MS * Math.max(1, Math.ceil((precise - now) / PREPARED_FRAME_MS));
 
 const PREPARED_FIRE_LIMIT_MS = 100;
 
@@ -13,12 +13,14 @@ export interface PreparedStartHost<Batch> {
   hold: AnimationHold;
   morphs(): MorphPlayback | undefined;
   view(): Window | null | undefined;
+  root(): Element | undefined;
   now(): number;
   preciseNow(now: number): number;
   lag(now?: number): number;
   paused(): boolean;
   framed(): boolean;
   inFrame(run: () => void): void;
+  posed(): void;
   fired(batch: Batch): void;
   dropped(batch: Batch): void;
   drain(): void;
@@ -51,7 +53,7 @@ export class PreparedStart<Batch> {
     const host = this._host;
     host.fired(armed.batch);
     const at = this.startOf(armed);
-    host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
+    host.hold.open(at === undefined ? undefined : at + PREPARED_FRAME_MS + host.lag(), armed.at !== undefined);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
 
@@ -92,9 +94,14 @@ export class PreparedStart<Batch> {
     const painted = this._host.now();
     const precise = this._host.preciseNow(painted);
     const lag = this._host.lag(precise);
-    const armed: Armed<Batch> = { batch, due: precise + PREPARED_FRAME_MS - lag, begins: nextFire(painted, precise) - lag };
+    const armed: Armed<Batch> = { batch, due: precise - lag, begins: nextFire(painted, precise) - lag };
     this._armed = armed;
     const view = this._host.view();
+    this._host.hold.pose(this._host.root());
+    this._host.posed();
+    if (!now || !this._host.framed()) {
+      this._host.morphs()?.pose();
+    }
     if (now || !view?.requestAnimationFrame) {
       this.fire();
       return;
@@ -130,7 +137,7 @@ export class PreparedStart<Batch> {
     const painted = this._host.now();
     const now = painted - this._host.lag();
     if (at !== undefined) {
-      return Math.abs(now - at) <= TOLD_FRAME_SLACK_MS ? now : at;
+      return (Math.abs(now - at) <= TOLD_FRAME_SLACK_MS ? now : at) - PREPARED_FRAME_MS;
     }
     if (this._host.framed()) {
       return undefined;
