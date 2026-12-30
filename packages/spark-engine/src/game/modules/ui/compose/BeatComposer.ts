@@ -29,7 +29,7 @@ import { openingOnly } from "../utils/lineClock";
 import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
-import type { SettledPictures } from "./SettledPictures";
+import { carriedBends, type SettledPictures } from "./SettledPictures";
 import { GroupTurn } from "./GroupTurn";
 import { LeftWrites } from "./LeftWrites";
 import { ShowingMarks } from "./ShowingMarks";
@@ -83,7 +83,7 @@ export class BeatComposer {
     catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
     protected readonly _styleImages: Pick<
       StyleImageController<BeatWait>,
-      "registerStyleBends" | "styleImageElements"
+      "registerStyleBends" | "styleImageElements" | "unreportedStyleElements"
     >,
     protected readonly _pictures: Pick<SettledPictures, "afterBeat" | "now">,
     protected readonly _port: ComposePort,
@@ -822,6 +822,7 @@ export class BeatComposer {
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),
+      ...this.openingPictures(c, settled, settling),
       ...(settledBy ? { settledBy } : {}),
       ...(settledPictures.length > 0 ? { settledPictures } : {}),
       ...(c.source ? { source: this._port.locate(c.source) } : {}),
@@ -833,6 +834,17 @@ export class BeatComposer {
       return this._pictures.afterBeat(settling, c.bending ?? [], c.messages);
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
+  }
+
+  protected openingPictures(
+    { messages }: Composition,
+    settled: boolean,
+    settling: BeatWait | undefined,
+  ): Pick<BatchElementsParams, "openingPictures"> {
+    const unreported = settled && !settling ? [] : this._styleImages.unreportedStyleElements();
+    const carried = carriedBends(unreported.length > 0 ? messages : []);
+    const openingPictures = this._pictures.now(unreported.filter((element) => !carried.has(element.id)));
+    return openingPictures.length > 0 ? { openingPictures } : {};
   }
 
   protected settledStyleElements(c: Composition): Element[] {
