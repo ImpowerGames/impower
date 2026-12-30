@@ -5,9 +5,22 @@ import type { LuauUnit } from "./LuauDocumentChecker";
 
 const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : "unfinished" in statement ? [statement.unfinished] : []));
 
+export interface ShapeQuestion {
+  isForView: boolean;
+  name: string;
+  args: readonly unknown[];
+}
+
+export interface ShapeRead extends ShapeQuestion {
+  same(before: unknown, now: unknown): boolean;
+  answer: unknown;
+}
+
+export type KeptShapes = Map<string, { shape: string | undefined; reads: readonly ShapeRead[] }>;
+
 export interface DefinitionShapes {
   isType(name: string): boolean;
-  shapeOf(type: string): string | undefined;
+  shapeOf(type: string, kept: KeptShapes): string | undefined;
 }
 
 interface NamesRead {
@@ -41,11 +54,13 @@ export const globalsIn = (root: AstNode): readonly AstExprGlobal[] => namesIn(ro
 
 export const typeNamesIn = (root: AstNode): ReadonlySet<string> => namesIn(root).types;
 
-export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
+export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes, kept: KeptShapes = new Map()): Map<string, string> {
   const read = new Map<string, string>();
+  const asked = new Set<string>();
   const add = (name: string) => {
-    if (read.has(name) || !shapes.isType(name)) return;
-    const shape = shapes.shapeOf(name);
+    if (asked.has(name)) return;
+    asked.add(name);
+    const shape = shapes.isType(name) ? shapes.shapeOf(name, kept) : undefined;
     if (shape === undefined) return;
     read.set(name, shape);
     inferredKindsIn(shape).flatMap(kindsNamedIn).forEach(add);
