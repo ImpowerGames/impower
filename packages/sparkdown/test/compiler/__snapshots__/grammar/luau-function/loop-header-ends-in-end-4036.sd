@@ -13,5 +13,5 @@ scene start
   for i = 1, cycle | 2 | 3 end do
     Line {i}.
   end
-  & while function() end do break end
+  & for a in f, function() end do print(a) end
 end
