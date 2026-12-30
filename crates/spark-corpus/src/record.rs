@@ -11,6 +11,7 @@ use spark_vm::{
 };
 
 use crate::case::Case;
+use crate::host::LoggedLine;
 
 /// An address the VM returned that the case's positions file gives no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,6 +158,29 @@ pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<
             "ambientReads": ambient_reads,
         })),
     })
+}
+
+/// The record `record` of a step that ran the script, with the lines `lines` that the script printed while it did. A step that printed none has no `logged`.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn printing(
+    mut record: Value,
+    lines: &[LoggedLine],
+    case: &Case,
+) -> Result<Value, Unplaced> {
+    let lines = lines.iter().map(|line| {
+        let address = optional_position(line.address, case)?;
+        Ok(json!({ "text": line.text, "address": address }))
+    });
+    let lines = lines.collect::<Result<Vec<_>, _>>()?;
+    if !lines.is_empty()
+        && let Some(fields) = record.as_object_mut()
+    {
+        fields.insert("logged".to_owned(), Value::Array(lines));
+    }
+    Ok(record)
 }
 
 /// The record of a `global` step.

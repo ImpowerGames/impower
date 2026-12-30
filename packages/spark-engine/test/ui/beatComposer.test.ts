@@ -75,7 +75,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     settledClaims: new Map<string, number>(),
     settling: { gone: [], hidden: [] } as SettlingElements,
     styled: [] as Element[],
-    marks: 0,
+    unreported: [] as Element[],
     log: [] as string[],
     stood: [] as StandingScreen[],
   };
@@ -88,6 +88,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     {
       registerStyleBends: (beat) => void now.log.push(`bends ${beat?.number ?? "none"}`),
       styleImageElements: () => now.styled,
+      unreportedStyleElements: () => now.unreported,
     },
     {
       afterBeat: (_beat, bending) => bending.map((element) => picture(`after ${element.id}`)),
@@ -116,9 +117,6 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       swaps: () => NO_SWAPS,
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),
       settlingElements: () => now.settling,
-      markDisplayTargets: () => {
-        now.marks += 1;
-      },
       startMotions: (beat) => now.log.push(`start ${beat.number}`),
       settleBeat: (beat) => now.log.push(`settle ${beat.number}`),
       beatSent: (beat, waits) => now.log.push(`sent ${beat.number} ${waits}`),
@@ -144,7 +142,6 @@ describe("the batch of changes to the screen", () => {
     expect(t.sent.map((m) => m.method)).toEqual(["ui/batch"]);
     expect(names(t.sent[0]!.params.messages)).toEqual(["ui/update a", "ui/update b", "ui/update c"]);
     expect(t.sent[0]!.params).not.toHaveProperty("beat");
-    expect(t.now.marks).toBe(1);
 
     t.composer.enqueue(update("d"));
     await answered();
@@ -627,6 +624,46 @@ describe("a screen whose styles pick pictures", () => {
     await t.composer.end();
     expect(names(t.sent[0]!.params.messages)).toEqual(["ui/write-image both"]);
     expect(names(t.sent[0]!.params.settledPictures)).toEqual(["ui/write-image now badge", "ui/write-image now box"]);
+  });
+
+  test("a line's batch names the pictures of the boxes the page has not reported yet, once each", async () => {
+    const t = composerOf();
+    t.now.unreported = [elementOf("box"), elementOf("frame")];
+    t.composer.begin("beat", 3);
+    t.composer.take(text("line"));
+    await t.composer.end();
+    const { params } = t.sent[0]!;
+    expect(names(params.openingPictures)).toEqual(["ui/write-image now box", "ui/write-image now frame"]);
+    expect(params).not.toHaveProperty("settledPictures");
+    t.now.unreported = [];
+    t.composer.begin("beat", 4);
+    t.composer.take(text("next"));
+    await t.composer.end();
+    expect(t.sent[1]!.params).not.toHaveProperty("openingPictures");
+  });
+
+  test("a line with motions names them apart from the pictures its screen ends up with, and leaves out a box whose arrival picks its picture", async () => {
+    const t = composerOf();
+    t.now.beat = beatOf(6, [motion("arrive")]);
+    t.now.unreported = [elementOf("box"), elementOf("plate")];
+    t.composer.begin("beat");
+    t.composer.noteBending([elementOf("badge")]);
+    t.composer.take(StyleBendsMessage.type.request({ bend: 1, choices: [{ element: "plate", target: "plate", writes: [] }] }));
+    await t.composer.end();
+    const { openingPictures, settledPictures } = t.sent[0]!.params;
+    expect(names(openingPictures)).toEqual(["ui/write-image now box"]);
+    expect(names(settledPictures)).toEqual(["ui/write-image after badge"]);
+  });
+
+  test("a settled screen, which already sends each holder's picture, names none apart", async () => {
+    const t = composerOf();
+    t.now.endsTransitions = true;
+    t.now.styled = [elementOf("box")];
+    t.now.unreported = [elementOf("box")];
+    t.composer.begin("display");
+    await t.composer.end();
+    expect(names(t.sent[0]!.params.settledPictures)).toEqual(["ui/write-image now box"]);
+    expect(t.sent[0]!.params).not.toHaveProperty("openingPictures");
   });
 
   const picturesOf = (options: { moving?: boolean; seen?: boolean } = {}) => {

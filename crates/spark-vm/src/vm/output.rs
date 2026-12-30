@@ -619,6 +619,11 @@ impl Story {
         }
     }
 
+    /// What a line the script prints now is given beside its text: the instruction that is executing, and the warnings raised since the last line, which no later line is given.
+    pub(crate) fn logged(&mut self) -> (Option<Address>, Vec<Diagnostic>) {
+        (self.running, mem::take(&mut self.unlogged))
+    }
+
     /// Raises a warning at the instruction that is executing. The operation that runs the story returns it among its diagnostics, and the story goes on.
     pub(crate) fn warn(&mut self, message: String) {
         let warning = Diagnostic {
@@ -626,6 +631,7 @@ impl Story {
             message,
             address: self.running,
         };
+        self.unlogged.push(warning.clone());
         if let Some(warning) = self.warn_in_declaration(warning) {
             self.warnings.push(warning);
         }

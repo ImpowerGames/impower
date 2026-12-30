@@ -66,7 +66,7 @@ async function play(beats: number, story = STORY): Promise<{ h: DOMHarness }> {
   return { h };
 }
 
-const entries = (h: DOMHarness) => [...h.overlay.querySelectorAll<HTMLElement>(".chatthread > *")];
+const entries = (h: DOMHarness) => [...h.overlay.querySelectorAll<HTMLElement>(".thread > *")];
 
 const avatarOf = (entry: HTMLElement) =>
   [...entry.querySelectorAll<HTMLElement>(".avatar .image *")]
@@ -78,10 +78,10 @@ describe("the built-in chat layout (I-3293)", () => {
     const { h } = await play(6);
     expect(
       entries(h).map((entry) => [
-        entry.classList.contains("chatnote") ? "note" : "message",
+        entry.classList.contains("note") ? "note" : "message",
         entry.getAttribute("data-variant") ?? "",
-        entry.querySelector(".chatname")?.textContent ?? "",
-        (entry.querySelector(".chattext") ?? entry.querySelector(":scope > .text"))?.textContent ?? "",
+        entry.querySelector(".name")?.textContent ?? "",
+        (entry.querySelector(".content") ?? entry.querySelector(":scope > .text"))?.textContent ?? "",
       ]),
       h.overlay.innerHTML,
     ).toEqual([
@@ -95,7 +95,7 @@ describe("the built-in chat layout (I-3293)", () => {
 
   test("each message shows its speaker's avatar picture", async () => {
     const { h } = await play(6);
-    const messages = entries(h).filter((entry) => entry.classList.contains("chatmessage"));
+    const messages = entries(h).filter((entry) => entry.classList.contains("message"));
     expect(messages.map(avatarOf), h.overlay.innerHTML).toEqual([
       expect.stringContaining("raffles_face"),
       expect.stringContaining("raffles_face"),
@@ -110,7 +110,7 @@ describe("the built-in chat layout (I-3293)", () => {
       "avatar = 'raffles_face'",
     );
     const { h } = await play(6, story);
-    const messages = entries(h).filter((entry) => entry.classList.contains("chatmessage"));
+    const messages = entries(h).filter((entry) => entry.classList.contains("message"));
     expect(messages.map(avatarOf), h.overlay.innerHTML).toEqual([
       expect.stringContaining("raffles_face"),
       expect.stringContaining("raffles_face"),
@@ -121,7 +121,7 @@ describe("the built-in chat layout (I-3293)", () => {
 
   test("the thread's props make it advance by itself and stack from the bottom", async () => {
     const { h } = await play(3);
-    const thread = h.overlay.querySelector<HTMLElement>(".chatthread");
+    const thread = h.overlay.querySelector<HTMLElement>(".thread");
     expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
     expect(chatSettings(h)).toEqual({ advance: "auto", pause: 0.4, replace: undefined, carry: 0, stack: "bottom" });
   });
@@ -130,17 +130,15 @@ describe("the built-in chat layout (I-3293)", () => {
     const { h } = await play(
       3,
       `layout chat {
-  chatwindow {
-    stream.chatthread #advance=auto #pause=0.2s #stack=bottom {
-      template.chatmessage #kind=dialogue { text }
-      template.chatnote #kind=action { text }
-    }
+  stream.thread #advance=auto #pause=0.2s #stack=bottom {
+    template.message #kind=dialogue { text }
+    template.note #kind=action { text }
   }
 }
 
 ${STORY}`,
     );
-    const thread = h.overlay.querySelector<HTMLElement>(".chatthread");
+    const thread = h.overlay.querySelector<HTMLElement>(".thread");
     expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
     expect(chatSettings(h)).toMatchObject({ advance: "auto", stack: "bottom", pause: 0.2 });
   });
@@ -158,7 +156,7 @@ ${STORY}`,
 
   test("the menu's options show as replies in the strip under the thread", async () => {
     const { h } = await play(7);
-    expect(textsAt(h, ".chatwindow > .chatreplies > .chatreply").filter(Boolean)).toEqual([
+    expect(textsAt(h, ".chat > .replies > .choice").filter(Boolean)).toEqual([
       "Pick the lock",
       "Wait for help",
     ]);
@@ -169,11 +167,11 @@ ${STORY}`,
     const { h } = await play(1);
     const css = [...h.overlay.querySelectorAll("style")].map((el) => el.textContent ?? "").join("\n");
     expect(css).toMatch(/&\[data-variant=send\] \{[^}]*?align-self: flex-end;/);
-    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chatrow>\.chatbody>\.chatname \{\s*display: none;/);
-    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chatrow>\.chatavatar \{\s*display: none;/);
-    expect(css).toMatch(/&\[data-speaker-repeated\] \{\s*>\.chatrow>\.chatbody>\.chatname \{\s*display: none;/);
+    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?& \.name \{\s*display: none;/);
+    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?& \.avatar \{\s*display: none;/);
+    expect(css).toMatch(/&\[data-speaker-repeated\] \{\s*& \.name \{\s*display: none;/);
     expect(css).toMatch(
-      /&\[data-typing\] \{\s*>\.chatrow>\.chatbody>\.chatbubble>\.chattyping \{\s*display: flex;\s*\}\s*>\.chatrow>\.chatbody>\.chatbubble>\.chattext \{\s*visibility: hidden;/,
+      /&\[data-typing\] \{\s*& \.typing \{\s*display: flex;\s*\}\s*& \.content \{\s*visibility: hidden;/,
     );
   });
 });

@@ -1,4 +1,4 @@
-import { constantNumber, evaluateConfigDefine, type ConfigEvaluation } from "../../lower/define/configDefineEval";
+import { constantNumber, evaluateConfigDefine, fieldsInBlocks, type ConfigEvaluation } from "../../lower/define/configDefineEval";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { pathNames } from "../../lower/expression/pathNames";
@@ -151,7 +151,8 @@ function refusedInMorph(fields: readonly ConfigField[], values: KnownValues): Re
 
 function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions, given: KnownValues): RefusedValue[] {
   const { values, fields: known } = given.evaluate(fields, type as ConfigDefineKind);
-  return known.flatMap((field) => {
+  const checked = type === "style" ? [...known, ...fieldsInBlocks(known)] : known;
+  return checked.flatMap((field) => {
     const value = field.kind === "field" ? values.get(field) : undefined;
     if (field.kind !== "field" || value === undefined) return [];
     const wrong = wrongPropertyType([type, name, field.key], valueTypeOf(value), definitions.view);

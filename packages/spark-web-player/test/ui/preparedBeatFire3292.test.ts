@@ -50,8 +50,8 @@ const browser = streamStackBrowser();
 describe("a beat in a long stream fires only prepared motion (I-3292)", () => {
   test.each([
     ["its text directly in the template", "template.bubble #kind=dialogue { text }"],
-    ["its text in a classed line element below the template (I-3367)", "template.bubble #kind=dialogue { content.chattext { text } }"],
-    ["its text in a classed line element nested in a class (I-3367)", "template.bubble #kind=dialogue { chattext { content.inner { text } } }"],
+    ["its text in a classed line element below the template (I-3367)", "template.bubble #kind=dialogue { content.words { text } }"],
+    ["its text in a classed line element nested in a class (I-3367)", "template.bubble #kind=dialogue { words { content.inner { text } } }"],
   ])("with %s, no layout is read or measured from a beat's fired mark to the end of that task, and the thread still slides", async (_form, template) => {
     const page = await browser.open(script(template));
     await call(page, "follow", message(12));

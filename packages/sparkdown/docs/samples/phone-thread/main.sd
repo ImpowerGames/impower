@@ -172,7 +172,7 @@ define style.rule {
   background_color = "#e5bd2f"
 }
 
-override style.continuemark {
+define style.continuemark {
   position = "absolute"
   right = "-1.65em"
   top = "0.5em"
@@ -184,6 +184,11 @@ override style.continuemark {
   background_color = "#e5bd2f"
   color = "#000000"
   font_size = "0.7em"
+  line_height = 1
+  animation = "0.5s infinite bounce"
+  (@initial) { opacity = 0 }
+  (@show) { transition = "opacity 0.25s linear" }
+  (@hide) { opacity = 0 }
 }
 
 scene start

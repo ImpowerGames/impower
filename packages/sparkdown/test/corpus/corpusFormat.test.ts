@@ -140,6 +140,14 @@ describe("comparing a record with what the VM gave", () => {
     expect(firstDifference({ display: [{ line: "0.30000000000000004" }] }, { display: [{ line: "0.3" }] }, "one-ulp")).toBeNull();
   });
 
+  test("applies the tolerance to the numerals of a printed line, and to no other field of the line", () => {
+    const printed = (text: string, address: string): Plain => ({ logged: [{ text, address }] });
+    const line = printed("sin\t0.8414709848078965", "main.sd:1:1");
+    expect(firstDifference(line, printed("sin\t0.8414709848078966", "main.sd:1:1"), "one-ulp")).toBeNull();
+    expect(firstDifference(line, printed("sin\t0.8414709848078966", "main.sd:1:1"))).not.toBeNull();
+    expect(firstDifference(printed("1", "0.30000000000000004"), printed("1", "0.3"), "one-ulp")).not.toBeNull();
+  });
+
   test("matches two numerals of a text only when they are the same text or neighbouring finite doubles", () => {
     const beat = (text: string): Plain => ({ beat: { parts: [{ kind: "text", text }] } });
     expect(firstDifference(beat("chapter 1"), beat("chapter 01"), "one-ulp")).not.toBeNull();

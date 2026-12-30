@@ -12,6 +12,7 @@ import {
   type ConfigEvaluation,
   type ConfigField,
   evaluateConfigDefine,
+  fieldsInBlocks,
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
@@ -65,7 +66,7 @@ export function lowerConfigDefine(
     ctx,
     diagnostics,
   });
-  const written = reading.fields.flatMap((field): WrittenValue[] => {
+  const writtenIn = (fields: readonly ConfigField[]) => fields.flatMap((field): WrittenValue[] => {
     if (field.kind !== "field") return [];
     const line = ctx.read(field.line.from, field.line.to).trim();
     const value = values.get(field);
@@ -73,9 +74,9 @@ export function lowerConfigDefine(
     const read = value instanceof ConfigVariable && known === undefined && field.value.kind === "scalar" ? field.value.expr : undefined;
     return [
       {
-        property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
+        property: field.key,
         key: field.key,
-        written: field.written ?? line,
+        written: kind === "style" ? ctx.read(field.value.span.from, field.value.span.to) : (field.written ?? line),
         line,
         value: read instanceof AstExprGlobal ? new ContextVariable(read.name) : known,
         table: field.value.kind === "table" && !Array.isArray(value),
@@ -84,6 +85,7 @@ export function lowerConfigDefine(
       },
     ];
   });
-  block.writtenValues = { type: kind, name, values: written };
+  const inner = kind === "style" ? writtenIn(fieldsInBlocks(reading.fields)) : [];
+  block.writtenValues = { type: kind, name, values: writtenIn(reading.fields), ...(inner.length > 0 ? { inner } : {}) };
   return block;
 }

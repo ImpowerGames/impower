@@ -126,10 +126,12 @@ static int print_run(SparkBytes result) {
   return ending;
 }
 
-static void host_log(void *user_data, uint32_t level, const uint8_t *text, size_t text_len) {
+static void host_log(void *user_data, uint32_t level, SparkBytes text, const int64_t *at, SparkBytes warned_before) {
   (void)user_data;
   (void)level;
-  write_bytes(text, text_len, stderr);
+  (void)at;
+  (void)warned_before;
+  write_bytes(text.data, text.len, stderr);
   fputc('\n', stderr);
 }
 

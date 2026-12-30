@@ -28,6 +28,7 @@
 //! | beat | list of parts, list of tags as bytes, list of values |
 //! | part | kind 0 for text and 1 for raw text, then the text as bytes; kind 2 for a tag and 3 for a directive, then its fields as a value, which is a map |
 //! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
+//! | warnings before a printed line | list of diagnostics |
 //! | diagnostic | severity (0 error, 1 warning), message as bytes, address as an optional address |
 //! | declaration diagnostic | a diagnostic, then declaration as an address and global as a `u32` |
 //! | condition | site as an address, value as a flag |
@@ -168,6 +169,14 @@ fn write_record(
     for count in counts {
         writer.u32(count);
     }
+}
+
+/// The wire form of a list of diagnostics, as a host is given the warnings that were raised before a line the script printed.
+#[must_use]
+pub fn diagnostics(diagnostics: &[Diagnostic]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(diagnostics, write_diagnostic);
+    writer.finish()
 }
 
 /// The wire form of what a global holds, or of a global the story does not hold.
@@ -312,7 +321,7 @@ mod tests {
         StoryPart, SurfaceValue,
     };
 
-    use super::{called, declared, global, made, run, stack, standing, started};
+    use super::{called, declared, diagnostics, global, made, run, stack, standing, started};
     use crate::failure::ProgramFailure;
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
@@ -738,6 +747,21 @@ mod tests {
         assert_eq!(
             run(&stopped_by(Stop::DepthLimit)),
             [&[5][..], &rest].concat()
+        );
+    }
+
+    #[test]
+    fn the_warnings_before_a_printed_line_are_a_list_of_diagnostics() {
+        let warning = Diagnostic {
+            severity: Severity::Warning,
+            message: "Mind.".to_owned(),
+            address: Some(at()),
+        };
+
+        assert_eq!(diagnostics(&[]), [0; 4]);
+        assert_eq!(
+            diagnostics(&[warning]),
+            [&[1, 0, 0, 0, 1, 5, 0, 0, 0][..], b"Mind.", &[1], &AT].concat()
         );
     }
 }

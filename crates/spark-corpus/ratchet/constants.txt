@@ -1,0 +1,3 @@
+math-huge-evaluates-to-true-infinity
+math-pi-evaluates-to-math-pi
+version-evaluates-to-luau

@@ -816,7 +816,7 @@
           "sparkdown.game.previewFollowsPlayed": {
             "type": "boolean",
             "default": true,
-            "description": "The stopped preview takes the options you last chose while playing."
+            "description": "The stopped preview takes the options you last chose while playing, and starts each scene with the values your last run brought into it."
           },
           "sparkdown.game.previewAutoPlayBeats": {
             "type": "boolean",

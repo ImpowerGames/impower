@@ -11,6 +11,8 @@ export const pictureShown = (events: readonly ImageState[] | undefined): boolean
 export const onlyAnimates = (sequence: readonly ImageInstruction[] | null): boolean =>
   Boolean(sequence?.length && sequence.every((e) => e.control === "animate" && !e.assets?.length));
 
+export const hidesPicture = (e: ImageInstruction): boolean => e.control === "hide" && !e.assets?.length;
+
 export const pictureHide = (
   sequence: readonly ImageInstruction[],
   timed: (e: ImageInstruction) => boolean,
@@ -19,7 +21,7 @@ export const pictureHide = (
   for (const e of sequence) {
     if (e.control === "show") {
       hide = undefined;
-    } else if (e.control === "hide" && !e.assets?.length) {
+    } else if (hidesPicture(e)) {
       hide = timed(e) ? "timed" : "plain";
     }
   }
