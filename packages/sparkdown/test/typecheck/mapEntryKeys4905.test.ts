@@ -40,6 +40,7 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["a map that may be left out", `${MAP}?`, "color.red, [4] = color.red"],
     ["a wrong value under a number, where the map may be left out", `${MAP}?`, "[1] = 3"],
     ["a wrong value under a number, for words as keys that may be left out", "{ [Mood]: color }?", "[1] = 3"],
+    ["a text for a table under a number, where the map may be left out", "{ [string]: { town: string? } }?", '[1] = "hi"'],
     ["a wrong value under a number, beside text", `${MAP} | string`, "[1] = 3"],
     ["a map of words that may be left out", "{ [Mood]: color }?", "color.red, [4] = color.red"],
     ["a map of words beside text", "{ [Mood]: color } | string", "color.red, [4] = color.red"],
@@ -56,6 +57,8 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["a table under a name that is no key", "{ [Mood]: { town: string } }", "loud = { town = 3 }"],
     ["a list under a name that is no key", "{ [Mood]: { color } }", "loud = { color.red, 3 }"],
     ["text for a list under a name that is no key", "{ [Mood]: { color } }", 'loud = "hi"'],
+    ["a name in a map that may be left out, in a map", "{ [Mood]: { [Mood]: color }? }", "calm = { loud = color.red }, loud = { loud = color.red, calm = color.red }"],
+    ["a name in a map that may be left out, in a map in a list", "{ { [Mood]: { [Mood]: color }? } }", "{ calm = { loud = color.red } }"],
     ["a name in a map in a map", "{ [Mood]: { [Mood]: color } }", "calm = { loud = color.red }, loud = { bad = 3 }"],
     ["a map in a map", "{ [string]: Colors }", "a = { color.red }, [2] = { [3] = color.red }"],
     ["a map in a list", "{ Colors }", "{ color.red }, { [3] = color.red }"],
@@ -117,6 +120,17 @@ describe("where a map is given (I-4905)", { timeout: LIMIT }, () => {
     expect(await inBothModes(kind + lines("function make()", "  define atlas.coast {", ...block, "  }", "end") + SCENE)).toEqual(names);
     const maps = TYPES + lines("define atlas {", "  maps { ...: { [Mood]: color } }", "}", "define atlas.town { maps { a = { loud = color.red, calm = 3 } } }");
     expect(await inBothModes(maps + inScene("& print(new atlas { maps = { a = { loud = color.red } } })"))).toEqual([mismatch("loud"), mismatch("3"), mismatch("loud")]);
+  });
+
+  test("a value in a map that may be left out, under a name that is no key", async () => {
+    const stores = lines("store n = 3");
+    for (const [inner, value] of [["color", "3"], ["color", "n"], ["number", "color.red"], ["{ town: string? }", '"hi"']] as const) {
+      for (const make of [defining, making]) expect(await inBothModes(stores + make(`{ [Mood]: { [Mood]: ${inner} }? }`, `loud = { calm = ${value} }`)), value).toEqual([mismatch("loud"), mismatch(value)]);
+    }
+  });
+
+  test("a store's value under a number, where the map may be left out", async () => {
+    for (const make of [defining, making]) expect(await inBothModes(lines("store n = 3") + make(`${MAP}?`, "[1] = n"))).toEqual([mismatch("1"), mismatch("n")]);
   });
 
   test("a table that lacks a field, in a list under a name that is no key", async () => {
@@ -195,8 +209,9 @@ describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT 
   });
 
   test("a name where the map may be left out or stands beside text, as in a local", async () => {
-    for (const type of ["{ [Mood]: color }?", "{ [Mood]: color } | nil", "{ [Mood]: color } | string"]) {
-      for (const entries of ["loud = color.red", '["loud"] = color.red', "calm = color.red, loud = color.red"]) {
+    for (const type of ["{ [Mood]: color }?", "{ [Mood]: color } | nil", "{ [Mood]: color } | string", "{ tones: { [Mood]: color }? }", "{ { [Mood]: color }? }"]) {
+      const tables = ["loud = color.red", '["loud"] = color.red', "calm = color.red, loud = color.red"];
+      for (const entries of type.includes("tones") ? tables.map((table) => `tones = { ${table} }`) : type.startsWith("{ {") ? tables.map((table) => `{ ${table} }`) : tables) {
         expect(await reports(STRICT + declaring(type, entries))).toEqual([]);
         expect(await inBothModes(defining(type, entries))).toEqual([]);
         expect(await inBothModes(making(type, entries))).toEqual([]);

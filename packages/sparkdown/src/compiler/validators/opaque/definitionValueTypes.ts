@@ -72,6 +72,7 @@ const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
 const WHOLE = "\u0001whole";
+const ENTRY = "\u0001entry";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
 export const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText" };
@@ -146,18 +147,27 @@ const BYTES = new TextDecoder("latin1");
 
 const named = (expr: AstExpr, name: string): AstExpr => new AstExprIndexName(HIDDEN, expr, name, HIDDEN, HIDDEN.begin, ".");
 
-const within = (expr: AstExpr, step: string): AstExpr => (step === ITEM ? new AstExprIndexExpr(HIDDEN, expr, new AstExprConstantNumber(HIDDEN, 1)) : named(expr, step));
+const itemOf = (expr: AstExpr): AstExpr => new AstExprIndexExpr(HIDDEN, expr, new AstExprConstantNumber(HIDDEN, 1));
+
+const withoutNil = (expr: AstExpr): AstExpr => new AstExprGroup(HIDDEN, new AstExprBinary(HIDDEN, BinaryOp.Or, expr, valueOfType(HIDDEN, typeNamed("never"))));
+
+function within(expr: AstExpr, step: string): AstExpr {
+  if (step === ENTRY) return itemOf(withoutNil(expr));
+  return step === ITEM ? itemOf(expr) : named(expr, step);
+}
 
 interface TypedPlace extends ExpectedType {
   mapEntries?: ReadonlySet<number>;
+  leavesOutNil?: boolean;
 }
 
-const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ITEM : step));
+const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ENTRY : step));
 
 function typeAt(type: string, expected: TypedPlace): AstTypeTypeof {
   const { declaredIn, path } = expected;
   const place = [VALUE_TYPES, declaredIn, path.join(NEXT_PART)].reduce(named, new AstExprGlobal(HIDDEN, type));
-  return new AstTypeTypeof(HIDDEN, stepsInside(expected).reduce(within, place));
+  const inside = stepsInside(expected).reduce(within, place);
+  return new AstTypeTypeof(HIDDEN, expected.leavesOutNil ? withoutNil(inside) : inside);
 }
 
 function kindTypeAt(type: string, expected: TypedPlace): AstTypeTypeof {
@@ -402,18 +412,18 @@ class DefinitionValues {
     return this.document.definitions.ownerOf(this.target.type, this.target.name, path);
   }
 
-  private withMapEntries(expected: ExpectedType, path: readonly string[]): readonly TypedPlace[] {
+  private withMapEntries(expected: TypedPlace, path: readonly string[]): readonly TypedPlace[] {
     const outside = path.length - expected.inner.length;
     const mapEntries = new Set(expected.inner.flatMap((step, at) => (this.isMapEntry(path.slice(0, outside + at), step) ? [at] : [])));
     return mapEntries.size > 0 ? [expected, { ...expected, mapEntries }] : [expected];
   }
 
   private isMapEntry(path: readonly string[], key: string): boolean {
-    return key !== ITEM && this.knownMap(path)?.keys.includes(key) === false;
+    return this.knownMap(path)?.keys.includes(key) === false;
   }
 
   private placesWithin(places: readonly AstExpr[], path: readonly string[], key: string): AstExpr[] {
-    const steps = this.isMapEntry(path, key) ? [key, ITEM] : [key];
+    const steps = this.isMapEntry(path, key) ? [key, ENTRY] : [key];
     return places.flatMap((place) => steps.map((step) => within(place, step)));
   }
 
@@ -640,13 +650,15 @@ class DefinitionValues {
   private keysGiven(fields: readonly ConfigField[], expected: ExpectedType, path: readonly string[]): void {
     const { type, name } = this.target;
     const { properties } = knownDefinitionProperties(this.document.definitions.view, type, name, path, true);
+    const isInMap = this.withMapEntries(expected, path).length > 1;
+    const place: TypedPlace = { ...expected, leavesOutNil: isInMap };
     const declared = new Set(properties.flatMap(({ key, owner }) => (owner.name === undefined ? [] : [key])));
     for (const field of fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread) || givesNil(field)) continue;
       if (field.kind === "field" && declared.has(field.key)) continue;
       const location = this.keyLocation(field) ?? this.places.locationOf(field.value);
       if (this.hasError(location)) continue;
-      this.check(new AstExprTable(HIDDEN, [this.entryAt(field, location)]), expected, path, location);
+      this.check(new AstExprTable(HIDDEN, [this.entryAt(field, location)]), place, path, location);
     }
   }
 
@@ -723,7 +735,7 @@ class DefinitionValues {
     return this.document.text.slice(starts[start.line]! + start.character, starts[end.line]! + end.character);
   }
 
-  private check(value: AstExpr, expected: ExpectedType, path: readonly string[], location = value.location): void {
+  private check(value: AstExpr, expected: TypedPlace, path: readonly string[], location = value.location): void {
     for (const place of this.withMapEntries(expected, path)) this.add(value, typeAt(this.target.type, place), undefined, location);
   }
 
