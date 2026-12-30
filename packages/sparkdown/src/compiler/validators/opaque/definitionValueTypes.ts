@@ -72,7 +72,6 @@ const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
 const WHOLE = "\u0001whole";
-const ENTRY = "\u0001entry";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
 export const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText" };
@@ -147,21 +146,16 @@ const BYTES = new TextDecoder("latin1");
 
 const named = (expr: AstExpr, name: string): AstExpr => new AstExprIndexName(HIDDEN, expr, name, HIDDEN, HIDDEN.begin, ".");
 
-const itemOf = (expr: AstExpr): AstExpr => new AstExprIndexExpr(HIDDEN, expr, new AstExprConstantNumber(HIDDEN, 1));
-
 const withoutNil = (expr: AstExpr): AstExpr => new AstExprGroup(HIDDEN, new AstExprBinary(HIDDEN, BinaryOp.Or, expr, valueOfType(HIDDEN, typeNamed("never"))));
 
-function within(expr: AstExpr, step: string): AstExpr {
-  if (step === ENTRY) return itemOf(withoutNil(expr));
-  return step === ITEM ? itemOf(expr) : named(expr, step);
-}
+const within = (expr: AstExpr, step: string): AstExpr => (step === ITEM ? new AstExprIndexExpr(HIDDEN, withoutNil(expr), new AstExprConstantNumber(HIDDEN, 1)) : named(expr, step));
 
 interface TypedPlace extends ExpectedType {
   mapEntries?: ReadonlySet<number>;
   leavesOutNil?: boolean;
 }
 
-const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ENTRY : step));
+const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ITEM : step));
 
 function typeAt(type: string, expected: TypedPlace): AstTypeTypeof {
   const { declaredIn, path } = expected;
@@ -419,11 +413,11 @@ class DefinitionValues {
   }
 
   private isMapEntry(path: readonly string[], key: string): boolean {
-    return this.knownMap(path)?.keys.includes(key) === false;
+    return key !== ITEM && this.knownMap(path)?.keys.includes(key) === false;
   }
 
   private placesWithin(places: readonly AstExpr[], path: readonly string[], key: string): AstExpr[] {
-    const steps = this.isMapEntry(path, key) ? [key, ENTRY] : [key];
+    const steps = this.isMapEntry(path, key) ? [key, ITEM] : [key];
     return places.flatMap((place) => steps.map((step) => within(place, step)));
   }
 

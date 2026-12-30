@@ -235,6 +235,78 @@ describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT 
   });
 });
 
+describe("an item of a list that may be left out (I-4905)", { timeout: LIMIT }, () => {
+  test.each([
+    ["a wrong item", "{ color }?", "3"],
+    ["one of several items", "{ color }?", "color.red, 3, color.blue, 4"],
+    ["an item with its number", "{ color }?", "[1] = 3"],
+    ["a list or nil", "{ color } | nil", "3"],
+    ["a word", "{ Mood }?", '"calm", "loud"'],
+    ["a text for a table", "{ { zip: number? } }?", '"hi"'],
+    ["a table for a text", "{ string }?", "{}"],
+    ["a field of an item", "{ Home }?", '{ town = 3 }, { town = "a", zip = "b" }'],
+    ["an item that is none of two types", "{ color | number }?", 'color.red, 3, "a"'],
+    ["an item of a list in a list", "{ { color }? }?", "{ color.red, 3 }"],
+    ["a list in a map", "{ [string]: { color }? }", "a = { 3 }"],
+    ["a list in a table", "{ tones: { color }? }", "tones = { 3 }"],
+    ["a map in a list", "{ { [string]: color }? }?", "{ color.red }"],
+  ])("%s is reported once, as in a local in `strict`", async (_, type, entries) => {
+    const local = await reports(STRICT + declaring(type, entries));
+    expect(local.length).toBeGreaterThan(0);
+    for (const text of [defining(type, entries), making(type, entries)]) {
+      expect((await reports(text)).sort()).toEqual([...local].sort());
+      expect((await reports(STRICT + text)).sort()).toEqual([...local].sort());
+    }
+  });
+
+  test("an item that lacks a field, a store's value, and an item beside a name", async () => {
+    for (const make of [defining, making]) {
+      expect(await inBothModes(make("{ Home }?", "{ zip = 1 }"))).toEqual(["{ zip = 1 } MissingProperties"]);
+      expect(await inBothModes(lines("store n = 3") + make("{ color }?", "n"))).toEqual([mismatch("n")]);
+      expect((await inBothModes(make("{ color }?", "3, a = color.red"))).map((report) => report.split(" ")[0]).sort()).toEqual(["3", "a"]);
+    }
+    expect(await inBothModes(kindOf("{ color }?") + lines("define atlas.town {}", "override atlas.town { map = { 3 } }", "override atlas { map { 4 } }") + SCENE)).toEqual([mismatch("3"), mismatch("4")]);
+  });
+
+  test.each([
+    ["an empty list", "{ color }?", ""],
+    ["right items", "{ color }?", "color.red, [2] = color.blue"],
+    ["kinds", "{ atlas }?", "atlas.coast, atlas"],
+    ["plain values", "{ number }?", "1, 1 + 2"],
+    ["words", "{ Mood }?", '"calm", "angry"'],
+    ["a field that is left out", "{ Home }?", '{ town = "a" }'],
+    ["every field left out", "{ { zip: number? } }?", "{}, { zip = 1 }"],
+    ["lists in a list", "{ { color }? }?", "{ color.red }, {}"],
+    ["lists in a map", "{ [string]: { color }? }", "a = { color.red }, b = {}"],
+    ["maps in a list", "{ { [string]: color }? }?", "{ a = color.red }"],
+    ["one of two types", "{ color | number }?", "color.red, 3"],
+    ["any value", "{ any }?", '1, "a", color.red, {}'],
+    ["an unknown value", "{ unknown }?", '1, "a"'],
+    ["a list, a map or nil", "{ color }? | { [string]: number }", "color.red"],
+    ["text", "{ string }?", '"a", "b" .. "c"'],
+  ])("%s is not reported", async (_, type, entries) => {
+    const coast = lines("define atlas.coast {}");
+    expect(await inBothModes(coast + defining(type, entries))).toEqual([]);
+    expect(await inBothModes(coast + making(type, entries))).toEqual([]);
+  });
+
+  test("a list that is left out, or that a store or a constant gives, is not reported", async () => {
+    const held = lines("store reds = { color.red }", "const FEW = { 1, 2 }");
+    expect(await inBothModes(held + kindOf("{ color }?") + lines("define atlas.town {}", "define atlas.coast { map = reds }") + inScene("& print(new atlas {}, new atlas { map = nil }, new atlas { map = reds })"))).toEqual([]);
+    expect(await inBothModes(held + kindOf("{ number }?") + lines("define atlas.town { map = FEW }") + SCENE)).toEqual([]);
+    expect(await inBothModes(kindOf("{ color }?", "nil") + lines("define atlas.town {}") + SCENE)).toEqual([]);
+  });
+
+  test("an edit of the type is seen", async () => {
+    const { edit, step } = livingSession({ [MAIN]: lines("define atlas.town { map = { 3 } }") + SCENE, [OTHER]: lines("define atlas {", "  map: { color }? = nil", "}") });
+    expect((await step()).found).toHaveLength(1);
+    edit(OTHER, "{ color }?", "{ number }?");
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "{ number }?", "{ string }?");
+    expect((await step()).found).toHaveLength(1);
+  });
+});
+
 describe("an edit of the map's type or of the table (I-4905)", { timeout: LIMIT }, () => {
   const DEFINITION = lines("define atlas.town {", "  map = { color.red, [2] = color.red }", "}");
 
