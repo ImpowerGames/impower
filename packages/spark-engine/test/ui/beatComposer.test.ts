@@ -69,6 +69,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     beatPlaying: false,
     endsTransitions: false,
     mayResize: false,
+    resizesOnArrival: false,
     beat: undefined as BeatWait | undefined,
     claims: new Map<string, number>(),
     settledClaims: new Map<string, number>(),
@@ -111,7 +112,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       beat: () => now.beat,
       inside: () => false,
       mayResize: () => now.mayResize,
-      resizesOnArrival: () => false,
+      resizesOnArrival: () => now.resizesOnArrival,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
       swaps: () => NO_SWAPS,
@@ -300,6 +301,58 @@ describe("composing a beat", () => {
     await answered();
     expect(t.sent.map(({ params }) => [params.beat, params.follows])).toEqual([[8, undefined]]);
     expect(names(t.sent[0]!.params.messages[0].params.messages)).toEqual(["ui/update mark"]);
+  });
+
+  test("an entry goes in one timed batch with the question about its words, and what follows it goes after (I-4855)", () => {
+    const t = composerOf();
+    const beat = beatOf(7);
+    const words = text("dialogue");
+    beat.held.push(words);
+    t.composer.noteWaiting(words, [elementOf("entry")], { waits: "resize", until: ["phone"] });
+    expect(t.composer.entersWithWords(beat)).toBe(true);
+    t.composer.enterWithWords(beat, () => {
+      t.composer.enterGroup(() => {
+        t.composer.enqueue(update("entry"));
+        return [];
+      }, 999, 7);
+      t.composer.follow(7, () => t.composer.enqueue(update("mark")));
+    }, 100, 520);
+    expect(t.sent.map(({ params }) => [params.beat, params.time, params.follows, names(params.messages)])).toEqual([
+      [7, 520, undefined, ["ui/update entry", "ui/start-words"]],
+      [undefined, undefined, 7, ["ui/update mark"]],
+    ]);
+    const [, asked] = t.sent[0]!.params.messages;
+    expect(asked.params).toEqual({ line: 100, texts: [{ elements: ["entry"], waits: "resize", until: ["phone"] }] });
+    expect(beat.asks).toMatchObject([{ writes: [words], entry: true }]);
+  });
+
+  test("what follows a group that failed is dropped, and does not go out after the next group (I-4855)", () => {
+    const t = composerOf();
+    expect(() =>
+      t.composer.enterGroup(() => {
+        t.composer.follow(7, () => t.composer.enqueue(update("stray")));
+        throw new Error("failed");
+      }, 500, 7),
+    ).toThrow("failed");
+    t.composer.enterGroup(() => [update("next")], 520, 8);
+    expect(t.sent.map(({ params }) => [params.beat, names(params.messages)])).toEqual([[8, ["ui/update next"]]]);
+  });
+
+  test("an entry its words wait for, or that holds no words, does not wait for them (I-4855)", () => {
+    const t = composerOf();
+    const beat = beatOf(7);
+    expect(t.composer.entersWithWords(beat)).toBe(false);
+    beat.held.push(update("sound"));
+    expect(t.composer.entersWithWords(beat)).toBe(false);
+    const words = text("dialogue");
+    beat.held.push(words);
+    t.composer.noteWaiting(words, [elementOf("entry")], { waits: "resize", until: ["phone"] });
+    t.now.resizesOnArrival = true;
+    expect(t.composer.entersWithWords(beat)).toBe(false);
+    t.now.resizesOnArrival = false;
+    expect(t.composer.entersWithWords(beat)).toBe(true);
+    t.composer.noteWaiting(words, [elementOf("entry")], { waits: "motion", until: ["phone"] });
+    expect(t.composer.entersWithWords(beat)).toBe(false);
   });
 
   test("a held message is a copy, so a later change to it is not sent", async () => {
