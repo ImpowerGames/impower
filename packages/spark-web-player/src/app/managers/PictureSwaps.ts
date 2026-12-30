@@ -13,8 +13,7 @@ const takesTime = (animation: Animation): boolean => Number(animation.effect?.ge
 
 const ended = ({ playState }: Animation): boolean => playState === "finished" || playState === "idle";
 
-const fades = (picture: Element): boolean =>
-  (picture.getAnimations?.() ?? []).some((animation) => finite(animation) && takesTime(animation) && !ended(animation));
+const fades = (animation: Animation): boolean => finite(animation) && takesTime(animation) && !ended(animation);
 
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
@@ -22,7 +21,8 @@ export class PictureSwaps {
   constructor(protected readonly _picturesOf: (layer: Element) => readonly Element[]) {}
 
   note({ layer, pictures, steps, hides }: PictureSteps): void {
-    const still = pictures.filter((picture) => !fades(picture));
+    const fading = new Set(steps.filter(fades).map(targetOf));
+    const still = pictures.filter((picture) => !fading.has(picture));
     for (const step of steps) {
       const target = targetOf(step);
       const swaps = target === layer ? hides.includes(step) || still.length > 0 : still.some((picture) => picture === target);
@@ -33,7 +33,7 @@ export class PictureSwaps {
   }
 
   swapping(): Element[] {
-    return [...this._waiting.keys()].filter((layer) => layer.isConnected).flatMap((layer) => [layer, ...this._picturesOf(layer).filter(fades)]);
+    return [...this._waiting.keys()].filter((layer) => layer.isConnected).flatMap((layer) => [layer, ...this._picturesOf(layer).filter((picture) => picture.getAnimations?.().some(fades))]);
   }
 
   clear(): void {
