@@ -2,6 +2,8 @@
 //!
 //! A [`Random`] is two whole numbers, the seed and the last draw, and a save holds both, so a story that is loaded goes on drawing as the one that was saved. Each draw is one step of the generator `x * 48271 mod (2^31 - 1)` from the sum of the two, in whole-number arithmetic, so every machine draws the same. The generator also counts the draws of the operation that is running, which its result reports.
 
+use alloc::vec::Vec;
+
 /// What each step of the generator is taken modulo, 2^31 - 1.
 const MODULUS: i64 = 2_147_483_647;
 
@@ -42,6 +44,26 @@ impl Random {
         self.previous
     }
 
+    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the sum of the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
+    pub(crate) fn deal(&mut self, name: u64, place: u64, arms: usize) -> usize {
+        self.draws = self.draws.saturating_add(1);
+        let in_round = (arms as u64).max(1);
+        let round = place / in_round;
+        let mut state = i128::from(name) + i128::from(round) + i128::from(self.seed);
+        let mut picks = Vec::new();
+        for dealt in 0..=place % in_round {
+            let step = step_from(state);
+            picks.push(u64::from(step) % (in_round - dealt));
+            state = i128::from(step);
+        }
+        let last = picks.pop().unwrap_or(0);
+        let arm = picks
+            .iter()
+            .rev()
+            .fold(last, |arm, dealt| if arm < *dealt { arm } else { arm + 1 });
+        arm as usize
+    }
+
     /// Begins again from `seed`, as if nothing had been drawn.
     pub(crate) const fn seed(&mut self, seed: i64) {
         self.seed = seed;
@@ -73,6 +95,8 @@ const fn step_from(state: i128) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use alloc::vec::Vec;
+
     use super::{MODULUS, Random};
 
     #[test]
@@ -107,6 +131,56 @@ mod tests {
         assert_eq!(first(1 - MODULUS), first(0));
         assert_eq!(first(0), first(MODULUS - 1));
         assert_eq!(first(-1), first(MODULUS - 2));
+    }
+
+    #[test]
+    fn a_shuffle_deals_what_the_generator_s_steps_pick_and_leaves_the_story_s_own_draws() {
+        let mut random = Random::new(1);
+        let round = |random: &mut Random, first: u64| {
+            let places = first..first + 3;
+            places
+                .map(|place| random.deal(9, place, 3))
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(round(&mut random, 0), [1, 0, 2]);
+        assert_eq!(round(&mut random, 3), [2, 0, 1]);
+        assert_eq!(random.draws(), 6);
+        assert_eq!(random.draw(), Random::new(1).draw());
+        assert_eq!(random.deal(9, 7, 0), 0);
+    }
+
+    #[test]
+    fn a_shuffle_deals_each_arm_once_in_each_round_and_a_million_arms_as_fast_as_a_few() {
+        for arms in 1..=12 {
+            let mut random = Random::new(-7);
+            for round in 0..20 {
+                let first = round * arms as u64;
+                let places = first..first + arms as u64;
+                let mut dealt: Vec<usize> =
+                    places.map(|place| random.deal(5, place, arms)).collect();
+                dealt.sort_unstable();
+                assert!(dealt.into_iter().eq(0..arms));
+            }
+        }
+
+        assert!(Random::new(1).deal(9, 999_999, 1_000_000) < 1_000_000);
+    }
+
+    #[test]
+    fn a_shuffle_whose_sum_comes_to_0_is_dealt_as_one_whose_sum_is_the_range_s_last_number() {
+        let round = |seed: i64| {
+            let mut random = Random::new(seed);
+            [0, 1, 2, 3, 4].map(|place| random.deal(9, place, 5))
+        };
+
+        assert_eq!(round(1 - MODULUS - 9), round(MODULUS - 1 - 9));
+        assert_ne!(round(1 - MODULUS - 9), [0, 1, 2, 3, 4]);
+        for seed in [i64::MAX, i64::MIN] {
+            let mut dealt = round(seed);
+            dealt.sort_unstable();
+            assert_eq!(dealt, [0, 1, 2, 3, 4]);
+        }
     }
 
     #[test]

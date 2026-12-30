@@ -626,7 +626,7 @@ impl Table {
 /// It is a function of the key alone. A number is hashed by what it is, so that negative zero and zero are filed together, and every other key by what it names.
 fn hash_of(key: Value) -> Option<u64> {
     let (kind, bits): (u64, u64) = match key {
-        Value::Nil | Value::Void => return None,
+        Value::Nil | Value::Void | Value::Tag(_) => return None,
         Value::Number(number) if number.is_nan() => return None,
         Value::Number(number) => (0, if number == 0.0 { 0 } else { number.to_bits() }),
         Value::Bool(boolean) => (1, u64::from(boolean)),

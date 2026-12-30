@@ -1,3 +1,5 @@
+a-condition-around-a-choice-ordering-two-booleans-raises
+a-condition-around-a-choice-with-a-mixed-type-equality-hides-the-choice
 a-condition-compares-values-of-different-types-as-unequal
 a-condition-ordering-a-number-with-a-string-raises
 an-interpolation-of-a-mixed-type-equality-shows-false
