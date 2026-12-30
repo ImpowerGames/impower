@@ -8,6 +8,7 @@ import os from "node:os";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { processIdentity } from "../../../scripts/test-suite-process.mjs";
+import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 
 process.env.IMPOWER_TEST_POOL = "writer";
 const plenty = () => 65536;
@@ -557,10 +558,13 @@ if (process.platform === "win32") {
     }
     return original(source, target);
   };
-  try { await assert.rejects(acquireWaiting("bounded file denial", { root: store, waitMs: 100, pollMs: 5, memory: plenty, census: () => [] }),
-    /Reservation files busy.*EPERM/); }
-  finally { fs.renameSync = original; }
-  assert.ok(Date.now() - renameBegan < 500, "atomic rename does not add its independent one-second retry after admission expires");
+  try {
+    await withReservationClock(async () => {
+      await assert.rejects(acquireWaiting("bounded file denial", { root: store, waitMs: 100, pollMs: 5, memory: plenty, census: () => [] }),
+        /Reservation files busy.*EPERM/);
+      assert.ok(Date.now() - renameBegan < 500, "atomic rename does not add its independent one-second retry after admission expires");
+    });
+  } finally { fs.renameSync = original; }
   assert.deepEqual(fs.readdirSync(store).filter(name => name !== "last-admitted.json"), [], "expired admission leaves no ownership or ambiguous temp evidence");
   for (const code of ["EPERM", "EACCES", "EBUSY"]) {
     fs.writeFileSync(path.join(store, "guard.json"), JSON.stringify({ owner: { pid: 42, start: "dead" } }));
