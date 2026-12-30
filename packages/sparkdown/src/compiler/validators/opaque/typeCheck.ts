@@ -1,6 +1,6 @@
 import { Tree } from "@lezer/common";
 import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
-import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
+import { rangeContains, rangesMeet, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import { isOnKeywordLine, keywordLinesIn, type KeywordLines } from "../../diagnostics/keywordLineDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
@@ -20,7 +20,7 @@ import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/br
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { DefinitionReads, LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
-import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
+import { type TypecheckDiagnostic, UNEXPECTED_ITEM_CODE } from "../../typecheck/bridge/unitDiagnostics";
 import {
   configTypecheckSettings,
   frontMatterTypecheckSetting,
@@ -227,7 +227,10 @@ function documentInput(
   return reads ? { ...document, definitionReads: { ...reads, units: [...reads.units, ...valueUnits({ ...document, definitionReads: reads })] } } : document;
 }
 
-const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
+const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties", UNEXPECTED_ITEM_CODE]);
+
+const isItemOf = ({ range }: UnresolvedRead, diagnostic: TypecheckDiagnostic): boolean =>
+  diagnostic.definitionValue === true && wordedCode(diagnostic) === UNEXPECTED_ITEM_CODE && rangesMeet(range, { start: diagnostic.start, end: diagnostic.end });
 
 function isAboutMark({ range, isFunction }: KindValue, diagnostic: TypecheckDiagnostic): boolean {
   const { start, end, undeclared, unknownGlobal } = diagnostic;
@@ -257,7 +260,7 @@ function typeDiagnosticsOf(
       (diagnostic) =>
         !(!diagnostic.definitionValue && kindValues.some((value) => isAboutMark(value, diagnostic))) &&
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
-        !unresolved.some((read) => isReportOf(read, diagnostic)),
+        !unresolved.some((read) => isReportOf(read, diagnostic) || isItemOf(read, diagnostic)),
     )
     .flatMap((diagnostic): SparkDiagnostic[] => {
       const { start, end, undeclared, missed } = diagnostic;

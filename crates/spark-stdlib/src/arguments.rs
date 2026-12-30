@@ -50,6 +50,13 @@ pub(crate) fn table(context: &NativeContext<'_>, index: usize) -> Result<TableId
     table.ok_or_else(|| mistyped(context, index, "table"))
 }
 
+/// A function, as `luaL_checktype` takes one. A table with a `__call` is none.
+pub(crate) fn function(context: &NativeContext<'_>, index: usize) -> Result<Value, NativeFault> {
+    let function = context.argument(index);
+    let function = function.filter(|value| context.type_name(*value) == "function");
+    function.ok_or_else(|| mistyped(context, index, "function"))
+}
+
 /// Any value, nil among them, as `luaL_checkany` takes it: the argument only has to be there.
 pub(crate) fn any(context: &NativeContext<'_>, index: usize) -> Result<Value, NativeFault> {
     let value = context.argument(index);
