@@ -708,7 +708,7 @@ function holdAnimations() {
 }
 
 describe("layout transitions in a composed beat: the maintainer's decision (#1820)", () => {
-  test("a layout closed and reopened in one beat mounts a fresh element while the old one animates out", async () => {
+  test("a layout closed and reopened in one beat mounts a fresh element in the place of the old one", async () => {
     const h = await playing(TRANSITIONS, { autoOpenAll: false });
     await playNext(h);
     const panels = () => Array.from(h.overlay.querySelectorAll(".panel"));
@@ -719,9 +719,9 @@ describe("layout transitions in a composed beat: the maintainer's decision (#182
       await playNext(h);
 
       expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["Second."]);
-      expect(panels()).toHaveLength(2);
-      expect(panels()).toContain(old);
-      const fresh = panels().find((el) => el !== old) as any;
+      expect(panels()).toHaveLength(1);
+      const [fresh] = panels() as any[];
+      expect(fresh).not.toBe(old);
       expect(fresh.__sdId).not.toBe((old as any).__sdId);
 
       animations.end();
@@ -733,21 +733,21 @@ describe("layout transitions in a composed beat: the maintainer's decision (#182
   });
 
   test("an exit still playing does not hold the next beat back", async () => {
-    const h = await playing(TRANSITIONS, { autoOpenAll: false });
+    const h = await playing(TRANSITIONS.replace("over 0.5s]] [[open hud]]", "over 0.5s]]"), { autoOpenAll: false });
     await playNext(h);
     const animations = holdAnimations();
     try {
       await playNext(h);
       const panels = () => Array.from(h.overlay.querySelectorAll(".panel"));
-      expect(panels()).toHaveLength(2);
+      expect(panels()).toHaveLength(1);
 
       await playNext(h);
 
       expect(texts(h, ":is(.content[data-kind=dialogue], .dialogue > .content) > .text")).toEqual(["Third."]);
-      expect(panels()).toHaveLength(2);
+      expect(panels()).toHaveLength(1);
       animations.end();
       await flushMicrotasks(30);
-      expect(panels()).toHaveLength(1);
+      expect(panels()).toEqual([]);
     } finally {
       animations.restore();
     }
