@@ -109,7 +109,7 @@ mod tests {
     use super::exp;
 
     #[test]
-    fn e_to_a_power_is_the_double_nearest_to_the_exact_result() {
+    fn e_to_each_of_these_powers_is_the_double_nearest_to_the_exact_result() {
         assert_eq!(exp(1.0), consts::E);
         assert_eq!(exp(0.0), 1.0);
         assert_eq!(exp(-0.0), 1.0);
