@@ -168,12 +168,16 @@ describe("one click while a line types ends what its `using` plays on an element
     expect(states(h)).not.toContain("running");
   });
 
-  test("a picture line that moves on by itself goes on pulsing, and a click on a later picture line ends both", async () => {
+  test.each([
+    ["a picture line with its own pulse ends both", [{ control: "show", assets: ["circle"], ...using }]],
+    ["a plain picture line ends it", [{ control: "show", assets: ["circle"] }]],
+    ["a line of words ends it", []],
+  ])("a picture line that is left goes on pulsing, and a click on %s", async (_, image) => {
     const h = await setup([]);
     await play(h, [], [{ control: "show", assets: ["square"], ...using }]);
     at(250);
-    const c = await play(h, [], [{ control: "show", assets: ["circle"], ...using }]);
-    expect(states(h)).toEqual(["running", "running"]);
+    const c = await play(h, [], image);
+    expect(states(h).filter((state) => state === "running")).toHaveLength(image.some((event) => "using" in event) ? 2 : 1);
     at(500);
     click(c);
     await pump(h);

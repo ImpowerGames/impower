@@ -5862,13 +5862,6 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected followPart(element: Element, part: globalThis.Animation[]): void {
-    if (part.length > 0 && part.every(({ effect }) => Number(effect?.getComputedTiming().endTime) === 0)) {
-      this._presence.settleFollowed(element);
-    }
-    this._presence.follow(element, part);
-  }
-
   protected dropSettledAnimation(
     animation: ReturnType<AnimationPlayer["add"]>[number],
   ) {
@@ -6165,7 +6158,7 @@ export default class UIManager extends Manager {
             targetAnimations.push(...created);
           } else {
             for (const el of els) {
-              this.followPart(el, created.filter(({ effect }) => (effect as KeyframeEffect).target === el));
+              this._presence.follow(el, created.filter(({ effect }) => (effect as KeyframeEffect).target === el));
             }
           }
         }
@@ -6448,7 +6441,7 @@ export default class UIManager extends Manager {
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
     for (const el of accompanied) {
-      this.followPart(el, entering.get(el) ?? []);
+      this._presence.follow(el, entering.get(el) ?? []);
     }
     const exitsOf = (el: HTMLElement) =>
       [...exiting].flatMap(([target, animations]) =>
