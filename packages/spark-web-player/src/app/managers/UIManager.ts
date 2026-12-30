@@ -243,7 +243,7 @@ interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number };
+type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
 interface StagedSwap {
   owner: UIManager;
@@ -1388,6 +1388,9 @@ export default class UIManager extends Manager {
   override onUnpause() {
     const now = this.presentNow();
     if (this._heldAt != null) {
+      for (const waiting of this._waitingBatches) {
+        waiting.heldByPause = true;
+      }
       this._lag += now - this._heldAt;
       this._heldAt = undefined;
       this._bendClock.resume(now);
@@ -1798,12 +1801,16 @@ export default class UIManager extends Manager {
 
   protected _applying = 0;
 
-  protected receiveBatch(params: BatchElementsParams) {
+  protected receiveBatch(params: BatchElementsParams, epoch?: number) {
     this._batchReceived = true;
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._batchMarks.received(params);
-    this._waitingBatches.push(Object.assign(params, { lag: this._lag }));
+    const endsHold = params.settled === true || this.newerThanWaiting(epoch);
+    this._waitingBatches.push(Object.assign(params, { lag: this._lag, epoch, endsHold }));
+    if (endsHold && this._heldAt != null) {
+      this._unfired.fire();
+    }
     this.drainWaiting();
   }
 
@@ -1826,13 +1833,58 @@ export default class UIManager extends Manager {
     return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
   }
 
+  protected ownPending(): PendingBatch | undefined {
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    return pending?.owner === this ? pending : undefined;
+  }
+
+  protected pauseHolds(): boolean {
+    return (
+      (this._heldAt != null || this._waitingBatches.some(({ heldByPause }) => heldByPause)) &&
+      !this._waitingBatches.some(({ endsHold }) => endsHold)
+    );
+  }
+
+  protected pauseHoldsBeat(): boolean {
+    return this.ownPending() !== undefined && this.pauseHolds();
+  }
+
+  protected pauseHoldsDirect(msg: IMessage): boolean {
+    return (this.ownPending() !== undefined || this._waitingBatches.length > 0) && this.pauseHolds() && !this.endsHold(msg);
+  }
+
+  protected newerThanWaiting(epoch: number | undefined): boolean {
+    const waiting: (Waiting | undefined)[] = [this.ownPending()?.params, ...this._waitingBatches];
+    return epoch !== undefined && waiting.some((batch) => batch?.epoch !== undefined && epoch > batch.epoch);
+  }
+
+  protected endsHold(msg: IMessage): boolean {
+    return (
+      (BatchElementsMessage.type.isNotification(msg as NotificationMessage) &&
+        ((msg as NotificationMessage).params as BatchElementsParams).settled === true) ||
+      this.newerThanWaiting((msg as StreamMessage).epoch)
+    );
+  }
+
+  protected queueDirect(direct: DirectOp): void {
+    this._waitingBatches.push({
+      messages: [],
+      direct,
+      epoch: (direct.msg as StreamMessage).epoch,
+      endsHold: this.endsHold(direct.msg),
+    });
+    if (this.pauseHolds()) {
+      this.drainWaiting();
+    }
+  }
+
   protected drainWaiting() {
     if (this._draining || this._applying > 0) {
       return;
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.followsPending()) {
+      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.pauseHoldsBeat() && !this.followsPending()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
         if (this._unfired.pending || this.drawingPending()) {
@@ -2770,8 +2822,8 @@ export default class UIManager extends Manager {
     return (pending?.owner === this && pending.params.swap === true) || this._waitingBatches.some((waiting) => waiting.swap === true);
   }
 
-  protected holdsDirect(): boolean {
-    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending());
+  protected holdsDirect(msg: IMessage): boolean {
+    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending() || this.pauseHoldsDirect(msg));
   }
 
   protected runDirect(direct: DirectOp): void {
@@ -4617,9 +4669,9 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
-        this._waitingBatches.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+        this.queueDirect({ msg, settle: { resolve, reject } });
       });
     }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
@@ -4999,7 +5051,7 @@ export default class UIManager extends Manager {
       return;
     }
     if (BatchElementsMessage.type.isNotification(msg) && !isPlainBatch(msg.params)) {
-      this.receiveBatch(msg.params);
+      this.receiveBatch(msg.params, (msg as StreamMessage).epoch);
       this.morphs?.requestRelayout();
       return;
     }
@@ -5013,9 +5065,9 @@ export default class UIManager extends Manager {
       return;
     }
     const follows = BatchElementsMessage.type.isNotification(msg) ? msg.params.follows : undefined;
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect() : this.holdsFollower(follows))) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && (follows === undefined ? this.holdsDirect(msg) : this.holdsFollower(follows))) {
       if (follows === undefined) {
-        this._waitingBatches.push({ messages: [], direct: { msg } });
+        this.queueDirect({ msg });
       } else {
         this.queueFollower(msg, follows);
       }
