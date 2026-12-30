@@ -250,7 +250,8 @@ These files hold what one collaborator or one group of them needs, and are not b
 | `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreePort.ts` | No state. The port of `ReactiveTreeReconciler`. |
 | `packages/spark-engine/src/game/modules/ui/compose/Composition.ts` | No state. The composed beat, and what waits for its motions. |
 | `packages/spark-engine/src/game/modules/ui/compose/Presence.ts` | No state. The records of `PresenceTimeline`. |
-| `packages/spark-engine/src/game/modules/ui/compose/departures.ts` | No state. Finds and cuts the picture exits of `PresenceTimeline`, and runs work once a group of departures is gone. |
+| `packages/spark-engine/src/game/modules/ui/compose/departures.ts` | No state. Finds and cuts the picture exits of `PictureExits`, and runs work once a group of departures is gone. |
+| `packages/spark-engine/src/game/modules/ui/compose/PictureExits.ts` | `_exits`, `_fading`. The hides with a clause that the page still plays, what waits for them to end, and which elements they still fade, so that a show turns those round, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/Returns.ts` | `_continued`. Which leaving element an arrival continues, found by the place both stood in, and when the old one is let go, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/GroupTurn.ts` | `_open`, `_followers`. Whether a group that waited is coming in, and what runs once its batch is sent, for `BeatComposer` and `SwapGroups`. |
 | `packages/spark-engine/src/game/modules/ui/compose/WordWaits.ts` | `_texts`, `_animatesSize`. Which texts of a beat wait for their box, and the question that asks the page when it has settled, for `BeatComposer`. |
