@@ -37,7 +37,6 @@ constexpr char kHeldAt = '\x04';
 const std::string kLevelMark = "\x01level ";
 const std::string kDeclaredMark = "\x01new";
 const std::string kElsewhereMark = "\x01other ";
-const std::string kEntryMark = "\x01key ";
 const std::string kPlaceMark = "\x01place ";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
@@ -271,7 +270,10 @@ std::vector<TypeId> optionsOf(TypeId type) {
     return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
 }
 
-bool isAddedProperty(const Property& property) { return std::find(property.tags.begin(), property.tags.end(), kDeclaredMark) != property.tags.end(); }
+Property addedProperty(Property property) {
+    property.tags.push_back(kDeclaredMark);
+    return property;
+}
 
 struct TableBuilder {
     using Annotation = std::function<std::optional<TypeId>(const std::string&, const std::string&)>;
@@ -729,9 +731,8 @@ struct TableBuilder {
     }
     static std::string nameWithDeclared(TableType shown) {
         if (shown.name || shown.syntheticName) return "";
-        auto isMarked = [&](const std::string& mark) { return std::find(shown.tags.begin(), shown.tags.end(), mark) != shown.tags.end(); };
         for (auto& [key, property] : shown.props)
-            if (isAddedProperty(property) || (property.writeTy && isMarked(kEntryMark + key))) property = Property::rw(*property.readTy);
+            if (property.writeTy && std::find(property.tags.begin(), property.tags.end(), kDeclaredMark) != property.tags.end()) property = Property::rw(*property.readTy);
         TypeArena arena;
         return toString(arena.addType(std::move(shown)));
     }
@@ -759,8 +760,7 @@ struct TableBuilder {
         const TableIndexer& indexer = *table.indexer;
         TypeId type = withDeclared(indexer.indexResultType, inside);
         if (type == follow(indexer.indexResultType)) return false;
-        table.props[key] = indexer.isReadOnly ? Property::readonly(type) : Property::rw(type, unionOf({indexer.indexResultType, builtins.nilType}));
-        table.tags.push_back(kEntryMark + key);
+        table.props[key] = addedProperty(indexer.isReadOnly ? Property::readonly(type) : Property::rw(type, unionOf({indexer.indexResultType, builtins.nilType})));
         return true;
     }
     TypeId withDeclared(TypeId type, const ShapeLevel& level, const std::set<std::string>& added) {
@@ -793,9 +793,7 @@ struct TableBuilder {
                 continue;
             }
             if (isEntry(key) || next.props.count(key)) continue;
-            Property property = Property::readonly(builtins.anyType);
-            property.tags.push_back(kDeclaredMark);
-            next.props[key] = std::move(property);
+            next.props[key] = addedProperty(Property::rw(builtins.anyType));
             isChanged = true;
         }
         auto addInside = [&](const std::string& key, const ShapeLevel& inside) {
@@ -1038,32 +1036,6 @@ struct IndexedKeys : AstVisitor {
         return true;
     }
 };
-
-bool isDeclaredName(const TypeError& error) {
-    auto lockedIn = [](TypeId type, const std::string& key) {
-        std::vector<const Property*> found;
-        for (TypeId part : flattenIntersection(type)) {
-            auto table = get<TableType>(follow(part));
-            auto property = table ? table->props.find(key) : TableType::Props::const_iterator{};
-            if (table && property != table->props.end() && !property->second.writeTy) found.push_back(&property->second);
-        }
-        return found;
-    };
-    auto isAdded = [&](TypeId option, const std::string& key) {
-        const std::vector<const Property*> locked = lockedIn(option, key);
-        return !locked.empty() && std::all_of(locked.begin(), locked.end(), [](const Property* property) { return isAddedProperty(*property); });
-    };
-    if (auto missing = get<MissingUnionProperty>(error)) return std::all_of(missing->missing.begin(), missing->missing.end(), [&](TypeId option) { return isAdded(option, missing->key); });
-    auto violation = get<PropertyAccessViolation>(error);
-    if (!violation || violation->context != PropertyAccessViolation::CannotWrite) return false;
-    bool isDeclared = false;
-    for (TypeId option : optionsOf(violation->table)) {
-        if (lockedIn(option, violation->key).empty()) continue;
-        if (!isAdded(option, violation->key)) return false;
-        isDeclared = true;
-    }
-    return isDeclared;
-}
 
 struct MissedKey {
     TypeId table;
@@ -1428,7 +1400,6 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         return isDeclared && !(isKnown && isMissing);
     };
     auto isReportedApart = [&](const TypeError& error) {
-        if (isDeclaredName(error)) return true;
         if (auto called = get<CannotCallNonFunction>(error)) {
             const std::vector<TypeId> options = optionsOf(called->ty);
             return options.size() > 1 && std::all_of(options.begin(), options.end(), [](TypeId option) { return get<FunctionType>(follow(option)) != nullptr; }) &&

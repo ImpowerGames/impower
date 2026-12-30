@@ -214,6 +214,20 @@ describe("a property with a declared name and its written type take each other's
     expect(await names(text)).toEqual(["hero.bob.p.zz"]);
   });
 
+  test.each([
+    ["a list", ["& local bobs = { hero.bob.p }", "& table.insert(bobs, plain)", "& local all: { Point } = bobs", "& local function f(a: { typeof(hero.bob.p) }) print(a) end", "& f(all)"]],
+    ["a map", ["& local function f(a: { [string]: typeof(hero.bob.p) }) print(a) end", "& local map: { [string]: Point } = {}", "& f(map)", "& map.a = hero.bob.p"]],
+    ["a union", ["& local function f(a: typeof(hero.bob.p) | string) print(a) end", "& f(plain)", "& local either: Point | string = hero.bob.p", "& print(either)"]],
+    ["an intersection", ["& local function f(a: typeof(hero.bob.p) & { z: number }) print(a.yy, a.z) end", "& local both: Point & { z: number } = { x = 1, z = 1 }", "& f(both)"]],
+    ["a function's parameter", ["& local own: (typeof(hero.bob.p)) -> () = function(a: Point) print(a) end", "& local written: (Point) -> () = function(a: typeof(hero.bob.p)) print(a) end", "& own(plain)", "& written(hero.bob.p)"]],
+    ["a function's result", ["& local own: () -> typeof(hero.bob.p) = function(): Point return plain end", "& local written: () -> Point = function(): typeof(hero.bob.p) return hero.bob.p end", "& print(own().yy, written().x)"]],
+    ["a table with a metatable", ["& local meta = setmetatable({ x = 1 }, { __index = { q = 1 } })", "& local function f(a: typeof(hero.bob.w)) print(a) end", "& f(meta)"]],
+  ])("in both directions in %s", async (_, body) => {
+    const kinds = STRICT + TYPES + lines("define hero {", `  ${POINT}`, "  w: { x: number } = { x = 1 }", "}", "define hero.bob {", `  ${DECLARED}`, "  w { declare yy = 2 }", "}");
+    expect(await reports(kinds + inScene("& local plain: Point = { x = 1 }", ...body, "& print(plain)"))).toEqual([]);
+    expect(await names(kinds + inScene("& local function f(a: typeof(hero.bob.p)) print(a) end", '& f({ x = "a" })', "& f({ y = 1 })"))).toEqual(['"a"', "{ y = 1 }"]);
+  });
+
   test("a wrong value is still reported", async () => {
     expect(await names(text("& local s: string = hero.bob.p.x", '& hero.bob.p.x = "a"', '& hero.bob.p = { x = "a" }', "& print(s)"))).toEqual(["hero.bob.p.x", '"a"', '"a"']);
   });

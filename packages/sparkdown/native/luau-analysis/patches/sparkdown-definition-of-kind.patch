@@ -8,10 +8,10 @@ definitions of one kind have a block or a list's items at the same place, this
 compares the two only by what can be read. definition-types.cpp puts the place
 on each of these tables. Every other property is compared as Luau compares it.
 
-A map of a definition may also name an entry, since the definition declares
-names in it. Any table that fits the map is taken where such a map is wanted:
-it may lack the entry, and only what is read from the entry is compared.
-definition-types.cpp marks these entries.
+A definition may also add a name to a table of a written type, or an entry to a
+map. Any table that fits the written type is taken where such a table is wanted:
+it may lack what was added, and of an entry only what is read is compared.
+definition-types.cpp marks these properties.
 
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it.
@@ -34,9 +34,9 @@ index 024c21e..c53c9a8 100644
 +    return std::nullopt;
 +}
 +
-+static bool isEntryOfMap(const TableType& table, const std::string& key)
++static bool isAddedByDefinition(const Property& property)
 +{
-+    return std::find(table.tags.begin(), table.tags.end(), "\x01key " + key) != table.tags.end();
++    return std::find(property.tags.begin(), property.tags.end(), "\x01new") != property.tags.end();
 +}
 +
 +static bool isBlockOfBoth(const TableType& left, const TableType& right, const std::string& key, TypeId leftValue, TypeId rightValue)
@@ -62,7 +62,7 @@ index 024c21e..c53c9a8 100644
 +            const bool comparesReads = subProp.readTy && superProp.readTy && isBlockOfBoth(*subTable, *superTable, name, *subProp.readTy, *superProp.readTy);
 +            record(isCovariantWith(env, subProp, superProp, name, forceCovariantTest || comparesReads, scope));
 +        }
-+        else if (isEntryOfMap(*superTable, name))
++        else if (isAddedByDefinition(superProp))
 +        {
 +            if (subTable->indexer && superProp.readTy)
 +                record(isCovariantWith(env, subTable->indexer->indexResultType, *superProp.readTy, scope)
