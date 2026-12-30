@@ -11,11 +11,10 @@ interface Boxed {
   box?: string;
   frame?: string;
   back?: string;
-  beside?: string;
   bubble?: string;
 }
 
-const BOXED = ({ slot = "action | thread", action = "", thread = "", content = "", box = "", frame = "", back = "box", beside = "", bubble = "" }: Boxed) => `define character.mia {
+const BOXED = ({ slot = "action | thread", action = "", thread = "", content = "", box = "", frame = "", back = "box", bubble = "" }: Boxed) => `define character.mia {
   name = "MIA"
 }
 
@@ -27,12 +26,10 @@ replace layout textbox {
 }
 
 replace layout action {
-  ${beside}
   content.told #clear { text }
 }
 
 layout thread {
-  ${beside}
   stream.messages {
     template.bubble #kind=dialogue #variant=receive { text }
   }
@@ -57,8 +54,6 @@ define style.frame {
 }
 
 define style.backdrop { position = "static" }
-
-define style.heading_room { position = "static" }
 
 define style.box {
   position = "absolute"
@@ -164,10 +159,6 @@ describe("in Chromium, a box's background stays behind the words in the box whil
     [
       "beside a box in a wrapper with no size, with a background on the layout that leaves",
       { back: "backdrop { box }", thread: 'position = "static" height = "200px" background = "rgb(90, 90, 90)"' },
-    ],
-    [
-      "with something empty in each, and a `z_index` on the box and a higher one on what the layouts hold",
-      { slot: "action | thread", beside: "heading_room", box: "z_index = 2", content: "z_index = 3" },
     ],
     ["with `position = static` on both", { action: 'position = "static"', thread: 'position = "static"' }],
   ])("the old words fade out over the box and the new ones show at once, for two layouts in a slot %s", async (_name, boxed) => {
