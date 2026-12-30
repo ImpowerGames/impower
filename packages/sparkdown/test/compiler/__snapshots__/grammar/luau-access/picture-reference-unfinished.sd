@@ -1,0 +1,10 @@
+define character.MIA {
+  avatar = image.mia:sad:
+  name = "Mia"
+}
+
+scene start
+  & looks = { image.mia:sad., cover = image.mia:face.happy: }
+  & look = image.mia:zoom.2: -- next
+  Hello.
+end

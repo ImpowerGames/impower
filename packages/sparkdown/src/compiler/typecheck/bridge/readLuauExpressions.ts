@@ -498,7 +498,7 @@ function pictureOf(p: LuauParserState, token: Token, parts: PictureReferencePart
   const kindLocation = p.locationOf(parts.kind.from, parts.kind.to);
   const nameLocation = p.locationOf(parts.name.from, parts.name.to);
   const name = read(parts.name);
-  const base = new AstExprIndexName(token.location, resolvedName(p, read(parts.kind), kindLocation), name, nameLocation, kindLocation.end, ".");
+  const base = new AstExprIndexName(token.location, new AstExprGlobal(kindLocation, read(parts.kind)), name, nameLocation, kindLocation.end, ".");
   return new AstExprSparkdownPicture(token.location, base, name, parts.options.map(read), { name: parts.node.name, from: parts.node.from, to: parts.node.to, node: parts.node });
 }
 

@@ -70,7 +70,8 @@ sparkdown [0..253]
  │   │       │   │   │       │       │       │       │   └─ AssetCommandFilterOperator [58..59]: ":"
  │   │       │   │   │       │       │       │       └─ AssetCommandFilter_c2 [59..74]
  │   │       │   │   │       │       │       │           └─ AssetCommandFilterName [59..74]: "arms.phone_left"
- │   │       │   │   │       │       │       └─ LuauPictureReference_c5 74
+ │   │       │   │   │       │       │       ├─ LuauPictureReference_c5 74
+ │   │       │   │   │       │       │       └─ LuauPictureReference_c6 74
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 74
  │   │       │   │   │       └─ LuauVariableAssignment_end 74
  │   │       │   │   └─ LuauPropertyDefinition_end 74
@@ -153,7 +154,8 @@ sparkdown [0..253]
  │   │       │   │   │       │       │       │       │   └─ AssetCommandFilterOperator [128..129]: ":"
  │   │       │   │   │       │       │       │       └─ AssetCommandFilter_c2 [129..138]
  │   │       │   │   │       │       │       │           └─ AssetCommandFilterName [129..138]: "tongue.in"
- │   │       │   │   │       │       │       └─ LuauPictureReference_c5 138
+ │   │       │   │   │       │       │       ├─ LuauPictureReference_c5 138
+ │   │       │   │   │       │       │       └─ LuauPictureReference_c6 138
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 138
  │   │       │   │   │       └─ LuauVariableAssignment_end 138
  │   │       │   │   └─ LuauPropertyDefinition_end 138
@@ -232,7 +234,8 @@ sparkdown [0..253]
  │   │   │   │       │       │   │   │       │   └─ AssetCommandFilterOperator [177..178]: ":"
  │   │   │   │       │       │   │   │       └─ AssetCommandFilter_c2 [178..181]
  │   │   │   │       │       │   │   │           └─ AssetCommandFilterName [178..181]: "sad"
- │   │   │   │       │       │   │   └─ LuauPictureReference_c5 181
+ │   │   │   │       │       │   │   ├─ LuauPictureReference_c5 181
+ │   │   │   │       │       │   │   └─ LuauPictureReference_c6 181
  │   │   │   │       │       │   ├─ LuauCommaSeparator [181..183]
  │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c1 181
  │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c2 [181..182]: ","
@@ -272,7 +275,8 @@ sparkdown [0..253]
  │   │   │   │       │       │   │   │       │       │   └─ AssetCommandFilterOperator [200..201]: ":"
  │   │   │   │       │       │   │   │       │       └─ AssetCommandFilter_c2 [201..206]
  │   │   │   │       │       │   │   │       │           └─ AssetCommandFilterName [201..206]: "happy"
- │   │   │   │       │       │   │   │       └─ LuauPictureReference_c5 206
+ │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c5 206
+ │   │   │   │       │       │   │   │       └─ LuauPictureReference_c6 206
  │   │   │   │       │       │   │   └─ LuauAssignmentOperation_end 206
  │   │   │   │       │       │   └─ ExtraWhitespace [206..207]: " "
  │   │   │   │       │       └─ LuauTable_end [207..208]
@@ -347,7 +351,8 @@ sparkdown [0..253]
  │   │   │   │       │       │       │       │   └─ AssetCommandFilterOperator [239..240]: ":"
  │   │   │   │       │       │       │       └─ AssetCommandFilter_c2 [240..248]
  │   │   │   │       │       │       │           └─ AssetCommandFilterName [240..248]: "face.sad"
- │   │   │   │       │       │       └─ LuauPictureReference_c5 248
+ │   │   │   │       │       │       ├─ LuauPictureReference_c5 248
+ │   │   │   │       │       │       └─ LuauPictureReference_c6 248
  │   │   │   │       │       └─ LuauSparkdownExplicitLogicalOperation_end 248
  │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 248
  │   │   │   └─ LuauSparkdownExplicitStatement_end 248

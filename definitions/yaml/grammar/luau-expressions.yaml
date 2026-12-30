@@ -187,6 +187,10 @@ variables:
     - '[:.]?{{LUAU_NAME_GOES_ON}}'
     - '{{LUAU_METHOD_TRIVIA}}{{LUAU_FUNCTION_CALL_START}}'
 
+  LUAU_PICTURE_END:
+    - '{{LUAU_LINE_END_OR_COMMENT}}'
+    - '[)\]},;]'
+
   LUAU_BOOLEAN_WORD:
     - 'true'
     - 'false'
@@ -406,9 +410,14 @@ repository:
     name: variable.other.readwrite.unit.luau
     match: (?<!\.)[.][.][.](?!\.)
 
-  # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written.
+  # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written. A `:` or `.` after the last option is this rule's own only where the value ends, since LuauTypeCastOperation, LuauConcatOperation and LuauTypeAnnotationOperation read the others.
   LuauPictureReference:
-    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?!{{LUAU_PICTURE_OPTION_GOES_ON}}){{LUAU_VALUE_OPERATOR_AHEAD}}
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?!{{LUAU_PICTURE_OPTION_GOES_ON}})((?<#LuauUnfinishedPictureOption>[:.])(?={{WS}}*{{LUAU_PICTURE_END}}))?{{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauUnfinishedPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '[:.]'
 
   # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
   LuauAccessPath:

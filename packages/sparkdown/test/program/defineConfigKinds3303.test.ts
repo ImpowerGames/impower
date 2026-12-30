@@ -231,6 +231,14 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(block, "image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
   });
 
+  it("a picture written with its options takes the tokens of the plain picture, and its options take none (I-4766)", () => {
+    const style = "define style.card {\n  background_image = image.logo:face.sad\n}\n";
+    expect(tokenAt(style, "background_image = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(style, "background_image = image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+    const options = style.indexOf(":face.sad");
+    expect(semanticTokens(style).filter(({ from, text }) => from + text.length > options && from < options + ":face.sad".length)).toEqual([]);
+  });
+
   it("an unfinished `kind.` value gives no empty token", () => {
     const tokens = semanticTokens("define style.card {\n  background_image = image.\n}\n");
     expect(tokens.filter((token) => token.text === "image")).toEqual([expect.objectContaining({ type: "type" })]);

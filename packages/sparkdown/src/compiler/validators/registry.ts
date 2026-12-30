@@ -60,6 +60,7 @@ import { STORE_SYNTAX } from "./syntax/storeSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, UNCLOSED_FRONT_MATTER } from "./syntax/storyTextSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { TEXT_AFTER_KEYWORD } from "./syntax/keywordLines";
+import { UNFINISHED_PICTURE_OPTION } from "./syntax/unfinishedPictureOption";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
@@ -101,6 +102,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   UNCLOSED_BLOCK_COMMENT,
   UNCLOSED_DIRECTIVE,
   UNCLOSED_FRONT_MATTER,
+  UNFINISHED_PICTURE_OPTION,
   UNNAMED_CLEAR,
   USING_LINE_FORM,
 ];

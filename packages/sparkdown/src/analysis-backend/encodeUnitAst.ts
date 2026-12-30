@@ -347,7 +347,10 @@ class UnitAstEncoder {
       return;
     }
     if (node instanceof AstExprSparkdownPicture) {
+      const story = this.storyRead;
+      this.storyRead = undefined;
       this.node(node.base);
+      this.storyRead = story;
       return;
     }
     const value = node instanceof AstExpr ? sparkdownValue(node) : undefined;

@@ -46,3 +46,15 @@ describe.each(MODES)("the type checker reads a picture with options as the pictu
     expect(await reports(text)).toEqual([]);
   });
 });
+
+test("a local, a parameter or a scene's own value named `image` does not stand for the picture", async () => {
+  const inFunction = (...rows: string[]) => `${STRICT}${PICTURE}${lines(...rows, "end")}${SCENE}`;
+  const inScene = (...rows: string[]) =>
+    `${STRICT}${PICTURE}${lines(...rows, "  & local pic: image = image.mia:sad", "  & local size: number = image.mia:sad", "  Hello {image} {pic} {size}.", "end")}`;
+  const wrongSize = [wrong("image.mia:sad", "number", "image")];
+  const pictures = ["  local pic: image = image.mia:sad", "  local size: number = image.mia:sad", "  return image, pic, size"];
+  expect(await reports(inFunction("function pick(image: string)", ...pictures))).toEqual(wrongSize);
+  expect(await reports(inFunction("function pick()", "  local image = { mia = 42 }", ...pictures))).toEqual(wrongSize);
+  expect(await reports(inScene("scene start", "  & local image = 1"))).toEqual(wrongSize);
+  expect(await reports(inScene("scene start", "  -> later(1)", "end", "scene later(image: number)"))).toEqual(wrongSize);
+});
