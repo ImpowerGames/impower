@@ -174,15 +174,20 @@ const replayedMenu = (vm: Vm): ShownBeat => {
   return menu;
 };
 
+const storyValuesOf = (vm: Vm): string => {
+  const { values, frames } = vm.saveValues();
+  return JSON.stringify([values, frames]);
+};
+
 const replayedBeat = (vm: Vm): ShownBeat => {
   const saved = vm.toSave("");
   if (!saved.ok) {
     throw failedReplay(saved.failure.kind);
   }
   const { at } = vm.standing();
-  const values = JSON.stringify(vm.saveValues());
+  const values = storyValuesOf(vm);
   const copy = copyFrom(vm, saved.save);
-  const standsAlike = (): boolean => copy.standing().at === at && JSON.stringify(copy.saveValues()) === values;
+  const standsAlike = (): boolean => copy.standing().at === at && storyValuesOf(copy) === values;
   const records = [...copy.history()];
   if (!records.at(-1)?.waited) {
     records.pop();

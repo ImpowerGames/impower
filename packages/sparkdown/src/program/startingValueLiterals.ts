@@ -7,6 +7,7 @@ import {
   processLuauEscapes,
   stringLiteralValue,
 } from "../compiler/syntax/literals";
+import type { PlayedValueSet } from "./playedValues";
 
 export type StartingValueSet = Record<string, string>;
 
@@ -26,6 +27,8 @@ export const placeKey = (uri: string, line: number, index = 0) =>
 export const FORM_KEY_PREFIX = "form:";
 
 export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
+
+export const isCountKey = (key: string): boolean => key.startsWith("visits:") || isPlaceKey(key);
 
 export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
 
@@ -75,6 +78,16 @@ export const placeLinesOf = (values: StartingValues, uri: string): number[] => {
   return [...lines].sort((a, b) => a - b);
 };
 
+export const placeLineMove = (
+  key: string,
+  uri: string,
+  moves: ReadonlyMap<number, number | null>,
+): number | null | undefined => {
+  const place = readPlaceKey(key);
+  const to = place && !place.detached && place.uri === uri ? moves.get(place.line) : undefined;
+  return to === place?.line ? undefined : to;
+};
+
 export const movePlaceLines = (
   values: StartingValues,
   uri: string,
@@ -85,12 +98,8 @@ export const movePlaceLines = (
   for (const [start, set] of Object.entries(values)) {
     const moved: StartingValueSet = {};
     for (const [key, value] of Object.entries(set)) {
-      const place = readPlaceKey(key);
-      const to =
-        place && !place.detached && place.uri === uri
-          ? moves.get(place.line)
-          : undefined;
-      if (to === undefined || to === place!.line) {
+      const to = placeLineMove(key, uri, moves);
+      if (to === undefined) {
         moved[key] = value;
       } else {
         changed = true;
@@ -108,7 +117,7 @@ export const ownEntry = <T>(
 ): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined;
 
-const setOwnEntry = <T>(record: Record<string, T>, key: string, value: T) => {
+export const setOwnEntry = <T>(record: Record<string, T>, key: string, value: T) => {
   Object.defineProperty(record, key, {
     value,
     enumerable: true,
@@ -690,7 +699,27 @@ export interface StartSetting {
   readonly seed: number;
   readonly values: readonly { readonly key: string; readonly value: Literal }[];
   readonly args?: readonly Literal[];
+  readonly draw?: number;
+  readonly turn?: number;
+  readonly visitedAt?: Readonly<Record<string, number>>;
 }
+
+const playedFieldsOf = (
+  played: Readonly<PlayedValueSet>,
+  set: Readonly<StartingValueSet>,
+  values: StartSetting["values"],
+): Pick<StartSetting, "draw" | "turn" | "visitedAt"> => {
+  const { draw, turn } = played;
+  const applied = new Set(values.map(({ key }) => key));
+  const visitedAt = Object.entries(played.visitedAt ?? {}).filter(
+    ([key]) => isCountKey(key) && applied.has(key) && !Object.hasOwn(set, key),
+  );
+  return {
+    ...(draw === undefined || Object.hasOwn(set, SEED_KEY) ? {} : { draw }),
+    ...(turn === undefined ? {} : { turn }),
+    ...(visitedAt.length > 0 ? { visitedAt: Object.fromEntries(visitedAt) } : {}),
+  };
+};
 
 const PRESET_PREFIXES = ["store:", "visits:", "place:"];
 
@@ -698,12 +727,13 @@ export const startSettingOf = (
   from: string,
   set: Readonly<StartingValueSet> | undefined,
   parameters: readonly string[],
+  played?: Readonly<PlayedValueSet>,
 ): StartSetting => {
   let seed = 0;
   const values: { key: string; value: Literal }[] = [];
   const args: Literal[] = [];
   let lastArg = -1;
-  for (const [key, text] of Object.entries(set ?? {})) {
+  for (const [key, text] of Object.entries({ ...played?.values, ...set })) {
     const parsed = parseLiteral(text);
     if (!parsed.ok) {
       continue;
@@ -728,6 +758,7 @@ export const startSettingOf = (
     seed,
     values,
     ...(lastArg >= 0 ? { args: Array.from({ length: lastArg + 1 }, (_, i) => args[i] ?? null) } : {}),
+    ...(played ? playedFieldsOf(played, set ?? {}, values) : {}),
   };
 };
 

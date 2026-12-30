@@ -31,6 +31,7 @@ import { SetGameStartingValuesMessage } from "../game/core/classes/messages/SetG
 import { SetStartingDisplayModeMessage, type StartingDisplayMode } from "../game/core/classes/messages/SetStartingDisplayModeMessage";
 import { GetGameStartingValueListingMessage } from "../game/core/classes/messages/GetGameStartingValueListingMessage";
 import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { SetGameDataBreakpointsMessage } from "../game/core/classes/messages/SetGameDataBreakpointsMessage";
 import { SetGameVariableMessage } from "../game/core/classes/messages/SetGameVariableMessage";
@@ -73,6 +74,11 @@ const rollHolding = async <R extends SkipResult>(
   }
   const stopped = "stopped" in result && result.stopped;
   return { ...result, held: held && result.moved && !stopped };
+};
+
+const giveStartingValues = (game: Game, values: StartingValues, played: PlayedValues) => {
+  game.setStartingValues(values);
+  game.setPlayedValues(played);
 };
 
 export function installGameWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
@@ -135,12 +141,11 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     },
   };
 
-  const pending: {
+  const pending: Pick<GameConfiguration, "startingValues" | "playedValues"> & {
     debugging?: boolean;
     breakpoints?: { file: string; line: number }[];
     functionBreakpoints?: { name: string }[];
     dataBreakpoints?: { dataId: string }[];
-    startingValues?: StartingValues;
     startingDisplayMode?: StartingDisplayMode;
   } = {};
 
@@ -155,6 +160,7 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
       functionBreakpoints: options.functionBreakpoints ?? pending.functionBreakpoints,
       dataBreakpoints: options.dataBreakpoints ?? pending.dataBreakpoints,
       startingValues: options.startingValues ?? pending.startingValues,
+      playedValues: options.playedValues ?? pending.playedValues,
       startingDisplayMode:
         options.startingDisplayMode ?? pending.startingDisplayMode,
     });
@@ -167,11 +173,10 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     return game;
   };
 
-  const setStartingValues = (values: StartingValues) => {
+  const setStartingValues = (values: StartingValues, played: PlayedValues = {}) => {
     pending.startingValues = values;
-    for (const game of games()) {
-      game.setStartingValues(values);
-    }
+    pending.playedValues = played;
+    games().forEach((game) => giveStartingValues(game, values, played));
   };
 
   const hasStartingValues = () => pending.startingValues !== undefined;
@@ -414,7 +419,7 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     }
     if (SetGameStartingValuesMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
-        setStartingValues(message.params.values);
+        setStartingValues(message.params.values, message.params.played);
         return {};
       });
       return;

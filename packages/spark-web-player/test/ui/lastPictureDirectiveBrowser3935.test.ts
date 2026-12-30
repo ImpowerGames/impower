@@ -65,8 +65,10 @@ define animation.blink {
   timing { duration = 0.3, iterations = "infinite" }
 }
 
-layout main {
+replace layout stage {
   ${portrait}
+}
+layout main {
   content #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   speakername #clear { text }

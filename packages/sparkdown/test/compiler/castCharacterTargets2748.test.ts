@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { guideExamples } from "./guideExamples";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
 
@@ -24,12 +26,10 @@ define character.nobody {
   name = "NOBODY"
 }
 
-replace layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait { image }
     }
   }
 }
@@ -49,7 +49,7 @@ function diagnostics(story: string): { message: string; line: string }[] {
   return (program.diagnostics?.[URI] ?? [])
     .toSorted((a, b) => a.range.start.line - b.range.start.line)
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : (d.message as { value: string }).value,
+      message: reportText(d),
       line: lines[d.range.start.line]!.trim(),
     }));
 }
@@ -77,7 +77,7 @@ end
 end
 `);
     expect(found.map((d) => d.line)).toEqual(["[[hide nmae]]", "[[animate nobody with shake]]"]);
-    expect(found.every((d) => d.message.startsWith("Cannot find layer named"))).toBe(true);
+    expect(found.every((d) => isUnresolved(d.message, "layer"))).toBe(true);
   });
 
   test("a name that is both a layer and a character warns that the layer is used", () => {
@@ -92,7 +92,7 @@ scene start
   Gone.
 end
 `);
-    const warning = "`mia` names a layer and a character. `hide` and `animate` use the layer.";
+    const warning = coded("layer-and-character", { name: "mia" });
     expect(found).toEqual([
       { message: warning, line: "[[hide mia]]" },
       { message: warning, line: "[[animate mia with shake]]" },

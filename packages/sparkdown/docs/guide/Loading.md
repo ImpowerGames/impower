@@ -10,7 +10,7 @@ Once a line has finished typing and no move or transition is running, the player
 
 In the editor's preview, the line under the cursor waits for its own images before it shows, and for the sounds heard there while beat audio is on. The lines after it then load as they would if the story were played from that line. Their sounds load only while beat audio is on, and videos do not load. Moving the cursor to another line starts over from that line, and whatever was still waiting to load only for the old one is dropped.
 
-Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
+Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `stage`, `main` and `curtain` use load at connect.
 
 These are the settings and their defaults:
 

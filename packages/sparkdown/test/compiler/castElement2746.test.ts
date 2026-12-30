@@ -55,10 +55,10 @@ describe("the cast element (#2746)", () => {
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
-    expect(program.sparkle?.layouts?.["main"]?.children[0]).toMatchObject({
-      tag: "stage",
-      children: [{ tag: "backdrop" }, { tag: "cast", templates: [{ tag: "template", classes: ["actor"] }] }],
-    });
+    expect(program.sparkle?.layouts?.["stage"]?.children).toMatchObject([
+      { tag: "backdrop" },
+      { tag: "cast", templates: [{ tag: "template", classes: ["actor"] }] },
+    ]);
   });
 
   test("a cast with a one-level template compiles to a cast node holding the picture element", () => {

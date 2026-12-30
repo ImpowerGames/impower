@@ -6,6 +6,7 @@ import { GetGameEvaluationContextMessage } from "../../src/game/core/classes/mes
 import { GetGameVariablesMessage } from "../../src/game/core/classes/messages/GetGameVariablesMessage";
 import { PageFramedMessage } from "../../src/game/core/classes/messages/PageFramedMessage";
 import { SetGameBreakpointsMessage } from "../../src/game/core/classes/messages/SetGameBreakpointsMessage";
+import { SetGameStartingValuesMessage } from "../../src/game/core/classes/messages/SetGameStartingValuesMessage";
 import { compileProgram } from "../harness/compileProgram";
 import { installGameWorker, PAGE_FRAME_TIMEOUT_MS } from "../../src/worker/installGameWorker";
 
@@ -60,6 +61,45 @@ describe("a game the worker creates", () => {
       (address) => game.locator.locationOf(address)?.startLine,
     );
     expect(stops).toContain(line);
+  });
+});
+
+describe("the starting and played values the worker holds (I-4636)", () => {
+  test("reach the game standing when they are sent and the games created after it", async () => {
+    const program = compileProgram(SOURCE);
+    const listeners: ((e: MessageEvent) => void)[] = [];
+    const state = installGameWorker({
+      addEventListener: (_: string, listener: (e: MessageEvent) => void) => {
+        listeners.push(listener);
+      },
+      sendResponse: async (_message: unknown, result: unknown) => {
+        if (typeof result === "function") {
+          await result();
+        }
+      },
+      sendNotification() {},
+      postMessage() {},
+    } as any, vmBackendUnderTest);
+    const send = async (message: unknown) => {
+      for (const listener of listeners) {
+        listener({ data: message } as MessageEvent);
+      }
+      await Promise.resolve();
+    };
+    const create = () => send(CreateGameMessage.type.request({ program }));
+    const turnOf = () => state.game!.startPlan("start").turn;
+
+    await create();
+    expect(turnOf()).toBeUndefined();
+    const played = { start: { values: { "visits:start": "1" }, turn: 4 } };
+    await send(SetGameStartingValuesMessage.type.request({ values: {}, played }));
+    expect(turnOf()).toBe(4);
+    await create();
+    expect(turnOf()).toBe(4);
+    await send(SetGameStartingValuesMessage.type.request({ values: {} }));
+    expect(turnOf()).toBeUndefined();
+    await create();
+    expect(turnOf()).toBeUndefined();
   });
 });
 

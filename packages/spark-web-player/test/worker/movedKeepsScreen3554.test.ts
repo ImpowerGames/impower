@@ -65,15 +65,15 @@ scene start
 end
 `;
 
-const OWN_LAYOUT = `layout main {
-  stage {
-    backdrop {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const OWN_LAYOUT = `replace layout stage {
+  backdrop {
+    image
   }
+  portrait #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=title #clear {
       text
@@ -298,16 +298,16 @@ end
 `;
 
 const BOXED = `${IMAGES}
-layout main {
-  stage {
-    backdrop {
-      image "BG"
-    }
-    portrait #clear {
-      mask.shadow
-      image
-    }
+replace layout stage {
+  backdrop {
+    image "BG"
   }
+  portrait #clear {
+    mask.shadow
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       dialogue_box {
@@ -366,12 +366,12 @@ end
 `;
 
 const PICTURED = `${IMAGES}
-layout main {
-  stage {
-    illustration {
-      image "BOX"
-    }
+replace layout stage {
+  illustration {
+    image "BOX"
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -460,9 +460,11 @@ const OUTLASTING: { name: string; text: string; beats: string[] }[] = [
 layout other {
   portrait #clear { image }
 }
+replace layout stage {
+  portrait { image }
+}
 layout main {
-  stage { portrait { image } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -552,9 +554,11 @@ end
   {
     name: "a picture shown over an element's own picture and then hidden",
     text: `${IMAGES}
+replace layout stage {
+  illustration { image "MAP" }
+}
 layout main {
-  stage { illustration { image "MAP" } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -618,9 +622,11 @@ end
     text: `layout other {
   portrait #clear { image }
 }
+replace layout stage {
+  portrait { image }
+}
 layout main {
-  stage { portrait { image } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   Action zero.
@@ -692,8 +698,10 @@ end
   {
     name: "empty content elements with a style of their own",
     text: `${IMAGES}
+replace layout stage {
+  portrait #clear { image #opacity="0.9" }
+}
 layout main {
-  stage { portrait #clear { image #opacity="0.9" } }
   textbox { content #kind=dialogue #clear { text #color="white" } }
 }
 scene start
@@ -1073,12 +1081,12 @@ end
 const OWN_PICTURE = `${IMAGES}
 store flag = true
 
-layout main {
-  stage {
-    illustration {
-      image "BOX"
-    }
+replace layout stage {
+  illustration {
+    image "BOX"
   }
+}
+layout main {
   textbox {
     content #kind=action #clear {
       text

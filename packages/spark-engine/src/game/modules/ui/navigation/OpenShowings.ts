@@ -3,6 +3,7 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { OpenLayout, UIStateStore } from "../state/UIStateStore";
 import { pathKey, samePath, showingName } from "./layoutPaths";
+import { ALWAYS_OPEN_LAYOUTS } from "./layoutTree";
 import type { MountedLayouts } from "./MountedLayouts";
 import {
   besidePage,
@@ -53,19 +54,19 @@ export class OpenShowings {
   }
 
   openLayoutsAfter(instructions: readonly LayoutInstruction[]): readonly OpenLayout[] {
-    return [{ path: ["main"] }, ...(this.layoutsAfter(instructions) ?? [])];
+    return [...ALWAYS_OPEN_LAYOUTS.map((name) => ({ path: [name] })), ...(this.layoutsAfter(instructions) ?? [])];
   }
 
   openedLayoutsAfter(instructions: readonly LayoutInstruction[]): string[] {
-    return ["main", ...openNames(this.layoutsAfter(instructions))];
+    return [...ALWAYS_OPEN_LAYOUTS, ...openNames(this.layoutsAfter(instructions))];
   }
 
   showingsAfter(instructions: readonly LayoutInstruction[]): string[] {
-    return ["main", ...openKeys(this.layoutsAfter(instructions), this._parts.catalog.tree)];
+    return [...ALWAYS_OPEN_LAYOUTS, ...openKeys(this.layoutsAfter(instructions), this._parts.catalog.tree)];
   }
 
   lineShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
-    return ["main", ...openKeys(besidePage(this.layoutsAfter(instructions)), this._parts.catalog.tree)];
+    return [...ALWAYS_OPEN_LAYOUTS, ...openKeys(besidePage(this.layoutsAfter(instructions)), this._parts.catalog.tree)];
   }
 
   autoShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {

@@ -4,6 +4,7 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { programListing } from "../programListing";
 import { compileScript, errorsOf, programSession, warningsOf } from "./programHarness";
+import { coded } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -119,7 +120,7 @@ describe("a definition that reads a field of a block written in part", () => {
     ["below a number that the block writes", "item.axe.stats.deep.two", "define item.axe { stats { deep = 4 } }"],
     ["below a list that the block writes", "item.axe.stats.deep.two", "define item.axe { stats { deep = { 1, 2 } } }"],
   ])("%s has one", (_name, path, definition) => {
-    expect(missing(path, definition)).toEqual([expect.stringContaining(`Cannot find item or path named \`${path}\``)]);
+    expect(missing(path, definition)).toEqual([coded("refused-path", { path })]);
   });
 });
 

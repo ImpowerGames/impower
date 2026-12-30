@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 
 const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d ?? {});
 
 const compile = (text: string) => {
   const compiler = new SparkdownCompiler();
@@ -41,7 +42,7 @@ const duplicate = (at: string, kind: string) =>
   `${at} Duplicate identifier \`thing\`. A ${kind} named \`thing\` already exists`;
 
 const REDEFINITION =
-  "L4:7 Redefinition of `thing`, previously defined at line 1. Use `override thing { … }` to change it.";
+  `L4:7 ${coded("redefinition", { definition: "`thing`", line: 1, form: "override thing { … }" })}`;
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {

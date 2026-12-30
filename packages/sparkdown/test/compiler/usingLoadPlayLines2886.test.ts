@@ -22,7 +22,7 @@ function issuesOn(line: string): string[] {
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
-    .filter((issue: string) => !/: Cannot find (?:image|video|audio) named/.test(issue));
+    .filter((issue: string) => !/: unresolved-name .*"type":"(?:image|video|audio)"/.test(issue));
 }
 
 describe("`load` and `play` lines name their transition with `using` (I-2886)", () => {

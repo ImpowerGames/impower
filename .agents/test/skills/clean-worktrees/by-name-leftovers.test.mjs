@@ -134,7 +134,7 @@ await check("a merged worktree goes by name with its branch, driver directory an
   rowOf(r.out, "removed", "  fix/1-done  every commit on it is on origin/main");
   rowOf(r.out, "removed", path.basename(f.driver("fix/1-done")));
   rowOf(r.out, "removed", "pr-11  PR #11 is closed");
-  assert.match(r.last, /is removed; no branch, driver directory or review job directory of it stays\.$/);
+  assert.match(r.last, /is removed; no branch, driver directory, review job directory or ticket folder of it stays\.$/);
   assert.equal(r.atRelease, r.last, "the --apply lock was released before the leftovers were settled");
   const rows = f.logged();
   for (const decision of ["removing", "removed"]) {

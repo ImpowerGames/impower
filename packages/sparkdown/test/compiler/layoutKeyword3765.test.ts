@@ -51,7 +51,7 @@ describe("a piece of interface is declared with `layout` alone (I-3855, I-3860)"
 
   test("`view` is no kind of define", () => {
     const source = "define view.hud {\n  color = 1\n}\n";
-    expect(messages(source)).toContain("`view` is not a builtin kind or a type declared with `define view { … }`.");
+    expect(messages(source)).toContain(coded("define-kind", { kind: "view" }));
   });
 
   test.each(["view", "layout"])("a line of prose, a store and a prop may use the word `%s`", (word) => {
@@ -133,11 +133,11 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ],
     ["with no `}`", 'layout hud {\n  text "Hi"\n', "This layout is missing its closing `}`"],
     ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
-    ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find layout named `attic`"],
+    ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", coded("unresolved-name", { type: "layout", name: "attic" })],
     [
       "that `[[open … to …]]` cannot find",
       "layout menu {\n  slot { cellar }\n}\n\nlayout cellar {\n}\n\nscene start\n  [[open menu to attic]]\n  Hi.\nend\n",
-      "Cannot find layout named `attic`",
+      coded("unresolved-name", { type: "layout", name: "attic" }),
     ],
     ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", coded("unnamed-clear")],
     [
@@ -148,27 +148,17 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     [
       "that `@showing` names",
       "define style.box {\n  (@showing(attic)) {\n    opacity = 1\n  }\n}\n",
-      "No layout or element is named `attic`.",
+      coded("showing-name", { name: "attic" }),
     ],
     [
       "that `(write …)` names and none holds",
       "scene start\n  (write this down.)\nend\n",
-      "No layout element is named `this`, so this is read as a bare parenthetical.",
-    ],
-    [
-      "that could hold the name `(write …)` uses",
-      "scene start\n  (write this down.)\nend\n",
-      " Name a layout element after it, such as `this { text }`.",
+      coded("unknown-write-target", { target: "this" }),
     ],
     [
       "that lacks the element of a bare parenthetical",
       'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
-      "which the `action` layout does not hold, so it is written off screen.",
-    ],
-    [
-      "to add the element of a bare parenthetical to",
-      'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
-      "or add `speakerparen` to the `action` layout.",
+      coded("write-outside-layout", { target: "speakerparen", layout: "action" }),
     ],
   ])("one %s", (_label, source, message) => {
     expect(messages(source)).toContainEqual(expect.stringContaining(message));
@@ -183,7 +173,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     expect(messages(`define ${word} {\n}${scene}`)).toEqual([message]);
     expect(messages(`define ${word} {\n  ["$recursive"] = true\n  color = 1\n}${scene}`)).toEqual([message]);
     expect(messages(`define ${word} {\n  ["$recursive"] = true\n}${scene}`)).toEqual([]);
-    expect(messages(`define box as ${word} {\n  color = 1\n}${scene}`).join("\n")).not.toContain("Cannot find type");
+    expect(messages(`define box as ${word} {\n  color = 1\n}${scene}`).join("\n")).not.toContain(coded("unresolved-type"));
   });
 
   test.each([
@@ -201,7 +191,8 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     expect(messages(defines + scene)).toEqual([]);
     expect(program.context.view).toMatchObject(held);
     expect(Object.keys(program.context.view)).toEqual(Object.keys(held));
-    expect(plain.context.layout.main).toMatchObject({ $type: "layout", $name: "main", stage: { backdrop: { image: "transparent" } } });
+    expect(plain.context.layout.stage).toMatchObject({ $type: "layout", $name: "stage", backdrop: { image: "transparent" } });
+    expect(plain.context.layout.main).toMatchObject({ $type: "layout", $name: "main" });
     expect(program.context.layout).toEqual(plain.context.layout);
     expect(program.sparkle.layouts).toEqual(plain.sparkle.layouts);
   });
@@ -211,6 +202,6 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       [MAIN_URI]: 'layout hud {\n  text "One"\n}\n',
       [MAIN_URI.replace("main.sd", "other.sd")]: 'layout hud {\n  text "Two"\n}\n',
     });
-    expect(lines).toContainEqual(expect.stringContaining("Redefinition of layout `hud`, previously defined at line 1 of "));
+    expect(lines).toContainEqual(expect.stringMatching(/redefined-element-of-other-file \{"definition":"layout `hud`".*"line":1/));
   });
 });

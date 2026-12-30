@@ -10,6 +10,7 @@ import { SynthPreviewController, type SynthPreviewState } from "../src/synth/Syn
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
+import { coded, messageText, reportText } from "../../sparkdown/test/reportText";
 
 const uri = "file:///main.sd";
 const range = { start: { line: 0, character: 0 }, end: { line: 6, character: 3 } };
@@ -223,9 +224,10 @@ end
     expect(shown!.target.synth).toBeUndefined();
     expect(shown!.line).toBe(caret.line);
     expect(shown!.message).toBe(shown!.target.diagnostic);
-    expect(shown!.message).toBe(
-      "No synth is named `toner`. The `as` parent of `define synth.NAME as PARENT { … }` is declared as `define synth.PARENT { … }`.",
-    );
+    const { diagnostics } = compiler.compile({ textDocument: { uri } }).program;
+    const reported = Object.values(diagnostics ?? {}).flat().find(({ code }) => code === "unknown-define-parent");
+    expect(reportText(reported!)).toBe(coded("unknown-define-parent", { kind: "synth", parent: "toner" }));
+    expect(shown!.message).toBe(messageText(reported!.message));
     compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [untypo] });
     controller.invalidate(uri, [untypo], 3);
     await controller.select(caret);

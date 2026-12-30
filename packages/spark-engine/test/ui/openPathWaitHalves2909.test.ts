@@ -3,10 +3,12 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 
-const SOURCE = `layout main {
+const SOURCE = `replace layout stage {
   backdrop {
     image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

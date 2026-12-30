@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { undeclaredTargetMessage } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const script = (element: string) => `define config.ui {
@@ -25,14 +26,13 @@ async function reportsAfterWriting(element: string, target: string): Promise<str
   await flushMicrotasks(30);
   return h.messages
     .filter((m: any) => m?.method === "game/runtimeError")
-    .map((m: any) => String(m.params?.message ?? ""))
-    .filter((message) => message.includes("No layout element is named"));
+    .map((m: any) => String(m.params?.message ?? ""));
 }
 
 describe("a write to a target no layout element is named after (#2552)", () => {
   test("reports a runtime warning when only a class names the target", async () => {
     expect(await reportsAfterWriting("text.clock", "clock")).toEqual([
-      "No layout element is named `clock`, so the line written to it draws nothing.",
+      undeclaredTargetMessage("clock"),
     ]);
   });
 
@@ -42,7 +42,7 @@ describe("a write to a target no layout element is named after (#2552)", () => {
 
   test("reports a runtime warning for a dotted target", async () => {
     expect(await reportsAfterWriting("clock { text }", "hud.clock")).toEqual([
-      "No layout element is named `hud.clock`, so the line written to it draws nothing.",
+      undeclaredTargetMessage("hud.clock"),
     ]);
   });
 });

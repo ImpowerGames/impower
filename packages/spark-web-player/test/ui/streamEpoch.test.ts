@@ -4,20 +4,16 @@ import { describe, expect, test } from "vitest";
 import { MessageRouter } from "../../src/app/MessageRouter";
 import { createDOMHarness, flushMicrotasks, serializeDOM } from "./domTestHarness";
 
-const EARLIER = `layout main {
-  stage {
-    earlier_panel #clear {
-      text
-    }
+const EARLIER = `replace layout stage {
+  earlier_panel #clear {
+    text
   }
 }
 `;
 
-const LATER = `layout main {
-  stage {
-    later_panel #clear {
-      text
-    }
+const LATER = `replace layout stage {
+  later_panel #clear {
+    text
   }
 }
 `;

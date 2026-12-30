@@ -1,6 +1,6 @@
+import startScene from "../../src/compiler/validators/statement/startScene.diagnostics";
 import { describe, expect, it } from "vitest";
 import { programSummary } from "../../src/compiler/workspace/programSummary";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { programCompiler } from "../program/programHarness";
 
@@ -26,9 +26,9 @@ describe("PLAY for a story with no start scene", () => {
     const program = compiled({
       [MAIN]: lines("store gold = 1", "scene other", "  Other.", "end"),
     });
-    expect(playRefusalOf(program)).toBe(NO_START_SCENE_MESSAGE);
-    expect(programSummary(program, true).playRefusal).toBe(NO_START_SCENE_MESSAGE);
-    expect(playRefusalOf(programSummary(program, true))).toBe(NO_START_SCENE_MESSAGE);
+    expect(playRefusalOf(program)).toBe(startScene["no-start-scene"].text);
+    expect(programSummary(program, true).playRefusal).toBe(startScene["no-start-scene"].text);
+    expect(playRefusalOf(programSummary(program, true))).toBe(startScene["no-start-scene"].text);
   });
 
   it("runs once any script declares a start scene", () => {

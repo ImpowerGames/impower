@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const uri = "file:///project/main.sd";
 const WARNING = 2;
@@ -30,7 +31,7 @@ const reported = (program: ReturnType<typeof compile>) =>
   (program.diagnostics?.[uri] ?? []).map((d) => ({
     range: `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
     severity: d.severity,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 
 const typesIn = (value: unknown): unknown[] => {
@@ -58,7 +59,7 @@ describe("a bare word in a define value that names no variable", () => {
         {
           range: `${line}:${from}-${line}:${from + name.length}`,
           severity: WARNING,
-          message: `Cannot find variable named \`${name}\``,
+          message: coded("unresolved-variable", { name }),
         },
       ]);
     }
@@ -67,7 +68,7 @@ describe("a bare word in a define value that names no variable", () => {
   test("reads a character's avatar as the kind's default and warns on it (#3351)", () => {
     const program = compile("define character.mia {\n  avatar = mia_face\n}\n", [asset("mia_face.svg", "image")]);
     expect(reported(program)).toEqual([
-      { range: "1:11-1:19", severity: WARNING, message: "Cannot find variable named `mia_face`" },
+      { range: "1:11-1:19", severity: WARNING, message: coded("unresolved-variable", { name: "mia_face" }) },
     ]);
     expect(program.context?.["character"]?.["mia"]?.avatar).toBe("");
   });

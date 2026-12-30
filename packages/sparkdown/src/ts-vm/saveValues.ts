@@ -1,7 +1,7 @@
 import { newestLocal, newestLocals } from "../program/localPlaces";
 import type { InkObject } from "./Object";
 import { ObjectValue, VariablePointerValue } from "./Value";
-import type { FrameLink, Literal, SavedFrame, SavedLocal, SaveValue } from "../vm";
+import type { FrameLink, Literal, SavedFrame, SavedLocal, SaveValue, SaveValues } from "../vm";
 import { addressOf, chunkId } from "../program/ProgramChunk";
 import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
 import { countsSave, placeCounts, type SavedFrameScopes } from "./ProgramSave";
@@ -134,10 +134,10 @@ const liveFrames = (story: ProgramStory): SavedFrame[] => {
   });
 };
 
-export const readStoryValues = (
-  story: ProgramStory,
-): { values: SaveValue[]; frames: SavedFrame[] } => {
+export const readStoryValues = (story: ProgramStory): SaveValues => {
+  const { state } = story;
   const values: SaveValue[] = [];
+  const visitedAt: Record<string, number> = {};
   const targets = startingValueTargets(story);
   for (const [key, path] of targets.stores) {
     const value = literalOfValue(storeValue(story, path));
@@ -146,13 +146,23 @@ export const readStoryValues = (
     }
   }
   for (const [key, countId] of targets.counts) {
-    const visits = story.state.VisitCount(countId);
+    const visits = state.VisitCount(countId);
     if (!isPlaceKey(key) || visits > 0) {
       values.push({ key, value: visits });
     }
+    const turn = visits > 0 ? state.VisitedAt(countId) : null;
+    if (turn !== null) {
+      visitedAt[key] = turn;
+    }
   }
-  values.push({ key: SEED_KEY, value: story.state.storySeed });
-  return { values, frames: liveFrames(story) };
+  values.push({ key: SEED_KEY, value: state.storySeed });
+  return {
+    values,
+    frames: liveFrames(story),
+    draw: state.previousRandom,
+    turn: state.currentTurnIndex,
+    visitedAt,
+  };
 };
 
 export const applySaveValueChanges = (

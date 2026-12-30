@@ -3,15 +3,15 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const V1 = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      image
-    }
+const V1 = `replace layout stage {
+  backdrop #clear {
+    image
   }
+  portrait #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -20,14 +20,21 @@ const V1 = `layout main {
 }
 `;
 
-const PLACED = V1.replace("stage {", 'stage #position="absolute" #display="flex" {');
-
-const V2 = `layout main {
-  stage {
+const PLACED = `replace layout stage {
+  frame #position="absolute" #display="flex" {
     backdrop #clear {
       image
     }
   }
+}
+`;
+
+const V2 = `replace layout stage {
+  backdrop #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -50,17 +57,17 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
     const h = createDOMHarness(V1, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const backdrop = h.overlay.querySelector(".main .backdrop");
-    const portrait = h.overlay.querySelector(".main .portrait");
+    const backdrop = h.overlay.querySelector(".stage .backdrop");
+    const portrait = h.overlay.querySelector(".stage .portrait");
     const dialogue = h.overlay.querySelector(".main .content[data-kind=dialogue]");
     expect(backdrop && portrait && dialogue).toBeTruthy();
 
     await h.rerender(V1);
 
-    expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
-    expect(h.overlay.querySelector(".main .portrait")).toBe(portrait);
+    expect(h.overlay.querySelector(".stage .backdrop")).toBe(backdrop);
+    expect(h.overlay.querySelector(".stage .portrait")).toBe(portrait);
     expect(h.overlay.querySelector(".main .content[data-kind=dialogue]")).toBe(dialogue);
-    expect(h.overlay.querySelectorAll(".main .backdrop").length).toBe(1);
+    expect(h.overlay.querySelectorAll(".stage .backdrop").length).toBe(1);
     expect(h.overlay.querySelectorAll(".main .content[data-kind=dialogue]").length).toBe(1);
   });
 
@@ -68,30 +75,30 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
     const h = createDOMHarness(V1, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const backdrop = h.overlay.querySelector(".main .backdrop");
+    const backdrop = h.overlay.querySelector(".stage .backdrop");
     const dialogue = h.overlay.querySelector(".main .content[data-kind=dialogue]");
-    expect(h.overlay.querySelector(".main .portrait")).toBeTruthy();
+    expect(h.overlay.querySelector(".stage .portrait")).toBeTruthy();
 
     await h.rerender(V2);
 
-    expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
+    expect(h.overlay.querySelector(".stage .backdrop")).toBe(backdrop);
     expect(h.overlay.querySelector(".main .content[data-kind=dialogue]")).toBe(dialogue);
-    expect(h.overlay.querySelector(".main .portrait")).toBeNull();
-    expect(h.overlay.querySelectorAll(".main .backdrop").length).toBe(1);
+    expect(h.overlay.querySelector(".stage .portrait")).toBeNull();
+    expect(h.overlay.querySelectorAll(".stage .backdrop").length).toBe(1);
   });
 
   test("an added element appears while its siblings are reused", async () => {
     const h = createDOMHarness(V2, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const backdrop = h.overlay.querySelector(".main .backdrop");
-    expect(h.overlay.querySelector(".main .portrait")).toBeNull();
+    const backdrop = h.overlay.querySelector(".stage .backdrop");
+    expect(h.overlay.querySelector(".stage .portrait")).toBeNull();
 
     await h.rerender(V1);
 
-    expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
-    expect(h.overlay.querySelector(".main .portrait")).toBeTruthy();
-    expect(h.overlay.querySelectorAll(".main .portrait").length).toBe(1);
+    expect(h.overlay.querySelector(".stage .backdrop")).toBe(backdrop);
+    expect(h.overlay.querySelector(".stage .portrait")).toBeTruthy();
+    expect(h.overlay.querySelectorAll(".stage .portrait").length).toBe(1);
   });
 
   test("a resent create writes back the content a ui/update replaced on the reused node (#1223)", async () => {
@@ -128,9 +135,9 @@ layout main {
     const h = createDOMHarness(PLACED, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const stage = h.overlay.querySelector(".stage") as HTMLElement;
-    const backdrop = h.overlay.querySelector(".main .backdrop") as HTMLElement;
-    const created = stage.style.cssText;
+    const frame = h.overlay.querySelector(".frame") as HTMLElement;
+    const backdrop = h.overlay.querySelector(".stage .backdrop") as HTMLElement;
+    const created = frame.style.cssText;
     expect(created).toContain("position: absolute");
     const update = (el: HTMLElement, style: Record<string, string | null>) =>
       h.ui.onReceiveRequest({
@@ -139,19 +146,19 @@ layout main {
         method: "ui/update",
         params: { element: (el as any).__sdId, style },
       } as any);
-    await update(stage, { position: "relative", display: null, opacity: "0.5" });
+    await update(frame, { position: "relative", display: null, opacity: "0.5" });
     await update(backdrop, { display: "none", background_color: "red" });
     backdrop.style.setProperty("z-index", "3");
-    expect(stage.style.position).toBe("relative");
+    expect(frame.style.position).toBe("relative");
     expect(backdrop.style.display).toBe("none");
 
     await h.rerender(PLACED);
 
-    expect(h.overlay.querySelector(".stage")).toBe(stage);
-    expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
-    expect(stage.style.position).toBe("absolute");
-    expect(stage.style.display).toBe("flex");
-    expect(stage.style.opacity).toBe("");
+    expect(h.overlay.querySelector(".frame")).toBe(frame);
+    expect(h.overlay.querySelector(".stage .backdrop")).toBe(backdrop);
+    expect(frame.style.position).toBe("absolute");
+    expect(frame.style.display).toBe("flex");
+    expect(frame.style.opacity).toBe("");
     expect(backdrop.style.backgroundColor).toBe("");
     expect(backdrop.style.zIndex).toBe("3");
   });
@@ -160,9 +167,9 @@ layout main {
     const h = createDOMHarness(PLACED, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const stage = h.overlay.querySelector(".stage") as HTMLElement;
-    const element = (stage as any).__sdId as string;
-    const [, type, name, , style] = JSON.parse((stage as any).__sdCreate);
+    const frame = h.overlay.querySelector(".frame") as HTMLElement;
+    const element = (frame as any).__sdId as string;
+    const [, type, name, , style] = JSON.parse((frame as any).__sdCreate);
     await h.ui.onReceiveRequest({
       jsonrpc: "2.0",
       id: "u1",
@@ -170,11 +177,11 @@ layout main {
       params: { element, style: { display: "none", opacity: "0.5" } },
     } as any);
     const page = (h.ui as any).batchPage(true);
-    expect(page.cloneRoot().querySelector(".stage").style.display).toBe("none");
+    expect(page.cloneRoot().querySelector(".frame").style.display).toBe("none");
 
     page.apply(
       CreateElementMessage.type.request({
-        parent: (stage.parentElement as any).__sdId,
+        parent: (frame.parentElement as any).__sdId,
         element,
         type,
         name,
@@ -185,7 +192,7 @@ layout main {
 
     expect(page.byId(element).style.display).toBe("flex");
     expect(page.byId(element).style.opacity).toBe("");
-    expect(stage.style.display).toBe("none");
+    expect(frame.style.display).toBe("none");
   });
 
   test.each([

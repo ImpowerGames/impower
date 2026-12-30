@@ -3,8 +3,6 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import {
   IGNORED_LIST_FIELD_CODE,
-  REDUNDANT_DECLARE_CODE,
-  UNKNOWN_PROPERTY_CODE,
   type SparkDiagnostic,
 } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
@@ -14,7 +12,7 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 import { getCodeActions, type ActionableDiagnostic } from "../../src/utils/providers/getCodeActions";
 
 const MAIN = "file://proj/main.sd";
-const CODES = [UNKNOWN_PROPERTY_CODE, REDUNDANT_DECLARE_CODE, IGNORED_LIST_FIELD_CODE];
+const isPropertyCode = (code: unknown) => code === IGNORED_LIST_FIELD_CODE || /^(?:redundant-declare$|unknown-property)/.test(String(code));
 
 const lines = (...text: string[]) => text.join("\n");
 
@@ -56,7 +54,7 @@ const compile = (text: string) => {
 };
 
 const reported = (text: string): SparkDiagnostic[] =>
-  (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => CODES.includes(code as string));
+  (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => isPropertyCode(code));
 
 const only = (text: string): SparkDiagnostic => {
   const found = reported(text);
@@ -93,9 +91,10 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   });
 
   test("offer each close name, the closest preferred", () => {
-    expect(only(spell("  timing {", "    durction = 2", "  }")).message).toContain(
-      "Did you mean one of `duration`, `direction`?",
-    );
+    expect(only(spell("  timing {", "    durction = 2", "  }"))).toMatchObject({
+      code: "unknown-property-with-matches",
+      data: { values: { matches: "`duration`, `direction`" } },
+    });
     expect(offered("  timing {", "    durction = 2", "  }")).toEqual([
       quickfix("Use duration instead", true, spell("  timing {", "    duration = 2", "  }")),
       quickfix("Use direction instead", false, spell("  timing {", "    direction = 2", "  }")),
@@ -123,7 +122,7 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   test.each(["store", "read", "write", "const", "local"])("write `declare` ahead of `%s`", (word) => {
     const [fix] = offered(`  ${word} mood = 1`);
     expect(fix).toEqual(quickfix(`Write \`declare ${word} mood\``, true, spell(`  declare ${word} mood = 1`)));
-    expect(only(spell(`  ${word} mood = 1`)).message).toContain(`write \`declare ${word} mood\`.`);
+    expect(only(spell(`  ${word} mood = 1`)).data.values.declaration).toBe(`${word} mood`);
     expect(reported(fix!.text)).toEqual([]);
   });
 
@@ -284,7 +283,7 @@ describe("in an `override` or a `replace`", () => {
     ["replace component crad", "card", "replace component card"],
   ])("`%s` can use the name of a definition", (header, name, right) => {
     const targets = (text: string) =>
-      (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+      (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:amend-target|unknown-(?:override|replace)-kind)/.test(String(code)));
     const textOf = (written: string) => `${MINE}component card {\n  stage\n}\n\n${written} {\n}\n`;
     const found = targets(textOf(header));
     expect(found).toHaveLength(1);
@@ -295,7 +294,7 @@ describe("in an `override` or a `replace`", () => {
   test.each(["override", "replace"])("`%s view.mine` can use a kind with a like name", (word) => {
     const textOf = (kind: string) =>
       lines("define views {", "  power = 1", "}", "", "define views.mine {", "}", "", `${word} ${kind}.mine {`, "}", "");
-    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:amend-target|unknown-(?:override|replace)-kind)/.test(String(code)));
     expect(found).toHaveLength(1);
     expect(fixes(textOf("view"), found[0]!)).toEqual([quickfix("Use views instead", true, textOf("views"))]);
   });
@@ -345,7 +344,7 @@ describe("a property quick fix", { timeout: 600000 }, () => {
     const documents = new SparkdownDocumentRegistry([]);
     documents.add({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } });
     Object.assign(workspace, { _documents: documents, _watchedFiles: new Map() });
-    const sent = workspace.getDiagnostics(program, MAIN).filter(({ code }) => CODES.includes(code as string));
+    const sent = workspace.getDiagnostics(program, MAIN).filter(({ code }) => isPropertyCode(code));
     const name = text.indexOf("powr");
     const word = text.lastIndexOf("declare");
     expect(sent.map(({ data }) => data)).toEqual([

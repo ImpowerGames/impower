@@ -31,15 +31,17 @@ import {
   fieldPath,
   isLiteralTable,
   isWholeCount,
+  ownEntry,
   storeFieldsOf,
   storeKey,
+  isCountKey,
   type FieldKey,
   visitsKey,
   type Literal,
   type LiteralTable,
   type NamedDefine,
-  type StartSetting,
 } from "../program/startingValueLiterals";
+import type { StartPreset } from "../vm";
 
 const keyTextOf = (key: FieldKey): string =>
   typeof key === "string" ? key : Value.Create(key)!.toString();
@@ -313,25 +315,32 @@ export const writeStore = (story: ProgramStory, path: readonly string[], literal
 
 export const applyStartPreset = (
   story: ProgramStory,
-  preset: Pick<StartSetting, "values">,
+  preset: StartPreset,
 ): { key: string; reason: "unknownKey" | "wrongType" }[] => {
+  const { state } = story;
+  const { draw, turn, visitedAt } = preset;
+  if (draw !== undefined) {
+    state.previousRandom = draw;
+  }
+  if (turn !== undefined) {
+    state.currentTurnIndex = turn - 1;
+  }
   if (preset.values.length === 0) {
     return [];
   }
   const targets = startingValueTargets(story);
   const skipped: { at: number; key: string; reason: "unknownKey" | "wrongType" }[] = [];
   const stores: { readonly at: number; readonly path: string[]; readonly value: Literal }[] = [];
-  const counts: [count: number, visits: number][] = [];
+  const counts: [count: number, visits: number, turn: number][] = [];
   preset.values.forEach(({ key, value }, at) => {
     const path = key.startsWith("store:") ? targets.stores.get(key) : undefined;
-    const count =
-      key.startsWith("visits:") || key.startsWith("place:") ? targets.counts.get(key) : undefined;
+    const count = isCountKey(key) ? targets.counts.get(key) : undefined;
     if (path) {
       stores.push({ at, path, value });
     } else if (count === undefined) {
       skipped.push({ at, key, reason: "unknownKey" });
     } else if (isWholeCount(value)) {
-      counts.push([count, value as number]);
+      counts.push([count, value as number, ownEntry(visitedAt, key) ?? state.currentTurnIndex]);
     } else {
       skipped.push({ at, key, reason: "wrongType" });
     }
@@ -344,9 +353,8 @@ export const applyStartPreset = (
       skipped.push({ at, key: preset.values[at]!.key, reason: "unknownKey" });
     }
   }
-  const state = story.state;
-  for (const [count, visits] of counts) {
-    state.SetCount(count, visits, visits > 0 ? state.currentTurnIndex : null);
+  for (const [count, visits, visited] of counts) {
+    state.SetCount(count, visits, visits > 0 ? visited : null);
   }
   return skipped.sort((a, b) => a.at - b.at).map(({ key, reason }) => ({ key, reason }));
 };

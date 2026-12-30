@@ -1164,7 +1164,7 @@ describe("block-level artwork coverage", () => {
       '<g data-name="pupil_left eyes.open look.left" id="pl"/>',
     );
     const found = diagnosticsOf(text, [{ name: "bunny", svg }]);
-    expect(found.filter((d) => d.message.includes("closed eyes"))).toEqual([]);
+    expect(found.filter((d) => isCoded(d.message, "look-with-closed-eyes"))).toEqual([]);
   });
 });
 

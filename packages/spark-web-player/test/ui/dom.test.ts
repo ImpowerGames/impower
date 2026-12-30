@@ -9,12 +9,12 @@ define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
   }
+}
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -86,14 +86,12 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
+  }
+  portrait #clear {
+    image
   }
 }
 `;

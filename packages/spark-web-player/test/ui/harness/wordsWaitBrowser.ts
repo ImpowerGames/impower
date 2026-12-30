@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { VM_IN_PAGE } from "./vmInPage";
 import type { Fault, Shown, Told } from "./wordsWaitPage";
 
@@ -27,6 +27,8 @@ export const LAYOUTS = `layout page {
   margin { slot { main } }
 }
 
+replace layout stage {
+}
 layout main {
   portrait #clear { image }
   box {
@@ -83,6 +85,8 @@ define style.said {
 }
 
 define style.portrait {
+  position = "absolute"
+  top = "10%"
   width = "120px"
   height = "160px"
   opacity = 1
@@ -172,6 +176,16 @@ export const FADES = `MIA: [[show portrait mia over 0.6s]] `;
 export const changed = ({ seen }: Played) => seen.findIndex((s) => !s.old);
 
 export const typedAt = ({ seen }: Played) => seen.findIndex((s) => s.words > 0);
+
+export const clickedAt = ({ seen }: Pick<Played, "seen">) => seen.findIndex(({ clicks }) => clicks > 1);
+
+export const expectShownByClick = (played: Played) => {
+  const told = tell(played);
+  const clicked = clickedAt(played);
+  expect(clicked, told).toBeGreaterThan(0);
+  expect(typedAt(played), told).toBeGreaterThanOrEqual(clicked);
+  expect(typedAt(played) - clicked, told).toBeLessThanOrEqual(4);
+};
 
 export const resizedAt = ({ seen }: Played) => seen.findLastIndex((s, i) => i > 0 && Math.abs(s.height - seen[i - 1]!.height) > 0.05);
 

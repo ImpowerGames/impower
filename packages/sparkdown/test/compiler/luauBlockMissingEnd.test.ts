@@ -386,7 +386,7 @@ describe("Luau block without `end`", () => {
       context,
     );
     expect(diags.filter((d) => d.severity === 1).map((d) => [d.startLine, d.message])).toEqual([
-      [5, "Nothing can follow `end` on its line. Write `bump()` on the next line."],
+      [5, coded("text-after-keyword", { header: "end", text: "`bump()`" })],
     ]);
   });
 
@@ -493,12 +493,12 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(lineStarts(errs)).toEqual([
-      [0, "Scene"],
+      [0, "unclosed-scene"],
       [3, "Incomplete"],
       [3, "Incomplete"],
       [4, "Expected"],
     ]);
-    expect(errs.find((d) => d.startLine === 0)!.message).toContain("Scene is missing its closing `end`");
+    expect(errs.find((d) => d.startLine === 0)!.message).toBe(coded("unclosed-scene"));
   });
 
   test("a `repeat` with no `until` around one that has its own is Luau's error", (context) => {
@@ -651,7 +651,7 @@ describe("Luau block without `end`", () => {
       ).diags.filter((d) => d.severity === 1);
       expect(errs).toHaveLength(1);
       expect(errs[0]).toMatchObject({ startLine: 3, endLine: 3 });
-      expect(errs[0]!.message).toContain("write `\\end of story.`");
+      expect(errs[0]!.message).toBe(coded("text-starts-with-end", { escaped: "`\\end of story.`" }));
     },
   );
 
@@ -688,7 +688,7 @@ describe("Luau block without `end`", () => {
     const errs = diags.filter((d) => d.severity === 1);
     expect(errs).toHaveLength(1);
     expect(errs[0]).toMatchObject({ startLine: 3, endLine: 3 });
-    expect(errs[0]!.message).toContain("write `\\end of story.`");
+    expect(errs[0]!.message).toBe(coded("text-starts-with-end", { escaped: "`\\end of story.`" }));
   });
 
   test("a function that takes a branch's `end` inside a scene leaves the scene without one", (context) => {
@@ -709,7 +709,7 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(lineStarts(errs)).toEqual([
-      [0, "Scene"],
+      [0, "unclosed-scene"],
       [6, "Expected"],
       [6, "Incomplete"],
       [6, "Incomplete"],

@@ -5,6 +5,7 @@ import { compileScript, MAIN_URI, programCompiler, programSession } from "../pro
 import { play, run, silence } from "../program/programScopes";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const indented = (lines: readonly string[], by = 2) => lines.map((line) => " ".repeat(by) + line);
 
@@ -58,7 +59,7 @@ const MENUS: Menu[] = [
     held: ["& local a = 1", "+ Held", "  label again", "  & passes = passes + 1", `  Picked {passes} ${READ}.`, "  if passes < 3 then", "    -> again", "  end"],
   },
   { name: "a divert out of an option", held: ["& local a = 1", "+ Held", `  Picked ${READ}.`, "  -> aside"], below: ["scene aside", "  Aside.", "end"] },
-  { name: "a name nothing else has", held: ["& local own = 1", "+ Held {own}", "  Picked {own}."], beside: ["+ Beside {tostring(own)}", "  Beside."], messages: ["Cannot find variable named `own`"] },
+  { name: "a name nothing else has", held: ["& local own = 1", "+ Held {own}", "  Picked {own}."], beside: ["+ Beside {tostring(own)}", "  Beside."], messages: [coded("unresolved-variable", { name: "own" })] },
 ];
 
 const SHADOWS: [name: string, top: string[], above: string[]][] = [
@@ -78,7 +79,7 @@ const scriptOf = ({ top = [], above = [], held, beside = [], below = [] }: Menu,
     ...below,
   ]);
 
-const messagesOf = (text: string) => (compileScript(text).program.diagnostics?.[MAIN_URI] ?? []).map(({ message }) => (typeof message === "string" ? message : message.value));
+const messagesOf = (text: string) => (compileScript(text).program.diagnostics?.[MAIN_URI] ?? []).map(reportText);
 
 const playsOf = (text: string) => {
   const menu = run(text).menus[0] ?? [];

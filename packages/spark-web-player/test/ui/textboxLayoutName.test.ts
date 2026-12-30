@@ -44,12 +44,14 @@ describe("a layout and an element with the same name", () => {
 
     const roots = rootsOf(h);
     expect(roots.map((el) => el.className)).toEqual([
+      "stage",
       "main",
+      "curtain",
       "layouttextbox",
     ]);
     const named = [...h.overlay.querySelectorAll<HTMLElement>(".textbox")];
     expect(named).toHaveLength(1);
-    expect(named[0]!.parentElement).toBe(roots[1]);
+    expect(named[0]!.parentElement).toBe(roots[3]);
     expect(h.game.module.ui.findIds("textbox")).toEqual([(named[0] as any).__sdId]);
     expect(named[0]!.querySelector(".action > .content")?.textContent).toContain(
       "Hello there.",

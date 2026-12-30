@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { inScene, reports, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
+import { undeclaredProperty, unknownProperty, unknownPropertyInTable } from "../missingNames";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -20,9 +22,10 @@ const HERO = GROW + block("define hero", "p = morph.grow");
 const ann = (...body: string[]) => block("define hero.ann", ...body);
 
 const unknown = (key: string, meant?: string, kind = "morph", written = key) =>
-  `${written}: Cannot add property \`${key}\` to ${kind}.${meant ? ` Did you mean \`${meant}\`?` : ""} To add it on purpose, write \`declare ${written}\`.`;
+  `${written}: ${unknownProperty(key, kind, written, meant)}`;
 const METOD = unknown("metod", "method");
-const redundant = (key: string) => `declare: Property \`${key}\` is already declared by morph; remove \`declare\` to override it.`;
+const redundant = (property: string) => `declare: ${coded("redundant-declare", { property, owner: "morph" })}`;
+const named = (report: string) => report.replace(/: \S*property(?:-in-table)?-with-match .*"match":"([^"]+)".*/, " for $1");
 
 const inBothModes = async (text: string, expected: readonly string[]) => {
   for (const mode of ["", STRICT]) expect(await reports(mode + text), mode).toEqual(expected);
@@ -93,15 +96,15 @@ describe("the settings of a morph in a block over a property that holds one (I-4
 
   test("are known, and a misspelt one is not, in a table and in the table given to `new`", async () => {
     await inBothModes(HERO + ann('p = { method = "match", metod = 1, rest = { screen = { state = "off", stat = 1 } } }') + END, [
-      "metod: Cannot add property `metod` to morph. Did you mean `method`? To add it on purpose, write it in a block instead of a table: `p { declare metod = … }`.",
-      "stat: Cannot add property `stat` to morph. Did you mean `state`? To add it on purpose, write it in a block instead of a table: `p { rest { screen { declare stat = … } } }`.",
+      `metod: ${unknownPropertyInTable("metod", "morph", "p { declare metod = … }", "method")}`,
+      `stat: ${unknownPropertyInTable("stat", "morph", "p { rest { screen { declare stat = … } } }", "state")}`,
     ]);
     const table = '{ method = "match", metod = 1, replay = { chance = 1, chnce = 1 }, keyframes = { { offst = "1" } }, rest = { state = "off", screen = { state = "off" } } }';
     await inBothModes(HERO + inScene(`& local made = new hero({ p = ${table} })`, "Got {made.p}."), [
-      "metod: Cannot add property `metod` to morph. Did you mean `method`?",
-      "chnce: Cannot add property `chnce` to morph. Did you mean `chance`?",
-      "offst: Cannot add property `offst` to morph. Did you mean `offset`?",
-      "state: Cannot add property `state` to morph",
+      `metod: ${undeclaredProperty("metod", "morph", "method")}`,
+      `chnce: ${undeclaredProperty("chnce", "morph", "chance")}`,
+      `offst: ${undeclaredProperty("offst", "morph", "offset")}`,
+      `state: ${undeclaredProperty("state", "morph")}`,
     ]);
   });
 
@@ -158,10 +161,10 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
     const wrong = tables("zom", "opacty", "stager_delay");
     for (const script of [written, given]) {
       await inBothModes(script(right), []);
-      for (const mode of ["", STRICT]) expect((await reports(mode + script(wrong))).map((report) => report.replace(/ To add it on purpose.*/, "")), mode).toEqual([
-        "zom: Cannot add property `zom` to framing. Did you mean `zoom`?",
-        "opacty: Cannot add property `opacty` to texteffect. Did you mean `opacity`?",
-        "stager_delay: Cannot add property `stager_delay` to texteffect. Did you mean `stagger_delay`?",
+      for (const mode of ["", STRICT]) expect((await reports(mode + script(wrong))).map(named), mode).toEqual([
+        "zom for zoom",
+        "opacty for opacity",
+        "stager_delay for stagger_delay",
       ]);
     }
   });
@@ -183,9 +186,9 @@ describe("a block over a property that holds a framing or a texteffect (I-4799)"
       unknown("opacity", undefined, "animation"),
     ]);
     const table = 'effect = { keyframes = { ["from"] = { opacity = 0 }, frm = { opacity = 1 } } }';
-    const meant = "frm: Cannot add property `frm` to texteffect. Did you mean `from`?";
+    const meant = `frm: ${undeclaredProperty("frm", "texteffect", "from")}`;
     const inTable = await reports(HELD + ann(table) + END);
-    expect(inTable.map((report) => report.replace(/ To add it on purpose.*/, ""))).toEqual([meant]);
+    expect(inTable.map(named)).toEqual(["frm for from"]);
     await inBothModes(HELD + inScene(`& local made = new hero({ ${table} })`, "Got {made.effect}."), [meant]);
   });
 });

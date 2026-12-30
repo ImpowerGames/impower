@@ -1,15 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const CHOICE_MARK = "must appear inside a `choose ... end` block";
 const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices";
-const UNKNOWN_NAME = "Cannot find variable named `qqq`";
+const UNKNOWN_NAME = coded("unresolved-variable", { name: "qqq" });
 
 const scene = (body: string) =>
   `store n = 0\n-> s\nscene s\n${body}\n  Done.\n  fin\nend\n`;
 
 const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d ?? {});
 
 const diagnosticRanges = (source: string, fragment: string) => {
   const uri = "file:///main.sd";

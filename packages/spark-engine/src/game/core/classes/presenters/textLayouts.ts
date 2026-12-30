@@ -3,6 +3,7 @@ import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import type { LineLabels } from "@impower/sparkdown/src/compiler/syntax";
 import {
+  ALWAYS_OPEN_LAYOUTS,
   BUILT_IN_LAYOUTS,
   OWN_LAYOUTS,
   TEXT_BOX_LAYOUTS,
@@ -93,14 +94,14 @@ export function initialLayouts(
   mode: StartingDisplayMode = game.startingDisplayMode,
 ): string[] {
   const ui = game.module.ui;
-  const opened = ["main"];
+  const opened = [...ALWAYS_OPEN_LAYOUTS];
   for (const name of configuredInitialLayouts(game, mode)) {
     if (typeof name !== "string" || !name || opened.includes(name) || showsInsideAnother(ui.catalog.tree, name)) {
       continue;
     }
     if (
       ui.catalog.defaultPath(name).some((layout) => ui.layoutHolds(layout, DIALOGUE_BOX_ELEMENTS, true)) &&
-      holdsPresentedText(game, "main", ui)
+      ALWAYS_OPEN_LAYOUTS.some((layout) => holdsPresentedText(game, layout, ui))
     ) {
       continue;
     }

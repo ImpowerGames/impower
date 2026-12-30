@@ -16,12 +16,12 @@ define image.a {
   src = "https://example.com/a.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

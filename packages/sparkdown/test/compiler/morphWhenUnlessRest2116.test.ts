@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
-import { reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
@@ -517,7 +517,7 @@ scene start
   [[bunny:closed:mouth.mostly_closed]]
 end
 `;
-    const found = diagnosticsOf(text, [{ name: "bunny", svg: portrait }]).filter((d) => d.message.includes("so `eyes.closed` does not show"));
+    const found = diagnosticsOf(text, [{ name: "bunny", svg: portrait }]).filter((d) => isCoded(d.message, "hidden-look-option"));
     const line = withStart(text).split("\n").findIndex((l) => l.includes("[[bunny:closed:mouth.mostly_closed]]"));
     expect(found).toEqual([expect.objectContaining({ line, character: 10, text: "closed", severity: 2 })]);
   });
@@ -528,12 +528,9 @@ scene start
   [[bunny:eyes.closed]]
 end
 `;
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("`blink`") && d.line === 23);
+    const found = diagnosticsOf(text).filter((d) => isCoded(d.message, "hidden-look-option") && d.line === 23);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ severity: 2 });
-    expect(found[0]!.message).toContain("`eyes`");
-    expect(found[0]!.message).toContain("`open`");
-    expect(found[0]!.message).toContain("`unless`");
+    expect(found[0]).toMatchObject({ severity: 2, message: coded("hidden-look-option", { morph: "blink", group: "eyes", rest: "open", choice: "closed" }) });
   });
 
   test("a choice the art's `default` makes is not reported, nor is a choice equal to the rest", () => {
@@ -563,7 +560,7 @@ scene start
 end
 `;
     const lines = text.split("\n");
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
+    const found = diagnosticsOf(text).filter((d) => isCoded(d.message, "hidden-look-option"));
     expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define filteredimage.bunny_shut"))]);
   });
 
@@ -578,7 +575,7 @@ scene start
   [[bunny_look:eyes.closed]]
 end
 `;
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
+    const found = diagnosticsOf(text).filter((d) => isCoded(d.message, "hidden-look-option"));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: "eyes.closed", line: text.split("\n").findIndex((line) => line.includes("[[bunny_look:eyes.closed]]")) });
   });

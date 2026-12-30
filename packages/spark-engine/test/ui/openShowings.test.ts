@@ -16,23 +16,25 @@ describe("OpenShowings", () => {
     showings.record([open("chat")]);
     const then = [{ ...open("note"), auto: true as const }];
     expect(showings.openLayoutsAfter(then)).toEqual([
+      { path: ["stage"] },
       { path: ["main"] },
+      { path: ["curtain"] },
       { path: ["phone", "chat"] },
       { path: ["note"], auto: true },
     ]);
-    expect(showings.openedLayoutsAfter(then)).toEqual(["main", "phone", "chat", "note"]);
-    expect(showings.showingsAfter(then)).toEqual(["main", "phone", "phone/chat", "note"]);
+    expect(showings.openedLayoutsAfter(then)).toEqual(["stage", "main", "curtain", "phone", "chat", "note"]);
+    expect(showings.showingsAfter(then)).toEqual(["stage", "main", "curtain", "phone", "phone/chat", "note"]);
     expect(showings.autoShowingsAfter(then)).toEqual(["note"]);
-    expect(showings.showingsAfter([])).toEqual(["main", "phone", "phone/chat"]);
+    expect(showings.showingsAfter([])).toEqual(["stage", "main", "curtain", "phone", "phone/chat"]);
     expect(store.state.layout).toEqual([{ path: ["phone", "chat"] }]);
   });
 
   test("a line that a page shows is not shown by the textbox", () => {
     const { showings } = layoutRecords();
     showings.record([open("textbox"), open("textstream")]);
-    expect(showings.showingsAfter([])).toEqual(["main", "textbox", "textbox/dialogue", "textstream"]);
-    expect(showings.lineShowingsAfter([])).toEqual(["main", "textstream"]);
-    expect(showings.lineShowingsAfter([close("textstream")])).toEqual(["main", "textbox", "textbox/dialogue"]);
+    expect(showings.showingsAfter([])).toEqual(["stage", "main", "curtain", "textbox", "textbox/dialogue", "textstream"]);
+    expect(showings.lineShowingsAfter([])).toEqual(["stage", "main", "curtain", "textstream"]);
+    expect(showings.lineShowingsAfter([close("textstream")])).toEqual(["stage", "main", "curtain", "textbox", "textbox/dialogue"]);
   });
 
   test("names what a beat closes, after the instructions that ran before it", () => {

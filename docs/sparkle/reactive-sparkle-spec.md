@@ -179,18 +179,17 @@ A leading name turns a generic container into a named, styleable node (this is t
 dialogue/stage pattern the production `ui.sd` uses):
 
 ```
-replace layout main {
-  stage {
-    backdrop { image "black" }
-    portrait #clear {
-      mask.shadow_1
-      image
-    }
+replace layout stage {
+  backdrop { image "black" }
+  portrait #clear {
+    mask.shadow_1
+    image
   }
 }
 ```
 
-`stage` / `backdrop` / `portrait` are builtin structural styles (§7). `mask.shadow_1` is a
+`stage` is the builtin layout that holds the story's pictures; its style carries the looks of
+`backdrop` and `portrait` (§7). `mask.shadow_1` is a
 `mask` element carrying class `shadow_1`. `image "black"` is an `image` whose source is
 `black`.
 

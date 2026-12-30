@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { getThemeVariableName } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const OVERRIDE = "rgb(1,2,3)";
 const URI = "file:///override.sd";
@@ -28,9 +29,7 @@ function diagnose(src: string): string[] {
   for (const docDiags of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiags as any[]) {
       messages.push(
-        typeof d?.message === "string"
-          ? d.message
-          : (d?.message?.value ?? JSON.stringify(d)),
+        reportText(d),
       );
     }
   }
@@ -112,7 +111,7 @@ describe("overriding a builtin colour token", () => {
       ),
     );
     expect(messages).toContain(
-      "Redefinition of color `brandy`, previously defined at line 1. Use `override color.brandy { … }` to change it.",
+      coded("redefinition", { definition: "color `brandy`", line: 1, form: "override color.brandy { … }" }),
     );
   });
 
@@ -121,7 +120,7 @@ describe("overriding a builtin colour token", () => {
       source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
     expect(messages).toContain(
-      "Redefinition of color `slate80`, previously defined in the built-in definitions. Use `override color.slate80 { … }` to change it.",
+      coded("redefined-builtin", { definition: "color `slate80`", form: "override color.slate80 { … }" }),
     );
     expect(messages.filter((m) => /Duplicate identifier/i.test(m))).toEqual([]);
   });

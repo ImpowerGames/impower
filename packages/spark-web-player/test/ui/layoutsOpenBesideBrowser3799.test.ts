@@ -535,7 +535,7 @@ end
     );
   }, 120_000);
 
-  test("a layout opened again while it still leaves is on screen when both fades have ended, also after the browser has collected them", async () => {
+  test("a layout opened again while it still leaves takes the old one's place, and is on screen when its fade has ended, also after the browser has collected it", async () => {
     await inPage(
       OVER(`[[open save]]
 <speed=0>One.
@@ -551,7 +551,8 @@ end
           return (await call<Moment[]>(page, "watch", [".saved"], 40)).at(-1)!.seen[".saved"]!;
         };
         const again = await call<Moment[]>(page, "press", [".saved"], 1300);
-        expect(seenOf(again, ".saved").some((all) => all.length === 2)).toBe(true);
+        expect(Math.max(...seenOf(again, ".saved").map((all) => all.length))).toBe(1);
+        expect(new Set(seenOf(again, ".saved").flatMap((all) => all.map(({ id }) => id))).size).toBe(2);
         expect(await collect()).toMatchObject([{ shown: 1, leaving: false }]);
         await call(page, "press", [], 500);
         expect(await collect()).toEqual([]);

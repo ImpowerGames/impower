@@ -56,7 +56,7 @@ function quit_game() end
 
 - **The layout's name** (like `main`) identifies it.
 - **`replace`** puts your layout in the place of one that already exists. Sparkdown has a `main` layout of its own, so yours needs the word; a layout with a new name is written without it.
-- **A layout named `main` shows automatically** when the game starts. Other layouts are shown on demand — see [Layouts & Navigation](./Layouts.md). A layout named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
+- **A layout named `main` shows automatically** when the game starts, over the pictures in the built-in [`stage` layout](./Layouts.md#the-stage-and-the-curtain). Other layouts are shown on demand — see [Layouts & Navigation](./Layouts.md). A layout named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
 - **Everything between `{` and `}`** is the element tree.
 
 Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.toolbar { … }`, and `layout` and `component` are declared with their own keyword, as in `layout settings { … }`. To change one that already exists, see [Changing an existing definition](./AnimationTheme.md#changing-an-existing-definition). The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
@@ -113,7 +113,7 @@ The first word of an element names it. A built-in element (`text`, `button`, …
 
 ```sparkdown
 layout hud {
-  stage {
+  panel {
     toolbar {
       button "Map" @click=open_map
       button "Bag" @click=open_bag
@@ -126,7 +126,7 @@ function open_map() end
 function open_bag() end
 ```
 
-Here `stage` and `toolbar` are plain containers. A name is also a class, so `define style.toolbar { … }` styles the toolbar (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
+Here `panel` and `toolbar` are plain containers. A name is also a class, so `define style.toolbar { … }` styles the toolbar (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
 
 > **Layout classes, not elements.** `row`, `column`, `stack`, and `overlay` aren't
 > elements — they're built-in **classes** that set how an element arranges its children
@@ -268,11 +268,9 @@ Some props belong to the game itself and set no look: `#clear`, described next, 
 A prop written with no value, such as `#clear`, is switched on. `#clear` decides how long the content the story writes into an element lasts:
 
 ```sparkdown
-replace layout main {
-  stage {
-    backdrop { image }
-    portrait #clear { image }
-  }
+replace layout stage {
+  backdrop { image }
+  portrait #clear { image }
 }
 ```
 

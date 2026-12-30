@@ -1,4 +1,7 @@
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { closeMatchDataOf, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
+import { UNRESOLVED_PATH_CODES } from "../../diagnostics/unresolvedNames";
+import diagnostics from "../../diagnostics/unresolvedNames.diagnostics.ts";
 import { type ConfigField, defineReadingContext, readDefine } from "../../lower/define/configDefineReading";
 import { withoutCasts } from "../../lower/expression/lowerExpression";
 import { pathNames } from "../../lower/expression/pathNames";
@@ -6,13 +9,13 @@ import { rangeOf } from "../../lower/luau/luauAst";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { readsLocal } from "../../typecheck/bridge/bodyLocals";
-import { DiagnosticSeverity, UNRESOLVED_PATH_CODE } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY, READ_FIELD } from "../inputTables";
-import { REFERENCE_CODES } from "../referenceValidator";
+import referenceDiagnostics from "../referenceValidator.diagnostics.ts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { isNamedByType, isRecursiveType, knownProperty, readableProperties, takesNewKeys } from "../tables/definitionProperties";
 import { isDefined, isDefinitionKind } from "./amendTargets";
-import { oneOf } from "./definitionProperties";
+import { listedMatches } from "./definitionProperties";
 
 const hasUnlistedNames = (read: ProjectReadView, kind: string): boolean =>
   kind === "layer" || isFileAssetType(kind) || isRecursiveType(read, kind);
@@ -58,6 +61,19 @@ function missingPath(read: ProjectReadView, path: readonly string[]): MissingPat
   return undefined;
 }
 
+function missingReports(path: string, closest: readonly string[]): { report: Reported; reportOverError: Reported } {
+  const [match] = closest;
+  if (match === undefined) {
+    return { report: report(diagnostics["unresolved-path"], { path }), reportOverError: report(diagnostics["refused-path"], { path }) };
+  }
+  if (closest.length === 1) {
+    const values = { path, match };
+    return { report: report(diagnostics["unresolved-path-with-match"], values), reportOverError: report(diagnostics["refused-path-with-match"], values) };
+  }
+  const values = { path, matches: listedMatches(closest) };
+  return { report: report(diagnostics["unresolved-path-with-matches"], values), reportOverError: report(diagnostics["refused-path-with-matches"], values) };
+}
+
 export const DEFINITION_VALUES: StatementValidator<NodeView> = {
   name: "definition-values",
   items: { nodes: ["LuauDefine"] },
@@ -73,22 +89,17 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
         const { from, to } = rangeOf(expr.location, defineReadingContext(define, text));
         if (!missing || readsLocal(define, text, from)) return [];
         const unresolved = path.join(".");
-        const problem = `Cannot find item or path named \`${unresolved}\``;
         const { closest, isCertain } = missing;
         const [match, ...others] = closest;
+        const reports = missingReports(unresolved, closest);
         return [
           {
-            kind: "diagnostic",
-            from: from - define.from + node.from,
-            to: to - define.from + node.from,
-            code: UNRESOLVED_PATH_CODE,
-            severity: DiagnosticSeverity.Warning,
-            message: match ? `${problem}. Did you mean ${oneOf(closest)}?` : problem,
+            ...validationDiagnostic(reports.report, from - define.from + node.from, to - define.from + node.from),
+            reportOverError: reports.reportOverError,
             data: { unresolved, ...(match ? closeMatchDataOf(text(from, to), match, others) : {}) },
-            supersedes: [UNRESOLVED_PATH_CODE],
-            keepsSupersededSeverity: true,
+            supersedes: UNRESOLVED_PATH_CODES,
             ...(isCertain ? {} : { onlySuperseding: true as const }),
-            suppressedBy: [REFERENCE_CODES.propertyType],
+            suppressedBy: [referenceDiagnostics["property-type"].code],
           },
         ];
       };

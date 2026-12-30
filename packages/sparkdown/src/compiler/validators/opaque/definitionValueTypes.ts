@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
-import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
+import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { isNil } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
@@ -13,10 +13,12 @@ import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes"
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit, type TableGiven } from "../../typecheck/bridge/LuauDocumentChecker";
 import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
-import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
+import { branchesOf, givesFunctionByLogic, mayGiveNil, withBranches, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
 import { messagePlace } from "../../typecheck/bridge/unitDiagnostics";
 import {
+  AstExprBinary,
+  AstExprConstantBool,
   AstExprConstantNil,
   AstExprConstantNumber,
   AstExprConstantString,
@@ -32,11 +34,15 @@ import {
   AstStatBlock,
   AstStatFunction,
   AstStatLocal,
+  AstTypeOptional,
   AstTypeReference,
+  AstTypeSingletonBool,
+  AstTypeSingletonString,
   AstTypeTable,
   AstTypeTypeof,
   AstTypeUnion,
   AstTableAccess,
+  BinaryOp,
   QuoteStyle,
   TableItemKind,
   visitAst,
@@ -46,7 +52,7 @@ import {
   type AstType,
 } from "../../typecheck/luau/Ast";
 import { Location, Position } from "../../typecheck/luau/Location";
-import { LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range } from "../../types/diagnosticTypes";
+import type { Range } from "../../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
@@ -54,9 +60,11 @@ import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type NamedI
 import { levelsAt, namesKey, takesAnyKey } from "../tables/heldDefinitions";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
-import { givesNil, isList, LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
+import { givesNil, isList, listGaps } from "./definitionLists";
 import type { StatementPlace } from "./heldFields";
-import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
+import listDiagnostics from "./definitionLists.diagnostics.ts";
+import { numbersOutOfRange, outOfRangeReport, type Schemas } from "./definitionRanges";
+import diagnostics from "./definitionValueTypes.diagnostics.ts";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 
@@ -143,10 +151,24 @@ function typeAt(type: string, { declaredIn, path, inner }: ExpectedType): AstTyp
   return new AstTypeTypeof(HIDDEN, inner.reduce(within, place));
 }
 
+function kindTypeAt(type: string, { declaredIn, path, inner }: ExpectedType): AstTypeTypeof {
+  const definition = declaredIn === KIND_DEFAULTS ? valueOfType(HIDDEN, typeNamed(type)) : named(new AstExprGlobal(HIDDEN, type), declaredIn);
+  return new AstTypeTypeof(HIDDEN, [...path, ...inner].reduce(within, definition));
+}
+
 export const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
 export const valueOfType = (location: Location, type: AstType): AstExpr =>
   new AstExprTypeAssertion(location, new AstExprTypeAssertion(location, new AstExprConstantNil(location), typeNamed("any")), type);
+
+const isTextType = (written: AstType): boolean => written instanceof AstTypeSingletonString || (written instanceof AstTypeReference && written.name === SCALAR_NAMES["s"]);
+
+function valueOfTypes(location: Location, types: readonly AstType[]): AstExpr {
+  const [type, ...others] = types;
+  if (others.length > 0) return valueOfType(location, new AstTypeUnion(HIDDEN, [...types]));
+  if (type instanceof AstTypeSingletonString) return new AstExprConstantString(location, type.value, QuoteStyle.QuotedSimple);
+  return type instanceof AstTypeSingletonBool ? new AstExprConstantBool(location, type.value) : valueOfType(location, type!);
+}
 
 function tableShape(fields: readonly ConfigField[], location: Location): AstExprTable {
   const shapeOf = (value: ConfigValue): AstExpr => {
@@ -192,6 +214,7 @@ interface WrittenPlace {
 const endsOf = (expr: AstExpr): AstExpr[] => [expr, ...branchesOf(expr).flatMap(endsOf)];
 
 function globalAt(expr: AstExpr): string | undefined {
+  if (expr instanceof AstExprGroup) return globalAt(expr.expr);
   if (expr instanceof AstExprIndexName) return globalAt(expr.expr);
   return expr instanceof AstExprGlobal ? expr.name : undefined;
 }
@@ -242,7 +265,7 @@ const tableWith = (table: Location, values: readonly Location[]): TableGiven => 
 
 interface CheckedValue {
   statement: AstStat;
-  message: string | undefined;
+  report: Reported | undefined;
 }
 
 export interface KindValue {
@@ -251,9 +274,8 @@ export interface KindValue {
 }
 
 export interface DefinitionWarning {
-  code: string;
   range: Range;
-  message: string;
+  report: Reported;
 }
 
 export interface CheckedDocument {
@@ -276,6 +298,7 @@ interface ValueSurroundings {
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
   private readonly tablesGiven: Location[] = [];
+  private readonly textsGiven: { whole: Location; texts: readonly Location[] }[] = [];
 
   constructor(
     private readonly reading: CheckedReading,
@@ -294,13 +317,16 @@ class DefinitionValues {
     if (this.found.length === 0) return [];
     const found = inOrder(this.found.map((checked) => ({ ...checked, location: checked.statement.location })));
     const { line } = found[0]!.location.begin;
-    const messages = new Map(found.flatMap(({ location, message }): [string, string][] => (message ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), message]] : [])));
+    const messages = new Map(found.flatMap(({ location, report }): [string, Reported][] => (report ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), report]] : [])));
     const written = statementsUnit("definitionValue", found.map(({ statement }) => statement), []);
     const unit = { ...written, lines: written.lines.map((at) => this.places.documentLine(at)) };
-    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flat()].join(NEXT_TYPE);
+    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flatMap(([place, { code, message }]) => [place, code, message.value])].join(NEXT_TYPE);
     const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
     const values = unit.root.body.map(({ location }) => movedUp(location, line));
-    const tablesGiven = this.tablesGiven.map((given) => tableWith(movedUp(given, line), values));
+    const tablesGiven = [
+      ...this.tablesGiven.map((given) => tableWith(movedUp(given, line), values)),
+      ...this.textsGiven.map(({ whole, texts }): TableGiven => ({ table: movedUp(whole, line), values: texts.map((text) => movedUp(text, line)) })),
+    ];
     return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }), ...(tablesGiven.length > 0 && { tablesGiven }) }];
   }
 
@@ -441,8 +467,11 @@ class DefinitionValues {
     if (value.reported || this.readsLocals(value.expr)) return;
     const { location } = value.expr;
     const written = this.textAt(location);
-    const elsewhere = this.typeOfValue(value.expr, path, written);
-    if (elsewhere) this.add(valueOfType(location, typeNamed(elsewhere)), new AstTypeTypeof(HIDDEN, place));
+    const known = this.knownValue(value.expr);
+    if (known) this.keepFromMark(value);
+    const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
+    const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
+    if (given) this.add(given, new AstTypeTypeof(HIDDEN, place));
   }
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
@@ -456,21 +485,66 @@ class DefinitionValues {
     const written = this.textAt(expr.location);
     if (time !== undefined) {
       const key = path.at(-1)!;
-      return this.add(expr, typeNamed("number"), takesTimeMessage(key, "0.5"));
+      return this.add(expr, typeNamed("number"), report(diagnostics["text-as-time"], { property: key, time: "0.5" }));
     }
     if (expected.written === "" && this.isString(expr, path, written)) {
       const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
-      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), wantsBlockMessage(block));
+      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), reportUpstream("TypeMismatch", "warning", `Expected this to be '${block}', but got 'string'`));
     }
+    this.valueFits(expr, expected, path, clears);
+  }
+
+  private valueFits(expr: AstExpr, expected: ExpectedType, path: readonly string[], clears: boolean): void {
+    const written = this.textAt(expr.location);
     const place = this.typeGiven(expr, expected, path);
+    const given = this.withKnownValues(expr);
+    const isLiteral = literalType(given) !== undefined;
     const elsewhere = this.typeOfValue(expr, path, written);
-    const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : literalType(expr) === undefined && (this.assigned(path, written)?.storyText ?? true);
+    const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : !isLiteral && (this.assigned(path, written)?.storyText ?? true);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
-    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
+    const value = isEmpty ? new AstExprTable(expr.location, []) : elsewhere && given === expr ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(given, keepsWords);
     const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     this.add(value, this.typeTaking(place, expected, mayBeText, mayBeNil));
+    if (annotation === undefined || takesNoTable(expected)) return;
+    for (const text of this.textsIn(expr)) this.add(text, kindTypeAt(this.target.type, expected));
+  }
+
+  private textsIn(expr: AstExpr): AstExpr[] {
+    if (expr instanceof AstExprGroup) return this.textsIn(expr.expr);
+    const text = this.textGiven(expr);
+    if (!text && expr instanceof AstExprTable) return [];
+    const branches = branchesOf(expr);
+    const isOr = expr instanceof AstExprBinary && expr.op === BinaryOp.Or;
+    const isAnd = expr instanceof AstExprBinary && expr.op === BinaryOp.And;
+    const given = isAnd ? branches.slice(1) : isOr && this.startingTypes(branches[0]!)?.every(isTextType) ? branches.slice(0, 1) : branches;
+    const texts = text ? [text] : given.flatMap((branch) => this.textsIn(branch));
+    if (texts.length > 0) this.textsGiven.push({ whole: expr.location, texts: texts.map(({ location }) => location) });
+    return texts;
+  }
+
+  private textGiven(expr: AstExpr): AstExpr | undefined {
+    const types = this.startingTypes(expr)?.filter(isTextType) ?? [];
+    return types.length > 0 ? valueOfTypes(expr.location, types) : undefined;
+  }
+
+  private withKnownValues(expr: AstExpr): AstExpr {
+    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch)) : (this.knownValue(expr) ?? expr);
+  }
+
+  private knownValue(expr: AstExpr): AstExpr | undefined {
+    if (globalAt(expr) === undefined) return undefined;
+    const types = this.startingTypes(expr);
+    if (!types || types.every((type) => type instanceof AstTypeOptional)) return undefined;
+    const value = valueOfTypes(expr.location, types);
+    return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
+  }
+
+  private startingTypes(expr: AstExpr): readonly AstType[] | undefined {
+    const { held, isType } = this.document.definitions;
+    const global = globalAt(expr);
+    return global !== undefined && isType(global) ? undefined : held.startingTypes(this.around.statement, this.document.uri, expr);
   }
 
   private typeTaking(place: AstType, expected: ExpectedType, mayBeText: boolean, mayBeNil: boolean): AstType {
@@ -561,6 +635,7 @@ class DefinitionValues {
     const global = globalAt(expr);
     if (global === undefined || this.document.ownGlobals.has(global) || this.document.definitions.isType(global)) return undefined;
     const starting = this.storeValue(expr);
+    if (this.around.statement === undefined && starting?.type !== "t" && this.startingTypes(expr)?.length !== 1) return undefined;
     if (starting?.type !== undefined || starting?.holdsNumber) return this.reading.readsNumbers && starting.holdsNumber ? "number" : SCALAR_NAMES[starting.type ?? ""];
     const assigned = this.assigned(path, written);
     if (!assigned || !SCALARS.has(assigned.typeOf)) return undefined;
@@ -581,10 +656,10 @@ class DefinitionValues {
     this.add(value, typeAt(this.target.type, expected));
   }
 
-  private add(value: AstExpr, type: AstType, message?: string): void {
+  private add(value: AstExpr, type: AstType, report?: Reported): void {
     const { location } = value;
     const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, type);
-    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), message });
+    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), report });
   }
 }
 
@@ -611,17 +686,17 @@ function warningsIn(reading: PlacedReading, target: DefinedTarget, { text, error
     const { line, column } = cache.lineIndex(text).position(at + offset);
     return { line, character: column };
   };
-  const warning = (code: string, { from, to }: { from: number; to: number }, message: string): DefinitionWarning[] => {
+  const warning = ({ from, to }: { from: number; to: number }, report: Reported): DefinitionWarning[] => {
     const range = { start: positionOf(from), end: positionOf(to) };
-    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ code, range, message }];
+    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ range, report }];
   };
   const outOfRange = numbersOutOfRange(reading.fields, target, schemas).flatMap((found) => {
     const { field } = found;
     const type = reading.annotations.get(field)?.type;
     if (type && field.value.kind === "scalar" && isMistakenFor(field.value.expr, type)) return [];
-    return warning(OUT_OF_RANGE_CODE, field.value.span, outOfRangeMessage(found));
+    return warning(field.value.span, outOfRangeReport(found));
   });
-  const gaps = listGaps(reading.fields, target, definitions.view).flatMap(({ line, numberKey }) => warning(LIST_GAP_CODE, numberKey?.span ?? line, LIST_GAP_MESSAGE));
+  const gaps = listGaps(reading.fields, target, definitions.view).flatMap(({ line, numberKey }) => warning(numberKey?.span ?? line, report(listDiagnostics["list-gap"])));
   return [...outOfRange, ...gaps];
 }
 

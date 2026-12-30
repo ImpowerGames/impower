@@ -122,8 +122,8 @@ const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
 );
 
 const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(
-  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|materialize|validators|inspector|inkjs",
-  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains, messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
+  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|inkjs",
+  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains (a validator's *.diagnostics.ts table aside), messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
 );
 
 const COMPILER_NO_ROUTE_MESSAGE =
@@ -285,8 +285,8 @@ const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
 
 const STORY_SYNTAX = (rootBarrelPattern) =>
   importFormSyntax(
-    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|materialize|validators|inspector|morph|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
-    "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages, morph, compiler/lint nor compiler/typecheck there.",
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|morph|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages (a validator's *.diagnostics.ts table aside), morph, compiler/lint nor compiler/typecheck there.",
   );
 
 const MATERIALIZE_SYNTAX = (rootBarrelPattern) =>

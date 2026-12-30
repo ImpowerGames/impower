@@ -104,26 +104,30 @@ const holdStop = (
     queued: game.module.interpreter.hasQueuedBeats,
   });
 
+const playsStory = ({ game }: GameInternals): boolean =>
+  game.state === "running" && !game.context.system.previewing;
+
 const sceneHost = (
-  { game, eachModule }: GameInternals,
+  internals: GameInternals,
   parts: GameCollaborators,
+  recordsSceneArrivals: boolean,
 ): SceneHost => ({
   get observes() {
-    return !game.destroyed && !parts.planner.simulating;
+    return !internals.game.destroyed && !parts.planner.simulating;
+  },
+  get recordsArrivals() {
+    return recordsSceneArrivals && playsStory(internals);
   },
   get positions() {
     return parts.runner.positions;
   },
   entered: ({ scene, previous, stack }) => {
-    eachModule((module) => module.onEnterScene(scene, previous, stack));
-    if (
-      parts.saves.savesSceneEntries &&
-      game.state === "running" &&
-      !game.context.system.previewing
-    ) {
+    internals.eachModule((module) => module.onEnterScene(scene, previous, stack));
+    if (parts.saves.savesSceneEntries && playsStory(internals)) {
       parts.saves.noteSceneEntry(scene);
     }
   },
+  arrived: (scene) => parts.history.noteArrival(scene, parts.saves.sceneArrival()),
 });
 
 const beatHost = (
@@ -558,7 +562,10 @@ export const createCollaborators = (
   );
   parts.breakpoints = new BreakpointRegistry(view, vm);
   parts.inspector = new DebugInspector(vm, view, debugHost(internals, parts));
-  parts.scenes = new SceneObserver(view, sceneHost(internals, parts));
+  parts.scenes = new SceneObserver(
+    view,
+    sceneHost(internals, parts, options.recordsSceneArrivals ?? false),
+  );
   parts.beats = new BeatPresenter(
     vm,
     beatHost(internals, parts),

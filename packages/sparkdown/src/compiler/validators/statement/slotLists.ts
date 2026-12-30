@@ -1,17 +1,15 @@
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isBuiltInLineKind } from "../../syntax/contentKinds";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { openDirective } from "../../syntax/slotLists";
 import { OWN_LAYOUTS } from "../../syntax/variantLayouts";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { LINE_TARGET } from "../inputTables";
 import { LAYOUT_VARIANT_CLAIMS } from "../project/layoutChecks";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { LAYOUT_LIST_CYCLE, LAYOUT_PATHS_TO } from "../tables/slotLists";
-
-export const SLOT_CYCLE_CODE = "slot-cycle";
-
-export const SLOT_KIND_CODE = "slot-kind";
+import diagnostics from "./slotLists.diagnostics.ts";
 
 const TEXT_BOX = "textbox";
 
@@ -40,16 +38,7 @@ export const SLOT_CYCLES: StatementValidator<NodeView, SlotEntry> = {
     if (!cycle) return [];
     const lists = cycle.slice(1).map((entry, index) => `\`${cycle[index]}\` lists \`${entry}\``);
     const chain = [lists[0], ...cycle.slice(2).map((entry) => `which lists \`${entry}\``)].join(", ");
-    return [
-      {
-        kind: "diagnostic",
-        from: node.from,
-        to: node.to,
-        code: SLOT_CYCLE_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `\`${layout}\` cannot show inside itself: ${chain}` },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["slot-cycle"], { layout, chain }), node.from, node.to)];
   },
 };
 
@@ -68,20 +57,13 @@ export const SLOT_KINDS: GroupValidator<SlotEntry> = {
     const paths = read.get(LAYOUT_PATHS_TO, layout);
     const [first] = paths;
     if (!first || paths.length < 2 || paths.some((path) => path.slice(0, -1).includes(TEXT_BOX))) return [];
-    const places = paths.map((path) => `\`${path.slice(0, -1).join(" to ")}\``);
-    const listed = `\`${layout}\` is listed in ${places.slice(0, -1).join(", ")} and ${places.at(-1)}`;
-    const text = layout === MENU_LAYOUT ? "a menu" : "a line";
-    const value = `${listed}, so ${text} cannot tell which to open: list it in one, or open the one you want first, as \`${openDirective(first)}\``;
-    return entries.map(
-      ({ from, to }, fact): GroupOutcome => ({
-        kind: "diagnostic",
-        fact,
-        from,
-        to,
-        code: SLOT_KIND_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value },
-      }),
-    );
+    const places = paths.map((path) => path.slice(0, -1).join(" to "));
+    const listed = report(diagnostics[layout === MENU_LAYOUT ? "slot-kind-of-menu" : "slot-kind"], {
+      layout,
+      paths: places.slice(0, -1).map((path) => `\`${path}\``).join(", "),
+      path_last: places.at(-1)!,
+      directive: openDirective(first),
+    });
+    return entries.map(({ from, to }, fact): GroupOutcome => ({ ...validationDiagnostic(listed, from, to), fact }));
   },
 };

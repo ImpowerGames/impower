@@ -19,16 +19,16 @@ import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { pictureLineAnimations, type AnimationContext } from "../utils/lineAnimations";
+import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
-import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
+import { nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
 import type { ImagePort } from "./ImagePort";
 import { SentPictures, type PictureRequest } from "./SentPictures";
 
 export interface ImageParts {
   readonly store: UIStateStore;
-  readonly tree: Pick<ElementTree, "clearReach" | "textElements">;
+  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "textElements">;
   readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "markedPaths">;
   readonly clears: Pick<LiveClears, "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
   readonly pictures: PictureResolver;
@@ -61,7 +61,7 @@ export interface ImageParts {
     | "settleMark"
     | "waitsToArrive"
   >;
-  readonly motions: Pick<BeatMotions, "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
+  readonly motions: Pick<BeatMotions, "accompany" | "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
     "composing" | "composingBeat" | "dropLeftPictures" | "exitReport" | "flush" | "knownEmpty" | "noteContent" | "onBeat" | "sendBend"
@@ -561,8 +561,19 @@ export class ImageChannel {
     const plays = this.plays(write, writing, arriving);
     const requests = this.requests(write, writing, later, { exit, leaves, plays });
     sent?.(requests);
-    this.noteForBeat(write, targetEls, writing, plays);
+    this.noteForBeat(write, targetEls, writing, plays, requests);
+    if (!write.instant) {
+      this.noteAccompanying(requests);
+    }
     return Promise.all(requests.map((request) => this.send(request, exit, beat)));
+  }
+
+  protected noteAccompanying(requests: readonly PictureRequest[]): void {
+    const animations = requests.flatMap(({ params }) => params.instructions.flatMap(({ targetAnimations = [] }) => targetAnimations));
+    const arms = new Set(animations.flatMap(({ arm }) => (arm == null ? [] : [arm])));
+    if (arms.size > 0) {
+      this._parts.motions.accompany([...arms].flatMap((arm) => this._parts.tree.findElements(arm)));
+    }
   }
 
   protected supersede(targetEls: Element[], sequence: ImageInstruction[] | null, instant: boolean): boolean {
@@ -572,11 +583,7 @@ export class ImageChannel {
     if (instant) {
       this._parts.timeline.dropExits((el) => targetEls.includes(el));
     }
-    const animateOnly = Boolean(
-      sequence &&
-        sequence.length > 0 &&
-        sequence.every((e) => e.control === "animate" && !e.assets?.length),
-    );
+    const animateOnly = onlyAnimates(sequence);
     if (sequence?.length && !animateOnly) {
       for (const el of targetEls) {
         this.overwritten.add(el);
@@ -698,6 +705,7 @@ export class ImageChannel {
     targetEls: Element[],
     writing: Element[],
     plays: boolean,
+    requests: readonly PictureRequest[],
   ): void {
     if (this._parts.motions.collectingPictures && !plays) {
       this._parts.motions.supersedeBeatPictures(targetEls);
@@ -708,6 +716,10 @@ export class ImageChannel {
           instructions: sequence ? this.resolve(sequence, true, view, elementName, revealLayer) : [],
           instant: true,
         }),
+        {
+          length: Math.max(0, ...requests.map(({ params }) => pictureWriteLength(params.instructions))),
+          replaces: !onlyAnimates(sequence),
+        },
       );
     }
   }

@@ -10,14 +10,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
+use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind};
 
-use super::frame::{FrameKind, MOST_FRAMES};
+use super::frame::{Frame, FrameKind, MOST_FRAMES};
 use super::link::{Linkage, Target};
 use super::meta::Event;
 use super::output::Around;
 use super::{Story, Vm};
-use crate::error::{CallError, Diagnostic, Fault, Raised};
+use crate::error::{CallError, Diagnostic, Fault, FlowEnd, Raised};
 use crate::heap::{Closure, ClosureId};
 use crate::host::Host;
 use crate::native::{
@@ -43,9 +43,33 @@ pub struct Called {
     pub ambient_reads: u32,
 }
 
+/// What calls a function that the VM waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Caller {
+    /// A caller outside the VM. The function it names is counted as no visit.
+    Outside,
+    /// An operator, a read, a write or a call that asks a metamethod. A metamethod is counted as a visit, but not while a call from outside runs.
+    Metamethod,
+    /// A library function, whose callbacks are counted as visits.
+    Library,
+}
+
+/// A call that the VM waits for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Waited {
+    /// What made it.
+    pub(super) caller: Caller,
+    /// How many frames the call stack held before it.
+    pub(super) depth: usize,
+    /// How many threads waited before it. A thread that the call forks waits above them.
+    pub(super) threads: usize,
+}
+
 /// A function of the script as a call enters it.
 #[derive(Clone, Copy, Debug)]
 struct Entered {
+    /// The function's symbol.
+    symbol: SymbolId,
     /// Where the function is entered.
     target: Target,
     /// How many arguments the function takes before a `...`.
@@ -55,19 +79,19 @@ struct Entered {
 }
 
 impl<H: Host> Vm<H> {
-    /// Whether `name` is the name of a function that [`Vm::call`] can run.
+    /// Whether `name` is the name of a function or a scene that [`Vm::call`] can run.
     #[must_use]
     pub fn has_function(&self, name: &str) -> bool {
         self.story.function_named(name.as_bytes()).is_some()
     }
 
-    /// Runs the function `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in.
+    /// Runs the function or the scene `name` to its return, on top of whatever the story is doing, and returns what it returned. A scene returns where its flow ends, or at a tunnel's return, and gives no value. Each argument is copied in.
     ///
     /// What the call writes to the story's line is discarded, and the story stands where it stood. A call takes no limit: it runs to its end, and tells the host that it is still running as a run does. Afterwards the story is no longer untouched.
     ///
     /// # Errors
     ///
-    /// [`CallError::UnknownFunction`] when the program defines no function of that name, and [`CallError::Paused`] when the story stands inside a line, each with nothing changed. [`CallError::Raised`] when the function raised an error: the story has then stopped, as after an error in a run.
+    /// [`CallError::UnknownFunction`] when the program defines no function and no scene of that name, and [`CallError::Paused`] when the story stands inside a line, each with nothing changed. [`CallError::Raised`] when the function raised an error: the story has then stopped, as after an error in a run.
     pub fn call(&mut self, name: &str, arguments: &[SurfaceValue]) -> Result<Called, CallError> {
         let story = &mut self.story;
         let function = story.function_named(name.as_bytes());
@@ -86,7 +110,7 @@ impl<H: Host> Vm<H> {
             let copied = story.heap.copy_in(argument);
             story.stack.push(copied);
         }
-        let done = story.call_back(&mut self.host, arguments.len());
+        let done = story.call_back(&mut self.host, arguments.len(), Caller::Outside);
         let conditions = mem::take(&mut story.conditions);
         let mut diagnostics = mem::take(&mut story.warnings);
         let ambient_reads = story.ambient_reads;
@@ -127,10 +151,10 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// The function named `name` that a caller outside the VM can call.
+    /// The function or the scene named `name` that a caller outside the VM can call.
     fn function_named(&self, name: &[u8]) -> Option<SymbolId> {
         let symbol = self.linked.function(name)?;
-        self.linked.target(symbol).map(|_| symbol)
+        self.linked.place(symbol).map(|_| symbol)
     }
 
     /// The library function named `name`, or `None` when the library the story was linked against holds none.
@@ -218,16 +242,46 @@ impl Story {
             | Value::Userdata(_)
             | Value::VarPtr(_) => return None,
         };
-        let target = self.linked.target(self.symbol_of(function)?)?;
+        let symbol = self.symbol_of(function)?;
+        let target = self.linked.target(symbol)?;
         let fixed = match closure.and_then(|closure| self.heap.closure(closure)) {
             Some(closure) => closure.arity() as usize,
             None => target.bindings.saturating_sub(usize::from(target.variadic)),
         };
         Some(Entered {
+            symbol,
             target,
             fixed,
             closure,
         })
+    }
+
+    /// The scene that `callee` names, as a call from outside the VM enters it. No other call enters a scene.
+    fn entered_scene(&self, callee: Value) -> Option<Entered> {
+        let Value::Symbol(reference) = callee else {
+            return None;
+        };
+        let symbol = self.symbol_of(reference)?;
+        let target = self.linked.place(symbol)?;
+        let fixed = target.bindings.saturating_sub(usize::from(target.variadic));
+        (target.kind == SymbolKind::Scene).then_some(Entered {
+            symbol,
+            target,
+            fixed,
+            closure: None,
+        })
+    }
+
+    /// Whether the call that `caller` makes of a function of the script counts as a visit of it, where `None` is the script itself.
+    fn counts_visit(&self, caller: Option<Caller>) -> bool {
+        match caller {
+            None | Some(Caller::Library) => true,
+            Some(Caller::Outside) => false,
+            Some(Caller::Metamethod) => {
+                let first = self.waiting.first();
+                first.is_none_or(|first| first.caller != Caller::Outside)
+            }
+        }
     }
 
     /// Spreads the call's arguments, which are the stack's values from `base` on, where they stand: each but the last is one value, and the last is each value it holds, or none when it is no value at all. The answer is how many arguments there then are.
@@ -251,8 +305,13 @@ impl Story {
         self.stack.len().saturating_sub(base)
     }
 
-    /// Enters a function of the script with the arguments that stand on the stack from `base` on: the arguments are cut or filled with nil to the function's own number, those past it are held at once for a `...`, the variables a closure captured are put beneath them, and a frame is pushed that returns to where the story stands. The line trims what the function writes, except where a caller outside the VM called it.
-    fn enter(&mut self, entered: Entered, base: usize) -> Result<(), Fault> {
+    /// Enters a function of the script with the arguments that stand on the stack from `base` on: the arguments are cut or filled with nil to the function's own number, those past it are held at once for a `...`, the variables a closure captured are put beneath them, and a frame is pushed that returns to where the story stands. The call counts as a visit of the function where `caller` is one whose calls do, except when the function calls itself. The line trims what the function writes, except where a caller outside the VM called it.
+    fn enter(
+        &mut self,
+        entered: Entered,
+        base: usize,
+        caller: Option<Caller>,
+    ) -> Result<(), Fault> {
         if self.frames.depth() >= MOST_FRAMES {
             return Err(Raised::StackOverflow.into());
         }
@@ -277,17 +336,49 @@ impl Story {
             let cells = closure.captures().iter().map(|cell| Value::VarPtr(*cell));
             self.stack.splice(base..base, cells);
         }
+        let symbol = Some(entered.symbol);
+        let calls_itself = self.frames.top().is_some_and(|top| top.symbol == symbol);
+        if !calls_itself && self.counts_visit(caller) {
+            self.visit(entered.symbol);
+        }
         let output = self.executing.map(|_| self.line.length());
+        if entered.target.kind == SymbolKind::Scene {
+            self.frames
+                .push(FrameKind::Scene, symbol, self.position, base, output);
+            return self.land(entered.target.position, 0);
+        }
         self.frames
-            .push(FrameKind::Function, self.position, base, output);
+            .push(FrameKind::Function, symbol, self.position, base, output);
         self.position = Some(entered.target.position);
         Ok(())
     }
 
-    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned. The blank text and the line ends that the function wrote last are taken off the line.
+    /// `Return`: returns from the function that is running, leaving the value on top of the stack as what it returned. The blank text and the line ends that the function wrote last are taken off the line. A return from the code that the VM waits for ends every thread that code forked, whichever of them it comes from.
+    ///
+    /// # Errors
+    ///
+    /// [`Raised::WrongEnd`] where no function is running.
     pub(super) fn return_from_function(&mut self) -> Result<(), Fault> {
+        let expected = match self.frames.top().map(|top| top.kind) {
+            Some(FrameKind::Function | FrameKind::Scene) => None,
+            Some(FrameKind::Tunnel) => Some(FlowEnd::Tunnel),
+            Some(FrameKind::Flow) | None => Some(FlowEnd::Flow),
+        };
+        if let Some(expected) = expected {
+            return Err(Raised::WrongEnd {
+                found: FlowEnd::Function,
+                expected,
+            }
+            .into());
+        }
         let result = self.pop_one()?;
-        let frame = self.frames.pop().ok_or(VmAbort::Misplaced)?;
+        let called_from = self.frames.depth().saturating_sub(1);
+        let waited = self.waiting.last().copied();
+        let frame = match waited.filter(|waited| waited.depth == called_from) {
+            Some(waited) => self.leave_waited(waited),
+            None => self.frames.pop(),
+        };
+        let frame = frame.ok_or(VmAbort::Misplaced)?;
         self.trim_output(frame.output);
         self.stack.truncate(frame.stack);
         self.stack.push(result);
@@ -295,26 +386,34 @@ impl Story {
         Ok(())
     }
 
-    /// Ends the function that the VM is waiting for, as a `Done` inside it does: the function returns no value.
+    /// Ends the function or the scene that the VM is waiting for, with every thread that it forked, as the end of its flow does: it returns no value.
     pub(super) fn finish_waited(&mut self) -> Result<(), Fault> {
-        let depth = self.waiting.last().copied().ok_or(VmAbort::Misplaced)?;
-        let frame = self.frames.unwind(depth).ok_or(VmAbort::Misplaced)?;
+        let waited = self.waiting.last().copied().ok_or(VmAbort::Misplaced)?;
+        let frame = self.leave_waited(waited);
+        let frame = frame.ok_or(VmAbort::Misplaced)?;
         self.stack.truncate(frame.stack);
         self.stack.push(Value::Void);
         self.position = frame.return_to;
         Ok(())
     }
 
-    /// Calls `callee` with the arguments that stand on the stack from `base` on. A function of the script is entered, and what any other callee returns takes the arguments' place as one value. `method` is the name the call looked the callee up by, where it is a method call.
+    /// Ends every thread that the code `waited` tells of forked, and pops its frame with those above it. The answer is the frame, or `None` where the call stack no longer holds it.
+    fn leave_waited(&mut self, waited: Waited) -> Option<Frame> {
+        while self.end_thread(waited.threads) {}
+        self.frames.unwind(waited.depth)
+    }
+
+    /// Calls `callee` with the arguments that stand on the stack from `base` on. A function of the script is entered, and what any other callee returns takes the arguments' place as one value. `method` is the name the call looked the callee up by, where it is a method call, and `caller` what the VM makes the call for, where the script does not make it itself.
     fn call(
         &mut self,
         host: &mut dyn Host,
         callee: Value,
         base: usize,
         method: Option<StringIndex>,
+        caller: Option<Caller>,
     ) -> Result<(), Fault> {
         if let Some(entered) = self.entered(callee) {
-            return self.enter(entered, base);
+            return self.enter(entered, base, caller);
         }
         match callee {
             Value::Builtin(function) => self.call_builtin(host, function, base, callee),
@@ -329,7 +428,7 @@ impl Story {
                 };
                 let arguments = self.stack.len().saturating_sub(base).saturating_add(1);
                 self.stack.splice(base..base, [handler, callee]);
-                self.call_back(host, arguments)
+                self.call_back(host, arguments, Caller::Metamethod)
             }
             Value::Nil
             | Value::Void
@@ -448,10 +547,10 @@ impl Story {
         }
         self.count_call(function);
         if let Some(replacement) = self.replacement(name, function) {
-            return self.call(host, replacement, base, None);
+            return self.call(host, replacement, base, None, None);
         }
         if let Some(own) = self.own_method(host, name, base)? {
-            return self.call(host, own, base, None);
+            return self.call(host, own, base, None, None);
         }
         self.call_builtin(host, function.id, base, Value::Builtin(function.id))
     }
@@ -512,7 +611,7 @@ impl Story {
         let function = SymbolRef::new(symbol.get(), self.program.generation());
         let entered = self.entered(Value::Symbol(function));
         self.calls = self.calls.saturating_add(1);
-        self.enter(entered.ok_or(Raised::NoTarget)?, base)
+        self.enter(entered.ok_or(Raised::NoTarget)?, base, None)
     }
 
     /// `CallVar`: calls what a variable held before the call's `arguments` arguments ran, which stands beneath them.
@@ -545,7 +644,7 @@ impl Story {
         };
         let called = self.heap.single(called);
         self.calls = self.calls.saturating_add(1);
-        self.call(host, called, base, None)
+        self.call(host, called, base, None, None)
     }
 
     /// `CallMethod`: calls the value on top of the stack as the method `name` of the call's first argument, the receiver, which stands before the other arguments or after them, as `receiver` says. The value is what the `Index` before the call looked up. A receiver whose `__namecall` takes its method calls is answered by that `__namecall`, which the lookup left unasked.
@@ -568,15 +667,20 @@ impl Story {
         let first = first.map(|first| self.heap.single(first));
         let named = first.and_then(|first| self.named_call(first));
         self.calls = self.calls.saturating_add(1);
-        self.call(host, named.unwrap_or(called), base, Some(name))
+        self.call(host, named.unwrap_or(called), base, Some(name), None)
     }
 
-    /// Calls the function that stands beneath the top `arguments` values with those values, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
+    /// Calls the function that stands beneath the top `arguments` values with those values for `caller`, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
     ///
     /// # Errors
     ///
     /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may.
-    pub(crate) fn call_back(&mut self, host: &mut dyn Host, arguments: usize) -> Result<(), Fault> {
+    fn call_back(
+        &mut self,
+        host: &mut dyn Host,
+        arguments: usize,
+        caller: Caller,
+    ) -> Result<(), Fault> {
         let floor = self.floor(arguments.saturating_add(1))?;
         if self.waiting.len() >= MOST_WAITING {
             self.stack.truncate(floor);
@@ -588,6 +692,7 @@ impl Story {
         let callee = self.stack.remove(floor);
         let callee = self.heap.single(callee);
         let depth = self.frames.depth();
+        let threads = self.threads.waiting();
         let at = (self.executing, self.running);
         let around = if self.executing.is_some() {
             Around::Line
@@ -596,8 +701,18 @@ impl Story {
         };
         let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
         let window = (!of_library).then(|| self.line.suspend(around));
-        self.waiting.push(depth);
-        let entered = self.call(host, callee, floor, None);
+        self.waiting.push(Waited {
+            caller,
+            depth,
+            threads,
+        });
+        let scene = self
+            .entered_scene(callee)
+            .filter(|_| caller == Caller::Outside);
+        let entered = match scene {
+            Some(scene) => self.enter(scene, floor, Some(caller)),
+            None => self.call(host, callee, floor, None, Some(caller)),
+        };
         let done = entered.and_then(|()| self.run_callback(host, depth));
         self.waiting.pop();
         if let Some(window) = window {
@@ -605,6 +720,7 @@ impl Story {
         }
         (self.executing, self.running) = at;
         if done.is_err() {
+            while self.end_thread(threads) {}
             if let Some(frame) = self.frames.unwind(depth) {
                 self.position = frame.return_to;
             }
@@ -621,21 +737,19 @@ impl Story {
                 let left = left.checked_sub(1);
                 self.callback_left = Some(left.ok_or(VmAbort::CallbackSteps { limit })?);
             }
-            let next = self.fetch();
-            self.count(host, next.map(|next| next.address));
-            self.perform(host, next.ok_or(VmAbort::RanOut)?)?;
+            self.advance(host)?;
             self.collect_when_wanted();
         }
         Ok(())
     }
 
-    /// Calls a function as [`Story::call_back`] does, and gives the one value it returned.
+    /// Calls a metamethod as [`Story::call_back`] does, and gives the one value it returned.
     pub(super) fn call_for_value(
         &mut self,
         host: &mut dyn Host,
         arguments: usize,
     ) -> Result<Value, Fault> {
-        self.call_back(host, arguments)?;
+        self.call_back(host, arguments, Caller::Metamethod)?;
         let returned = self.pop_one()?;
         Ok(self.heap.single(returned))
     }
@@ -651,7 +765,7 @@ impl Story {
         host: &mut dyn Host,
         arguments: usize,
     ) -> Result<(), Fault> {
-        self.call_back(host, arguments)
+        self.call_back(host, arguments, Caller::Library)
             .map_err(|fault| match fault {
                 Fault::ScriptError(error) => Fault::ScriptError(error.raised_for_library()),
                 Fault::VmAbort(abort) => Fault::VmAbort(abort),
@@ -715,7 +829,7 @@ mod tests {
     };
     use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::value::{SurfaceValue, Value};
-    use crate::vm::{Ending, RunOptions, Status, Stop, Vm};
+    use crate::vm::{Ending, RunOptions, StartTarget, Status, Stop, Vm};
 
     type Returned = Result<Vec<SurfaceValue>, String>;
 
@@ -1910,7 +2024,7 @@ mod tests {
         assert_eq!(vm.run(&one_step).stop, Stop::StepLimit);
         assert_eq!(vm.call("two", &[]), Err(CallError::Paused));
         assert!(matches!(run(&mut vm), Stop::Ended { .. }));
-        vm.start();
+        vm.start(&StartTarget::Beginning).unwrap();
 
         let raised = vm.call("fails", &[]).unwrap_err();
         assert!(matches!(raised, CallError::Raised { .. }));

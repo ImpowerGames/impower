@@ -14,12 +14,12 @@ define image.bg {
   src = "https://example.com/bg.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {

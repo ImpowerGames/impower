@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler, testStory } from "../engineUnderTest";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
 const CHAPTER = "Comments.md";
@@ -105,7 +104,7 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     "%s: nothing is reported and no comment is shown",
     (_, { shown, declared }, i) => {
       const { program, diagnostics } = compile(examples[i]!.code);
-      expect(diagnostics).toEqual(shown.length > 0 ? [] : [`1: [1] ${NO_START_SCENE_MESSAGE}`]);
+      expect(diagnostics).toEqual(shown.length > 0 ? [] : [`1: [1] ${coded("no-start-scene")}`]);
       expect(shownLines(program)).toEqual(shown);
       if (declared) {
         expect(program.context).toMatchObject(declared);
@@ -165,6 +164,6 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     const { diagnostics } = compile(inScene(...body));
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toContain(line);
-    expect(diagnostics[0]).toContain("Write it as `// note`.");
+    expect(diagnostics[0]).toMatch(/\] comment-after-keyword.*"comment":"`\/\/ note`"/);
   });
 });

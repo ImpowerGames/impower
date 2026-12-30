@@ -1,11 +1,11 @@
-import { listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
+import { ALWAYS_OPEN_LAYOUTS, listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { leafOf, pathKey, samePath, topOf, type LayoutPath } from "./layoutPaths";
 
 type Sparkle = SparkProgram["sparkle"];
 
-export { MANAGED_LAYOUTS };
+export { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS };
 
 export interface ShownLayout {
   path: string[];

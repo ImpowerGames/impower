@@ -6,12 +6,10 @@ define character.toby {
   name = "TOBY"
 }
 
-replace layout main {
-  stage {
-    backdrop { image }
-    cast {
-      template.actor { portrait #clear { image } }
-    }
+replace layout stage {
+  backdrop { image }
+  cast {
+    template.actor { portrait #clear { image } }
   }
 }
 
@@ -44,13 +42,15 @@ define style.actor {
   width = "40%"
 }
 
-override style.portrait {
-  position = "absolute"
-  inset = 0
-  opacity = 1
-  transition = "opacity 0.22s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    position = "absolute"
+    inset = 0
+    opacity = 1
+    transition = "opacity 0.22s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 override style.textbox {

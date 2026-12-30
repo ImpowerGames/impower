@@ -26,7 +26,7 @@ const story = (phone: string, lines: string, log = "#advance=auto #pause=0s") =>
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 
@@ -76,7 +76,7 @@ const written = (h: Harness, layout: string): string[] =>
 
 const portraits = (h: Harness): string[] =>
   h.game.module.ui.casts
-    .entries("main")
+    .entries("stage")
     .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
 
 interface Seen {

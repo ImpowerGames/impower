@@ -1,6 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
-import { START_SCENE_CODES } from "../../src/compiler/types/diagnosticTypes";
 import { testCompiler } from "../engineUnderTest";
 import { diagnosticMessage } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
@@ -13,8 +11,8 @@ const DEFINE_VARARGS =
   "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value";
 const LUAU_VARARGS = "Cannot use '...' outside of a vararg function";
 const COMPILE_STOPPED = "The compile stopped at this statement";
-const UNKNOWN = "Cannot find variable named `foo`";
-const UNKNOWN_CLASS = "Cannot find variable named `Penguin`";
+const UNKNOWN = coded("unresolved-variable", { name: "foo" });
+const UNKNOWN_CLASS = coded("unresolved-variable", { name: "Penguin" });
 const WARNING = 2;
 const ERROR = 1;
 
@@ -24,10 +22,9 @@ const reportsOf = (program: { diagnostics?: Record<string, any[]> }): Reported[]
   (program.diagnostics?.[URI] ?? [])
     .filter(
       (d) =>
-        !START_SCENE_CODES.has(String(d.code)) &&
+        !["no-start-scene", "start-scene-parameters"].includes(String(d.code)) &&
         d.severity <= WARNING &&
         !["LocalUnused", "FunctionUnused"].includes(String(d.code)) &&
-        diagnosticMessage(d) !== NO_START_SCENE_MESSAGE &&
         !diagnosticMessage(d).startsWith(COMPILE_STOPPED),
     )
     .map((d) => [
@@ -121,12 +118,12 @@ describe("a `...` with no values to read", () => {
   test.each<[string, string, string]>([
     ["a value", "color = ...", DEFINE_VARARGS],
     ["a computed key", "[...] = 1", DEFINE_VARARGS],
-    ["a table", "color = {...}", "`...` opens a block, not a table."],
+    ["a table", "color = {...}", "open-mark-in-table"],
   ])("%s of a style is reported in a function that takes `...` without the builtins too", (_name, property, message) => {
     const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
     compiler.configure({ useBuiltinsPrelude: false });
     const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
-    expect(found.filter((text) => text.includes("`...`"))).toEqual([expect.stringContaining(message)]);
+    expect(found.filter((text) => text.includes("`...`") || text.includes("open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
   });
 
   test.each<[string, string, string]>([
@@ -134,7 +131,7 @@ describe("a `...` with no values to read", () => {
     ["a property in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = {...}\n  }\nend\n", "2:12-2:15"],
     ["a style's property", "define style.kit {\n  color = {...}\n}\n", "1:11-1:14"],
   ])("a table holding it in %s is reported once, as an open mark", (_name, source, range) => {
-    expect(reports(source)).toEqual([[range, WARNING, expect.stringContaining("`...` opens a block, not a table.")]]);
+    expect(reports(source)).toEqual([[range, WARNING, expect.stringContaining("open-mark-in-table")]]);
   });
 
   test("a line of story reading it in a scene that takes none is reported by Luau's error", () => {
@@ -184,7 +181,7 @@ describe("an unknown name after `new`", () => {
 
   test("with its kind is reported on the path", () => {
     expect(reports("scene start()\n  {new char.Penguin()}\nend\n")).toEqual([
-      ["1:7-1:19", WARNING, "Cannot find item or path named `char.Penguin`"],
+      ["1:7-1:19", WARNING, coded("unresolved-path", { path: "char.Penguin" })],
     ]);
   });
 

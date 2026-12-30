@@ -4,6 +4,7 @@ import { textOf } from "../luau-conformance/flowBodies";
 import { compileScript, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
@@ -13,11 +14,11 @@ describe("a local of a story alternator's arm, below the alternator (I-4242)", (
       const { compiler } = programCompiler({ [MAIN_URI]: textOf(scene([...body, "& local below = a", "After {a} {below}."])) });
       const { program } = await compileTyped(compiler, MAIN_URI);
       return (program.diagnostics?.[MAIN_URI] ?? [])
-        .map(({ range, message }) => `${range.start.line - body.length}:${range.start.character} ${typeof message === "string" ? message : message.value}`)
-        .filter((line) => /named|Unknown/.test(line));
+        .map((d) => `${d.range.start.line - body.length}:${d.range.start.character} ${reportText(d)}`)
+        .filter((line) => /unresolved-variable|Unknown/.test(line));
     };
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
-    expect(belowIf).toEqual(["1:18", "2:9"].map((place) => `${place} Cannot find variable named \`a\``));
+    expect(belowIf).toEqual(["1:18", "2:9"].map((place) => `${place} ${coded("unresolved-variable", { name: "a" })}`));
     expect(await unknown("cycle", "| local a = 1", "  Shown {a}.", "| Other.", "end")).toEqual(belowIf);
     expect(await unknown("match 1", "| 1 =>", "  & local a = 1", "  Shown {a}.", "| other => Other.", "end")).toEqual(belowIf);
   });

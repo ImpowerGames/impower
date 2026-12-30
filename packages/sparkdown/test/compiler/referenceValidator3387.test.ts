@@ -118,10 +118,10 @@ const diagnostics = (program: ReturnType<typeof compile>) =>
 const coldDiagnostics = (text: string, files?: object[]) => diagnostics(compile(compilerFor(text, files)));
 
 const missing = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.includes(`named \`${name}\``)).length;
+  diagnostics(program).filter((d) => d.includes(` unresolved-name {"name":"${name}"`)).length;
 
 const mentions = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.includes(`\`${name}\``)).length;
+  diagnostics(program).filter((d) => d.includes(`"${name}"`)).length;
 
 describe("the reference validator's statements and items (#3387)", () => {
   it("evaluates only the statement an edit changed, and serves every other from its cache", () => {
@@ -144,7 +144,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     const text = `function go_0()\nend\n\nlayout hud {\n  column {\n${buttons.join("\n")}\n  }\n}\n\nscene start\n  Hello.\nend\n`;
     const compiler = compilerFor(text);
     compile(compiler);
-    const handlers = (program: ReturnType<typeof compile>) => diagnostics(program).filter((d) => d.includes("for this handler")).length;
+    const handlers = (program: ReturnType<typeof compile>) => diagnostics(program).filter((d) => d.includes("missing-handler")).length;
     const evaluatedItems = () =>
       compiler.validationRunner.evaluations.filter((e) => e.kind === "validator" && e.validator.name === "references").length;
     const after = edit(compiler, text, "@click=go_3", "@click=go_0", 2);

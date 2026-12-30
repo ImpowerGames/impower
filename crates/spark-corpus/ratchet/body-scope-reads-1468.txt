@@ -2,3 +2,4 @@ a-local-named-like-a-library-through-its-member
 a-local-of-a-block-around-it
 a-local-of-the-block
 reads-the-earlier-one-where-the-later-is-in-a-block-of-its-own
+reads-the-value-of-its-own-run-past-a-jump-back-above-it-and-in-27747490

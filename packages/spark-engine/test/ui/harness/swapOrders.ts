@@ -61,12 +61,14 @@ define style.box {
 
 ${fades("dialogue", "action", "actor", "badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings")}
 
-layout main {
+replace layout stage {
   cast #swap=wait {
     template.actor {
       portrait #clear { image }
     }
   }
+}
+layout main {
   box #swap=wait {
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }

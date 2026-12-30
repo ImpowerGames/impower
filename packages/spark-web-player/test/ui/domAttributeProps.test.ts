@@ -29,7 +29,7 @@ describe("dom attribute props", () => {
     expect(h.overlay.querySelector("a")?.getAttribute("href")).toBe(
       "https://example.com/a/b?x=1",
     );
-    expect(h.overlay.querySelector(".image")?.getAttribute("src")).toBe(
+    expect(h.overlay.querySelector(".main .image")?.getAttribute("src")).toBe(
       "//cdn.example.com/x.png",
     );
   });

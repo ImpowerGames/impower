@@ -626,6 +626,36 @@ try {
     assert.deepEqual([t.standing(), fs.existsSync(t.dir), fs.existsSync(path.join(beside, "note.txt"))], [none, false, true]);
   });
 
+  check("a writer directory in the ticket's folder goes with the rest of that folder, and a folder left in the recorded scratch directory holds nothing up", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 20, 120);
+    const pad = path.dirname(t.writer), folder = path.join(`${repo}.writer-jobs`, "issue-20"), another = path.join(`${repo}.writer-jobs`, "issue-21", "writer-21-x");
+    for (const dir of [folder, another]) fs.mkdirSync(dir, { recursive: true });
+    fs.renameSync(t.writer, path.join(folder, path.basename(t.writer)));
+    fs.writeFileSync(path.join(folder, "filer-20-body.md"), "a body");
+    fs.writeFileSync(path.join(folder, "scratch-abcdef.json"), JSON.stringify({ issue: 20, session: "session-a", scratch: path.dirname(pad) }));
+    fs.writeFileSync(path.join(path.dirname(pad), "brief.md"), "left over");
+    fs.mkdirSync(path.join(pad, "notes"));
+    await start({ pr: 120, artifacts: path.join(folder, path.basename(t.writer)), cwd: t.tree, limits: { ...LIMITS, pollMs: 200, retryMs: 300, retryForMs: 0 }, env: process.env }, () => {});
+    t.settle("merged");
+    await t.finished();
+    assert.deepEqual([t.standing(), fs.readdirSync(folder), fs.readdirSync(path.dirname(pad)), fs.existsSync(path.join(pad, "notes")), fs.existsSync(another)], [none, ["scratch-abcdef.json"], ["w"], true, true]);
+  });
+
+  check("a writer directory behind a linked scratch directory stays, and the program says that the link is why", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 22, 122);
+    const pad = path.dirname(path.dirname(t.writer)), elsewhere = path.join(path.dirname(repo), "elsewhere");
+    fs.renameSync(pad, elsewhere);
+    fs.symlinkSync(elsewhere, pad, process.platform === "win32" ? "junction" : "dir");
+    await t.start();
+    t.settle("merged");
+    const { ended } = await t.ended();
+    holds(ended.why, `${pad} is a link, so what is in it lies somewhere else`);
+    assert.deepEqual([t.standing(), fs.existsSync(path.join(elsewhere, "w", path.basename(t.writer), "owner.json"))], [{ ...none, writer: true }, true]);
+    fs.unlinkSync(pad);
+  });
+
   for (const one of aloneCases) await runCase(one);
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     while (cases.length) await runCase(cases.shift());

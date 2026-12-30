@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const CALLEE = "function f(a)\n  return 4\nend\n";
 
@@ -12,8 +13,8 @@ const TOO_FEW = "Function call to `f` requires 1 argument, but there weren't any
 const reported = (program: SparkProgram): string[] =>
   (program.diagnostics?.[MAIN_URI] ?? [])
     .filter(({ code }) => code !== "FunctionUnused")
-    .map(({ range: { start, end }, message }) => {
-      const text = typeof message === "string" ? message : message.value;
+    .map(({ code, data, range: { start, end }, message }) => {
+      const text = reportText({ code, message, data });
       return `${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
     });
 
@@ -47,7 +48,7 @@ describe("a call with the wrong number of arguments in a loop's header is report
 });
 
 describe("a name nothing declares in a tag is reported on the name", () => {
-  const unknown = "Cannot find variable named `mood`";
+  const unknown = coded("unresolved-variable", { name: "mood" });
 
   test.each([
     ["on a line of its own", "# a {mood} tag", [`1:7-1:11 ${unknown}`]],

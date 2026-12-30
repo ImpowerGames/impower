@@ -1,6 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 
 export type SetGameStartingValuesMethod =
@@ -8,6 +9,7 @@ export type SetGameStartingValuesMethod =
 
 export interface SetGameStartingValuesParams {
   values: StartingValues;
+  played?: PlayedValues;
 }
 
 export interface SetGameStartingValuesResult {}

@@ -15,6 +15,7 @@ import {
   type Harness,
   type HarnessOptions,
 } from "./harness/showings";
+import { besideStage } from "./harness/besideStage";
 import { compileUI, flushMicrotasks } from "./harness/uiTestHarness";
 
 const PLAYING: HarnessOptions = {
@@ -93,7 +94,7 @@ const pinned = (h: Harness, ...slow: string[]) => {
         last.delete(showing);
       }
     });
-    return [...last.keys()].filter((pin) => pin !== "main").sort();
+    return besideStage(last.keys()).filter((pin) => pin !== "main").sort();
   };
   return { ready, pins };
 };

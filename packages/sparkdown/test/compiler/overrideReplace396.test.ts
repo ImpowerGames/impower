@@ -308,19 +308,19 @@ ${block}`);
   test("replace on a kind", () => {
     const [message, ...rest] = price("replace ware");
     expect(rest).toEqual([]);
-    expect(message).toContain("override ware { … }");
+    expect(message).toBe(coded("amend-header", { kind: "ware" }));
   });
 
   test("an unknown name, with a suggestion", () => {
-    expect(price("override config.asets")).toEqual(["`asets` is not a known config. Did you mean `assets`?"]);
-    expect(price("replace ware.lmp")).toEqual(["`lmp` is not a known ware. Did you mean `lamp`?"]);
-    expect(tree("replace layout mian")).toEqual(["`mian` is not a known layout. Did you mean `main`?"]);
-    expect(price("override style.buton")).toEqual(["`buton` is not a known style. Did you mean `button`?"]);
+    expect(price("override config.asets")).toEqual([coded("amend-target-with-match", { name: "asets", kind: "config", match: "assets" })]);
+    expect(price("replace ware.lmp")).toEqual([coded("amend-target-with-match", { name: "lmp", kind: "ware", match: "lamp" })]);
+    expect(tree("replace layout mian")).toEqual([coded("amend-target-with-match", { name: "mian", kind: "layout", match: "main" })]);
+    expect(price("override style.buton")).toEqual([coded("amend-target-with-match", { name: "buton", kind: "style", match: "button" })]);
   });
 
   test("an unknown kind", () => {
     expect(price("override wares")).toEqual([
-      "`wares` is not a known kind of definition. Did you mean `ware`?",
+      coded("unknown-override-kind-with-match", { kind: "wares", match: "ware" }),
     ]);
   });
 });
@@ -368,7 +368,7 @@ ${mode} ware.torch {
   test("a name only a block declares is still reported in the definition", () => {
     const torch = "define ware.torch {\n  glow = 1\n}\n";
     const plain = messages(torch);
-    expect(plain).toEqual([expect.stringContaining("Cannot add property `glow` to ware `torch`.")]);
+    expect(plain).toEqual([coded("unknown-property", { property: "glow", owner: "ware `torch`", declaration: "glow" })]);
     for (const mode of ["override", "replace"]) {
       expect(messages(`${torch}\n${mode} ware.torch {\n  declare glow = 2\n}\n`), mode).toEqual(plain);
       expect(messages(`${torch}\n${mode} ware.torch {\n  declare gloe = 2\n}\n`), mode).toEqual(plain);
@@ -384,7 +384,7 @@ describe("what stays as it was", () => {
 }
 `);
     expect(warningsOf(program)).toEqual([
-      [0, "Redefinition of config `ui`, previously defined in the built-in definitions. Use `override config.ui { … }` to change it."],
+      [0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })],
     ]);
     for (const tables of Object.values(tablesOf(program))) {
       expect(tables["config"]!["ui"]).toMatchObject({ screen_match_mode: "expand", layouts_element_name: "layouts" });
@@ -400,7 +400,7 @@ describe("what stays as it was", () => {
 `);
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program)).toEqual([
-      [0, "Redefinition of layout `main`, previously defined in the built-in definitions. Use `replace layout main { … }` to replace it."],
+      [0, coded("redefined-builtin-element", { definition: "layout `main`", form: "replace layout main { … }" })],
     ]);
     expect(treeText(program, "layout", "main")).toContain("column");
   });

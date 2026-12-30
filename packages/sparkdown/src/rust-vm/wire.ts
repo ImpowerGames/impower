@@ -9,12 +9,16 @@ import type {
   DeclarationDiagnostic,
   Declared,
   Diagnostic,
+  Done,
   Ending,
   Failed,
+  Literal,
   ProgramFailure,
   RunOptions,
   RunResult,
   Standing,
+  StartFailure,
+  StartTarget,
   Stop,
   StoryPart,
   Value,
@@ -23,7 +27,7 @@ import type {
 
 const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused"];
 
-const ENDINGS: readonly (Ending | null | undefined)[] = [null, undefined, "out", "error"];
+const ENDINGS: readonly (Ending | null | undefined)[] = [null, "fin", "out", "error"];
 
 const STOP_BEAT = 0;
 const STOP_ENDED = 3;
@@ -48,6 +52,15 @@ const FAILURE_UNKNOWN_FUNCTION = 1;
 
 const MOST_NESTED = 64;
 
+const START_UNKNOWN_FLOW = 0;
+const START_UNKNOWN_ADDRESS = 1;
+
+const TARGET_BEGINNING = 0;
+const TARGET_FLOW = 1;
+const TARGET_ADDRESS = 2;
+
+const LITERAL_TABLE = 5;
+
 const CALL_UNKNOWN_FUNCTION = 0;
 const CALL_PAUSED = 1;
 const CALL_RAISED = 2;
@@ -59,7 +72,10 @@ export type RunFields = Pick<
   "stop" | "standing" | "steps" | "diagnostics" | "conditions" | "beatAddresses" | "draws" | "ambientReads"
 >;
 
-export type RustRunOptions = Pick<RunOptions, "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses">;
+export type RustRunOptions = Pick<
+  RunOptions,
+  "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses" | "tunnelAtBase"
+>;
 
 export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace">;
 
@@ -272,6 +288,25 @@ export const decodeMade = (bytes: Uint8Array): ({ readonly ok: true } & Declared
     wire.flag() ? { ok: true, ...readDeclared(wire) } : { ok: false, failure: readFailure(wire) },
   );
 
+export const decodeDeclared = (bytes: Uint8Array): Declared => whole(bytes, readDeclared);
+
+const readStartFailure = (wire: WireReader): StartFailure => {
+  const kind = wire.u8();
+  if (kind === START_UNKNOWN_FLOW) {
+    return { kind: "unknownFlow", name: wire.text() };
+  }
+  if (kind === START_UNKNOWN_ADDRESS) {
+    return { kind: "unknownAddress", address: wire.address() };
+  }
+  throw new Error(`The Rust VM answered with a start's failure of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeStarted = (bytes: Uint8Array): Done | Failed<StartFailure> =>
+  whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readStartFailure(wire) }));
+
+export const decodeStack = (bytes: Uint8Array): ProgramAddress[] =>
+  whole(bytes, (wire) => wire.list(() => wire.address()));
+
 export const decodeStanding = (bytes: Uint8Array): Standing => whole(bytes, readStanding);
 
 export const decodeRun = (bytes: Uint8Array): RunFields =>
@@ -345,6 +380,10 @@ class WireWriter {
     this.view(8, (view) => view.setFloat64(0, value, true));
   }
 
+  address(value: ProgramAddress): void {
+    this.view(8, (view) => view.setBigInt64(0, BigInt(value), true));
+  }
+
   text(value: string): void {
     const bytes = this._encoder.encode(value);
     this.u32(bytes.length);
@@ -391,6 +430,21 @@ const writeValue = (wire: WireWriter, value: Value, depth = MOST_NESTED): void =
   }
 };
 
+const writeLiteral = (wire: WireWriter, value: Literal, depth = MOST_NESTED): void => {
+  if (value === null || typeof value !== "object") {
+    writeValue(wire, value);
+  } else if (depth === 0) {
+    wire.u8(VALUE_NIL);
+  } else {
+    wire.u8(LITERAL_TABLE);
+    wire.flag(value.partial ?? false);
+    wire.list(value.entries, (entry) => {
+      wire.option("key" in entry ? entry.key : undefined, (key) => writeLiteral(wire, key, depth - 1));
+      writeLiteral(wire, entry.value, depth - 1);
+    });
+  }
+};
+
 const limit = (value: number | undefined, most: number): number | undefined =>
   value === undefined || Number.isNaN(value) ? undefined : Math.min(Math.max(Math.floor(value), 0), most);
 
@@ -412,6 +466,23 @@ export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
     wire.option(limit(options.callbackSteps, Number.MAX_SAFE_INTEGER), (steps) => wire.u64(steps));
     wire.option(limit(options.callDepth, 2 ** 32 - 1), (depth) => wire.u32(depth));
     wire.flag(options.recordBeatAddresses ?? false);
+    wire.flag(options.tunnelAtBase === "end");
+  });
+
+export const encodeStartTarget = (target: StartTarget): Uint8Array =>
+  writing((wire) => {
+    const literals = (args: readonly Literal[]) => wire.list(args, (arg) => writeLiteral(wire, arg));
+    if (target.kind === "beginning") {
+      wire.u8(TARGET_BEGINNING);
+    } else if (target.kind === "flow") {
+      wire.u8(TARGET_FLOW);
+      wire.text(target.name);
+      literals(target.args ?? []);
+    } else {
+      wire.u8(TARGET_ADDRESS);
+      wire.address(target.address);
+      wire.option(target.args, literals);
+    }
   });
 
 export const encodeValues = (values: readonly Value[]): Uint8Array =>

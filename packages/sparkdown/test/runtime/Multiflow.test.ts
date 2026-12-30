@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromFile } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Multiflow (ported from inkjs)", () => {
   test("two scenes run on in turn, each from its own save", (context) => {
     const { story, errorMessages } = makeRuntimeStoryFromFile("multiflow", "multi-flow-basics", context);
-    expect(errorMessages).toEqual(["no scene named start; add one for the story to begin in"]);
+    expect(errorMessages).toEqual([coded("no-start-scene")]);
 
     story.ChoosePathString("knot1");
     expect(story.Continue()).toBe("knot 1 line 1\n");

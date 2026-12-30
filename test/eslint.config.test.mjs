@@ -631,6 +631,7 @@ test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and 
     ),
     [],
   );
+  assert.deepEqual(await lint(STORY_PROBE, 'import table from "../validators/script/builtinGlobalNames.diagnostics.ts";\nexport const t = table;\n'), []);
 });
 
 test("compiler/materialize refuses SparkdownCompiler, workspace, story, inspector, non-port validators, inkjs, lower, lint, typecheck, ProgramResolver and ChunkStore while permitting context and narrow validator ports", async () => {
@@ -1951,6 +1952,7 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
       ],
       allowed: [
         'import type { SparkDiagnostic } from "../types/diagnosticTypes";\nimport { parseLiteral } from "../syntax/literals";\nexport const p = parseLiteral;\nexport type D = SparkDiagnostic;\n',
+        'import table from "../validators/statement/startScene.diagnostics.ts";\nexport const t = table;\n',
       ],
     },
   ];

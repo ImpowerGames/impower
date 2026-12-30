@@ -118,6 +118,10 @@ const directChildElements = (children: readonly BodyNode[] | undefined): Element
     }
   });
 
+export const waitsForPicture = (node: ElementNode): boolean =>
+  !("image" in node.props) &&
+  [node, ...directChildElements(node.children)].some(({ tag, props, content }) => tag === "image" && !content && !("image" in props));
+
 export interface ImageHolderEntry {
   words: string[];
   parent?: ImageHolderEntry;

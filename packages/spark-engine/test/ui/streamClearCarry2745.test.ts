@@ -506,7 +506,7 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 
@@ -538,7 +538,7 @@ end
     );
     const pictures = () =>
       h.game.module.ui.casts
-        .entries("main")
+        .entries("stage")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
     await finishThenPress(h);
     expect(shown(h)).toBe("b");
@@ -559,7 +559,7 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
   name = "RAFFLES"
 }
 
-layout main {
+replace layout stage {
   cast { template.actor { portrait #clear { image } } }
 }
 
@@ -592,7 +592,7 @@ end
     });
     const pictures = () =>
       h.game.module.ui.casts
-        .entries("main")
+        .entries("stage")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
     expect(pictures()).toEqual(["raffles@happy"]);
     await finishThenPress(h);

@@ -3,12 +3,13 @@ import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
 import { ObjectValue } from "../../src/ts-vm/Value";
 import { inScene, livingSession, reports, STRICT } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { undeclaredKey, undeclaredProperty } from "../missingNames";
 
 const LIMIT = 240_000;
 const MODES = [STRICT, ""];
 
-const missing = (key: string, name: string, meant?: string) => `${key}: Key \`${key}\` not found in table \`${name}\`${meant ? `. Did you mean \`${meant}\`?` : ""}`;
-const added = (key: string, owner: string, meant?: string) => `${key}: Cannot add property \`${key}\` to ${owner}${meant ? `. Did you mean \`${meant}\`?` : ""}`;
+const missing = (key: string, name: string, meant?: string) => `${key}: ${undeclaredKey(key, name, meant)}`;
+const added = (key: string, owner: string, meant?: string) => `${key}: ${undeclaredProperty(key, owner, meant)}`;
 
 describe("a misspelt name in a built-in block or list with a written type (I-412)", { timeout: LIMIT }, () => {
   const definitions = lines("define synth.hum {}", "define gradient.g {}", "define graphic.drawn {}", "define shadow.soft {}");
@@ -45,7 +46,7 @@ describe("a block with a written type has the names of the type and of its value
     "type Box<T> = { value: T, extra: T? }",
     "type Tree = { size: number, left: Tree? }",
   );
-  const names = async (found: Promise<string[]>) => (await found).filter((report) => /: (?:Key|Cannot add) /.test(report));
+  const names = async (found: Promise<string[]>) => (await found).filter((report) => /: undeclared-(?:key|property)/.test(report));
   const block = (type: string, value: string) => (...body: string[]) =>
     reports(TYPES + lines("define hero {", "  health = 1", "}", "define hero.ann {}", "define item {", `  block: ${type} = ${value}`, "}", "define item.sword {}") + inScene(...body));
 

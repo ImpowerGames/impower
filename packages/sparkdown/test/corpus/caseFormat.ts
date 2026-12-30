@@ -74,7 +74,8 @@ export const SOURCE_POSITION = new RegExp(`^(${PATH_PART}/)*${PATH_PART}:[1-9][0
 
 export type StartTargetStep =
   | { readonly kind: "beginning" }
-  | { readonly kind: "flow"; readonly name: string; readonly args?: readonly PlainLiteral[] };
+  | { readonly kind: "flow"; readonly name: string; readonly args?: readonly PlainLiteral[] }
+  | { readonly kind: "address"; readonly address: Position; readonly args?: readonly PlainLiteral[] };
 
 export interface RunStepOptions {
   readonly steps?: number;
@@ -130,6 +131,8 @@ export type Step =
   | { readonly op: "choose"; readonly index: number }
   | { readonly op: "call"; readonly name: string; readonly args: readonly Plain[] }
   | { readonly op: "standing" }
+  | { readonly op: "stack" }
+  | { readonly op: "end" }
   | { readonly op: "global"; readonly name: string }
   | { readonly op: "setGlobal"; readonly name: string; readonly value: Plain }
   | { readonly op: "toSave"; readonly gameVersion: string; readonly as: string }
@@ -387,6 +390,8 @@ type StepResult =
   | ({ readonly op: "call"; readonly ok: true; readonly values: readonly Plain[] } & CallRecordFields)
   | Declined<"call", CallFailureRecord>
   | ({ readonly op: "standing" } & StandingRecord)
+  | { readonly op: "stack"; readonly stack: readonly Position[] }
+  | { readonly op: "end" }
   | { readonly op: "global"; readonly ok: true; readonly value: Plain }
   | Declined<"global", GlobalFailure>
   | { readonly op: "setGlobal"; readonly ok: true }

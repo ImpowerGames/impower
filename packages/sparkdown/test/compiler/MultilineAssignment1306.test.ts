@@ -2,10 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { recordedScript, type RecordingContext } from "../program/programHarness";
 import { officialSyntaxErrors } from "./officialSyntax";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = coded("no-start-scene");
 
 const crlf = (text: string) => text.replaceAll("\n", "\r\n");
 
@@ -15,8 +16,8 @@ function compile(text: string) {
   const { program } = compiler.compile({ textDocument: { uri: URI } });
   const errors = (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .filter((d) => (typeof d.message === "string" ? d.message : d.message.value) !== NO_START)
-    .map((d) => ({ message: typeof d.message === "string" ? d.message : d.message.value, line: d.range.start.line, column: d.range.start.character }));
+    .filter((d) => (reportText(d)) !== NO_START)
+    .map((d) => ({ message: reportText(d), line: d.range.start.line, column: d.range.start.character }));
   return { errors, program };
 }
 

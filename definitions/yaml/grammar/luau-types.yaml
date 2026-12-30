@@ -203,11 +203,6 @@ variables:
     - '[|]'
     - (?<={{LUAU_TYPE_END}}{{WS}}*)[-][>]
 
-  LUAU_SPACE_COMMENT_OR_LINE_END:
-    - $
-    - '{{WS}}'
-    - '{{LUAU_COMMENT_START}}'
-
   LUAU_SPACE_OR_COMMENTS_TO_LINE_END:
     - $
     - '{{WS}}'

@@ -1,3 +1,4 @@
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
 
@@ -27,8 +28,10 @@ export interface GameConfiguration {
   functionBreakpoints?: { name: string }[];
   dataBreakpoints?: { dataId: string }[];
   startingValues?: StartingValues;
+  playedValues?: PlayedValues;
   startingDisplayMode?: StartingDisplayMode;
   savesSceneEntries?: boolean;
+  recordsSceneArrivals?: boolean;
   /** Beats between the checkpoints' keyframe snapshots. Default 50. */
   checkpointBaseInterval?: number;
   checkpointByteBudget?: number;

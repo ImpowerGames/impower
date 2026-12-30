@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -37,7 +38,7 @@ const diagnosticsOf = (program: ReturnType<typeof compile>, uri = URI) =>
     line: d.range.start.line,
     character: d.range.start.character,
     end: d.range.end.character,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 
 describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
@@ -150,17 +151,12 @@ end
 `;
     const diags = diagnosticsOf(compile(source));
     expect(diags).toHaveLength(3);
-    expect(diags[0]?.code).toBe("write-target");
-    expect(diags[0]?.line).toBe(14);
-    expect(diags[0]?.message).toContain("off screen");
-    expect(diags[0]?.message).toContain("`parenthetical`");
-    expect(diags[0]?.message).toContain("`action`");
-    expect(diags[1]?.code).toBe("write-target");
-    expect(diags[1]?.line).toBe(17);
-    expect(diags[1]?.message).toContain("off screen");
-    expect(diags[2]?.code).toBe("write-target");
-    expect(diags[2]?.line).toBe(18);
-    expect(diags[2]?.message).toContain("off screen");
+    const offScreen = coded("write-outside-layout", { target: "parenthetical", layout: "action" });
+    expect(diags.map(({ line, message }) => [line, message])).toEqual([
+      [14, offScreen],
+      [17, offScreen],
+      [18, offScreen],
+    ]);
 
     const speakerparenFallback = `define character.MC {
   name = "MC"
@@ -179,10 +175,8 @@ end
 `;
     const spDiags = diagnosticsOf(compile(speakerparenFallback));
     expect(spDiags).toHaveLength(1);
-    expect(spDiags[0]?.code).toBe("write-target");
     expect(spDiags[0]?.line).toBe(9);
-    expect(spDiags[0]?.message).toContain("`speakerparen`");
-    expect(spDiags[0]?.message).toContain("off screen");
+    expect(spDiags[0]?.message).toBe(coded("write-outside-layout", { target: "speakerparen", layout: "action" }));
   });
 
   test("warns write-target on (write this down.) when no layout declares this", () => {
@@ -193,8 +187,7 @@ end
     const program = compile(source);
     const diags = diagnosticsOf(program);
     expect(diags).toHaveLength(1);
-    expect(diags[0]?.code).toBe("write-target");
-    expect(diags[0]?.message).toContain("`this`");
+    expect(diags[0]?.message).toBe(coded("unknown-write-target", { target: "this" }));
   });
 
   test("preserves TextDirective and double-paren parity in dialogue cue lookahead across raw spans in nested parens, block comments, interpolations, and depth-4 parens", () => {

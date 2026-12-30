@@ -1,5 +1,7 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
+import type { PlayedValues, PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
 import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
 import { silentHost } from "@impower/sparkdown/src/program/silentHost";
 import {
@@ -18,6 +20,7 @@ import {
   listingItems,
   ownEntry,
   parseLiteral,
+  setOwnEntry,
   startSettingKey,
   startSettingOf,
   type StartSetting,
@@ -30,6 +33,7 @@ import type { Host, SaveValue, Vm } from "@impower/sparkdown/src/vm";
 import type { ProgramView } from "../program/ProgramView";
 import type { SaveListed, SaveSource } from "../types/GameSave";
 import type { SaveData } from "../types/SaveData";
+import type { SceneArrival } from "../types/SceneArrival";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import {
   fieldsOfDefine,
@@ -67,6 +71,8 @@ export class SaveValueEditor {
     return this._startingValues;
   }
 
+  protected _playedValues: PlayedValues = {};
+
   protected _scriptLineText?: ScriptLineText;
   set scriptLineText(lineText: ScriptLineText) {
     this._scriptLineText = lineText;
@@ -94,6 +100,15 @@ export class SaveValueEditor {
       return false;
     }
     this._startingValues = values;
+    this._startPlans.clear();
+    return true;
+  }
+
+  setPlayedValues(played: PlayedValues): boolean {
+    if (JSON.stringify(played) === JSON.stringify(this._playedValues)) {
+      return false;
+    }
+    this._playedValues = played;
     this._startPlans.clear();
     return true;
   }
@@ -130,6 +145,7 @@ export class SaveValueEditor {
         from,
         ownEntry(this._startingValues, from),
         parametersOf(root, from),
+        ownEntry(this._playedValues, from),
       );
       const plan = setting.values.length > 0 ? this.appliedSetting(setting) : setting;
       kept = { plan, json: startSettingKey(plan) };
@@ -140,12 +156,17 @@ export class SaveValueEditor {
 
   protected appliedSetting(setting: StartSetting): StartSetting {
     const listed = new Set(listingItems(this.startingValueListing(setting.from)).map(({ key }) => key));
+    const { visitedAt, ...rest } = setting;
+    const values = setting.values.filter(
+      ({ key, value }) =>
+        listed.has(key) && (key.startsWith("store:") || isWholeCount(value)),
+    );
+    const applied = new Set(values.map(({ key }) => key));
+    const visited = Object.entries(visitedAt ?? {}).filter(([key]) => applied.has(key));
     return {
-      ...setting,
-      values: setting.values.filter(
-        ({ key, value }) =>
-          listed.has(key) && (key.startsWith("store:") || isWholeCount(value)),
-      ),
+      ...rest,
+      values,
+      ...(visited.length > 0 ? { visitedAt: Object.fromEntries(visited) } : {}),
     };
   }
 
@@ -223,8 +244,8 @@ export class SaveValueEditor {
     return listedSaveValues(this._view.root, vm.saveValues());
   }
 
-  protected placedValues(values: Readonly<StartingValueSet>): StartingValueSet {
-    const out: StartingValueSet = {};
+  protected placedValues<T>(values: Readonly<Record<string, T>>): Record<string, T> {
+    const out: Record<string, T> = {};
     for (const [key, value] of Object.entries(values)) {
       if (!isFormKey(key)) {
         out[key] = value;
@@ -296,6 +317,22 @@ export class SaveValueEditor {
 
   saveStartingValuesOf(save: SaveSource, start: string): StartingValueSet {
     return saveStartingValues(this.valuesOfSave(save), this.startingValueListing(start));
+  }
+
+  playedValuesOf(arrivals: ReadonlyMap<string, SceneArrival>): PlayedValues {
+    const played: PlayedValues = {};
+    for (const [scene, arrival] of arrivals) {
+      if (this._view.root.flowNamed(scene)?.kind === SymbolKind.Scene) {
+        setOwnEntry(played, scene, this.playedSetOf(scene, arrival));
+      }
+    }
+    return played;
+  }
+
+  protected playedSetOf(scene: string, { entry, draw, turn, visitedAt }: SceneArrival): PlayedValueSet {
+    const values = this.saveStartingValuesOf({ data: "", entry }, scene);
+    const visited = Object.entries(this.placedValues(visitedAt)).filter(([key]) => Object.hasOwn(values, key));
+    return { values, draw, turn, ...(visited.length > 0 ? { visitedAt: Object.fromEntries(visited) } : {}) };
   }
 
   protected sameValueKey(a: string, b: string): boolean {

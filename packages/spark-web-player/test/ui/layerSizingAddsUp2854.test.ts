@@ -29,11 +29,9 @@ define transition.stagegrow {
   declare stage = animation.growself
 }
 
-layout main {
-  stage {
-    portrait {
-      image
-    }
+replace layout stage {
+  portrait {
+    image
   }
 }
 

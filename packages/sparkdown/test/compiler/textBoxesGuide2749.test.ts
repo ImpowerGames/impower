@@ -165,7 +165,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
       "#variant=right": { left: "74%" },
       "@latest": { "> portrait": { filter: "none" } },
     });
-    expect(style["portrait"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
+    expect(style["stage"]?.[">> portrait"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
     expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1 });
     expect(streamPropsOf(program, "exchange")).toEqual({ advance: "auto" });
   });

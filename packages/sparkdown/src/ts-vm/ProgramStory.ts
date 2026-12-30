@@ -1182,7 +1182,7 @@ export class ProgramStory {
     this.ChoosePathString(START_FLOW_NAME);
   }
 
-  ChooseAddress(address: number, resetCallstack = true): void {
+  ChooseAddress(address: number, resetCallstack = true, args: any[] = []): void {
     this.IfAsyncWeCant("call ChooseAddress right now");
     const at = Number.isInteger(address)
       ? this.root.position(chunkOfAddress(address))
@@ -1192,16 +1192,30 @@ export class ProgramStory {
     if (!at || !chunk || offset >= Math.max(1, codeWords(chunk))) {
       throw new StoryException(`Address not found: ${address}`);
     }
+    const position = { sequence: at.sequence, entry: at.entry, offset };
+    const symbol = at.sequence.flow;
+    const entry =
+      at.entry === 0 && this.root.flow(symbol) === at.sequence
+        ? this.flowEntryTarget({ position: { ...position, offset: 0 }, symbol })
+        : null;
+    const bound = offset / 2;
+    const entered = entry !== null && bound < entry.bindings;
     this.choose(
-      { position: { sequence: at.sequence, entry: at.entry, offset } },
+      entered ? { position, symbol } : { position },
       resetCallstack,
+      entered ? args : [],
+      entered ? entry : null,
     );
+    for (let i = 0; entered && i < bound; i += 1) {
+      this._state.PopEvaluationStack();
+    }
   }
 
   protected choose(
     target: { position: ProgramPosition; symbol?: number },
     resetCallstack: boolean,
     args: any[] = [],
+    entry: FunctionTarget | null = this.flowEntryTarget(target),
   ): void {
     const left = resetCallstack ? -1 : this._state.previousFlow;
     if (resetCallstack) {
@@ -1213,10 +1227,9 @@ export class ProgramStory {
     this._chosenAt = null;
     this._currentBeat = null;
     this._state.DiscardLineEnd();
-    this.passArguments(args);
-    const entry = this.flowEntryTarget(target);
     if (entry) {
-      arrangeArgsFor(this, entry, args?.length ?? 0);
+      this.passArguments(args);
+      arrangeArgsFor(this, entry, args.length);
     }
     this._stateIsPristine = false;
     this._state.currentTurnIndex += 1;
@@ -1318,9 +1331,9 @@ export class ProgramStory {
     if (scene && target.entry.sequence !== scene) {
       this.countEntered(target.entry.sequence, scene.flow);
     }
-    this.passArguments(args);
     if (target.bindings > 0) {
-      arrangeArgsFor(this, target, args?.length ?? 0);
+      this.passArguments(args);
+      arrangeArgsFor(this, target, args.length);
     }
 
     const beat = this.currentBeat();
@@ -1332,11 +1345,24 @@ export class ProgramStory {
     const choices = state.generatedChoices;
     state.generatedChoices = [];
     const stringOutput = new StringBuilder();
+    const callStack = state.callStack;
+    const threadFloor = callStack.threadFloor;
+    const evaluating = this._evaluating;
+    callStack.threadFloor = callStack._threads.length;
+    this._evaluating = true;
     try {
       while (this.canContinue) {
         stringOutput.Append(this.Continue());
       }
+      while (state.canPopThread) {
+        state.PopThread();
+      }
+      while (callStack.canPop && !callStack.elementIsEvaluateFromGame) {
+        state.PopCallStack();
+      }
     } finally {
+      callStack.threadFloor = threadFloor;
+      this._evaluating = evaluating;
       state.generatedChoices = choices;
       this.countsMetamethods = counting;
       this.keepBeatSnapshots = keep;
@@ -2310,8 +2336,6 @@ export class ProgramStory {
     const w0 = chunk[at]!;
     const arg = chunk[at + 1]!;
     const flags = flagsOf(w0);
-    const thread = this._threadEntry;
-    this._threadEntry = false;
     position.offset += 2;
     switch (opOf(w0)) {
       case Op.LineStart:
@@ -2558,7 +2582,7 @@ export class ProgramStory {
           if (!(flags & JUMP_ARGUMENTS)) {
             this.padVariadicFlow(arg);
           }
-          this.callTunnel(arg, thread);
+          this.callTunnel(arg, this.beginsThread(chunk, position));
           break;
         }
         const target = this.targetOf(arg);
@@ -2574,7 +2598,7 @@ export class ProgramStory {
         if (flags & CALL_TUNNEL) {
           this.callTunnel(
             this.symbolOfVariable(this.root.table.strings[arg]!),
-            thread,
+            this.beginsThread(chunk, position),
           );
           break;
         }
@@ -2635,6 +2659,10 @@ export class ProgramStory {
         this.raiseChoice(chunk, position, flags, arg);
         break;
       case Op.End:
+        if (this._evaluating) {
+          this.stopFlow();
+          break;
+        }
         state.ForceEnd();
         this.endedAt = this.runningAddress() ?? null;
         this.ending = "fin";
@@ -2643,13 +2671,13 @@ export class ProgramStory {
         if (!(flags & JUMP_ARGUMENTS)) {
           this.padVariadicFlow(arg);
         }
-        this.jumpTo(arg, undefined, thread);
+        this.jumpTo(arg, undefined, this.beginsThread(chunk, position));
         break;
       case Op.JumpVar:
         this.jumpTo(
           this.symbolOfVariable(this.root.table.strings[arg]!),
           undefined,
-          thread,
+          this.beginsThread(chunk, position),
         );
         break;
       case Op.TunnelReturn:
@@ -2661,7 +2689,6 @@ export class ProgramStory {
           entry: position.entry,
           offset: position.offset + arg,
         });
-        this._threadEntry = true;
         break;
       case Op.Visit:
         state.Visit(this.countId(arg));
@@ -3010,10 +3037,17 @@ export class ProgramStory {
       state.PopThread();
       return;
     }
+    this.stopFlow();
+    if (!this._evaluating) {
+      this.ending = "out";
+    }
+  }
+
+  protected stopFlow(): void {
+    const state = this._state;
     state.position = null;
     state.blockStack = [];
     state.didSafeExit = true;
-    this.ending = "out";
   }
 
   protected land(
@@ -3074,6 +3108,15 @@ export class ProgramStory {
     );
     this.countEntered(place.sequence, left?.flow ?? -1);
     this.countLabelsAbove(place);
+  }
+
+  protected beginsThread(chunk: ProgramChunk, next: ProgramPosition): boolean {
+    const before = next.offset - 4;
+    return (
+      before >= 0 &&
+      opOf(chunk[HEADER_WORDS + before]!) === Op.Thread &&
+      this._state.forkedIn(next)
+    );
   }
 
   protected keptFlowScopes(
@@ -3165,6 +3208,10 @@ export class ProgramStory {
       return null;
     }
     const kind = this.root.kindOf(symbol);
+    if (kind === SymbolKind.Function) {
+      const target = this.targetOf(symbol);
+      return target && target.bindings > 0 ? target : null;
+    }
     if (kind !== SymbolKind.Scene && kind !== SymbolKind.Branch) {
       return null;
     }
@@ -3275,7 +3322,9 @@ export class ProgramStory {
         this.jumpTo(symbol, state.position?.sequence ?? null);
         return;
       }
-      this.tunnelEndedAt = this.runningAddress() ?? null;
+      if (!state.canPopThread) {
+        this.tunnelEndedAt = this.runningAddress() ?? null;
+      }
       this.done();
       return;
     }
@@ -3327,6 +3376,8 @@ export class ProgramStory {
       ") didn't contain a divert target, it ";
     if (value instanceof IntValue && value.value == 0) {
       message += "was empty/null (the value 0).";
+    } else if (!hasPlainText(value)) {
+      message += `contained a ${luauTypeOf(value)} value.`;
     } else {
       message += "contained '" + value + "'.";
     }
@@ -3341,14 +3392,18 @@ export class ProgramStory {
       : flags & COUNT_VISITED
         ? "count.visited"
         : "count.visits";
-    const target = state.PopEvaluationStack();
+    const target = oneValue(state.PopEvaluationStack());
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
           ? " Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
       const saw =
-        target instanceof StringValue ? `the string '${target}'` : `${target}`;
+        target instanceof StringValue
+          ? `the string '${target}'`
+          : hasPlainText(target)
+            ? `${target}`
+            : `a ${luauTypeOf(target)} value`;
       this.Error(
         `'${call}' expected a scene, branch or label, but saw ${saw}.${note}`,
       );
@@ -3583,7 +3638,7 @@ export class ProgramStory {
   }
 
   protected _running: RunningInstruction | null = null;
-  protected _threadEntry = false;
+  protected _evaluating = false;
 
   endedAt: number | null = null;
 
@@ -3654,6 +3709,9 @@ const trappedFailure = (
   errorMessage: e.message,
   errorValue: e.errorValue as AbstractValue | undefined,
 });
+
+const hasPlainText = (value: unknown): boolean =>
+  !["table", "function", "userdata"].includes(luauTypeOf(value));
 
 const isLabelChunk = (chunk: ProgramChunk | undefined): boolean =>
   !!chunk &&

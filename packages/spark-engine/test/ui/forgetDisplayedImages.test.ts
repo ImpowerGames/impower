@@ -5,12 +5,12 @@ const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

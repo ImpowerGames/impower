@@ -53,6 +53,25 @@ impl Address {
         Self(chunk.0 as i64 * Self::OFFSETS as i64 + offset as i64)
     }
 
+    /// The address that `number` is, or `None` for a number that no address of a chunk is.
+    ///
+    /// ```
+    /// use spark_program::{Address, ChunkId};
+    ///
+    /// let address = Address::new(ChunkId::new(2), 12);
+    /// assert_eq!(Address::from_number(address.to_number()), Some(address));
+    /// assert_eq!(Address::from_number(-1), None);
+    /// ```
+    #[must_use]
+    pub const fn from_number(number: i64) -> Option<Self> {
+        let past = (u32::MAX as i64 + 1) * Self::OFFSETS as i64;
+        if number >= 0 && number < past {
+            Some(Self(number))
+        } else {
+            None
+        }
+    }
+
     /// The chunk the address is in.
     #[must_use]
     pub const fn chunk(self) -> ChunkId {

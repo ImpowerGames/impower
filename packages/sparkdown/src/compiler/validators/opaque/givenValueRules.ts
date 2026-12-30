@@ -156,7 +156,7 @@ function refusedTypes({ type, name }: DefinedTarget, fields: readonly ConfigFiel
     const value = field.kind === "field" ? values.get(field) : undefined;
     if (field.kind !== "field" || value === undefined) return [];
     const wrong = wrongPropertyType([type, name, field.key], valueTypeOf(value), definitions.view);
-    return wrong ? [{ span: field.value.span, told: () => wrong }] : [];
+    return wrong ? [{ span: field.value.span, told: (at) => publishedReport(wrong, at) }] : [];
   });
 }
 
@@ -166,7 +166,7 @@ const refusedEffects = (fields: readonly ConfigField[], { view }: Definitions, i
     const { expr, span, reported } = field.value;
     if (reported || isConstant(span) || !(expr instanceof AstExprConstantString)) return [];
     const refused = refusedEffectName(field.key, stringText(expr), view);
-    return refused ? [{ span, told: () => refused }] : [];
+    return refused ? [{ span, told: (at) => publishedReport(refused, at) }] : [];
   });
 
 export function refusedGivenValues(target: DefinedTarget, fields: readonly ConfigField[], definitions: Definitions, isConstant: (value: SourceSpan) => boolean): RefusedValue[] {

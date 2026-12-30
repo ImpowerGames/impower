@@ -5,6 +5,7 @@ import { StringValue } from "../../src/ts-vm/Value";
 import { luauCompletions } from "./luauCompletions";
 import { inScene, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -84,7 +85,7 @@ describe("a call of a string method that Luau lacks (I-4421)", { timeout: LIMIT 
 describe("a mistake in a call of a string method (I-4421)", { timeout: LIMIT }, () => {
   const said = (mode: string, call: string) => reports(mode + inFunction("function show(s: string)", printed(call)));
   const count = (name: string, takes: string, given: string) => `${name}: Argument count mismatch. Function expects ${takes}, but ${given}`;
-  const noPath = (name: string) => `${name}: Cannot find item or path named \`${name}\``;
+  const noPath = (name: string) => `${name}: ${coded("unresolved-path", { path: name })}`;
 
   test.each<[string, string]>([
     ["s:trimm()", "s:trimm: Type 'string' does not have key 'trimm'"],

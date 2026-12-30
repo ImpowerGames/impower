@@ -22,6 +22,8 @@ const declares = (value: unknown, name: string): boolean => {
   return Object.values(node).some((child) => declares(child, name));
 };
 
+export const undeclaredTargetMessage = (name: string): string => `No layout element is named \`${name}\`, so the line written to it draws nothing.`;
+
 export class UndeclaredTargets {
   protected readonly _warned = new Set<string>();
 
@@ -41,6 +43,6 @@ export class UndeclaredTargets {
       return;
     }
     this._warned.add(name);
-    this._port.warn(`No layout element is named \`${name}\`, so the line written to it draws nothing.`);
+    this._port.warn(undeclaredTargetMessage(name));
   }
 }

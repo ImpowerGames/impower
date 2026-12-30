@@ -1,4 +1,5 @@
 
+import startScene from "../../src/compiler/validators/statement/startScene.diagnostics";
 import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
@@ -18,9 +19,9 @@ const lines = (...text: string[]) => text.join(NEWLINE) + NEWLINE;
 
 const TOP_LEVEL =
   coded("top-level-statement");
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = coded("no-start-scene");
 const START_PARAMS =
-  "scene start cannot take parameters; the story starts there with none";
+  coded("start-scene-parameters");
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -271,9 +272,9 @@ describe("the scene named start", () => {
       })),
     );
     expect(found).toEqual([
-      { uri: MAIN, code: "no-start-scene", message: "no scene named start; add one for the story to begin in", range },
+      { uri: MAIN, code: "no-start-scene", message: coded("no-start-scene"), range },
     ]);
-    expect(program.playRefusal).toBe("no scene named start; add one for the story to begin in");
+    expect(program.playRefusal).toBe(startScene["no-start-scene"].text);
   });
 
   it("finds a start scene another script declares", () => {

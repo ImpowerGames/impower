@@ -8,7 +8,9 @@ import { UIStateStore } from "../../../src/game/modules/ui/state/UIStateStore";
 import { elementParts } from "./elementParts";
 import { compileUI } from "./uiTestHarness";
 
-export const PHONE = `layout phone {
+export const PHONE = `replace layout stage {
+}
+layout phone {
   frame { slot { chat | calls } }
 }
 layout chat {

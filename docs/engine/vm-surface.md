@@ -193,10 +193,16 @@ A story that construction or `reset` left at its beginning needs no start: a run
 `target` is one of:
 
 - `{ kind: "beginning" }`: the program's beginning. A program that has none leaves the story `stopped`.
-- `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments.
-- `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in.
+- `{ kind: "flow", name, args? }`: the scene, branch, label or function with that qualified name, entered with `args` as its arguments. An argument past its parameters is dropped, and a label takes none.
+- `{ kind: "address", address, args? }`: the instruction at `address`. `args`, when given, are bound in order to the parameters of the innermost scene or branch the address stands in, and the address of an instruction that binds the parameters enters the flow with them.
 
 Without `preset`, the story is placed with the globals, counts and seed it has. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
+
+Three optional fields of a preset carry what a run held where `saveValues` was read, so that the start goes on from there. A preset without them starts on the first turn with the first draw of its seed.
+
+- `draw` is the last random draw. It is set after the seed, so the next draw is the one the run would have made.
+- `turn` is the turn index the story reads once it is placed; the turn the start begins is included in it.
+- `visitedAt` gives counts the turn index they were last visited on, each under the key it has in `values`. A count without one reads as visited on the turn before the start, and a turn for a count that `values` does not set above 0 has no effect.
 
 A story that `reseed(preset.seed)` would take the seed for keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as `reseed` gives it. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
@@ -277,7 +283,7 @@ Takes the choice at `index` of the menu showing, begins a new turn and leaves th
 
 #### `end()`
 
-Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay. The story is no longer untouched. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
+Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay, and a closure that a global holds keeps the variables it captured. The story is no longer untouched. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
 
 #### `hasFunction(name)`
 
@@ -285,7 +291,7 @@ Whether `name` is the qualified name of a function or scene that `call` can run.
 
 #### `call(name, args)`
 
-Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one. Any other script function that the function calls, itself or through a library function that is given one, as `table.sort` is given a comparator, counts its visit as in a run.
+Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in, and one past its parameters is dropped unless it takes a `...`. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one. Any other script function that the function calls, itself or through a library function that is given one, as `table.sort` is given a comparator, counts its visit as in a run. The threads and the tunnels of a scene run to their end as part of the call, and an end statement in it ends the call and not the story.
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
@@ -485,7 +491,7 @@ A field's key keeps its kind, so `store:bag[23]` and `store:bag["23"]` name diff
 
 Lists what the story holds.
 
-- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`. And how far the run has come: `draw`, the last random draw, 0 when nothing was drawn since the seed was set; `turn`, the turn index, -1 before the first turn begins; and `visitedAt`, the turn index of the last visit of each count above 0, under the count's key in `values`.
 
 A table store's keys are those its declarations give it, so replacing the table a store holds changes none of its keys.
 
@@ -499,7 +505,7 @@ Applies each change, a key with its new value, checked against the story as the 
 
 #### `loadSaveValues(save)`
 
-Loads only what the newest beat of a save holds by value: globals, tables, counts and the seed. It places no position, so a save that `loadSave` refuses as `unplaced` can still be listed and edited. The story is `stopped`, and the save's frames are kept for `saveValues` and for `local:` changes until the story is next started, reset, restored or loaded.
+Loads only what the newest beat of a save holds by value: globals, tables, counts, the seed, the last random draw and the turn index. It places no position, so a save that `loadSave` refuses as `unplaced` can still be listed and edited. The story is `stopped`, and the save's frames are kept for `saveValues` and for `local:` changes until the story is next started, reset, restored or loaded.
 
 - **Fails:** `unreadable`; `newerFormat`.
 

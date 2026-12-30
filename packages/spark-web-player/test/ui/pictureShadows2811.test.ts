@@ -14,13 +14,13 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const SHADOWS = 6;
 
-const SOURCE = `layout main {
-  stage {
-    portrait #clear {
+const SOURCE = `replace layout stage {
+  portrait #clear {
 ${Array.from({ length: SHADOWS }, (_, i) => `      mask.shadow_${i + 1}`).join("\n")}
-      image
-    }
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

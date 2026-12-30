@@ -24,6 +24,11 @@ export interface Departure {
   gone?: ((cut?: boolean) => void)[];
 }
 
+export interface StandingPlace {
+  owner: object;
+  key: unknown;
+}
+
 export interface Retirement extends Departure {
   closes?: boolean;
   held: Set<string>;
@@ -35,6 +40,16 @@ export interface Retirement extends Departure {
   swaps?: boolean;
   stays?: boolean;
   turn?: SwapTurn;
+  place?: StandingPlace;
+}
+
+export interface RetirementOptions {
+  pins?: readonly string[];
+  holders?: readonly RetirementHolder[];
+  swaps?: boolean;
+  closes?: boolean;
+  moves?: boolean;
+  place?: StandingPlace;
 }
 
 export interface PictureExit extends Departure {
@@ -53,4 +68,13 @@ export interface PresenceRecord extends HeldPresence {
 export interface ElementEffect {
   element: Element;
   animations: Animation[];
+}
+
+export interface LayoutDeparture {
+  place?: StandingPlace;
+  pins?: readonly string[];
+  styled: boolean;
+  effects: ElementEffect[];
+  after?: Promise<unknown>;
+  inside?: readonly Departure[];
 }

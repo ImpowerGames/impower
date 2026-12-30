@@ -59,10 +59,8 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-layout main {
-  stage {
-    backdrop { image "black" }
-  }
+replace layout stage {
+  backdrop { image "black" }
 }
 
 replace layout textbox {

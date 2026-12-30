@@ -1,4 +1,5 @@
 import type { Instructions } from "../types/Instructions";
+import type { SceneArrival } from "../types/SceneArrival";
 import type { GameExecutedParams } from "./messages/GameExecutedMessage";
 import type { RollTarget } from "../types/RunHistory";
 
@@ -6,6 +7,7 @@ export interface RunBeat {
   readonly checkpoint: number;
   readonly shown: Instructions;
   readonly menus: number;
+  readonly arrivals: ReadonlyMap<string, SceneArrival>;
   chosen?: number;
   held?: boolean;
   executed?: GameExecutedParams;
