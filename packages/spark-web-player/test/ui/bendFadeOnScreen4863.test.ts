@@ -54,7 +54,7 @@ define style.guest {
   height = "100px"
   background_color = "#ffffff"
   opacity = 1
-  ${lines.some((line) => line.includes("with gone")) ? "" : FADES}
+  ${lines.some((line) => line.includes(" with ")) ? "" : FADES}
 }
 
 define style.box {
@@ -73,6 +73,14 @@ define morph.box_shape {
   timing {
     trigger = "change"
     duration = 0.3
+    easing = "linear"
+  }
+}
+
+define animation.slow {
+  keyframes = { { opacity = 0 } }
+  timing {
+    duration = 1
     easing = "linear"
   }
 }
@@ -116,9 +124,11 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
+type How = "click" | "preview" | "hurry";
+
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 
-async function filmed(lines: string[], hides: boolean, preview: boolean): Promise<FilmedFrame[]> {
+async function filmed(lines: string[], hides: boolean, how: How): Promise<FilmedFrame[]> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -131,17 +141,19 @@ async function filmed(lines: string[], hides: boolean, preview: boolean): Promis
         [name, args] as const,
       );
     const story = STORY(...lines);
-    await probe("boot", story, css, PICTURES, undefined, !preview);
-    if (preview) {
+    await probe("boot", story, css, PICTURES, undefined, how !== "preview");
+    if (how === "preview") {
       await probe("preview", lineOf(story, lines[0]!));
     } else if (hides) {
       await probe("advance", ".box", ".guest", 900);
     }
     await probe("numberFrames", ".box", ".guest", BUSY);
     const played = () =>
-      preview
+      how === "preview"
         ? probe("replay", lineOf(story, lines[0]!), lineOf(story, lines[1]!), ".box", ".guest", 900)
-        : probe("advance", ".box", ".guest", 900);
+        : how === "hurry"
+          ? probe("hurry", ".box", ".guest", 100, 900)
+          : probe("advance", ".box", ".guest", 900);
     return await filmNumbered(page, await probe("areaOf", 100), played, () => probe("numbered"));
   } finally {
     await context.close();
@@ -164,10 +176,12 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
     ["an element an animation fades, while a box inside it shows later", [`${SHOWN} [[hide box]]`, "[[hide guest with gone]] [[show box after 0.1s]] >"], true],
     ["an element a line shows", [SHOWN], false],
     ["an element a line shows later", ["[[show guest bunny after 0.4s]] Quietly."], false],
-    ["an element a line hides, when the editor plays that line in Preview", [SHOWN, "[[hide guest]] <speed=0>Gone."], true, true],
-  ])("%s", async (_, lines, hides, preview = false) => {
-    const film = await filmed(lines, hides, preview);
-    const fading = film.filter(({ shown }) => shown.opacity > 0.1 && shown.opacity < 0.97);
+    ["an element a line hides, when the editor plays that line in Preview", [SHOWN, "[[hide guest]] <speed=0>Gone."], true, "preview" as const],
+    ["an element still fading from the line before, while a box inside it hides", [SHOWN, "[[hide guest with slow]] >", "[[hide box]] >"], true, "hurry" as const],
+    ["an element a line fades, while a box inside it still hides from the line before", [SHOWN, "[[hide box]] >", "[[hide guest with slow]] >"], true, "hurry" as const],
+  ])("%s", async (_, lines, hides, how: How = "click") => {
+    const film = await filmed(lines, hides, how);
+    const fading = film.filter(({ shown, page }) => shown.opacity > 0.1 && shown.opacity < 0.97 && page.wide > SMALL + 0.5 && page.wide < FULL - 0.5);
     expect(fading.length, told(film)).toBeGreaterThan(3);
     const ahead = fading.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / STEPS);
     expect(ahead.length, told(fading)).toBe(0);

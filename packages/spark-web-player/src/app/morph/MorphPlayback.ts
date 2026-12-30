@@ -41,6 +41,7 @@ import {
   type MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils/placePicture";
+import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import {
@@ -1412,6 +1413,7 @@ export class MorphPlayback {
   protected startUnpainted() {
     this.holdWaiters();
     if (this.gated || this.told.early) return;
+    tickAround(this.startingChanges());
     for (const layer of this.layers) layer.paintedChanges();
     this.told.set(undefined);
   }
@@ -1446,7 +1448,11 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
-  startingChanges(): Element[] {
+  bending(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange() || layer.changing()).map((layer) => layer.span);
+  }
+
+  protected startingChanges(): Element[] {
     return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
   }
 

@@ -1,3 +1,5 @@
+import { finite } from "../classes/PresencePlayer";
+
 export const PAGE_TICK_PROPERTY = "--page-tick";
 
 const TICK_FROM = "1";
@@ -42,6 +44,18 @@ export const tickWithPage = (animation: Animation): void => {
   }
   const ticked = keyframes.map(({ computedOffset, ...keyframe }): Keyframe => ({ ...keyframe, [PAGE_TICK_PROPERTY]: String(1 - computedOffset) }));
   effect.setKeyframes(keyframes[0]!.computedOffset === 0 ? ticked : [{ offset: 0, [PAGE_TICK_PROPERTY]: TICK_FROM }, ...ticked]);
+};
+
+export const tickAround = (bending: readonly Element[]): void => {
+  const around = new Set<Element>();
+  for (const element of bending) {
+    for (let at: Element | null = element; at && !around.has(at); at = at.parentElement) {
+      around.add(at);
+    }
+  }
+  for (const element of around) {
+    (element.getAnimations?.() ?? []).filter(finite).forEach(tickWithPage);
+  }
 };
 
 export const keepTicking = (animation: Animation): void => {

@@ -260,6 +260,15 @@ async function advance(box: string, sized: string, ms: number): Promise<BendSamp
   return [before, ...(await watch(box, sized, ms))];
 }
 
+async function hurry(box: string, sized: string, after: number, ms: number): Promise<BendSample[][]> {
+  await rest();
+  click();
+  const first = await watch(box, sized, after);
+  click();
+  click();
+  return [...first, ...(await watch(box, sized, ms))];
+}
+
 const recordOf = (box: string) => {
   const records = booted.game.module.ui.state.styleImage ?? {};
   return all(box).map((el) => {
@@ -299,6 +308,7 @@ async function replay(before: number, line: number, box: string, sized: string, 
   click,
   watch,
   advance,
+  hurry,
   samples: (box: string, sized: string) => samples(box, sized, 0),
   recordOf,
   save,

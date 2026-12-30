@@ -855,7 +855,7 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
 
   protected _heldAt?: number;
 

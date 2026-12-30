@@ -3,7 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { tickWithPage } from "../utils/tickWithPage";
+import { tickAround } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -25,14 +25,6 @@ const styleDriven = (animation: Animation) =>
 
 export const finite = (animation: Animation): boolean =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
-
-const playingOver = (element: Element): Animation[] => {
-  const over: Animation[] = [];
-  for (let at: Animated | null = element; at; at = at.parentElement) {
-    over.push(...(at.getAnimations?.() ?? []));
-  }
-  return over.filter(finite);
-};
 
 const playStates = (animations: Animation[]) =>
   new Map(animations.map((animation) => [animation, animation.playState] as const));
@@ -98,6 +90,7 @@ export default class PresencePlayer {
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
     protected turns?: PresenceTurns,
+    protected bending: () => readonly Element[] = () => [],
   ) {}
 
   protected animations(element: Element): Animation[] {
@@ -164,9 +157,7 @@ export default class PresencePlayer {
       ...carried,
     ];
     const timed = started.filter(finite);
-    if (turned) {
-      [...timed, ...playingOver(element)].forEach(tickWithPage);
-    }
+    tickAround([...(turned ? [element] : []), ...this.bending()]);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
     );
