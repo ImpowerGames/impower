@@ -13,6 +13,7 @@ report-pcall-one-in-a-function
 report-pcall-one-in-a-scene
 report-t-m-in-a-function-3667e94c
 report-t-m-in-a-function-78c9b930
+report-table-unpack-7-8-in-a-function
 report-two-in-a-function
 report-two-in-a-scene
 select-two-any

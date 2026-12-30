@@ -491,12 +491,13 @@ class GivenToNew {
       if (!(item.key instanceof AstExprConstantString)) {
         const number = item.key ? constantNumber(item.key) : null;
         if (!item.key || number === null) return [];
-        const numbered: ConfigField = { kind: "item", number, line, value };
+        const numbered: ConfigField = { kind: "item", number, numberKey: { expr: item.key, span: keySpan }, line, value };
         keys.set(numbered, item.key.location);
         return [numbered];
       }
       const field: ConfigField = { kind: "field", key: item.key.value, keySpan, line, value };
       keys.set(field, item.key.location);
+      locations.set(keySpan, item.key.location);
       return [field];
     });
   }

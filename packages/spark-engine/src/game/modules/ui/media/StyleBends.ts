@@ -280,7 +280,7 @@ export class StyleBends<B extends LineBeat> {
       }
       return;
     }
-    this.take(bend, element, { image, stands, drew }, this.over(bend), passes);
+    this.take(bend, element, { image, stands, drew }, bend.settled, passes);
   }
 
   protected open(opened: Pick<StyleBend<B>, "beat" | "elements" | "leaving" | "presence">): StyleBend<B> {
@@ -461,9 +461,5 @@ export class StyleBends<B extends LineBeat> {
 
   protected number(bend: StyleBend<B>): number | undefined {
     return bend.number ?? bend.beat?.number;
-  }
-
-  protected over(bend: StyleBend<B>): boolean {
-    return bend.settled || (bend.beat !== undefined && this._port.beat() !== bend.beat);
   }
 }

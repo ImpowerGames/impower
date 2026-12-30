@@ -1,5 +1,10 @@
+apicalls
+attrib
+closure
 constructs
+exceptions
 explicit-type-instantiations
 ifelseexpr
 safeenv
 strconv
+vararg
