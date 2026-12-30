@@ -320,6 +320,10 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
+define image.OTHER {
+  src = "https://example.com/other.png"
+}
+
 define style.portrait {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -336,6 +340,11 @@ scene reveal
 end
 
 scene conceal
+  [[hide portrait]]
+end
+
+scene replace
+  [[show portrait OTHER]]
   [[hide portrait]]
 end
 
@@ -371,6 +380,32 @@ end
     expect(displayOf(h, portrait!)).toBe("none");
     expect(writes().at(-1)?.params).toMatchObject({ elements: [portrait] });
     expect(writes().at(-1)?.params.instructions[0].control).toBe("hide");
+  });
+
+  test.each([
+    ["conceal", []],
+    ["replace", ["OTHER"]],
+  ])("shown again while the hide of `%s` plays, it returns and that hide is never written (#4947)", async (hides, before) => {
+    const h = await shown();
+    const ui = h.game.module.ui;
+    const [portrait] = ui.findIds("portrait");
+    h.jumpToFlow(hides);
+    await ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
+    await flushMicrotasks(10);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "hide", lifts: true }]);
+    h.reset();
+    h.jumpToFlow("reveal");
+    await ui.image.write("portrait", h.nextBeat()!.image!["portrait"]! as any, false);
+    await flushMicrotasks(10);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "show", returns: true }]);
+    const instructions = wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-image")
+      .flatMap((m: any) => m.params.instructions);
+    expect(instructions.map(({ control, content }: any) => [control, content?.imageNames])).toEqual(
+      [...before, "SPRITE"].map((picture) => ["show", picture]),
+    );
+    await settle(h);
+    expect(displayOf(h, portrait!)).not.toBe("none");
   });
 
   test("with a with clause, plays the clause and not the block", async () => {

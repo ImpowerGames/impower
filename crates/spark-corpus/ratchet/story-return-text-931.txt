@@ -1,6 +1,7 @@
 a-bounded-do-preserves-code-effects-comment-x-5
 a-bounded-do-preserves-code-effects-do-x-5-end
 a-bounded-do-preserves-code-effects-for-i-1-2-do-x-1-end
+a-bounded-do-preserves-code-effects-for-value-in-ipairs-2-3-do-0e870b49
 a-bounded-do-preserves-code-effects-if-false-then-x-1-else-x-5-end
 a-bounded-do-preserves-code-effects-if-false-then-x-1-elseif-tr-74e9ee31
 a-bounded-do-preserves-code-effects-if-true-then-if-true-then-x-40e4f3cc

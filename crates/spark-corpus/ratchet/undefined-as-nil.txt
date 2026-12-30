@@ -1,0 +1,4 @@
+declared-vars-unchanged-defined-vars-resolve-normally
+interpolation-text-undefined-produces-text-nil
+tostring-undefined-produces-nil
+undefined-nil-is-true

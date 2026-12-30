@@ -42,9 +42,9 @@ import {
   SetRouteTogglesMessage,
   type RouteTogglesParams,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRouteTogglesMessage";
+import { RecordPlayedValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/RecordPlayedValuesMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import { WriteSaveMessage } from "@impower/spark-editor-protocol/src/protocols/preview/WriteSaveMessage";
-import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/window/ShowDocumentMessage";
 import { HoveredOffPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/HoveredOffPreviewMessage";
 import { HoveredOnPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/HoveredOnPreviewMessage";
@@ -108,7 +108,10 @@ import { SparkdownPreviewSavesManager } from "./SparkdownPreviewSavesManager";
 import { setEditorSelections } from "../utils/authorSelection";
 import { SparkdownAspectRatioLockManager } from "./SparkdownAspectRatioLockManager";
 import { SparkdownRoutePinsManager } from "./SparkdownRoutePinsManager";
-import { SparkdownStartingValuesManager } from "./SparkdownStartingValuesManager";
+import {
+  SparkdownStartingValuesManager,
+  type KeptStartingValues,
+} from "./SparkdownStartingValuesManager";
 
 const isWebviewHello = (message: unknown) =>
   message != null &&
@@ -299,8 +302,8 @@ export class SparkdownPreviewGamePanelManager {
     SparkdownRoutePinsManager.instance.onDidChangeChoices((choices) =>
       this.sendRouteChoices(choices),
     );
-    SparkdownStartingValuesManager.instance.onDidChangeValues((values) =>
-      this.sendStartingValues(values),
+    SparkdownStartingValuesManager.instance.onDidChangeValues((kept) =>
+      this.sendStartingValues(kept),
     );
   }
 
@@ -315,9 +318,12 @@ export class SparkdownPreviewGamePanelManager {
     );
   }
 
-  protected sendStartingValues(values: StartingValues) {
+  protected sendStartingValues({
+    values,
+    played,
+  }: KeptStartingValues = SparkdownStartingValuesManager.instance) {
     this._panel?.webview.postMessage(
-      SetStartingValuesMessage.type.request({ values }),
+      SetStartingValuesMessage.type.request({ values, played }),
     );
   }
 
@@ -499,8 +505,8 @@ export class SparkdownPreviewGamePanelManager {
             ROUTE_TAB_STATE_KEY,
           ),
         }).catch(console.error);
-        this.sendStartingValues(SparkdownStartingValuesManager.instance.values);
         this.sendRouteChoices();
+        this.sendStartingValues();
         this.sendStartingDisplayMode();
         const locked = this.sendAspectRatioLock();
         this.notifyChangedColorTheme();
@@ -537,14 +543,24 @@ export class SparkdownPreviewGamePanelManager {
         );
       }
       if (ChangeStartingValuesMessage.type.isRequest(message)) {
-        const { start, changes } = message.params;
         await this.answerRequest(
           ChangeStartingValuesMessage.type,
           message.id,
           async () => {
             await SparkdownStartingValuesManager.instance.change(
-              start,
-              changes,
+              message.params,
+            );
+            return {};
+          },
+        );
+      }
+      if (RecordPlayedValuesMessage.type.isRequest(message)) {
+        await this.answerRequest(
+          RecordPlayedValuesMessage.type,
+          message.id,
+          async () => {
+            await SparkdownStartingValuesManager.instance.recordPlayed(
+              message.params.played,
             );
             return {};
           },

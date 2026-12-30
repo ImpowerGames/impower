@@ -3,5 +3,9 @@ drops-the-value-of-a-duplicate-name-given-by-its-own-value
 for-a-const-list-in-a-function
 for-a-local-list-in-a-function
 for-a-scene-s-local-list
+for-a-store
 for-a-store-after-a-store-of-several-names
+for-a-store-whose-earlier-value-is-a-call-cut-to-one-value
+for-a-store-whose-last-value-is-a-spread-call
 for-stores-in-a-function
+keeps-the-order-when-an-edit-adds-a-name-to-the-list

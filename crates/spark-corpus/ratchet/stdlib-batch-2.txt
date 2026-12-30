@@ -1,0 +1,1 @@
+integer-inputs-return-0-at-the-lattice-corners

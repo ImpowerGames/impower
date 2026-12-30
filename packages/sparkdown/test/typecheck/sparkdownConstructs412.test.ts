@@ -64,7 +64,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
       lines("define gadget.a {", `  ring = { rate = ${rate} }`, `  plain = { inner = { rate = ${rate} } }`, "}", "override gadget.a {", `  ring { rate = ${rate} }`, "}") +
       lines("define synth.hum {", `  ring = { rate = ${rate} }`, "  bandpass = { q = 2 }", "}") +
       SCENE;
-    expect(await reports(text("5"))).toEqual([]);
+    expect(await reports(text("50"))).toEqual([]);
     expect(await reports(text('"fast"'))).toEqual(["severity 1 define synth.hum : ring.rate expects a finite number.", ...Array(3).fill(wrong('"fast"', "number", "string"))]);
   });
 

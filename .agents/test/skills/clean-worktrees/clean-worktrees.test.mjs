@@ -60,13 +60,13 @@ await check("parseWorktreeList reads every kind of stanza", () => {
 
 await check("parseArgs takes --apply only with --root, and --root only with an absolute path", () => {
   const abs = path.resolve("/repo/impower");
-  assert.deepEqual(parseArgs([]), { apply: false, root: null, remove: null });
-  assert.deepEqual(parseArgs(["--apply", "--root", abs]), { apply: true, root: abs, remove: null });
-  assert.deepEqual(parseArgs([`--root=${abs}`, "--apply"]), { apply: true, root: abs, remove: null });
-  assert.deepEqual(parseArgs(["--root", abs]), { apply: false, root: abs, remove: null });
+  assert.deepEqual(parseArgs([]), { apply: false, root: null, remove: null, worktrees: false });
+  assert.deepEqual(parseArgs(["--apply", "--root", abs]), { apply: true, root: abs, remove: null, worktrees: false });
+  assert.deepEqual(parseArgs([`--root=${abs}`, "--apply"]), { apply: true, root: abs, remove: null, worktrees: false });
+  assert.deepEqual(parseArgs(["--root", abs]), { apply: false, root: abs, remove: null, worktrees: false });
   const named = path.resolve("/repo/impower.worktrees/fix/1-x");
-  assert.deepEqual(parseArgs(["--apply", "--root", abs, "--remove", named]), { apply: true, root: abs, remove: named });
-  assert.deepEqual(parseArgs(["--apply", "--root", abs, `--remove=${named}`]), { apply: true, root: abs, remove: named });
+  assert.deepEqual(parseArgs(["--apply", "--root", abs, "--remove", named]), { apply: true, root: abs, remove: named, worktrees: false });
+  assert.deepEqual(parseArgs(["--apply", "--root", abs, `--remove=${named}`]), { apply: true, root: abs, remove: named, worktrees: false });
   assert.throws(() => parseArgs(["--remove", named]), /--remove <path> needs --apply --root <path>/);
   assert.throws(() => parseArgs(["--apply", "--root", abs, "--remove"]), /--remove needs the path of the directory to remove after it/);
   assert.throws(() => parseArgs(["--apply", "--root", abs, "--remove", "fix/1-x"]), /--remove fix\/1-x is not an absolute path/);
@@ -75,7 +75,7 @@ await check("parseArgs takes --apply only with --root, and --root only with an a
   assert.throws(() => parseArgs(["--root="]), /--root needs the path/);
   for (const rel of [".", "..", "impower", "../impower", "./impower"]) assert.throws(() => parseArgs(["--apply", "--root", rel]), /--root .* is not an absolute path; --root names the main checkout in full/, `--root ${rel} was accepted`);
   assert.throws(() => parseArgs(["--root=."]), /is not an absolute path/);
-  assert.throws(() => parseArgs(["--all"]), /unknown option --all; the options are --apply, --root <path> and --remove <path>/);
+  assert.throws(() => parseArgs(["--all"]), /unknown option --all; the options are --worktrees, --apply, --root <path> and --remove <path>/);
 });
 
 const entry = (over = {}) => ({ path: "C:/repo/impower.worktrees/fix/1-x", head: "bbbb", branch: "fix/1-x", detached: false, bare: false, locked: null, prunable: null, ...over });
@@ -2296,6 +2296,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
   text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   text = text.replace('"./record-folder.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "record-folder.mjs")).href));
+  text = text.replace('"./run-limit.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-limit.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -2908,10 +2909,10 @@ try {
   await control("the default folder is not checked for a job folder or the main checkout behind a link", [["  const reserved = reservedReason(abs, ctx, deps);\n  if (reserved) return reserved;\n", "  const reserved = isUnder(abs, ctx.root) ? null : reservedReason(abs, ctx, deps);\n  if (reserved) return reserved;\n"], ["  const reserved = reservedReason(abs, ctx, deps, { unlessUnrecognised: !entry });\n  if (reserved) return reserved;\n  const inventory", "  const inventory"]], ["fix/100-job: expected kept, got removed", "fix/101-main: expected kept, got removed"]);
   await control("a leftover inside a worktree of the default folder is not the log's", [["filter((r) => r.at && ", "filter((r) => r.at && !isUnder(r.at, ctx.root) && "]], ["--remove finishes what an unfinished removal of a worktree inside another left"]);
   await control("--remove takes another repository's directory by the stale record here", [["    if (elsewhere) die(", "    if (false) die("]], ["a directory whose .git names another repository is kept"]);
-  await control("the dry run removes", [["const { apply, root: namedRoot, remove } = parseArgs(argv);", "const { root: namedRoot, remove } = parseArgs(argv); const apply = true;"]], ["the dry run removed worktrees"]);
+  await control("the dry run removes", [["const { apply, root: namedRoot, remove, worktrees } = parseArgs(argv);", "const { root: namedRoot, remove, worktrees } = parseArgs(argv); const apply = true;"]], ["the dry run removed worktrees"]);
   await control("--apply runs without --root", [["if (opts.apply && !opts.root) die(", "if (false) die("]], ["--apply without --root is refused before anything is fetched"]);
   await control("--apply runs with a --root that is not the main checkout", [["if (namedRoot && !samePath(namedRoot, mainRoot)) die(", "if (false) die("]], ["--apply with a --root that is not the main checkout is refused before anything is fetched"]);
-  await control("the run does not fetch first", [['deps.exec("git", ["fetch", "--prune", "origin"], mainRoot)', '{ status: 0, out: "", err: "" }']], ["it did not fetch with --prune first"]);
+  await control("the run does not fetch first", [['deps.exec("git", ["fetch", "--prune", "origin"], mainRoot, limit ? FETCH_SHARE_MS : undefined)', '{ status: 0, out: "", err: "" }']], ["it did not fetch with --prune first"]);
   await control("a dry run dies when the fetch fails", [["if (apply) die(`git fetch", "if (true) die(`git fetch"]], ["a dry run whose fetch fails classifies against the refs it has and says so"]);
   await control("--apply goes on when the fetch fails", [["if (apply) die(`git fetch", "if (false) die(`git fetch"]], ["--apply whose fetch fails is refused and removes nothing"]);
   await control("a held directory is not probed before git worktree remove", [["deps.rename(abs, probe);", ""]], ["fix/9-held: expected kept, got failed"]);

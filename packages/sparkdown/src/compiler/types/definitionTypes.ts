@@ -63,6 +63,7 @@ export interface WrittenValues {
   name: string;
   mode?: AmendMode;
   values: readonly WrittenValue[];
+  inner?: readonly WrittenValue[];
   own?: OwnValues;
 }
 

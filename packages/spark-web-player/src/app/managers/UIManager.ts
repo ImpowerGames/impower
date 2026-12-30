@@ -5,6 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
+import { PAGE_TICK_PROPERTY } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -344,6 +345,8 @@ const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | 
     }
   }
 };
+
+const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
 
 function singleFileSlicePicture(
   content: NonNullable<WriteImageInstruction["content"]>,
@@ -838,7 +841,7 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
 
   protected _heldAt?: number;
 
@@ -5704,10 +5707,7 @@ export default class UIManager extends Manager {
     const keyframes = effect.getKeyframes();
     const last = keyframes[keyframes.length - 1] ?? {};
     for (const [prop, value] of Object.entries(last)) {
-      if (
-        value == null ||
-        ["offset", "computedOffset", "easing", "composite"].includes(prop)
-      ) {
+      if (value == null || NOT_STYLES.includes(prop)) {
         continue;
       }
       if (prop.startsWith("--")) {
@@ -5861,7 +5861,7 @@ export default class UIManager extends Manager {
     const props = new Set<string>();
     for (const keyframe of effect.getKeyframes()) {
       for (const prop of Object.keys(keyframe)) {
-        if (!["offset", "computedOffset", "easing", "composite"].includes(prop)) {
+        if (!NOT_STYLES.includes(prop)) {
           props.add(prop);
         }
       }

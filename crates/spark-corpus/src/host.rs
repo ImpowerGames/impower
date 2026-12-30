@@ -1,17 +1,57 @@
 //! The host every case is played with, which gives the same answers on every machine.
 
+use core::mem;
+
 use spark_program::Address;
-use spark_vm::{Host, LogLevel};
+use spark_vm::{Diagnostic, Host, LogLevel};
 
 /// Midnight UTC on 19 May 2026, in seconds since the Unix epoch.
 const UNIX_TIME: f64 = 1_779_148_800.0;
 
-/// The host of `corpus/README.md` as far as this VM calls it: a fixed time, a clock and a local offset of 0, and nothing done with a progress call. That host keeps each printed line for its step's record. This one keeps none, and a record holds no `logged`, because no instruction this VM runs prints.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CorpusHost;
+/// A line the script printed, as the host is told of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoggedLine {
+    /// The line.
+    pub text: String,
+    /// The instruction that printed it.
+    pub address: Option<Address>,
+    /// The warnings raised since the line before it.
+    pub warned_before: Vec<Diagnostic>,
+}
+
+/// The host of `corpus/README.md` as far as this VM calls it: a fixed time, a clock and a local offset of 0, and nothing done with a progress call. It keeps each printed line until [`CorpusHost::take_logged`] takes it for a step's record.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CorpusHost {
+    logged: Vec<LoggedLine>,
+}
+
+impl CorpusHost {
+    /// A host that has kept no line.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Takes the lines the script printed since the last take, in order.
+    pub fn take_logged(&mut self) -> Vec<LoggedLine> {
+        mem::take(&mut self.logged)
+    }
+}
 
 impl Host for CorpusHost {
-    fn log(&mut self, _level: LogLevel, _text: &str) {}
+    fn log(
+        &mut self,
+        _level: LogLevel,
+        text: &str,
+        at: Option<Address>,
+        warned_before: &[Diagnostic],
+    ) {
+        self.logged.push(LoggedLine {
+            text: text.to_owned(),
+            address: at,
+            warned_before: warned_before.to_vec(),
+        });
+    }
 
     fn unix_time(&mut self) -> f64 {
         UNIX_TIME

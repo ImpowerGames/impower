@@ -124,3 +124,25 @@ assert(s.lit == 1)`, context,
     expect(r.returnedOK).toBe(true);
   });
 });
+
+describe("a loop whose body gives each entry a new key", () => {
+  test.for([
+    ["pairs", "pairs(t)"],
+    ["the table itself", "t"],
+  ])("comes to each entry it began with once, through %s", ([, iterated], context) => {
+    const result = runConformanceSource(
+      `local t = { a = 1, b = 2, c = 3, d = 4 }
+local visits, sum = 0, 0
+for k, v in ${iterated} do
+  t[k] = nil
+  t[k .. "x"] = v
+  visits = visits + 1
+  sum = sum + v
+end
+print(visits .. " " .. sum .. " " .. t.ax + t.bx + t.cx + t.dx)`,
+      context,
+    );
+    expect(result.errorMessages).toEqual([]);
+    expect(result.printed).toEqual(["4 10 10"]);
+  });
+});

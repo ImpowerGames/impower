@@ -1,9 +1,15 @@
 a-closure-assigns-the-local
 a-definition-that-calls-itself-reads-the-local
 a-local-of-the-function-of-that-name-is-assigned-instead
+a-local-of-the-name-keeps-the-builtin-for-the-global
 a-name-declared-nowhere-defined-in-a-nested-function-is-the-same-global
+a-name-the-story-declares-nowhere-becomes-a-global-once-the-fun-7ab50e56
 a-parameter-of-the-function-of-that-name-is-assigned-instead
+a-recursive-call-in-the-definition-s-own-body-reaches-the-new-function
 a-recursive-call-reaches-a-scene-s-local-the-statement-assigns
+a-recursive-call-reaches-it-from-a-block-a-local-function-and-a-f157f4fe
+a-recursive-call-reaches-it-from-a-block-a-local-function-and-a-f157f4fe-2
+a-variadic-definition-assigns-the-local
 assigns-a-local-holding-a-value
 assigns-a-store
 assigns-a-store-declared-in-another-script
@@ -14,4 +20,10 @@ assigns-the-local
 assigns-the-local-from-a-block-inside-the-function
 assigns-the-local-from-a-local-function-inside-the-function
 assigns-the-local-from-an-if-inside-the-function
+reaches-it-after-a-block-inside-the-function-after-the-assignment
+reaches-it-after-a-block-inside-the-function-after-the-function-cdb3b03e
+reaches-it-in-a-local-function-inside-the-function-after-the-assignment
+reaches-it-in-a-local-function-inside-the-function-after-the-fu-10b82069
+reaches-the-new-function-in-the-same-function-after-the-assignment
+reaches-the-new-function-in-the-same-function-after-the-functio-cb59d53f
 the-defining-function-other-functions-and-closures-see-the-new-value

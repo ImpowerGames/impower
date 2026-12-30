@@ -123,8 +123,9 @@ Settings has two halves. **Editor preferences** belong to you and this browser:
   comments, indentation guides) and how it helps (suggestions as you type, renaming linked
   files).
 - **Keyboard shortcuts**: which keys do what.
-- **Preview**: the screenplay paper, and whether the game follows your caret, plays
-  each line's beat and its sound, and keeps idle animations moving.
+- **Preview**: the screenplay paper, and whether the game follows your caret and
+  what you last played, plays each line's beat and its sound, and keeps idle animations
+  moving.
 
 **Project preferences** travel with your project:
 

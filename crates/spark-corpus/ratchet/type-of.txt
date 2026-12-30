@@ -1,0 +1,7 @@
+regression-type-foo-number-still-parses-as-type-alias
+type-anon-fn-local-function-closure-object-value-branch
+type-assert-function
+type-assert-type-print-both-function
+type-print-function
+type-type-function
+type-user-named-fn-function-symbol-value-branch

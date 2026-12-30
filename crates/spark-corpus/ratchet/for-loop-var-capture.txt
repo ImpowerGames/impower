@@ -1,0 +1,4 @@
+for-loop-variable-shadowing-outer-local-doesn-t-crash
+generic-for-inside-anonymous-function-compiles
+nested-for-loops-in-closure-body-compile-cleanly
+numeric-for-inside-anonymous-function-compiles-basic-luau-178

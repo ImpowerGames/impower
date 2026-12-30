@@ -1,0 +1,12 @@
+a-boolean-is-raised-unchanged
+a-function-value-is-raised-unchanged
+a-metamethod-that-is-error-raises-the-table-it-receives
+a-nested-pcall-rethrowing-the-value-keeps-it
+an-uncaught-table-error-still-ends-the-story-with-an-error
+error-nil-raises-nil
+error-through-a-local-alias-returns-the-table
+error-with-no-argument-raises-nil
+pcall-error-t-returns-the-table
+pcall-returns-the-table-error-raised
+xpcall-returns-error-in-error-handling-when-its-handler-fails
+xpcall-s-handler-receives-the-value

@@ -18,6 +18,7 @@ import { RECORD_VERSION, acquire, emptyRecordFolder, launchDirOf, lockState, poi
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
 import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
+import { FETCH_SHARE_MS, limitRun } from "./run-limit.mjs";
 
 const norm = (p) => {
   const r = path.resolve(p);
@@ -42,7 +43,10 @@ export function pidAlive(pid, kill = process.kill) {
 }
 
 const BATCH = 32;
-export async function scanTree(dir) {
+export async function scanTree(dir, { sizes = true, stop = () => false } = {}) {
+  const goOn = () => {
+    if (stop()) throw new Error("the scan was stopped before it ended");
+  };
   const dirs = [dir];
   const files = [];
   const linkPaths = [];
@@ -50,6 +54,7 @@ export async function scanTree(dir) {
   const repos = [];
   const stores = [];
   while (dirs.length) {
+    goOn();
     const batch = dirs.splice(0, BATCH);
     const lists = await Promise.all(batch.map((d) => fs.promises.readdir(d, { withFileTypes: true }).catch((err) => err)));
     lists.forEach((items, i) => {
@@ -64,11 +69,11 @@ export async function scanTree(dir) {
         if (it.name.toLowerCase() === ".git" && batch[i] !== dir) repos.push(batch[i]);
         if (it.isSymbolicLink()) linkPaths.push(p);
         else if (it.isDirectory()) dirs.push(p);
-        else if (it.isFile()) files.push(p);
+        else if (sizes && it.isFile()) files.push(p);
       }
     });
   }
-  let bytes = 0;
+  let bytes = sizes ? 0 : null;
   let newestMs = null;
   for (let i = 0; i < files.length; i += BATCH) {
     const stats = await Promise.all(files.slice(i, i + BATCH).map((f) => fs.promises.lstat(f).catch(() => null)));
@@ -79,6 +84,7 @@ export async function scanTree(dir) {
   }
   const links = [];
   for (let i = 0; i < linkPaths.length; i += BATCH) {
+    goOn();
     const targets = await Promise.all(linkPaths.slice(i, i + BATCH).map((l) => fs.promises.readlink(l).catch((err) => err)));
     targets.forEach((t, j) => {
       const link = linkPaths[i + j];
@@ -166,6 +172,9 @@ function spawnAsync(cmd, args, cwd, timeout) {
       ? setTimeout(() => {
           extraErr = "ETIMEDOUT";
           try { child.kill(); } catch {}
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          child.unref();
           finish({ status: null, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + extraErr).trim() });
         }, timeout)
       : null;
@@ -238,7 +247,7 @@ export const liveDeps = {
   execAsync(cmd, args, cwd, timeout) {
     return spawnAsync(cmd, args, cwd, timeout);
   },
-  processes: () => listProcesses(liveDeps.exec),
+  processes: (exec = liveDeps.exec) => listProcesses(exec),
   exists: (p) => fs.existsSync(p),
   mtimeMs: (p) => {
     try {
@@ -3996,10 +4005,11 @@ function rowPrinter(rows, ctx, log) {
 }
 
 export function parseArgs(argv) {
-  const opts = { apply: false, root: null, remove: null };
+  const opts = { apply: false, root: null, remove: null, worktrees: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") opts.apply = true;
+    else if (a === "--worktrees") opts.worktrees = true;
     else if (a === "--root" || a.startsWith("--root=")) {
       opts.root = a === "--root" ? argv[++i] : a.slice("--root=".length);
       if (!opts.root) die("--root needs the path of the main checkout after it");
@@ -4008,15 +4018,17 @@ export function parseArgs(argv) {
       opts.remove = a === "--remove" ? argv[++i] : a.slice("--remove=".length);
       if (!opts.remove) die("--remove needs the path of the directory to remove after it");
       if (!path.isAbsolute(opts.remove)) die(`--remove ${opts.remove} is not an absolute path; --remove names the directory in full, so that a relative path resolved against whatever directory the shell is in never names the wrong one`);
-    } else die(`unknown option ${a}; the options are --apply, --root <path> and --remove <path>`);
+    } else die(`unknown option ${a}; the options are --worktrees, --apply, --root <path> and --remove <path>`);
   }
+  if (opts.worktrees && (opts.apply || opts.remove)) die("--worktrees is a dry run that lists worktrees only; it takes neither --apply nor --remove");
   if (opts.apply && !opts.root) die("--apply needs --root <path>, the main checkout it is to act on, so the repository comes from the command line and never from the current directory alone; the dry run needs no --root");
   if (opts.remove && !opts.apply) die("--remove <path> needs --apply --root <path>: it removes the one directory it names and has no dry run");
   return opts;
 }
 
-export async function main(argv, deps = liveDeps) {
-  const { apply, root: namedRoot, remove } = parseArgs(argv);
+export async function main(argv, given = liveDeps) {
+  const { apply, root: namedRoot, remove, worktrees } = parseArgs(argv);
+  const { deps, limit } = worktrees ? limitRun(given, runExec) : { deps: given, limit: null };
   const log = deps.log;
 
   const cwd = deps.cwd();
@@ -4035,6 +4047,7 @@ export async function main(argv, deps = liveDeps) {
     firstParent: new Set(),
     defaultBranches: new Set(["main"]),
     processes: { ok: false, err: "not listed" },
+    limit,
   };
   const originHead = deps.exec("git", ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], mainRoot);
   if (originHead.status === 0 && originHead.out.startsWith("refs/remotes/origin/")) ctx.defaultBranches.add(originHead.out.slice("refs/remotes/origin/".length));
@@ -4107,9 +4120,11 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     return (await cleanLeftoversOf(named, ctx, deps, record)).failed;
   }
 
+  const { limit } = ctx;
+  if (limit) log(`worktrees only, within ${limit.seconds}: sizes are not measured and the other locations are not listed`);
   log("fetching origin with --prune ...");
   const listedAtStart = entries;
-  const fetched = deps.exec("git", ["fetch", "--prune", "origin"], mainRoot);
+  const fetched = deps.exec("git", ["fetch", "--prune", "origin"], mainRoot, limit ? FETCH_SHARE_MS : undefined);
   const stale = fetched.status !== 0;
   if (stale) {
     const why = fetched.err || fetched.out;
@@ -4138,6 +4153,8 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   ctx.nestingInventory = without(ctx.worktreeInventory, leaving);
   ctx.ownWorktrees = ownWorktreesOf(entries, earlier);
 
+  log(`judging ${n(entries.length, "worktree")} ...`);
+  const unjudged = () => ({ verdict: { remove: false, reasons: [`not judged: ${limit.why}`] }, sized: false, decision: "skipped", why: `not judged: ${limit.why}` });
   const rows = await mapLimit(entries, GIT_CONCURRENCY, async (entry) => {
     let facts = null;
     let verdict;
@@ -4148,13 +4165,14 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
       if (!(err instanceof Refusal)) throw err;
       verdict = { remove: false, reasons: [`git could not judge it (${err.message}); left for a person`] };
     }
-    return { entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") };
+    const row = { entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(!limit && entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") };
+    return limit?.over() ? { ...row, ...unjudged() } : row;
   });
   ctx.emptiedFolders = emptiedTypeFolders(entries, earlier, ctx, deps);
   const strayRoots = strayDirs(entries, ctx.root, deps.listDirs, ctx.emptiedFolders);
   const strayPaths = [...strayRoots, ...ownLeftovers(entries, strayRoots, ctx, earlier, deps)];
   for (const p of strayPaths) {
-    rows.push({ entry: { path: p, branch: null, detached: false }, verdict: { remove: false }, stray: true, sized: true, size: null, decision: "keep", why: strayReason(p, entries, earlier, deps, ctx) });
+    rows.push({ entry: { path: p, branch: null, detached: false }, verdict: { remove: false }, stray: true, sized: !limit, size: null, decision: "keep", why: strayReason(p, entries, earlier, deps, ctx) });
   }
   for (const r of strandedBranches(earlier)) {
     if (entries.some((e) => e.branch === r.branch) || strayPaths.some((p) => samePath(p, r.path) || samePath(p, `${r.path}${PROBE_SUFFIX}`) || isUnder(r.path, p))) continue;
@@ -4176,6 +4194,10 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     if (row.sized) {
       const abs = path.resolve(row.entry.path);
       const scan = await deps.scan(abs).catch(sizeError(row));
+      if (limit?.over()) {
+        Object.assign(row, unjudged());
+        return null;
+      }
       row.size = scan?.bytes ?? null;
       const reason = scan && row.verdict.remove ? (linkReason(scan, abs) ?? repoReason(abs, scan, ctx, deps)) : null;
       if (reason) Object.assign(row, { verdict: { remove: false, reasons: [reason] }, decision: "keep", why: reason });
@@ -4203,18 +4225,24 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const removable = worktrees.filter((r) => r.verdict.remove);
   const strays = rows.filter((r) => r.stray && !r.stranded);
   const stranded = rows.filter((r) => r.stranded);
-  const kept = worktrees.length - removable.length;
+  const skipped = worktrees.filter((r) => r.decision === "skipped").length;
+  const kept = worktrees.length - removable.length - skipped;
+  const sizeText = (bytes) => (limit ? "" : ` (${formatBytes(bytes)})`);
   const strayPlace = strays.every((r) => isUnder(r.entry.path, ctx.root)) ? " under the worktrees root" : "";
-  const strayNote = (strays.length ? `; ${n(strays.length, "directory", "directories")}${strayPlace} ${strays.length === 1 ? "is not a worktree" : "are not worktrees"} (${formatBytes(strays.reduce((s, r) => s + (r.size ?? 0), 0))})` : "") + (stranded.length ? `; ${n(stranded.length, "branch", "branches")} whose worktree is gone ${stranded.length === 1 ? "is" : "are"} still local (${stranded.map((r) => r.entry.branch).join(", ")})` : "");
+  const strayNote = (strays.length ? `; ${n(strays.length, "directory", "directories")}${strayPlace} ${strays.length === 1 ? "is not a worktree" : "are not worktrees"}${sizeText(strays.reduce((s, r) => s + (r.size ?? 0), 0))}` : "") + (stranded.length ? `; ${n(stranded.length, "branch", "branches")} whose worktree is gone ${stranded.length === 1 ? "is" : "are"} still local (${stranded.map((r) => r.entry.branch).join(", ")})` : "");
   const scanNote = ctx.processes.ok ? "" : `; the processes on this machine could not be listed (${ctx.processes.err}), which kept every worktree`;
   log("");
   let summary;
   if (!apply) {
     const toFree = removable.reduce((sum, r) => sum + (r.size ?? 0), 0);
-    summary = `${n(worktrees.length, "worktree")} besides the main checkout: ${removable.length} to remove (${formatBytes(toFree)}), ${kept} kept${strayNote}${scanNote}.`;
+    summary = `${n(worktrees.length, "worktree")} besides the main checkout: ${removable.length} to remove${sizeText(toFree)}, ${kept} kept${skipped ? `, ${skipped} not judged (${limit.why})` : ""}${strayNote}${scanNote}.`;
     log(summary);
-    log(`Dry run; nothing was removed. Run again with --apply --root ${mainRoot} to remove the ${removable.length}.`);
+    log(limit ? `Dry run; nothing was removed. --apply --root ${mainRoot} --remove <path> removes one of them by name.` : `Dry run; nothing was removed. Run again with --apply --root ${mainRoot} to remove the ${removable.length}.`);
     if (stale) log("The fetch failed, so this used the origin refs as of the last successful fetch; --apply refuses until a fetch succeeds, except with --remove <path>.");
+    if (limit) {
+      showRecords(mainRoot, log);
+      return 0;
+    }
   } else {
     const removed = removable.filter((r) => r.decision === "removed").length;
     const free = deps.freeSpace(mainRoot);

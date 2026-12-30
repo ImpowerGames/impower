@@ -1,4 +1,5 @@
 a-leading-bracket-indexer-line-after-a-member-line-runs
+a-leading-bracket-indexer-line-in-a-call-argument-runs
 a-leading-bracket-indexer-line-in-a-reassignment-runs
 a-leading-bracket-indexer-line-in-a-return-runs
 a-leading-bracket-indexer-line-in-an-if-condition-runs
@@ -12,6 +13,8 @@ a-line-holding-a-label-after-a-value-line-keeps-its-statements-apart
 a-line-holding-a-label-first-in-a-body-keeps-its-statements-apart
 a-line-starting-with-a-dot-after-a-statement-in-a-scene-is-prose
 a-line-starting-with-a-minus-after-a-statement-in-a-scene-is-prose
+a-minus-negative-call-argument-after-a-comma-runs
+a-minus-negative-first-call-argument-runs
 a-minus-negative-first-condition-line-runs
 a-minus-negative-first-table-field-runs
 a-minus-negative-table-field-after-a-comma-runs
@@ -27,11 +30,14 @@ a-minus-subtraction-line-runs
 a-minus-unspaced-subtraction-line-runs
 a-type-cast-line-after-end-reports-its-qualified-type-continuation
 binary-operation-on-the-continued-line-runs
+call-argument-runs
 compound-assignment-runs
 concatenation-line-runs
 elseif-condition-runs
+for-range-runs
 if-condition-runs
 indexer-after-a-continued-member-runs
+last-of-two-statements-on-a-line-runs
 member-access-after-a-blank-and-a-comment-line-runs
 member-access-after-a-comment-runs
 member-access-runs
@@ -47,6 +53,7 @@ property-assignment-runs
 qualified-type-alias-after-a-comment-runs
 qualified-type-alias-named-like-a-primitive-runs
 qualified-type-alias-runs
+qualified-type-cast-runs
 qualified-type-name-runs
 qualified-type-name-with-no-value-runs
 qualified-type-named-like-a-primitive-runs

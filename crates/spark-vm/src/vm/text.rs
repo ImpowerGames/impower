@@ -55,7 +55,7 @@ impl Story {
     /// # Errors
     ///
     /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number.
-    pub(super) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
+    pub(crate) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
         let value = self.plain(value);
         if let Some(handler) = self.metamethod(value, Event::ToString) {
             self.stack.extend([handler, value]);
