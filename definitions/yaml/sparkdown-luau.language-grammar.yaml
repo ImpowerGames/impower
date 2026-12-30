@@ -140,7 +140,7 @@ variables:
   # the operator, as in `AFTER_LUAU_THEN`. It reads back to the line's
   # start, so both rules ask for the line end or the comment before it
   # (GRAMMAR.md §16.5).
-  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?:(?<=[^=~<>]={{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
+  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?:(?<=(?:^|[^=~<>])={{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for LUAU_AFTER_ASSIGNMENT_OPERATOR.
   LUAU_PAST_ASSIGNMENT_OPERATOR: (?!{{LUAU_AFTER_ASSIGNMENT_OPERATOR}})
   # lookaround: LuauTernaryExpression reads it where an assignment's value
