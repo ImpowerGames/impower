@@ -291,13 +291,33 @@ describe("a bend another one interrupts", () => {
     expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false, beat: 1 });
   });
 
-  test("writes the picture at once when a newer beat came before the page answered", async () => {
+  test("bends the picture although a newer beat came before the page answered, and draws it whole once that settles (I-4966)", async () => {
     const t = bending();
     const first = t.turn(1, "left");
     t.now.beat = { number: 2 };
     first.sample.answer({ [t.box.id]: "lefty" });
     await t.answered();
-    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false, beat: 1 });
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: false, bends: true, beat: 1 });
+    expect(t.restored).toEqual([]);
+    first.motion.settle();
+    expect(t.restored).toEqual([{ id: t.box.id, picture: "lefty" }]);
+  });
+
+  test("leaves the bend the page plays alone when a newer beat came before its report (I-4966)", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    const before = t.writes.length;
+    t.now.beat = { number: 2 };
+    t.choose(t.box, "lefty", first.params.bend);
+    await t.answered();
+    expect(t.writes).toHaveLength(before);
+    expect(t.restored).toEqual([]);
+    first.answer([t.box.id]);
+    await first.started;
+    first.motion.finish();
+    await t.answered();
+    expect(t.styles.bends.moving).toBe(false);
+    expect(t.restored).toEqual([]);
   });
 
   test("asks which picture stands when the page never reported the line, and draws the one its style names", async () => {

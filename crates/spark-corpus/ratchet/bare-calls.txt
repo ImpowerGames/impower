@@ -1,2 +1,3 @@
 bare-call-fires-the-bound-external
+bare-dotted-stdlib-call-fires-table-insert-without
 prefixed-call-still-works-regression-guard
