@@ -229,6 +229,10 @@ ${START}`;
     for (const part of ["choice", "endmark", "speakername", "speakerparen"]) {
       expect(marks(line(part)), part).toEqual([]);
     }
+    for (const part of ["content", "contnt", "chat.bubble"]) {
+      expect(marks(line(part)), part).toEqual(["undeclared-line-target"]);
+    }
+    expect(marks(line("dialogue.speakername"))).toEqual(["write-target"]);
   });
 
   test("a template takes no line when neither it nor a content in it names a written kind", () => {

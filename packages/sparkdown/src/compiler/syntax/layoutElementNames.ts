@@ -51,10 +51,10 @@ export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
       for (const word of [tag, name]) {
         if (typeof word === "string") add(word);
       }
-      if (typeof tag === "string" && !inside && holdsWritten(value as ElementNode)) filled.add(tag);
       const kind = takesKindProp(value as ElementNode) ? writtenKind(value as ElementNode) : undefined;
       if (kind) add(kind);
       if (typeof tag === "string") {
+        if (!inside && holdsWritten(value as ElementNode)) filled.add(tag);
         tags.add(tag);
         labels.add([tag, ...classes].join(" "));
       }
@@ -66,7 +66,7 @@ export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
     Object.values(node).forEach((item) => visit(item, inside));
   };
   visit(tree, false);
-  return { named: [...named], filled: [...filled], classed: [...classed], content: [...content], labels: [...labels], tags: [...tags] };
+  return { named: [...named], filled: [...filled].filter((name) => named.has(name)), classed: [...classed], content: [...content], labels: [...labels], tags: [...tags] };
 };
 
 export const structElementNames = (struct: unknown): StructElementNames => {

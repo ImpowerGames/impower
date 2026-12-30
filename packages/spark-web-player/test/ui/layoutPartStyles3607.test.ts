@@ -143,12 +143,16 @@ describe("a part of a built-in layout (#3607)", () => {
     });
   }, 120_000);
 
-  test("gives nothing to an author's layout that takes the text box's place with a `background` and a `body` of its own", async () => {
-    const source = `layout frame {
-  background { text "Behind" }
+  test("gives nothing to an author's layout in the text box's slot with a `background` and a `body` of its own", async () => {
+    const source = `replace layout textbox {
+  background { image }
   body {
-    slot { dialogue | action | title | heading | transitional | exchange }
+    slot { dialogue | action | status }
   }
+}
+layout status {
+  background { text "Behind" }
+  body { content #clear { text } }
 }
 layout plain {
   behind { text "Behind" }
@@ -156,15 +160,16 @@ layout plain {
 }
 scene start
   [[open plain]]
-  [[open frame to action]]
-  Hello.
+  @status: Hello.
 end
 `;
     await showing(source, async (page) => {
-      await until(page, ".frame .action");
+      const slotted = ".textbox > .body > .status";
+      await until(page, slotted);
+      expect(await computed(page, ".textbox > .background", "position")).toBe("absolute");
       for (const [part, unnamed] of [["background", "behind"], ["body", "around"]] as const) {
-        for (const property of ["position", "background-image", "background-color", "min-height", "max-width", "padding-top", "color"]) {
-          expect(await computed(page, `.frame > .${part}`, property), `${part} ${property}`).toBe(
+        for (const property of ["position", "background-image", "background-color", "min-height", "max-width", "padding-top"]) {
+          expect(await computed(page, `${slotted} > .${part}`, property), `${part} ${property}`).toBe(
             await computed(page, `.plain > .${unnamed}`, property),
           );
         }

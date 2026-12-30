@@ -103,7 +103,7 @@ const hintFor = (target: string, read: ProjectReadView): string | undefined => {
     return ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; ${isBuiltInLineKind(target) ? "write" : "name it"} \`${elementTaking(target)}\` to write to it.`;
   }
   const leaf = target.split(".").at(-1) ?? "";
-  if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) {
+  if (leaf !== target && read.get(LINE_ELEMENT_NAMED, leaf)) {
     return ` A write target is one element name, not a path; write to \`${leaf}\`.`;
   }
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
