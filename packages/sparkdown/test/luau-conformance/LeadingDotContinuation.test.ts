@@ -284,6 +284,16 @@ test.for<[string, string]>([
   ]);
 });
 
+test("the report of a second module prefix covers the prefix alone", () => {
+  const uri = "inmemory:///main.sd";
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text: inFunction("local x: types\n  .ui\n  .Button = 3\nreturn x"), version: 1, languageId: "sparkdown" }] });
+  const { program } = compiler.compile({ textDocument: { uri } });
+  expect(program.diagnostics?.[uri]?.filter(({ severity }) => severity === 1).map(({ range }) => range)).toEqual([
+    { start: { line: 6, character: 4 }, end: { line: 6, character: 11 } },
+  ]);
+});
+
 test("a line starting with a dot after a statement in a scene is prose", (context) => {
   const ctx = makeRuntimeStoryFromSource(
     "scene start\n  local y = 1\n  .hello there\nend\n", context,

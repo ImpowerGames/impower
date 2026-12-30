@@ -396,7 +396,7 @@ export function validateLuauTypeAndAccess(host: LuauValidationHost, nodeRef: Spa
     let previous = nodeRef.node.prevSibling;
     while (previous && isTrivia(previous)) previous = previous.prevSibling;
     if (previous?.name !== nodeRef.name) return false;
-    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, nodeRef.to);
+    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length);
     return true;
   }
   return false;
