@@ -581,6 +581,35 @@ try {
     assert.deepEqual([second.reason, t.standing()], [null, none], second.lines.join("\n"));
   });
 
+  for (const [state, gone] of [["git holds", [".git"]], ["git dropped", ["record"]], ["git dropped after its .git", [".git", "record"]]]) {
+    check(`a removal killed inside git worktree remove, whose record ${state}, is finished by the next try, unless a file was written since`, async () => {
+      const repo = repository();
+      const dropped = gone.includes("record");
+      const n = dropped ? 42 + gone.length : 42;
+      const t = ticketIn(repo, n, 100 + n);
+      const got = await t.start();
+      const record = readRecord(t.dir);
+      process.kill(got.pid, "SIGKILL");
+      t.settle("merged");
+      const exec = (cmd, args, ...rest) => {
+        if (cmd !== "git" || !args.includes("worktree") || !args.includes("remove")) return liveDeps.exec(cmd, args, ...rest);
+        const its = git(t.tree, "rev-parse", "--absolute-git-dir");
+        for (const name of [".gitignore", ...gone.filter((name) => name === ".git")]) fs.unlinkSync(path.join(t.tree, name));
+        if (dropped) fs.rmSync(its, { recursive: true });
+        throw new Error("killed here");
+      };
+      holds((await attempt(record, { exec })).reason, "killed here");
+      const late = path.join(t.tree, "late.txt");
+      fs.writeFileSync(late, "work");
+      const kept = await attempt(record);
+      holds(kept.reason, dropped ? "late.txt in it was written after that" : "has uncommitted changes (1 file)");
+      assert.deepEqual([t.standing(), fs.existsSync(late)], [all, true], kept.lines.join("\n"));
+      fs.unlinkSync(late);
+      const last = await attempt(record);
+      assert.deepEqual([last.reason, t.standing()], [null, none], last.lines.join("\n"));
+    });
+  }
+
   check("a full disk stops the log and the record, not the removal", async () => {
     const repo = repository();
     const t = ticketIn(repo, 18, 118);

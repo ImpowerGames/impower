@@ -740,6 +740,7 @@ function makeWorld() {
     now: () => NOW,
     processes: () => (w.processesFail ? { ok: false, err: "powershell.exe not found" } : { ok: true, list: w.processes }),
     exec(cmd, args, cwd) {
+      if (cmd === "git" && args.includes("ls-files")) return { status: 0, out: "", err: "" };
       const a = args.join(" ");
       if (cmd !== "git") {
         const t = tree(cwd);
@@ -903,6 +904,7 @@ function makeWorld() {
       }
       w.emptyDirsRemoved.push(path.relative(ROOT, p));
     },
+    writtenSince: liveDeps.writtenSince,
     scan: async (p) => {
       const t = onDisk(p)?.tree;
       if (t?.sizeThrows) {
@@ -1504,7 +1506,7 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     pw.log.push(JSON.stringify({ at: "t9", path: job, why: "seeded", decision: "failed", worktree: true, dir: pw.deps.dirIdentity(job) }));
     const r = await run(mainFn, pw, MAIN);
     assert.equal(r.status, 0, r.out);
-    expectRows(r.out, [[husk, "keep", "(not a worktree)"]]);
+    expectRows(r.out, [[husk, "keep", "(not a worktree)", "the log does not say when the run was stopped"]]);
     const listed = (name) => r.out.split(/\r?\n/).some((l) => l.includes(`${name}  `) && l.includes("(not a worktree)"));
     for (const name of [scratchpad, reused, replaced, undated, rel(job)]) assert.ok(!listed(name), `${name} was listed`);
   });
@@ -2297,6 +2299,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   text = text.replace('"./record-folder.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "record-folder.mjs")).href));
   text = text.replace('"./run-limit.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-limit.mjs")).href));
+  text = text.replace('"./killed-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "killed-removal.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -2825,7 +2828,7 @@ try {
   await control("a branch that is no ticket's counts as one outside the root", [["!TICKET_BRANCH.test(entry.branch)", "false"]], ["experiment: expected keep, got remove"]);
   await control("a ticket worktree inside the main checkout is taken", [["  if (reserved) return reserved;\n", ""]], ["fix/89-app: expected keep, got remove"]);
   await control("a ticket worktree in another folder is refused", [[" || ticketFolder(entry)) return null;", ") return null;"]], ["fix/82-done: expected remove, got keep", "fix/82-done: expected removed, got kept"]);
-  await control("a removal's leftover outside the root is not listed", [["...ownLeftovers(entries, strayRoots, ctx, earlier, deps)", ""]], [`no row for ${rel(path.join(R("other-disk", "trees"), "husk"))}`]);
+  await control("a removal's leftover outside the root is not listed", [["...ownLeftovers(entries, strayRoots, ctx, earlier, deps)", ""]], [`row for ${rel(path.join(R("other-disk", "trees"), "fix", "88-gutted"))} does not say`]);
   await control("a log row that is no worktree's counts as one", [["r.worktree && ", ""]], ["scratchpad was listed", "--remove refuses a directory outside the worktrees root that neither git nor the log knows as a worktree"]);
   await control("any directory at a logged path counts as the leftover", [["r.worktree && r.dir)", "r.worktree)"], ["r.dir === deps.dirIdentity(p)", "deps.dirIdentity(p)"]], ["replaced was listed", "the new directory was listed"]);
   await control("a worktree inside another cannot be named", [["if (inside && !entry && !known) die(", "if (inside) die("]], ["--remove takes a worktree registered inside another"]);
@@ -2924,7 +2927,7 @@ try {
   await control("a removal git stopped part-way is finished directly", [["    const remaining = await bytesUnder(abs, deps);\n    return {", "    const remaining = await bytesUnder(abs, deps);\n    deps.removeDir(abs);\n    return {"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a record git dropped while reporting success is not logged", [["remaining: scan.unreadable.length ? null : bytes, dropped: true }", "remaining: scan.unreadable.length ? null : bytes }"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("git removes a worktree without long path support", [['"-c", "core.longpaths=true", ', ""]], ["a removal git stopped part-way deletes nothing more"]);
-  await control("a leftover's .git is trusted without a part-way stop in the log", [["known?.dropped && namesDroppedRecord", "namesDroppedRecord"]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("a leftover's .git is trusted without a part-way stop in the log", [["(known?.dropped || rest) && namesDroppedRecord", "namesDroppedRecord"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a leftover's .git is trusted though its record is in use", [[" && isGone(gitDir, deps);\n  } catch {", ";\n  } catch {"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a removal is not recorded before it starts", [["const starting = () => record(", "const starting = () => (() => {})("]], [`no removing row for ${path.join("fix", "1-merged-gone")} in the log`]);
   await control("a stray type directory is not matched to the removal it holds", [["const held = unfinishedRemovals(log).filter((r) => isUnder(r.path, p));", "const held = [];"]], [`row for ${rel(R("impower.worktrees/ci"))} does not say`]);
@@ -2965,11 +2968,11 @@ try {
   await control("--remove tells the script's command line by the skill's name", [["const RUNS_SCRIPT = /clean-worktrees\\.mjs\"?\\s.*--remove\\b/;", "const RUNS_SCRIPT = /clean-worktrees/;"]], ["--remove tells the script's own command line by its file name and option"]);
   await control("--remove follows a link it was named by", [["if (!entry && deps.isLink(abs)) die(", "if (false) die("]], ["--remove refuses a target that is itself a link"]);
   await control("--remove skips the rename probe", [["const held = await probeHeld(abs, deps);\n  if (held?.outcome", "const held = null;\n  if (held?.outcome"]], ["--remove refuses a worktree a process holds", "--remove refuses when an interrupted probe's leftover is beside the tree"]);
-  await control("--remove takes a worktree git can no longer read", [["if (entry?.prunable) die(", "if (false) die("]], ["--remove refuses a worktree git can no longer read"]);
+  await control("--remove takes a worktree git can no longer read", [["if (entry?.prunable && !killed) die(", "if (false) die("]], ["--remove refuses a worktree git can no longer read"]);
   await control("--remove takes an unregistered directory holding its own .git", [["  if (strangeGit()) die(", "  if (false) die("]], ["--remove refuses an unregistered directory holding its own .git"]);
   await control("--apply leaves a dead record that holds a removable worktree's branch", [["const dropped = pruneDeadRecords(entries, ctx, deps);\n    if (dropped.pruned.length) {\n      log(", "const dropped = { pruned: [] };\n    if (dropped.pruned.length) {\n      log("]], ["--apply prunes a dead record that holds a removable worktree's branch"]);
   await control("--remove takes a tree with uncommitted changes", [["if (dirty > 0) die(", "if (false) die("]], ["--remove refuses a tree with uncommitted changes"]);
-  await control("--remove takes a tree that is in use", [["if (holds.length) die(", "if (false) die("]], ["--remove refuses a tree a process is using", "--remove refuses a tree whose dev servers are up", "--remove refuses when the processes cannot be listed"]);
+  await control("--remove takes a tree that is in use", [["if (used) die(", "if (false) die("]], ["--remove refuses a tree a process is using", "--remove refuses a tree whose dev servers are up", "--remove refuses when the processes cannot be listed"]);
   await control("--remove takes a tree holding a link that leads outside it", [["if (blocked) die(", "if (false) die("]], ["--remove refuses a link that leads outside the tree", "--remove refuses a directory it cannot read"]);
   await control("--remove takes the default branch's worktree", [["if (entry?.branch && ctx.defaultBranches.has(entry.branch)) die(", "if (false) die("]], ["--remove refuses the default branch's worktree"]);
   await control("--remove follows the links inside", [["unlinked = deps.unlinkLinks(abs);\n  } catch (err) {", "unlinked = 0;\n  } catch (err) {"]], ["--remove removes an unmerged worktree, unlinking its links first"]);
