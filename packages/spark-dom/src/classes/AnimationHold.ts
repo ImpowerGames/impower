@@ -172,7 +172,7 @@ export default class AnimationHold {
       }
     }
     this._waits.clear();
-    this.awaitRestarts();
+    this.awaitRestarts(at);
   }
 
   release(): void {
@@ -199,11 +199,11 @@ export default class AnimationHold {
     }
   }
 
-  protected awaitRestarts(): void {
+  protected awaitRestarts(now?: number): void {
     if (this.restarting) {
       this.stopWaiting();
       this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
-      const waits = [...this._restarts].map(([animation, at]) => at - (this.paintedTime(animation) ?? at));
+      const waits = [...this._restarts].map(([animation, at]) => at - (now ?? this.now(animation) ?? at));
       this._restartTimer = setTimeout(() => this.restartAll(), Math.max(0, ...waits) + RESTART_LIMIT_MS);
     }
   }
