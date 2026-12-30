@@ -93,3 +93,40 @@ test("a local, a parameter or a scene's own value named `image` does not stand f
   expect(await reports(inFunction("function pick()", "  local image = 1", "  define hero {", "    a = not (image.mia:sad).nosuch", "  }", "  return image"))).toContain(missing);
   expect(await reports(inFunction("function pick()", "  local image = 1", "  return (image.mia:sad).nosuch, image"))).toEqual([missing]);
 });
+
+describe.each(MODES)("a check that follows a picture's definition follows it through its options (I-4766) in %s", (_mode, header) => {
+  const TINTED = lines("define image.mia {", '  src = "mia.svg"', "  function tint(_strength)", "    return 1", "  end", "}");
+  const ITEM = lines("define item {", "  sharp = 1", "}");
+  const inFunction = (...rows: string[]) => lines("function _use(_give)", ...rows.map((row) => `  ${row}`), "end");
+  const both = async (text: (picture: string) => string) => {
+    const [plain, look] = [await reports(header + TINTED + ITEM + text("image.mia") + SCENE), await reports(header + TINTED + ITEM + text("image.mia:face.sad") + SCENE)];
+    expect(look.map((report) => report.replace("image.mia:face.sad", "image.mia"))).toEqual(plain);
+    return look;
+  };
+  const unused = (given: string) => [`${given}: ${coded("unused-new-argument", { kind: "item" })}`];
+  const inits = [`init: ${coded("undeclared-property", { property: "init", owner: "image `mia`" })}`, `shrap: ${coded("undeclared-property-with-match", { property: "shrap", owner: "item", match: "sharp" })}`];
+
+  test.each<[string, (picture: string) => string[], string]>([
+    ["itself", (picture) => [`return new item(${picture})`], "image.mia:face.sad"],
+    ["in parentheses", (picture) => [`return new item((${picture}))`], "(image.mia:face.sad)"],
+    ["held by a local", (picture) => [`local pic = ${picture}`, "return new item(pic)"], "pic"],
+  ])("a picture given to `new` %s", async (_form, rows, given) => {
+    expect(await both((picture) => inFunction(...rows(picture)))).toEqual(unused(given));
+  });
+
+  test("the arguments of a function the picture has", async () => {
+    const found = await both((picture) => inFunction(`local pic = ${picture}`, `return pic:tint(), (${picture}):tint(1, 2), pic:tint(1)`));
+    expect(found.map((report) => report.split(": ")[0])).toHaveLength(2);
+  });
+
+  test("an `init` written on a picture is no `init` of another kind", async () => {
+    const made = inFunction("return new item { shrap = 2 }").replace("_use", "_make");
+    expect(await both((picture) => inFunction(`local pic = ${picture}`, "pic.init = _give") + made)).toEqual(inits);
+  });
+
+  test("a comparison does not hand over a store's table of the picture's name", async () => {
+    const crew = lines("store crew = { mia = { hp = 1 } }", "function _add(list, key)", "  list[1][key] = 1", "end");
+    const found = await both((picture) => crew + inFunction(`return ${picture} == _give, crew.mia.hpp`));
+    expect(found).toEqual([`hpp: ${undeclaredKey("hpp", "crew.mia", "hp")}`]);
+  });
+});
