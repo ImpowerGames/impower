@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { isBlankOrComment } from "../../syntax/codeComments";
 import { findChildByName, nodeAfter, nodeAt } from "../../syntax/cstTraversal";
 import { unclosedIslandEnd } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -59,7 +60,7 @@ function readDeclarationLine(
   const story = /\S/.test(documentText.slice(declaration.to, storyEnd));
   if (storyOnly && !story) return { story, errors: [], readTo: declaration.to };
   const readTo = story ? storyEnd : declaration.to;
-  const endsLine = /^\s*(--.*)?$/.test(documentText.slice(readTo, lineEnd));
+  const endsLine = isBlankOrComment(documentText.slice(readTo, lineEnd));
   const options = { eofOnNextLine: endsLine && lineEnd < documentText.length };
   const reading = story
     ? readLuauStatementCandidate(declaration, documentText, declaration.from, readTo, options, cache)

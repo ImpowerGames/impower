@@ -1,3 +1,4 @@
+import { blockCommentOpener, commentAt } from "../../syntax/codeComments";
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { KeywordLineData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
@@ -48,10 +49,10 @@ function quote(text: string): string {
 const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
 
 function commentWithSlashes(text: string): string | undefined {
-  if (/^--(?!\[=*\[)/.test(text)) return quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd());
+  if (commentAt(text)?.isBlock === false) return quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd());
   const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
   const after = text.replace(CLOSED_COMMENT, "").trim();
-  if (/^(?:--\[=*\[|\/\*)/.test(after)) return undefined;
+  if (blockCommentOpener(after) || after.startsWith("/*")) return undefined;
   return quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd());
 }
 

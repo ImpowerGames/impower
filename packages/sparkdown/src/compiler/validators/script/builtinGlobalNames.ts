@@ -1,4 +1,4 @@
-import { skipComment } from "../../typecheck/bridge/readLuauAst";
+import { commentAt } from "../../syntax/codeComments";
 import { findWithin } from "../../syntax/declarations";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { LoweredFlow, NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
@@ -17,7 +17,7 @@ function matchAt(pattern: RegExp, text: string, at: number): string | undefined 
 function wordAfter(text: string, from: number): string | undefined {
   let at = from;
   for (;;) {
-    const next = text.startsWith("--", at) ? skipComment(text, at, text.length) : at + (matchAt(SPACE, text, at)?.length ?? 0);
+    const next = commentAt(text, at)?.to ?? at + (matchAt(SPACE, text, at)?.length ?? 0);
     if (next === at) return matchAt(WORD, text, at);
     at = next;
   }
