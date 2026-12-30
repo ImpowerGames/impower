@@ -125,6 +125,9 @@ async function quickly(
     }
   };
   await shoot();
+  if (timed && !half) {
+    await until(() => !moving() && shots.at(-1)!.seen.some(({ shown }) => shown > below), "it never came to rest before the hide");
+  }
   if (half) {
     click();
     await until(() => shots.at(-1)!.seen.some(({ leaving, shown }) => !leaving && shown > 0.3), "nothing came");
