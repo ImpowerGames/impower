@@ -39,10 +39,10 @@ replace layout textbox {
     speakername #clear {
       text
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action {
+    content #kind=action {
       text
     }
   }
@@ -177,9 +177,9 @@ define image.SKY {
 
   const SHARED_STORY = `
 scene start
-  Before.
+  @told: Before.
 
-  HERO: Current.
+  @said: Current.
 end
 `;
 
@@ -227,35 +227,35 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    solo_dialogue.dialogue { text "Dialogue" }
-    solo_action.action { text "Action" }
-    decorative.dialogue.action { text "Decoration" }
+    solo_said.said { text "Dialogue" }
+    solo_told.told { text "Action" }
+    decorative.said.told { text "Decoration" }
   }
 }
 `);
     const [shared] = ui.findIds("decorative");
-    expect(ui.findIds("action")).toContain(shared);
-    expect(ui.findIds("dialogue")).toContain(shared);
+    expect(ui.findIds("told")).toContain(shared);
+    expect(ui.findIds("said")).toContain(shared);
     expect(restored).toEqual(
       expect.arrayContaining([
-        { target: "action", text: "Before." },
-        { target: "dialogue", text: "Current." },
+        { target: "told", text: "Before." },
+        { target: "said", text: "Current." },
       ]),
     );
-    expect(destinations.get("action")).toEqual(ui.findIds("solo_action"));
-    expect(destinations.get("dialogue")).toEqual(
-      expect.arrayContaining([...ui.findIds("solo_dialogue"), shared]),
+    expect(destinations.get("told")).toEqual(ui.findIds("solo_told"));
+    expect(destinations.get("said")).toEqual(
+      expect.arrayContaining([...ui.findIds("solo_said"), shared]),
     );
   });
 
   test.each([
-    ["with its line stamps", "two targets share", "dialogue.action", false],
-    ["without line stamps", "two targets share", "dialogue.action", true],
-    ["with its line stamps", "named by its one target", "action", false],
-    ["without line stamps", "named by its one target", "action", true],
+    ["with its line stamps", "two targets share", "decorative.said.told", "told", "@told: ", false],
+    ["without line stamps", "two targets share", "decorative.said.told", "told", "@told: ", true],
+    ["with its line stamps", "takes its kind", "content #kind=action", "action", "", false],
+    ["without line stamps", "takes its kind", "content #kind=action", "action", "", true],
   ])(
-    "a save %s puts back nothing on a #clear element %s when it connects, and shows its line again when the game starts",
-    async (_, __, element, unstamped) => {
+    "a save %s puts back nothing on a #clear element that %s when it connects, and shows its line again when the game starts",
+    async (_, __, element, target, to, unstamped) => {
       const source = `
 define config.ui {
   layouts_initial = { "textbox" }
@@ -266,11 +266,11 @@ replace layout textbox {
 }
 
 scene start
-  First.
+  ${to}First.
 
-  Before.
+  ${to}Before.
 
-  After.
+  ${to}After.
 end
 `;
       const original = createHarness(source);
@@ -289,7 +289,7 @@ end
       await settle(original);
       const save = JSON.parse(original.game.saveHere()!.data);
       expect(save.shown).toBeDefined();
-      expect(save.modules.ui.text.action.map((s: any) => s.text).join("")).toBe("Before.");
+      expect(save.modules.ui.text[target].map((s: any) => s.text).join("")).toBe("Before.");
       if (unstamped) {
         delete save.modules.ui.textLine;
         delete save.modules.ui.textWritten;
@@ -303,7 +303,7 @@ end
       await h.ready;
       const actionWrites = (from: number) =>
         flattenMessages(h.messages.slice(from))
-          .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "action")
+          .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === target)
           .map((m: any) => m.params.instructions.map((e: any) => e.text ?? "").join(""))
           .filter(Boolean);
       expect(actionWrites(0)).toEqual([]);
@@ -323,7 +323,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue.action { text "Says:" } }
+  textbox { decorative.said.told { text "Says:" } }
 }
 `);
     expect(stamps).toEqual({
@@ -341,8 +341,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action { text }
-    title { text }
+    content #kind=action { text }
+    content #kind=title { text }
   }
 }
 
@@ -381,7 +381,7 @@ replace layout textbox {
     choice.0 { text }
     choice.1 { text }
   }
-  textbox { action #clear { text } }
+  textbox { content #kind=action #clear { text } }
 }
 
 scene start
@@ -491,13 +491,13 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title.action { text }
-    dialogue #clear { text }
+    note.told { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
 scene start
-  Keep this action.
+  @told: Keep this action.
 
   HERO: Current dialogue.
 
@@ -519,7 +519,7 @@ end
       original.game.clickedToContinue();
       await settle(original);
       const save = JSON.parse(original.game.saveHere()!.data);
-      expect(save.modules.ui.text.action.map((s: any) => s.text).join("")).toBe("Keep this action.");
+      expect(save.modules.ui.text.told.map((s: any) => s.text).join("")).toBe("Keep this action.");
       expect(save.modules.ui.text.dialogue.map((s: any) => s.text).join("")).toBe("Current dialogue.");
       if (unstamped) {
         delete save.modules.ui.textLine;
@@ -536,7 +536,7 @@ end
       h.game.start();
       await settle(h);
       const actionWrites = flattenMessages(h.messages)
-        .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "action")
+        .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "told")
         .map((m: any) => m.params.instructions.map((e: any) => e.text ?? "").join(""));
       expect(actionWrites).toContain("Keep this action.");
     },
@@ -545,9 +545,9 @@ end
   test("a stream's templates leave an element of the same name outside the stream on screen", async () => {
     const h = createHarness(`${SHARED_PREFIX}
 layout main {
-  action { text "Ready" }
+  content #kind=action { text "Ready" }
   stream {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 
@@ -556,7 +556,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue #clear { text } }
+  textbox { content #kind=dialogue #clear { text } }
 }
 
 scene start
@@ -578,19 +578,19 @@ end
 
 layout main {
   textbox {
-    dialogue.action { text "Default" }
-    title { text "Title" }
+    decorative.said.told { text "Default" }
+    content #kind=title { text "Title" }
   }
 }
 
 scene start
-  Before.
+  @told: Before.
 
   ^: Interlude
 
-  HERO: Current.
+  @said: Current.
 
-  After.
+  @told: After.
 end
 `);
     await h.ready;
@@ -607,21 +607,21 @@ end
     await settleBeat();
     h.game.clickedToContinue();
     await settleBeat();
-    expect(ui.state.text?.action?.map((s: any) => s.text).join("")).toBe("Before.");
+    expect(ui.state.text?.told?.map((s: any) => s.text).join("")).toBe("Before.");
     h.game.clickedToContinue();
     await settleBeat();
     h.reset();
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
     const written = flattenMessages(h.messages)
-      .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "action")
+      .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "told")
       .map((m: any) => m.params.instructions.map((e: any) => e.text ?? "").join(""));
     expect(written).toContain("Before.");
     h.reset();
     const forward = await h.game.rollForward("beat");
     expect(forward.moved).toBe(true);
     const ahead = flattenMessages(h.messages)
-      .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "dialogue")
+      .filter((m: any) => m?.method === "ui/write-text" && m.params?.target === "said")
       .map((m: any) => m.params.instructions.map((e: any) => e.text ?? "").join(""));
     expect(ahead).toContain("Current.");
   });
@@ -634,14 +634,14 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    dialogue.action {
+    decorative.said.told {
       text "Says:"
     }
   }
 }
 `);
-    expect(ui.findIds("dialogue")).toEqual(ui.findIds("action"));
-    expect(restored).toEqual([{ target: "dialogue", text: "Current." }]);
+    expect(ui.findIds("said")).toEqual(ui.findIds("told"));
+    expect(restored).toEqual([{ target: "said", text: "Current." }]);
   });
 
   test("a restore keeps a target's text on its own element when another element carries both names", async () => {
@@ -652,17 +652,17 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    dialogue { text "Dialogue" }
-    action { text "Action" }
-    decorative.dialogue.action { text "Decoration" }
+    solo_said.said { text "Dialogue" }
+    solo_told.told { text "Action" }
+    decorative.said.told { text "Decoration" }
   }
 }
 `);
-    expect(ui.findIds("dialogue")).not.toEqual(ui.findIds("action"));
+    expect(ui.findIds("said")).not.toEqual(ui.findIds("told"));
     expect(restored).toEqual(
       expect.arrayContaining([
-        { target: "action", text: "Before." },
-        { target: "dialogue", text: "Current." },
+        { target: "told", text: "Before." },
+        { target: "said", text: "Current." },
       ]),
     );
     expect(restored).toHaveLength(2);
@@ -671,7 +671,7 @@ replace layout textbox {
   test("a restore puts back only the newest line's text on a shared element inside a component", async () => {
     const { ui, restored } = await playThenRestore(`
 component shared_box {
-  dialogue.action { text "Says:" }
+  decorative.said.told { text "Says:" }
 }
 
 define config.ui {
@@ -682,9 +682,9 @@ replace layout textbox {
   textbox { shared_box }
 }
 `);
-    expect(ui.findIds("dialogue").length).toBeGreaterThan(0);
-    expect(ui.findIds("dialogue")).toEqual(ui.findIds("action"));
-    expect(restored).toEqual([{ target: "dialogue", text: "Current." }]);
+    expect(ui.findIds("said").length).toBeGreaterThan(0);
+    expect(ui.findIds("said")).toEqual(ui.findIds("told"));
+    expect(restored).toEqual([{ target: "said", text: "Current." }]);
   });
 
   test("a restore puts nothing back on a #clear element a later line emptied, whichever name wrote it", async () => {
@@ -695,18 +695,18 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { dialogue.action #clear { text } }
+  textbox { decorative.said.told #clear { text } }
 }
 `,
       `
 scene start
-  Before.
+  @told: Before.
 
   [[show backdrop SKY]]
 end
 `,
     );
-    expect(ui.getTransientTargets()).toContain("dialogue action");
+    expect(ui.getTransientTargets()).toContain("decorative said told");
     expect(restored).toEqual([]);
   });
 });

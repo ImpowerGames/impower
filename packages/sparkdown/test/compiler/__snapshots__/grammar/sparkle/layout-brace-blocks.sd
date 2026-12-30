@@ -15,7 +15,7 @@ layout inventory {
       button "Use" @click={ used = true; count = count + 1 }
     }
     choice.0 { text }
-    title { stroke; text }
+    content #kind=title { stroke; text }
     row { text "a" #width=5; text "b" }
     column #gap=4 { text "c" }
     foldout "Level {n}" #open=true {

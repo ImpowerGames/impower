@@ -34,7 +34,7 @@ const mainLayouts = (overlay: HTMLElement) => {
 };
 
 const dialogue = (overlay: HTMLElement) =>
-  [...overlay.querySelectorAll(".dialogue")].map((el) => el.getAttribute("text"));
+  [...overlay.querySelectorAll(".dialogue > .content")].map((el) => el.getAttribute("text"));
 
 describe("scrubbing while the first preview session is still coming up (#317)", () => {
   it("builds one application and shows the last scrub's beat in one main layout", async () => {

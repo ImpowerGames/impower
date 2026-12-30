@@ -36,7 +36,7 @@ const lines = (from: number, to: number) =>
   ).join("\n");
 
 const stream = (settings: string) => `stream.messages ${settings} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }`;
 
 const thread = ({
@@ -63,11 +63,11 @@ const thread = ({
 layout phone {
 ${
   wrapped || shared || heading || footer
-    ? `  thread #height=${height}px {${heading ? `\n    heading "Chat"` : ""}
+    ? `  thread #height=${height}px {${heading ? `\n    chat_title "Chat"` : ""}
     ${stream(settings)}${shared ? `\n    ${stream(settings)}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
     : `  stream.thread.messages ${settings} #height=${height}px {
-    template.dialogue.bubble { text }
+    template.bubble #kind=dialogue { text }
   }`
 }
 }
@@ -77,7 +77,7 @@ define style.thread {
   pointer_events = "auto"${smooth ? '\n  scroll_behavior = "smooth"' : ""}
 }
 
-define style.heading {
+define style.chat_title {
   position = "${heading || "sticky"}"
   top = 0
   height = "${headingHeight}px"
@@ -681,7 +681,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
     try {
       await follow(page, 6);
       await call(page, "read", 0);
-      const reading = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".heading");
+      const reading = await call<{ scrollTop: number; atEnd: boolean; top: number | null }>(page, "box", ".chat_title");
       expect(reading.scrollTop).toBe(0);
       near(reading.top!, 0, "the heading at the top of the box");
       expect(
@@ -690,7 +690,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
       ).toBeGreaterThan(120);
       await call(page, "click");
       for (let i = 0; i < 1500; i += 1) {
-        const sample = await call<{ scrollTop: number; top: number | null }>(page, "box", ".heading");
+        const sample = await call<{ scrollTop: number; top: number | null }>(page, "box", ".chat_title");
         expect(sample.scrollTop, "the scroll position is left alone while the run lands").toBe(0);
         near(sample.top!, 0, "the heading while the run lands");
         if ((await call<StreamEntry>(page, "streamEntry", 0, message(1))).reserved === 0) {

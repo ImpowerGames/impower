@@ -25,13 +25,13 @@ replace layout dialogue {
   text
 }
 
-replace component card(title) {
-  text title
+replace component card(label) {
+  text label
 }
 
 replace layout main
 
-replace component card(title) as tile
+replace component card(label) as tile
 
 replace layout { text "hello" }
 

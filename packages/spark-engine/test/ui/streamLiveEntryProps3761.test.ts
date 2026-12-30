@@ -35,9 +35,9 @@ define style.bubble {
 }
 `;
 
-const incoming = "template.dialogue.bubble.incoming #variant=receive { text }";
+const incoming = "template.bubble.incoming #kind=dialogue #variant=receive { text }";
 
-const outgoing = (props: string) => `template.dialogue.bubble.outgoing #variant=send ${props} { text }`;
+const outgoing = (props: string) => `template.bubble.outgoing #kind=dialogue #variant=send ${props} { text }`;
 
 const thread = (props: string, streamProps = "") => `stream.thread ${streamProps} {
     ${incoming}
@@ -45,7 +45,7 @@ const thread = (props: string, streamProps = "") => `stream.thread ${streamProps
   }`;
 
 const AROUND = `compose {
-    dialogue.draft #variant=send #clear { text }
+    content.draft #kind=dialogue #variant=send #clear { text }
   }
   status.bar { image }
   ghost.outgoing { image }`;
@@ -479,8 +479,8 @@ test("an entry added as its layout closes among lines another layout gathers kee
   const layouts = `${phone(thread("#add=after #from={origin}", "#advance=auto"))}
 layout log {
   stream.history #advance=auto {
-    template.dialogue { text }
-    template.action { text }
+    template #kind=dialogue { text }
+    template #kind=action { text }
   }
 }
 `;
@@ -585,7 +585,7 @@ describe("a live value that is not valid is reported and play goes on (I-3761)",
 
   test("each template and each new value reports its own", async () => {
     const layouts = phone(`stream.thread {
-    template.dialogue.bubble.incoming #variant=receive #add={timing} { text }
+    template.bubble.incoming #kind=dialogue #variant=receive #add={timing} { text }
     ${outgoing("#add={timing}")}
   }`);
     const h = await played(
@@ -630,7 +630,7 @@ ${phone("messages(origin)")}`;
 
   test("a line of another template reports nothing for it, and neither does a written value beside it", async () => {
     const layouts = phone(`stream.thread {
-    template.dialogue.bubble.incoming #variant=receive #add=before #from=nowhere { text }
+    template.bubble.incoming #kind=dialogue #variant=receive #add=before #from=nowhere { text }
     ${outgoing("#add={timing} #from={origin}")}
   }`);
     const h = createHarness(

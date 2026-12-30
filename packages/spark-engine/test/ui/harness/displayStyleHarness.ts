@@ -2,10 +2,10 @@ import type { Instructions } from "../../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./uiTestHarness";
 
 const LAYOUT = `layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
-  dialogue #clear {
+  content #kind=dialogue #clear {
     speakerinfo {
       speakername #clear {
         text

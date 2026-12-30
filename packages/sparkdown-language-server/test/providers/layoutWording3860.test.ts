@@ -115,7 +115,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds an element named"],
+    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
     ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
     ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
@@ -168,19 +168,19 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     ],
     [
       "`#variant`",
-      "layout phone {\n  dialogue #variant=send {\n    text\n  }\n}\n",
+      "layout phone {\n  content #kind=dialogue #variant=send {\n    text\n  }\n}\n",
       "variant=",
       "unless a layout you opened already holds that line, and closes at the first line that belongs in a different layout",
     ],
     [
       "`stream`",
-      "layout phone {\n  stream {\n    template.dialogue { text }\n  }\n}\n",
+      "layout phone {\n  stream {\n    template #kind=dialogue { text }\n  }\n}\n",
       "stream",
       "The entries stay until `[[clear LAYOUT]]` or `[[close LAYOUT]]`",
     ],
     [
       "`#from`",
-      "layout phone {\n  stream {\n    template.dialogue #from=reply { text }\n  }\n}\n",
+      "layout phone {\n  stream {\n    template #kind=dialogue #from=reply { text }\n  }\n}\n",
       "from=",
       "The element is the first in the layout that carries the word",
     ],
@@ -207,7 +207,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
 
   it.each([
     ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that holds an element named"],
+    ["aside", "goes to every open layout that holds a `content` for it or an element named `aside`"],
   ])("hover on `%s` calls it a layout", async (word, prose) => {
     const value = await hoverAt(STORY, word);
     expect(value).toContain(prose);

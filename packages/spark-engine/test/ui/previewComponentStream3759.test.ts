@@ -13,7 +13,7 @@ MIA [receive]: three
 `;
 
 const stream = (label: string) => `stream.lines {
-    template.dialogue.bubble #variant=${label} { text }
+    template.bubble #kind=dialogue #variant=${label} { text }
   }`;
 
 const thread = (label: string) => `component thread(which) {
@@ -188,7 +188,7 @@ ${layout('thread("receive")')}`,
 }
 ${layout(
   `stage(other)
-  stream { template.dialogue { text } }`,
+  stream { template #kind=dialogue { text } }`,
   "main",
 )}`,
       `
@@ -339,7 +339,7 @@ MIA [send]: three
   ])("a line on the beat that opens its layout reads the condition `%s` around the stream", async (condition, opened) => {
     const source = script(
       layout(`if ${condition} then
-    stream.lines { template.dialogue.bubble { text } }
+    stream.lines { template.bubble #kind=dialogue { text } }
   end`),
       "MIA: one",
     );
@@ -620,7 +620,7 @@ MIA [send]: three
     ["a parameter with no value yet", "{which}", "side = nil", 'side = "receive"', [1, 0, 0]],
   ])("a label with no text, from %s, leaves a line to the next template", async (_name, label, before, change, expected) => {
     const source = script(
-      `${thread(label).replace("{ text }", "{ text }\n    template.dialogue.plain { text }")}${layout("thread(side)", "dialogue")}`,
+      `${thread(label).replace("{ text }", "{ text }\n    template.plain #kind=dialogue { text }")}${layout("thread(side)", "dialogue")}`,
       `
 ${before}
 MIA [receive]: one

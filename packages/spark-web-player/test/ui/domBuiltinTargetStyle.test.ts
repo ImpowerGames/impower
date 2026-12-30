@@ -11,11 +11,6 @@ const TARGETS = [
   "portrait",
   "speakername",
   "speakerparen",
-  "title",
-  "heading",
-  "transitional",
-  "dialogue",
-  "action",
 ];
 
 function ruleBody(css: string, selector: string): string | undefined {
@@ -62,7 +57,7 @@ describe("a builtin target's style", () => {
     const { h, css } = await play(`layout inventory {
   column.panel #child_gap=8 {
 ${TARGETS.map((t) => `    text.${t} "Inventory ${t}"`).join("\n")}
-    row.title { text "Row" }
+    row.speakername { text "Row" }
     text "Rope"
   }
 }
@@ -87,37 +82,41 @@ end
       expect(authored, h.overlay.innerHTML).not.toBeNull();
       expect(authored!.matches(selector), authored!.outerHTML).toBe(false);
     }
-    const row = h.overlay.querySelector<HTMLElement>(".panel > .row.title");
+    const row = h.overlay.querySelector<HTMLElement>(".panel > .row.speakername");
     expect(row, h.overlay.innerHTML).not.toBeNull();
-    expect(row!.matches(styleSelector(css, "title"))).toBe(false);
+    expect(row!.matches(styleSelector(css, "speakername"))).toBe(false);
   });
 
   test("reaches a container that is the target's slot in a layout that replaces `main`", async () => {
-    const { h, css } = await play(`layout main {
+    const { h, css } = await play(`define character.HERO {
+  name = "HERO"
+}
+
+layout main {
   column.panel {
-    row.title { text "Inventory" }
-    text.heading "Rope"
+    row.speakername { text "Inventory" }
+    text.speakerparen "Rope"
   }
 }
 
 
 
 scene start
-  ^: Chapter One
+  HERO: Chapter One.
   You rummage through your pack.
 end
 `);
-    const slot = h.overlay.querySelector<HTMLElement>(".panel > .row.title");
+    const slot = h.overlay.querySelector<HTMLElement>(".panel > .row.speakername");
     expect(slot, h.overlay.innerHTML).not.toBeNull();
-    expect(slot!.textContent).toContain("Chapter One");
-    expect(slot!.matches(styleSelector(css, "title")), slot!.outerHTML).toBe(
+    expect(slot!.textContent).toContain("HERO");
+    expect(slot!.matches(styleSelector(css, "speakername")), slot!.outerHTML).toBe(
       true,
     );
     const authored = h.overlay.querySelector<HTMLElement>(
-      ".panel > .text.heading",
+      ".panel > .text.speakerparen",
     );
     expect(authored, h.overlay.innerHTML).not.toBeNull();
-    expect(authored!.matches(styleSelector(css, "heading"))).toBe(false);
+    expect(authored!.matches(styleSelector(css, "speakerparen"))).toBe(false);
   });
 
   test("reaches the story's choices and not an author's element with the choice class", async () => {
@@ -172,9 +171,9 @@ end
 
 layout main {
   column.panel {
-    title #clear { text }
-    row.dialogue.title #clear { text }
-    row.dialogue.control #clear { text }
+    speakername #clear { text }
+    row.speakerparen.speakername #clear { text }
+    row.speakerparen.control #clear { text }
     text "Rope"
   }
 }
@@ -182,28 +181,28 @@ layout main {
 
 
 scene start
-  HERO: Hello from the dialogue slot.
+  HERO (from the slot): Hello.
 end
 `);
-    const title = styleSelector(css, "title");
-    const dialogue = styleSelector(css, "dialogue");
+    const name = styleSelector(css, "speakername");
+    const paren = styleSelector(css, "speakerparen");
     const named = [
-      ...h.overlay.querySelectorAll<HTMLElement>(".panel > .title"),
-    ].filter((el) => el.className === "title");
+      ...h.overlay.querySelectorAll<HTMLElement>(".panel > .speakername"),
+    ].filter((el) => el.className === "speakername");
     expect(named, h.overlay.innerHTML).toHaveLength(1);
-    expect(named[0]!.matches(title), named[0]!.outerHTML).toBe(true);
+    expect(named[0]!.matches(name), named[0]!.outerHTML).toBe(true);
     const both = h.overlay.querySelector<HTMLElement>(
-      ".panel > .row.dialogue.title",
+      ".panel > .row.speakerparen.speakername",
     );
     const control = h.overlay.querySelector<HTMLElement>(
-      ".panel > .row.dialogue.control",
+      ".panel > .row.speakerparen.control",
     );
     expect(both, h.overlay.innerHTML).not.toBeNull();
     expect(control, h.overlay.innerHTML).not.toBeNull();
-    expect(both!.textContent).toContain("Hello from the dialogue slot.");
-    expect(both!.matches(dialogue), both!.outerHTML).toBe(true);
-    expect(both!.matches(title), both!.outerHTML).toBe(false);
-    expect(control!.matches(dialogue), control!.outerHTML).toBe(true);
+    expect(both!.textContent).toContain("from the slot");
+    expect(both!.matches(paren), both!.outerHTML).toBe(true);
+    expect(both!.matches(name), both!.outerHTML).toBe(false);
+    expect(control!.matches(paren), control!.outerHTML).toBe(true);
   });
 
   test("leaves a slot while an element is named after the target, and returns to it after", async () => {
@@ -212,9 +211,9 @@ end
 
 layout main {
   column.panel {
-    row.title { text "Inventory" }
+    row.speakername { text "Inventory" }
     if named then
-      title { text "Named" }
+      speakername { text "Named" }
     end
   }
 }
@@ -224,12 +223,12 @@ layout main {
     );
     await h.ready;
     await flushMicrotasks(10);
-    const selector = styleSelector(stylesheet(h), "title");
-    const slot = h.overlay.querySelector<HTMLElement>(".panel > .row.title");
+    const selector = styleSelector(stylesheet(h), "speakername");
+    const slot = h.overlay.querySelector<HTMLElement>(".panel > .row.speakername");
     expect(slot, h.overlay.innerHTML).not.toBeNull();
     const named = () =>
-      [...h.overlay.querySelectorAll<HTMLElement>(".title")].filter(
-        (el) => el.className === "title",
+      [...h.overlay.querySelectorAll<HTMLElement>(".speakername")].filter(
+        (el) => el.className === "speakername",
       );
     const toggle = async (value: boolean) => {
       setGlobal(h.game.vm, "named", value);

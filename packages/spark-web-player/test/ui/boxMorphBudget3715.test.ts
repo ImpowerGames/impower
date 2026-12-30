@@ -31,7 +31,7 @@ const SOURCE = `layout main {
     frame {
       image
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
   }

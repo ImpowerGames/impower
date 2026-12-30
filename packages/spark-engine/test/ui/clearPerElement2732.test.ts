@@ -65,13 +65,13 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    action #clear { text }
+    content #kind=title #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { title { text } }
+  banner { content #kind=title { text } }
 }
 
 scene start
@@ -148,13 +148,13 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    action #clear { text }
+    content #kind=title #clear { text }
+    content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { title #clear { text } }
+  banner { content #kind=title #clear { text } }
 }
 
 scene start
@@ -179,9 +179,9 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    title #clear { text }
-    caption { title { text } }
-    action #clear { text }
+    content #kind=title #clear { text }
+    caption { content #kind=title { text } }
+    content #kind=action #clear { text }
   }
 }
 
@@ -225,8 +225,8 @@ end
 `;
 
   test.each([
-    ["the marked one first", "title #clear { text }\n    title { text }", 0],
-    ["the unmarked one first", "title { text }\n    title #clear { text }", 1],
+    ["the marked one first", "content #kind=title #clear { text }\n    content #kind=title { text }", 0],
+    ["the unmarked one first", "content #kind=title { text }\n    content #kind=title #clear { text }", 1],
   ])("two sibling titles, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
 define config.ui {
@@ -235,7 +235,7 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
     ${children}
   }
 }
@@ -291,8 +291,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
-    banner() { title #clear { text } }
+    content #kind=action #clear { text }
+    banner() { content #kind=title #clear { text } }
   }
 }
 ${SCENE}`);
@@ -302,12 +302,12 @@ ${SCENE}`);
   });
 
   test.each([
-    ["text", "title", "text", "^: Chapter One", "ui/write-text"],
-    ["picture", "portrait", "image", "[[show portrait SKY]]\n  A sky.", "ui/write-image"],
-  ])("a component's unmarked %s beside a #clear element of its name keeps its content through the next line and a reconnect", async (_, tag, leaf, line, method) => {
+    ["text", "title", "content #kind=title", "text", "^: Chapter One", "ui/write-text"],
+    ["picture", "portrait", "portrait", "image", "[[show portrait SKY]]\n  A sky.", "ui/write-image"],
+  ])("a component's unmarked %s beside a #clear element of its name keeps its content through the next line and a reconnect", async (_, tag, element, leaf, line, method) => {
     const { h, ui } = await play(`
 component banner {
-  frame { ${tag} { ${leaf} } }
+  frame { ${element} { ${leaf} } }
 }
 
 define config.ui {
@@ -316,8 +316,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    ${tag} #clear { ${leaf} }
-    action #clear { text }
+    ${element} #clear { ${leaf} }
+    content #kind=action #clear { text }
     banner()
     banner()
   }
@@ -352,14 +352,14 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    checkbox.title #clear "Heading"
-    action #clear { text }
+    checkbox.badge #clear "Heading"
+    content #kind=action #clear { text }
   }
 }
 ${SCENE}`);
-    const marked = (ui.textElements("title") as any[]).find((el) => el.name === "checkbox title");
+    const marked = (ui.textElements("badge") as any[]).find((el) => el.name === "checkbox badge");
     expect(marked).toBeDefined();
-    const atNextLine = ["title", "checkbox title"].flatMap((target) =>
+    const atNextLine = ["badge", "checkbox badge"].flatMap((target) =>
       emptied(ui, h.messages.slice(beats[1]), "ui/write-text", target),
     );
     expect(atNextLine).toContain(marked.id);
@@ -375,9 +375,9 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
+    content #kind=action #clear { text }
     for n in items do
-      title #clear { text }
+      content #kind=title #clear { text }
     end
   }
 }
@@ -395,8 +395,8 @@ define config.ui {
 
 replace layout textbox {
   textbox {
-    action #clear { text }
-    title${mark} { text }
+    content #kind=action #clear { text }
+    content #kind=title${mark} { text }
   }
 }
 ${SCENE}`;

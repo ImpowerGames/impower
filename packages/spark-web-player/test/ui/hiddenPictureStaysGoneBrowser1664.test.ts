@@ -40,7 +40,7 @@ define animation.vanish {
 
 layout main {
   portrait { image }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 ${styles}

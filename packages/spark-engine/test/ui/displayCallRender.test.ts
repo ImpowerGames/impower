@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 
 const LAYOUT = `layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }

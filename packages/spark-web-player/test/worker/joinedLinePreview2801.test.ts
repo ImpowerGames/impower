@@ -8,7 +8,7 @@ import {
 
 const OWN_LAYOUT = `layout main {
   textbox {
-    dialogue {
+    content #kind=dialogue {
       text "Says:"
     }
   }
@@ -33,7 +33,7 @@ const previewOf = async (text: string, lineText: string) => {
   try {
     await h.compile();
     await h.select(line);
-    return lettersIn(h.snapshotDOM() as SnapshotNode, "dialogue");
+    return lettersIn(h.snapshotDOM() as SnapshotNode, "content");
   } finally {
     h.dispose();
   }

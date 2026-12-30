@@ -74,8 +74,8 @@ const PAIRS: {
     label: "a component with parameters and a parent",
     kind: "component",
     name: "card",
-    header: "component card(title) as box",
-    body: "  box.card {\n    text title\n    slot\n  }\n",
+    header: "component card(caption) as box",
+    body: "  box.card {\n    text caption\n    slot\n  }\n",
     extra: "component box {\n}\n",
   },
   {

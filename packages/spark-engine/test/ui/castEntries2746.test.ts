@@ -195,7 +195,7 @@ end
 ${castLayout("portrait #clear")}
 layout talk {
   stream {
-    template.dialogue.line { text }
+    template.line #kind=dialogue { text }
   }
 }
 
@@ -228,7 +228,7 @@ describe("an entry carries its character's newest variant (#2746)", () => {
 ${castLayout("portrait #clear")}
 layout talk {
   stream {
-    template.dialogue.line { text }
+    template.line #kind=dialogue { text }
   }
 }
 

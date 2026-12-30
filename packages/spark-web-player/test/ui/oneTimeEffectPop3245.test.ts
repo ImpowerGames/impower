@@ -3,7 +3,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, animations, type TimedAnimation, useTimedAnimations } from "./timedAnimation";
 
 const LAYOUT = `layout main {
-  action #clear {
+  content #kind=action #clear {
     text
   }
 }
@@ -74,7 +74,7 @@ end
       await flushMicrotasks(40);
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["a", "b", "c"]);
 
@@ -146,7 +146,7 @@ end
       await flushMicrotasks(40);
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["a", "b", "c"]);
       const delays = letters.map(
@@ -188,7 +188,7 @@ end
       await flushMicrotasks(40);
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters).toHaveLength(5);
       const fxAnims = letters.map((l) => effectAnimationsFor(l)[0]!);
@@ -239,7 +239,7 @@ end
       await flushMicrotasks(40);
 
       const previewLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(previewLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       for (const letter of previewLetters) {
@@ -256,7 +256,7 @@ end
       await flushMicrotasks(40);
 
       const replayLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(replayLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       const replayAnims = replayLetters.map((l) => effectAnimationsFor(l)[0]!);
@@ -300,7 +300,7 @@ end
       const playing = h.display(beat, false);
       await flushMicrotasks(40);
 
-      const letter = h.overlay.querySelector(".action .text .textletter") as HTMLElement;
+      const letter = h.overlay.querySelector(".content[data-kind=action] .text .textletter") as HTMLElement;
       const anim = effectAnimationsFor(letter)[0]!;
       expect(anim).toBeDefined();
 
@@ -353,7 +353,7 @@ end
       expect(css).toContain(".texteffect-pop");
 
       const letters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["h", "i"]);
 
@@ -395,7 +395,7 @@ end
       await h.display(beat, true);
       await flushMicrotasks(40);
 
-      const actionEl = h.overlay.querySelector(".action") as HTMLElement;
+      const actionEl = h.overlay.querySelector(".content[data-kind=action]") as HTMLElement;
       const textEl = actionEl.querySelector(".text") as HTMLElement;
       textEl.replaceChildren();
       delete (actionEl as any).__sdTxt;
@@ -405,7 +405,7 @@ end
       await flushMicrotasks(40);
 
       const restoredLetters = Array.from(
-        h.overlay.querySelectorAll(".action .text .textletter"),
+        h.overlay.querySelectorAll(".content[data-kind=action] .text .textletter"),
       ) as HTMLElement[];
       expect(restoredLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
       for (const letter of restoredLetters) {

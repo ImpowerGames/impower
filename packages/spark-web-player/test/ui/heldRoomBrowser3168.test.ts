@@ -39,11 +39,11 @@ const REPLY = "Anything you can do about it? Because I would rather not wait out
 const EXAMPLE = `layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s {
-      template.dialogue.bubble.incoming #variant=receive { text }
-      template.dialogue.bubble.outgoing #variant=send { text }
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send { text }
     }
     compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }
@@ -200,7 +200,7 @@ const NESTED = EXAMPLE.replace(
   `layout handset_screen {
   slot { phone }
   compose {
-    dialogue.draft #variant=send #clear {
+    content.draft #kind=dialogue #variant=send #clear {
       rule
       text
     }
@@ -211,7 +211,7 @@ layout phone {
   handset {`,
 ).replace(
   `    compose {
-      dialogue.draft #variant=send #clear {
+      content.draft #kind=dialogue #variant=send #clear {
         rule
         text
       }

@@ -59,7 +59,7 @@ const actor = `define character.RAFFLES {
 `;
 const auto = (pause: string) => `#advance=auto #pause=${pause}`;
 const AUTO = auto("0.6s");
-const layout = (name: string, props = "", templates = "template.dialogue { text }") => `layout ${name} {
+const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `layout ${name} {
   thread { stream ${props} { ${templates} } }
 }
 `;
@@ -148,7 +148,7 @@ end
   });
 
   test("a layout that opened by itself leaves at the first line a layout the script opened takes", async () => {
-    const h = await start(`${actor}${layout("note", auto("1s"), "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
+    const h = await start(`${actor}${layout("note", auto("1s"), "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -189,7 +189,7 @@ end
   });
 });
 
-const MIXED = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
+const MIXED = `${actor}${layout("note", AUTO, "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   [[open note]]

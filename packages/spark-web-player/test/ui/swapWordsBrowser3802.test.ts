@@ -44,13 +44,13 @@ store shown = false
 layout main {
   spot #swap=wait {
     if shown then
-      badge { dialogue #clear { text } }
+      badge { content #kind=dialogue #clear { text } }
     else
       plate { text "Off" }
     end
   }
   scenery #clear { image }
-  action #clear { text }
+  content #kind=action #clear { text }
 }
 
 define style.spot {

@@ -2,6 +2,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
@@ -12,6 +13,7 @@ import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { machineRoot, recoveredAgeMs, recoveredName } from "../../../scripts/test-suite-process.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
+import { RECORD_VERSION, acquire, emptyRecordFolder, launchDirOf, lockState, pointerName, recordFolderProblem } from "./record-folder.mjs";
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
 import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
@@ -762,7 +764,7 @@ function githubRepo(ctx, deps) {
   return ctx.github;
 }
 
-const closedPullsArgs = (repo, branch) => ["api", `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`, "--jq", '.[] | [.number, .head.sha, .merged_at // "-", .closed_at] | @tsv'];
+const closedPullsArgs = (repo, branch) => ["api", `repos/${repo.owner}/${repo.name}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`, "--jq", '.[] | [.number, .head.sha, .merged_at // "-", .closed_at] | @tsv'];
 
 function parseClosedPulls(r) {
   if (r.status !== 0) return [];
@@ -1703,7 +1705,7 @@ async function removeOne(target, ctx, deps, entries, record) {
 function pullRequestsOf(branch, ctx, deps) {
   const repo = githubRepo(ctx, deps);
   if (!repo) return { numbers: [], err: "origin is not a GitHub repository" };
-  const query = `repos/{owner}/{repo}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const query = `repos/${repo.owner}/${repo.name}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
   const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | "\\(.number) \\(.head.ref)"'], ctx.mainRoot, 60_000);
   if (r.status !== 0) return { numbers: [], err: r.err || r.out || "no output" };
   return { numbers: r.out.split(/\r?\n/).map((line) => /^(\d+) (.+)$/.exec(line.trim())).filter((m) => m?.[2] === branch).map((m) => Number(m[1])) };
@@ -2951,6 +2953,99 @@ async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = 
   return settleBranches(rows, ctx, deps, apply, record);
 }
 
+const REMOTE_BRANCHES_QUERY = "query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:\"refs/heads/\",first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{name target{oid} branchProtectionRule{id} rules(first:1){totalCount} associatedPullRequests(first:50,states:[OPEN,MERGED]){nodes{number state headRefOid baseRefName}}}}}}";
+const REMOTE_BRANCH_ROWS = ".data.repository.refs.nodes[] | {name, tip: .target.oid, protected: (.branchProtectionRule != null or (.rules.totalCount // 0) > 0), pulls: [.associatedPullRequests.nodes[] | {number, state, head: .headRefOid, base: .baseRefName}]}";
+const OPEN_PULL_ROWS = ".[] | {number, head: .head.ref, headRepo: (.head.repo.full_name // null), base: .base.ref}";
+
+const jsonLines = (out) => out.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
+
+export function classifyRemoteBranch({ name, tip, ahead, listed, bases, defaultBranches }) {
+  const keep = (reason) => ({ remove: false, reason });
+  if (!listed) return keep("GitHub's branch list does not hold it; left for a person");
+  if (listed.tip !== tip) return keep(`it moved to ${listed.tip} during this run`);
+  if (listed.protected) return keep("a branch protection rule or ruleset covers it");
+  const open = [...new Set([...listed.pulls.filter((p) => p.state === "OPEN").map((p) => p.number), ...(bases.get(name) ?? [])])];
+  if (open.length) return keep(`open ${open.map((p) => `pull request #${p}`).join(", ")} uses it`);
+  if (ahead === null) return keep("whether its commits are on origin/main could not be read; left for a person");
+  const merged = listed.pulls.find((p) => p.state === "MERGED" && p.head === tip && defaultBranches.has(p.base));
+  if (merged) return { remove: true, pr: merged.number, reason: `its tip is the head of merged pull request #${merged.number}${ahead ? ", squashed or rebased onto origin/main" : ", and every commit on it is on origin/main"}` };
+  if (ahead) return keep(`${n(ahead, "commit")} not on origin/main that no pull request merged into it carried; the remote holds ${ahead === 1 ? "it" : "them"}; left for a person`);
+  return keep("every commit on it is on origin/main, but no pull request merged into it came from this tip, which the approval to delete merged branches does not cover; left for a person");
+}
+
+function remoteBranchUse(name, tip, ctx, deps) {
+  const { owner, name: repository } = githubRepo(ctx, deps);
+  for (const filter of [`head=${encodeURIComponent(`${owner}:${name}`)}`, `base=${encodeURIComponent(name)}`]) {
+    const r = tryExec(deps, "gh", ["api", `repos/${owner}/${repository}/pulls?state=open&per_page=100&${filter}`, "--jq", ".[].number"], ctx.mainRoot, 60_000);
+    if (r.status !== 0) return `whether an open pull request uses it could not be read (${r.err || r.out})`;
+    if (r.out) return `open pull request #${r.out.split(/\s+/)[0]} uses it`;
+  }
+  return mergedPullRequest(name, tip, ctx, deps, { fresh: true }) ? null : "no merged pull request with this tip was found";
+}
+
+export async function cleanRemoteBranches(ctx, deps, apply, record) {
+  const log = deps.log;
+  const repo = githubRepo(ctx, deps);
+  if (!repo) return { failed: 0, rows: [] };
+  log("");
+  const none = (why) => {
+    log(`remote branches were not judged: ${why}`);
+    return { failed: 0, rows: [] };
+  };
+  const [list, listing, pulls] = await Promise.all([
+    tryExecAsync(deps, "git", ["for-each-ref", "--format=%(refname:lstrip=3)%09%(objectname)%09%(symref)", "refs/remotes/origin"], ctx.mainRoot),
+    tryExecAsync(deps, "gh", ["api", "graphql", "--paginate", "-f", `owner=${repo.owner}`, "-f", `name=${repo.name}`, "-f", `query=${REMOTE_BRANCHES_QUERY}`, "--jq", REMOTE_BRANCH_ROWS], ctx.mainRoot, 120_000),
+    tryExecAsync(deps, "gh", ["api", "--paginate", `repos/${repo.owner}/${repo.name}/pulls?state=open&per_page=100`, "--jq", OPEN_PULL_ROWS], ctx.mainRoot, 60_000),
+  ]);
+  for (const [what, r] of [["origin's branches", list], ["GitHub's branch list", listing], ["the open pull requests", pulls]]) if (r.status !== 0) return none(`${what} could not be read (${r.err || r.out})`);
+  let listed, bases;
+  try {
+    listed = new Map(jsonLines(listing.out).map((b) => [b.name, b]));
+    bases = new Map();
+    for (const p of jsonLines(pulls.out)) {
+      const sameRepo = p.headRepo?.toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase();
+      for (const name of [p.base, ...(sameRepo ? [p.head] : [])]) bases.set(name, [...(bases.get(name) ?? []), p.number]);
+    }
+  } catch (err) {
+    return none(`GitHub's answer could not be read (${err.message})`);
+  }
+  const candidates = list.out.split(/\r?\n/).filter(Boolean).map((line) => line.split("\t")).filter(([name, , symref]) => name && !symref && !ctx.defaultBranches.has(name));
+  const rows = await mapLimit(candidates, GIT_CONCURRENCY, async ([name, tip]) => {
+    const own = await tryExecAsync(deps, "git", ["rev-list", "--count", tip, "^refs/remotes/origin/main"], ctx.mainRoot);
+    return { branch: name, tip, ...classifyRemoteBranch({ name, tip, ahead: own.status === 0 ? Number(own.out) : null, listed: listed.get(name), bases, defaultBranches: ctx.defaultBranches }) };
+  });
+  if (!rows.length) return { failed: 0, rows };
+  log(`branches on origin (${repo.owner}/${repo.name}):`);
+  const width = Math.max(...rows.map((r) => r.branch.length));
+  let failed = 0;
+  for (const r of rows) {
+    r.decision = r.remove ? "remove" : "keep";
+    if (apply) {
+      if (!r.remove) r.decision = "kept";
+      else {
+        const used = remoteBranchUse(r.branch, r.tip, ctx, deps);
+        if (used) {
+          r.decision = "kept";
+          r.reason = `changed since it was classified: ${used}`;
+        } else {
+          record({ decision: "removing", remoteBranch: r.branch, tip: r.tip, why: r.reason });
+          const del = tryExec(deps, "git", ["push", "-q", `--force-with-lease=refs/heads/${r.branch}:${r.tip}`, "origin", `:refs/heads/${r.branch}`], ctx.mainRoot, 60_000);
+          r.decision = del.status === 0 ? "removed" : "failed";
+          if (del.status !== 0) {
+            failed++;
+            r.reason = `the remote did not delete it (${del.err || del.out}); ${r.reason}`;
+          }
+        }
+        record({ decision: r.decision, remoteBranch: r.branch, tip: r.tip, why: r.reason });
+      }
+    }
+    log(`${r.decision.padEnd(DECISION_WIDTH)}  ${r.branch.padEnd(width)}  ${r.reason}`);
+  }
+  const gone = rows.filter((r) => r.decision === "remove" || r.decision === "removed").length;
+  log(`${n(rows.length, "remote branch", "remote branches")}: ${gone} ${apply ? "removed" : "to remove"}, ${rows.length - gone} kept${failed ? `, ${failed} failed` : ""}.`);
+  return { failed, rows };
+}
+
 const ROOT_FILE_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function classifyRootFile(file, deps, ctx, where = "under the worktrees root, where only worktrees live") {
@@ -3184,10 +3279,11 @@ export function runPointers(ctx, deps) {
   for (const name of names) {
     if (!name.endsWith(".json")) continue;
     const pointer = path.join(dir, name);
+    if (ctx.leavingPointers?.has(pointer)) continue;
     try {
-      const record = JSON.parse(deps.readFile(pointer))?.record;
+      const { record, coordinator = null, host = null, since = null } = JSON.parse(deps.readFile(pointer)) ?? {};
       if (typeof record !== "string" || !path.isAbsolute(record)) throw new Error("it names no absolute run record");
-      records.push({ pointer, record });
+      records.push({ pointer, record, coordinator, host, since });
     } catch (err) {
       unreadable.push({ pointer, why: String(err?.code ?? err?.message ?? err).split("\n")[0] });
     }
@@ -3200,6 +3296,201 @@ function pointerReason(dir, pointers) {
   if (named.length) return named.map((p) => `the coordinator pointer ${p.pointer} names its run record ${p.record}`).join("; ");
   if (pointers.unreadable.length) return `the coordinator pointer ${pointers.unreadable[0].pointer} could not be read (${pointers.unreadable[0].why}), so whether it names a run record here cannot be told`;
   return null;
+}
+
+const RUN_AGE_MS = 24 * 60 * 60 * 1000;
+const errorText = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+
+function parentOf(pointer) {
+  const m = /^([A-Za-z0-9-]+)_(.+)-([1-9]\d*)\.json$/.exec(path.basename(pointer));
+  return m ? { repo: `${m[1]}/${m[2]}`, issue: Number(m[3]) } : null;
+}
+
+async function parentState(pointer, ctx, deps) {
+  const parent = parentOf(pointer);
+  if (!parent) return { state: null, err: "its file name gives no repository and issue" };
+  const r = await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/${parent.repo}/issues/${parent.issue}`, "--jq", '.state + " " + (.closed_at // "")'], ctx.mainRoot, 60_000));
+  const m = r.status === 0 ? /^(open|closed)(?: (\S+))?$/.exec(r.out.trim()) : null;
+  if (!m) return { state: null, err: r.err || `unexpected output ${JSON.stringify(r.out)}` };
+  if (m[1] === "closed" && Number.isNaN(Date.parse(m[2]))) return { state: null, err: "it is closed at no readable time" };
+  return { state: m[1], closedAt: m[1] === "closed" ? m[2] : null };
+}
+
+function readRunRecord(named, deps) {
+  if (isGone(named.record, deps)) return { gone: true };
+  try {
+    const record = JSON.parse(deps.readFile(named.record));
+    if (record?.version !== RECORD_VERSION || !Number.isSafeInteger(record.issue) || typeof record.checkout !== "string" || !path.isAbsolute(record.checkout) || typeof (record.ticketsRepository ?? record.repository) !== "string") throw new Error(`it is not a version ${RECORD_VERSION} issue run record`);
+    return { record };
+  } catch (err) {
+    return { err: errorText(err) };
+  }
+}
+
+function recordedWriters(record, ctx, deps) {
+  const host = os.hostname();
+  const starts = processStartsOf(ctx.processes);
+  const running = [];
+  for (const [number, ticket] of Object.entries(record.tickets ?? {})) {
+    const { owner, pending } = ticket ?? {};
+    const handle = owner?.handle;
+    const here = (at) => !at || at === host;
+    const dirs = [];
+    const before = running.length;
+    if (handle && here(handle.host)) {
+      if (handle.kind === "process") {
+        const alive = recordedProcessAlive(handle.pid, new Set(handle.start ? [handle.start] : []), deps, starts);
+        if (alive === "unreadable") running.push(`its writer of #${number} may still run: the start time of pid ${handle.pid} cannot be read`);
+        else if (alive) running.push(`its writer of #${number}, pid ${handle.pid}, is running on this host`);
+      }
+      dirs.push(handle.launchDir);
+    }
+    dirs.push(owner?.resuming?.launchDir, owner?.unconfirmedResume?.launchDir);
+    if (pending && here(pending.host) && typeof pending.artifactParent === "string" && pending.launchId) dirs.push(launchDirOf(pending, number));
+    for (const dir of dirs.filter((d) => typeof d === "string" && path.isAbsolute(d))) {
+      if (running.length > before) break;
+      const using = commandLineReason(dir, deps, ctx);
+      if (using) running.push(`its writer of #${number} may still run: for its launch directory ${dir}, ${using}`);
+    }
+  }
+  return running;
+}
+
+const physicalOr = (p, deps) => {
+  try { return physicalPath(p, deps); } catch { return path.resolve(p); }
+};
+
+function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
+  const now = Date.parse(deps.now());
+  const run = readRunRecord(named, deps);
+  if (run.gone) {
+    const mtime = deps.mtimeMs(named.pointer);
+    if (mtime == null) return { remove: false, reason: "its record is gone, but when the pointer was last written could not be read" };
+    const age = now - mtime;
+    if (age <= RUN_AGE_MS) return { remove: false, reason: `its record is gone, but the pointer was written ${hours(age)} ago, under the ${hours(RUN_AGE_MS)} threshold` };
+    return { remove: true, gone: true, reason: `no record remains for it to guard, and it was last written ${hours(age)} ago` };
+  }
+  if (run.err) return { remove: false, reason: `its record could not be read (${run.err}), so what its run still holds cannot be told; left for a person` };
+  const { record } = run;
+  const dir = path.dirname(path.resolve(named.record));
+  if (parent.state === "open") return { remove: false, reason: `its parent issue is open; its record shows ${record.handoff?.state === "ready" ? `a handoff published ${record.handoff.published ?? "at an unrecorded time"}` : "no published handoff"}` };
+  const keep = [];
+  if (!parent.state) keep.push(`the state of its parent issue could not be read (${parent.err})`);
+  else {
+    const age = now - Date.parse(parent.closedAt);
+    if (age <= RUN_AGE_MS) keep.push(`its parent issue closed ${hours(age)} ago, under the ${hours(RUN_AGE_MS)} its coordinating session has to retire the run`);
+  }
+  if (path.basename(named.pointer) !== pointerName(record.ticketsRepository ?? record.repository, record.issue)) keep.push(`its record is of ${record.ticketsRepository ?? record.repository}#${record.issue}, another run`);
+  const problem = recordFolderProblem(named.record, record) ?? recordFolderProblem(named.record, { issue: record.issue, checkout: ctx.mainRoot });
+  if (problem) keep.push(problem);
+  try { if (deps.isLink(dir)) keep.push(`${dir} is a link`); }
+  catch (err) { keep.push(`${dir} could not be read (${errorText(err)})`); }
+  const pointers = runPointers(ctx, deps);
+  const others = pointers.records.filter((p) => !samePath(p.pointer, named.pointer));
+  const pointed = pointerReason(dir, { ...pointers, records: others }) ?? pointerReason(physicalOr(dir, deps), { records: others.map((p) => ({ ...p, record: physicalOr(p.record, deps) })), unreadable: [] });
+  if (pointed) keep.push(pointed);
+  const { around } = nestingIn(dir, ctx, deps, fresh);
+  if (around) keep.push(`it is inside the worktree ${around}`);
+  keep.push(...recordedWriters(record, ctx, deps));
+  const using = commandLineReason(dir, deps, ctx);
+  if (using) keep.push(using);
+  if (!keep.length) {
+    const holding = holdingReason(dir, scan, ctx, deps, fresh);
+    if (holding) keep.push(holding);
+  }
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  return { remove: true, reason: `its run is over: its parent issue closed ${hours(now - Date.parse(parent.closedAt))} ago, no writer process it lists runs on this host and no process names its folder` };
+}
+
+const pointerLocks = (named, gone) => (gone ? [named.pointer] : [named.pointer, named.record]);
+
+function removeRunPointer(named, parent, scan, gone, ctx, deps) {
+  const releases = [];
+  try {
+    for (const file of pointerLocks(named, gone)) {
+      try { releases.unshift(acquire(file)); }
+      catch (err) { throw err.code && err.code !== "ENOENT" ? err : new Refusal(err.code ? `${file} went during cleanup` : err.message); }
+    }
+    const fresh = { ...ctx, processes: deps.processes?.() ?? ctx.processes };
+    let now;
+    try { now = JSON.parse(deps.readFile(named.pointer)); }
+    catch (err) { throw new Refusal(`the pointer could not be read again (${errorText(err)})`); }
+    if (["record", "coordinator", "since"].some((key) => (now?.[key] ?? null) !== named[key])) throw new Refusal(`the pointer was replaced during cleanup and now names ${now?.record} (coordinator ${now?.coordinator})`);
+    const again = classifyRunPointer(named, parent, scan, deps, fresh, true);
+    if (!again.remove || Boolean(again.gone) !== gone) throw new Refusal(again.remove ? "its record changed during cleanup" : again.reason);
+    if (!gone) {
+      const file = path.basename(named.record);
+      emptyRecordFolder(path.dirname(path.resolve(named.record)), deps.removeScratch, [file, `${file}.lock`]);
+    }
+    if (!gone) deps.removeFile(named.record);
+    deps.removeFile(named.pointer);
+  } finally {
+    const stuck = [];
+    for (const release of releases) {
+      try { release(); } catch (err) { stuck.push(errorText(err)); }
+    }
+    if (stuck.length) deps.log(`a lock of ${named.pointer} could not be released (${stuck.join(", ")}); the next run names it`);
+  }
+}
+
+export async function cleanRunPointers(ctx, deps, apply, record) {
+  const { records, unreadable } = runPointers(ctx, deps);
+  if (!records.length && !unreadable.length) return { failed: 0, rows: [] };
+  const log = deps.log;
+  log("");
+  log(`coordinator pointers under ${path.join(ctx.mainRoot, ".git", "orchestrate-issues")}:`);
+  const parents = await mapLimit(records, GH_CONCURRENCY, (named) => parentState(named.pointer, ctx, deps));
+  const rows = [];
+  let failed = 0;
+  let removable = 0;
+  let bytes = 0;
+  const settle = (pointer, label, verdict, size, facts, remove) => {
+    let decision = verdict.remove ? "remove" : "keep";
+    let why = verdict.reason;
+    if (verdict.remove) {
+      removable++;
+      bytes += size ?? 0;
+    }
+    if (apply) {
+      if (!verdict.remove) decision = "kept";
+      else {
+        record({ decision: "removing", path: pointer, why });
+        try {
+          remove();
+          decision = "removed";
+        } catch (err) {
+          if (err instanceof Refusal) decision = "kept";
+          else { failed++; decision = "failed"; }
+          why = `${err.message}; the pointer is ${isGone(pointer, deps) ? "gone" : "still there"}; ${why}`;
+        }
+      }
+      record({ decision, path: pointer, why });
+    }
+    rows.push({ path: pointer, decision, why, size });
+    log(`${decision.padEnd(DECISION_WIDTH)}  ${label}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${[...facts, why].join("; ")}`);
+  };
+  for (const [i, named] of records.entries()) {
+    const parent = parents[i];
+    const at = parentOf(named.pointer);
+    const absent = isGone(named.record, deps);
+    const dir = path.dirname(path.resolve(named.record));
+    const scan = absent ? null : await deps.scan(dir).catch(() => null);
+    const verdict = classifyRunPointer(named, parent, scan, deps, ctx);
+    const lockOf = (file) => {
+      if (!isGone(`${file}.lock.recovery`, deps)) return `recovery of ${file}.lock is in progress or was interrupted`;
+      return isGone(`${file}.lock`, deps) ? null : lockState(file);
+    };
+    const locked = verdict.remove ? pointerLocks(named, Boolean(verdict.gone)).map(lockOf).find(Boolean) : null;
+    const facts = [
+      `parent ${parent.state === "closed" ? `closed ${parent.closedAt}` : parent.state ?? `state unknown (${parent.err})`}`,
+      `pointer of ${named.host ?? "an unrecorded host"} since ${named.since ?? "an unrecorded time"}`,
+      `record ${named.record} ${absent ? "is gone" : "is there"}`,
+    ];
+    settle(named.pointer, at ? `${at.repo}#${at.issue}` : path.basename(named.pointer), locked ? { remove: false, reason: locked } : verdict, scan?.bytes ?? null, facts, () => removeRunPointer(named, parent, scan, Boolean(verdict.gone), ctx, deps));
+  }
+  for (const { pointer, why } of unreadable) settle(pointer, path.basename(pointer), { remove: false, reason: `it could not be read (${why}); left for a person` }, null, []);
+  log(`${n(rows.length, "coordinator pointer")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${rows.length - removable} kept.`);
+  return { failed, rows };
 }
 
 export function classifyWriterArtifacts(dir, deps, ctx, layout = "cli", foreign = null) {
@@ -3602,6 +3893,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
   const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
+  const remoteBranches = await cleanRemoteBranches(ctx, deps, apply, record);
   const rootFiles = cleanRootFiles(ctx, deps, apply, record, listedAtStart);
   ctx.worktreeInventory = worktreeInventory(ctx, deps);
   const going = apply ? [] : [...leaving, ...removable.map((r) => r.entry)];
@@ -3613,10 +3905,12 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const jobFiles = cleanJobFiles(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const machine = await cleanMachineScratch(ctx, deps, apply, record);
+  const runs = await cleanRunPointers(ctx, deps, apply, record);
+  if (!apply) ctx.leavingPointers = new Set(runs.rows.filter((r) => r.decision === "remove").map((r) => r.path));
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
   const launchers = deps.reviewerSlotRoot ? await cleanLauncherLeftovers({ slotRoot: deps.reviewerSlotRoot(), tempRoot: deps.tmpdir() }, deps, apply, record, formatBytes) : { failed: 0 };
   showRecords(mainRoot, log);
-  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || machine.failed || artifacts.failed || launchers.failed ? 1 : 0;
+  return failed || branches.failed || remoteBranches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || jobFiles.failed || scratch.failed || machine.failed || runs.failed || artifacts.failed || launchers.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {

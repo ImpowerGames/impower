@@ -17,8 +17,8 @@ define gadget.phone {
   }
 }
 
-component card(title) {
-  text title
+component card(label) {
+  text label
 }
 
 define crate {
@@ -107,7 +107,7 @@ define view.hud {
   });
 
   it("offers after a replaced component what its own header offers", () => {
-    for (const header of ["component card", "component card(title)"]) {
+    for (const header of ["component card", "component card(label)"]) {
       for (const rest of ["@1\n", "@1 {\n}\n", "a@1\n", "a@1 {\n}\n", "as @1\n", "as @1 {\n}\n"]) {
         const { labels } = at(`replace ${header} ${rest}`);
         expect(labels, header + rest).toEqual(at(`${header} ${rest}`).labels);
@@ -228,7 +228,7 @@ override gadget {
   });
 
   it("says what a block does to its target and what the target holds", async () => {
-    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(title) {\n  text title\n}\n\nreplace layout main extra {\n  stage\n}\n\nreplace screen menu\n\noverride script.main {\n}\n\noverride gadget {\n}\n\noverride animation {\n}\n`;
+    const text = `${PROJECT}override gadget.phone {\n  power = 4\n}\n\noverride gadget tablet {\n}\n\nreplace component card(label) {\n  text label\n}\n\nreplace layout main extra {\n  stage\n}\n\nreplace screen menu\n\noverride script.main {\n}\n\noverride gadget {\n}\n\noverride animation {\n}\n`;
     const documents = new SparkdownDocumentRegistry(["references"]);
     const uri = "file:///proj/main.sd";
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });

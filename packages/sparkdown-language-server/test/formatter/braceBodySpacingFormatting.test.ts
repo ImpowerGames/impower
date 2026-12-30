@@ -107,7 +107,7 @@ describe("formatting the spacing of a brace body", () => {
   column{
     row{text}
     row   {   text   }
-    title{}
+    content #kind=title{}
     empty   {   }
   }
 }
@@ -116,7 +116,7 @@ describe("formatting the spacing of a brace body", () => {
   column {
     row { text }
     row { text }
-    title {}
+    content #kind=title {}
     empty {}
   }
 }

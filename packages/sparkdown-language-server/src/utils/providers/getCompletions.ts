@@ -17,7 +17,7 @@ import {
   entryInsideValue,
   insideElementValue,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, getProperty, isBuiltInLineKind, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
@@ -40,6 +40,7 @@ import { keywordOfValue } from "@impower/sparkdown/src/compiler/syntax";
 import {
   DIRECTIVE_CLOSERS,
   DIRECTIVE_KINDS_WITH_SEVERAL_WITHS,
+  DIRECTIVE_TIMING_WORDS,
   DIRECTIVE_WITH_OWNED_WORDS,
   directiveKind,
   readDirective,
@@ -268,6 +269,7 @@ const BARE_VALUE_WORD = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;
 const IMAGE_TYPES = ["filteredimage", "layeredimage", "image"];
 const IMAGE_COMMAND_NAME_TYPES = [...IMAGE_TYPES, "video"];
 const MOVIE_CLAUSE_KEYWORDS = ["loop", "once", "mute"];
+const WITH_REPEAT_KEYWORDS = DIRECTIVE_WITH_OWNED_WORDS.filter((word) => !DIRECTIVE_TIMING_WORDS.includes(word));
 const VALUE_CLAUSE_KEYWORDS: readonly string[] = ASSET_VALUE_CLAUSE_WORDS;
 const AUDIO_TYPES = ["layeredaudio", "audio", "synth"];
 const VIDEO_TYPES = ["video"];
@@ -1309,29 +1311,29 @@ const addElementReferenceCompletions = (
   insertTextPrefix = "",
   insertTextSuffix = "",
 ) => {
+  const add = (label: string | undefined) => {
+    if (label && label !== CONTENT_TAG && !completions.has(label)) {
+      completions.set(label, {
+        label,
+        insertText: insertTextPrefix + label + insertTextSuffix,
+        labelDetails: { description: "layer" },
+        kind: CompletionItemKind.Constructor,
+      });
+    }
+  };
   for (const contentType of contentTypes) {
     for (const v of Object.values(program?.context?.["layout"] ?? {})) {
       traverse(v, (fieldPath) => {
         if (fieldPath.endsWith(`.${contentType}`)) {
-          const layer = fieldPath.split(".").at(-2);
-          if (layer) {
-            const classNames = layer.split(" ");
-            const firstClassName = classNames[0];
-            if (firstClassName) {
-              const completion: CompletionItem = {
-                label: firstClassName,
-                insertText:
-                  insertTextPrefix + firstClassName + insertTextSuffix,
-                labelDetails: { description: "layer" },
-                kind: CompletionItemKind.Constructor,
-              };
-              if (completion.label && !completions.has(completion.label)) {
-                completions.set(completion.label, completion);
-              }
-            }
-          }
+          add(fieldPath.split(".").at(-2)?.split(" ")[0]);
         }
       });
+    }
+  }
+  if (contentTypes.includes("text")) {
+    const sparkle = program?.sparkle;
+    for (const layout of Object.keys(sparkle?.layouts ?? {})) {
+      layoutKinds(sparkle, layout).forEach(add);
     }
   }
 };
@@ -1504,7 +1506,7 @@ const addSparkleBodyCompletions = (
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
-    if (!completions.has(tag)) {
+    if (!completions.has(tag) && !isBuiltInLineKind(tag)) {
       completions.set(tag, {
         label: tag,
         kind: CompletionItemKind.Property,
@@ -2200,7 +2202,7 @@ const completionsAt = (
   const getNodeText = (node: SyntaxNode | undefined | null) =>
     node ? read(node.from, node.to) : "";
 
-  const writtenClauses = (commandName: SparkdownNodeName, severalWiths = false) => {
+  const clauseKeywordsWritten = (commandName: SparkdownNodeName) => {
     const command = leftStack.find((n) => n.type.name === commandName);
     const written: { text: string; from: number }[] = [];
     if (command) {
@@ -2217,18 +2219,24 @@ const completionsAt = (
         },
       });
     }
+    return written;
+  };
+
+  const withOwning = (written: readonly { text: string; from: number }[], offset: number) => {
+    const owner = written.findLast((keyword) => (keyword.text === "with" || keyword.text === "using") && keyword.from < offset);
+    return owner?.text === "with" ? owner.from : -1;
+  };
+
+  const writtenClauses = (commandName: SparkdownNodeName, severalWiths = false) => {
+    const written = clauseKeywordsWritten(commandName);
     if (!severalWiths) {
       return written.map(({ text }) => text);
     }
-    const ownerAt = (offset: number) => {
-      const owner = written.findLast((keyword) => (keyword.text === "with" || keyword.text === "using") && keyword.from < offset);
-      return owner?.text === "with" ? owner.from : -1;
-    };
-    const cursorOwner = ownerAt(documentCursorOffset);
+    const cursorOwner = withOwning(written, documentCursorOffset);
     return written
       .filter(
         ({ text, from }) =>
-          text !== "with" && (!DIRECTIVE_WITH_OWNED_WORDS.includes(text) || ownerAt(from) === cursorOwner),
+          text !== "with" && (!DIRECTIVE_WITH_OWNED_WORDS.includes(text) || withOwning(written, from) === cursorOwner),
       )
       .map(({ text }) => text);
   };
@@ -2929,7 +2937,7 @@ const completionsAt = (
   }
 
   if (leftStack.some((n) => n.type.name === "ImageCommand")) {
-    const takesMovieClauses = (control: string) =>
+    const showsPicture = (control: string) =>
       control === "" || control === "show" || control === "animate";
     const imageControl = () =>
       getNodeText(
@@ -2954,6 +2962,17 @@ const completionsAt = (
       const typed = command && offset >= command.from + 2 ? read(command.from + 2, offset) : "";
       return pastDirectiveWords(typed, "image") ? "" : typed;
     };
+    const takesTiming = (control: string) => control !== LayoutVerb.clear && !LOAD_CONTROL_KEYWORDS.includes(control);
+    const takesClause = (control: string, clause: string) => {
+      if (clause === "at") return false;
+      if (clause === "using") return takesUsing(control);
+      if (clause === "morph") return showsPicture(control);
+      return !DIRECTIVE_TIMING_WORDS.includes(clause) || takesTiming(control);
+    };
+    const repeatsWith = (control: string) =>
+      isLayoutVerb(control) &&
+      playsWith(control) &&
+      withOwning(clauseKeywordsWritten("ImageCommand"), documentCursorOffset) >= 0;
     const takesPathStep = () => {
       const outer = openPathBefore(typedBefore(documentCursorOffset).replace(/[^ \t]*$/, ""));
       const command = leftStack.find((n) => n.type.name === "ImageCommand");
@@ -2965,8 +2984,8 @@ const completionsAt = (
         addClauseCompletions(completions, "image", control, ["to"]);
       }
       const imageClauses = [
-        ...IMAGE_CLAUSE_KEYWORDS.filter((k) => k !== "at" && (k !== "using" || takesUsing(control))),
-        ...(control === "animate" ? ["to"] : takesMovieClauses(control) ? ["at"] : []),
+        ...IMAGE_CLAUSE_KEYWORDS.filter((k) => takesClause(control, k)),
+        ...(control === "animate" ? ["to"] : showsPicture(control) ? ["at"] : []),
       ];
       const clauses = MOVIE_CONTROL_KEYWORDS.includes(control)
         ? CUTSCENE_CLAUSE_KEYWORDS
@@ -2981,7 +3000,7 @@ const completionsAt = (
         control,
         [
           ...clauses,
-          ...(takesMovieClauses(control) ? MOVIE_CLAUSE_KEYWORDS : []),
+          ...(showsPicture(control) ? MOVIE_CLAUSE_KEYWORDS : repeatsWith(control) ? WITH_REPEAT_KEYWORDS : []),
         ],
         writtenClauses(
           "ImageCommand",

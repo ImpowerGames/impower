@@ -19,10 +19,10 @@ layout main {
         text
       }
     }
-    dialogue #clear {
+    content #kind=dialogue #clear {
       text
     }
-    action #clear {
+    content #kind=action #clear {
       text
     }
   }
@@ -31,7 +31,7 @@ layout main {
 layout phone {
   thread {
     stream ${props} {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }

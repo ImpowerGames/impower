@@ -99,7 +99,7 @@ end
     const h = await play(`layout talk {
   panel {
     speakername #clear { text }
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
@@ -112,7 +112,7 @@ end
     expect(mounted(h)).toEqual(["talk"]);
     expect(findAll(h, "textbox")).toEqual([]);
     expect(shownText(h, "dialogue")).toBe("Hello.");
-    const dialogue = findAll(h, "dialogue");
+    const dialogue = findAll(h, "content");
     expect(dialogue).toHaveLength(1);
     expect(dialogue[0]!.parent?.name).toBe("panel");
   });
@@ -215,13 +215,13 @@ ${MENU}`);
   test("a project whose own main holds dialogue keeps its own textbox layout closed at the start, so a line shows once", async () => {
     const h = await play(`replace layout main {
   textbox {
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 
 replace layout textbox {
   textbox {
-    dialogue #clear { text }
+    content #kind=dialogue #clear { text }
   }
 }
 

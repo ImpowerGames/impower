@@ -144,6 +144,22 @@ describe("the author's own elements beside the builtin ones", () => {
   );
 
   test(
+    "an old element named after a kind of line is not offered again, and a component of that name is",
+    () => {
+      const old = "layout main {\n  dialogue { text }\n  row { title }\n  @0\n}\n\nlayout side {\n  action { text }\n}\n";
+      const { labels } = complete(projectWith(old), { program: compiled(projectWith(old)) });
+      expect(labels).toEqual(expect.arrayContaining(["content", "row"]));
+      for (const kind of ["dialogue", "title", "action"]) {
+        expect(labels, kind).not.toContain(kind);
+      }
+      const named = projectWith(`${old}\ncomponent title {\n  text "Mine"\n}\n`);
+      const { items } = complete(named, { program: compiled(named) });
+      expect(items.filter((item) => item.label === "title").map((item) => item.kind)).toEqual([CompletionItemKind.Class]);
+    },
+    HANG_GUARD,
+  );
+
+  test(
     "a component named after a builtin element is offered as the component",
     () => {
       const source = `${typedIn("layout", "tab")}\ncomponent table {\n  text "Mine"\n}\n`;

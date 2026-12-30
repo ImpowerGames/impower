@@ -58,7 +58,7 @@ describe("a checkpoint saved during a simulated route", () => {
       expect(main).toBeTruthy();
       const portrait = h.overlay.querySelector(".portrait") as HTMLElement;
       expect(portrait.innerHTML).toContain("hero.png");
-      expect(h.overlay.querySelector(".dialogue")?.textContent).toContain(
+      expect(h.overlay.querySelector(".dialogue > .content")?.textContent).toContain(
         "The line being previewed.",
       );
       expect(

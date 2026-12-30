@@ -14,7 +14,7 @@ define character.BUNNY {
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
-      template.dialogue.bubble { text }
+      template.bubble #kind=dialogue { text }
     }
   }
 }
@@ -157,7 +157,7 @@ ${frame ? SHELL : ""}
 layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
-      template.dialogue.bubble {
+      template.bubble #kind=dialogue {
         if expanded then
           text.first
         else

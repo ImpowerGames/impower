@@ -16,7 +16,7 @@ const ACTOR = `define character.RAFFLES {
 
 const phone = (...streams: string[]) => `layout phone {
   thread {
-${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n      template.phone { text }\n    }\n`).join("")}  }
+${streams.map((props) => `    stream ${props} {\n      template.bubble #kind=dialogue { text }\n      template.phone { text }\n    }\n`).join("")}  }
 }
 `;
 
@@ -271,10 +271,10 @@ describe("two streams in one layout that differ (I-3753)", () => {
 
   const alternating = (dialogue: string, action: string) => `layout phone {
   stream ${dialogue} {
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
   stream ${action} {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 `;
@@ -319,14 +319,14 @@ describe("two streams in one layout that differ (I-3753)", () => {
   handset {
     stream #advance=auto #replace=run {
       template.phone { text }
-      template.dialogue { text }
+      template #kind=dialogue { text }
     }
     stream #advance=auto {
       template.phone { text }
-      template.dialogue { text }
+      template #kind=dialogue { text }
     }
     compose {
-      dialogue.draft #variant=send { text }
+      content.draft #kind=dialogue #variant=send { text }
     }
   }
 }
@@ -432,10 +432,10 @@ describe("where a run ends (I-3753)", () => {
   const apart = `layout phone {
   stream #advance=auto #pause=0.6s #replace=run {
     template.phone { text }
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
   stream #advance=auto #pause=0.6s {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 `;
@@ -498,10 +498,10 @@ end
   const clickBesideAuto = `layout phone {
   stream #advance=click #replace=run {
     template.phone { text }
-    template.dialogue { text }
+    template #kind=dialogue { text }
   }
   stream #advance=auto {
-    template.action { text }
+    template #kind=action { text }
   }
 }
 `;
@@ -547,7 +547,7 @@ end
       `${phone("#advance=auto")}
 layout phon {
   compose {
-    dialogue.draft #variant=send { text }
+    content.draft #kind=dialogue #variant=send { text }
   }
 }
 `,

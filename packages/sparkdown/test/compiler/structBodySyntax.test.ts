@@ -24,7 +24,7 @@ describe("struct bodies use blocks and ignore indentation", () => {
   test.each([
     ["layout", coded("unread-layout-line")],
   ])("%s rejects colon headers and dash items", (keyword, colonMessage) => {
-    for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", coded("invalid-syntax")]]) {
+    for (const [line, token, message] of [["label:", ":", colonMessage], ["- label", "-", coded("invalid-syntax")]]) {
       const text = `${keyword} example {\n  ${line}\n}\nscene start\nend`;
       const found = errors(text);
       expect(found).toHaveLength(1);
@@ -36,11 +36,11 @@ describe("struct bodies use blocks and ignore indentation", () => {
   });
 
   test("each bare word starts an element, including on the same line", () => {
-    const source = 'layout example {\n title { stroke text }\n text title "x"\n}\nscene start\nend';
+    const source = 'layout example {\n content #kind=title { stroke text }\n text caption "x"\n}\nscene start\nend';
     expect(errors(source)).toEqual([]);
     const entry = compileSource(source).find((e) => e.block?.sparkle?.layouts?.['example']);
     const layout = entry!.block!.sparkle!.layouts!['example'] as any;
-    expect(layout.children.map((e: any) => e.tag)).toEqual(["title", "text", "title"]);
+    expect(layout.children.map((e: any) => e.tag)).toEqual(["content", "text", "caption"]);
     expect(layout.children[0].children.map((e: any) => e.tag)).toEqual(["stroke", "text"]);
     expect(layout.children[1].classes).toEqual([]);
   });
