@@ -106,9 +106,15 @@ export const holdsPlaced = (el: HTMLElement): boolean =>
       return display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE) && (position === "absolute" || holdsPlaced(child));
     }));
 
+const CLEAR = /^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/;
+
+const TRANSLUCENT = /^rgba\(|\//;
+
+const fills = ({ backgroundColor, backgroundImage }: CSSStyleDeclaration): boolean =>
+  !CLEAR.test(backgroundColor) || !/^(?:none|)$/.test(backgroundImage);
+
 export const paints = (style: CSSStyleDeclaration): boolean =>
-  !/^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/.test(style.backgroundColor) ||
-  !/^(?:none|)$/.test(style.backgroundImage) ||
+  fills(style) ||
   !/^(?:none|)$/.test(style.boxShadow) ||
   /[1-9]/.test(style.borderWidth);
 
@@ -138,8 +144,11 @@ const placedContent = (el: HTMLElement, buried = false): number | undefined => {
       }
     }
   }
+  if (layers.length === 0 && !buried) {
+    return NOTHING;
+  }
   const raised = layers.filter((z) => z >= 0);
-  return layers.length === 0 && !buried ? NOTHING : raised.length > 0 ? Math.min(...raised) : undefined;
+  return raised.length > 0 && (buried || raised.length === layers.length) ? Math.min(...raised) : undefined;
 };
 
 export const paintPlace = (el: HTMLElement, buried = false): PaintPlace => {
@@ -148,18 +157,39 @@ export const paintPlace = (el: HTMLElement, buried = false): PaintPlace => {
   return z === undefined ? place : { ...place, z: z === NOTHING ? 0 : z, positioned: true };
 };
 
-export const covers = (el: HTMLElement, over: DOMRect): boolean => {
+interface Backing {
+  fits: (style: CSSStyleDeclaration, placed: boolean) => boolean;
+  shows: (style: CSSStyleDeclaration) => boolean;
+}
+
+const COVERS: Backing = { fits: fills, shows: ({ opacity }) => opacity !== "0" };
+
+const HIDES: Backing = {
+  fits: ({ backgroundColor }, placed) => placed && !CLEAR.test(backgroundColor) && !TRANSLUCENT.test(backgroundColor),
+  shows: ({ opacity }) => /^(?:1|)$/.test(opacity),
+};
+
+const backs = (el: HTMLElement, over: DOMRect, backing: Backing, within = false): boolean => {
   const { left, top, right, bottom } = el.getBoundingClientRect();
   const around = right > left && bottom > top && left <= over.left && top <= over.top && right >= over.right && bottom >= over.bottom;
-  if (!around && el.childElementCount === 0) {
+  if ((!around && el.childElementCount === 0) || el.hasAttribute(LEAVING_ATTRIBUTE)) {
     return false;
   }
   const style = styleOf(el);
-  if (style.display === "none" || style.opacity === "0") {
+  const { positioned, z } = ownPlace(el);
+  if (style.display === "none" || !backing.shows(style) || z < 0) {
     return false;
   }
-  return (around && style.visibility !== "hidden" && paints(style)) || childrenOf(el).some((child) => covers(child, over));
+  const placed = within || positioned;
+  return (
+    (around && style.visibility !== "hidden" && backing.fits(style, placed)) ||
+    childrenOf(el).some((child) => backs(child, over, backing, placed))
+  );
 };
+
+export const covers = (el: HTMLElement, over: DOMRect): boolean => backs(el, over, COVERS);
+
+export const hides = (el: HTMLElement, over: DOMRect): boolean => backs(el, over, HIDES);
 
 const paintsBehind = (el: HTMLElement | null): boolean =>
   el != null && !ownPlace(el).context && (paints(styleOf(el)) || paintsBehind(el.parentElement));

@@ -5,7 +5,7 @@ import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transforme
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { liftsOf, type Lift } from "../utils/liftsOf";
 import { isStream, shownEntries } from "../utils/streamEntries";
-import { covers, holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
+import { covers, hides, holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
 
 const FREED: Readonly<Record<string, string>> = {
   position: "absolute",
@@ -31,7 +31,10 @@ const UNPAINTED: Readonly<Record<string, string>> = {
   "background-color": "transparent",
   "background-image": "none",
   "box-shadow": "none",
-  "border-color": "transparent",
+  "border-top-color": "transparent",
+  "border-right-color": "transparent",
+  "border-bottom-color": "transparent",
+  "border-left-color": "transparent",
 };
 
 const INSETS = {
@@ -49,9 +52,7 @@ const HELD = [
   "top",
   "z-index",
   "clip-path",
-  "background-color",
-  "background-image",
-  "box-shadow",
+  ...Object.keys(UNPAINTED),
 ];
 
 const LAYOUT_UNITS = 64;
@@ -369,9 +370,8 @@ export class LeavingElements {
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
-    const on = new Set([...this.drawn(parent)].filter((other) => other !== el && !this._leaving.has(other) && covers(other, rect)));
-    const hides = ({ positioned, z }: PaintPlace) => positioned && z >= 0;
-    const buried = !paintPlace(el).positioned && [...on].some((other) => hides(paintPlace(other)));
+    const beside = [...this.drawn(parent)].filter((other) => other !== el);
+    const buried = !paintPlace(el).positioned && beside.some((other) => hides(other, rect));
     const leaver: Leaver = {
       parent,
       free: style?.position === "absolute",
@@ -380,7 +380,7 @@ export class LeavingElements {
       inert: el.hasAttribute("inert"),
       place: paintPlace(el, buried),
       stood: this.standing(parent),
-      on,
+      on: new Set(beside.filter((other) => covers(other, rect))),
       fix: { x: 0, y: 0 },
       moved: { x: 0, y: 0 },
       written: new Map(),
