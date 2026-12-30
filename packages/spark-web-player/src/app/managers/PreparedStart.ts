@@ -101,7 +101,7 @@ export class PreparedStart<Batch> {
     const view = this._host.view();
     this._host.hold.pose(this._host.root());
     this._host.posed();
-    if (!now || !this._host.framed()) {
+    if (!now || !this._host.framed() || this._host.paused()) {
       this._host.morphs()?.pose();
     }
     if (now || !view?.requestAnimationFrame) {

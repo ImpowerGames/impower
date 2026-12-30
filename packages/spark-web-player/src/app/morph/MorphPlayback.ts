@@ -1419,7 +1419,7 @@ export class MorphPlayback {
       this.render();
       this.startUnpainted();
     }
-    if (!lateness) this.told.set(undefined);
+    if (!lateness && !(advanced && this.paused)) this.told.set(undefined);
   }
 
   protected startUnpainted() {

@@ -360,9 +360,6 @@ define style.guest {
 
 ${scene(lines)}`;
     await inPage(source, async (page) => {
-      if (!half) {
-        await call(page, "arrived", ".guest");
-      }
       const { shots, told } = await quickly(page, ".guest", { properties: ["position"], half, below: half ? 0.3 : 0.7 });
       const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
       const back = own.findIndex(({ presence }, i) => presence !== "hide" && own[i - 1]?.presence === "hide");

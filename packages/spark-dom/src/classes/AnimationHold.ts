@@ -147,7 +147,11 @@ export default class AnimationHold {
           pauses.push({ from: this._pausedAt, to: at });
         }
       }
+      for (const animation of this._begun.keys()) {
+        this._begun.set(animation, this.begunAt(animation, at));
+      }
     }
+    this._pausedAt = undefined;
     this.prune();
     for (const animation of this._animations.keys()) {
       if (!this._gated?.has(animation)) {
@@ -191,12 +195,18 @@ export default class AnimationHold {
     if (this._begun.has(animation) || !reached || painted === undefined || now === undefined || animation.playState !== "paused" || animation.playbackRate <= 0) {
       return;
     }
+    const step = Math.min(FRAME_MS * animation.playbackRate, this.endOf(animation) - END_SLACK_MS);
     const due = time + (this._timed.has(animation) ? now - painted + DUE_SLACK_MS : 0);
-    if (!(due >= 0) || time > FRAME_MS || this.endsBy(animation, time)) {
+    if (!(due >= 0) || time > step) {
       return;
     }
     this._begun.set(animation, painted - time / animation.playbackRate + FRAME_MS);
-    this.hold(animation, reached, Math.min(FRAME_MS * animation.playbackRate, this.endOf(animation) - END_SLACK_MS));
+    this.hold(animation, reached, step);
+  }
+
+  protected begunAt(animation: Animation, now: number): number {
+    const at = this._begun.get(animation)!;
+    return this._pausedAt === undefined ? at : at + Math.max(0, now - Math.max(this._pausedAt, at - FRAME_MS));
   }
 
   protected beginFrom(animation: Animation, start: number | undefined, told: boolean): number | undefined {
@@ -204,7 +214,7 @@ export default class AnimationHold {
     if (start === undefined || now === undefined || animation.playState !== "paused") {
       return now;
     }
-    const at = !told && this._timed.has(animation) ? this._begun.get(animation)! : start;
+    const at = !told && this._timed.has(animation) ? this.begunAt(animation, now) : start;
     if (at > now) {
       return at;
     }

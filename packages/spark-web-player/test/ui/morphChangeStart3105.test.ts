@@ -201,6 +201,21 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([100, 100, 100, 100]);
   });
 
+  test("a change let go in a frame while the game is paused goes on from its first step after the pause (I-4950)", async () => {
+    const { h, playback, edge, ready } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    playback.setPaused(true);
+    playback.gate();
+    playback.pose();
+    playback.open(true);
+    expect(edge()).toBe(70);
+    playback.setPaused(false);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([70, 100, 100, 100]);
+  });
+
   test("a change let go outside a frame starts at the time the words were told, whether its next frame is late or early (I-4732)", async () => {
     for (const [first, poses] of [
       [FRAME, [70, 100, 100, 100]],

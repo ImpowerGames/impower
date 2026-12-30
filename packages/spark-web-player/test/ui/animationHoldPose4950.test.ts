@@ -140,6 +140,79 @@ describe("in Chromium, a motion that stands at its first step until its line sta
     expect(ended).toBe(true);
   }, 60_000);
 
+  test.each(["after the pause", "during it"] as const)("goes on from its step after a pause, where it was given its own start and its line starts %s", async (starts) => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.addScriptTag({ content: script });
+      const seen = await page.evaluate(async (starts) => {
+        const now = () => Number(document.timeline.currentTime);
+        const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+        const frames = async (count: number) => {
+          for (let i = 0; i < count; i += 1) {
+            await frame();
+          }
+        };
+        const el = document.body.appendChild(document.createElement("div"));
+        await frames(2);
+        const hold = new (window as any).AnimationHold();
+        const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "both" });
+        animation.startTime = now();
+        hold.gate();
+        void hold.add(animation, true);
+        hold.pose();
+        const stood = Number(animation.currentTime);
+        hold.pause(now());
+        await frames(30);
+        if (starts === "during it") {
+          hold.open(now() + 1000 / 60);
+        }
+        const paused = Number(animation.currentTime);
+        hold.resume(now());
+        if (starts === "after the pause") {
+          hold.open(now() + 1000 / 60);
+        }
+        await frames(1);
+        const next = Number(animation.currentTime);
+        await frames(4);
+        return { stood, paused, next, later: Number(animation.currentTime) };
+      }, starts);
+      expect(seen.stood).toBeCloseTo(STEP_MS, 1);
+      expect(seen.paused).toBeCloseTo(STEP_MS, 1);
+      expect(seen.next).toBeLessThan(4 * STEP_MS);
+      expect(seen.later).toBeGreaterThan(3 * STEP_MS);
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
+
+  test.each([
+    [{ duration: 300 }, 0.5, 10, 10],
+    [{ duration: 300 }, 0.5, 0, STEP_MS / 2],
+    [{ duration: 0.005 }, 1, 0, 0],
+  ])("never stands further back than it was: %o at %d times its speed, from %d ms", async (timing, rate, from, stands) => {
+    const page = await browser.newPage();
+    try {
+      await page.addScriptTag({ content: script });
+      const time = await page.evaluate(
+        async ({ timing, rate, from }) => {
+          const animation = document.body.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+          animation.playbackRate = rate;
+          animation.currentTime = from;
+          const hold = new (window as any).AnimationHold();
+          hold.gate();
+          void hold.add(animation);
+          hold.pose();
+          return Number(animation.currentTime);
+        },
+        { timing, rate, from },
+      );
+      expect(time).toBeCloseTo(stands, 2);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+
   test("goes on at once where what holds it lets go", async () => {
     const { painted, ended } = await run(LINEAR, "release");
     expect(painted[1]!.shown).toBeGreaterThan(STEP_MS / 200);
