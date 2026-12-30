@@ -1040,6 +1040,21 @@ describe("the holders whose style picture the page has not told of", () => {
     t.now.leaving.add(going);
     expect(t.styles.unreportedStyleElements()).toEqual([fresh]);
   });
+
+  test("leave out a new holder whose picture the script set by its name before it opened again", () => {
+    const t = controllerOf({ box: { always: true } }, { styleImageNames: { box: { holds: { "*": [] } } } });
+    t.holder("box");
+    expect(t.styles.unreportedStyleElements()).toEqual([]);
+  });
+
+  test("leave out a holder that waits for the answer of a style change", () => {
+    const t = controllerOf({ box: { variant: ["left"] } });
+    const box = t.holder("box");
+    expect(t.styles.unreportedStyleElements()).toEqual([box]);
+    t.now.bending.push(box);
+    t.bend(1);
+    expect(t.styles.unreportedStyleElements()).toEqual([]);
+  });
 });
 
 describe("the mark on an element whose style gives a picture", () => {
