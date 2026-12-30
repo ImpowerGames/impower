@@ -5,6 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
+import { PAGE_TICK_PROPERTY } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -343,6 +344,8 @@ interface ImageEffect {
   animations: Animation[];
   after?: AnimationPlayer;
 }
+
+const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
 
 const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
   const css = view?.CSS as { registerProperty?: (definition: { name: string; syntax: string; inherits: boolean }) => void } | undefined;
@@ -5717,7 +5720,7 @@ export default class UIManager extends Manager {
     for (const [prop, value] of Object.entries(last)) {
       if (
         value == null ||
-        ["offset", "computedOffset", "easing", "composite"].includes(prop)
+        NOT_STYLES.includes(prop)
       ) {
         continue;
       }
@@ -5872,7 +5875,7 @@ export default class UIManager extends Manager {
     const props = new Set<string>();
     for (const keyframe of effect.getKeyframes()) {
       for (const prop of Object.keys(keyframe)) {
-        if (!["offset", "computedOffset", "easing", "composite"].includes(prop)) {
+        if (!NOT_STYLES.includes(prop)) {
           props.add(prop);
         }
       }

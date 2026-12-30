@@ -1,4 +1,6 @@
 import { presentTime } from "../utils/presentTime";
+import { tickWithPage } from "../utils/tickWithPage";
+import { finite } from "./PresencePlayer";
 
 const PRUNE_FLOOR = 64;
 
@@ -77,6 +79,15 @@ export default class AnimationHold {
 
   gate(): void {
     this._gated ??= new Map();
+  }
+
+  tickWithPage(bending: readonly Element[]): void {
+    for (const animation of this._gated?.keys() ?? []) {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      if (target && finite(animation) && bending.some((element) => target.contains(element))) {
+        tickWithPage(animation);
+      }
+    }
   }
 
   open(start?: number, told = false): void {

@@ -1,0 +1,152 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { filmNumbered, type FilmedFrame } from "./harness/numberedFilm";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const FULL = 40;
+
+const SMALL = 10;
+
+const STEPS = 18;
+
+const drawing = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${inside}</svg>`;
+
+const shape = (name: string, wide: number) =>
+  `<g data-name="shape.${name}"><path data-name="shape" d="M${50 - wide / 2},0 L${50 + wide / 2},0 L${50 + wide / 2},100 L${50 - wide / 2},100Z" fill="#204060"/></g>`;
+
+const PICTURES = [
+  { name: "ui_box", data: drawing(shape("full default", FULL) + shape("small", SMALL)) },
+  { name: "bunny", data: drawing(`<rect width="100" height="100" fill="#fff"/>`) },
+];
+
+const STORY = (...lines: string[]) => `define config.ui {
+  layouts_initial = { "main", "stage" }
+}
+
+layout main {
+  content #kind=dialogue #clear { text }
+}
+
+layout stage {
+  guest {
+    image
+    box { image }
+  }
+}
+
+define style.guest {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  background_color = "#ffffff"
+  opacity = 1
+  transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.box {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  image = "ui_box:shape.full"
+  (@initial) { image = "ui_box:shape.small" }
+  (@hide) { image = "ui_box:shape.small" }
+}
+
+define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.3
+    easing = "linear"
+  }
+}
+
+scene start
+  Hello there.
+  ${lines.join("\n  ")}
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "bend-fade-film-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/styleBendPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(join(outDir, "page.html"), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script src="page.js"></script></body>`);
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+async function filmed(lines: string[], hides: boolean): Promise<FilmedFrame[]> {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "styleBendProbe" in window);
+    const probe = (name: string, ...args: unknown[]): Promise<any> =>
+      page.evaluate(
+        ([name, args]) => (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => unknown> }).styleBendProbe[name as string]!(...(args as unknown[])),
+        [name, args] as const,
+      );
+    await probe("boot", STORY(...lines), css, PICTURES);
+    if (hides) {
+      await probe("advance", ".box", ".guest", 900);
+    }
+    await probe("numberFrames", ".box", ".guest");
+    return await filmNumbered(page, await probe("areaOf", 100), () => probe("advance", ".box", ".guest", 900), () => probe("numbered"));
+  } finally {
+    await context.close();
+  }
+}
+
+const told = (frames: FilmedFrame[]) =>
+  frames
+    .map(({ number, shown, page }) => `#${number}: screen o=${shown.opacity.toFixed(3)} w=${shown.wide.toFixed(1)} | page o=${page.opacity.toFixed(3)} w=${page.wide.toFixed(1)}`)
+    .join("\n");
+
+const SHOWN = "[[open textbox]] [[show guest bunny]] Quietly.";
+
+describe("in Chromium, each frame on screen shows the fade and the bend the page drew for it (I-4863)", () => {
+  test.each([
+    ["an element a line hides", [SHOWN, "[[hide guest]] >"], true],
+    ["an element a line hides, with its line's words on screen", [SHOWN, "[[hide guest]] <speed=0>Gone."], true],
+    ["an element a line shows", [SHOWN], false],
+    ["an element a line shows later", ["[[show guest bunny after 0.4s]] Quietly."], false],
+  ])("%s", async (_, lines, hides) => {
+    const film = await filmed(lines, hides);
+    const fading = film.filter(({ shown }) => shown.opacity > 0.1 && shown.opacity < 0.97);
+    expect(fading.length, told(film)).toBeGreaterThan(3);
+    const ahead = fading.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / STEPS);
+    expect(ahead.length, told(fading)).toBe(0);
+    const behind = fading.filter(({ shown, page }) => Math.abs(shown.wide - page.wide) > (0.5 * (FULL - SMALL)) / STEPS);
+    expect(behind.length, told(fading)).toBe(0);
+  }, 60_000);
+});

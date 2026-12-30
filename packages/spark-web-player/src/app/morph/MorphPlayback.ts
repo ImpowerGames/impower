@@ -1446,10 +1446,14 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
+  startingChanges(): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
+  }
+
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
     const { late } = this.told;
-    const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
+    const holding = new Set(this.startingChanges());
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {
       if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;

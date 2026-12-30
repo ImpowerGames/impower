@@ -1,6 +1,7 @@
 import { frameTime } from "../../../src/app/frameClock";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../../src/app/morph/svgLayerFile";
+import { NUMBER_BITS, NUMBER_CELL, NUMBER_TOP, type NumberedSample } from "./numberedFilm";
 import { bootPlayer, assetFiles, flush, letGo as letPageGo, type BootedPlayer } from "./playerBoot";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 
@@ -182,6 +183,40 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   unfitted: (booted.ui as unknown as { _adopted: unknown[] })._adopted.length,
 });
 
+let numbered: NumberedSample[] = [];
+
+function numberFrames(box: string, sized: string) {
+  const marks = document.body.appendChild(document.createElement("div"));
+  marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
+  const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
+  numbered = [];
+  let number = 0;
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = ({ data }) => {
+    const holder = all(box).at(-1);
+    const el = holder?.closest<HTMLElement>(sized);
+    if (holder && el) {
+      numbered[data] = { opacity: Number(getComputedStyle(el).opacity), wide: wideness(holder) };
+    }
+  };
+  const mark = () => {
+    number += 1;
+    cells.forEach((cell, bit) => {
+      cell.style.cssText = `width: ${NUMBER_CELL}px; height: ${NUMBER_CELL}px; background: ${(number >> bit) & 1 ? "#fff" : "#000"}`;
+    });
+    port2.postMessage(number);
+    requestAnimationFrame(mark);
+  };
+  requestAnimationFrame(mark);
+}
+
+const areaOf = (size: number) => {
+  const overlay = document.getElementById("game-ui") as HTMLElement;
+  const { left, top, height } = overlay.getBoundingClientRect();
+  const scaled = (size * height) / overlay.offsetHeight;
+  return { left, top, width: scaled, height: scaled };
+};
+
 const samples = (box: string, sized: string, at: number): BendSample[] =>
   all(box).map((el) => sampleOf(el, el.closest<HTMLElement>(sized) ?? el, at));
 
@@ -274,5 +309,8 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  numberFrames,
+  numbered: () => Array.from(numbered, (sample) => sample ?? null),
+  areaOf,
   letGo: () => letPageGo(booted),
 };

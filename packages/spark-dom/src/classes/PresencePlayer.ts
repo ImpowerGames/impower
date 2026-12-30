@@ -3,6 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { tickWithPage } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -155,6 +156,9 @@ export default class PresencePlayer {
       ...carried,
     ];
     const timed = started.filter(finite);
+    if (turned) {
+      timed.forEach(tickWithPage);
+    }
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
     );

@@ -388,8 +388,8 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const start = new ToldStart();
     let fade = NaN;
     const prepared = new PreparedStart<string>({
-      hold: { open: (at?: number) => (fade = at ?? now) } as never,
-      morphs: () => ({ told: start, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      hold: { open: (at?: number) => (fade = at ?? now), tickWithPage: () => {} } as never,
+      morphs: () => ({ told: start, startingChanges: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
       view: () => window,
       now: () => now,
       preciseNow: () => now + behind,
