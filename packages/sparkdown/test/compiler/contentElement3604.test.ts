@@ -257,7 +257,7 @@ ${START}`;
 
   test("a component named content", () => {
     const source = `component content {\n  box { text }\n}\n\nlayout note {\n  content { text }\n}\n${START}`;
-    expect(found(source)).toEqual([{ code: "declared-name-of-keyword", at: "1 content", values: undefined }]);
+    expect(found(source)).toEqual([{ code: "declared-name-of-keyword", at: "1 content", values: { kind: "component", name: "content" } }]);
     expect(taken(source, "note")).toEqual(["note"]);
   });
 
@@ -350,14 +350,14 @@ layout duel {
       ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-value"],
       [
         "unresolved-variable",
-        "declared-name-of-keyword",
         "undeclared-line-target",
         "unknown-write-target",
         "kind-prop-place",
         "kind-prop-place",
         "kind-prop-value",
+        "declared-name-of-keyword",
       ],
-      ["unresolved-variable", "declared-name-of-keyword", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
+      ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value", "declared-name-of-keyword"],
     ]);
   });
 });

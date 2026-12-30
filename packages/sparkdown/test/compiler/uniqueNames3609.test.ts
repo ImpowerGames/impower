@@ -41,11 +41,13 @@ const reportsIn = (texts: Record<string, string>, program: SparkProgram): string
 
 const reports = (text: string): string[] => reportsIn({ [MAIN]: text + START }, programOf(started({ [MAIN]: text + START })));
 
-const clashes = (text: string): string[] =>
-  Object.values(programOf(started({ [MAIN]: text })).diagnostics ?? {})
+const clashesIn = (text: string, program: SparkProgram): string[] =>
+  Object.values(program.diagnostics ?? {})
     .flat()
     .filter(({ code }) => UNIQUE_NAME_CODES.has(String(code)))
     .map((diagnostic) => placed(text, diagnostic));
+
+const clashes = (text: string): string[] => clashesIn(text, programOf(started({ [MAIN]: text })));
 
 const LAYOUT = "layout panel {\n  box { text \"One\" }\n}\n";
 const COMPONENT = "component panel {\n  box { text \"Two\" }\n}\n";
@@ -108,6 +110,10 @@ describe("a name is used for one thing of the layouts, the components, the eleme
     expect(reports(`${COMPONENT}\nlayout menu {\n  box.panel\n  panel\n}\n`)).toEqual(['6 panel: class-name-in-use {"kind_taken":"component","line":1,"name":"panel"}']);
     expect(reports("layout menu {\n  box.card\n}\n")).toEqual(['2 card: class-name-of-builtin {"kind_taken":"component","name":"card"}']);
     expect(reports('layout menu {\n  label.row "Name"\n}\n')).toEqual(['2 row: class-name-of-element {"name":"row"}']);
+  });
+
+  test("a word on a `slot` or a `fill`, which take no class, gets the report on that alone", () => {
+    expect(clashes("component shelf {\n  slot.footer\n  slot\n    .row\n}\n\nlayout menu {\n  shelf { fill.card { text } }\n}\n")).toEqual([]);
   });
 
   test("the other declaration is in another file", () => {
@@ -179,9 +185,20 @@ describe("the clashes follow the edits (I-3609)", () => {
     expect(compute.mock.calls.map(([name]) => name)).toEqual([]);
     edited(compiler, next, "component panel", "component board", 3);
     programOf(compiler);
-    expect([...new Set(compute.mock.calls.map(([name]) => name))].sort()).toEqual(["board", "panel"]);
+    expect([...new Set(compute.mock.calls.map(([name]) => name))].sort()).toEqual(["board", "menu", "panel", "wide"]);
   });
 });
+
+const shippedClashes = (texts: string[]): string[] => {
+  const compiler = started({ [MAIN]: "" });
+  let lines = [""];
+  return texts.flatMap((text, index) => {
+    const range = { start: { line: 0, character: 0 }, end: { line: lines.length - 1, character: lines.at(-1)!.length } };
+    compiler.updateDocument({ textDocument: { uri: MAIN, version: index + 2 }, contentChanges: [{ range, text }] });
+    lines = text.split("\n");
+    return clashesIn(text, programOf(compiler));
+  });
+};
 
 const scriptsBelow = (folder: string): string[] =>
   readdirSync(join(REPOSITORY, folder), { recursive: true, encoding: "utf8" })
@@ -207,6 +224,6 @@ describe("the shipped scripts use each name for one thing (I-3609)", () => {
   ])("%s", (_name, scripts) => {
     const texts = scripts();
     expect(texts.length).toBeGreaterThan(0);
-    expect(texts.flatMap(clashes)).toEqual([]);
+    expect(shippedClashes(texts)).toEqual([]);
   }, 120_000);
 });

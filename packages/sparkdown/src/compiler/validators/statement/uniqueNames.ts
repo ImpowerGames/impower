@@ -26,7 +26,9 @@ const TREES: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
 
 const isElementPart = ({ name }: NodeView): boolean => name === "LuauSparkleElement" || name === "LuauSparkleElementContinuation";
 
-const isTemplateClass = (node: NodeView): boolean => {
+const CLASSLESS_TAGS: ReadonlySet<string> = new Set(["slot", "fill"]);
+
+const tagOfClass = (node: NodeView): string | undefined => {
   let part = node.parent;
   while (part && !isElementPart(part)) part = part.parent;
   while (part?.name === "LuauSparkleElementContinuation") {
@@ -34,12 +36,14 @@ const isTemplateClass = (node: NodeView): boolean => {
     while (part && !isElementPart(part));
   }
   const begin = part && findChildByName(part, "LuauSparkleElement_begin");
-  return !!begin && getDescendent("LuauSparkleEntryElementName", begin)?.text() === TEMPLATE_TAG;
+  return begin ? getDescendent("LuauSparkleEntryElementName", begin)?.text() : undefined;
 };
 
 const namedOrClassed = (node: NodeView, name: string): "element" | "class" | undefined => {
   if (node.name === "LuauSparkleElementName") return isBuiltInLineKind(name) ? undefined : "element";
-  return isBuiltInLineKind(name) && isTemplateClass(node) ? undefined : "class";
+  const tag = tagOfClass(node);
+  if (tag === TEMPLATE_TAG && isBuiltInLineKind(name)) return undefined;
+  return tag !== undefined && CLASSLESS_TAGS.has(tag) ? undefined : "class";
 };
 
 export const NAME_USES: StatementValidator<NodeView, NameUse> = {
