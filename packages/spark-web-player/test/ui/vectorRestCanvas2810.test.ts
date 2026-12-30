@@ -14,18 +14,18 @@ let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    sigil #clear {
-      image
-    }
-    badge #clear {
-      image
-    }
+const SOURCE = `replace layout stage {
+  backdrop #clear {
+    image
   }
+  sigil #clear {
+    image
+  }
+  badge #clear {
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

@@ -38,8 +38,10 @@ define animation.vanish {
   timing { duration = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait { image }
+}
+layout main {
   content #kind=action #clear { text }
 }
 

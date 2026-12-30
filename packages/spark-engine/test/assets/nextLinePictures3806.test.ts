@@ -650,11 +650,9 @@ define character.toby {
   name = "TOBY"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor { portrait${clear} { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait${clear} { image } }
   }
 }
 
@@ -711,20 +709,16 @@ end
   const layouts: Record<string, { layout: string; again: string; open?: string }> = {
     "in the second cast of a layout": {
       again: "toby",
-      layout: `layout main {
-  stage {
-    cast { template.left #speaker=iris { portrait { image } } }
-    cast { template.right #speaker=toby { portrait { image } } }
-  }
+      layout: `replace layout stage {
+  cast { template.left #speaker=iris { portrait { image } } }
+  cast { template.right #speaker=toby { portrait { image } } }
 }`,
     },
     "in the cast of a second layout": {
       again: "toby",
       open: "  [[open side]]\n",
-      layout: `layout main {
-  stage {
-    cast { template.left #speaker=iris { portrait { image } } }
-  }
+      layout: `replace layout stage {
+  cast { template.left #speaker=iris { portrait { image } } }
 }
 
 layout side {
@@ -735,18 +729,16 @@ layout side {
     },
     "in a cast and in an element of the same name beside it": {
       again: "iris",
-      layout: `layout main {
-  stage {
-    portrait { image }
-    cast { template.actor { portrait { image } } }
-  }
+      layout: `replace layout stage {
+  portrait { image }
+  cast { template.actor { portrait { image } } }
 }`,
     },
   };
   for (const [place, { layout, again, open = "" }] of Object.entries(layouts)) {
     it(place, async () => {
       const own = story("", "  TOBY:\n    [[toby]]\n    Two.\n")
-        .replace(/layout main [^]*?\n}\n/, () => `${layout}\n`)
+        .replace(/replace layout stage [^]*?\n}\n/, () => `${layout}\n`)
         .replace("scene start\n", `scene start\n${open}`)
         .replace("  IRIS:\n    [[iris:face.smile]]", `  ${again.toUpperCase()}:\n    [[${again}:face.smile]]`);
       const t = await play(own, [image("iris", looks("face", "calm", "smile")), image("toby", looks("face", "calm", "smile"))]);

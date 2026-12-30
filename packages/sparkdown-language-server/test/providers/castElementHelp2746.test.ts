@@ -6,12 +6,10 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const LAYOUTS = `replace layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+const LAYOUTS = `replace layout stage {
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }

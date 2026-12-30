@@ -14,7 +14,7 @@ import type { ElementState } from "../types/ElementState";
 import type { LayoutMounts } from "./LayoutMounts";
 import type { LayoutNavigator } from "./LayoutNavigator";
 import type { LayoutPath } from "./layoutPaths";
-import { MANAGED_LAYOUTS } from "./layoutTree";
+import { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS } from "./layoutTree";
 import type { MountedLayouts } from "./MountedLayouts";
 import type { OpenShowings } from "./OpenShowings";
 
@@ -58,7 +58,7 @@ export class ScreenLayouts {
     if (!declared) {
       return;
     }
-    const names = asked.length > 0 ? asked : Object.keys(declared).filter((name) => name === "main");
+    const names = asked.length > 0 ? asked : ALWAYS_OPEN_LAYOUTS;
     const watched = build.watched(() => {
       for (const name of names) {
         if (name && !name.startsWith("$") && ownEntry(declared, name)) {

@@ -56,29 +56,24 @@ define framing.vista_close {
   zoom = 1.2
 }
 
-replace layout main {
-  stage {
-    animation
-    backdrop {
-      image "transparent"
-    }
-    sigil #clear {
+replace layout stage {
+  animation
+  backdrop {
+    image "transparent"
+  }
+  sigil #clear {
+    image
+  }
+  cast {
+    template.portrait #clear {
+      mask.shadow_1
+      mask.shadow_2
+      mask.shadow_3
+      mask.shadow_4
+      mask.shadow_5
+      mask.shadow_6
       image
     }
-    cast {
-      template.portrait #clear {
-        mask.shadow_1
-        mask.shadow_2
-        mask.shadow_3
-        mask.shadow_4
-        mask.shadow_5
-        mask.shadow_6
-        image
-      }
-    }
-  }
-  screen {
-    animation
   }
 }
 
@@ -101,12 +96,14 @@ override style.cast {
   justify_content = "center"
 }
 
-override style.portrait {
-  position = "relative"
-  aspect_ratio = "4/3"
-  height = "100%"
-  background_position = "bottom"
-  background_size = "auto 100%"
+override style.stage {
+  (>> portrait) {
+    position = "relative"
+    aspect_ratio = "4/3"
+    height = "100%"
+    background_position = "bottom"
+    background_size = "auto 100%"
+  }
 }
 
 define style.shadow_1 {
