@@ -272,6 +272,58 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
+  const fadeOf = (over: { currentTime: number; startTime: number | null; delay?: number; endTime?: number }) => {
+    const { delay = 0, endTime = 300, ...timing } = over;
+    return {
+      playState: "running",
+      pending: timing.startTime === null,
+      playbackRate: 1,
+      timeline: { currentTime: 5000 },
+      effect: {
+        getTiming: () => ({ delay }),
+        getComputedTiming: () => ({ endTime }),
+        getKeyframes: () => [
+          { opacity: "0", computedOffset: 0 },
+          { opacity: "1", computedOffset: 1 },
+        ],
+      },
+      ...timing,
+    };
+  };
+
+  const changedUnder = async (fade: ReturnType<typeof fadeOf>) => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    portrait().style.setProperty("opacity", "0", "important");
+    Object.assign(portrait(), { getAnimations: () => [fade] });
+    return () => samples(() => playback.advance(FRAME), edge);
+  };
+
+  test("a change starts with the fade that has just begun around it, which takes the same start (I-4927)", async () => {
+    const fade = fadeOf({ currentTime: 0, startTime: null });
+    const play = await changedUnder(fade);
+    expect(play()).toEqual([40, 70, 100, 100]);
+    expect(fade.startTime).toBe(5000);
+  });
+
+  test("a change starts with a fade whose clock reads a rounding error below its start, and leaves that start alone (I-4927)", async () => {
+    const fade = fadeOf({ currentTime: -1.8e-12, startTime: 4990 });
+    const play = await changedUnder(fade);
+    expect(play()).toEqual([40, 70, 100, 100]);
+    expect(fade.startTime).toBe(4990);
+  });
+
+  test.each([
+    ["that still waits out its delay", { currentTime: 20, startTime: 4980, delay: 200, endTime: 500 }],
+    ["that never ends", { currentTime: 20, startTime: 4980, endTime: Infinity }],
+  ])("a change under an invisible element with a fade %s waits (I-4927)", async (_, timing) => {
+    const play = await changedUnder(fadeOf(timing));
+    expect(play()).toEqual([40, 40, 40, 40]);
+  });
+
   test("a change under a zero-opacity ancestor that generates no box plays without waiting", async () => {
     const { h, playback, edge, ready, portrait } = await changed();
     playback.attachClock(h);
