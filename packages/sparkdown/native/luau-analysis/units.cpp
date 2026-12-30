@@ -36,16 +36,22 @@ bool sameAnnotations(const UnitExports& left, const UnitExports& right) {
 
 struct Mentions : AstVisitor {
     Unit& unit;
+    bool isInAnnotation = false;
     explicit Mentions(Unit& unit)
         : unit(unit) {}
     bool visit(AstExprGlobal* node) override {
         unit.mentions.insert(node->name.value);
-        unit.values.insert(node->name.value);
+        unit.read.insert(node->name.value);
         return true;
     }
     bool visit(AstStatLocal* node) override {
-        for (AstLocal* local : node->vars) unit.holdsAnnotations = unit.holdsAnnotations || isAnnotation(local->name.value);
-        return true;
+        isInAnnotation = declaresAnnotation(node);
+        unit.holdsAnnotations = unit.holdsAnnotations || isInAnnotation;
+        for (AstLocal* local : node->vars)
+            if (local->annotation) local->annotation->visit(this);
+        for (AstExpr* value : node->values) value->visit(this);
+        isInAnnotation = false;
+        return false;
     }
     bool visit(AstExprCall* node) override {
         for (const auto& argument : node->typeArguments) {
@@ -62,6 +68,7 @@ struct Mentions : AstVisitor {
     bool visit(AstTypePack*) override { return true; }
     bool visit(AstTypeReference* node) override {
         unit.mentions.insert(node->name.value);
+        if (!isInAnnotation) unit.read.insert(node->name.value);
         return true;
     }
 };
@@ -345,7 +352,7 @@ void Units::setSource(const std::string& name, UnitAst ast) {
     unit.source = std::move(ast.source);
     unit.reading = std::move(ast.reading);
     unit.mentions.clear();
-    unit.values.clear();
+    unit.read.clear();
     unit.declaresTypeFunctions = false;
     unit.holdsAnnotations = false;
     Mentions mentions(unit);
@@ -514,7 +521,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     unit.undeclared.clear();
     unit.named = typed ? typed->named : std::set<std::string>{};
     if (unit.mode != Mode::NoCheck)
-        if (auto untyped = definitionsIn(unit.values, false)) {
+        if (auto untyped = definitionsIn(unit.read, false)) {
             unit.named.insert(untyped->named.begin(), untyped->named.end());
             ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);

@@ -14,7 +14,7 @@ use serde_json::Value;
 const DATA: &str = include_str!("../../../packages/sparkdown/language/sparkdown.stdlib.json");
 
 /// The namespaces whose libraries are written.
-const WRITTEN: [&str; 1] = ["math"];
+const WRITTEN: [&str; 2] = ["math", "table"];
 
 /// The names with no dot that the library does not hold yet: the builtins that make and walk definitions.
 const WAITING: [&str; 8] = [
@@ -30,6 +30,9 @@ const WAITING: [&str; 8] = [
 
 /// The functions that a function of the library hands out and no program calls by name, which the data file does not list.
 const HANDED_OUT: [&str; 3] = ["__ipairs_step", "__loop_step", "__pairs_step"];
+
+/// What the name of a built-in method begins with, which the data file lists without it.
+const METHOD: &str = "__method_";
 
 type Names = BTreeSet<String>;
 
@@ -78,7 +81,8 @@ fn a_written_library_holds_the_functions_the_data_file_lists_and_no_other() {
     let library = spark_stdlib::library();
     let listed = listed_functions();
     let listed = written(listed.iter().map(String::as_str));
-    let held = written(library.functions());
+    let functions = library.functions();
+    let held = written(functions.filter(|name| !name.starts_with(METHOD)));
 
     let waiting = names(&WAITING);
     assert!(waiting.is_subset(&listed) && waiting.is_disjoint(&held));
@@ -88,6 +92,22 @@ fn a_written_library_holds_the_functions_the_data_file_lists_and_no_other() {
     let expected = &listed - &waiting;
     let called = &held - &handed_out;
     assert_eq!(disagreements(&expected, &called), Vec::<String>::new());
+}
+
+#[test]
+fn a_built_in_method_the_library_holds_is_one_the_data_file_lists() {
+    let data: Value = serde_json::from_str(DATA).unwrap();
+    let listed = data["methods"].as_array().unwrap().iter();
+    let listed: Names = listed
+        .map(|name| name.as_str().unwrap().to_owned())
+        .collect();
+    let library = spark_stdlib::library();
+    let methods = library.functions();
+    let methods = methods.filter_map(|name| name.strip_prefix(METHOD));
+    let held: Names = methods.map(str::to_owned).collect();
+
+    assert!(held.contains("insert"));
+    assert_eq!(&held - &listed, Names::new());
 }
 
 #[test]

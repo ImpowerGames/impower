@@ -1,16 +1,9 @@
 {
   "lookaround-needs-rival-comment": {
-    "repository.ArmTag": 1,
     "repository.BuiltinComponentName": 1,
     "repository.LuauBracketKeyAssignment": 1,
     "repository.LuauElementContentStringInterpolated": 1,
     "repository.LuauKeyframeSelector": 2,
-    "repository.LuauSequentialAlternatorBlock": 1,
-    "repository.LuauSparkdownAlternatorArm": 2,
-    "repository.LuauSparkdownInlineGluedAlternatorArm": 2,
-    "repository.LuauSparkdownInlineGluedConditionalAlternatorBlock": 1,
-    "repository.LuauSparkdownSequentialAlternatorBlock": 1,
-    "repository.LuauSparkdownSingleLineSequentialAlternatorBlock": 2,
     "repository.LuauSparkleElement": 2,
     "repository.LuauSparkleElementAssign": 1,
     "repository.LuauSparkleElementContinuation": 3,
@@ -71,12 +64,7 @@
     "repository.LuauDefineTable": 1,
     "repository.LuauElementContentStringInterpolated": 1,
     "repository.LuauMethodParametersOverLines": 1,
-    "repository.LuauPropertyIndexer": 1,
-    "repository.LuauSparkdownInlineGluedAlternatorArm": 1,
-    "repository.LuauSparkdownInlineGluedConditionalAlternatorBlock": 1,
-    "repository.LuauSparkdownInlineGluedSequentialAlternatorBlock": 1
+    "repository.LuauPropertyIndexer": 1
   },
-  "tag-name-symmetry": {
-    "repository.ArmDivert": 1
-  }
+  "tag-name-symmetry": {}
 }

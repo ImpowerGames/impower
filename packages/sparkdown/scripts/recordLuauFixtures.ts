@@ -7,6 +7,8 @@ import {
   formatTableCases,
   LIBRARY_RULES,
   libraryToRecord,
+  LIST_RULES,
+  listsToRecord,
   NUMBER_READ,
   NUMBER_TEXT,
   numbersToRecord,
@@ -14,6 +16,7 @@ import {
   operatorsToRecord,
   parseTableCases,
   playedLibrary,
+  playedLists,
   playedOperators,
   playedTable,
   readNumbers,
@@ -50,12 +53,17 @@ const calls = libraryToRecord();
 const answers = playedLibrary(vm, calls);
 const library = formatOperatorCases(calls.map((each, at) => ({ ...each, result: answers[at] ?? "" })));
 
+const lists = listsToRecord();
+const listed = playedLists(vm, lists);
+const listRules = formatOperatorCases(lists.map((each, at) => ({ ...each, result: listed[at] ?? "" })));
+
 const files: readonly (readonly [URL, string])[] = [
   [TABLE_RULES, tables],
   [NUMBER_TEXT, numbers],
   [NUMBER_READ, readings],
   [OPERATOR_RULES, rules],
   [LIBRARY_RULES, library],
+  [LIST_RULES, listRules],
 ];
 
 if (mode === CHECK) {

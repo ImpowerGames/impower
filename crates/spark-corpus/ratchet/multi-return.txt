@@ -1,3 +1,5 @@
+f-alone-spreads
+f-b-truncates-non-last-multi-return
 frexp-0-0-0
 frexp-roundtrips-via-ldexp
 last-variadic-call-arg-spreads
