@@ -31,6 +31,7 @@ export interface Fault {
   behind?: number;
   stall?: number;
   overdue?: number;
+  loads?: { after: number; busy: number };
   gap?: { before: number; after: number; timersFirst?: boolean };
   keep?: boolean;
 }
@@ -40,6 +41,7 @@ let told: Told[] = [];
 let fault: Fault = {};
 let kept: any[] = [];
 let overdue: { due: number; give: () => void } | undefined;
+let loaded = 0;
 
 const RATE = 8000;
 
@@ -111,6 +113,31 @@ function see(at: number, before: string): Shown {
 const spend = (ms: number) => {
   const until = performance.now() + ms;
   while (performance.now() < until);
+};
+
+const loadPicture = ({ after, busy }: { after: number; busy: number }) => {
+  const ui = player().ui;
+  const drawBatch = ui.drawBatch.bind(ui);
+  ui.drawBatch = (...args: unknown[]) => {
+    const later = drawBatch(...args);
+    const [layer] = later?.layers ?? [];
+    if (!layer) {
+      return later;
+    }
+    delete ui.drawBatch;
+    const drawn = new Promise<void>((resolve) =>
+      setTimeout(() => {
+        spend(busy);
+        delete layer.drawn;
+        delete layer.whenDrawn;
+        loaded += 1;
+        resolve();
+      }, after),
+    );
+    Object.defineProperty(layer, "drawn", { configurable: true, get: () => false });
+    layer.whenDrawn = () => drawn;
+    return later;
+  };
 };
 
 const timers = new Map<unknown, { due: number; run: () => void }>();
@@ -203,6 +230,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   fault = {};
   kept = [];
   overdue = undefined;
+  loaded = 0;
   lateStarts = 0;
   framesBehind = 0;
   still = false;
@@ -284,6 +312,9 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
 const breakWith = async (next: Fault): Promise<void> => {
   await settle();
   fault = next;
+  if (next.loads) {
+    loadPicture(next.loads);
+  }
 };
 
 const giveBack = (): number => {
@@ -316,13 +347,23 @@ const places = (selector: string): Place[] =>
 const bendLeft = (): number =>
   Math.max(0, ...(player().ui.morphs?.layersIn(document.getElementById("game-ui")!) ?? []).map((layer: { changeLeft(): number }) => layer.changeLeft()));
 
+const afterFrame = (run: () => void): void => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    run();
+  };
+  port2.postMessage(undefined);
+};
+
 export interface Followed {
-  seen: { at: number; ran: number; places: Place[]; bends: number }[];
+  seen: { at: number; ran: number; places: Place[]; bends: number; bent: number }[];
   told: Told[];
   heard: number[];
   start: number;
   framesBehind: number;
   held: number[];
+  loaded: number;
 }
 
 export interface Pause {
@@ -395,7 +436,7 @@ async function follow(selector: string, ms: number, pause?: Pause): Promise<Foll
   told = [];
   speaker = playerOver(1).player;
   const start = performance.now();
-  const seen = [{ at: 0, ran: 0, places: places(selector), bends: 0 }];
+  const seen = [{ at: 0, ran: 0, places: places(selector), bends: 0, bent: 0 }];
   await press();
   let paused: "no" | "yes" | "over" = pause ? "no" : "over";
   const held: number[] = [];
@@ -420,11 +461,13 @@ async function follow(selector: string, ms: number, pause?: Pause): Promise<Foll
       holdGame(false);
     }
     const drawn = paused === "yes" ? await new Promise(requestAnimationFrame) : await step(16);
-    seen.push({ at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft() });
+    const frame = { at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft(), bent: bendLeft() };
+    seen.push(frame);
+    afterFrame(() => (frame.bent = bendLeft()));
     const now = JSON.stringify(seen.at(-1)!.places);
     last = now === last.places ? last : { at: performance.now(), places: now };
   }
-  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start, framesBehind, held };
+  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start, framesBehind, held, loaded };
 }
 
 const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);
@@ -492,33 +535,64 @@ async function advance(before: string, ms: number, clicks: readonly number[] = [
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 
-const answersWhileHidden = async (ms: number): Promise<boolean> => {
+const withoutFrames = async <T>(work: (hide: () => void) => Promise<T>): Promise<T> => {
   await settle();
   told = [];
   const timeline = document.timeline;
   const painted = timeline.currentTime;
   const request = window.requestAnimationFrame.bind(window);
   const frames: FrameRequestCallback[] = [];
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
   Object.defineProperty(timeline, "currentTime", { configurable: true, get: () => painted });
   window.requestAnimationFrame = (callback) => frames.push(callback);
   try {
-    spend(ms);
-    click();
-    const answered = () => told.some(({ method }) => method === "answer");
-    for (const until = performance.now() + 600; performance.now() < until && !answered(); ) {
-      game._coordinator.onUpdate({ deltaMS: 16 });
-      await flush();
-      await new Promise((resolve) => setTimeout(resolve, 16));
-    }
-    return answered();
+    return await work(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
   } finally {
     Reflect.deleteProperty(document, "hidden");
+    Reflect.deleteProperty(document, "visibilityState");
     Reflect.deleteProperty(timeline, "currentTime");
     window.requestAnimationFrame = request;
     frames.forEach((callback) => request(callback));
   }
 };
+
+const holds = async (come: () => boolean, ms = 600): Promise<boolean> => {
+  for (const until = performance.now() + ms; performance.now() < until && !come(); ) {
+    game._coordinator.onUpdate({ deltaMS: 16 });
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  }
+  return come();
+};
+
+const answered = () => told.some(({ method }) => method === "answer");
+
+const answersWhileHidden = (ms: number): Promise<boolean> =>
+  withoutFrames(async (hide) => {
+    hide();
+    spend(ms);
+    click();
+    return holds(answered);
+  });
+
+const answersOnceHidden = (paused: boolean): Promise<{ seen: boolean; hidden: boolean; resumed: boolean }> =>
+  withoutFrames(async (hide) => {
+    click();
+    await holds(() => player().ui.batchWaiting);
+    if (paused) {
+      holdGame(true);
+    }
+    const seen = await holds(answered, 400);
+    hide();
+    const hidden = await holds(answered, 400);
+    if (paused) {
+      holdGame(false);
+    }
+    return { seen, hidden, resumed: await holds(answered) };
+  });
 
 async function heldMotion(busyBefore: number, busyAfter: number): Promise<{ held: number; frames: number[] }> {
   const frame = () => new Promise((done) => requestAnimationFrame(done));
@@ -565,6 +639,7 @@ const text = (): string => letters(".box .content").text;
   soundsFrom,
   askAloneWhileGrowing,
   answersWhileHidden,
+  answersOnceHidden,
   breakWith,
   giveBack,
   lateStarts: () => lateStarts,
