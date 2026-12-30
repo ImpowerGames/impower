@@ -15,9 +15,14 @@ export interface Motion {
   start: number;
   end: number;
   cut?: number;
+  ended?: string[];
 }
 
 const TICK = 10;
+
+const elementsEnded = (motion: Motion, ended: ReadonlySet<string>): void => {
+  motion.ended = [...new Set([...(motion.ended ?? []), ...motion.elements.filter((id) => ended.has(id))])];
+};
 
 const lineOf = (instructions: any): string =>
   Object.entries<any[]>(instructions?.text ?? {})
@@ -31,8 +36,12 @@ const lineOf = (instructions: any): string =>
     .join(", ") ||
   Object.keys({ ...instructions?.image, ...instructions?.audio }).join(", ");
 
-const endsMotion = ({ method, params }: any): boolean =>
-  method === "ui/destroy" || (method === "ui/update" && params.attributes?.["data-presence"] === null);
+const endedBy = ({ method, params }: any): string[] => {
+  if (method === "ui/animate") {
+    return params?.settle ? params.effects.map(({ element }: any) => element) : [];
+  }
+  return method === "ui/destroy" || (method === "ui/update" && params.attributes?.["data-presence"] === null) ? [params.element] : [];
+};
 
 export class TimedPage {
   now = 0;
@@ -139,13 +148,14 @@ export class TimedPage {
       const sent = this.h.messages[this.read];
       const start = sent?.params?.time ?? this.now;
       const messages = wire([sent]);
-      const ended = new Set(messages.filter(endsMotion).map(({ params }) => params.element));
+      const ended = new Set(messages.flatMap(endedBy));
       const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
+      stopped.forEach((motion) => elementsEnded(motion, ended));
       if (stopped.length > 0) {
         stopped.forEach((motion) => (motion.cut ??= this.now));
         await this.answer((motion) => stopped.includes(motion));
       }
-      for (const message of messages.filter((each: any) => each?.method === "ui/animate" && "id" in each)) {
+      for (const message of messages.filter((each: any) => each?.method === "ui/animate" && "id" in each && !each.params.settle)) {
         const { effects } = message.params;
         const parts: any[] = effects.flatMap((effect: any) => effect.animations);
         const lengths = parts.map(({ timing = {} }) =>

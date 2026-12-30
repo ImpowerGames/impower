@@ -162,3 +162,4 @@ type T = a.b.
 scene Start
 branch Next
   local q: { x: a.b.c.
+function f() return a:
