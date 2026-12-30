@@ -45,7 +45,7 @@ describe("in Chromium, a line's letters stay with their sounds around a pause (I
   const WORDS = "Look there.";
 
   const letters = async (latency: number, pause?: Pause) => {
-    const { seen, told, start, held } = await follow(SOURCE({ line: `MIA: ${WORDS}` }), latency, ".dialogue", pause);
+    const { seen, told, start, held } = await follow(SOURCE({ line: `MIA: ${WORDS}` }), latency, ".said", pause);
     const tale = `held ${held.map(Math.round).join("-")} | ${seen.map(({ at, places }) => `${Math.round(at)}:${places.at(-1)!.words}`).join(" ")}`;
     const sounds = told.filter(({ method, params }) => method === "audio/batch" && params.updates.some((update: any) => update.control === "start"));
     expect(sounds, tale).toHaveLength(1);
