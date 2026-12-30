@@ -8,6 +8,8 @@ export type ChangeStartingValuesMethod =
 export interface ChangeStartingValuesParams {
   start: string;
   changes: Record<string, string | null>;
+  forget?: string[];
+  forgetAll?: boolean;
 }
 
 export interface ChangeStartingValuesResult {}

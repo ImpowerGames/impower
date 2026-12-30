@@ -7,6 +7,7 @@ import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/p
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import type { SaveSource } from "@impower/spark-engine/src/game/core/types/GameSave";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import {
   readLocalKey,
   saveStartingValues,
@@ -974,10 +975,14 @@ describe("edits to a save", () => {
 });
 
 describe("Load a save", () => {
-  const onValuesTab = async (saves: PreviewSave[], values: StartingValues = {}) => {
+  const onValuesTab = async (
+    saves: PreviewSave[],
+    values: StartingValues = {},
+    played?: PlayedValues,
+  ) => {
     const p = player();
     await (p.controller as any).handleSetStartingValues(
-      SetStartingValuesMessage.type.request({ values }),
+      SetStartingValuesMessage.type.request({ values, ...(played ? { played } : {}) }),
     );
     await p.withSaves(saves);
     (p.controller as any).updateExecutionLabels({
@@ -1049,6 +1054,80 @@ describe("Load a save", () => {
     expect(field("store:suspect")).toBe('"Bo"');
     expect(field("param:hour")).toBe("");
     expect(status(p)).toBe("1 of 7 values set");
+  });
+
+  test("sets each played value the save holds at its first value to it, and Undo and the load leave the played ones", async () => {
+    const played: PlayedValues = {
+      interrogation: {
+        values: {
+          "param:hour": '"ten"',
+          "store:trust": "5",
+          "visits:interrogation": "1",
+          "store:gone": "3",
+        },
+      },
+    };
+    const p = await onValuesTab(
+      [entering()],
+      { interrogation: { "store:suspect": '"Bo"' } },
+      played,
+    );
+    const rows = () =>
+      Object.fromEntries(
+        [...p.routeList.querySelectorAll<HTMLElement>(".sv-row")].flatMap((row) => {
+          const kind = row.hasAttribute("data-set") ? "set" : row.hasAttribute("data-played") ? "played" : null;
+          return kind
+            ? [[row.dataset["key"], [kind, row.querySelector<HTMLInputElement>(".sv-input")!.value]]]
+            : [];
+        }),
+      );
+    const before = {
+      "param:hour": ["played", '"ten"'],
+      "store:trust": ["played", "5"],
+      "visits:interrogation": ["played", "1"],
+      "store:suspect": ["set", '"Bo"'],
+    };
+    expect(rows()).toEqual(before);
+    loadButton(p).click();
+    p.routeList.querySelector<HTMLButtonElement>(".sv-load-row")!.click();
+    await settle();
+    expect(changes(p).at(-1)).toEqual({
+      start: "interrogation",
+      changes: {
+        "store:suspect": null,
+        "param:hour": '"nine"',
+        "store:trust": "0",
+        "visits:interrogation": "0",
+        "visits:start": "1",
+      },
+    });
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    expect(status(p)).toBe("Loaded 4 values from Entering interrogationUndo");
+    expect(rows()).toEqual({
+      "param:hour": ["set", '"nine"'],
+      "store:trust": ["set", "0"],
+      "visits:interrogation": ["set", "0"],
+      "visits:start": ["set", "1"],
+    });
+    expect((p.controller as any)._valueFields.played).toEqual(played);
+
+    p.routeList.querySelector<HTMLButtonElement>(".sv-undo")!.click();
+    await settle();
+    expect(changes(p).at(-1)).toEqual({
+      start: "interrogation",
+      changes: {
+        "param:hour": null,
+        "store:trust": null,
+        "visits:interrogation": null,
+        "visits:start": null,
+        "store:suspect": '"Bo"',
+      },
+    });
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    expect(rows()).toEqual(before);
+    expect((p.controller as any)._valueFields.played).toEqual(played);
   });
 
   test("still sets the values of a save whose line is gone", async () => {

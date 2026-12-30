@@ -400,6 +400,9 @@ export class Game<T extends M = {}> extends GameSurface {
   start(save: string = ""): void {
     this._preview.cancelPreview();
     this.checkpoints.dropKept();
+    if (this._planner.simulation !== "success") {
+      this._runHistory.forgetStartArrivals();
+    }
     this._runHistory.beginRun();
     this._scenes.forgetEntering();
     this._state = "running";

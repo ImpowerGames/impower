@@ -81,7 +81,7 @@ export class HeldRouteChoices {
     return { change };
   }
 
-  protected gameOnDocuments(): Game | undefined {
+  gameOnDocuments(): Game | undefined {
     const { compiler, latestCompile } = this._worker;
     const program = this._worker.game()?.program;
     if (program && !this.matchesDocuments(program)) {

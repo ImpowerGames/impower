@@ -23,6 +23,7 @@ import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocol
 import { SetPreviewThemeMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPreviewThemeMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import { effect, untracked, type ReadonlySignal } from "@preact/signals";
+import { playedValuesFrom } from "@impower/sparkdown/src/program/playedValues";
 import { startingValuesFrom } from "@impower/sparkdown/src/program/startingValueLiterals";
 import workspace from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
@@ -113,12 +114,13 @@ export const createPlayerPreferenceSync = (
         tab: storedRouteTab(),
       }),
     );
+    sendRouteChoices();
     post(
       SetStartingValuesMessage.type.request({
         values: startingValuesFrom(workspace.current.debug?.startingValues),
+        played: playedValuesFrom(workspace.current.debug?.playedValues),
       }),
     );
-    sendRouteChoices();
   };
   let current = theme.peek();
   const disposeTheme = effect(() => {

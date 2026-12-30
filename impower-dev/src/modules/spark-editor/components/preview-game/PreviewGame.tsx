@@ -90,6 +90,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
       import("@impower/spark-editor-protocol/src/protocols/MessageProtocol"),
       import("@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage"),
       import("@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage"),
+      import("@impower/spark-editor-protocol/src/protocols/preview/RecordPlayedValuesMessage"),
       import("@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage"),
       import("@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage"),
       import("@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage"),
@@ -124,6 +125,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         { MessageProtocol, sendProtocolMessage },
         { ExecuteCommandMessage },
         { ChangeStartingValuesMessage },
+        { RecordPlayedValuesMessage },
         { RuntimeDiagnosticsMessage },
         { ChangeRoutePinsMessage },
         { DidChangeGameStateMessage },
@@ -231,8 +233,12 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             return;
           }
           if (ChangeStartingValuesMessage.type.isRequest(message)) {
-            const { start, changes } = message.params;
-            Workspace.window.changeStartingValues(start, changes);
+            Workspace.window.changeStartingValues(message.params);
+            iframeChannelRef.current?.sendResponse(message, {});
+            return;
+          }
+          if (RecordPlayedValuesMessage.type.isRequest(message)) {
+            Workspace.window.recordPlayedValues(message.params.played);
             iframeChannelRef.current?.sendResponse(message, {});
             return;
           }

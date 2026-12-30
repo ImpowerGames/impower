@@ -58,6 +58,7 @@ import {
 } from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
 import { displayPreviewFrom, type DisplayPath } from "./displayPreviewFrom";
+import { HeldPlayedValues } from "./HeldPlayedValues";
 import { HeldRouteChoices } from "./HeldRouteChoices";
 import {
   DisplayPreviewMessage,
@@ -203,11 +204,10 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       SetGameStartingValuesMessage.type.isRequest(message) ||
       SetStartingDisplayModeMessage.type.isRequest(message)
     ) {
-      routeSearches.forget();
-      for (const entry of displayable.values()) {
-        entry.log.forget();
-      }
-      displayedId = undefined;
+      forgetSearches();
+    }
+    if (SetGameStartingValuesMessage.type.isRequest(message)) {
+      playedValues.take(message.params);
     }
   });
 
@@ -273,6 +273,14 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     }
   };
 
+  const forgetSearches = () => {
+    routeSearches.forget();
+    for (const entry of displayable.values()) {
+      entry.log.forget();
+    }
+    displayedId = undefined;
+  };
+
   let gameTouches = 0;
   const updateGameProgram = (game: Game, program: SparkProgram) => {
     gameTouches += 1;
@@ -314,6 +322,14 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         new RouteSearchLog();
       displayedId = undefined;
       standing = undefined;
+    },
+  });
+
+  const playedValues = new HeldPlayedValues({
+    gameOnDocuments: () => routeChoices.gameOnDocuments(),
+    give: (played) => {
+      gameState.setPlayedValues(played);
+      forgetSearches();
     },
   });
 
@@ -868,6 +884,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       program,
       startFrom: params.startFrom,
       restarted: params.restarted,
+      recordsSceneArrivals: playedValues.kept,
       ...PLAY_SAVES,
     });
     routeChoices.give(running);
@@ -888,6 +905,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         programId: route.simulatedProgramId,
         failure: route.simulationFailure,
         errors: route.simulationErrors,
+        recordsArrivals: playedValues.kept,
       },
       compiler.profilerId,
     );
@@ -923,6 +941,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     releaseUnneeded();
     const running = gameState.createGame({
       program,
+      recordsSceneArrivals: playedValues.kept,
       ...PLAY_SAVES,
     });
     if (!running.loadToResume(save)) {
@@ -1051,6 +1070,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     }
     const location = ending.game.getLastExecutedDocumentLocation();
     lastRun = ending.game.runMenus(ending.prefix);
+    const arrivals = ending.game.sceneArrivals;
     current = undefined;
     gameState.running = undefined;
     forgetHint();
@@ -1058,6 +1078,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     ending.channel?.close();
     ending.stop();
     routeChoices.record(lastRun);
+    playedValues.record(arrivals);
     return { location, choices: lastRun.length };
   };
 
@@ -1092,6 +1113,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       connection.sendResponse(message, () => ({
         ...play(message.params),
         ...routeChoices.report(),
+        ...playedValues.report(),
       }));
       return;
     }
@@ -1146,6 +1168,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       connection.sendResponse(message, () => ({
         ...stopPlay(message.params),
         ...routeChoices.report(),
+        ...playedValues.report(),
       }));
       return;
     }

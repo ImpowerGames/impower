@@ -1,3 +1,4 @@
+import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import {
   visitsKey,
   type StartingValues,
@@ -28,7 +29,9 @@ const previewAt = async (line: number, values?: StartingValues) => {
   h.refs.routeButton = h.overlay.ownerDocument.createElement("div");
   await h.compile();
   if (values) {
-    await (h.controller as any).applyStartingValues(values);
+    await (h.controller as any).handleSetStartingValues(
+      SetStartingValuesMessage.type.request({ values }),
+    );
   }
   await h.select(line);
   await settle(40);

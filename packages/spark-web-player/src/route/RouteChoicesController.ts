@@ -63,7 +63,7 @@ export class RouteChoicesController {
     return this._told;
   }
 
-  async take(choices: SetRoutePinsParams): Promise<void> {
+  async take(choices: SetRoutePinsParams): Promise<boolean> {
     this._saved = choices;
     this.show();
     const next = this._pending
@@ -71,11 +71,13 @@ export class RouteChoicesController {
       .reduce((held, { change }) => changedChoices(held, change), choices);
     const told = this._told;
     if (sameRouteChoices(told, next)) {
-      return;
+      return false;
     }
-    if ((await this.tell(next)) && !steersAlike(told, next)) {
-      await this._host.previewAgain();
+    if (!(await this.tell(next)) || steersAlike(told, next)) {
+      return false;
     }
+    await this._host.previewAgain();
+    return true;
   }
 
   change = async (change: RoutePinChange): Promise<void> => {

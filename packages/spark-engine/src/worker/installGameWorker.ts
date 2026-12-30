@@ -179,6 +179,11 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     games().forEach((game) => giveStartingValues(game, values, played));
   };
 
+  const setPlayedValues = (played: PlayedValues) => {
+    pending.playedValues = played;
+    games().forEach((game) => game.setPlayedValues(played));
+  };
+
   const hasStartingValues = () => pending.startingValues !== undefined;
 
   const state: {
@@ -187,12 +192,14 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     running?: Game;
     createGame: typeof createGame;
     setStartingValues: typeof setStartingValues;
+    setPlayedValues: typeof setPlayedValues;
     hasStartingValues: typeof hasStartingValues;
     scriptLineText?: (uri: string, line: number) => string | undefined;
   } = {
     systemConfiguration,
     createGame,
     setStartingValues,
+    setPlayedValues,
     hasStartingValues,
   };
 
@@ -419,7 +426,8 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     }
     if (SetGameStartingValuesMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
-        setStartingValues(message.params.values, message.params.played);
+        const { values, played, followPlayed } = message.params;
+        setStartingValues(values, followPlayed === false ? undefined : played);
         return {};
       });
       return;

@@ -1,7 +1,10 @@
+import type { PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
 import {
   checkStartingValue,
   listingItems,
+  isCountKey,
   parseLiteral,
+  SEED_KEY,
   unresolvedMessage,
   unresolvedName,
   type StartingValueGroup,
@@ -23,6 +26,8 @@ export interface StartingValuesViewState {
   values: StartingValueSet;
   drafts: Record<string, string>;
   unsaved: Record<string, string>;
+  played?: PlayedValueSet;
+  playedNotSaved?: true;
   search: string;
   loaded?: { count: number; name: string; failed?: boolean };
 }
@@ -34,6 +39,12 @@ export const emptyValuesState = (): StartingValuesViewState => ({
   search: "",
 });
 
+export interface PlayedMark {
+  value: string;
+  applies: boolean;
+  hover: string;
+}
+
 export interface ValueRow {
   key: string;
   name: string;
@@ -43,6 +54,8 @@ export interface ValueRow {
   first: string;
   value?: string;
   set: boolean;
+  typed: boolean;
+  played?: PlayedMark;
   badge?: ValueBadge;
   item?: StartingValueItem;
   unresolved: boolean;
@@ -61,6 +74,47 @@ export const GROUP_LABELS: Record<ValueGroup["group"], string> = {
   visits: "Visits",
   randomization: "Randomization",
   unresolved: "No longer in the script",
+};
+
+export const PLAYED_VALUE_HOVER =
+  "The value your last run brought into this scene. A value you set takes priority.";
+
+export const PLAYED_SEED_HOVER =
+  "Random results go on from where your last run was when it entered this scene. A seed you set restarts the sequence.";
+
+export const PLAYED_VALUES_NOT_SAVED = "Played values could not be saved.";
+
+const counted = (count: number, one: string): string =>
+  `${count} ${one}${count === 1 ? "" : "s"}`;
+
+const playedHover = (key: string, value: string, played: PlayedValueSet): string => {
+  if (key === SEED_KEY) {
+    return PLAYED_SEED_HOVER;
+  }
+  const visitedAt = played.visitedAt?.[key];
+  if (!isCountKey(key) || visitedAt === undefined || played.turn === undefined) {
+    return PLAYED_VALUE_HOVER;
+  }
+  const turns = played.turn - visitedAt;
+  const when =
+    turns === 0
+      ? "on the turn this scene starts"
+      : `${counted(turns, "turn")} before this scene`;
+  return `Visited ${counted(Number(value), "time")}, ${when}. ${PLAYED_VALUE_HOVER}`;
+};
+
+const playedMark = (
+  { values, played }: StartingValuesViewState,
+  key: string,
+): PlayedMark | undefined => {
+  const value = played?.values[key];
+  return played && value !== undefined
+    ? {
+        value,
+        applies: values[key] === undefined,
+        hover: playedHover(key, value, played),
+      }
+    : undefined;
 };
 
 const badgeOf = (
@@ -112,7 +166,8 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
       known.add(entry.key);
       const draft = state.drafts[entry.key];
       const value = state.values[entry.key];
-      const text = draft ?? value;
+      const played = playedMark(state, entry.key);
+      const text = draft ?? value ?? played?.value;
       rows.push({
         key: entry.key,
         name: entry.name,
@@ -124,6 +179,8 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
         first: entry.first,
         ...(value !== undefined ? { value } : {}),
         set: value !== undefined,
+        typed: draft !== undefined,
+        ...(played ? { played } : {}),
         badge: badgeOf(entry, text, state),
         item: entry,
         unresolved: false,
@@ -153,6 +210,7 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
         first: "",
         value,
         set: true,
+        typed: false,
         badge: { status: "warning", message: unresolvedMessage(key) },
         unresolved: true,
       });
@@ -169,13 +227,31 @@ export const valuesSet = (state: StartingValuesViewState): number => {
   return Object.keys(state.values).filter((key) => listed.has(key)).length;
 };
 
+export const valuesPlayed = ({
+  listing,
+  values,
+  played,
+}: StartingValuesViewState): number => {
+  const applied = Object.keys(played?.values ?? {}).filter((key) => values[key] === undefined);
+  if (!listing) {
+    return applied.length;
+  }
+  const listed = new Set(listingItems(listing).map((item) => item.key));
+  return applied.filter((key) => listed.has(key)).length;
+};
+
 export const valuesOffered = (state: StartingValuesViewState): number =>
   listingItems(state.listing).length;
 
-export const valuesStatus = (state: StartingValuesViewState): string =>
-  state.listing
-    ? `${valuesSet(state)} of ${valuesOffered(state)} values set`
-    : "";
+export const valuesStatus = (state: StartingValuesViewState): string => {
+  if (!state.listing) {
+    return "";
+  }
+  const [set, played, offered] = [valuesSet(state), valuesPlayed(state), valuesOffered(state)];
+  return played > 0
+    ? `${set} set, ${played} played, of ${offered} values`
+    : `${set} of ${offered} values set`;
+};
 
 export const valuesTabIcon = (
   state: StartingValuesViewState,

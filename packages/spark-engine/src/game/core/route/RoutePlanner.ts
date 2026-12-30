@@ -317,6 +317,14 @@ export class RoutePlanner {
       : null;
   }
 
+  get onLastStep(): boolean {
+    return this.simulating && this.watchesAfter === null;
+  }
+
+  get pastTarget(): boolean {
+    return this.simulating && this._plannedRoute !== null && !this.awaitsStep;
+  }
+
   get pinnedOptions(): PinnedOptions {
     return this._choices.pinnedOptions;
   }

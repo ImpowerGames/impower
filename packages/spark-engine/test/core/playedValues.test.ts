@@ -159,6 +159,72 @@ describe("the values a run brings to each scene's top", () => {
     expect(game.playedArrivals()["cellar"]?.values).toMatchObject({ "param:a": "1", "param:b": "2" });
   });
 
+  test.each([
+    {
+      named: "a start line that only diverts",
+      lines: ["scene start", '  -> interrogation("nine")', "end", "scene interrogation(hour)", "  Where were you at {hour}?", "  Go on.", "end"],
+      from: "scene start",
+      shows: "Where were you at nine?",
+      brought: { interrogation: { "param:hour": '"nine"', "visits:start": "1" } },
+    },
+    {
+      named: "each scene of a chain",
+      lines: ["store x = 0", "scene start", "  -> hall", "end", "scene hall", "  x += 1", "  -> cellar(x, 2)", "end", "scene cellar(a, b)", "  x += 1", "  Here {a} {b}.", "end"],
+      from: "scene start",
+      shows: "Here 1 2.",
+      brought: {
+        hall: { "visits:start": "1" },
+        cellar: { "param:a": "1", "param:b": "2", "store:x": "1", "visits:start": "1", "visits:hall": "1" },
+      },
+    },
+    {
+      named: "the last lap of a scene that diverts to its own top",
+      lines: ["store x = 0", "scene track", "  x += 1", "  if x < 3 then", "    -> track", "  end", "  Lap {x}.", "end"],
+      from: "x += 1",
+      shows: "Lap 3.",
+      brought: { track: { "store:x": "2" } },
+    },
+    {
+      named: "a tunnel that returns after the start line, but not the one before it",
+      lines: ["store x = 0", "scene start", "  -> before ->", "  x += 1", "  -> aside ->", "  Back with {x}.", "end", "scene before", "  x += 10", "  Passed.", "  ->->", "end", "scene aside", "  x += 100", "  ->->", "end"],
+      from: "  x += 1",
+      shows: "Back with 111.",
+      brought: { aside: { "store:x": "11", "visits:start": "1", "visits:before": "1" } },
+    },
+    {
+      named: "no scene for a tunnel before the start line or a divert after the first shown line",
+      lines: ["scene start", "  -> before ->", "  Shown.", "  -> cellar", "end", "scene before", "  Passed.", "  ->->", "end", "scene cellar", "  Dark.", "end"],
+      from: "Shown.",
+      shows: "Shown.",
+      brought: {},
+    },
+  ])("hold $named, where the run goes there before its first shown line", async ({ lines, from, shows, brought }) => {
+    const { game } = playing(lines, { from });
+    const broughtBy = () =>
+      Object.fromEntries(Object.entries(game.playedArrivals()).map(([scene, { values }]) => [scene, values]));
+    expect(shownText(game)).toContain(shows);
+    expect(broughtBy()).toEqual(brought);
+    game.clickedToContinue();
+    if ((await game.rollBack("beat")).moved) {
+      expect(broughtBy()).toMatchObject(brought);
+    }
+    const off = playing(lines, { from, recordsSceneArrivals: false });
+    expect(shownText(off.game)).toBe(shownText(playing(lines, { from }).game));
+    expect(off.game.playedArrivals()).toEqual({});
+  });
+
+  test("are not read on the way to the line a run starts on", () => {
+    const lines = ["scene start", "  -> aside ->", "  -> aside ->", "  Shown.", "end", "scene aside", "  Passed.", "  ->->", "end"];
+    const { game } = gameOf(lines);
+    game.setStartFrom({ file: URI, line: lineWith(lines, "Shown.") });
+    const reads = vi.spyOn(game.vm, "saveValues");
+    game.simulate();
+    expect(game.simulation).toBe("success");
+    expect(reads).not.toHaveBeenCalled();
+    game.start();
+    expect(game.playedArrivals()).toEqual({});
+  });
+
   test("are only the new run's when the same game starts again", () => {
     const { game, playTo } = playing(CROSSROADS);
     playTo("A dark cellar.", ["Cellar."]);

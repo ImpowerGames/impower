@@ -12,6 +12,7 @@ export interface StartPointRoute {
   programId?: string;
   failure?: SimulationFailure;
   errors?: SimulationError[];
+  recordsArrivals?: boolean;
 }
 
 export interface StartableGame {
@@ -22,9 +23,23 @@ export interface StartableGame {
   simulation: string | undefined;
   simulationFailure: SimulationFailure | undefined;
   readonly routeErrors: SimulationError[];
+  readonly passedSceneJump: boolean;
   load(checkpoint: string): boolean;
   simulate(): unknown;
 }
+
+const simulatedAgain = (
+  game: StartableGame,
+  checkpoint: string,
+  errors: SimulationError[],
+): SimulationError[] => {
+  game.simulate();
+  if (game.simulation === "success") {
+    return game.routeErrors;
+  }
+  game.load(checkpoint);
+  return errors;
+};
 
 export function putAtStartPoint(
   game: StartableGame,
@@ -39,6 +54,7 @@ export function putAtStartPoint(
     programId,
     failure,
     errors,
+    recordsArrivals,
   } = route ?? {};
   let raised: SimulationError[] = [];
   const startAddress = game.startAddress;
@@ -50,7 +66,10 @@ export function putAtStartPoint(
   if (answersThisRun) {
     if (checkpoint) {
       if (game.load(checkpoint)) {
-        raised = errors ?? [];
+        raised =
+          recordsArrivals && game.passedSceneJump
+            ? simulatedAgain(game, checkpoint, errors ?? [])
+            : (errors ?? []);
       } else {
         game.simulate();
         raised = game.routeErrors;

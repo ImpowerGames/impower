@@ -1,3 +1,4 @@
+import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
 
@@ -52,7 +53,9 @@ export const playFrom = async (
   try {
     await h.compile();
     if (values) {
-      await (h.controller as any).applyStartingValues(values);
+      await (h.controller as any).handleSetStartingValues(
+        SetStartingValuesMessage.type.request({ values }),
+      );
     }
     await h.select(line);
     await settle(40);
@@ -92,7 +95,9 @@ export const previewAt = async (
   try {
     await h.compile();
     if (values) {
-      await (h.controller as any).applyStartingValues(values);
+      await (h.controller as any).handleSetStartingValues(
+        SetStartingValuesMessage.type.request({ values }),
+      );
     }
     await h.select(line);
     await settle(40);

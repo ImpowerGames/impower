@@ -7,11 +7,15 @@ import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/clas
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
 import { SetGameFunctionBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameFunctionBreakpointsMessage";
-import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
+import {
+  SetGameStartingValuesMessage,
+  type SetGameStartingValuesParams,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
 import {
   SetStartingDisplayModeMessage,
   type StartingDisplayMode,
 } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { SetPreviewAudioMessage } from "../main/workers/messages/SetPreviewAudioMessage";
 import type { WorkerGameLink } from "../main/workers/WorkerGameLink";
@@ -25,8 +29,22 @@ export interface GamePlayerOptions {
   dataBreakpoints?: { dataId: string }[];
   debugging?: boolean;
   startingValues?: StartingValues;
+  playedValues?: PlayedValues;
+  followPlayedValues?: boolean;
   startingDisplayMode?: StartingDisplayMode;
 }
+
+export const gameStartingValues = ({
+  startingValues,
+  playedValues,
+  followPlayedValues,
+}: GamePlayerOptions): SetGameStartingValuesParams | undefined =>
+  startingValues && {
+    values: startingValues,
+    ...(playedValues
+      ? { played: playedValues, followPlayed: followPlayedValues !== false }
+      : {}),
+  };
 
 export function restoreWorkerDebugger(
   link: WorkerGameLink,
@@ -37,12 +55,9 @@ export function restoreWorkerDebugger(
   const sent: Promise<unknown>[] = [
     link.request(SetPreviewAudioMessage.type, { enabled: playAudio }),
   ];
-  if (options?.startingValues) {
-    sent.push(
-      link.request(SetGameStartingValuesMessage.type, {
-        values: options.startingValues,
-      }),
-    );
+  const startingValues = gameStartingValues(options ?? {});
+  if (startingValues) {
+    sent.push(link.request(SetGameStartingValuesMessage.type, startingValues));
   }
   if (options?.startingDisplayMode) {
     sent.push(
