@@ -270,7 +270,8 @@ std::vector<TypeId> optionsOf(TypeId type) {
     return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
 }
 
-Property addedProperty(Property property) {
+Property addedProperty(TypeId type) {
+    Property property = Property::rw(type);
     property.tags.push_back(kDeclaredMark);
     return property;
 }
@@ -729,13 +730,6 @@ struct TableBuilder {
         auto key = get<PrimitiveType>(follow(indexer.indexType));
         return key && key->type == PrimitiveType::Number;
     }
-    static std::string nameWithDeclared(TableType shown) {
-        if (shown.name || shown.syntheticName) return "";
-        for (auto& [key, property] : shown.props)
-            if (property.writeTy && std::find(property.tags.begin(), property.tags.end(), kDeclaredMark) != property.tags.end()) property = Property::rw(*property.readTy);
-        TypeArena arena;
-        return toString(arena.addType(std::move(shown)));
-    }
     static bool hasKey(TypeId type, const std::string& key) {
         type = follow(type);
         if (auto options = get<UnionType>(type)) return std::all_of(options->options.begin(), options->options.end(), [&](TypeId option) { return hasKey(option, key); });
@@ -756,12 +750,14 @@ struct TableBuilder {
             return !word || word->value == key;
         });
     }
-    bool addEntry(TableType& table, const std::string& key, const ShapeLevel& inside) {
-        const TableIndexer& indexer = *table.indexer;
-        TypeId type = withDeclared(indexer.indexResultType, inside);
-        if (type == follow(indexer.indexResultType)) return false;
-        table.props[key] = addedProperty(indexer.isReadOnly ? Property::readonly(type) : Property::rw(type, unionOf({indexer.indexResultType, builtins.nilType})));
-        return true;
+    template<class Takes> TypeId withEntries(TypeId type, const ShapeLevel& level, Takes takes) {
+        auto add = [&](const std::map<std::string, ShapeLevel>& entries) {
+            for (const auto& [key, inside] : entries)
+                if (takes(key)) type = withDeclared(type, inside);
+        };
+        add(level.inner);
+        add(level.entries);
+        return type;
     }
     TypeId withDeclared(TypeId type, const ShapeLevel& level, const std::set<std::string>& added) {
         type = follow(type);
@@ -793,54 +789,54 @@ struct TableBuilder {
                 continue;
             }
             if (isEntry(key) || next.props.count(key)) continue;
-            next.props[key] = addedProperty(Property::rw(builtins.anyType));
+            next.props[key] = addedProperty(builtins.anyType);
             isChanged = true;
         }
         auto addInside = [&](const std::string& key, const ShapeLevel& inside) {
             auto held = table->props.find(key);
-            if (held == table->props.end()) {
-                if (isEntry(key) && !onlyMarks) isChanged = addEntry(next, key, inside) || isChanged;
-                return;
-            }
-            if (!held->second.readTy) return;
+            if (held == table->props.end() || !held->second.readTy) return;
             TypeId after = withDeclared(*held->second.readTy, inside);
             if (after == follow(*held->second.readTy)) return;
-            next.props[key] = held->second.isShared() ? Property::rw(after) : held->second.writeTy ? Property::rw(after, *held->second.writeTy) : Property::readonly(after);
+            Property& property = next.props.at(key);
+            if (property.isShared()) property.writeTy = after;
+            property.readTy = after;
             isChanged = true;
         };
         for (const auto& [key, inside] : level.inner) addInside(key, inside);
         for (const auto& [key, inside] : level.entries) addInside(key, inside);
-        if (level.items && table->indexer && isOfItems(*table->indexer)) {
-            TypeId after = withDeclared(table->indexer->indexResultType, *level.items);
-            if (after != follow(table->indexer->indexResultType)) {
+        if (table->indexer) {
+            TypeId held = table->indexer->indexResultType;
+            const bool isList = isOfItems(*table->indexer);
+            TypeId after = !isList ? withEntries(held, level, [&](const std::string& key) { return !table->props.count(key) && isEntry(key); }) : level.items ? withDeclared(held, *level.items) : held;
+            if (follow(after) != follow(held)) {
                 next.indexer->indexResultType = after;
                 isChanged = true;
             }
         }
-        return isChanged ? add(next, nameWithDeclared(next)) : type;
+        return isChanged ? add(std::move(next), "") : type;
     }
 
-    const ShapeLevel* inAnyDefinition(const std::string& key) const {
+    const ShapeLevel* inAnyDefinition() const {
         const ShapeLevel* level = anyDefinition;
-        auto step = [&](const std::string& segment) {
-            if (!level) return;
-            auto inner = level->inner.find(segment);
-            level = inner != level->inner.end() ? &inner->second : segment == kItem ? level->items.get() : nullptr;
-        };
-        std::for_each(at.path.begin() + 1, at.path.end(), step);
-        step(key);
+        for (std::size_t i = 1; level && i < at.path.size(); ++i) {
+            auto inner = level->inner.find(at.path[i]);
+            level = inner != level->inner.end() ? &inner->second : at.path[i] == kItem ? level->items.get() : nullptr;
+        }
         return level;
+    }
+    template<class Add> TypeId marked(TypeId type, Add add) {
+        const ShapeLevel* others = inAnyDefinition();
+        if (!others) return type;
+        onlyMarks = true;
+        TypeId after = add(*others);
+        onlyMarks = false;
+        isKindMarked = isKindMarked || follow(after) != follow(type);
+        return after;
     }
     TypeId readOf(const std::string& key, const std::string& written, const ShapeLevel* inner) {
         TypeId type = typed(written, Use::Read);
         if (inner) type = withDeclared(type, *inner);
-        const ShapeLevel* others = inAnyDefinition(key);
-        if (!others) return type;
-        onlyMarks = true;
-        TypeId marked = withDeclared(type, *others);
-        onlyMarks = false;
-        isKindMarked = isKindMarked || marked != follow(type);
-        return marked;
+        return within(key, [&] { return marked(type, [&](const ShapeLevel& others) { return withDeclared(type, others); }); });
     }
 
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
@@ -899,8 +895,11 @@ struct TableBuilder {
         if ((names && !names->others.empty()) || (item && level.open)) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
-        if (isTyped && !level.openType.empty())
-            for (const auto& [key, inside] : level.entries) addEntry(table, key, inside);
+        if (isTyped && !level.openType.empty()) {
+            auto isOpen = [&](const std::string& key) { return !table.props.count(key); };
+            TypeId type = withEntries(table.indexer->indexResultType, level, isOpen);
+            table.indexer->indexResultType = marked(type, [&](const ShapeLevel& others) { return withEntries(type, others, isOpen); });
+        }
         if (isTyped) {
             table.name = name();
             table.tags.push_back(kPlaceMark + at.type + (at.path.size() > 1 ? kNextPart + pathInside() : ""));

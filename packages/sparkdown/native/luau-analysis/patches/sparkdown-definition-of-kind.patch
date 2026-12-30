@@ -8,9 +8,9 @@ definitions of one kind have a block or a list's items at the same place, this
 compares the two only by what can be read. definition-types.cpp puts the place
 on each of these tables. Every other property is compared as Luau compares it.
 
-A definition may also add a name to a table of a written type, or an entry to a
-map. Any table that fits the written type is taken where such a table is wanted,
-so what was added is not compared. definition-types.cpp marks these properties.
+A definition may also add a name to a table of a written type. Any table that
+fits the written type is taken where such a table is wanted, so the name is not
+compared. definition-types.cpp marks these properties.
 
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it.
