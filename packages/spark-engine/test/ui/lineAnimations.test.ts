@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { ImageInstruction } from "../../src/game/core/types/Instruction";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import type { Animation } from "../../src/game/modules/ui/types/Animation";
-import { enqueueAnimation, timedPicture } from "../../src/game/modules/ui/utils/lineAnimations";
+import { enqueueAnimation, pictureWriteLength, timedPicture } from "../../src/game/modules/ui/utils/lineAnimations";
 import { elementParts } from "./harness/elementParts";
 
 const animation = (target?: string) => ({ ...(target ? { target: { $name: target } } : {}) }) as unknown as Animation;
@@ -19,6 +19,30 @@ describe("a picture's line", () => {
     expect(timedPicture(undefined, show({ over: 1 }))).toBe(true);
     expect(timedPicture(undefined, show({ using: "fade" }))).toBe(false);
     expect(timedPicture(context as never, show({ using: "fade" }))).toBe(true);
+  });
+});
+
+describe("how long a picture write moves", () => {
+  const playing = (delay: string, duration: string, iterations: number | "infinite" = 1) => ({ timing: { delay, duration, iterations } }) as never;
+
+  test("covers every pass of what ends, one instruction after another", () => {
+    expect(pictureWriteLength([])).toBe(0);
+    expect(
+      pictureWriteLength([
+        { control: "show", content: { background: "", imageNames: "", srcs: [], enterAnimations: [playing("1s", "2s", 3)], previousHideAnimations: [playing("0s", "4s")] } },
+        { control: "animate", targetAnimations: [playing("0s", "0.5s")], travel: { timing: { delay: "0s", duration: "2s", easing: "ease" } } },
+      ]),
+    ).toBe(9500);
+  });
+
+  test("counts the change of a drawing, and not what goes on without end", () => {
+    const plays = [
+      { timing: { delay: 100, duration: 400, iterations: 2 } },
+      { timing: { delay: 0, duration: 9000, iterations: "infinite" } },
+    ] as never;
+    const content = { background: "", imageNames: "", srcs: [], enterAnimations: [playing("0s", "8s", "infinite")] };
+    expect(pictureWriteLength([{ control: "show", content: { ...content, morph: { plays, epoch: 0 } } }])).toBe(900);
+    expect(pictureWriteLength([{ control: "show", content: { ...content, pictures: [{ layer: 0, span: 1, files: [{ src: "a", name: "a", plays }] }] } }])).toBe(900);
   });
 });
 

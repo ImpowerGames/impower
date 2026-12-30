@@ -5,7 +5,7 @@ import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../..
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { Element } from "../classes/helpers/Element";
-import type { LineAnimation } from "../classes/messages/WriteImageMessage";
+import type { LineAnimation, MorphPlay, WriteImageInstruction } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
 import { opensInside } from "./openPath";
@@ -472,6 +472,25 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 const layoutEnd = (animations: readonly Animation[]): number =>
   Math.max(0, ...animations.map((animation) => (Number.isFinite(Number(animation.timing?.iterations ?? 1)) ? activeEnd(animation) : 0)));
+
+const morphsEnd = (plays: readonly Pick<MorphPlay, "timing">[]): number =>
+  Math.max(
+    0,
+    ...plays.map(({ timing: { delay, duration, iterations } }) =>
+      Number.isFinite(Number(iterations)) ? Math.max(0, delay) + Math.max(0, duration) * Number(iterations) : 0,
+    ),
+  );
+
+export const pictureWriteLength = (instructions: readonly WriteImageInstruction[]): number =>
+  instructions.reduce((length, { targetAnimations = [], travel, content }) => {
+    const { enterAnimations = [], exitAnimations = [], previousHideAnimations = [], morph, pictures = [] } = content ?? {};
+    const plays = [...(morph?.plays ?? []), ...pictures.flatMap(({ files }) => files.flatMap((file) => file.plays ?? []))];
+    const moves = Math.max(
+      layoutEnd([...enterAnimations, ...exitAnimations, ...previousHideAnimations]),
+      travel ? (getTimeValue(travel.timing.delay) ?? 0) + (getTimeValue(travel.timing.duration) ?? 0) : 0,
+    );
+    return length + Math.max((layoutEnd(targetAnimations) + moves) * 1000, morphsEnd(plays));
+  }, 0);
 
 export const layoutLineEnd = (
   context: AnimationContext | undefined,
