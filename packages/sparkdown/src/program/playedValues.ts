@@ -1,5 +1,6 @@
 import {
   SEED_KEY,
+  isCountKey,
   movePlaceKey,
   ownEntry,
   placeLineMove,
@@ -40,7 +41,7 @@ const playedSetFrom = (stored: unknown): PlayedValueSet | null => {
   }
   const visitedAt: Record<string, number> = {};
   for (const [key, turn] of Object.entries(isRecord(stored["visitedAt"]) ? stored["visitedAt"] : {})) {
-    if (Number.isInteger(turn) && Object.hasOwn(values, key)) {
+    if (isCountKey(key) && Number.isInteger(turn) && Object.hasOwn(values, key)) {
       visitedAt[key] = turn as number;
     }
   }

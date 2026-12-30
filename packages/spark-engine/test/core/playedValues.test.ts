@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
 import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import type { Game } from "../../src/game/core/classes/Game";
@@ -364,6 +365,23 @@ describe("a scene started with its played values", () => {
     expect(previewing(trackOf(3), "Lap {lap}.", playedBy(trackOf(3), "Done.").played).shows).toContain("Lap 3.");
     const { played } = playedBy(MARKET, "Back in the market");
     expect(previewing(MARKET, "Back in the market", played).shows).toContain("Back in the market with 110.");
+  });
+
+  test.each([
+    ["with a store it holds", { "store:gold": "5" }, 5],
+    ["with no store it holds", { "store:gone": "5" }, 0],
+  ])("starts a story that has lost its start scene, %s", (_, values, gold) => {
+    const played = { start: { values, draw: 11, turn: 1 } };
+    const { game } = gameOf(["store gold = 0"], { played });
+    game.setStartFrom({ file: URI, line: 0 });
+    game.simulate();
+    expect(game.simulation).toBe("fail");
+    expect(() => game.start()).not.toThrow();
+    expect(game.vm.saveValues().values).toContainEqual({ key: "store:gold", value: gold });
+    const renamed = gameOf(["store gold = 0", "scene opening", "  Hello.", "end"], { played }).game;
+    expect(() => renamed.jumpTo(TOP_LEVEL_START, true)).not.toThrow();
+    expect(renamed.vm.saveValues().values).toContainEqual({ key: "store:gold", value: gold });
+    expect(renamed.vm.standing().status).toBe("stopped");
   });
 
   test.each(ARRIVALS)("reads on its first line what the run read after %s", (_, lines, line, text, choices) => {

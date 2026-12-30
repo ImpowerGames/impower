@@ -167,6 +167,10 @@ describe("the played values an editor holds (I-4636)", () => {
       start: { values: { "param:hour": '"nine"' }, turn: 4, visitedAt: { "visits:start": 2 } },
     });
     expect(unread).toEqual({ from: "start", seed: 0, values: [], args: ["nine"], turn: 4 });
+    const uncounted = planOf({
+      start: { values: { "store:gold": "5" }, turn: 4, visitedAt: { "store:gold": 2 } },
+    });
+    expect(uncounted).toEqual({ from: "start", seed: 0, values: [{ key: "store:gold", value: 5 }], turn: 4 });
   });
 
   test("change the start of the scenes they name and of no other, and leave a scene without them as it was", () => {

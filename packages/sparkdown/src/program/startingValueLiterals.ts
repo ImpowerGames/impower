@@ -27,6 +27,8 @@ export const FORM_KEY_PREFIX = "form:";
 
 export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
 
+export const isCountKey = (key: string): boolean => key.startsWith("visits:") || isPlaceKey(key);
+
 export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
 
 export const isWholeCount = (value: unknown): boolean =>
@@ -709,7 +711,7 @@ const playedFieldsOf = (
   const { draw, turn } = played;
   const applied = new Set(values.map(({ key }) => key));
   const visitedAt = Object.entries(played.visitedAt ?? {}).filter(
-    ([key]) => applied.has(key) && !Object.hasOwn(set, key),
+    ([key]) => isCountKey(key) && applied.has(key) && !Object.hasOwn(set, key),
   );
   return {
     ...(draw === undefined || Object.hasOwn(set, SEED_KEY) ? {} : { draw }),

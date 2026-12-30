@@ -33,10 +33,10 @@ describe("the played values of a project (I-4636)", () => {
     expect(
       playedValuesFrom({
         cellar: {
-          values: { "store:gold": "2", "store:name": 3, "visits:start": "1" },
+          values: { "store:gold": "2", "store:name": 3, "visits:start": "1", "visits:attic": "1", seed: "7" },
           draw: "11",
           turn: 1.5,
-          visitedAt: { "visits:start": -1, "visits:hall": 2, "store:gold": null },
+          visitedAt: { "visits:start": -1, "visits:hall": 2, "visits:attic": null, "store:gold": 4, seed: 0 },
           other: true,
         },
         attic: { values: { "store:gold": "2" }, draw: 0, turn: -1, visitedAt: ["visits:start"] },
@@ -46,7 +46,10 @@ describe("the played values of a project (I-4636)", () => {
         loft: null,
       }),
     ).toEqual({
-      cellar: { values: { "store:gold": "2", "visits:start": "1" }, visitedAt: { "visits:start": -1 } },
+      cellar: {
+        values: { "store:gold": "2", "visits:start": "1", "visits:attic": "1", seed: "7" },
+        visitedAt: { "visits:start": -1 },
+      },
       attic: { values: { "store:gold": "2" }, draw: 0, turn: -1 },
     });
   });

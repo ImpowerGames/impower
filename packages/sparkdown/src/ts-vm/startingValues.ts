@@ -34,6 +34,7 @@ import {
   ownEntry,
   storeFieldsOf,
   storeKey,
+  isCountKey,
   type FieldKey,
   visitsKey,
   type Literal,
@@ -333,8 +334,7 @@ export const applyStartPreset = (
   const counts: [count: number, visits: number, turn: number][] = [];
   preset.values.forEach(({ key, value }, at) => {
     const path = key.startsWith("store:") ? targets.stores.get(key) : undefined;
-    const count =
-      key.startsWith("visits:") || key.startsWith("place:") ? targets.counts.get(key) : undefined;
+    const count = isCountKey(key) ? targets.counts.get(key) : undefined;
     if (path) {
       stores.push({ at, path, value });
     } else if (count === undefined) {
