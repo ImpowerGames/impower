@@ -34,7 +34,7 @@ struct Unit {
     std::string prelude;
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
-    std::set<std::string> values;
+    std::set<std::string> read;
     std::set<std::string> named;
     bool holdsAnnotations = false;
     std::vector<AnnotationPass> passes;

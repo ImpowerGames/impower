@@ -273,6 +273,26 @@ describe("what a batch draws for its settled style pictures lives until the beat
     expect(t.h.overlay.querySelector(".other")!.innerHTML).toContain(src);
   });
 
+  test("a batch that completes a line draws the picture its own changes give a box, with no report from the page (I-4917)", async () => {
+    const t = await setup();
+    const other = t.h.overlay.querySelector(".other")!;
+    styledImage(t, (el) => (el.classList.contains("other") ? (el.hasAttribute("data-came-in") ? '"line_box"' : '"old_box"') : ""));
+    const art = (name: string) => ({
+      id: `art-${name}`,
+      method: "ui/write-image",
+      params: {
+        target: "other",
+        instant: true,
+        elements: [t.idOf(".other")],
+        instructions: [{ control: "show", content: { background: `url("/src/${name}.png")`, imageNames: name, srcs: [`/src/${name}.png`] } }],
+      },
+    });
+    const comesIn = { method: "ui/update", params: { element: t.idOf(".other"), attributes: { "data-came-in": "" }, breakpoints: {} } };
+
+    t.send(380, [comesIn], undefined, null, { openingPictures: [art("old_box"), art("line_box")] });
+    expect([...other.querySelectorAll(".instance")].map((el) => el.getAttribute("image"))).toEqual(["line_box"]);
+  });
+
   test("an unwritten style-picture holder carrying inline display none from initial hiding still draws when its settled style names a picture", async () => {
     const t = await setup();
     styledImage(t, (el) =>
