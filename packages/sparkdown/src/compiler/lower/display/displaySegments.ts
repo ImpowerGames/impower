@@ -865,7 +865,7 @@ export function tryLowerInlineConditional(
   const firstCondContent = getDescendent("LuauTernaryExpressionCondition_content", ifExpr);
   if (!firstCondContent) return null;
 
-  type Branch = { cond: Expression | null; body: SyntaxNode[] };
+  type Branch = { cond: Expression | null; isElse?: boolean; body: SyntaxNode[] };
   const branches: Branch[] = [];
   const firstCond = lowerExpressionFromContainer(firstCondContent, ctx, null);
   if (!firstCond) return null;
@@ -903,7 +903,7 @@ export function tryLowerInlineConditional(
       phase = "wait-next";
     } else if (isExplicitRuleName(child.name, "LuauElseExpression")) {
       branches.push(current);
-      current = { cond: null, body: ifClauseValueNodes(child) };
+      current = { cond: null, isElse: true, body: ifClauseValueNodes(child) };
       phase = "wait-next";
     } else if (isExplicitRuleName(child.name, "LuauTernaryElseifClause")) {
       branches.push(current);
@@ -921,25 +921,26 @@ export function tryLowerInlineConditional(
   const initial = branches[0]!.cond;
   if (!initial) return null;
   const out: ConditionalSingleBranch[] = [];
+  let hasBody = false;
   for (let i = 0; i < branches.length; i++) {
     const b = branches[i]!;
-    if (b.body.length === 0) continue;
-    const bodyExpr = lowerExpressionFromNodes(b.body, ctx, null);
-    if (!bodyExpr) continue;
-    bodyExpr.outputWhenComplete = true;
-    const branch = new ConditionalSingleBranch(
-      wrapBranch ? wrapBranch([bodyExpr]) : [bodyExpr],
-    );
+    const bodyExpr = b.body.length > 0 ? lowerExpressionFromNodes(b.body, ctx, null) : null;
+    if (!bodyExpr && i > 0) continue;
+    if (bodyExpr) bodyExpr.outputWhenComplete = true;
+    const body = bodyExpr ? [bodyExpr] : [];
+    const branch = new ConditionalSingleBranch(wrapBranch ? wrapBranch(body) : body);
     branch.isInline = true;
     if (i === 0) {
       branch.isTrueBranch = true;
-    } else if (b.cond === null) {
+    } else if (b.isElse) {
       branch.isElse = true;
     } else {
       branch.ownExpression = b.cond;
+      branch.isUnread = b.cond === null;
     }
+    hasBody ||= !!bodyExpr;
     out.push(branch);
   }
-  if (out.length === 0) return null;
+  if (!hasBody) return null;
   return new Conditional(initial, out);
 }

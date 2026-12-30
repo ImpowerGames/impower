@@ -146,6 +146,7 @@ function buildBranch(
       NativeOperator.LuauTruthy,
     );
   }
+  branch.isUnread = !condition && !isElse;
   branch.isElse = isElse;
   branch.isInline = true;
   return branch;

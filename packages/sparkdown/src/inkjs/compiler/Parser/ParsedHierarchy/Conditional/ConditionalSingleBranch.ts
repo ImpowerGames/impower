@@ -8,7 +8,7 @@ import type {
   ProgramEmitter,
   ProgramLabel,
 } from "../../../../../program/ProgramEmitter";
-import { JUMP_DECISION, Op } from "../../../../../program/ProgramInstructions";
+import { ConstValue, JUMP_DECISION, Op } from "../../../../../program/ProgramInstructions";
 
 export class ConditionalSingleBranch extends ParsedObject {
   public _ownExpression: Expression | null = null;
@@ -47,6 +47,7 @@ export class ConditionalSingleBranch extends ParsedObject {
   public matchingEquality: boolean = false;
 
   public isElse: boolean = false;
+  public isUnread: boolean = false;
   public isInline: boolean = false;
 
   constructor(content?: ParsedObject[] | null | undefined) {
@@ -104,13 +105,14 @@ export class ConditionalSingleBranch extends ParsedObject {
     end: ProgramLabel,
     alternatorPlace = 0,
   ): void {
-    const duplicatesStackValue = this.matchingEquality && !this.isElse;
-    if (duplicatesStackValue) {
+    if (this.matchingEquality && !this.isElse && !this.isUnread) {
       emitter.emit(Op.Dup);
     }
     let skip: ProgramLabel | null = null;
     if (!this.isElse) {
-      if (!this.isTrueBranch) {
+      if (this.isUnread) {
+        emitter.emit(Op.Const, 0, ConstValue.False);
+      } else if (!this.isTrueBranch) {
         // A branch with no expression of its own (a keyless arm of a
         // `match`) tests what is on the stack, as the current engine's
         // conditional divert does: in a switch-like conditional, the copy
@@ -128,7 +130,7 @@ export class ConditionalSingleBranch extends ParsedObject {
     if (!this.isInline) {
       emitter.emit(Op.Newline);
     }
-    if (duplicatesStackValue || (this.isElse && this.matchingEquality)) {
+    if (this.matchingEquality) {
       emitter.emit(Op.Pop);
     }
     emitter.emitBranchBody(this);
