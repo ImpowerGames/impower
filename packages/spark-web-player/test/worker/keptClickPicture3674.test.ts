@@ -20,9 +20,11 @@ const REPLAYED = ["illustration", "backdrop", "portrait", "card"].flatMap((targe
 );
 
 const replayed = (target: string, earlier: string) => `${IMAGES}
+replace layout stage {
+  ${target} { image }
+}
 layout main {
-  stage { ${target} { image } }
-${TEXTBOX}
+  ${TEXTBOX}
 }
 scene start
   [[${earlier}]]

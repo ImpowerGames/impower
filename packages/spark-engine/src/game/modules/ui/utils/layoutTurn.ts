@@ -1,6 +1,6 @@
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
-import type { LayoutTree } from "../navigation/layoutTree";
+import { ALWAYS_OPEN_LAYOUTS, type LayoutTree } from "../navigation/layoutTree";
 import { nextOpenLayouts } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 
@@ -43,7 +43,7 @@ export function layoutTurn(
     }
     after = next;
   }
-  const standing = new Set(["layout:main"]);
+  const standing = new Set(ALWAYS_OPEN_LAYOUTS.map((name) => `layout:${name}`));
   const fresh = new Set<string>();
   for (const root of rootsOf(after, tree)) {
     (opened.has(root) ? fresh : standing).add(root);

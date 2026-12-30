@@ -198,6 +198,12 @@ A story that construction or `reset` left at its beginning needs no start: a run
 
 Without `preset`, the story is placed with the globals, counts and seed it has. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
 
+Three optional fields of a preset carry what a run held where `saveValues` was read, so that the start goes on from there. A preset without them starts on the first turn with the first draw of its seed.
+
+- `draw` is the last random draw. It is set after the seed, so the next draw is the one the run would have made.
+- `turn` is the turn index the story reads once it is placed; the turn the start begins is included in it.
+- `visitedAt` gives counts the turn index they were last visited on, each under the key it has in `values`. A count without one reads as visited on the turn before the start, and a turn for a count that `values` does not set above 0 has no effect.
+
 A story that `reseed(preset.seed)` would take the seed for keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as `reseed` gives it. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
 - **Returns:** `diagnostics` and `conditions`, as `createVm`, from the declarations when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
@@ -485,7 +491,7 @@ A field's key keeps its kind, so `store:bag[23]` and `store:bag["23"]` name diff
 
 Lists what the story holds.
 
-- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`.
+- **Returns:** `values`: the `seed`; a `store:` value for every store that has a literal form, with one for each field the declarations give a table store and each stored field of a define instance; a `visits:` value for every scene, branch and label; and a `place:` value for every once-only option and alternator visited at least once. And `frames`, the frames of the current thread, outermost first. A frame is `flow`, the flow it stands in; `address`, where it stands or resumes; `scopes`, outermost first, each a list of locals with `name` and `value`, the value absent when the local holds something with no literal form; `scopeFlows`, the flow whose parameters each scope after the first holds; and `links`, each local that is bound by reference to a local of another frame, with that `frame` and `scope`. And how far the run has come: `draw`, the last random draw, 0 when nothing was drawn since the seed was set; `turn`, the turn index, -1 before the first turn begins; and `visitedAt`, the turn index of the last visit of each count above 0, under the count's key in `values`.
 
 A table store's keys are those its declarations give it, so replacing the table a store holds changes none of its keys.
 
@@ -499,7 +505,7 @@ Applies each change, a key with its new value, checked against the story as the 
 
 #### `loadSaveValues(save)`
 
-Loads only what the newest beat of a save holds by value: globals, tables, counts and the seed. It places no position, so a save that `loadSave` refuses as `unplaced` can still be listed and edited. The story is `stopped`, and the save's frames are kept for `saveValues` and for `local:` changes until the story is next started, reset, restored or loaded.
+Loads only what the newest beat of a save holds by value: globals, tables, counts, the seed, the last random draw and the turn index. It places no position, so a save that `loadSave` refuses as `unplaced` can still be listed and edited. The story is `stopped`, and the save's frames are kept for `saveValues` and for `local:` changes until the story is next started, reset, restored or loaded.
 
 - **Fails:** `unreadable`; `newerFormat`.
 

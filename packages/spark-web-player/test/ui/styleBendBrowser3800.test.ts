@@ -115,7 +115,7 @@ layout main {
   content #kind=dialogue #clear { text }
 }
 
-layout stage {
+replace layout stage {
   guest {
     image
     box { image }

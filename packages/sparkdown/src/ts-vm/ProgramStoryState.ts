@@ -501,9 +501,14 @@ export class ProgramStoryState {
     return id >= 0 ? (this.visits[id] ?? 0) : 0;
   }
 
-  TurnsSince(id: number): number {
+  VisitedAt(id: number): number | null {
     const turn = id >= 0 ? (this.turns[id] ?? NEVER_VISITED) : NEVER_VISITED;
-    return turn === NEVER_VISITED ? -1 : this.currentTurnIndex - turn;
+    return turn === NEVER_VISITED ? null : turn;
+  }
+
+  TurnsSince(id: number): number {
+    const turn = this.VisitedAt(id);
+    return turn === null ? -1 : this.currentTurnIndex - turn;
   }
 
   protected growCounts(id: number): void {

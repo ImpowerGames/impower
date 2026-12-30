@@ -1,4 +1,5 @@
 import {
+  ALWAYS_OPEN_LAYOUTS,
   IMAGE_HOLDER_TREE,
   matchesStyleSubject,
   NO_LINE_LABEL,
@@ -72,7 +73,7 @@ const unconditionalStyleImageNames = (
 ): Set<string> => {
   const names = new Set<string>();
   const always = subjects.filter(({ conditions }) => conditions.always);
-  const roots = new Set((layouts ?? []).flatMap(({ path }) => path.map((name) => `layouts:${name}`)));
+  const roots = new Set([...ALWAYS_OPEN_LAYOUTS, ...(layouts ?? []).flatMap(({ path }) => path)].map((name) => `layouts:${name}`));
   for (const entry of holders) {
     if (
       entry.holds &&
@@ -97,7 +98,7 @@ export const savedShowingNames = (
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
 ): Set<string> => {
-  const names = new Set<string>();
+  const names = new Set<string>(ALWAYS_OPEN_LAYOUTS);
   for (const { path } of state.layout ?? []) {
     for (const name of path) {
       names.add(name);

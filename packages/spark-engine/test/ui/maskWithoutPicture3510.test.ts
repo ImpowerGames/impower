@@ -21,18 +21,16 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      mask.shadow
-      image
-    }
-    cast {
-      template.actor {
-        portrait #clear {
-          mask.shadow
-          image
-        }
+replace layout stage {
+  portrait #clear {
+    mask.shadow
+    image
+  }
+  cast {
+    template.actor {
+      portrait #clear {
+        mask.shadow
+        image
       }
     }
   }

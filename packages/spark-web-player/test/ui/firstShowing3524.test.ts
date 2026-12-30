@@ -14,13 +14,13 @@ let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 120_000 });
 
-const SOURCE = `layout main {
-  stage {
-    portrait {
-      image
-      mask
-    }
+const SOURCE = `replace layout stage {
+  portrait {
+    image
+    mask
   }
+}
+layout main {
   textbox {
     content #kind=dialogue {
       text

@@ -1785,16 +1785,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "padding": "24px",
                   "text_color": "slate80",
                 },
-                "backdrop": {
-                  "$name": "backdrop",
-                  "$type": "style",
-                  "&:where(#data_display_target~=backdrop)": {
-                    "background_position": "center",
-                    "background_size": "cover",
-                    "inset": "0",
-                    "position": "absolute",
-                  },
-                },
                 "badge": {
                   "$name": "badge",
                   "$type": "style",
@@ -3494,24 +3484,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "height": "auto",
                   "width_max": "100%",
                 },
-                "portrait": {
-                  "$name": "portrait",
-                  "$type": "style",
-                  "&:where(#data_display_target~=portrait)": {
-                    "> image >> *": {
-                      "mix_blend_mode": "plus-lighter",
-                    },
-                    "background_position": "center",
-                    "background_size": "auto 100%",
-                    "bottom": "0",
-                    "display": "flex",
-                    "flex_direction": "column",
-                    "left": "0",
-                    "position": "absolute",
-                    "right": "0",
-                    "top": "10%",
-                  },
-                },
                 "progress": {
                   "$name": "progress",
                   "$type": "style",
@@ -3771,6 +3743,30 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                 "stage": {
                   "$name": "stage",
                   "$type": "style",
+                  ">> backdrop": {
+                    "&:where(#data_display_target~=backdrop)": {
+                      "background_position": "center",
+                      "background_size": "cover",
+                      "inset": "0",
+                      "position": "absolute",
+                    },
+                  },
+                  ">> portrait": {
+                    "&:where(#data_display_target~=portrait)": {
+                      "> image >> *": {
+                        "mix_blend_mode": "plus-lighter",
+                      },
+                      "background_position": "center",
+                      "background_size": "auto 100%",
+                      "bottom": "0",
+                      "display": "flex",
+                      "flex_direction": "column",
+                      "left": "0",
+                      "position": "absolute",
+                      "right": "0",
+                      "top": "10%",
+                    },
+                  },
                   "display": "flex",
                   "flex_direction": "column",
                   "inset": "0",
@@ -4511,7 +4507,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-17",
-            "name": "main",
+            "name": "stage",
             "parent": "e-7",
             "style": undefined,
             "type": "div",
@@ -4532,7 +4528,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-18",
-            "name": "stage",
+            "name": "backdrop",
             "parent": "e-17",
             "style": undefined,
             "type": "div",
@@ -4553,7 +4549,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-19",
-            "name": "backdrop",
+            "name": "image",
             "parent": "e-18",
             "style": undefined,
             "type": "div",
@@ -4574,10 +4570,12 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-20",
-            "name": "image",
+            "name": "instance",
             "parent": "e-19",
-            "style": undefined,
-            "type": "div",
+            "style": {
+              "background_image": "",
+            },
+            "type": "span",
           },
         },
         {
@@ -4595,12 +4593,10 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-21",
-            "name": "instance",
-            "parent": "e-20",
-            "style": {
-              "background_image": "",
-            },
-            "type": "span",
+            "name": "portrait",
+            "parent": "e-17",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4618,8 +4614,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-22",
-            "name": "portrait",
-            "parent": "e-18",
+            "name": "mask shadow_1",
+            "parent": "e-21",
             "style": undefined,
             "type": "div",
           },
@@ -4639,10 +4635,12 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-23",
-            "name": "mask shadow_1",
+            "name": "instance",
             "parent": "e-22",
-            "style": undefined,
-            "type": "div",
+            "style": {
+              "mask_image": "linear-gradient(transparent, transparent)",
+            },
+            "type": "span",
           },
         },
         {
@@ -4660,12 +4658,10 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-24",
-            "name": "instance",
-            "parent": "e-23",
-            "style": {
-              "mask_image": "linear-gradient(transparent, transparent)",
-            },
-            "type": "span",
+            "name": "image",
+            "parent": "e-21",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4683,10 +4679,12 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-25",
-            "name": "image",
-            "parent": "e-22",
-            "style": undefined,
-            "type": "div",
+            "name": "instance",
+            "parent": "e-24",
+            "style": {
+              "background_image": "",
+            },
+            "type": "span",
           },
         },
         {
@@ -4694,7 +4692,9 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -4704,12 +4704,10 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-26",
-            "name": "instance",
-            "parent": "e-25",
-            "style": {
-              "background_image": "",
-            },
-            "type": "span",
+            "name": "main",
+            "parent": "e-7",
+            "style": undefined,
+            "type": "div",
           },
         },
         {
@@ -4728,7 +4726,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             "content": undefined,
             "element": "e-27",
             "name": "textbox",
-            "parent": "e-17",
+            "parent": "e-26",
             "style": undefined,
             "type": "div",
           },
@@ -4941,7 +4939,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-37",
-            "name": "layoutchoices",
+            "name": "curtain",
             "parent": "e-7",
             "style": undefined,
             "type": "div",
@@ -4962,7 +4960,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-38",
-            "name": "choices",
+            "name": "screen",
             "parent": "e-37",
             "style": undefined,
             "type": "div",
@@ -4983,7 +4981,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-39",
-            "name": "choice 0",
+            "name": "animation",
             "parent": "e-38",
             "style": undefined,
             "type": "div",
@@ -4994,7 +4992,9 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -5004,8 +5004,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-40",
-            "name": "text",
-            "parent": "e-39",
+            "name": "layoutchoices",
+            "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
@@ -5025,8 +5025,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-41",
-            "name": "choice 1",
-            "parent": "e-38",
+            "name": "choices",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5046,7 +5046,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-42",
-            "name": "text",
+            "name": "choice 0",
             "parent": "e-41",
             "style": undefined,
             "type": "div",
@@ -5067,8 +5067,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-43",
-            "name": "choice 2",
-            "parent": "e-38",
+            "name": "text",
+            "parent": "e-42",
             "style": undefined,
             "type": "div",
           },
@@ -5088,8 +5088,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-44",
-            "name": "text",
-            "parent": "e-43",
+            "name": "choice 1",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -5109,8 +5109,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-45",
-            "name": "choice 3",
-            "parent": "e-38",
+            "name": "text",
+            "parent": "e-44",
             "style": undefined,
             "type": "div",
           },
@@ -5130,8 +5130,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-46",
-            "name": "text",
-            "parent": "e-45",
+            "name": "choice 2",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -5151,8 +5151,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-47",
-            "name": "choice 4",
-            "parent": "e-38",
+            "name": "text",
+            "parent": "e-46",
             "style": undefined,
             "type": "div",
           },
@@ -5172,8 +5172,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-48",
-            "name": "text",
-            "parent": "e-47",
+            "name": "choice 3",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -5193,8 +5193,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-49",
-            "name": "choice 5",
-            "parent": "e-38",
+            "name": "text",
+            "parent": "e-48",
             "style": undefined,
             "type": "div",
           },
@@ -5214,8 +5214,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-50",
-            "name": "text",
-            "parent": "e-49",
+            "name": "choice 4",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -5225,9 +5225,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": {
-              "data-layout-root": "cover",
-            },
+            "attributes": undefined,
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -5237,8 +5235,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-51",
-            "name": "layouttextstream",
-            "parent": "e-7",
+            "name": "text",
+            "parent": "e-50",
             "style": undefined,
             "type": "div",
           },
@@ -5258,8 +5256,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-52",
-            "name": "textstream paper ink",
-            "parent": "e-51",
+            "name": "choice 5",
+            "parent": "e-41",
             "style": undefined,
             "type": "div",
           },
@@ -5279,7 +5277,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-53",
-            "name": "textstreamcolumn",
+            "name": "text",
             "parent": "e-52",
             "style": undefined,
             "type": "div",
@@ -5287,6 +5285,71 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
         },
         {
           "id": "req-55",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": {
+              "data-layout-root": "cover",
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-54",
+            "name": "layouttextstream",
+            "parent": "e-7",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
+          "id": "req-56",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-55",
+            "name": "textstream paper ink",
+            "parent": "e-54",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
+          "id": "req-57",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-56",
+            "name": "textstreamcolumn",
+            "parent": "e-55",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
+          "id": "req-58",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5301,12 +5364,12 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-52",
+            "element": "e-55",
             "style": undefined,
           },
         },
         {
-          "id": "req-56",
+          "id": "req-59",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5321,14 +5384,14 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-19",
+            "element": "e-18",
             "style": {
               "display": "none",
             },
           },
         },
         {
-          "id": "req-57",
+          "id": "req-60",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5342,11 +5405,11 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-19",
+            "element": "e-18",
           },
         },
         {
-          "id": "req-58",
+          "id": "req-61",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5360,11 +5423,11 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-22",
+            "element": "e-21",
           },
         },
         {
-          "id": "req-59",
+          "id": "req-62",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5382,7 +5445,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
           },
         },
         {
-          "id": "req-60",
+          "id": "req-63",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5400,60 +5463,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
           },
         },
         {
-          "id": "req-61",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-39",
-          },
-        },
-        {
-          "id": "req-62",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-41",
-          },
-        },
-        {
-          "id": "req-63",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-43",
-          },
-        },
-        {
           "id": "req-64",
           "kind": "request",
           "method": "ui/update",
@@ -5468,7 +5477,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-45",
+            "element": "e-42",
           },
         },
         {
@@ -5486,7 +5495,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-47",
+            "element": "e-44",
           },
         },
         {
@@ -5504,14 +5513,68 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-49",
+            "element": "e-46",
+          },
+        },
+        {
+          "id": "req-67",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "data-display-target": "choice",
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "element": "e-48",
+          },
+        },
+        {
+          "id": "req-68",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "data-display-target": "choice",
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "element": "e-50",
+          },
+        },
+        {
+          "id": "req-69",
+          "kind": "request",
+          "method": "ui/update",
+          "params": {
+            "attributes": {
+              "data-display-target": "choice",
+            },
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "element": "e-52",
           },
         },
       ],
     },
   },
   {
-    "id": "req-67",
+    "id": "req-70",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5526,7 +5589,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-68",
+          "id": "req-71",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5541,7 +5604,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-22",
+            "element": "e-21",
             "style": {
               "display": "none",
             },
@@ -5551,7 +5614,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-69",
+    "id": "req-72",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5566,7 +5629,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-70",
+          "id": "req-73",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5591,7 +5654,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-71",
+    "id": "req-74",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5606,7 +5669,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-72",
+          "id": "req-75",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5631,7 +5694,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-73",
+    "id": "req-76",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5646,7 +5709,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-74",
+          "id": "req-77",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5671,7 +5734,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-75",
+    "id": "req-78",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5689,7 +5752,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-76",
+          "id": "req-79",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5704,7 +5767,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-39",
+            "element": "e-42",
             "style": {
               "display": "none",
             },
@@ -5714,7 +5777,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-77",
+    "id": "req-80",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5729,7 +5792,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-78",
+          "id": "req-81",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5744,7 +5807,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-41",
+            "element": "e-44",
             "style": {
               "display": "none",
             },
@@ -5754,7 +5817,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-79",
+    "id": "req-82",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5769,7 +5832,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-80",
+          "id": "req-83",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5784,7 +5847,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-43",
+            "element": "e-46",
             "style": {
               "display": "none",
             },
@@ -5794,7 +5857,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-81",
+    "id": "req-84",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5809,7 +5872,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-82",
+          "id": "req-85",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5824,7 +5887,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-45",
+            "element": "e-48",
             "style": {
               "display": "none",
             },
@@ -5834,7 +5897,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-83",
+    "id": "req-86",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5849,7 +5912,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-84",
+          "id": "req-87",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5864,7 +5927,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-47",
+            "element": "e-50",
             "style": {
               "display": "none",
             },
@@ -5874,7 +5937,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-85",
+    "id": "req-88",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5889,7 +5952,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-86",
+          "id": "req-89",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5904,7 +5967,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-49",
+            "element": "e-52",
             "style": {
               "display": "none",
             },
@@ -5914,7 +5977,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-87",
+    "id": "req-90",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5929,7 +5992,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-88",
+          "id": "req-91",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5942,7 +6005,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-19",
+            "element": "e-18",
             "style": {
               "display": "none",
             },
@@ -5952,7 +6015,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-89",
+    "id": "req-92",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -5967,7 +6030,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-90",
+          "id": "req-93",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5980,7 +6043,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-22",
+            "element": "e-21",
             "style": {
               "display": "none",
             },
@@ -5990,7 +6053,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-91",
+    "id": "req-94",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6005,7 +6068,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-92",
+          "id": "req-95",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6028,7 +6091,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-93",
+    "id": "req-96",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6043,7 +6106,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-94",
+          "id": "req-97",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6066,7 +6129,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-95",
+    "id": "req-98",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6081,7 +6144,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-96",
+          "id": "req-99",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6104,7 +6167,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-97",
+    "id": "req-100",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6122,7 +6185,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-98",
+          "id": "req-101",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6135,7 +6198,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-39",
+            "element": "e-42",
             "style": {
               "display": "none",
             },
@@ -6145,7 +6208,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-99",
+    "id": "req-102",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6160,7 +6223,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-100",
+          "id": "req-103",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6173,7 +6236,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-41",
+            "element": "e-44",
             "style": {
               "display": "none",
             },
@@ -6183,7 +6246,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-101",
+    "id": "req-104",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6198,7 +6261,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-102",
+          "id": "req-105",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6211,7 +6274,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-43",
+            "element": "e-46",
             "style": {
               "display": "none",
             },
@@ -6221,7 +6284,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-103",
+    "id": "req-106",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6236,7 +6299,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-104",
+          "id": "req-107",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6249,7 +6312,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-45",
+            "element": "e-48",
             "style": {
               "display": "none",
             },
@@ -6259,7 +6322,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-105",
+    "id": "req-108",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6274,7 +6337,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-106",
+          "id": "req-109",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6287,7 +6350,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-47",
+            "element": "e-50",
             "style": {
               "display": "none",
             },
@@ -6297,7 +6360,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-107",
+    "id": "req-110",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6312,7 +6375,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-108",
+          "id": "req-111",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6325,7 +6388,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-49",
+            "element": "e-52",
             "style": {
               "display": "none",
             },
@@ -6335,7 +6398,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-109",
+    "id": "req-112",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
