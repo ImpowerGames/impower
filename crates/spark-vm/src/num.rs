@@ -1,12 +1,12 @@
 // Copyright (c) 2019-2025 Roblox Corporation
 // Copyright (c) 1994–2019 Lua.org, PUC-Rio.
-// The conversion of a number to its shortest decimal and the two tables it reads follow VM/src/lnumprint.cpp of Luau, and the reading of a number from text follows luaO_str2d of VM/src/lobject.cpp, under the MIT licence in crates/spark-vm/LICENSE-LUAU.txt.
+// The conversion of a number to its shortest decimal and the two tables it reads follow VM/src/lnumprint.cpp of Luau, the reading of a number from text follows luaO_str2d of VM/src/lobject.cpp, and the reading of one in another base luaB_tonumber of VM/src/lbaselib.cpp, under the MIT licence in crates/spark-vm/LICENSE-LUAU.txt.
 
 //! Luau's number text: how a number is written, and how one is read.
 //!
 //! [`number_text`] writes a number as Luau's `tostring` writes it, on every machine alike: the shortest decimal that reads back as the same number, with the digit nearest the number where two are as short, in the layout Luau gives it. It is the one place a number becomes text, so a table key copied out, a number joined to a string and a number shown in a line are all written the same way.
 //!
-//! [`read_number`] reads a number from text as Luau's `tonumber` reads a string, which is also how an operator reads a string it is given for a number. It is the one place text becomes a number, and it reads back every text that [`number_text`] writes as the number written.
+//! [`read_number`] reads a number from text as Luau's `tonumber` reads a string, which is also how an operator reads a string it is given for a number. It reads back every text that [`number_text`] writes as the number written. [`read_whole_number`] reads a whole number written in another base than 10, as `tonumber` does when it is given one.
 
 use alloc::string::{String, ToString};
 
@@ -517,6 +517,53 @@ fn binary_float(significand: u64, power: i64, past: Past) -> f64 {
             .wrapping_add(held)
             .wrapping_add(u64::from(up)),
     )
+}
+
+/// The whole number that `text` writes in `base`, which is from 2 to 36, or `None` when the text is no such number.
+///
+/// The digits past 9 are the letters of either case. Spaces may stand around the number, a sign before it, and in base 16 a `0x` too, and a zero byte ends the text. The number is one of 64 bits, as Luau reads it: one that is larger reads as the largest, and a minus sign takes it from 2^64.
+///
+/// ```
+/// use spark_vm::num::read_whole_number;
+///
+/// assert_eq!(read_whole_number(b"ff", 16), Some(255.0));
+/// assert_eq!(read_whole_number(b" 0xFF ", 16), Some(255.0));
+/// assert_eq!(read_whole_number(b"zz", 36), Some(1295.0));
+/// assert_eq!(read_whole_number(b"12", 2), None);
+/// assert_eq!(read_whole_number(b"-1", 2), Some(18446744073709551615.0));
+/// ```
+#[must_use]
+pub fn read_whole_number(text: &[u8], base: u32) -> Option<f64> {
+    let text = text.split(|byte| *byte == 0).next().unwrap_or_default();
+    let start = text.iter().position(|byte| !is_space(*byte))?;
+    let end = text.iter().rposition(|byte| !is_space(*byte))?;
+    let text = text.get(start..=end).unwrap_or_default();
+    let (negative, text) = match text.split_first() {
+        Some((b'-', rest)) => (true, rest),
+        Some((b'+', rest)) => (false, rest),
+        _ => (false, text),
+    };
+    if text.is_empty() {
+        return None;
+    }
+    let digits = match text {
+        [b'0', b'x' | b'X', rest @ ..] if base == 16 => rest,
+        _ => text,
+    };
+    let mut number = Some(0_u64);
+    for byte in digits {
+        let digit = char::from(*byte).to_digit(36);
+        let digit = digit.filter(|digit| *digit < base)?;
+        number = number
+            .and_then(|number| number.checked_mul(u64::from(base)))
+            .and_then(|number| number.checked_add(u64::from(digit)));
+    }
+    let number = match (number, negative) {
+        (Some(number), true) => number.wrapping_neg(),
+        (Some(number), false) => number,
+        (None, _) => u64::MAX,
+    };
+    Some(number as f64)
 }
 
 #[cfg(test)]

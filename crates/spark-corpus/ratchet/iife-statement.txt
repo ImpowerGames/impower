@@ -1,0 +1,6 @@
+iife-statement-at-top-level
+iife-statement-in-one-line-body-basic-luau-line-50
+iife-statement-mutates-enclosing-local-multi-line-body
+iife-statement-with-arguments
+regression-bare-call-statements-around-a-semicolon-guarded-iife
+regression-one-line-function-with-params-still-parses

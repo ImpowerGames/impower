@@ -17,7 +17,7 @@ type PreviewSwitch = Exclude<PreviewSettingChange["setting"], "startingMode">;
 const SWITCH_SECTIONS: readonly (readonly [PreviewSwitch, string])[][] = [
   [
     ["followsCursor", "Game preview follows cursor"],
-    ["followsPlayed", "Game preview follows played choices"],
+    ["followsPlayed", "Game preview follows played choices and values"],
     ["autoPlayBeats", "Auto-play beats"],
   ],
   [

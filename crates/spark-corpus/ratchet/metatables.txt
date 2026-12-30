@@ -1,0 +1,12 @@
+add-fires-when-one-operand-is-a-table
+call-dispatches-calls-on-a-table-value
+getmetatable-x-index-compiles-call-chain-assignment
+index-chain-across-multiple-levels
+le-for-less-than-or-equal
+mt-len-compiles-dot-assignment-to-metamethod-key
+obj-call-read-compiles-dot-read-of-metamethod-key
+setmetatable-returns-the-table-and-stores-the-metatable
+setmetatable-t-nil-clears-the-metatable
+sub
+tostring-formats-a-custom-display-string
+unm-unary-minus

@@ -1,6 +1,8 @@
 a-m-i-indexer-after-method-no-desync-of-trailing-code
 a-m-x-y-in-do-block-subsequent-fn-declaration-stays-nested
+bracket-key-table-literal-still-parses
 f-single-string-arg-compiles-without-desync
 f-table-literal-arg-compiles-without-desync
 inline-block-form-if-else-end-compiles-cleanly
 inline-block-form-if-end-no-else-compiles-cleanly
+loadstring-with-long-string-arg-followed-by-next-line

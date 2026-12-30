@@ -239,7 +239,7 @@ mod tests {
     fn native(program: &[u8]) -> Vm<CorpusHost> {
         let program = Arc::new(Program::from_bytes(program).unwrap());
         let library = Arc::new(spark_stdlib::library());
-        Vm::new(program, library, CorpusHost, VmOptions::default())
+        Vm::new(program, library, CorpusHost::new(), VmOptions::default())
             .unwrap()
             .0
     }
@@ -361,7 +361,8 @@ mod tests {
         let heard = Heard::new();
         let packed = Arc::new(Program::from_bytes(&program).unwrap());
         let library = Arc::new(spark_stdlib::library());
-        let (_, declared) = Vm::new(packed, library, CorpusHost, VmOptions::default()).unwrap();
+        let (_, declared) =
+            Vm::new(packed, library, CorpusHost::new(), VmOptions::default()).unwrap();
         assert_eq!(declared.diagnostics.len(), 1);
 
         let made = make(&program, &host(heard), 0);

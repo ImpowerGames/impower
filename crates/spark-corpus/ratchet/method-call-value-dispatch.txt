@@ -1,1 +1,5 @@
 colon-form-a-method-doesn-t-error-at-compile-time
+dot-form-a-method-args
+dot-form-on-indexed-value-a-k-method
+statement-position-call-discards-return-value
+stdlib-namespace-methods-still-route-through-builtin-dispatch

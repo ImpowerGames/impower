@@ -1,0 +1,2 @@
+code-after-it-in-a-run-file-stays-in-the-file-s-function
+type-used-as-a-value-still-reads-as-a-call

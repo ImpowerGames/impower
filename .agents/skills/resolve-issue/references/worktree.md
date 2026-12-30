@@ -20,7 +20,7 @@ PASS  git repo  — C:\...\impower.worktrees\impower\issue-214-fix-455354
 PASS  node_modules  — esbuild and vitest both run
 ```
 
-Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs`, from the main checkout, without `--apply`), before this task's worktree exists. No preflight requires or authorizes the broad apply, which is `--apply` without `--remove`. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup.
+Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees`, from the main checkout), before this task's worktree exists. That dry run lists worktrees only, without sizes, and ends after about 90 seconds: a row it did not reach reads `skipped`, which is neither `remove` nor a reason to wait. Once the disk check has passed it is advisory, so a run that fails or leaves rows out holds nothing up; name it in the handoff and go on. No preflight requires or authorizes the broad apply, which is `--apply` without `--remove`. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup.
 
 ### Remove finished worktrees
 

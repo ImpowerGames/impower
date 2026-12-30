@@ -5,6 +5,7 @@ import {
   optionalValueAt,
   schemaOptionsAt,
 } from "../getExpectedSelectorTypes";
+import { getCssWideKeyword } from "../../../../../sparkle-style-transformer/src/utils/getCssWideKeyword";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
 import { sameStrings, WRITTEN_VALUES } from "../inputTables";
@@ -30,18 +31,25 @@ export interface AssignedValueType {
   typeOf: string;
   holdsNumber: boolean;
   storyText: boolean;
+  cssText: boolean;
 }
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
+
+// value-level: an already-read string value, a percentage or one CSS function
+const CSS_TEXT = /^\s*(?:[-+]?[\d.]+%|[\w-]+\(.*\))\s*$/s;
+
+const isCssText = (value: string) => getCssWideKeyword(value) !== null || CSS_TEXT.test(value);
 
 export const valueTypeOf = (value: unknown): AssignedValueType => ({
   typeOf: typeof value,
   holdsNumber: typeof value === "string" && holdsNumber(value),
   storyText: storyTextOf(value) !== undefined,
+  cssText: typeof value === "string" && isCssText(value),
 });
 
 const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
-  a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
+  a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText && a?.cssText === b?.cssText;
 
 export const WRITTEN_VALUE_TYPE: DerivedTable<
   readonly [...DeclarationKey, written: string],
@@ -58,7 +66,7 @@ export const WRITTEN_VALUE_TYPE: DerivedTable<
 };
 
 export const satisfiesExpectedType = (assigned: AssignedValueType, expected: ExpectedPropertyValue) =>
-  assigned.typeOf === expected.typeOf ||
+  (assigned.typeOf === expected.typeOf && !expected.plain) ||
   (expected.named && assigned.typeOf === "string") ||
   (expected.typeOf === "number" && assigned.holdsNumber) ||
   (expected.typeOf === "string" && assigned.storyText);
@@ -69,7 +77,15 @@ export interface ExpectedPropertyValue {
   typeOf: string;
   label: string;
   named: boolean;
+  plain: boolean;
+  words: boolean;
 }
+
+const isChoice = (label: string): boolean => label.startsWith("[");
+
+const holdsOnlyWords = (label: string): boolean => isChoice(label) && !label.includes("<");
+
+const holdsOnlyPlainValues = (label: string): boolean => holdsOnlyWords(label.replaceAll("<number>", ""));
 
 export const EXPECTED_PROPERTY_VALUE: DerivedTable<DeclarationKey, ExpectedPropertyValue | undefined> = {
   name: "expectedPropertyValue",
@@ -80,11 +96,8 @@ export const EXPECTED_PROPERTY_VALUE: DerivedTable<DeclarationKey, ExpectedPrope
     if (value == null) return undefined;
     const named = typeof value === "object" && "$type" in value;
     if (typeof value === "object" && !named) return undefined;
-    return {
-      typeOf: typeof value,
-      label: named ? `${value.$type}` : typeof value,
-      named,
-    };
+    const label = named ? `${value.$type}` : typeof value;
+    return { typeOf: typeof value, label, named, plain: holdsOnlyPlainValues(label), words: holdsOnlyWords(label) };
   },
   equal: (a, b) => a?.typeOf === b?.typeOf && a?.label === b?.label && a?.named === b?.named,
 };

@@ -1,2 +1,9 @@
 a-component-s-handler
+a-declared-function
+a-function-in-a-function
+a-function-of-a-table
+a-function-value
 a-handler
+a-local-function
+a-method-of-a-table
+a-stored-function

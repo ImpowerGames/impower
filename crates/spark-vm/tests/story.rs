@@ -23,7 +23,14 @@ mod story {
     }
 
     impl Host for Listening {
-        fn log(&mut self, _level: LogLevel, _text: &str) {}
+        fn log(
+            &mut self,
+            _level: LogLevel,
+            _text: &str,
+            _at: Option<Address>,
+            _warned_before: &[Diagnostic],
+        ) {
+        }
 
         fn unix_time(&mut self) -> f64 {
             0.0
@@ -65,7 +72,7 @@ mod story {
 
     #[test]
     fn a_made_story_stands_ready_and_untouched_at_its_beginning() {
-        let vm = vm_of(&plain_line(), CorpusHost);
+        let vm = vm_of(&plain_line(), CorpusHost::new());
 
         assert_eq!(
             vm.standing(),
@@ -82,7 +89,7 @@ mod story {
 
     #[test]
     fn a_start_places_a_story_that_ended_at_its_beginning_again() {
-        let mut vm = vm_of(&plain_line(), CorpusHost);
+        let mut vm = vm_of(&plain_line(), CorpusHost::new());
         let first = vm.run(&RunOptions::default()).stop;
         assert!(matches!(
             vm.run(&RunOptions::default()).stop,
@@ -110,7 +117,7 @@ mod story {
 
     #[test]
     fn a_start_touches_a_story_that_has_not_run() {
-        let mut vm = vm_of(&plain_line(), CorpusHost);
+        let mut vm = vm_of(&plain_line(), CorpusHost::new());
 
         vm.start(&StartTarget::Beginning).unwrap();
 
@@ -119,7 +126,7 @@ mod story {
 
     #[test]
     fn a_run_on_a_stopped_story_executes_nothing_and_ends_nothing() {
-        let mut vm = vm_of(&plain_line(), CorpusHost);
+        let mut vm = vm_of(&plain_line(), CorpusHost::new());
         vm.run(&RunOptions::default());
         vm.run(&RunOptions::default());
 
@@ -140,7 +147,7 @@ mod story {
 
     #[test]
     fn a_run_counts_the_instructions_it_executed() {
-        let mut vm = vm_of(&plain_line(), CorpusHost);
+        let mut vm = vm_of(&plain_line(), CorpusHost::new());
 
         assert_eq!(
             [
@@ -172,7 +179,7 @@ mod story {
             .position(|words| words == MAKE_TABLE)
             .unwrap();
         program[makes_table + 4] = 3;
-        let mut vm = vm_of(&program, CorpusHost);
+        let mut vm = vm_of(&program, CorpusHost::new());
 
         let run = vm.run(&RunOptions::default());
 
@@ -221,7 +228,7 @@ mod story {
         let refused = Vm::new(
             program.clone(),
             Arc::new(spark_stdlib::library()),
-            CorpusHost,
+            CorpusHost::new(),
             VmOptions::default(),
         );
 
@@ -239,7 +246,7 @@ mod story {
             .position(|words| words == MAKE_TABLE)
             .unwrap();
         program[makes_table + 10] = 2;
-        let mut vm = vm_of(&program, CorpusHost);
+        let mut vm = vm_of(&program, CorpusHost::new());
 
         let run = vm.run(&RunOptions::default());
 

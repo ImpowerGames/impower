@@ -122,7 +122,7 @@ export class LayoutMounts {
     const slot = parent && this.slotOf(parent);
     const element = this._port.createElement(
       slot?.parent ?? parent?.element ?? this._port.layoutsElement(),
-      layoutRoot(this._catalog.layoutRootName(name), this.placeIn(parent, slot)),
+      layoutRoot(name, this.placeIn(parent, slot)),
       slot ? anchorFor(slot) : null,
     );
     this._port.noteLayoutRoot(element, this._catalog.layoutRootLineName(name));

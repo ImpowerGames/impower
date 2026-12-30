@@ -1,0 +1,4 @@
+arr-i-v
+multiple-compound-assignments-don-t-temp-collide
+obj-a-b-v-nested-base
+obj-field-v

@@ -12,7 +12,7 @@ use spark_program::{
 
 use super::Story;
 use super::flow::Position;
-use super::frame::BlockEntry;
+use super::frame::{BlockEntry, MOST_SCOPES};
 use crate::error::{Fault, Raised};
 use crate::native::VmAbort;
 
@@ -154,7 +154,7 @@ impl Story {
         let depth = around.saturating_add(opened);
         self.frames.keep_scopes(kept);
         while self.frames.open_scopes() < depth {
-            if !self.frames.begin_scope() {
+            if !self.frames.begin_scope(self.most(MOST_SCOPES)) {
                 return Err(Raised::StackOverflow.into());
             }
         }

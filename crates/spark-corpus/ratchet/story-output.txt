@@ -18,5 +18,6 @@ story-text-equals-story-text-that-shows-the-same-and-nothing-else
 the-concatenation-of-story-text-keeps-its-parts-and-shows-a-str-cfeb3e2c
 the-length-of-story-text-is-the-bytes-of-the-text-it-shows
 what-a-function-runs-that-is-called-while-a-line-s-end-waits-is-1283a509
+what-a-metamethod-shows-and-what-a-function-that-pcall-calls-sh-013ad5b4
 what-runs-after-a-line-that-offers-its-end-belongs-to-the-next-45536916
 what-runs-between-a-line-that-offers-its-end-and-the-line-that-7a3fd71d

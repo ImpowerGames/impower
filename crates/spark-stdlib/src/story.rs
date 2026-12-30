@@ -85,7 +85,7 @@ fn writable(context: &mut NativeContext<'_>, table: TableId) -> TableId {
 }
 
 /// The values of `table`, in the order of their keys as numbers. A value whose key reads as no number comes after them.
-fn in_order(context: &NativeContext<'_>, table: TableId) -> Vec<Value> {
+fn in_order(context: &mut NativeContext<'_>, table: TableId) -> Vec<Value> {
     let entries = context.entries(table).into_iter();
     let mut entries: Vec<(f64, Value)> = entries
         .map(|(key, value)| (context.number(key).unwrap_or(f64::NAN), value))
@@ -192,7 +192,7 @@ mod tests {
         let made = Vm::new(
             Arc::new(program),
             Arc::new(library),
-            CorpusHost,
+            CorpusHost::new(),
             VmOptions::default(),
         );
         made.unwrap().0

@@ -22,7 +22,7 @@ import { LaterArrivals } from "../utils/laterArrivals";
 import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
-import { nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
+import { hidesPicture, nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
 import type { ImagePort } from "./ImagePort";
 import { SentPictures, type PictureRequest } from "./SentPictures";
 
@@ -760,12 +760,17 @@ export class ImageChannel {
         attributes: { [PRESENCE_ATTRIBUTE]: null },
       });
     }
+    const returns = keepShown && this._parts.timeline.contentsOf(targetEl).has("image");
+    const left = returns ? sequence?.filter((e) => !hidesPicture(e)) : sequence;
+    if (left?.length === 0) {
+      return;
+    }
     this._parts.composer.noteContent("image", [targetEl], true);
     this._parts.composer.flush();
     void this._port.emitSettled(
       WriteImageMessage.type.request({
         target,
-        instructions: sequence ? this.resolve(sequence, true, view, targetEl.name) : [],
+        instructions: left ? this.resolve(left, true, view, targetEl.name) : [],
         instant: true,
         elements: [targetEl.id],
       }),

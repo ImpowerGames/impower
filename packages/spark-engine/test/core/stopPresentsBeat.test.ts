@@ -462,6 +462,48 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
     expect(started()).toBe(1);
   });
 
+  it("keeps a playing line whose music has not loaded waiting through a Step, and starts it once on Resume", async () => {
+    const game = make(
+      [
+        "define audio.theme {",
+        '  src = "https://example.com/theme.wav"',
+        "}",
+        "store mood = 0",
+        "",
+        "scene start",
+        "  ((play music theme)) With music.",
+        "  mood = mood + 1",
+        "  mood = mood + 1",
+        "  Later.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    let loaded!: () => void;
+    vi.spyOn(game.module.assets, "prepareBeat").mockReturnValue(null as never);
+    vi.spyOn(game.module.audio as any, "loadAllAudio").mockReturnValue(
+      new Promise<void>((resolve) => (loaded = resolve)),
+    );
+    const start = vi.spyOn(game.module.audio, "triggerAll");
+    const present = vi.spyOn(game.module.ui, "line");
+    const started = () =>
+      start.mock.calls.filter(([ids]) => ids.length > 0).length;
+    game.start();
+    game.pause();
+    game.step("over");
+    loaded();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(shown(game)?.audio?.music?.length).toBe(1);
+    expect(present).not.toHaveBeenCalled();
+    expect(started()).toBe(0);
+    game.unpause();
+    tick(game);
+    tick(game);
+    expect(present).toHaveBeenCalledOnce();
+    expect(started()).toBe(1);
+  });
+
   it("keeps a held roll on the beat it restored when a beat is still queued there", async () => {
     const game = make(
       "scene start\n  Before. [[play intro]] After.\n  Last.\nend\n",
@@ -603,6 +645,10 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
     game.start();
     const displayed = vi.spyOn(game.module.assets, "onBeatDisplayed");
     game.pause();
+    game.step("over");
+    expect((game as any)._runHistory.run.beats.length).toBe(1);
+    expect(displayed).toHaveBeenCalledOnce();
+    displayed.mockClear();
     for (let i = 0; i < 30 && (game as any)._runHistory.run.beats.length < 2; i += 1) {
       game.step("over");
     }

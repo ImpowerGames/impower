@@ -18,6 +18,7 @@ a-function-whose-end-closes-a-while-is-luau-s-error-where-the-f-e467b8c2
 a-function-whose-end-closes-an-if-is-luau-s-error-where-the-fun-1cd3bee2
 a-function-with-no-end-at-the-end-of-the-file-is-luau-s-error
 a-line-of-text-beginning-with-end-closes-the-function-and-has-a-9d7f3727
+a-misread-end-followed-by-code-and-closed-by-a-later-end-is-not-an-error
 a-narrative-end-that-closes-the-function-has-its-errors-on-its-line
 a-repeat-holding-a-line-that-is-not-a-luau-statement-and-no-unt-36c07061
 a-repeat-holding-a-line-that-is-not-a-luau-statement-in-a-funct-91640e57
@@ -31,6 +32,7 @@ a-root-level-block-s-end-followed-by-a-divert-on-its-line-closes-it
 a-root-level-block-s-end-followed-by-an-assignment-on-its-line-closes-it
 a-root-level-block-s-end-followed-by-an-explicit-statement-on-i-be918c6b
 a-root-level-block-s-end-followed-by-spaces-on-its-line-closes-it
+an-end-after-a-statement-on-the-same-line-closes-the-block
 an-end-for-each-block-closes-them-in-order
 an-if-and-a-function-holding-a-line-that-is-not-a-luau-statemen-f591f1ae
 an-if-and-a-function-holding-a-line-that-is-not-a-luau-statemen-f591f1ae-2
@@ -53,5 +55,6 @@ an-unclosed-top-level-while-loop-at-the-end-of-the-file-is-an-e-e2992525
 an-unclosed-top-level-while-loop-before-a-scene-is-an-error-on-23b321dd
 one-line-blocks-report-nothing
 text-after-a-for-loop-s-end-in-a-scene-is-one-error-on-the-line-d3135933
+text-after-a-for-loop-s-end-in-a-scene-is-one-error-on-the-line-d4142fe6
 text-after-a-while-loop-s-end-in-a-scene-is-one-error-on-the-li-113f8bc1
 well-formed-blocks-report-nothing-and-still-display

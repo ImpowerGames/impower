@@ -1,6 +1,6 @@
 # Previewing a Line
 
-When you put the cursor on a line, the Game Preview runs your story from the top of the scene that line is in, with the starting values you set for that scene (every store at its first value when you set none), and shows what the game would show there. On the way it makes decisions no player sees: it takes an option at every menu, it can force an `if` the game would skip when your line is inside it, and it can leave a long loop before the game would. The route button and the route list show you each of these, so you can tell whether what is on screen is what a player would see.
+When you put the cursor on a line, the Game Preview runs your story from the top of the scene that line is in, with the starting values you set for that scene and the values your last run brought into it (every store at its first value when there are neither), and shows what the game would show there. On the way it makes decisions no player sees: it takes an option at every menu, it can force an `if` the game would skip when your line is inside it, and it can leave a long loop before the game would. The route button and the route list show you each of these, so you can tell whether what is on screen is what a player would see.
 
 ## Playing a beat
 
@@ -14,7 +14,7 @@ With **Play beat audio** off, no beat sound is scheduled and a voiced line's mou
 
 The browser allows no sound until you have clicked or pressed a key in the preview. Until then a beat plays silently, with the mouth following the typed text, and nothing says so; the first click in the preview allows sound from then on.
 
-**Auto-play beats** and **Play beat audio** default to off. In the web editor, both are in **Preview settings**, the gear in the preview's top bar. The Preview section of Settings also has both. In VS Code, both are in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. That menu also holds **Game preview follows cursor**, **Game preview follows played choices** (see Played choices below) and the choice to play as Visual Novel or Interactive Fiction. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
+**Auto-play beats** and **Play beat audio** default to off. In the web editor, both are in **Preview settings**, the gear in the preview's top bar. The Preview section of Settings also has both. In VS Code, both are in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. That menu also holds **Game preview follows cursor**, **Game preview follows played choices and values** (see Played choices and Played values below) and the choice to play as Visual Novel or Interactive Fiction. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
 
 ## Inspecting and auditioning a synth
 
@@ -249,9 +249,13 @@ Press a choice entry's text to see what was played there: the option is marked "
 
 To forget the choice at one menu, press Forget in its entry; in the web editor, the gutter mark's popover has Forget too. Forget played choices, at the foot of the list, forgets every one in the project and leaves your pins. Clear pins leaves the played choices.
 
-**Game preview follows played choices** turns this off and on. It is on to begin with. In the web editor it is in **Preview settings**, the gear in the preview's top bar, below "Game preview follows cursor", and in the same place in the Preview section of Settings. In VS Code it is in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewFollowsPlayed`. While it is off, the preview ignores played choices, and the list, its toggles and the gutter do not show them. Runs are still recorded, so turning it on again shows your latest choices without playing again.
+**Game preview follows played choices and values** turns this off and on, together with the played values of the Starting values tab (see Played values below). It is on to begin with. In the web editor it is in **Preview settings**, the gear in the preview's top bar, below "Game preview follows cursor", and in the same place in the Preview section of Settings. In VS Code it is in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewFollowsPlayed`. While it is off, the preview ignores played choices and played values, and the list, its toggles, the gutter and the Starting values tab do not show them. Runs are still recorded, so turning it on again shows your latest choices and values without playing again.
 
-After you stop, the preview of the line the run ended on follows the run's choices, so it shows the frame the run ended on unless a pin, a forced condition or values from an earlier scene stand in the way. A run that entered the scene from an earlier one can still differ, because the preview starts the scene with its starting values and not with the values that run brought. To see the scene with that run's values, press Load a save at the foot of the Starting values tab and choose the scene's save under Last run (see Saves below).
+After you stop, the preview of the line the run ended on follows the run's choices and starts the scene with the values the run brought into it (see Played values below). So it shows the frame the run ended on, unless:
+
+- a starting value you set, a pin or a forced condition stands in the way;
+- the run entered the scene somewhere other than its top: at a branch or a label, by a tunnel's return, or from a save;
+- the run brought something starting values do not hold, such as what was on screen or playing when it arrived.
 
 Played choices have these limits:
 
@@ -267,9 +271,9 @@ The tab lists what the scene of the line you are previewing can take, in four gr
 - Parameters: each parameter of the scene, or of the branch when the route starts at a branch's top. An unset parameter reads nil, which the tab marks with a warning.
 - Stores: every `store`, and each `store` field of a `define` by its dotted name (`define guide { store mood = 1 }` gives `guide.mood`). A table store lists its fields under it, and a field set on its own applies over the store's first value. A `const` cannot be set.
 - Visits, the counts before the scene starts: each scene, branch and label; each once-only option, by its text and line, with how many times it was taken; and each alternator, by its first alternative and line. Entering the scene adds one to its own count, as it does in a run, and a place given a count above zero reads as visited on the turn before the scene starts.
-- Randomization: the seed. When it is unset, the preview and Play from a line use the seed 0, so a line shows the same random results every time. Setting the seed also resets the last draw, as `math.randomseed` does.
+- Randomization: the seed. When it is unset and your last run left none, the preview and Play from a line use the seed 0, so a line shows the same random results every time. Setting the seed also resets the last draw, as `math.randomseed` does.
 
-Each row shows the value its name starts with in grey. Type a value and press Enter, or leave the field, to set it; × clears it, and Reset all clears every value of the scene. A set row has a bar in its margin, the tab counts the values set, and the line at its foot says how many of the scene's values are set. The search field narrows the list.
+Each row shows the value its name starts with in grey; when the table a field belongs to has a value, the field shows what that value holds there. Type a value and press Enter, or leave the field, to set it; × clears it, and Reset all clears every value of the scene. A set row has a bar in its margin, the tab counts the values set, and the line at its foot says how many of the scene's values are set, such as "1 of 7 values set". The search field narrows the list. Rows your last run filled in look different, and count too (see Played values below).
 
 A value is a literal: a number, a string, `true`, `false`, `nil` or a table, such as `{ name = "Ana", hp = 10 }`, with no expressions. A visit count or a seed is a whole number.
 
@@ -282,11 +286,87 @@ Hover over a badge, or move to it with the keyboard, to read its message. The ta
 
 An option's or an alternator's value is kept on its line, and follows the line as you insert or delete lines above it. Deleting the line leaves the value under "No longer in the script".
 
-Starting values apply wherever a route starts at the top of the scene: the preview, Play from a line, which starts from the preview's route, and the suggestion preview. A Play that started in an earlier scene carries its own values into later scenes, and applies none.
+Starting values apply wherever a route starts at the top of the scene: the preview, Play from a line, which starts from the preview's route, and the suggestion preview. Played values apply there too. A Play that started in an earlier scene carries its own values into later scenes, and applies none of either.
 
-A route always starts at the top of the scene the line is in, with the scene's parameters from its starting values; an unset parameter reads nil, as it does when a divert enters the scene without arguments. A line in the start scene starts at the story's start, which is the top of that scene.
+A route always starts at the top of the scene the line is in, with the scene's parameters from its starting values and its played values; a parameter with neither reads nil, as it does when a divert enters the scene without arguments. A line in the start scene starts at the story's start, which is the top of that scene.
 
 A line in a branch the scene never enters, one that only a divert from elsewhere enters, starts at the top of that branch, with the branch's parameters from the branch's own starting values; the tab then lists the branch's parameters. When such a branch is entered only as a tunnel, its `->->` has nothing to return to in the preview, so it ends the run as `done` does, in the preview and in Play from a line, and the route list's last entry reads "Tunnel ends here, with nothing to return to in the preview". A `->->` that names where to go on, such as `->-> outer.last(k + 1)`, goes there.
+
+### Played values
+
+The preview also remembers the values your last run brought into each scene, and starts the scene with them when the game is stopped. Play this script from line 9, choose "Sit." and click once:
+
+```sparkdown
+store trust = 0
+
+define character.INSPECTOR {
+  name = "Inspector"
+}
+
+scene start
+  INSPECTOR:
+    Sit down.
+  choose
+    * [Sit.]
+      trust += 2
+    * [Stay standing.]
+      trust -= 1
+  end
+  -> interrogation("nine")
+end
+
+scene interrogation(hour)
+  INSPECTOR:
+    Where were you at {hour}?
+  if trust > 0 then
+    INSPECTOR:
+      Take your time.
+  else
+    INSPECTOR:
+      Quickly.
+  end
+end
+```
+
+Stop, and the preview of line 21 shows "Where were you at nine?". Without the run it would show "Where were you at nil?". The preview reaches line 24 with nothing forced, because the run made `trust` 2.
+
+Each value of a scene is, in this order:
+
+1. the value you set;
+2. else the value your last run brought into the scene;
+3. else its first value.
+
+This is decided row by row. Set `trust` to -1 here, and `hour` still reads "nine". Played values are used only to start a scene; while you play, the run's own values count.
+
+A run records a scene when it arrives at the scene's top by a divert (`-> name`), a tunnel (`-> name ->`) or a thread (`<- name`), before the scene's first line runs. It records the scene's parameters, every store, every visit count and the turn of each place's last visit, the turn count, and where the random sequence stands. A value that equals its first value is not recorded, and the scene then starts with that first value; the seed is recorded whenever the run has drawn a random number.
+
+- Starting in a scene is not arriving at it, whether you play from a line or from a save. Nor is a tunnel's return, or going to a branch or a label. A branch that starts at its own top has no played values.
+- A scene the route passes on its way to the line you play from is not recorded. A scene the run enters after that line is, even when it shows no line of its own.
+- When the run arrives at a scene again, the last arrival counts. It replaces everything played for that scene. Scenes the run does not arrive at keep what an earlier run brought.
+- The values are kept when the run ends, however it ends, so a run you stop early keeps the scenes it reached.
+
+Like starting values, played values are kept for you in this project, and are never written into the project's files. The value of an option or an alternator follows its line as you edit, and is dropped when you delete the line. A played value whose name is no longer in the script is ignored and not listed.
+
+In the tab, a played row has a dotted bar in its margin and the word "played" at the end of its field. Hover over the field to read "The value your last run brought into this scene. A value you set takes priority." On a visit count, that begins with when the place was last visited: here "Visited 1 time, 1 turn before this scene." for `start`, and "Visited 1 time, on the turn this scene starts." for "Sit.", the option that led here. A played value of another type than its store's shows the same warning badge as one you set, and still applies.
+
+While played values are in effect, the tab counts them with the values you set, and the line at its foot gives both: "0 set, 4 played, of 7 values". A row you set over a played value counts as set.
+
+To forget played values:
+
+- × on a played row, titled "Forget", forgets that one value. The row is then unset.
+- "Forget played values", at the tab's foot, forgets every played value of this scene and leaves the values you set.
+- "Reset all" clears the values you set and forgets the scene's played values.
+
+× on a row you set over a played value is titled "Clear, and the played value applies again", and does that.
+
+The turn count and the random sequence go on from the run:
+
+- `count.turns()` on the scene's first line reads what the run read there, and `count.turns(-> place)` reads the turns since the run last visited the place. A visit count you set reads as visited on the turn before the scene starts.
+- The first random result in the scene is the one the run got. The seed's row then says "Random results go on from where your last run was when it entered this scene. A seed you set restarts the sequence."
+
+When a run's values could not be kept, the line at the tab's foot reads "Played values could not be saved.", and the preview goes on with the played values from before that run.
+
+**Game preview follows played choices and values** turns played values off and on, with the played choices (see Played choices above).
 
 ## Saves
 
@@ -298,13 +378,13 @@ A save holds a moment of a Play: where the story stands, every value it holds an
 
 Each row has Play from here, and a menu of Edit values, Rename and Delete. With no saves, the menu reads "No saves yet".
 
-Play from here plays on from the save's line with what was on screen, with the save's own values and seed. Starting values and pins do not apply to it.
+Play from here plays on from the save's line with what was on screen, with the save's own values and seed. Starting values, played values and pins do not apply to it.
 
 Edit values shows the save's values in the menu's place: its stores, visits and seed, as the Starting values tab lists them, and under "Locals at line N" the locals and parameters of every call open where the save was made. A row is marked when its value differs from its first value, and the line at the foot counts them. A changed value is written into the save, which keeps its line and what was on screen. The back arrow or Escape returns to the list.
 
 When the line a save was made on is deleted, the row says "Its line is gone" and Play from here is off. Its values can still be read and loaded, since they are kept by name.
 
-Load a save, at the foot of the Starting values tab, replaces the scene's starting values with a save's: its stores, its visit counts and its seed, and the scene's parameters when the save was made in that scene. A value equal to its first value stays unset, and the save's own entry into the scene is not counted as a visit before it starts. The line at the tab's foot says how many values were loaded and from which save, with Undo to put back the values before. Editing the save later leaves the scene's values as they are. With no saves, Load a save is off.
+Load a save, at the foot of the Starting values tab, replaces the scene's starting values with a save's: its stores, its visit counts and its seed, and the scene's parameters when the save was made in that scene. A value equal to its first value stays unset, unless its row has a played value: that row is set to the first value, so that the scene starts as the save had it. The save's own entry into the scene is not counted as a visit before it starts. The line at the tab's foot says how many values were loaded and from which save, with Undo to put back the values before. Neither changes a played value. Editing the save later leaves the scene's values as they are. With no saves, Load a save is off.
 
 ## An example
 

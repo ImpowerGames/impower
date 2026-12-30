@@ -12,6 +12,7 @@ export type MovedStyles = WeakMap<Element, Set<string>>;
 export interface LeavingLook {
   old: HTMLElement;
   held(el: Element, name: string): string | undefined;
+  own: readonly string[];
 }
 
 const LEAVING = "[data-leaving]";
@@ -51,12 +52,17 @@ const counterparts = (old: Element, element: HTMLElement): [Element, HTMLElement
   return [[old, element], ...pairs];
 };
 
+const alone = (element: HTMLElement): [Element, HTMLElement][] => [
+  [element, element],
+  ...Array.from(element.children).filter(isElement).flatMap(alone),
+];
+
 const within = (animations: readonly Animation[], element: Element): Animation[] =>
   animations.filter((animation) => effectOf(animation)?.target === element && !effectOf(animation)?.pseudoElement);
 
-const lookOf = (old: Element, element: HTMLElement, held: LeavingLook["held"], moved: MovedStyles, begun: readonly Animation[], view: Window): [string, string][] => {
+const lookOf = (old: Element, element: HTMLElement, held: LeavingLook["held"], names: Iterable<string>, begun: readonly Animation[], view: Window): [string, string][] => {
   const own = within(begun, element);
-  const properties = new Set([...(moved.get(old) ?? []), ...own.flatMap((animation) => transitionOf(animation) ?? [])]);
+  const properties = new Set([...names, ...own.flatMap((animation) => transitionOf(animation) ?? [])]);
   own.filter((animation) => !transitionOf(animation)).flatMap(animatedBy).forEach((name) => properties.delete(name));
   const style = view.getComputedStyle(old);
   return [...properties].map((name) => [name, held(old, name) ?? style.getPropertyValue(name)]);
@@ -91,18 +97,25 @@ const startAt = (root: HTMLElement, continued: readonly Continued[]): void => {
   animationsWithin(root);
 };
 
-export const continueLook = ({ old, held }: LeavingLook, element: HTMLElement, moved: MovedStyles): void => {
+export const continueLook = (
+  { old, held, own }: LeavingLook,
+  element: HTMLElement,
+  moved: MovedStyles,
+  standing: { has(animation: Animation): boolean },
+): void => {
   const view = element.ownerDocument.defaultView;
   if (!view || !(element as Animated).getAnimations) {
     return;
   }
-  const pairs = counterparts(old, element);
+  const itself = old === element;
+  const pairs = itself ? alone(element) : counterparts(old, element);
   noteMoved(moved, animationsWithin(old));
-  const begun = animationsWithin(element);
+  const begun = animationsWithin(element).filter((animation) => !itself || !transitionOf(animation) || !standing.has(animation));
   for (const [from, to] of pairs) {
     begun.filter((animation) => effectOf(animation)?.target === to && effectOf(animation)?.pseudoElement).forEach((animation) => startPseudo(animation, from, view));
   }
-  const continued = pairs.map(([from, to]) => ({ element: to, look: lookOf(from, to, held, moved, begun, view) }));
+  const namesOf = (from: Element): Iterable<string> => (itself ? (from === old ? own : []) : (moved.get(from) ?? []));
+  const continued = pairs.map(([from, to]) => ({ element: to, look: lookOf(from, to, held, namesOf(from), begun, view) }));
   for (const { element: to, look } of continued) {
     const taken = new Set(look.map(([name]) => name));
     cancelTransitions(within(begun, to).filter((animation) => taken.has(transitionOf(animation) ?? "")));

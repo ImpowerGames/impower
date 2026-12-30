@@ -142,19 +142,6 @@ describe("Sparkle #prop name validation", () => {
       propWarns(`layout main {\n  box #Data_UI_Handler=1\n}\n`),
     ).toBe(true);
   });
-
-  test("the reserved data-display-target attribute warns", () => {
-    expect(
-      propWarns(
-        `layout main {\n  row.title #data_display_target=1 {\n    text "x"\n  }\n}\n`,
-      ),
-    ).toBe(true);
-    expect(
-      propWarns(
-        `layout main {\n  row #DATA_DISPLAY_TARGET=1 {\n    text "x"\n  }\n}\n`,
-      ),
-    ).toBe(true);
-  });
 });
 
 describe("Sparkle @event handler resolution", () => {

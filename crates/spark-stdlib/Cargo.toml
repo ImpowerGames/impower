@@ -8,9 +8,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+libm.workspace = true
 spark-vm.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 spark-corpus.workspace = true
 spark-program.workspace = true
 

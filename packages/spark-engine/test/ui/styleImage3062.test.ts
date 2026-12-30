@@ -25,7 +25,7 @@ define config.ui {
 replace layout textbox {
   textbox {
     box { image }
-    textboxcontent {
+    body {
       slot { dialogue | action | title | heading | transitional | exchange }
     }
   }

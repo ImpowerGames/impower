@@ -52,6 +52,7 @@ pub(crate) struct Globals {
     shadowing: u64,
     table: Option<TableId>,
     metatable_set: bool,
+    environment_given: bool,
 }
 
 impl Globals {
@@ -202,16 +203,25 @@ impl Globals {
         self.shadowing & (1 << bit) != 0
     }
 
-    /// The table a script reads its globals through, which is made when it is first asked for and is the same one from then on.
-    pub(crate) fn table(&mut self, heap: &mut Heap) -> TableId {
-        match self.table {
-            Some(table) => table,
-            None => {
-                let table = heap.new_table(Table::new());
-                self.table = Some(table);
-                table
-            }
-        }
+    /// The name of the global in `slot`.
+    pub(crate) fn name(&self, slot: GlobalSlot) -> Option<StringId> {
+        self.slots.get(slot.index()).map(|global| global.name)
+    }
+
+    /// The slot after `slot`, or the first where that is `None`. `None` past the last.
+    pub(crate) fn slot_after(&self, slot: Option<GlobalSlot>) -> Option<GlobalSlot> {
+        let next = slot.map_or(0, |slot| slot.index().saturating_add(1));
+        GlobalSlot::at(next).filter(|slot| slot.index() < self.slots.len())
+    }
+
+    /// The table a script reads its globals through, or `None` until the story has made it.
+    pub(crate) const fn table(&self) -> Option<TableId> {
+        self.table
+    }
+
+    /// Reads the globals through `table` from now on.
+    pub(crate) const fn set_table(&mut self, table: TableId) {
+        self.table = Some(table);
     }
 
     /// Whether `table` is the table a script reads its globals through.
@@ -225,10 +235,22 @@ impl Globals {
         table.is_some_and(Table::is_frozen)
     }
 
-    /// Whether a script froze the table of globals or gave it a metatable. A write of a global by its name then goes the way a write through the table goes, and a read that finds nothing asks the table, as Luau reads and writes a global. `false` for a story whose script never read the table, which is how a story that leaves the table alone pays nothing for it.
+    /// Whether a script froze the table of globals or gave it a metatable. A write of a global by its name then goes the way a write through the table goes, and a read that finds nothing asks the table, as Luau reads and writes a global. The metatable the table begins with takes no write and gives the library alone, so it guards nothing. `false` for a story whose script never read the table, which is how a story that leaves the table alone pays nothing for it.
     pub(crate) fn is_guarded(&self, heap: &Heap) -> bool {
         let table = self.table.and_then(|table| heap.table(table));
-        table.is_some_and(|table| table.is_frozen() || table.metatable().is_some())
+        table.is_some_and(|table| {
+            table.is_frozen() || (self.metatable_set && table.metatable().is_some())
+        })
+    }
+
+    /// Notes that a script was given the table of globals as the environment of its functions.
+    pub(crate) const fn note_environment(&mut self) {
+        self.environment_given = true;
+    }
+
+    /// Whether a name that linking found imported is what the library holds under it. Luau resolves such a name when the script loads, and reads every name through the table of globals once a script was given that table as an environment, by `getfenv`, since it may then write anything there.
+    pub(crate) const fn keeps_imports(&self) -> bool {
+        !self.environment_given
     }
 
     /// Notes that a script gave the table of globals a metatable, or took its metatable away.
@@ -236,7 +258,7 @@ impl Globals {
         self.metatable_set = true;
     }
 
-    /// Whether the library stands behind the table of globals, so that the table gives the library function of a name it holds nothing under. Luau's table of globals reaches its library through the metatable it begins with, so the library stands there until a script gives the table a metatable or takes its metatable away, and from then on the table gives only what the script's metatable gives.
+    /// Whether the library stands behind the table of globals, so that the table gives what the library holds under a name it holds nothing under itself. The table reaches the library through the metatable it begins with, so the library stands there until a script gives the table a metatable or takes its metatable away, and from then on the table gives only what the script's metatable gives.
     pub(crate) const fn gives_library(&self) -> bool {
         !self.metatable_set
     }
@@ -279,7 +301,7 @@ mod tests {
     use alloc::boxed::Box;
 
     use super::{Globals, referred};
-    use crate::heap::Heap;
+    use crate::heap::{Heap, Table};
     use crate::value::Value;
     use crate::vm::link::GlobalName;
 
@@ -397,11 +419,14 @@ mod tests {
     fn the_table_of_globals_is_one_table() {
         let mut heap = Heap::new();
         let mut globals = Globals::new(&[], &mut heap);
+        assert_eq!(globals.table(), None);
+        let table = heap.new_table(Table::new());
 
-        let table = globals.table(&mut heap);
+        globals.set_table(table);
 
-        assert_eq!(globals.table(&mut heap), table);
+        assert_eq!(globals.table(), Some(table));
         assert!(globals.is_table(table));
+        assert!(!globals.is_table(heap.new_table(Table::new())));
     }
 
     #[test]
@@ -446,11 +471,15 @@ mod tests {
     fn the_library_stands_behind_the_table_of_globals_until_its_metatable_is_set() {
         let mut heap = Heap::new();
         let mut globals = Globals::new(&[], &mut heap);
-        globals.table(&mut heap);
+        let mut table = Table::new();
+        table.set_metatable(Some(heap.new_table(Table::new())));
+        globals.set_table(heap.new_table(table));
         assert!(globals.gives_library());
+        assert!(!globals.is_guarded(&heap));
 
         globals.note_metatable();
 
         assert!(!globals.gives_library());
+        assert!(globals.is_guarded(&heap));
     }
 }
