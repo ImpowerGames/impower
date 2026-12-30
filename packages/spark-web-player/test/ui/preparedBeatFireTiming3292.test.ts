@@ -390,7 +390,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const start = new ToldStart();
     let fade = NaN;
     const prepared = new PreparedStart<string>({
-      hold: { pose: () => {}, open: (at?: number) => (fade = at === undefined ? now : at - FRAME) } as never,
+      hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
       morphs: () => ({ told: start, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
       view: () => window,
       now: () => now,

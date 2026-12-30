@@ -68,7 +68,7 @@ const run = async (timing: KeyframeAnimationOptions, way: Way = "open", waits = 
         if (way === "release") {
           hold.release();
         } else {
-          hold.open(start);
+          hold.open(start, true);
         }
         if (way === "pause") {
           hold.pause();
@@ -165,12 +165,12 @@ describe("in Chromium, a motion that stands at its first step until its line sta
         hold.pause(now());
         await frames(30);
         if (starts === "during it") {
-          hold.open(now() + 1000 / 60);
+          hold.open(now());
         }
         const paused = Number(animation.currentTime);
         hold.resume(now());
         if (starts === "after the pause") {
-          hold.open(now() + 1000 / 60);
+          hold.open(now());
         }
         await frames(1);
         const next = Number(animation.currentTime);
@@ -183,6 +183,53 @@ describe("in Chromium, a motion that stands at its first step until its line sta
       expect(seen.later).toBeGreaterThan(3 * STEP_MS);
     } finally {
       await context.close();
+    }
+  }, 60_000);
+
+  test.each(["once it is let go", "before it is let go"] as const)("waits out the rest of the time to its line's start after a pause that comes %s", async (pauses) => {
+    const page = await browser.newPage();
+    try {
+      await page.addScriptTag({ content: script });
+      const seen = await page.evaluate(async (pauses) => {
+        const now = () => Number(document.timeline.currentTime);
+        const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+        const el = document.body.appendChild(document.createElement("div"));
+        await frame();
+        await frame();
+        const hold = new (window as any).AnimationHold();
+        const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "both" });
+        hold.gate();
+        void hold.add(animation);
+        hold.pose();
+        const paused = now();
+        if (pauses === "before it is let go") {
+          hold.pause(paused);
+        }
+        hold.open(paused + 90, true);
+        hold.pause(paused);
+        for (let i = 0; i < 12; i += 1) {
+          await frame();
+        }
+        const stood = Number(animation.currentTime);
+        const resumed = now();
+        hold.resume(resumed);
+        const early: number[] = [];
+        while (now() < resumed + 400) {
+          if (now() < resumed + 90) {
+            early.push(Number(animation.currentTime));
+          }
+          await frame();
+        }
+        return { stood, early, start: Number(animation.startTime) - resumed };
+      }, pauses);
+      expect(seen.stood).toBeCloseTo(STEP_MS, 1);
+      expect(seen.early.length).toBeGreaterThan(2);
+      for (const time of seen.early) {
+        expect(time).toBeCloseTo(STEP_MS, 1);
+      }
+      expect(seen.start).toBeCloseTo(90 - STEP_MS, 0);
+    } finally {
+      await page.close();
     }
   }, 60_000);
 
@@ -203,11 +250,14 @@ describe("in Chromium, a motion that stands at its first step until its line sta
           hold.gate();
           void hold.add(animation);
           hold.pose();
-          return Number(animation.currentTime);
+          const posed = Number(animation.currentTime);
+          hold.open(Number(document.timeline.currentTime));
+          return [posed, Number(animation.currentTime)];
         },
         { timing, rate, from },
       );
-      expect(time).toBeCloseTo(stands, 2);
+      expect(time[0]).toBeCloseTo(stands, 2);
+      expect(time[1]).toBeCloseTo(stands, 2);
     } finally {
       await page.close();
     }

@@ -53,9 +53,10 @@ export class PreparedStart<Batch> {
     }
     const host = this._host;
     host.fired(armed.batch);
+    const told = armed.at !== undefined;
     const at = this.startOf(armed);
     tickAround(host.morphs()?.bending() ?? []);
-    host.hold.open(at === undefined ? undefined : at + PREPARED_FRAME_MS + host.lag(), armed.at !== undefined);
+    host.hold.open(at === undefined ? undefined : at + (told ? PREPARED_FRAME_MS : 0) + host.lag(), told);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
 

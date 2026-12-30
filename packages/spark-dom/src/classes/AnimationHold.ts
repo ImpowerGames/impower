@@ -37,6 +37,8 @@ export default class AnimationHold {
 
   protected _restarts = new Map<Animation, number>();
 
+  protected _waits = new Map<Animation, number>();
+
   protected _restartTimer?: ReturnType<typeof setTimeout>;
 
   protected _restartFrame?: number;
@@ -79,6 +81,7 @@ export default class AnimationHold {
   retime(animation: Animation, startTime: number): void {
     animation.startTime = startTime;
     this._restarts.delete(animation);
+    this._waits.delete(animation);
     const reached = this._animations.get(animation);
     if (this._held && reached) {
       this._gated?.delete(animation);
@@ -106,6 +109,9 @@ export default class AnimationHold {
       const begun = this._begun.has(animation);
       const from = begun ? this.beginFrom(animation, start, told) : this.startFrom(animation, start, told, pauses);
       if (this._held) {
+        if (begun) {
+          this.keepWait(animation, from, this.paintedTime(animation));
+        }
         continue;
       }
       if (begun) {
@@ -128,6 +134,7 @@ export default class AnimationHold {
     for (const [animation, reached] of this._animations) {
       const now = at ?? this.now(animation);
       this.hold(animation, reached, this.position(animation, now));
+      this.keepWait(animation, this._restarts.get(animation), now);
     }
     this._restarts.clear();
     this.stopWaiting();
@@ -155,9 +162,16 @@ export default class AnimationHold {
     this.prune();
     for (const animation of this._animations.keys()) {
       if (!this._gated?.has(animation)) {
-        this.restartOnceShown(animation, at ?? this.now(animation));
+        const from = at ?? this.now(animation);
+        const wait = this._waits.get(animation);
+        if (from !== undefined && wait !== undefined) {
+          this.restartOnceShown(animation, from + wait, 0);
+        } else {
+          this.restartOnceShown(animation, from);
+        }
       }
     }
+    this._waits.clear();
     this.awaitRestarts();
   }
 
@@ -176,6 +190,12 @@ export default class AnimationHold {
       if ("transitionProperty" in animation && animation.startTime == null && animation.playState === "running" && !this._animations.has(animation)) {
         void this.add(animation).catch(() => undefined);
       }
+    }
+  }
+
+  protected keepWait(animation: Animation, at: number | undefined, now: number | undefined): void {
+    if (at !== undefined && now !== undefined && at > now && animation.playbackRate > 0) {
+      this._waits.set(animation, at - now);
     }
   }
 
@@ -214,7 +234,8 @@ export default class AnimationHold {
     if (start === undefined || now === undefined || animation.playState !== "paused") {
       return now;
     }
-    const at = !told && this._timed.has(animation) ? this.begunAt(animation, now) : start;
+    const untold = this._timed.has(animation) ? this.begunAt(animation, now) : start + FRAME_MS;
+    const at = told ? start : untold;
     if (at > now) {
       return at;
     }
