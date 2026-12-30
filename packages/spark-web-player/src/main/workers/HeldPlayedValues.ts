@@ -41,6 +41,9 @@ export class HeldPlayedValues {
       return;
     }
     const run = game.playedValuesOf(arrivals);
+    if (Object.keys(run).length === 0) {
+      return;
+    }
     this._unreported = { run };
     this._held = recordPlayedValues(held, run);
     if (this._follows && JSON.stringify(this._held) !== JSON.stringify(held)) {

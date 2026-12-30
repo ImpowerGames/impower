@@ -123,18 +123,24 @@ describe("a route view the host shows", () => {
       ...events,
       onSet: (...args: unknown[]) => calls.push(["set", ...args]),
       onClear: (...args: unknown[]) => calls.push(["clear", ...args]),
+      onForget: (...args: unknown[]) => calls.push(["forget", ...args]),
+      onForgetAll: () => calls.push(["forgetAll"]),
       onDraft: (...args: unknown[]) => calls.push(["draft", ...args]),
       onResetAll: () => calls.push(["resetAll"]),
       onSearch: (...args: unknown[]) => calls.push(["search", ...args]),
     };
     p.act({ kind: "values", event: { kind: "set", key: "trust", value: "2" } });
     p.act({ kind: "values", event: { kind: "clear", key: "trust" } });
+    p.act({ kind: "values", event: { kind: "forget", key: "trust" } });
+    p.act({ kind: "values", event: { kind: "forgetAll" } });
     p.act({ kind: "values", event: { kind: "draft", key: "trust", text: "3" } });
     p.act({ kind: "values", event: { kind: "resetAll" } });
     p.act({ kind: "values", event: { kind: "search", search: "tr" } });
     expect(calls).toEqual([
       ["set", "trust", "2"],
       ["clear", "trust"],
+      ["forget", "trust"],
+      ["forgetAll"],
       ["draft", "trust", "3"],
       ["resetAll"],
       ["search", "tr"],

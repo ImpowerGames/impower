@@ -132,7 +132,7 @@ function ValueField({
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             commit(e.currentTarget);
-          } else if (e.key === "Escape" && e.currentTarget.value !== kept) {
+          } else if (e.key === "Escape" && (row.typed || e.currentTarget.value !== kept)) {
             e.stopPropagation();
             events.onDraft(row.key, null);
           }

@@ -300,8 +300,10 @@ describe("the played values", () => {
     expect(shownPlayed(kept())).toBeUndefined();
   });
 
-  test("a field's text that is its played value is no text of its own, and an emptied played field holds that it is empty", () => {
-    let state = drafted(kept({}, PLAYED), S, "store:trust", "");
+  test("a played field holds what is typed in it, its played value and nothing included, until the text goes back", () => {
+    let state = drafted(kept({}, PLAYED), S, "store:trust", "2");
+    expect(view(state).drafts).toEqual({ "store:trust": "2" });
+    state = drafted(state, S, "store:trust", "");
     expect(view(state).drafts).toEqual({ "store:trust": "" });
     state = drafted(state, S, "store:trust", null);
     expect(state.fields.size).toBe(0);
@@ -372,6 +374,22 @@ describe("the played values", () => {
     expect(heldPlayed(stale)).toEqual(after);
     expect(heldPlayed(runAnswered(stale, recorded.edit, true))).toEqual(after);
     expect(heldPlayed(runAnswered(stale, recorded.edit, false))).toEqual(PLAYED);
+  });
+
+  test("a forget made before the host has a run's record waits for that record", () => {
+    const run: PlayedValues = {
+      [S]: { values: { "param:hour": '"nine"', "store:trust": "2" } },
+    };
+    const recorded = runRecorded(kept({}, {}), run);
+    const sent = changed(recorded.state, S, {}, { keys: ["store:trust"] });
+    const stale = hostSent(sent.state, {}, {});
+    expect(playedIn(stale)).toEqual({ "param:hour": '"nine"' });
+    const saved = runAnswered(hostSent(stale, {}, run), recorded.edit, true);
+    expect(playedIn(saved)).toEqual({ "param:hour": '"nine"' });
+    const refused = answered(saved, S, sent, false);
+    expect(playedIn(refused)).toEqual(run[S]!.values);
+    expect(view(refused).unsaved).toEqual({ "store:trust": "2" });
+    expect(playedIn(answered(saved, S, sent, true))).toEqual({ "param:hour": '"nine"' });
   });
 
   test("a forget the host sent after a run's record is not undone when that record is answered", () => {

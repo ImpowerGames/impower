@@ -5,8 +5,9 @@ import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/pro
 import { INTERROGATION, lineWith } from "@impower/spark-engine/test/harness/playedRuns";
 import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { HeldPlayedValues } from "../../src/main/workers/HeldPlayedValues";
 import { PlayMessage } from "../../src/main/workers/messages/PlayMessage";
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";
 import { putAtStartPoint } from "../../src/main/workers/putAtStartPoint";
@@ -854,6 +855,19 @@ const valueRecords = (h: any) =>
     )
     .map((m: any) => m.result.playedValues);
 
+const ROUNDS = [
+  "store trust = 0",
+  "",
+  "scene start",
+  '  -> round("one")',
+  "end",
+  "",
+  "scene round(n)",
+  "  Round {n}.",
+  '  -> round("two")',
+  "end",
+];
+
 const DIVERTS = [
   "store trust = 0",
   "",
@@ -863,6 +877,23 @@ const DIVERTS = [
   "",
   "scene interrogation(hour)",
   "  Where were you at {hour}?",
+  "  Go on.",
+  "end",
+];
+
+const LAPS = [
+  "store laps = 0",
+  "",
+  "scene start",
+  '  -> lap("one")',
+  "end",
+  "",
+  "scene lap(n)",
+  "  laps += 1",
+  "  if laps < 3 then",
+  '    -> lap("again")',
+  "  end",
+  "  Lap {n}.",
   "  Go on.",
   "end",
 ];
@@ -1074,6 +1105,66 @@ describe("PLAY and the played values", () => {
     });
   }, 120_000);
 
+  it("a restart starts on the run's values though the worker took older ones after it stopped the run", async () => {
+    const at = lineWith(ROUNDS, "Round {n}.");
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      host.answering = new Promise<void>(() => {});
+      await playTo(h, at, []);
+      for (let i = 0; i < 20 && !h.playing().sceneArrivals.has("round"); i++) {
+        h.playing().clickedToContinue();
+        await h.tick(1000 / 60, 2);
+      }
+      expect([...h.playing().sceneArrivals.keys()]).toEqual(["round"]);
+      const report = HeldPlayedValues.prototype.report;
+      const reported = vi
+        .spyOn(HeldPlayedValues.prototype, "report")
+        .mockImplementationOnce(function (this: HeldPlayedValues) {
+          void h.controller.handleSetStartingValues(
+            SetStartingValuesMessage.type.request({
+              values: { round: { "store:trust": "1" } },
+              played: {},
+            }),
+          );
+          return report.call(this);
+        });
+      const before = h.toRouter.length;
+      try {
+        expect(await h.controller.restartGame()).toBe(true);
+        await settle(40);
+        expect(reported).toHaveBeenCalled();
+      } finally {
+        reported.mockRestore();
+      }
+      const restarted = writtenText(h.toRouter.slice(before));
+      expect(restarted).toContain("Round two.");
+      expect(restarted).not.toContain("Round nil.");
+    }, ROUNDS, at);
+  }, 120_000);
+
+  it("a run whose scenes are all gone from the script is not sent to the host", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playSat(h);
+      const line = lineWith(INTERROGATION, "scene interrogation");
+      const divert = lineWith(INTERROGATION, "-> interrogation");
+      await h.edit(
+        [line, divert].map((at) => {
+          const character = INTERROGATION[at]!.indexOf("interrogation");
+          return {
+            range: {
+              start: { line: at, character },
+              end: { line: at, character: character + "interrogation".length },
+            },
+            text: "questioning",
+          };
+        }),
+      );
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(valueRecords(h)).toEqual([undefined]);
+      expect(host.requests).toEqual([]);
+    });
+  }, 120_000);
+
   it("records the lines an edit made while playing moved its options to", async () => {
     await withValues({ values: {}, played: {} }, async (h, host) => {
       await playSat(h);
@@ -1170,4 +1261,18 @@ describe("PLAY and the played values", () => {
     },
     120_000,
   );
+
+  it("records a scene that runs PLAY's own line again on its way to the first line it shows", async () => {
+    const line = lineWith(LAPS, "laps += 1");
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playTo(h, line, []);
+      expect(writtenText(h.toRouter)).toContain("Lap again.");
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(host.lists.played!["lap"]!.values).toMatchObject({
+        "param:n": '"again"',
+        "store:laps": "2",
+      });
+    }, LAPS, line);
+  }, 120_000);
 });

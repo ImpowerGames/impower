@@ -56,7 +56,7 @@ window.routeValueSizes = {
             onToggle={ignore}
             onShowLine={ignore}
             onTab={ignore}
-            values={{ onSet: ignore, onClear: ignore, onDraft: ignore, onResetAll: ignore, onSearch: ignore }}
+            values={{ onSet: ignore, onClear: ignore, onForget: ignore, onForgetAll: ignore, onDraft: ignore, onResetAll: ignore, onSearch: ignore }}
             onChangePins={ignore}
             onPinLastRun={ignore}
           />

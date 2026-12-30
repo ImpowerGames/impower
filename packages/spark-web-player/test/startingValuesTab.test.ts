@@ -760,6 +760,32 @@ describe("the Starting values tab after a run", () => {
   });
   const UNSET = { text: "", played: false, set: false, tag: null, clear: null };
 
+  test("Escape drops text typed back to the played value, and Enter sets it", async () => {
+    const p = await onValuesTab({}, played());
+    const typeBack = () => {
+      for (const text of ["20", "2"]) {
+        const field = p.input("store:trust");
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    };
+    const press = (key: string) =>
+      p.input("store:trust").dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+    typeBack();
+    press("Escape");
+    expect(p.routeList.hidden).toBe(false);
+    press("Enter");
+    await settle();
+    expect(p.changes()).toEqual([]);
+    expect(look(p, "store:trust").played).toBe(true);
+    typeBack();
+    press("Enter");
+    await settle();
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", set: true, tag: null });
+  });
+
   test("marks each played row, counts them, and leaves a row the run brought no value for as it was", async () => {
     const p = await onValuesTab({}, played());
     for (const [key, text] of Object.entries(played()["interrogation"]!.values)) {

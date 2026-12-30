@@ -409,6 +409,8 @@ export class GamePlayerController {
 
   protected _playedNotSaved = false;
 
+  protected _valuesUnanswered = 0;
+
   protected _valuesShownStart?: string;
 
   protected _valuesSearch = "";
@@ -1318,19 +1320,21 @@ export class GamePlayerController {
       this.renderRoute();
       return;
     }
-    if (this._options?.playedValues) {
+    if (this._options?.playedValues && this._valuesUnanswered === 0) {
       this._options.playedValues = recordPlayedValues(this._options.playedValues, record.run);
     }
     const { state, edit } = runRecorded(this._valueFields, record.run);
     this._valueFields = state;
     this._playedNotSaved = false;
     this.renderRoute();
+    const telling = this.applyStartingValues();
     let saved = true;
     try {
       await this.requestHost(RecordPlayedValuesMessage.type, { played: record.run });
     } catch {
       saved = false;
     }
+    await telling;
     this._valueFields = runAnswered(this._valueFields, edit, saved);
     this._playedNotSaved ||= !saved;
     this.renderRoute();
@@ -2740,10 +2744,13 @@ export class GamePlayerController {
     }
     const starts = appliedStartingValues(told) !== appliedStartingValues(next);
     this._options = Object.assign(this._options ?? {}, held);
+    this._valuesUnanswered += 1;
     try {
       await this.askWorkerGame(SetGameStartingValuesMessage.type, next);
     } catch (e) {
       reportUnlessRestarted(e);
+    } finally {
+      this._valuesUnanswered -= 1;
     }
     return starts;
   }

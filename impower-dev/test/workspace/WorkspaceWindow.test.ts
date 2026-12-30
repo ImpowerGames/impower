@@ -2128,7 +2128,13 @@ describe("Starting values", () => {
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
     const first = load();
     first.recordPlayedValues({ interrogation: INTERROGATION });
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await vi.waitFor(
+      () =>
+        expect(savedWorkspaceState().debug.playedValues).toEqual({
+          interrogation: INTERROGATION,
+        }),
+      { timeout: 10_000 },
+    );
     workspace.current = savedWorkspaceState();
     const win = load();
     expect(win.playedValues).toEqual({ interrogation: INTERROGATION });
@@ -2139,11 +2145,13 @@ describe("Starting values", () => {
     });
     expect(win.getActiveEditorForFile("main.sd")!.startingValueLines).toEqual([9]);
     const posted: { method: string; params: any }[] = [];
-    createPlayerPreferenceSync((m) => posted.push(m as any)).received({
+    const sync = createPlayerPreferenceSync((m) => posted.push(m as any));
+    sync.received({
       jsonrpc: "2.0",
       method: "preview/connected",
       params: { type: "game" },
     });
+    sync.dispose();
     const values = posted.findIndex((m) => m.method === "preview/setStartingValues");
     expect(posted[values]!.params.played).toEqual(win.playedValues);
     expect(posted.findIndex((m) => m.method === "preview/setRoutePins")).toBeLessThan(values);

@@ -304,12 +304,13 @@ export const hostSent = (
   played?: PlayedValues,
 ): StartingValuesFields => {
   const settled = new Map(state.settled);
-  const pendingPlayed = state.pendingPlayed.map((pending) => ({
-    ...pending,
-    settled:
+  let settling = played !== undefined;
+  const pendingPlayed = state.pendingPlayed.map((pending) => {
+    settling &&=
       pending.settled ||
-      (played !== undefined && samePlayed(withPlayed(played, pending.change), played)),
-  }));
+      samePlayed(withPlayed(played!, pending.change), played!);
+    return { ...pending, settled: pending.settled || settling };
+  });
   const sent = { ...state, kept: values, played, settled, pendingPlayed };
   return withFields(sent, (fields) => {
     for (const [id, field] of state.fields) {
