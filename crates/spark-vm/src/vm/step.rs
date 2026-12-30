@@ -70,7 +70,7 @@ pub struct RunResult {
     pub stop: Stop,
     /// Where the story stands now.
     pub standing: Standing,
-    /// How many instructions the run executed.
+    /// How many instructions the run executed, with each step of work that a library function counted as one more.
     pub steps: u64,
     /// The errors and warnings the run raised, in order. An error ends the story.
     pub diagnostics: Vec<Diagnostic>,
@@ -109,7 +109,7 @@ pub enum TunnelAtBase {
 pub struct RunOptions {
     /// How many instructions the run executes before it stops with [`Stop::StepLimit`]. A limit below 1 is taken as 1, so a run always executes an instruction.
     pub steps: Option<u64>,
-    /// The most instructions that one instruction of the story's own code may execute in the script that its library functions call back. Passing it ends the story with an error that no protected call catches.
+    /// The most instructions that one instruction of the story's own code may execute in the script that its library functions call back, with each step of work that those functions count as one more. Passing it ends the story with an error that no protected call catches.
     pub callback_steps: Option<u64>,
     /// How many frames the call stack may hold after an instruction before the run stops with [`Stop::DepthLimit`]. A limit below 1 is taken as 1.
     pub call_depth: Option<u32>,
@@ -325,9 +325,9 @@ impl Story {
     pub(super) fn diagnostic_of(&self, fault: &Fault) -> Diagnostic {
         let (message, address) = match fault {
             Fault::ScriptError(error) => (self.message_of(error), error.address()),
-            Fault::VmAbort(abort @ (VmAbort::CallbackSteps { .. } | VmAbort::RanOut)) => {
-                (abort.to_string(), self.previous)
-            }
+            Fault::VmAbort(
+                abort @ (VmAbort::CallbackSteps { .. } | VmAbort::Work { .. } | VmAbort::RanOut),
+            ) => (abort.to_string(), self.previous),
             Fault::VmAbort(
                 abort @ (VmAbort::CallbackDepth { .. }
                 | VmAbort::StackUnderflow { .. }

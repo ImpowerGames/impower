@@ -44,6 +44,18 @@ pub(crate) fn string<'context>(
     bytes.ok_or_else(|| mistyped(context, index, "string"))
 }
 
+/// The bytes that [`string`] takes, or `otherwise` for no argument and for nil, as `luaL_optlstring` takes them.
+pub(crate) fn string_or<'context>(
+    context: &'context NativeContext<'_>,
+    index: usize,
+    otherwise: &'static [u8],
+) -> Result<Cow<'context, [u8]>, NativeFault> {
+    match context.argument(index) {
+        None | Some(Value::Nil) => Ok(Cow::Borrowed(otherwise)),
+        Some(_) => string(context, index),
+    }
+}
+
 /// A table, as `luaL_checktype` takes one.
 pub(crate) fn table(context: &NativeContext<'_>, index: usize) -> Result<TableId, NativeFault> {
     let table = context.table(index);

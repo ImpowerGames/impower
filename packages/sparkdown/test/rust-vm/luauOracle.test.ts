@@ -90,7 +90,7 @@ describe("the cases the Rust VM's tables, number text, operators and library fun
   test("the library rule cases are the functions and arguments the recorder draws", () => {
     const held = heldLibraryCases();
 
-    expect(held.length).toBeGreaterThan(2300);
+    expect(held.length).toBeGreaterThan(8300);
     expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(libraryToRecord());
   });
 });

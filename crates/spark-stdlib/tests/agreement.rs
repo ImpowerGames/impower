@@ -14,7 +14,7 @@ use serde_json::Value;
 const DATA: &str = include_str!("../../../packages/sparkdown/language/sparkdown.stdlib.json");
 
 /// The namespaces whose libraries are written.
-const WRITTEN: [&str; 1] = ["math"];
+const WRITTEN: [&str; 2] = ["math", "string"];
 
 /// The names with no dot that the library does not hold yet: the builtins that make and walk definitions.
 const WAITING: [&str; 8] = [
@@ -29,15 +29,48 @@ const WAITING: [&str; 8] = [
 ];
 
 /// The functions that a function of the library hands out and no program calls by name, which the data file does not list.
-const HANDED_OUT: [&str; 3] = ["__ipairs_step", "__loop_step", "__pairs_step"];
+const HANDED_OUT: [&str; 4] = [
+    "__gmatch_step",
+    "__ipairs_step",
+    "__loop_step",
+    "__pairs_step",
+];
+
+/// What the name of a built-in method begins with in the library, before the name the data file lists it under.
+const METHOD: &str = "__method_";
+
+/// The built-in methods that the library does not hold yet: those of tables, and those of strings that no function of `string` answers.
+const WAITING_METHODS: [&str; 21] = [
+    "at",
+    "clone",
+    "concat",
+    "difference",
+    "every",
+    "insert",
+    "intersection",
+    "ipairs",
+    "keys",
+    "max",
+    "min",
+    "padend",
+    "padstart",
+    "pairs",
+    "random",
+    "remove",
+    "some",
+    "sort",
+    "sortby",
+    "union",
+    "values",
+];
 
 type Names = BTreeSet<String>;
 
-/// The names of `names` that a written library holds: those with no dot and those of a written namespace.
+/// The names of `names` that a written library holds: those with no dot, except the built-in methods, and those of a written namespace.
 fn written<'name>(names: impl IntoIterator<Item = &'name str>) -> Names {
     let names = names.into_iter().filter(|name| match name.split_once('.') {
         Some((namespace, _)) => WRITTEN.contains(&namespace),
-        None => true,
+        None => !name.starts_with(METHOD),
     });
     names.map(str::to_owned).collect()
 }
@@ -52,10 +85,11 @@ fn listed_functions() -> Vec<String> {
         .collect()
 }
 
-fn listed_constants() -> Vec<String> {
+/// The names that the data file lists as constants, or as built-in methods, under `key`.
+fn listed_names(key: &str) -> Vec<String> {
     let data: Value = serde_json::from_str(DATA).unwrap();
-    let constants = data["constants"].as_array().unwrap().iter();
-    constants
+    let names = data[key].as_array().unwrap().iter();
+    names
         .map(|name| name.as_str().unwrap().to_owned())
         .collect()
 }
@@ -96,6 +130,7 @@ fn a_library_that_is_not_written_holds_nothing() {
     let constants = library.constants().map(|(name, _)| name);
     let all: Names = library
         .functions()
+        .filter(|name| !name.starts_with(METHOD))
         .chain(constants)
         .map(str::to_owned)
         .collect();
@@ -109,11 +144,26 @@ fn a_library_that_is_not_written_holds_nothing() {
 #[test]
 fn a_written_library_holds_the_constants_the_data_file_lists_and_no_other() {
     let library = spark_stdlib::library();
-    let listed = listed_constants();
+    let listed = listed_names("constants");
     let listed = written(listed.iter().map(String::as_str));
     let held = written(library.constants().map(|(name, _)| name));
 
     assert_eq!(disagreements(&listed, &held), Vec::<String>::new());
+}
+
+#[test]
+fn a_built_in_method_that_a_written_library_answers_is_held_under_the_name_the_data_file_lists() {
+    let library = spark_stdlib::library();
+    let listed: Names = listed_names("methods").into_iter().collect();
+    let held = library.functions();
+    let held = held.filter_map(|name| name.strip_prefix(METHOD).map(str::to_owned));
+
+    let waiting = names(&WAITING_METHODS);
+    assert!(waiting.is_subset(&listed));
+    assert_eq!(
+        disagreements(&(&listed - &waiting), &held.collect()),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

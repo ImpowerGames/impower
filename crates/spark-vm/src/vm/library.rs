@@ -11,9 +11,12 @@ use core::iter;
 use super::Story;
 use super::link::{GLOBALS_TABLE, is_script_name};
 use super::meta::Event;
-use crate::heap::{Heap, NextError, StringId, Table, TableId};
+use crate::heap::{Heap, Marker, NextError, StringId, Table, TableId, Trace};
 use crate::native::{Library, LibraryConstant};
 use crate::value::Value;
+
+/// The namespace whose functions are the members of every string.
+const STRINGS: &[u8] = b"string";
 
 /// The tables a script reads the library through, once the story has made them.
 #[derive(Clone, Debug)]
@@ -22,6 +25,17 @@ pub(super) struct LibraryTables {
     pub(super) names: TableId,
     /// The table of each namespace.
     namespaces: Vec<TableId>,
+    /// The metatable of every string, where the library has a namespace `string`.
+    strings: Option<TableId>,
+}
+
+impl Trace for LibraryTables {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        marker.table(self.names);
+        if let Some(strings) = self.strings {
+            marker.table(strings);
+        }
+    }
 }
 
 /// What a table of the library holds under one name.
@@ -104,8 +118,33 @@ impl Story {
         let members = members_of(&self.library, &mut self.heap);
         let mut namespaces = Vec::new();
         let names = table_of(&members, &mut namespaces, &mut self.heap);
-        self.library_tables = Some(LibraryTables { names, namespaces });
+        let key = Value::String(self.heap.intern(STRINGS));
+        let strings = self.heap.table(names).map(|held| held.get(key));
+        let strings = strings
+            .filter(|strings| matches!(strings, Value::Table(_)))
+            .map(|strings| self.indexing(strings));
+        self.library_tables = Some(LibraryTables {
+            names,
+            namespaces,
+            strings,
+        });
         names
+    }
+
+    /// The metatable of every string: a read-only table whose `__index` is the library's table of `string`, so that a string's members are the functions of that library. `None` where the library has no such namespace.
+    pub(crate) fn string_metatable(&mut self) -> Option<TableId> {
+        self.library_table();
+        self.library_tables.as_ref()?.strings
+    }
+
+    /// Makes a read-only table that holds `library` under `__index`, as the metatable of what leads to a table of the library.
+    fn indexing(&mut self, library: Value) -> TableId {
+        let index = Value::String(self.heap.intern(Event::Index.key().as_bytes()));
+        let mut metatable = Table::new();
+        if metatable.set(index, library).is_ok() {
+            metatable.freeze();
+        }
+        self.heap.new_table(metatable)
     }
 
     /// Whether `value` is the table of a namespace of the library.
@@ -141,13 +180,9 @@ impl Story {
             return table;
         }
         let library = Value::Table(self.library_table());
-        let mut metatable = Table::new();
-        let index = Value::String(self.heap.intern(Event::Index.key().as_bytes()));
-        if metatable.set(index, library).is_ok() {
-            metatable.freeze();
-        }
+        let metatable = self.indexing(library);
         let mut table = Table::new();
-        table.set_metatable(Some(self.heap.new_table(metatable)));
+        table.set_metatable(Some(metatable));
         let table = self.heap.new_table(table);
         self.globals.set_table(table);
         table

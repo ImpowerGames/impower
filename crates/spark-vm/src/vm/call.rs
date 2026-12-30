@@ -26,7 +26,7 @@ use crate::native::{
 };
 use crate::value::{SurfaceValue, SymbolRef, Value};
 
-/// The most calls the VM waits for at once, one inside another. Luau lets its library functions nest 200 deep; half of that keeps a build with no optimisation, whose every level takes up to 4 KB of a wasm module's stack of 1 MB, within half of that stack before the library functions' own share.
+/// The most calls the VM waits for at once, one inside another. Luau lets its library functions nest 200 deep; half of that keeps a build with no optimisation, whose every level takes from 6 KB to 9 KB of a wasm module's stack of 1 MB, within that stack.
 pub(super) const MOST_WAITING: usize = 100;
 
 /// What a call from outside the VM returned.
@@ -852,13 +852,29 @@ impl Story {
         arguments: usize,
     ) -> Result<(), Fault> {
         let for_library = self.is_called_by_library();
-        self.call_back(host, arguments, Caller::Library)
-            .map_err(|fault| match fault {
-                Fault::ScriptError(error) if for_library => {
-                    Fault::ScriptError(error.raised_for_library())
-                }
-                fault @ (Fault::ScriptError(_) | Fault::VmAbort(_)) => fault,
-            })
+        let called = self.call_back(host, arguments, Caller::Library);
+        if for_library {
+            called.map_err(raised_for_library)
+        } else {
+            called
+        }
+    }
+
+    /// Reads the value of `base` at `key` for a library function, as an `Index` of the script reads it. An error of the reading itself is one a script reads alone, where a script can name the library function.
+    pub(crate) fn index_for_library(
+        &mut self,
+        host: &mut dyn Host,
+        base: Value,
+        key: Value,
+    ) -> Result<Value, Fault> {
+        let for_library = self.is_called_by_library();
+        let read = self.index_value(host, base, key);
+        let read = self.ended_by(read);
+        if for_library {
+            read.map_err(raised_for_library)
+        } else {
+            read
+        }
     }
 
     /// Calls a function for a library function, and catches a script error it raises: the value that was raised then stands at `floor` of the stack, where the function stood. Where there is a `handler`, what it returns for the value stands there instead.
@@ -944,6 +960,14 @@ impl Story {
         });
         let text = [&place.unwrap_or_default()[..], message].concat();
         Value::String(self.heap.intern(&text))
+    }
+}
+
+/// `fault` as a library function that a script can name passes it on: an error that no instruction of the script raised is one whose message a script reads alone.
+fn raised_for_library(fault: Fault) -> Fault {
+    match fault {
+        Fault::ScriptError(error) => Fault::ScriptError(error.raised_for_library()),
+        Fault::VmAbort(abort) => Fault::VmAbort(abort),
     }
 }
 

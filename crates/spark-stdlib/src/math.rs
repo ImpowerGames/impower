@@ -4,9 +4,11 @@
 
 //! Luau's `math` library.
 //!
-//! Every function takes numbers, or strings that read as numbers, and returns what Luau's returns for them. The ones that compute a curve, as `math.sin` and `math.exp` do, are those of the crate `libm`, which computes the same bits on every machine, so a story that branches on one plays alike everywhere; Luau uses the C library of its machine, whose result can be the next number up or down. `math.random` and `math.randomseed` are the story's own generator, which a save holds.
+//! Every function takes numbers, or strings that read as numbers, and returns what Luau's returns for them. The ones that compute a curve, as `math.sin` and `math.log` do, are those of the crate `libm`, and `math.exp` is this module's own; both compute the same bits on every machine, so a story that branches on one plays alike everywhere; Luau uses the C library of its machine, whose result can be the next number up or down. `math.random` and `math.randomseed` are the story's own generator, which a save holds.
 //!
 //! Two functions are given more by the data file than by Luau: `math.atan` takes the two arguments of `math.atan2` as well, and `math.ult` compares two numbers as 32-bit whole numbers without a sign.
+
+mod exp;
 
 use core::f64::consts;
 
@@ -90,7 +92,7 @@ fn define_of_one(library: &mut Library) {
     library.define("math.deg", Builtin::new(|context| of_one(context, degrees)));
     library.define(
         "math.exp",
-        Builtin::new(|context| of_one(context, libm::exp)),
+        Builtin::new(|context| of_one(context, exp::exp)),
     );
     library.define(
         "math.floor",

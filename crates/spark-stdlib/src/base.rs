@@ -30,8 +30,8 @@ const LOOP_STEP: &str = "__loop_step";
 /// The key under which the iterator of such a loop keeps the place of its next key.
 const NEXT_KEY: Value = Value::Number(1.0);
 
-/// The most slots `unpack` fills, its arguments among them, which is how many a function of Luau's library may.
-const MOST_SLOTS: usize = 8_000;
+/// The most slots a function of Luau's library fills, its arguments among them.
+pub(crate) const MOST_SLOTS: usize = 8_000;
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
