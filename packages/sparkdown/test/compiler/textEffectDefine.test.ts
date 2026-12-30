@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { compileScript } from "../program/programHarness";
+import { coded, isCoded, reportText } from "../reportText";
 
 const SCENE = "\nscene start\n  Hi.\nend\n";
 
@@ -15,7 +16,7 @@ function compileWithErrors(source: string) {
       line: d.range.start.line,
       start: d.range.start.character,
       end: d.range.end.character,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
   const lines = `${source}${SCENE}`.split("\n");
   const errors = diagnostics
@@ -181,15 +182,15 @@ define texteffect.bad {
   stagger_delay: 0.05
 }
 `);
-    expect(errors.some((e) => e.message.includes("`stagger_delay` is not a `texteffect` field"))).toBe(true);
-    expect(errors.some((e) => e.message.includes("Expected '='"))).toBe(true);
+    expect(errors.some((e) => e.message === coded("unknown-text-effect-field", { field: "stagger_delay" }))).toBe(true);
+    expect(errors.some((e) => e.message === coded("colon-in-field"))).toBe(true);
     const bad = (program.context as any)?.texteffect?.bad;
     expect(bad?.stagger_delay).toBeUndefined();
 
     const missingBraces = compileWithErrors(`
 define texteffect.broken as wavy
 `);
-    expect(missingBraces.errors.some((e) => e.message.includes("A define's body goes in braces"))).toBe(true);
+    expect(missingBraces.errors.some((e) => e.message === coded("unbraced-define-body"))).toBe(true);
 
     const missingDot = compileWithErrors(`
 define texteffect big_wave as wavy {
@@ -198,7 +199,7 @@ define texteffect big_wave as wavy {
     expect(
       missingDot.errors.some(
         (e) =>
-          e.message.includes("define KIND.NAME") &&
+          e.message === coded("unread-define-header", { header: "define texteffect" }) &&
           e.text.includes("texteffect"),
       ),
     ).toBe(true);
@@ -231,8 +232,8 @@ define texteffect.dyn_top {
   timing = t_block
 }
 `);
-    expect(errors.some((e) => e.text === "offset" && e.message.includes("literal value"))).toBe(true);
-    expect(errors.some((e) => e.text === "dur" && e.message.includes("literal value"))).toBe(true);
+    expect(errors.some((e) => e.text === "offset" && isCoded(e.message, "variable-in-text-effect"))).toBe(true);
+    expect(errors.some((e) => e.text === "dur" && isCoded(e.message, "variable-in-text-effect"))).toBe(true);
     expect(errors.some((e) => e.text.includes("ease; color: red") && e.message.includes("easing"))).toBe(true);
     expect(errors.some((e) => e.text.includes("ease\\ncolor") && e.message.includes("easing"))).toBe(true);
     expect(errors.some((e) => e.text.includes("ease } .other") && e.message.includes("easing"))).toBe(true);

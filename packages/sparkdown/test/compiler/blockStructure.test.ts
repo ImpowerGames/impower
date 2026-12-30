@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -37,8 +37,8 @@ function compile(source: string) {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_CLOSE = /\bThis \w+ is missing its closing `}`/;
-const UNREADABLE = /\bThis \w+ header cannot be read past/;
+const MISSING_CLOSE = /unclosed-(?:define|element-body|field-block|layout-block)/;
+const UNREADABLE = /unread-(?:define|element)-header/;
 
 const FORMS = [
   { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
@@ -60,7 +60,7 @@ describe("a block without its `}`", () => {
         (d) => d.severity === 1 && MISSING_CLOSE.test(d.message),
       );
       expect(missing).toHaveLength(1);
-      expect(missing[0]!.message).toContain(`this ${form.keyword}`);
+      expect(missing[0]!.message).toBe(coded("unclosed-element-body", { keyword: form.keyword }));
       expect(missing[0]).toMatchObject({
         startLine: 0,
         startCharacter: 0,
@@ -101,11 +101,8 @@ describe("a block without its `}`", () => {
       "end",
       "",
     ].join("\n");
-    const layout = errors(source).filter((e) =>
-      e.message.startsWith("This layout is missing its closing `}`"),
-    );
+    const layout = errors(source).filter((e) => e.message === coded("unclosed-element-body", { keyword: "layout" }));
     expect(layout).toHaveLength(1);
-    expect(layout[0]!.message).toContain("`scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`");
     expect(layout[0]).toMatchObject({
       startLine: 0,
       startCharacter: 0,
@@ -128,7 +125,7 @@ describe("text a block header cannot read", () => {
           UNREADABLE.test(e.message),
         );
         expect(unreadable).toHaveLength(1);
-        expect(unreadable[0]!.message).toContain(`\`${readable}\``);
+        expect(unreadable[0]!.message).toContain(`"header":"${readable}"`);
         expect(unreadable[0]).toMatchObject({
           startLine: 0,
           startCharacter: 0,

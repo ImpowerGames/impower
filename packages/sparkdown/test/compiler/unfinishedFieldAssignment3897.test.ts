@@ -5,6 +5,7 @@ import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, recordedScript, storyBeats } from "../program/programHarness";
 import { editAndReparse } from "../incremental/incremental";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
+import { coded, reportText } from "../reportText";
 
 const extensionGrammar = JSON.parse(
   readFileSync(new URL("../../../../vscode-sparkdown/language/sparkdown.language-grammar.json", import.meta.url), "utf8"),
@@ -17,7 +18,7 @@ function compile(source: string) {
   const errors = Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map((d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`);
+    .map((d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`);
   return { context: program.context as any, errors };
 }
 
@@ -116,7 +117,7 @@ describe("an unfinished `key =` before another field (I-3897)", () => {
 
   test("a field after another's value and comment is kept and reported as unseparated", () => {
     const { context, errors } = compile(`define style.zz {\n  color = 1 --[[ x ]] width = 2\n}\n`);
-    expect(errors).toEqual(["1:22 Put `,` or `;` between fields written on the same line."]);
+    expect(errors).toEqual([`1:22 ${coded("unseparated-fields")}`]);
     expect(context.style.zz).toMatchObject({ color: "1", width: "2" });
   });
 });
@@ -153,7 +154,7 @@ describe("an unfinished `key =` in a define written in a function (I-3897, I-143
     const { program } = compileScript(source);
     const reports = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`);
+      .map((d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`);
     return { reports, texts: storyBeats(recordedScript(source, context)).beats.map((beat) => beat.text.trim()) };
   };
 
@@ -222,7 +223,7 @@ describe("the tree where a field's value is missing (I-3897)", () => {
 
   test("a line with a compound operator is not the value of the unfinished field above it", () => {
     const top = compile(`define style.zz {\n  color =\n  other += 1\n  after = 2\n}\n`);
-    const compound = "Nothing is set here, because only `=` sets a property. Write `other = …`.";
+    const compound = coded("compound-field-assignment", { key: "other" });
     expect(top.errors).toEqual([missing(1, 8, "other"), `2:8 ${compound}`]);
     expect(top.context.style.zz.color).toBeUndefined();
     expect(top.context.style.zz.after).toBe("2");

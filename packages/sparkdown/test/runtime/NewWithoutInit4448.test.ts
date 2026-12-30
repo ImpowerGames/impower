@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const textOf = (source: string, context: RecordingContext) => {
   const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
@@ -133,7 +134,7 @@ ${scene("{held.sharpness} {make(3).sharpness} {hero.forge().sharpness}")}`,
 ${scene("{hero.weapon.sharpness} {hero.weapon.uses}")}`,
       context,
     );
-    expect(errorMessages).toEqual(["Initial value must be a number, string, boolean, or reference"]);
+    expect(errorMessages).toEqual([coded("unreadable-property-value")]);
     expect(continueBeats(story).map(({ text }) => text.trim())).toEqual(["7 3"]);
   });
 

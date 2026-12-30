@@ -1,10 +1,7 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import {
-  IGNORED_LIST_FIELD_CODE,
-  type SparkDiagnostic,
-} from "@impower/sparkdown/src/compiler/types";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -12,7 +9,7 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 import { getCodeActions, type ActionableDiagnostic } from "../../src/utils/providers/getCodeActions";
 
 const MAIN = "file://proj/main.sd";
-const isPropertyCode = (code: unknown) => code === IGNORED_LIST_FIELD_CODE || /^(?:redundant-declare$|unknown-property)/.test(String(code));
+const isPropertyCode = (code: unknown) => /^(?:redundant-declare$|unknown-property|ignored-(?:list-field$|field-))/.test(String(code));
 
 const lines = (...text: string[]) => text.join("\n");
 
@@ -318,7 +315,7 @@ describe("a property quick fix", { timeout: 600000 }, () => {
       "",
     );
     const ignored = only(text);
-    expect(ignored.code).toBe(IGNORED_LIST_FIELD_CODE);
+    expect(ignored.code).toBe("ignored-list-field");
     expect(fixes(text, ignored)).toEqual([]);
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
-import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded } from "../reportText";
 
 function structOf(source: string, type: string, name: string): any {
   const entries = compileSource(source);
@@ -10,7 +10,7 @@ function structOf(source: string, type: string, name: string): any {
 
 function messagesOf(source: string): string[] {
   return compileSource(source).flatMap((e) =>
-    (e.block?.diagnostics ?? []).map((d) => wordedText(d)),
+    (e.block?.diagnostics ?? []).map((d) => (d.report ? coded(d.report.code, d.report.values) : d.message)),
   );
 }
 
@@ -283,7 +283,7 @@ describe("keyframes written as position keys", () => {
   }
 }
 `;
-    expect(messagesOf(source).join("\n")).toMatch(/between 0% and 100%/i);
+    expect(messagesOf(source)).toContain(coded("keyframe-position-out-of-range", { position: "150%" }));
   });
 
   test("a valid keyed block reports no errors", () => {

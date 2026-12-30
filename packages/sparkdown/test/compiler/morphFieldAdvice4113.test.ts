@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -11,12 +12,12 @@ function reportsOf(define: string): Report[] {
   compiler.configure({ files: [script] } as never);
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program;
   const lines = define.split("\n");
-  return (program.diagnostics?.[URI] ?? []).map(({ message, range: { start, end } }): Report => {
-    const text = message as string | { value: string };
+  return (program.diagnostics?.[URI] ?? []).map((diagnostic): Report => {
+    const { start, end } = diagnostic.range;
     return [
       start.line,
       lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined),
-      typeof text === "string" ? text : text.value,
+      reportText(diagnostic),
     ];
   });
 }
@@ -32,10 +33,11 @@ const onLine = (line: string) => reportsOf(morph(line)).filter(([at]) => at === 
 const SECONDS = "Timing values are numbers of seconds";
 const writeSeconds = (field: string, seconds: string) => `${SECONDS}: write \`${field} = ${seconds}\`.`;
 
-const holdsBlock = (key: string) => `Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`;
-const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\``;
-const bare = (key: string) => `Nothing is set here, because \`${key}\` has neither an \`=\` nor a \`{ … }\` after it.`;
-const ENTRIES = " If these are two list entries, put `,` between them.";
+const holdsBlock = (key: string) => coded("unset-block-field", { key });
+const missing = (key: string) => coded("unassigned-field", { key });
+const bare = (key: string) => coded("unassigned-unknown-field", { key });
+const missingInList = (key: string) => coded("unassigned-field-or-entries", { key });
+const bareInList = (key: string) => coded("unassigned-unknown-field-or-entries", { key });
 
 describe("a morph's seconds written as a string (I-4109)", () => {
   const TIMING = (field: string, value: string) => `timing { ${field} = ${value} }`;
@@ -116,23 +118,23 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
   });
 
   test.each([
-    ["depth 5", "depth", 'depth = "rest"', "."],
-    ["when open", "when", 'when = "mask.on"', "."],
-    ["timing { duration 1 }", "duration", "timing { duration = 1 }", "."],
-    ["replay { { chance 1 } }", "chance", "replay { { chance = 1 } }", "."],
-    ["layers { mouth { partner lip } }", "partner", 'layers { mouth { partner = "lip" } }', ", or put `,` between two list entries."],
-    [poses("eyes { state open }"), "state", poses('eyes { state = "open" }'), ", or put `,` between two list entries."],
-  ])("a field that takes a value is told so: %s", (line, key, followed, end) => {
-    expect(onLine(line)).toEqual([[LINE, expect.stringMatching(new RegExp(`^${key} `)), `${missing(key)}${end}`]]);
+    ["depth 5", "depth", 'depth = "rest"', missing],
+    ["when open", "when", 'when = "mask.on"', missing],
+    ["timing { duration 1 }", "duration", "timing { duration = 1 }", missing],
+    ["replay { { chance 1 } }", "chance", "replay { { chance = 1 } }", missing],
+    ["layers { mouth { partner lip } }", "partner", 'layers { mouth { partner = "lip" } }', missingInList],
+    [poses("eyes { state open }"), "state", poses('eyes { state = "open" }'), missingInList],
+  ])("a field that takes a value is told so: %s", (line, key, followed, told) => {
+    expect(onLine(line)).toEqual([[LINE, expect.stringMatching(new RegExp(`^${key} `)), told(key)]]);
     expect(onLine(followed)).toEqual([]);
   });
 
   test.each([
     ["bogus 5", "bogus 5", bare("bogus")],
     ["timing { bogus 5 }", "bogus 5", bare("bogus")],
-    ['clips { { between { upper lower }; targets { "b" } } }', "upper lower", `${bare("upper")}${ENTRIES}`],
+    ['clips { { between { upper lower }; targets { "b" } } }', "upper lower", bareInList("upper")],
     [poses('timing 5; eyes { state = "open" }'), "timing 5", bare("timing")],
-    [poses('state shut; eyes { state = "open" }'), "state shut", `${bare("state")}${ENTRIES}`],
+    [poses('state shut; eyes { state = "open" }'), "state shut", bareInList("state")],
     [poses('offset 1; eyes { state = "open" }'), "offset 1", bare("offset")],
   ])("a key its block has no field for is told no form to copy: %s", (line, at, message) => {
     expect(onLine(line)).toEqual([[LINE, at, message]]);
@@ -140,10 +142,10 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
 
   test("an opener on a later line that the field does not take", () => {
     expect(onLine("timing\n  = 5")).toEqual([[LINE, "timing", holdsBlock("timing")]]);
-    expect(onLine("timing { duration\n  { 1 } }")).toEqual([[LINE, "duration", `${missing("duration")}.`]]);
-    expect(onLine("bogus\n  = 5")).toEqual([[LINE, "bogus", "Nothing is set here, because the `=` is on a later line. A key and its `=` go on one line."]]);
+    expect(onLine("timing { duration\n  { 1 } }")).toEqual([[LINE, "duration", missing("duration")]]);
+    expect(onLine("bogus\n  = 5")).toEqual([[LINE, "bogus", coded("split-unknown-field", { opener: "=" })]]);
     expect(onLine('when\n  { "mask.on" }')).toEqual([
-      [LINE, "when", "Nothing is set here, because the `{` is on a later line. Write `when { … }` with the `{` on the line of its key."],
+      [LINE, "when", coded("split-field", { field: "when { … }", opener: "{" })],
     ]);
   });
 
@@ -156,7 +158,7 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
   });
 
   test("a `:` after the key of any other field", () => {
-    const colon = [[LINE, ":", "Expected '=' when parsing field, got ':'"]];
+    const colon = [[LINE, ":", coded("colon-in-field")]];
     expect(onLine("depth: rest")).toEqual(colon);
     expect(onLine("bogus: rest")).toEqual(colon);
   });
@@ -166,7 +168,7 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
     expect(define("timing 5")).toEqual([[1, "timing 5", holdsBlock("timing")]]);
     expect(define("keyframes 5")).toEqual([[1, "keyframes 5", holdsBlock("keyframes")]]);
     expect(define("keyframes { from 5 }")).toEqual([[1, "from 5", holdsBlock("from")]]);
-    expect(define("timing { duration 1 }")).toEqual([[1, "duration 1", `${missing("duration")}.`]]);
+    expect(define("timing { duration 1 }")).toEqual([[1, "duration 1", missing("duration")]]);
     expect(define("timing { duration = 1 }; keyframes { from { opacity = 0 }; to { opacity = 1 } }")).toEqual([]);
   });
 

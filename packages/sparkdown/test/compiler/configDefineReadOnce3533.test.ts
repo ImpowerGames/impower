@@ -3,6 +3,7 @@ import "../../src/compiler/lower/lower";
 import { getCompiledPrelude } from "../../src/compiler/compiledPrelude";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/syntax/defineSyntax";
+import { coded, reportText } from "../reportText";
 
 const loweredDefines = vi.hoisted(() => [] as number[]);
 
@@ -115,7 +116,7 @@ describe("a compile reads each config define's body once, the lowering included 
 const reportedBelow = (compiler: SparkdownCompiler, header: number) =>
   (quiet(() => compiler.compile({ textDocument: { uri: MAIN } }).program).diagnostics?.[MAIN] ?? [])
     .filter((diagnostic) => diagnostic.range.start.line > header)
-    .map((diagnostic) => [diagnostic.range.start.line - header, typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value]);
+    .map((diagnostic) => [diagnostic.range.start.line - header, reportText(diagnostic)]);
 
 const insertAtTop = (compiler: SparkdownCompiler, version: number, text: string) =>
   compiler.updateDocument({
@@ -145,7 +146,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
     expect(reportedBelow(compiled(text), header)).toEqual(
       expect.arrayContaining([
         [1, "Malformed number"],
-        [2, "Initial value must be a number, string, boolean, or reference"],
+        [2, coded("unreadable-property-value")],
         [4, `Expected '}' (to close '{' at line ${header + 4}), got 'b'`],
         [5, `Expected ')' (to close '(' at line ${header + 5}), got 'c'`],
       ]),
@@ -199,6 +200,6 @@ describe("the lowering reports a config define's reading diagnostics where the d
     const text = ["define style.a {", "  [k] = cycle bad | 1 | 2 end", "}", "", "scene start", "  Hello.", "end", ""].join("\n");
     const messages = reportedBelow(compiled(text), 0).map(([, message]) => String(message));
     expect(messages.filter((message) => message.includes("takes no value before its first"))).toHaveLength(1);
-    expect(messages.filter((message) => message.includes("computed `[…]` key"))).toHaveLength(1);
+    expect(messages.filter((message) => message === coded("computed-config-key"))).toHaveLength(1);
   });
 });

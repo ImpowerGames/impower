@@ -55,7 +55,7 @@ const SURFACES: [name: string, write: (table: string) => string, luauFile?: bool
   ["a `define` body", (table) => `${DECLARED}define ware {\n  items = nil\n}\ndefine ware.lamp {\n  items = ${table}\n}\nscene start\n  Hi.\nend\n`],
 ];
 
-const NOT_READING = [...NOT_SYNTAX_IN_STORY, /^This starting value raised an error when it ran: /, /^Initial value must be /];
+const NOT_READING = [...NOT_SYNTAX_IN_STORY, /^This starting value raised an error when it ran: /, /^unreadable-property-value$/];
 
 const errorsOf = (text: string, luauFile = false) => new LuauUnitCompile(text, NOT_READING, luauFile).cold.map((report) => report.text);
 const messages = (errors: string[]) => errors.map((error) => error.replace(/^\S+ /, "").replace(/ \(to close .*?\)/, ""));

@@ -1,4 +1,6 @@
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
+import keyframeDiagnostics from "../lower/define/structSource.diagnostics.ts";
 import { isReference } from "../types/mergedBlock";
 import { readEntryColor } from "../../morph/color";
 import { MORPH_DEFAULT_FRAME_RATE } from "../../morph/types";
@@ -236,8 +238,8 @@ export function changeContainerProblem(group: string, written: unknown): string 
   return `\`${morphKey(group)} { … }\` gives \`${group}\` no state. Write \`${morphKey(group)} { state = ${named === undefined ? "…" : `"${named}"`} }\`.`;
 }
 
-export const keyframeRangeProblem = (offset: number) =>
-  `Keyframe position \`(${Number((offset * 100).toFixed(4))}%)\` must be between 0% and 100%.`;
+export const keyframeRangeProblem = (offset: number): Reported =>
+  report(keyframeDiagnostics["keyframe-position-out-of-range"], { position: `${Number((offset * 100).toFixed(4))}%` });
 
 export const restUndrivenProblem = (group: string, driven: Map<string, string[]>) => {
   const drives = [...driven.keys()];

@@ -218,7 +218,7 @@ describe("what a list reports (I-3865)", () => {
     expect(slotsOf(text)).toEqual([{ kind: "slot", entries: ["home", "settings"] }]);
     expect(Object.keys(compile(text).sparkle.layouts).filter((name) => ["menu", "home", "settings"].includes(name))).toEqual(["menu"]);
     expect(reports(text)).toEqual([
-      expect.stringMatching(/^error layout menu \{: This layout is missing its closing `\}`/),
+      `error layout menu {: ${coded("unclosed-element-body", { keyword: "layout" })}`,
       `warning home: ${coded("unresolved-name", { type: "layout", name: "home" })}`,
       `warning settings: ${coded("unresolved-name", { type: "layout", name: "settings" })}`,
     ]);

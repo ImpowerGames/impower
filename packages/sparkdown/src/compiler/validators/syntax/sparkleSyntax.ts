@@ -1,4 +1,4 @@
-import { diagnosticMarkup, report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import {
   isPictureWithOptions,
   readStyleImageSliceProps,
@@ -14,15 +14,12 @@ import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
 import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { FIELD_COLON } from "../../syntax/unassignedFields";
+import fieldDiagnostics from "../../syntax/unassignedFields.diagnostics.ts";
 import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
 import diagnostics from "./sparkleSyntax.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
-
-export const COLON_FIELD_CODE = "colon-in-field";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
 const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
@@ -100,14 +97,7 @@ const invalidSyntax = (from: number, to: number): Outcome => validationDiagnosti
 
 const unreadLayoutLine = (from: number, to: number): Outcome => validationDiagnostic(report(diagnostics["unread-layout-line"]), from, to);
 
-const colonField = ({ from, to }: NodeView): Outcome => ({
-  kind: "diagnostic",
-  from,
-  to,
-  code: COLON_FIELD_CODE,
-  severity: DiagnosticSeverity.Error,
-  message: diagnosticMarkup(FIELD_COLON),
-});
+const colonField = ({ from, to }: NodeView): Outcome => validationDiagnostic(report(fieldDiagnostics["colon-in-field"]), from, to);
 
 function checkStyleAttributeName(node: NodeView): Outcome[] {
   if (hasAncestorNamed(node, STYLE_ATTRIBUTE)) return [];

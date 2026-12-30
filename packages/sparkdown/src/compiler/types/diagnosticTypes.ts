@@ -9,19 +9,13 @@ export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
 export const DEFINE_VARARGS_CODE = "define-varargs";
-export const UNCLOSED_BLOCK_CODE = "unclosed-block";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
-export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";
 
 export const ARGUMENT_COUNT_CODE = "argument-count";
-export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
-export const IGNORED_STATEMENT_CODE = "ignored-statement";
-export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
-export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  KEYFRAMES_MIXED_CODE,
-  IGNORED_LIST_FIELD_CODE,
-]);
+export interface ShadowedTypeData {
+  shadowsBuiltinType: true;
+}
 
 export interface UnknownPropertyData {
   unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
@@ -335,6 +329,7 @@ export type InkDiagnostic = {
   source: SourceMetadata | null;
   tags?: number[];
   messageLinesInChunk?: true;
+  data?: object;
 } & Worded<{ message: PlainText; code?: string; severity: ErrorType }>;
 
 export interface LoweredBlockLike {

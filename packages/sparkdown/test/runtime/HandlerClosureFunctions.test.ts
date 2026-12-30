@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("a function in a handler of a layout in a function", () => {
   test.for([
@@ -21,7 +22,7 @@ end
 `, context);
     const text = ctx.story.Continue();
     expect([...ctx.errorMessages]).toEqual([
-      "'layout' is a top-level declaration and cannot be written inside a function",
+      coded("declaration-inside-body", { body: "function", declaration: "layout" }),
     ]);
     expect(text).toBe("Go 1.\n");
   });

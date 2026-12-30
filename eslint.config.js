@@ -122,8 +122,8 @@ const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
 );
 
 const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(
-  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|inkjs",
-  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains (a validator's *.diagnostics.ts table aside), messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
+  "messages|builtins|documents|lower(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|lint|typecheck|workspace|story|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|inkjs",
+  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains (the *.diagnostics.ts tables of compiler/lower and compiler/validators aside), messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
 );
 
 const COMPILER_NO_ROUTE_MESSAGE =

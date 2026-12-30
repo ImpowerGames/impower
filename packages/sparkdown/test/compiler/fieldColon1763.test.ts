@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { recordedScript } from "../program/programHarness";
 import { compileSource } from "./compileSnapshot";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
-const FIELD_COLON = "Expected '=' when parsing field, got ':'";
+const FIELD_COLON = coded("colon-in-field");
 
 function compile(text: string) {
   const compiler = new SparkdownCompiler();
@@ -25,7 +26,7 @@ function diagnosticsOf(text: string): Found[] {
   return (compile(`${text}\nscene start\nend\n`).diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       line: start.line,
       text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
     };

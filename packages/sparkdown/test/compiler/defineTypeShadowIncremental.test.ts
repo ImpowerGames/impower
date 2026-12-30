@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { File } from "../../src/compiler/types/programTypes";
+import { reportText } from "../reportText";
 
 const MAIN_URI = "file://proj/main.sd";
 
@@ -59,14 +60,14 @@ function diagList(program: any): string[] {
   return Object.values(program.diagnostics ?? {})
     .flatMap((list: any) =>
       list.map((d: any) => {
-        const message = typeof d.message === "string" ? d.message : (d.message?.value ?? "");
+        const message = reportText(d);
         return `sev${d.severity} L${d.range?.start?.line}: ${message}`;
       }),
     )
     .sort();
 }
 
-const shadowWarnings = (list: string[]) => list.filter((d) => d.includes("shadows the define type"));
+const shadowWarnings = (list: string[]) => list.filter((d) => d.includes("shadowed-define-type"));
 
 const BASE = [
   "",

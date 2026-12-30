@@ -105,7 +105,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
   test("reports a name the library does not have, where nothing hides the library", () => {
     for (const [value, message] of [
       ["math.pie", refusedPath("math.pie")],
-      ["math.floor", "Initial value must be a number, string, boolean, or reference"],
+      ["math.floor", coded("unreadable-property-value")],
     ] as const) {
       const { program, valueErrors } = read([], value);
       expect(valueErrors.map(([, reported]) => reported)).toEqual([message]);
@@ -144,17 +144,17 @@ describe("a value the kind cannot take", () => {
     ["a misspelt name of the script's own kind", ["define ware { price = 1 }", "define ware.lamp { }"]],
   ])("a framing reports a reference to %s", (_name, before) => {
     const messages = errorsOf(compile([...before, "define framing.sofa { zoom = ware.size }"]));
-    expect(messages).toContainEqual([2, expect.stringContaining("`zoom` should be a number above zero")]);
+    expect(messages).toContainEqual([2, coded("invalid-framing-zoom")]);
   });
 
   test("a framing checks a library constant only where nothing hides the library", () => {
     const errors = (...before: string[]) => errorsOf(compile([...before, "define framing.sofa { zoom = -math.pi }"]));
-    expect(errors()).toEqual([[0, expect.stringContaining("`zoom` should be a number above zero")]]);
+    expect(errors()).toEqual([[0, coded("invalid-framing-zoom")]]);
     expect(errors(OWN_MATH)).toEqual([]);
   });
 
   const EFFECT = (value: string) => ["define texteffect.wobble {", `  keyframes { { scale = ${value} } }`, "  timing { duration = 1 }", "}"];
-  const LITERAL = "`scale` in a `texteffect` must be a literal value (variables are not supported).";
+  const LITERAL = coded("variable-in-text-effect", { field: "scale" });
 
   test.each([
     ["cfg.size", CFG],

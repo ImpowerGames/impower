@@ -7,7 +7,6 @@ import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import { isExplicitRuleName } from "./ruleNames";
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
-import { UNCLOSED_BLOCK_CODE } from "../types/diagnosticTypes";
 import diagnostics from "./storyBlocks.diagnostics.ts";
 
 const STORY_STATEMENTS = new Set([
@@ -235,9 +234,7 @@ export interface OpenBlock {
   bounded?: boolean;
 }
 
-export const UNCLOSED_BLOCK_CODES: readonly string[] = [UNCLOSED_BLOCK_CODE, ...Object.keys(diagnostics)];
-
-export const blockLabel = ({ form, keyword }: BlockKind): string => (form === "function" ? keyword : `\`${keyword}\` ${form}`);
+export const UNCLOSED_BLOCK_CODES: readonly string[] = Object.keys(diagnostics);
 
 const UNCLOSED_FORMS = {
   function: diagnostics["unclosed-function"],
@@ -247,6 +244,9 @@ const UNCLOSED_FORMS = {
 
 export const unclosedBlockReport = ({ kind: { form, keyword }, closer }: Pick<OpenBlock, "kind" | "closer">): Reported =>
   closer === "until" ? report(diagnostics["unclosed-repeat-loop"]) : report(UNCLOSED_FORMS[form], { keyword });
+
+export const unclosedOnLineReport = ({ form, keyword }: BlockKind): Reported =>
+  report(diagnostics[form === "loop" ? "unclosed-loop-on-line" : "unclosed-block-on-line"], { keyword });
 
 export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
   const kind = END_BLOCKS[node.name];
