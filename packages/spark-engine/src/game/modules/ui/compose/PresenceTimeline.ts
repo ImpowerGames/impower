@@ -17,31 +17,17 @@ import type {
   ContentKind,
   Departure,
   ElementEffect,
+  LayoutDeparture,
   Leave,
   LeaveHide,
   PictureExit,
   PresenceRecord,
   Retirement,
   RetirementHolder,
+  RetirementOptions,
 } from "./Presence";
 import type { PresenceComposer, PresencePort } from "./PresencePort";
 import type { SwapGroups } from "./SwapGroups";
-
-export interface RetirementOptions {
-  pins?: readonly string[];
-  holders?: readonly RetirementHolder[];
-  swaps?: boolean;
-  closes?: boolean;
-  moves?: boolean;
-}
-
-export interface LayoutDeparture {
-  pins?: readonly string[];
-  styled: boolean;
-  effects: ElementEffect[];
-  after?: Promise<unknown>;
-  inside?: readonly Departure[];
-}
 
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
