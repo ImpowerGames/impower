@@ -58,6 +58,20 @@ interface Sent {
 
 const requests: Sent[] = [];
 
+let answersAfter = 0;
+
+function delayAnswers(game: BootedPlayer["game"]) {
+  const { connection } = game;
+  const receive = connection.receive.bind(connection);
+  connection.receive = (message: unknown) => {
+    if (answersAfter > 0) {
+      setTimeout(() => receive(message), answersAfter);
+    } else {
+      receive(message);
+    }
+  };
+}
+
 async function boot(source: string, css: string, pictures: PictureFile[], load?: string, play = true) {
   const replaces = load !== undefined ? booted : undefined;
   files.clear();
@@ -74,6 +88,7 @@ async function boot(source: string, css: string, pictures: PictureFile[], load?:
     () => performance.now(),
     play,
     (game) => {
+      delayAnswers(game);
       const connect = game.connect.bind(game);
       game.connect = (to: (message: unknown) => void, ...rest: unknown[]) =>
         connect((message: Sent) => {
@@ -274,5 +289,8 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  makeAnswersLate: (ms: number) => {
+    answersAfter = ms;
+  },
   letGo: () => letPageGo(booted),
 };
