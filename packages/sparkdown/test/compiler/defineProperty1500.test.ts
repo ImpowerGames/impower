@@ -86,7 +86,7 @@ describe("a define body property reports every Luau error of its value once (I-1
 
   test("an unclosed table value takes the define's `}`, and the define reports its missing `}`", () => {
     const text = define("  y = {1, 2\n");
-    expect(errors(text)).toEqual([expect.stringMatching(/^0:0-0:10 This define is missing its closing `}`/)]);
+    expect(errors(text)).toEqual([`0:0-0:10 ${coded("unclosed-define")}`]);
     expectIncrementalEqualsCold(text);
   });
 
@@ -101,10 +101,10 @@ describe("a define body property reports every Luau error of its value once (I-1
 
   const BROKEN_BODY = "  y = print(1 2 3)\n  z = (1 +)\n";
   const BROKEN: [form: string, text: string, header: string][] = [
-    ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
-    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
-    ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
-    ["a missing `}`", `define X {\n${BROKEN_BODY}`, "This define is missing its closing `}`"],
+    ["no name", `define {\n${BROKEN_BODY}}\n`, coded("unnamed-define")],
+    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, coded("invalid-define-name", { name: "2" })],
+    ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, coded("invalid-define-parent", { parent: "true" })],
+    ["a missing `}`", `define X {\n${BROKEN_BODY}`, coded("unclosed-define")],
   ];
   for (const [form, text, header] of BROKEN) {
     test(`a define with ${form} reports its properties' errors`, () => {

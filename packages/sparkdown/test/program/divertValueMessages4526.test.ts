@@ -54,7 +54,7 @@ const captured = (name: string) =>
 const ending = "Can't use '-> DONE' or '-> END' as variable divert targets";
 const hint = (name: string) =>
   `Can't use a divert target like that. Did you intend to call \`-> ${name}\` as a function: \`likeThis()\`, or check the read count: \`likeThis\`, with no arrows?`;
-const REFUSED = "Initial value must be a number, string, boolean, or reference";
+const REFUSED = coded("unreadable-property-value");
 const SCENE_CLASH: Problem = [
   "error",
   "",

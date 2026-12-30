@@ -2,13 +2,14 @@ import { parseSpeculatively } from "@impower/textmate-grammar-tree/src/tree/util
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { ObjectExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { sharedSparkdownParser } from "../../syntax/parser";
-import { IGNORED_LIST_FIELD_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { evaluateDefineReading } from "../lowerers/lowerConfigDefine";
 import { lowerDefineMembers } from "../lowerers/lowerLuauDefine";
 import { type ConfigField, configDefineCursor, type ConfigDefineContainer, defineReadingContext, readConfigDefine, readDefine } from "./configDefineReading";
 import { isReportedUnseparated } from "./defineScalars";
 import { wordedCode } from "../../diagnostics/wordedDiagnostics";
+import { IGNORED_FIELD_CODES } from "./structSource";
 
 export interface DefineFieldStart {
   path: string[];
@@ -50,7 +51,7 @@ function keepsConfigField(define: SyntaxNode, from: number, ctx: LowerContext): 
     besideItems &&
     diagnostics.some(
       (diagnostic) =>
-        wordedCode(diagnostic) === IGNORED_LIST_FIELD_CODE &&
+        IGNORED_FIELD_CODES.has(wordedCode(diagnostic)) &&
         diagnostic.source?.startLineNumber === line &&
         diagnostic.source.startCharacterNumber === character,
     )

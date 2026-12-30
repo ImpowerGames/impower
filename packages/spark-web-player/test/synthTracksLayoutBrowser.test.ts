@@ -23,7 +23,7 @@ const target = {
   range: { start: { line: 0, character: 0 }, end: { line: 4, character: 3 } },
   synth: { volume: 0.4, pitch: { frequency: 440 } },
 };
-const message = "Expected '=' when parsing field, got ':'";
+const message = "This definition cannot be read yet.";
 const states: Record<string, SynthPreviewState> = {
   pending: { target: { ...target, synth: undefined, diagnostic: message, unresolved: true }, message, explicit: false, muted: false },
   ready: { target, audio, message, explicit: false, muted: false },

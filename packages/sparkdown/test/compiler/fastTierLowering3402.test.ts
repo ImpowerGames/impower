@@ -203,13 +203,13 @@ describe("each diagnostic of one script is reported once (#3402)", () => {
 describe("a lowering diagnostic a validator withdraws is left to the compile (#3402)", () => {
   const SCENE = "\nscene start\n  Hi.\nend\n";
   const KEYFRAMES = "  keyframes {\n    (from) { eyes { state = \"open\" } }\n    { offset = 1, eyes = { state = \"closed\" } }\n  }\n";
-  const mixedIn = (shown: readonly string[]) => shown.filter((d) => /cannot be mixed/.test(d));
+  const mixedIn = (shown: readonly string[]) => shown.filter((d) => d.includes(" keyframes-mixed "));
 
   test("mixed keyframes of a morph that extends nothing", () => {
     const { program, compile, languageServer } = bothThreads(`define morph.blink {\n  method = \"match\"\n${KEYFRAMES}}\n${SCENE}`);
     expect(mixedIn(languageServer)).toEqual([]);
     expect(mixedIn(compile)).toEqual([]);
-    const reported = program.filter(({ shown }) => /cannot be mixed/.test(shown));
+    const reported = program.filter(({ shown }) => shown.includes(" keyframes-mixed "));
     expect(reported).toEqual([{ origin: "parse", shown: expect.stringContaining(" keyframes-mixed ") }]);
   });
 

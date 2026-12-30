@@ -5,6 +5,7 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { compileScript, MAIN_URI } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -21,7 +22,7 @@ const diagnosticsOf = (program: SparkProgram) =>
     .map((d) => ({
       severity: d.severity,
       line: d.range.start.line,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const compiled = (...lines: string[]) => {
@@ -314,7 +315,7 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
     const messages = Object.values(compiled("define character.hero {", "  declare (@foo) = 1", "  declare (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
       .flat()
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      .map((d) => reportText(d));
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);
   });
 
@@ -398,12 +399,12 @@ describe("a value or line these kinds cannot read is reported, never dropped", (
   it("an unquoted hex colour reports what it reports in any define, and the compile goes on", () => {
     const style = messages("define style.card {", "  background_color = #112233", "}");
     const character = messages("define character.hero {", "  color = #112233", "}");
-    expect(character).toEqual([[1, "Initial value must be a number, string, boolean, or reference"]]);
+    expect(character).toEqual([[1, coded("unreadable-property-value")]]);
     expect(style).toEqual(character);
   });
 
   it("a call written as a value reports the define value rule", () => {
-    expect(messages("define animation.spin {", "  rotate = scaleX(-1)", "}")).toContainEqual([1, "Initial value must be a number, string, boolean, or reference"]);
+    expect(messages("define animation.spin {", "  rotate = scaleX(-1)", "}")).toContainEqual([1, coded("unreadable-property-value")]);
   });
 
   it("a hyphenated name inside a parenthesised block reports an error on its line", () => {
@@ -413,20 +414,20 @@ describe("a value or line these kinds cannot read is reported, never dropped", (
 
   it("a rule key written without parentheses reports that a field was expected", () => {
     expect(messages("define style.card {", '  > text { text_color = "#fff" }', "}")).toEqual([
-      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+      [1, coded("unread-define-line")],
     ]);
   });
 
   it("a line that is not a field reports once and adds nothing of the line", () => {
     const result = compiled("define style.card {", '  & >> text { opacity = "0.5" }', "}");
     expect(result.errors.map((e) => [e.line, e.message])).toEqual([
-      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+      [1, coded("unread-define-line")],
     ]);
     expect(result.program.context?.["style"]?.["card"]).not.toHaveProperty("text");
   });
 
   it("a computed `[…]` key reports an error where a quoted one is read as its text", () => {
-    const computed = "A key here is read as written, so a computed `[…]` key cannot be read.";
+    const computed = coded("computed-config-key");
     expect(messages("define style.card {", '  [k] = "white"', "}")).toEqual([[1, computed]]);
     expect(messages("define style.card {", '  [k] { opacity = "0.5" }', "}")).toEqual([[1, computed]]);
     expect(messages("define theme.dusk {", '  t = { [k] = "white" }', "}")).toEqual([[1, computed]]);
@@ -454,9 +455,8 @@ describe("stored properties and methods in the six config kinds", () => {
         expect(errors).toHaveLength(1);
         expect(result.errors).toHaveLength(bare.errors.length + 1);
         expect(errors[0]!.line).toBe(1);
-        const article = /^[aeiou]/.test(pair.kind) ? "An" : "A";
         expect(errors[0]!.message).toBe(
-          `${article} ${pair.kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`,
+          pair.kind === "animation" ? coded("stored-animation-field", { modifier }) : coded("stored-config-field", { kind: pair.kind, modifier }),
         );
         expect(result.program.context?.[pair.kind]?.["probe"]).toBeDefined();
         expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(bare.program.context?.[pair.kind]?.["probe"]);
@@ -471,8 +471,9 @@ describe("stored properties and methods in the six config kinds", () => {
       expect(errors).toHaveLength(1);
       expect(result.errors).toHaveLength(bare.errors.length + 1);
       expect(errors[0]!.line).toBe(1);
-      expect(errors[0]!.message).toContain(pair.kind);
-      expect(errors[0]!.message).toContain("method");
+      expect(errors[0]!.message).toBe(
+        pair.kind === "animation" ? coded("method-in-animation", { method: "go" }) : coded("method-in-config-define", { kind: pair.kind, method: "go" }),
+      );
     });
   }
 });

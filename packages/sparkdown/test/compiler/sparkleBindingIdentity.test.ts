@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isCoded, reportText } from "../reportText";
 
 const mk = (name: string, text: string) => ({
   uri: `inmemory:///${name}.sd`,
@@ -22,9 +23,7 @@ function compileFiles(files: Record<string, string>) {
   const diagnostics: string[] = [];
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
-      diagnostics.push(
-        typeof d.message === "string" ? d.message : d.message?.value ?? "",
-      );
+      diagnostics.push(reportText(d));
     }
   }
   return { program: result.program, diagnostics };
@@ -72,7 +71,7 @@ layout main {
 `,
     });
     expect(
-      diagnostics.filter((m) => m.includes("same name")),
+      diagnostics.filter((m) => isCoded(m, "shadowed-define-type")),
     ).toEqual([]);
   });
 
@@ -90,7 +89,7 @@ layout main {
 `,
     });
     expect(
-      diagnostics.filter((m) => m.includes("same name")),
+      diagnostics.filter((m) => isCoded(m, "shadowed-define-type")),
     ).toEqual([]);
   });
 });

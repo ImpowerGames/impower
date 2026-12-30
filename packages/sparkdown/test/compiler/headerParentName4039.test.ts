@@ -31,8 +31,8 @@ const unknown = (name: string) =>
 const self = (name: string) =>
   coded("self-parented-element", { keyword: "component", parent: name });
 
-const NAME_RULE =
-  "Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).";
+const unread = (header: string) =>
+  coded("unread-element-header", { keyword: "component", header, form: "component NAME[(PARAMETERS)] [as PARENT] {" });
 
 describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
   test.each([
@@ -71,8 +71,8 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
   });
 
   test("a name that cannot be a parent keeps its message", () => {
-    expect(reports("define character.bell as 2 {\n}")).toEqual([`1 0:25-0:26 \`2\` cannot be an \`as\` parent. ${NAME_RULE}`]);
-    expect(reports("component hud as 2 {\n}")).toEqual([expect.stringMatching(/^1 0:0-0:13 This component header cannot be read past `component hud`\./)]);
+    expect(reports("define character.bell as 2 {\n}")).toEqual([`1 0:25-0:26 ${coded("invalid-define-parent", { parent: "2" })}`]);
+    expect(reports("component hud as 2 {\n}")).toEqual([`1 0:0-0:13 ${unread("component hud")}`]);
   });
 });
 
@@ -105,7 +105,7 @@ describe("the parent of a component (I-4039, I-3841)", () => {
   });
 
   test("a header that cannot be read past its parent reports only that", () => {
-    expect(reports("component hud as d.e {\n}")).toEqual([expect.stringMatching(/^1 0:0-0:18 This component header cannot be read past `component hud as d`\./)]);
+    expect(reports("component hud as d.e {\n}")).toEqual([`1 0:0-0:18 ${unread("component hud as d")}`]);
   });
 
   test("a declaration in a scene reports only its place", () => {

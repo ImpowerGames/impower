@@ -6,15 +6,17 @@ import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
-const COLON = "Expected '=' when parsing field, got ':'";
+const COLON = coded("colon-in-field");
 
-const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
+const missing = (key: string) => coded("unassigned-field", { key });
+
+const ignored = (key: string) => coded("ignored-unassigned-field", { key });
 
 const missingInBlock = (key: string) =>
-  `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`, or put \`,\` between two list entries.`;
+  coded("unassigned-field-or-entries", { key });
 
 const split = (key: string, opener: "=" | "{") =>
-  `Nothing is set here, because the \`${opener}\` is on a later line. Write \`${key} ${opener === "=" ? "= …" : "{ … }"}\` with the \`${opener}\` on the line of its key.`;
+  coded("split-field", { field: `${key} ${opener === "=" ? "= …" : "{ … }"}`, opener });
 
 function compile(define: string) {
   const compiler = testCompiler();
@@ -109,7 +111,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
     const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
     expect(reports.length).toBeGreaterThan(0);
     expect(reports.filter(([at]) => at === 3).length).toBeGreaterThan(0);
-    expect(reports.filter(([, , , message]) => String(message).includes("is ignored here"))).toEqual([]);
+    expect(reports.filter(([, , , message]) => /^ignored-(?:list-field|field-)/.test(String(message)))).toEqual([]);
     expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
   });
 
@@ -146,7 +148,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
   test("two list entries with no `,` between them are not read as a field", () => {
     const { reports } = compile('define animation.fade {\n  keyframes {\n    { opacity = 0 }\n    { opacity = 1 } { opacity = 0 }\n  }\n}\n');
     expect(reports.map(([line, , , message]) => [line, message])).toEqual([
-      [3, "Put `,` or `;` between fields written on the same line."],
+      [3, coded("unseparated-fields")],
     ]);
   });
 });
@@ -229,7 +231,7 @@ describe("a morph line without its `=` is the only report of the morph (I-1867)"
       morph('method = "bend"', ...KEYFRAMES, "clips {", '  { between { upper lower }; targets { "eyeball" } }', "}"),
     );
     expect(reports).toEqual([
-      [8, "error", "upper lower", "Nothing is set here, because `upper` has neither an `=` nor a `{ … }` after it. If these are two list entries, put `,` between them."],
+      [8, "error", "upper lower", coded("unassigned-unknown-field-or-entries", { key: "upper" })],
     ]);
   });
 
@@ -244,20 +246,20 @@ describe("a morph line without its `=` is the only report of the morph (I-1867)"
 describe("a plain define's `name \"text\"` line is reported as a missing `=` (I-3891)", () => {
   test("the ticket's form", () => {
     const { reports } = compile('define character.x { name "Red" }\n');
-    expect(reports).toEqual([[0, "warning", 'name "Red"', missing("name")]]);
+    expect(reports).toEqual([[0, "warning", 'name "Red"', ignored("name")]]);
   });
 
   test("a field after it on its line keeps its value", () => {
     const { context, reports } = compile(`${GADGET}define gadget.lamp {\n  name "Red"; after = 2\n}\n`);
-    expect(reports).toEqual([[4, "warning", 'name "Red"', missing("name")]]);
+    expect(reports).toEqual([[4, "warning", 'name "Red"', ignored("name")]]);
     expect(written(context["gadget"]?.["lamp"])).toEqual({ after: 2 });
   });
 
   test("before a comment that spans lines", () => {
     const { reports } = compile(`${GADGET}define gadget.lamp {\n  name "Red" --[[ c\n  ]] after = 2\n  label "Blue" --[[ c\n  ]] other\n}\n`);
     expect(reports.filter(([at]) => at === 4 || at === 6)).toEqual([
-      [4, "warning", 'name "Red"', missing("name")],
-      [6, "warning", 'label "Blue"', missing("label")],
+      [4, "warning", 'name "Red"', ignored("name")],
+      [6, "warning", 'label "Blue"', ignored("label")],
     ]);
   });
 
@@ -266,15 +268,15 @@ describe("a plain define's `name \"text\"` line is reported as a missing `=` (I-
       `${GADGET}function _outer(v)\n  define gadget.lamp {\n    name "Red"\n    hover\n    { lit = v }\n    color\n    = v\n    after = v\n  }\n  return gadget.lamp.after\nend\n`,
     );
     expect(reports).toEqual([
-      [5, "warning", 'name "Red"', missing("name")],
-      [6, "warning", "hover", split("hover", "{")],
+      [5, "warning", 'name "Red"', ignored("name")],
+      [6, "warning", "hover", coded("ignored-split-field", { key: "hover" })],
       [8, "error", "color", split("color", "=")],
     ]);
   });
 
   test("a call written with parentheses is still read as a statement", () => {
     const { reports } = compile(`${GADGET}define gadget.lamp {\n  print(1)\n}\n`);
-    expect(reports).toEqual([[4, "warning", "print(1)", "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."]]);
+    expect(reports).toEqual([[4, "warning", "print(1)", coded("ignored-statement")]]);
   });
 });
 
@@ -292,7 +294,8 @@ describe("a define member whose `{` or `=` is on a later line is reported on its
 
   test.each(FORMS)("plain define: %j", (member, at, opener) => {
     const { context, reports } = compile(`${GADGET}define gadget.lamp {\n  before = 1\n  ${member}\n  after = 2\n}\n`);
-    expect(reports).toEqual([[5, expect.any(String), at, split(at, opener)]]);
+    const level = reports[0]?.[1];
+    expect(reports).toEqual([[5, level, at, level === "warning" ? coded("ignored-split-field", { key: at }) : split(at, opener)]]);
     expect(written(context["gadget"]?.["lamp"])).toEqual({ before: 1, after: 2 });
   });
 
