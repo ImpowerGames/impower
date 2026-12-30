@@ -96,6 +96,23 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     expect(reportsOf(avatar("image.mia:nosuch") + SCENE)).toEqual(inScript);
   });
 
+  test("a reference written slightly wrong is an error on its value, and holds no picture", () => {
+    for (const [written, errors] of [
+      ["image.mia: sad", ["Expected function call arguments after '('"]],
+      ["image.mia.sad", ["Cannot find item or path named `image.mia.sad`"]],
+      ["image.mia:face.sad.happy", ["Expected '(', '{' or <string> when parsing function call, got '.'"]],
+      ["image.mia:face-sad", ["Initial value must be a number, string, boolean, or reference"]],
+      ["images.mia:sad", ["Expected function call arguments after '('"]],
+    ] as const) {
+      const text = avatar(written) + SCENE;
+      const program = compile(text);
+      const reports = reportsOf(text, program).filter(({ severity }) => severity === 1);
+      expect(reports.map(({ message }) => message), written).toEqual(errors);
+      expect(reports.every((report) => report.written && written.startsWith(report.written)), written).toBe(true);
+      expect(program.context?.["character"]?.["MIA"]?.avatar, written).toBe("");
+    }
+  });
+
   test("an edit of an option leaves what a new compile of the same text gives", () => {
     const steps = ["image.mia:sad", "image.mia:sadd", "image.mia:face.sad", "image.mia", "image.mia:happy"];
     const text = avatar(steps[0]!) + SCENE;

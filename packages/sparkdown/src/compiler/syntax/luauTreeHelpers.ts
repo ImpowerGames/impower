@@ -234,15 +234,29 @@ export function pictureReferenceAround<N extends SyntaxNodeLike>(name: N): NodeO
   return reference?.name === "LuauPictureReference" ? (reference as NodeOf<N>) : null;
 }
 
-export function pictureReferenceParts(node: SyntaxNodeLike | null): { name: SyntaxNodeLike; optionsEnd: number } | null {
+export interface PictureReferenceParts {
+  node: SyntaxNodeLike;
+  kind: SyntaxNodeLike;
+  name: SyntaxNodeLike;
+  options: SyntaxNodeLike[];
+  optionsEnd: number;
+}
+
+export function pictureReferenceParts(node: SyntaxNodeLike | null): PictureReferenceParts | null {
   if (node?.name !== "LuauPictureReference") return null;
+  let kind: SyntaxNodeLike | null = null;
   let name: SyntaxNodeLike | null = null;
-  let optionsEnd = 0;
+  const options: SyntaxNodeLike[] = [];
   for (let capture = node.firstChild; capture; capture = capture.nextSibling) {
     for (let part = capture.firstChild; part; part = part.nextSibling) {
-      if (part.name === "LuauPropertyName") name = part;
-      else if (part.name === "AssetCommandFilter") optionsEnd = part.to;
+      if (part.name === "LuauVariableName") kind = part;
+      else if (part.name === "LuauPropertyName") name = part;
+      else if (part.name === "AssetCommandFilter") {
+        const option = getDescendent("AssetCommandFilterName", part);
+        if (option) options.push(option);
+      }
     }
   }
-  return name && optionsEnd ? { name, optionsEnd } : null;
+  const last = options.at(-1);
+  return kind && name && last ? { node, kind, name, options, optionsEnd: last.to } : null;
 }

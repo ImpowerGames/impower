@@ -531,7 +531,6 @@ export const RAW_STRING = "LuauMultilineString";
 export const INTERPOLATED_STRING = "LuauInterpolatedString";
 export const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
 export const STORY_TEXT_LITERAL = "LuauStoryTextLiteral";
-export const PICTURE_REFERENCE = "LuauPictureReference";
 export const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
 export const MISWRITTEN_STORY_TEXT = /^[ \t]*[`"']/;
 export const BACKTICK_INTERPOLATION = "LuauBacktickStringInterpolation";

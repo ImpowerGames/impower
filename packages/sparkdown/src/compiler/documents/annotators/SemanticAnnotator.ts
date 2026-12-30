@@ -180,12 +180,13 @@ function configDefineTokens(fields: ConfigField[], read: (from: number, to: numb
       return;
     }
     const { span } = value;
-    const expr = value.expr instanceof AstExprSparkdownPicture ? value.expr.base : value.expr;
+    const picture = value.expr instanceof AstExprSparkdownPicture ? value.expr : undefined;
+    const expr = picture?.base ?? value.expr;
     if (!(expr instanceof AstExprIndexName) || expr.op !== "." || !(expr.expr instanceof AstExprGlobal || expr.expr instanceof AstExprLocal)) return;
     const text = read(span.from, span.to);
     const dot = text.indexOf(".");
     const kind = text.slice(0, dot).trimEnd();
-    const name = text.slice(dot + 1).split(":")[0]!;
+    const name = picture?.name ?? text.slice(dot + 1);
     const nameFrom = span.from + dot + 1 + (name.length - name.trimStart().length);
     tokens.push({ from: span.from, to: span.from + kind.length, info: REFERENCE_KIND });
     tokens.push({ from: nameFrom, to: nameFrom + name.trim().length, info: REFERENCE_NAME });
