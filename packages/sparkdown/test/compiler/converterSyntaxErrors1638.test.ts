@@ -3,6 +3,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { diagnoseFilesDetailed, type DetailedDiagnostic } from "../luau-conformance/diagnosticTestHarness";
 import { NOT_SYNTAX } from "./luauSyntaxReadings";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
+import { coded } from "../reportText";
 
 interface Form {
   text: string;
@@ -161,7 +162,7 @@ describe("the warnings beside a form's syntax errors", () => {
   });
 
   test("`of` is still read as a name no declaration makes (I-1323)", () => {
-    expect(warnings(inFunction("for k, v of pairs({1,2}) do\n  end"))).toEqual(["unresolved-variable Cannot find variable named `of`"]);
+    expect(warnings(inFunction("for k, v of pairs({1,2}) do\n  end"))).toEqual([`unresolved-variable ${coded("unresolved-variable", { name: "of" })}`]);
   });
 
   test("`local = 1` leaves a function the lints any other syntax error leaves it (I-1359)", () => {

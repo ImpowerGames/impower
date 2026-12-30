@@ -15,6 +15,7 @@ import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
 import { coded, reportText } from "../reportText";
+import { nilReport } from "../missingNames";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -131,7 +132,7 @@ describe("an annotated property checks its default (I-411)", () => {
     test("changes nothing in a definition of the kind, which keeps the kind's value", async () => {
       const source = `${AL}define hero.ann {\n  ${property}nil\n}\n`;
       const program = await compile(source);
-      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} \`nil\` changes nothing here: it only removes a value in an \`override\`. Leave this line out, and hero \`ann\` keeps the \`nickname\` it inherits from the kind \`hero\`.`]);
+      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} ${nilReport("nil-outside-override", "hero `ann`", "nickname", { kind: "hero" })}`]);
       expect(program.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann", nickname: "Al" });
     });
   });
@@ -535,7 +536,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
 });
 
 describe("a line whose type has no value is a line with an error for the lints (I-411)", () => {
-  const CALL = "`color` is a builtin type, so it cannot be called";
+  const CALL = coded("builtin-type-call", { name: "color" });
   const calls = async (source: string) => reportsOf(await compile(source)).filter(({ text }) => text === CALL).length;
 
   test.each([
@@ -593,7 +594,7 @@ describe("a block comment between any two parts of an annotation changes nothing
 describe("words in a type are never read as the property's value (I-411)", () => {
   test("an `avatar` looks for the picture its value names", async () => {
     const source = 'define character.ann {\n  avatar: "hero" | "villain" = "villain"\n}\n';
-    expect(await problems(source)).toEqual(["1:32-1:39 Cannot find image named `villain`"]);
+    expect(await problems(source)).toEqual([`1:32-1:39 ${coded("unresolved-name", { type: "image", name: "villain" })}`]);
   });
 
   test("`aliases` are the names in the value, not in a type", async () => {

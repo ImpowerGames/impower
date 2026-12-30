@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const uri = "file:///project/main.sd";
 const WARNING = 2;
-const UNKNOWN = "Cannot find item or path named `foo.bar`";
+const UNKNOWN = coded("unresolved-path", { path: "foo.bar" });
 
 const asset = (file: string, type: string): File => ({
   uri: `file:///project/assets/${file}`,
@@ -32,9 +34,9 @@ const missingIn = (compiler: SparkdownCompiler) =>
     .map((d) => ({
       range: `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
       severity: d.severity,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }))
-    .filter((d) => d.message.startsWith("Cannot find"));
+    .filter((d) => isUnresolved(d.message));
 
 const missing = (text: string, files: File[] = [], seed = true) => missingIn(compilerFor(text, seed, files));
 
@@ -170,8 +172,8 @@ describe("a dotted define value whose first name is declared", () => {
     ["an entry the positions discard", "define morph.blink {\n  keyframes {\n    (from) { mouth.closed }\n    (to) { mouth { state = \"open\" } }\n  }\n}\n"],
   ])("leaves the dotted name in %s of a morph to the pose check", (_place, text) => {
     const program = compilerFor(text, true).compile({ textDocument: { uri } }).program;
-    const said = (program.diagnostics?.[uri] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(said.filter((message) => message.startsWith("Cannot find"))).toEqual([]);
+    const said = (program.diagnostics?.[uri] ?? []).map((d) => (reportText(d)));
+    expect(said.filter((message) => isUnresolved(message))).toEqual([]);
     expect(said.some((message) => message.includes("mouth"))).toBe(true);
   });
 
@@ -179,7 +181,7 @@ describe("a dotted define value whose first name is declared", () => {
     const kinds = ["image", "layeredimage", "filteredimage", "color", "framing", "ease", "animation"];
     const text = `define thing {\n${kinds.map((kind) => `  a_${kind} = ${kind}.gone\n  b_${kind} = { ${kind}.gone }\n`).join("")}}\n`;
     expect(missing(text).map((d) => d.message)).toEqual(
-      kinds.flatMap((kind) => Array(2).fill(`Cannot find ${kind} named \`gone\``)),
+      kinds.flatMap((kind) => Array(2).fill(coded("unresolved-name", { type: kind, name: "gone" }))),
     );
   });
 });

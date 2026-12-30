@@ -1,4 +1,5 @@
 import { type Color, type Range } from "vscode-languageserver-protocol";
+import type { PlayedValuesParams } from "../../protocols/preview/SetStartingValuesMessage";
 
 export type PanelType =
   | "main"
@@ -182,6 +183,7 @@ export interface DebugState {
   pinpoints?: Record<string, number[]>;
   highlights?: Record<string, number[]>;
   startingValues?: Record<string, Record<string, string>>;
+  playedValues?: PlayedValuesParams;
   watch?: string[];
 }
 

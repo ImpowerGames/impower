@@ -3,6 +3,7 @@ import { closeMatchOf } from "../../src/compiler/diagnostics/messageFormatting";
 import { compileTyped } from "./compiledTypes";
 import { compilerOf, extended, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 import { inScene, livingSession, notATime, reports, SCENE, STRICT, wrong } from "./typeReports";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -31,11 +32,11 @@ const MODES = [
   ["strict", STRICT],
 ] as const;
 
-const unknown = (key: string, owner: string, suggestion = "", written = key) => extended(key, owner, suggestion, written).replace(" CannotExtendTable", "");
+const unknown = (key: string, owner: string, suggestion = "", written = key) => extended(key, owner, suggestion, written).replace(/^(\S+) [\w-]+:/, "$1:");
 
-const unused = (given: string, kind = "item") => `${given}: \`${kind}\` has no \`init\`, so this is not used. \`new\` takes only a table of its properties here: \`new ${kind} { … }\`.`;
+const unused = (given: string, kind = "item") => `${given}: ${coded("unused-new-argument", { kind })}`;
 
-const unnamed = (given: string, kind = "item") => `${given}: This has no name, so it sets no property of \`${kind}\`. Write the property's name before it: \`new ${kind} { NAME = … }\`.`;
+const unnamed = (given: string, kind = "item") => `${given}: ${coded("unnamed-new-property", { kind })}`;
 
 const show = "Sharp {_made.sharp}.";
 
@@ -137,7 +138,7 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
     ["the kind", "define item {\n  sharp = 1\n  init = function(self, _a, _b) self.sharp = 2 end\n}\n", "item"],
     ["the definition", "define item {\n  sharp = 1\n}\ndefine item.axe {\n  declare init = function(self, _a, _b) self.sharp = 2 end\n}\n", "item.axe"],
     ["a parent", "define item {\n  sharp = 1\n}\ndefine item.axe {\n  declare init = function(self, _a, _b) self.sharp = 2 end\n}\ndefine item.hatchet as axe {\n  sharp = 3\n}\n", "item.hatchet"],
-    ["the definition, not declared", "define item {\n  sharp = 1\n}\n", "item.axe", "define item.axe {\n  init = function(self, _a, _b) self.sharp = 2 end\n}\n", ["init: Cannot add property `init` to item `axe`. To add it on purpose, write `declare init`."]],
+    ["the definition, not declared", "define item {\n  sharp = 1\n}\n", "item.axe", "define item.axe {\n  init = function(self, _a, _b) self.sharp = 2 end\n}\n", [`init: ${coded("unknown-property", { property: "init", owner: "item `axe`", declaration: "init" })}`]],
     ["a method of the kind", "define item {\n  sharp = 1\n  function init(_a, _b)\n    self.sharp = 2\n  end\n}\n", "item"],
   ] as [string, string, string, string?, string[]?][])("nothing with an init on %s", async (_, kinds, kind, more = "", found = []) => {
     expect(await reports(mode + kinds + more + inScene(`& local _made = new ${kind}({ shrap = "a" }, 5)`, `& local _other = new ${kind}(5, 6)`, "Made."))).toEqual(found);
@@ -198,10 +199,10 @@ test("a value read from a store says what a define says (I-4448)", async () => {
 test("a suggested name is offered as a fix only where it can replace the name (I-4448)", async () => {
   const text = ITEM + inScene("& local _made = new item.sword { shrap = 1, lenght = 2 }", "Made.");
   const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-  const found = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "CannotExtendTable");
-  expect(found.map(({ message, data }) => [message, closeMatchOf(data)?.match])).toEqual([
-    ["Cannot add property `shrap` to item `sword`. Did you mean `sharp`?", "sharp"],
-    ["Cannot add property `lenght` to item `sword`. Did you mean `grip.length`?", undefined],
+  const found = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => String(code).startsWith("undeclared-property"));
+  expect(found.map((diagnostic) => [reportText(diagnostic), closeMatchOf(diagnostic.data)?.match])).toEqual([
+    [coded("undeclared-property-with-match", { property: "shrap", owner: "item `sword`", match: "sharp" }), "sharp"],
+    [coded("undeclared-property-with-match", { property: "lenght", owner: "item `sword`", match: "grip.length" }), undefined],
   ]);
 });
 

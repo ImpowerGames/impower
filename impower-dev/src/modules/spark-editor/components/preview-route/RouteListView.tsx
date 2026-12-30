@@ -18,6 +18,8 @@ export default function RouteListView({ class: className }: { class?: string }) 
     ? {
         onSet: (key, value) => valuesAction({ kind: "set", key, value }),
         onClear: (key) => valuesAction({ kind: "clear", key }),
+        onForget: (key) => valuesAction({ kind: "forget", key }),
+        onForgetAll: () => valuesAction({ kind: "forgetAll" }),
         onDraft: (key, text) => valuesAction({ kind: "draft", key, text }),
         onResetAll: () => valuesAction({ kind: "resetAll" }),
         onSearch: (search) => valuesAction({ kind: "search", search }),

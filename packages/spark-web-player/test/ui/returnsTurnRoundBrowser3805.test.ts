@@ -1,0 +1,526 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { Shot, Shown } from "./harness/returningPage";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const LEAVE_MS = 600;
+const ARRIVE_MS = 300;
+const FRAME_MS = 17;
+const START_MS = 250;
+
+const PEOPLE = `define character.mia {
+  name = "MIA"
+}
+
+define character.sam {
+  name = "SAM"
+}
+`;
+
+const FADE = `opacity = 1
+  transition = "opacity ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }`;
+
+const card = (name: string, look = FADE, extra = "") => `define style.${name} {
+  position = "absolute"
+  top = "20px"
+  left = "20px"
+  width = "120px"
+  height = "160px"
+  background = "rgb(0, 128, 0)"
+  ${look}
+  ${extra}
+}
+`;
+
+const scene = (lines: string) => `scene start
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line}`)
+  .join("\n")}
+end
+`;
+
+const stage = ({ swap = "", inside = "portrait #clear { image }", look = FADE, extra = "", lines = "", beside = "" }) => `${PEOPLE}
+replace layout stage {
+  cast ${swap} {
+    template.actor {
+      ${inside}
+    }
+  }
+}
+
+layout main {
+  ${beside}
+}
+
+define style.cast {
+  position = "absolute"
+  inset = "0"
+}
+
+${card("actor", look, 'margin = "0"\n  z_index = "auto"')}
+${extra}
+${scene(
+  lines ||
+    `mia: [[show portrait mia@happy]] <speed=0>Follow me.
+sam: [[show portrait sam@calm]] <speed=0>Where to?
+mia: [[show portrait mia@angry]] <speed=0>Through the window.
+sam: [[show portrait sam@calm]] <speed=0>After you.`,
+)}`;
+
+const HALL = `store on = true
+store items = {1, 2}
+
+layout main {
+  hall {
+    if on then
+      badge { text "Badge" }
+    end
+    for n in items do
+      item { text "{n}" }
+    end
+  }
+  content #kind=action #clear { text }
+}
+
+define style.hall {
+  position = "relative"
+  display = "block"
+  width = "300px"
+  height = "300px"
+}
+`;
+
+const MENU = `define config.ui {
+  layouts_initial = { "main", "menu" }
+}
+
+layout main {
+  content #kind=action #clear { text }
+}
+
+layout menu {
+  text "Menu"
+}
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "returns-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/returningPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(join(outDir, "page.html"), `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`);
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(({ name, args }) => (window as any).leavingProbe[name](...args), { name, args }) as Promise<T>;
+
+const inPage = async (source: string, run: (page: Page) => Promise<void>, play = true) => {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "leavingProbe" in window);
+    await call(page, "boot", source, css, play);
+    if (play) {
+      await call(page, "settled");
+    }
+    await run(page);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+};
+
+interface Quick {
+  clicks?: number;
+  below?: number;
+  properties?: string[];
+  busy?: number;
+  last?: string;
+  during?: string;
+  half?: boolean;
+  after?: number;
+}
+
+const quickly = async (page: Page, selector: string, options: Quick = {}) => {
+  const { shots, turns, missed } = await call<{ shots: Shot[]; turns: number[]; missed?: string }>(page, "quickly", selector, options);
+  const told = shots
+    .map(({ at, seen }, i) => `${i}${turns.includes(i) ? "*" : ""}: ${Math.round(at)} ${seen.map((each) => `${each.id}/${each.name}/${each.picture ?? ""}@${each.shown.toFixed(3)}${each.leaving ? "-" : ""} ${Object.values(each.look).join(";")} ${each.width.toFixed(1)}+${each.left.toFixed(1)}`).join(" | ")}`)
+    .join("\n");
+  expect(missed, told).toBeUndefined();
+  return { shots, turns, told };
+};
+
+const of = (shots: readonly Shot[], name: string): Shown[][] => shots.map(({ seen }) => seen.filter((each) => each.name === name));
+
+const turnsRound = (shots: readonly Shot[], name: string, told: string, leaveMs = LEAVE_MS, arriveMs = ARRIVE_MS): { old: Shown; back: Shown } => {
+  const own = of(shots, name);
+  for (const seen of own) {
+    expect(seen.length, told).toBeLessThan(2);
+  }
+  const first = own.find((seen) => seen.length > 0)![0]!.id;
+  const at = own.findIndex(([seen]) => seen !== undefined && seen.id !== first);
+  expect(at, told).toBeGreaterThan(0);
+  const [old, back] = [own[at - 1]![0]!, own[at]![0]!];
+  expect(old, told).toBeDefined();
+  expect(old.shown, told).toBeGreaterThan(0.05);
+  const passed = shots[at]!.at - shots[at - 1]!.at;
+  expect(back.shown, told).toBeGreaterThan(old.shown - passed / leaveMs - 0.02);
+  expect(back.shown, told).toBeLessThan(old.shown + passed / arriveMs + 0.02);
+  const after = own.slice(at).map(([seen]) => seen!);
+  after.forEach((seen, i) => {
+    expect(seen?.id, told).toBe(back.id);
+    expect(seen.shown, told).toBeGreaterThanOrEqual((after[i - 1]?.shown ?? 0) - 0.001);
+  });
+  expect(after.at(-1)!.shown, told).toBe(1);
+  return { old, back };
+};
+
+describe("in Chromium, what comes back while it is leaving turns round from the look it has (#3805)", () => {
+  test("a character in a cast, in the new pose from the first frame", async () => {
+    await inPage(stage({}), async (page) => {
+      const { shots, told } = await quickly(page, ".actor");
+      const { old, back } = turnsRound(shots, "mia", told);
+      expect(old.picture, told).toBe("happy");
+      expect(back.picture, told).toBe("angry");
+      expect(of(shots, "mia").flat().filter(({ id, picture }) => id === back.id && picture !== "angry"), told).toEqual([]);
+    });
+  }, 60_000);
+
+  test("a character that comes back, goes and comes back again before the first motion has ended", async () => {
+    await inPage(stage({}), async (page) => {
+      const { shots, turns, told } = await quickly(page, ".actor", { clicks: 3 });
+      const last = shots.slice(turns[2]!);
+      expect(of(shots, "mia").every((seen) => seen.length < 2), told).toBe(true);
+      expect(of(shots, "sam").every((seen) => seen.length < 2), told).toBe(true);
+      expect(last.at(-1)!.seen.map(({ name, shown }) => [name, shown]), told).toEqual([["sam", 1]]);
+      turnsRound(shots, "sam", told);
+    });
+  }, 60_000);
+
+  test("a character in a cast that waits comes back at once", async () => {
+    await inPage(stage({ swap: "#swap=wait" }), async (page) => {
+      const { shots, told } = await quickly(page, ".actor");
+      turnsRound(shots, "mia", told);
+      expect(Math.max(0, ...of(shots, "sam").flat().map(({ shown }) => shown)), told).toBe(0);
+    });
+  }, 60_000);
+
+  test.each([
+    ["beside it, with no sound delay", "beside", 0],
+    ["beside it, with 250 ms of sound delay", "beside", 250],
+    ["in it, with no sound delay", "within", 0],
+    ["in it, with 250 ms of sound delay", "within", 250],
+  ])("a character that comes back in a cast that waits, on a line whose words are %s, takes over in one frame as the words start", async (_, words, latency) => {
+    const said = "content.said #kind=dialogue #clear { text }";
+    const lines = `mia: [[show portrait mia@happy]] <speed=0>Follow me.
+sam: [[show portrait sam@calm]] <speed=0>Where to?
+mia: [[show portrait mia@angry]] Through the window.`;
+    const inside = `portrait #clear { image }${words === "within" ? `\n      ${said}` : ""}`;
+    await inPage(stage({ swap: "#swap=wait", lines, inside, beside: words === "beside" ? said : "" }), async (page) => {
+      await call(page, "holdLines", latency);
+      const { shots, turns, told } = await quickly(page, ".actor");
+      const { back } = turnsRound(shots, "mia", told);
+      const heard = shots[turns[1]! - 1]!.at + latency;
+      const appears = shots.find(({ seen }) => seen.some(({ id }) => id === back.id))!.at;
+      const typed = shots.slice(turns[1]!).find(({ words }) => words.startsWith("T"))?.at;
+      const all = `appears ${appears - heard}, typed ${typed! - heard}\n${told}`;
+      expect(typed, all).toBe(appears);
+      expect(appears - heard, all).toBeGreaterThan(-FRAME_MS);
+      expect(appears - heard, all).toBeLessThan(START_MS);
+    });
+  }, 60_000);
+
+  test.each([
+    ["the content of an `if`", "Badge", ".badge", "badge", "& on = false", "& on = true"],
+    ["an item of a `for`", "1", ".item", "item", "& items = {2}", "& items = {1, 2}"],
+  ])("%s", async (_, name, selector, style, goes, returns) => {
+    const source = `${HALL}\n${card(style)}\n${scene(`<speed=0>One.\n${goes}\n<speed=0>Two.\n${returns}\n<speed=0>Three.`)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, selector);
+      turnsRound(shots, name, told);
+    });
+  }, 60_000);
+
+  test("a layout closed and opened by two clicks", async () => {
+    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+      const { shots, told } = await quickly(page, ".menu");
+      turnsRound(shots, "Menu", told);
+    });
+  }, 60_000);
+
+  test("a layout closed and opened by two lines that follow each other", async () => {
+    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n[[open menu]]\n<speed=0>Two.")}`, async (page) => {
+      const { shots, told } = await quickly(page, ".menu", { clicks: 1 });
+      turnsRound(shots, "Menu", told);
+      expect(Math.min(...of(shots, "Menu").map(([seen]) => seen!.shown)), told).toBeGreaterThan(0.7);
+    });
+  }, 60_000);
+
+  test("on a page that is busy as the line starts, no frame shows both or neither", async () => {
+    await inPage(stage({}), async (page) => {
+      const { shots, told } = await quickly(page, ".actor", { busy: 120 });
+      turnsRound(shots, "mia", told);
+    });
+  }, 60_000);
+
+  test("every property that was moving goes on from where it was: a translate in percent, a size, a colour and one that only the arrival moves", async () => {
+    const look = `opacity = 1
+  translate = "0% 0%"
+  scale = 1
+  transition = "all ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = 0, translate = "-100% 0%", width = "20px", scale = "0.5" }
+  (@hide) { opacity = 0, translate = "100% 0%", width = "240px", background = "rgb(200, 0, 0)", transition_duration = "${LEAVE_MS}ms" }`;
+    await inPage(stage({ look }), async (page) => {
+      const properties = ["translate", "background-color", "scale"];
+      const { shots, told } = await quickly(page, ".actor", { properties });
+      const { old, back } = turnsRound(shots, "mia", told);
+      const own = of(shots, "mia").flat();
+      const from = own.indexOf(back);
+      const passed = (shots.find(({ seen }) => seen.includes(back))!.at - shots.find(({ seen }) => seen.includes(old))!.at) / ARRIVE_MS;
+      const read = {
+        translate: ({ look }: Shown) => Number.parseFloat(look["translate"]!) || 0,
+        width: ({ width }: Shown) => width,
+        red: ({ look }: Shown) => Number(/rgb\((\d+)/.exec(look["background-color"]!)![1]),
+        scale: ({ look }: Shown) => Number(look["scale"]),
+      };
+      for (const [name, value] of Object.entries(read)) {
+        const settled = value(own.at(-1)!);
+        const span = Math.abs(value(old) - settled);
+        expect(Math.abs(value(back) - value(old)), `${name}\n${told}`).toBeLessThan(span * passed + Math.max(0.02, span * 0.05));
+        const rest = own.slice(from).map(value);
+        rest.forEach((each, i) => {
+          expect(Math.abs(each - settled), `${name}\n${told}`).toBeLessThanOrEqual(Math.abs((rest[i - 1] ?? value(old)) - settled) + 0.6);
+        });
+      }
+      expect(read.translate(old), told).toBeGreaterThan(5);
+      expect(own.at(-1)!.width, told).toBe(own[0]!.width);
+    });
+  }, 60_000);
+
+  test.each([
+    ["at rest", false],
+    ["half arrived", true],
+  ])("one that is held in its place, out of the flow, as it leaves %s goes on from its own look", async (_, half) => {
+    const turn = (on: boolean, words: string) => `& on = ${on}\n<speed=0>${words}.`;
+    const lines = ["<speed=0>One.", ...(half ? [turn(true, "Two")] : []), turn(false, "Three"), turn(true, "Four")].join("\n");
+    const source = `store on = ${!half}
+
+layout main {
+  hall {
+    if on then
+      badge { text "Badge" }
+    end
+  }
+  content #kind=action #clear { text }
+}
+
+define style.hall {
+  display = "block"
+  width = "400px"
+  padding = "40px 0 0 100px"
+}
+
+define style.badge {
+  position = "relative"
+  opacity = 1
+  left = "0px"
+  margin_left = "24px"
+  padding = "10px"
+  width = "120px"
+  height = "60px"
+  transition = "all ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = 0, left = "-20px", margin_left = "0px", padding = "2px", width = "40px" }
+  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+}
+
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".badge", { properties: ["position", "left", "margin-left", "padding-left", "width"], half, below: half ? 0.3 : 0.7 });
+      const own = of(shots, "Badge").flat();
+      const end = own.at(-1)!;
+      const back = own.findIndex(({ id }) => id === end.id);
+      const [was, is] = [own[back - 1]!, own[back]!];
+      expect(was.leaving, told).toBe(true);
+      expect(was.look["position"], told).toBe("absolute");
+      const at = (each: Shown) => shots.find(({ seen }) => seen.includes(each))!.at;
+      const passed = (at(is) - at(was)) / ARRIVE_MS;
+      expect(is.shown, told).toBeGreaterThan(was.shown - 0.1);
+      expect(Math.abs(is.left - was.left), told).toBeLessThan(44 * passed + 1);
+      expect(Math.abs(is.width - was.width), told).toBeLessThan(96 * passed + 1);
+      expect(end.left - was.left > 3, told).toBe(half);
+      for (const { left, width } of own.slice(back)) {
+        expect(left, told).toBeLessThan(end.left + 0.6);
+        expect(width, told).toBeLessThan(end.width + 0.6);
+      }
+      if (!half) {
+        expect(is.look, told).toEqual(end.look);
+      }
+      expect(end.shown, told).toBe(1);
+    });
+  }, 60_000);
+
+  test("what is inside goes on from its counterpart, and what has none arrives from its own start", async () => {
+    const inside = `hat { text "hat" }
+      if extra then
+        ribbon { text "ribbon" }
+      end
+      hat { text "second" }`;
+    const fades = (name: string, start: number) => `define style.${name} {
+  opacity = 1
+  transition = "opacity ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = ${start} }
+  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+}
+`;
+    const source = stage({
+      inside,
+      look: `transition = "translate ${LEAVE_MS}ms linear"\n  (@initial) { translate = "10px 0" }\n  (@hide) { translate = "10px 0" }`,
+      extra: `store extra = false\n${fades("hat", 0)}${fades("ribbon", 0)}`,
+      lines: `mia: [[show portrait mia@happy]] <speed=0>One.
+sam: [[show portrait sam@calm]] <speed=0>Two.
+& extra = true
+mia: [[show portrait mia@happy]] <speed=0>Three.`,
+    }).replace("      if extra", "      portrait #clear { image }\n      if extra");
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".actor > :is(.hat, .ribbon)", { below: 0.6 });
+      const mia = of(shots, "mia");
+      const first = new Set(mia[0]!.map(({ id }) => id));
+      expect(first.size, told).toBe(2);
+      const at = mia.findIndex((seen) => seen.some(({ id }) => !first.has(id)));
+      expect(at, told).toBeGreaterThan(0);
+      expect(mia.every((seen) => seen.length <= 3), told).toBe(true);
+      expect(mia[at]!, told).toHaveLength(3);
+      const [hat, ribbon, second] = mia[at]!;
+      const [oldHat, oldSecond] = mia[at - 1]!;
+      const passed = (shots[at]!.at - shots[at - 1]!.at) / ARRIVE_MS + 0.02;
+      expect(Math.abs(hat!.shown - oldHat!.shown), told).toBeLessThan(passed);
+      expect(Math.abs(second!.shown - oldSecond!.shown), told).toBeLessThan(passed);
+      expect(ribbon!.shown, told).toBeLessThan(passed);
+      expect(mia.at(-1)!.map(({ shown }) => shown), told).toEqual([1, 1, 1]);
+    });
+  }, 60_000);
+
+  test("one that comes back with an animation plays it from its start, and the old one goes in that frame", async () => {
+    const lines = "<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu using fade over 0.4s]]\n<speed=0>Three.";
+    await inPage(`${MENU}\n${card("menu")}\n${scene(lines)}`, async (page) => {
+      const { shots, told } = await quickly(page, ".menu");
+      const own = of(shots, "Menu");
+      expect(own.every((seen) => seen.length === 1), told).toBe(true);
+      const at = own.findIndex(([seen]) => seen!.id !== own[0]![0]!.id);
+      expect(own[at]![0]!.shown, told).toBeLessThan((shots[at]!.at - shots[at - 1]!.at) / 400 + 0.1);
+      expect(own.at(-1)![0]!.shown, told).toBe(1);
+    });
+  }, 60_000);
+
+  test("one that comes back with no motion is there at once, whole", async () => {
+    const still = `opacity = 1\n  (@hide) { opacity = 0, transition = "opacity ${LEAVE_MS}ms linear" }`;
+    await inPage(`${MENU}\n${card("menu", still)}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+      const { shots, told } = await quickly(page, ".menu");
+      const own = of(shots, "Menu");
+      expect(own.every((seen) => seen.length === 1), told).toBe(true);
+      const at = own.findIndex(([seen]) => seen!.id !== own[0]![0]!.id);
+      expect(own.slice(at).every(([seen]) => seen!.shown === 1), told).toBe(true);
+    });
+  }, 60_000);
+
+  test("a click during the return finishes it", async () => {
+    const lines = `mia: [[show portrait mia@happy]] <speed=0>Follow me.
+sam: [[show portrait sam@calm]] <speed=0>Where to?
+mia: [[show portrait mia@angry]] Through the window, which is a long way down, so mind the ivy as you go.`;
+    await inPage(stage({ lines, look: FADE.replace(`${ARRIVE_MS}ms`, "3s") }), async (page) => {
+      const { shots, turns, told } = await quickly(page, ".actor", { during: "mia" });
+      const at = turns[2]!;
+      const [mia] = shots[at - 1]!.seen.filter(({ name }) => name === "mia");
+      expect(mia!.leaving, told).toBe(false);
+      expect(mia!.shown, told).toBeLessThan(0.9);
+      expect(shots[at + 3]!.seen.map(({ id, shown }) => [id, shown]), told).toEqual([[mia!.id, 1]]);
+      expect(of(shots, "mia").every((seen) => seen.length < 2), told).toBe(true);
+      const end = shots.at(-1)!;
+      expect(end.seen.map(({ name, shown }) => [name, shown]), told).toEqual([["mia", 1]]);
+    });
+  }, 60_000);
+
+  test.each([
+    ["while both pulse the screen", "screenfade over 3s", " using screenfade over 2s"],
+    ["whose old one had an effect of its own", "fade over 3s", ""],
+  ])("a click on the line of a layout that came back, %s, leaves it whole and ends each effect once", async (_, leaves, returns) => {
+    const lines = `<speed=0>One.
+[[close menu using ${leaves}]]
+[[open menu${returns}]] Through the window, which is a long way down, so mind the ivy as you go.`;
+    await inPage(`${MENU}\n${scene(lines)}`, async (page) => {
+      await call(page, "noteEndings");
+      const { shots, turns, told } = await quickly(page, ".menu", { clicks: 1, during: "Menu", after: 200 });
+      const own = of(shots, "Menu");
+      expect(own.every((seen) => seen.length === 1), told).toBe(true);
+      const [old, back] = [...new Set(own.flat().map(({ id }) => id))];
+      const at = turns[1]!;
+      const before = shots[at - 1]!;
+      expect(before.playing.length > 0, told).toBe(returns !== "");
+      for (const shot of shots.slice(at + 3)) {
+        expect(shot.playing, told).toEqual([]);
+        expect(shot.seen.map(({ id, shown }) => [id, shown]), told).toEqual([[back, 1]]);
+      }
+      const ended = await call<string[][]>(page, "ended");
+      const all = ended.map((each) => each.join(", ")).join("\n");
+      expect(ended.filter(([id]) => id === old), all).toEqual([]);
+      for (const [id, ...calls] of ended) {
+        expect(calls.filter((each) => each === "finish finished"), `${id}\n${all}`).toEqual([]);
+      }
+      if (returns) {
+        const screen = before.playing.filter((id) => id.includes("screen"));
+        expect(screen.length, told).toBeGreaterThan(1);
+        expect(ended.filter(([id, ...calls]) => id!.includes("screen") && calls.includes("finish running")), all).toHaveLength(screen.length);
+      }
+    });
+  }, 60_000);
+
+  test("a step back during the return and a preview show the settled cast", async () => {
+    await inPage(stage({}), async (page) => {
+      await quickly(page, ".actor");
+      await call(page, "stepBack", ".actor", true);
+      await call(page, "settled");
+      const seen = await call<Shown[]>(page, "look", ".actor");
+      expect(seen.map(({ name, shown, leaving }) => [name, shown, leaving])).toEqual([["sam", 1, false]]);
+    });
+    const source = stage({});
+    await inPage(
+      source,
+      async (page) => {
+        await call(page, "preview", source.split("\n").findIndex((line) => line.includes("Through the window")), ".actor");
+        const seen = await call<Shown[]>(page, "look", ".actor");
+        expect(seen.map(({ name, shown, picture }) => [name, shown, picture])).toEqual([["mia", 1, "angry"]]);
+      },
+      false,
+    );
+  }, 60_000);
+});

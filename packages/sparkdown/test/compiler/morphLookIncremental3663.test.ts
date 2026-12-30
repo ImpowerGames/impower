@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -79,7 +80,7 @@ type Program = ReturnType<typeof compileOf>;
 const diagnosticsOf = (program: Program) => (program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
 
 const messagesOf = (program: Program) =>
-  (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+  (program.diagnostics?.[URI] ?? []).map((d) => (reportText(d)));
 
 const session = () => {
   let text = SCRIPT;
@@ -119,9 +120,9 @@ describe("a morph or look edit re-checks only what it changed, as a fresh compil
   test("renaming a morph renames it in the pose warning of a picture line it plays on, and checks no other picture line again", () => {
     const run = session();
     const before = messagesOf(compileOf(run.compiler));
-    expect(before).toEqual([expect.stringContaining("`blink` plays on this look and rests its `eyes` on `open`")]);
+    expect(before).toEqual([expect.stringMatching(/^hidden-look-option .*"group":"eyes","morph":"blink","rest":"open"/)]);
     const renamed = run.apply("define morph.blink {", "define morph.squint {");
-    expect(messagesOf(renamed)).toEqual([expect.stringContaining("`squint` plays on this look and rests its `eyes` on `open`")]);
+    expect(messagesOf(renamed)).toEqual([expect.stringMatching(/^hidden-look-option .*"group":"eyes","morph":"squint","rest":"open"/)]);
     expect(run.compiler.validationWorkStats["picture-references"]?.evaluated).toBe(2);
   });
 

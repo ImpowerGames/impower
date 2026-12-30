@@ -1488,7 +1488,8 @@ export class StoryVm implements Vm {
       story.ChoosePathString(target.name, true, (target.args ?? []).map((arg) => valueOfLiteral(arg, this._context, story)));
       return;
     }
-    story.ChooseAddress(target.address);
+    const args = (target.args ?? []).map((arg) => valueOfLiteral(arg, this._context, story));
+    story.ChooseAddress(target.address, true, args);
     const root = story.root;
     const flow = root.flowAt(target.address);
     if (target.args && flow && flow.flow >= 0) {

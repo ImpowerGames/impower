@@ -3,9 +3,11 @@ import "./resizeObserverStub";
 import { pickTab, routeTabs, shownText } from "./routeListQueries";
 import { afterEach, describe, expect, test } from "vitest";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { SetRouteTogglesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRouteTogglesMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type {
   StartingValueListing,
   StartingValues,
@@ -109,9 +111,9 @@ function player() {
       route: exampleRoute(),
       ...extra,
     });
-  const hostSends = async (values: StartingValues) =>
+  const hostSends = async (values: StartingValues, played?: PlayedValues) =>
     (controller as any).handleSetStartingValues(
-      SetStartingValuesMessage.type.request({ values }),
+      SetStartingValuesMessage.type.request({ values, ...(played ? { played } : {}) }),
     );
   const hostAnswers = (method: string, ok = true) => {
     const request = sent.filter((m) => m.method === method).at(-1);
@@ -172,9 +174,9 @@ function player() {
   };
 }
 
-async function onValuesTab(values: StartingValues = {}) {
+async function onValuesTab(values: StartingValues = {}, played?: PlayedValues) {
   const p = player();
-  await p.hostSends(values);
+  await p.hostSends(values, played);
   p.report();
   p.open();
   await Promise.resolve();
@@ -707,5 +709,374 @@ describe("the Starting values tab's fields", () => {
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
     expect(p.routeList.hidden).toBe(true);
+  });
+});
+
+describe("the Starting values tab after a run", () => {
+  const GENERAL =
+    "The value your last run brought into this scene. A value you set takes priority.";
+  const SEED =
+    "Random results go on from where your last run was when it entered this scene. A seed you set restarts the sequence.";
+  const PLACE = `place:0:12:${URI}`;
+  const played = (): PlayedValues => ({
+    interrogation: {
+      values: {
+        "param:hour": '"nine"',
+        "store:trust": "2",
+        "visits:interrogation": "1",
+        [PLACE]: "1",
+        seed: "5",
+      },
+      draw: 3,
+      turn: 4,
+      visitedAt: { "visits:interrogation": 2, [PLACE]: 4 },
+    },
+  });
+  type Tab = Awaited<ReturnType<typeof onValuesTab>>;
+
+  const tag = (p: Tab, key: string) =>
+    p.row(key).querySelector<HTMLElement>(".sv-played");
+  const clear = (p: Tab, key: string) =>
+    p.row(key).querySelector<HTMLButtonElement>(".sv-clear")!;
+  const status = (p: Tab) => p.routeList.querySelector(".sv-status")!.textContent;
+  const button = (p: Tab, text: string) =>
+    [...p.routeList.querySelectorAll<HTMLButtonElement>("footer button")].find(
+      (b) => b.textContent === text,
+    );
+  const follow = async (p: Tab, followPlayed: boolean) => {
+    await (p.controller as any).handleSetRoutePins(
+      SetRoutePinsMessage.type.request({ pins: [], followPlayed }),
+    );
+    await settle();
+  };
+  const runEnds = (p: Tab, playedValues: unknown) =>
+    (p.controller as any).runEnded({ playedValues }) as Promise<unknown>;
+  const look = (p: Tab, key: string) => ({
+    text: p.input(key).value,
+    played: p.row(key).hasAttribute("data-played"),
+    set: p.row(key).hasAttribute("data-set"),
+    tag: tag(p, key)?.textContent ?? null,
+    clear: clear(p, key).style.visibility === "hidden" ? null : clear(p, key).title,
+  });
+  const UNSET = { text: "", played: false, set: false, tag: null, clear: null };
+
+  test("Escape drops text typed back to the played value, and Enter sets it", async () => {
+    const p = await onValuesTab({}, played());
+    const typeBack = () => {
+      for (const text of ["20", "2"]) {
+        const field = p.input("store:trust");
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    };
+    const press = (key: string) =>
+      p.input("store:trust").dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+    typeBack();
+    press("Escape");
+    expect(p.routeList.hidden).toBe(false);
+    press("Enter");
+    await settle();
+    expect(p.changes()).toEqual([]);
+    expect(look(p, "store:trust").played).toBe(true);
+    typeBack();
+    press("Enter");
+    await settle();
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", set: true, tag: null });
+  });
+
+  test.each([
+    ["a run brought", {}, { "store:player": "{ hp = 4, mp = 2 }" }],
+    ["you set", { "store:player": "{ hp = 4, mp = 2 }" }, { "store:player": "{ hp = 7 }" }],
+  ])("a field of a table %s reads that table's value in grey, and its own first value once the table is unset", async (_, values, brought) => {
+    const p = await onValuesTab({ interrogation: values }, { interrogation: { values: brought } });
+    expect(look(p, "store:player.hp")).toEqual(UNSET);
+    expect(p.input("store:player.hp").placeholder).toBe("4");
+    for (const _press of [...Object.keys(values), "forget"]) {
+      clear(p, "store:player").click();
+      await settle();
+    }
+    expect(look(p, "store:player")).toEqual(UNSET);
+    expect(p.input("store:player.hp").placeholder).toBe("10");
+  });
+
+  test("a change to a field of a played table that is not kept goes back to that table's value", async () => {
+    const p = await onValuesTab({}, { interrogation: { values: { "store:player": "{ hp = 4, mp = 2 }" } } });
+    p.type("store:player.hp", "9");
+    p.hostAnswers("preview/changeStartingValues", false);
+    await settle();
+    expect(p.badge("store:player.hp")!.getAttribute("aria-label")).toBe(
+      "Your change was not saved, so this is back to 4.",
+    );
+  });
+
+  test("played values whose names left the script have no row, and can still be forgotten", async () => {
+    const p = await onValuesTab({}, { interrogation: { values: { "store:gone": "1" }, draw: 0, turn: 3 } });
+    expect(p.rows().some((r) => r.hasAttribute("data-played"))).toBe(false);
+    expect(button(p, "Reset all")!.disabled).toBe(false);
+    button(p, "Forget played values")!.click();
+    expect(p.changes().at(-1).params).toMatchObject({ start: "interrogation", forgetAll: true });
+  });
+
+  test("marks each played row, counts them, and leaves a row the run brought no value for as it was", async () => {
+    const p = await onValuesTab({}, played());
+    for (const [key, text] of Object.entries(played()["interrogation"]!.values)) {
+      expect(look(p, key), key).toEqual({
+        text,
+        played: true,
+        set: false,
+        tag: "played",
+        clear: "Forget",
+      });
+      expect(clear(p, key).getAttribute("aria-label"), key).toMatch(/^Forget /);
+    }
+    expect(look(p, "store:suspect")).toEqual(UNSET);
+    expect(p.badge("param:hour")).toBeNull();
+    expect(p.input("param:hour").classList).not.toContain("unset");
+    expect(
+      p.valuesTab()!.querySelector(".sv-tab-icon")!.getAttribute("data-icon"),
+    ).toBe("sliders");
+    expect(shownText(p.valuesTab()!)).toBe("Starting values5");
+    expect(status(p)).toBe("0 set, 5 played, of 8 values");
+  });
+
+  test.each([
+    ["a parameter", "param:hour", {}, GENERAL],
+    ["a store", "store:trust", {}, GENERAL],
+    ["the seed", "seed", {}, SEED],
+    [
+      "a scene visited turns before",
+      "visits:interrogation",
+      {},
+      `Visited 1 time, 2 turns before this scene. ${GENERAL}`,
+    ],
+    [
+      "a scene visited once a turn before",
+      "visits:interrogation",
+      { visitedAt: { "visits:interrogation": 3 } },
+      `Visited 1 time, 1 turn before this scene. ${GENERAL}`,
+    ],
+    [
+      "an option taken on the turn the scene starts",
+      PLACE,
+      { values: { [PLACE]: "3" } },
+      `Visited 3 times, on the turn this scene starts. ${GENERAL}`,
+    ],
+    ["a count whose turn is not known", PLACE, { visitedAt: {} }, GENERAL],
+  ])("says on its field and its tag what a played row is, for %s", async (_, key, extra, words) => {
+    const p = await onValuesTab(
+      {},
+      { interrogation: { ...played()["interrogation"]!, ...extra } },
+    );
+    expect(p.input(key).title).toBe(words);
+    expect(tag(p, key)!.title).toBe(words);
+  });
+
+  test("a value set over a played one looks as set, and its × says the played one applies again", async () => {
+    const p = await onValuesTab({ interrogation: { "store:trust": "-1", "store:suspect": '"Bo"' } }, played());
+    expect(look(p, "store:trust")).toEqual({
+      text: "-1",
+      played: false,
+      set: true,
+      tag: null,
+      clear: "Clear, and the played value applies again",
+    });
+    expect(p.input("store:trust").title).toBe("");
+    expect(look(p, "store:suspect")).toMatchObject({ set: true, clear: "Clear" });
+    expect(status(p)).toBe("2 set, 4 played, of 8 values");
+    clear(p, "store:trust").click();
+    expect(p.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: { "store:trust": null },
+    });
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", tag: "played", clear: "Forget" });
+  });
+
+  test("× on a played row forgets its value, and the scene is previewed again without it", async () => {
+    const p = await onValuesTab({}, played());
+    clear(p, "param:hour").click();
+    expect(p.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: {},
+      forget: ["param:hour"],
+    });
+    expect(look(p, "param:hour")).toEqual(UNSET);
+    expect(p.badge("param:hour")!.getAttribute("aria-label")).toBe("Unset, so it reads nil");
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    const told = p.asked.filter(([method]) => method === "game/setStartingValues").at(-1)![1];
+    expect(told.played["interrogation"].values).not.toHaveProperty("param:hour");
+    expect(told.played["interrogation"].values).toHaveProperty("store:trust", "2");
+    expect(p.previewed.at(-1).slice(1, 3)).toEqual([URI, 19]);
+  });
+
+  test("a forget the host does not keep goes back, with its error badge", async () => {
+    const p = await onValuesTab({}, played());
+    clear(p, "store:trust").click();
+    p.hostAnswers("preview/changeStartingValues", false);
+    await settle();
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", tag: "played" });
+    expect(p.badge("store:trust")!.dataset["status"]).toBe("error");
+    expect(p.badge("store:trust")!.getAttribute("aria-label")).toBe(
+      "Your change was not saved, so this is back to 2.",
+    );
+  });
+
+  test("Forget played values shows only while the scene has some, and leaves the values set", async () => {
+    const p = await onValuesTab({ interrogation: { "store:suspect": '"Bo"' } }, played());
+    expect(
+      [...p.routeList.querySelectorAll("footer button")].map((b) => b.textContent),
+    ).toEqual(["Load a save", "Forget played values", "Reset all"]);
+    button(p, "Forget played values")!.click();
+    expect(p.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: {},
+      forgetAll: true,
+    });
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    expect(button(p, "Forget played values")).toBeUndefined();
+    expect(look(p, "store:trust")).toEqual(UNSET);
+    expect(look(p, "store:suspect")).toMatchObject({ text: '"Bo"', set: true });
+    expect(status(p)).toBe("1 of 8 values set");
+
+    const other = await onValuesTab({}, { attic: played()["interrogation"]! });
+    expect(button(other, "Forget played values")).toBeUndefined();
+    expect(status(other)).toBe("0 of 8 values set");
+  });
+
+  test("Reset all clears the values set and forgets the played ones, with only played ones too", async () => {
+    const p = await onValuesTab({ interrogation: { "store:suspect": '"Bo"' } }, played());
+    button(p, "Reset all")!.click();
+    expect(p.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: { "store:suspect": null },
+      forgetAll: true,
+    });
+    expect(p.rows().every((r) => !r.hasAttribute("data-played") && !r.hasAttribute("data-set"))).toBe(true);
+    p.hostAnswers("preview/changeStartingValues");
+    await settle();
+    expect(status(p)).toBe("0 of 8 values set");
+    expect(button(p, "Reset all")!.disabled).toBe(true);
+
+    const only = await onValuesTab({}, played());
+    expect(button(only, "Reset all")!.disabled).toBe(false);
+    button(only, "Reset all")!.click();
+    expect(only.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: {},
+      forgetAll: true,
+    });
+  });
+
+  test("a played field left as it is stays played, an edited one is set, and an emptied one goes back to it", async () => {
+    const p = await onValuesTab({}, played());
+    const enter = (key: string) =>
+      p.input(key).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    enter("store:trust");
+    p.input("store:trust").dispatchEvent(new FocusEvent("blur"));
+    expect(p.changes()).toHaveLength(0);
+    p.type("store:trust", "");
+    expect(p.changes()).toHaveLength(0);
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", tag: "played" });
+    p.type("store:trust", "-1");
+    expect(p.changes().at(-1).params).toEqual({
+      start: "interrogation",
+      changes: { "store:trust": "-1" },
+    });
+    expect(look(p, "store:trust")).toMatchObject({ text: "-1", set: true, tag: null });
+  });
+
+  test("every row keeps the parts it had, with the tag added to the played ones", async () => {
+    const p = await onValuesTab({ interrogation: { "store:suspect": '"Bo"' } }, played());
+    for (const row of p.rows()) {
+      const parts = [
+        ...row.querySelectorAll(".sv-name, .sv-field, .sv-input, .sv-played, .sv-slot, .sv-clear"),
+      ].map((c) => c.classList[0]);
+      expect(parts.filter((part) => part !== "sv-played")).toEqual([
+        "sv-name",
+        "sv-field",
+        "sv-input",
+        "sv-slot",
+        "sv-clear",
+      ]);
+      expect(parts.includes("sv-played")).toBe(row.hasAttribute("data-played"));
+    }
+  });
+
+  const described = (element: Element, depth = 0): string[] => [
+    [
+      " ".repeat(depth) + element.tagName,
+      ...[...element.attributes]
+        .filter(
+          ({ name, value }) =>
+            !["id", "for", "aria-controls"].includes(name) && !(name === "title" && value === ""),
+        )
+        .map(({ name, value }) => `${name}="${value}"`)
+        .sort(),
+      element instanceof HTMLInputElement ? element.value : "",
+      element.children.length === 0 ? element.textContent : "",
+    ].join(" "),
+    ...[...element.children].flatMap((child) => described(child, depth + 1)),
+  ];
+  const tabDrawn = (p: Tab) =>
+    described(p.routeList.querySelector(".sv-tab")!).join("\n");
+
+  test("is what it is without a run where the host keeps no played values or the option is off", async () => {
+    const values = { interrogation: { "store:trust": "-1" } };
+    const without = await onValuesTab(values);
+    const today = tabDrawn(without);
+    expect(today).not.toMatch(/played/i);
+    const p = await onValuesTab(values, played());
+    expect(tabDrawn(p)).not.toBe(today);
+    await follow(p, false);
+    expect(tabDrawn(p)).toBe(today);
+    expect(shownText(p.valuesTab()!)).toBe("Starting values1");
+    const told = () => p.asked.filter(([method]) => method === "game/setStartingValues").at(-1)![1];
+    expect(told()).toEqual({ values, played: played(), followPlayed: false });
+    await runEnds(p, { lost: true });
+    expect(tabDrawn(p)).toBe(today);
+    const before = p.previewed.length;
+    await follow(p, true);
+    expect(told().followPlayed).toBe(true);
+    expect(p.previewed.length).toBe(before + 1);
+    expect(tag(p, "param:hour")!.textContent).toBe("played");
+  });
+
+  test("a run's record shows at once, goes to the host, and is drawn once", async () => {
+    const p = await onValuesTab({}, {});
+    expect(button(p, "Forget played values")).toBeUndefined();
+    const run = played();
+    const ended = runEnds(p, { run });
+    expect(status(p)).toBe("0 set, 5 played, of 8 values");
+    expect(p.sent.at(-1)).toMatchObject({
+      method: "preview/recordPlayedValues",
+      params: { played: run },
+    });
+    const drawn = p.previewed.length;
+    p.hostAnswers("preview/recordPlayedValues");
+    await ended;
+    expect(status(p)).toBe("0 set, 5 played, of 8 values");
+    expect(p.previewed.length).toBe(drawn);
+  });
+
+  test.each([
+    ["the host did not keep", { run: { interrogation: { values: { "store:trust": "7" } } } }],
+    ["could not be read against the script as it is", { lost: true }],
+  ])("a record %s says so under the rows until the next change, on the values the host last sent", async (_, record) => {
+    const p = await onValuesTab({}, played());
+    const ended = runEnds(p, record);
+    if ("run" in record) {
+      expect(look(p, "store:trust")).toMatchObject({ text: "7", tag: "played" });
+      p.hostAnswers("preview/recordPlayedValues", false);
+    }
+    await ended;
+    expect(look(p, "store:trust")).toMatchObject({ text: "2", tag: "played" });
+    expect(status(p)).toBe("Played values could not be saved.");
+    p.type("store:trust", "3");
+    expect(status(p)).toBe("1 set, 4 played, of 8 values");
   });
 });

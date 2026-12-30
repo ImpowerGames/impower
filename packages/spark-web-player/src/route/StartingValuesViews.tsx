@@ -5,7 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@impower/impower-ui/components";
-import { useRef, useState } from "preact/hooks";
+import { useId, useRef, useState } from "preact/hooks";
 import { LoadSave, type LoadSaveProps } from "../saves/SavesViews";
 import { loadedStatus, notLoadedStatus } from "../saves/savesView";
 import { RouteIconSvg } from "./RouteIcons";
@@ -13,6 +13,7 @@ import {
   STATUS_COLOURS,
   VALUE_FIELD_CLASS,
   VALUE_GROUP_HEAD_CLASS,
+  VALUE_ROW_PLAYED_CLASS,
   VALUE_ROW_SET_CLASS,
   VALUE_SEARCH_CLASS,
   VALUE_SLOT_CLASS,
@@ -23,10 +24,13 @@ import {
   ValueName,
   valueBadgeClass,
   valueInputClass,
+  valuePlayedTagClass,
 } from "./routeViewParts";
 import {
   fieldChange,
+  PLAYED_VALUES_NOT_SAVED,
   valueGroups,
+  valuesPlayed,
   valuesSet,
   valuesStatus,
   valuesTabIcon,
@@ -37,6 +41,8 @@ import {
 export interface StartingValuesEvents {
   onSet: (key: string, value: string) => void;
   onClear: (key: string) => void;
+  onForget: (key: string) => void;
+  onForgetAll: () => void;
   onDraft: (key: string, text: string | null) => void;
   onResetAll: () => void;
   onSearch: (search: string) => void;
@@ -60,7 +66,7 @@ export function StartingValuesTabLabel({ state }: StartingValuesTabLabelProps) {
       </span>
       <span>Starting values</span>
       <span class="route-tab-count min-w-[1.6em] rounded-[6px] bg-(--swp-route-field-background-color) px-[5px] py-0 text-center tabular-nums">
-        {valuesSet(state)}
+        {valuesSet(state) + valuesPlayed(state)}
       </span>
     </>
   );
@@ -73,7 +79,13 @@ function ValueField({
   row: ValueRow;
   events: StartingValuesEvents;
 }) {
+  const id = useId();
+  const played = row.played?.applies ? row.played : undefined;
+  const kept = row.value ?? played?.value ?? "";
   const commit = (input: HTMLInputElement) => {
+    if (played && !row.typed && input.value === kept) {
+      return;
+    }
     const change = fieldChange(
       {
         values: row.value !== undefined ? { [row.key]: row.value } : {},
@@ -96,16 +108,19 @@ function ValueField({
     }
   };
   const status = row.badge?.status;
-  const unsetParameter = !row.set && status === "warning" && !row.unresolved;
+  const unsetParameter = !row.set && !played && status === "warning" && !row.unresolved;
   return (
     <span
       class={`${VALUE_FIELD_CLASS} flex-[1.5_1.5_0%]`}
       data-status={status}
       data-set={row.set ? "" : undefined}
+      data-played={played ? "" : undefined}
     >
       <input
+        id={id}
         type="text"
-        class={valueInputClass({ status, set: row.set, unset: unsetParameter })}
+        class={valueInputClass({ status, set: row.set, unset: unsetParameter, played: !!played })}
+        title={played?.hover}
         spellcheck={false}
         autocomplete="off"
         aria-label={row.name}
@@ -117,13 +132,18 @@ function ValueField({
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             commit(e.currentTarget);
-          } else if (e.key === "Escape" && e.currentTarget.value !== (row.value ?? "")) {
+          } else if (e.key === "Escape" && (row.typed || e.currentTarget.value !== kept)) {
             e.stopPropagation();
             events.onDraft(row.key, null);
           }
         }}
         onBlur={(e) => commit(e.currentTarget)}
       />
+      {played ? (
+        <label for={id} class={valuePlayedTagClass(!!row.badge)} title={played.hover}>
+          played
+        </label>
+      ) : null}
       <span class={VALUE_SLOT_CLASS}>
         {row.badge ? (
           <StatusBadge badge={row.badge} />
@@ -194,9 +214,88 @@ function StatusBadge({ badge }: { badge: NonNullable<ValueRow["badge"]> }) {
   );
 }
 
+function ClearButton({
+  row,
+  events,
+}: {
+  row: ValueRow;
+  events: StartingValuesEvents;
+}) {
+  const forgets = !!row.played?.applies;
+  const shown = row.set || forgets;
+  return (
+    <button
+      type="button"
+      class="sv-clear size-[22px] cursor-pointer rounded-[3px] border-none bg-transparent p-0 text-muted pointer-fine:hover:bg-control-hover pointer-fine:hover:text-inherit"
+      aria-label={`${forgets ? "Forget" : "Clear"} ${row.name}`}
+      title={
+        forgets
+          ? "Forget"
+          : row.played
+            ? "Clear, and the played value applies again"
+            : "Clear"
+      }
+      style={shown ? undefined : { visibility: "hidden" }}
+      tabIndex={shown ? 0 : -1}
+      onClick={() => (forgets ? events.onForget(row.key) : events.onClear(row.key))}
+    >
+      ×
+    </button>
+  );
+}
+
 export interface StartingValuesTabProps {
   state: StartingValuesViewState;
   events: StartingValuesEvents;
+}
+
+function ValuesFoot({ state, events }: StartingValuesTabProps) {
+  return (
+    <>
+      <div class={VALUES_STATUS_CLASS} role="status">
+        {state.playedNotSaved ? (
+          PLAYED_VALUES_NOT_SAVED
+        ) : state.loaded?.failed ? (
+          notLoadedStatus(state.loaded.name)
+        ) : state.loaded ? (
+          <>
+            <span class="min-w-0 overflow-hidden text-ellipsis">
+              {loadedStatus(state.loaded.count, state.loaded.name)}
+            </span>
+            <button
+              type="button"
+              class="sv-undo flex-none cursor-pointer whitespace-nowrap rounded-[3px] border-none bg-transparent px-1.5 py-0 leading-[18px] text-accent font-semibold pointer-fine:hover:bg-control-hover"
+              onClick={events.onUndoLoad}
+            >
+              Undo
+            </button>
+          </>
+        ) : (
+          valuesStatus(state)
+        )}
+      </div>
+      <footer class={VALUES_FOOT_CLASS}>
+        {events.load ? <LoadSave {...events.load} /> : null}
+        {state.played ? (
+          <button
+            type="button"
+            class={`sv-forget-played ${VALUES_ACTION_CLASS}`}
+            onClick={events.onForgetAll}
+          >
+            Forget played values
+          </button>
+        ) : null}
+        <button
+          type="button"
+          class={`sv-reset ${VALUES_ACTION_CLASS}`}
+          disabled={Object.keys(state.values).length === 0 && !state.played}
+          onClick={events.onResetAll}
+        >
+          Reset all
+        </button>
+      </footer>
+    </>
+  );
 }
 
 export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
@@ -238,10 +337,12 @@ export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
                 class={cn(
                   "sv-row relative",
                   row.set && !row.unresolved && VALUE_ROW_SET_CLASS,
+                  row.played?.applies && VALUE_ROW_PLAYED_CLASS,
                 )}
                 data-impower-ui
                 data-key={row.key}
                 data-set={row.set && !row.unresolved ? "" : undefined}
+                data-played={row.played?.applies ? "" : undefined}
                 data-field={row.field ? "" : undefined}
                 data-unresolved={row.unresolved ? "" : undefined}
               >
@@ -259,17 +360,7 @@ export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
                   trailing={<ValueField row={row} events={events} />}
                   actions={
                     <span class="sv-clear-slot flex w-(--control-size) flex-none items-center">
-                      <button
-                        type="button"
-                        class="sv-clear size-[22px] cursor-pointer rounded-[3px] border-none bg-transparent p-0 text-muted pointer-fine:hover:bg-control-hover pointer-fine:hover:text-inherit"
-                        aria-label={`Clear ${row.name}`}
-                        title="Clear"
-                        style={row.set ? undefined : { visibility: "hidden" }}
-                        tabIndex={row.set ? 0 : -1}
-                        onClick={() => events.onClear(row.key)}
-                      >
-                        ×
-                      </button>
+                      <ClearButton row={row} events={events} />
                     </span>
                   }
                 />
@@ -278,37 +369,7 @@ export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
           </section>
         ))}
       </div>
-      <div class={VALUES_STATUS_CLASS} role="status">
-        {state.loaded?.failed ? (
-          notLoadedStatus(state.loaded.name)
-        ) : state.loaded ? (
-          <>
-            <span class="min-w-0 overflow-hidden text-ellipsis">
-              {loadedStatus(state.loaded.count, state.loaded.name)}
-            </span>
-            <button
-              type="button"
-              class="sv-undo flex-none cursor-pointer whitespace-nowrap rounded-[3px] border-none bg-transparent px-1.5 py-0 leading-[18px] text-accent font-semibold pointer-fine:hover:bg-control-hover"
-              onClick={events.onUndoLoad}
-            >
-              Undo
-            </button>
-          </>
-        ) : (
-          valuesStatus(state)
-        )}
-      </div>
-      <footer class={VALUES_FOOT_CLASS}>
-        {events.load ? <LoadSave {...events.load} /> : null}
-        <button
-          type="button"
-          class={`sv-reset ${VALUES_ACTION_CLASS}`}
-          disabled={Object.keys(state.values).length === 0}
-          onClick={events.onResetAll}
-        >
-          Reset all
-        </button>
-      </footer>
+      <ValuesFoot state={state} events={events} />
     </div>
   );
 }

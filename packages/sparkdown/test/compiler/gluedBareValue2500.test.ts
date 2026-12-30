@@ -72,7 +72,7 @@ const PROSE: [string[], { errors: string[]; warnings: string[]; out: string }][]
   [["Wait .. match the colours .. then go."], { errors: [], warnings: [], out: "Wait .. match the colours .. then go.\n" }],
   [["Wait .. match the colours | or not."], { errors: [], warnings: [], out: "Wait .. match the colours | or not.\n" }],
   [["A plural noun | and .. so on."], { errors: [], warnings: [], out: "A plural noun | and .. so on.\n" }],
-  [["Pick one: match|plural .. done."], { errors: [], warnings: ["Cannot find character named `Pick one`"], out: "match|plural .. done.\n" }],
+  [["Pick one: match|plural .. done."], { errors: [], warnings: [coded("unresolved-name", { type: "character", name: "Pick one" })], out: "match|plural .. done.\n" }],
   [["It is ..match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "It is ..match mood|happy=\na|other=\nb .. today.\n" }],
   [["It is .. match mood|happy=>a|other=>b..today."], { errors: [], warnings: [], out: "It is .. match mood|happy=\na|other=\nb..today.\n" }],
   [["Escaped \\.. match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "Escaped .. match mood|happy=\na|other=\nb .. today.\n" }],

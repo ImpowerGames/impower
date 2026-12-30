@@ -1,32 +1,36 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { KEYWORD_LINE_CODE, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { KEYWORD_LINE_CODES } from "../../src/compiler/diagnostics/keywordLineDiagnostics";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FastTier } from "../../src/compiler/documents/FastTier";
 import { compileScript, MAIN_URI, programSession, recordedScript, storyRun, type RecordingContext } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
-const messageOf = ({ message }: SparkDiagnostic) => (typeof message === "string" ? message : message.value);
+const KEYWORD_LINE = "a report of the keyword's line";
+
+const codeOf = ({ code }: Pick<SparkDiagnostic, "code">) => (KEYWORD_LINE_CODES.has(code) ? KEYWORD_LINE : String(code));
 
 const allOf = (program: SparkProgram) => Object.values(program.diagnostics ?? {}).flat();
 
 const errorsIn = (text: string) =>
   allOf(compileScript(text).program)
     .filter(({ severity }) => severity === 1)
-    .map((d) => ({ line: d.range.start.line, text: spanOf(text, d), message: messageOf(d) }));
+    .map((d) => ({ line: d.range.start.line, text: spanOf(text, d), message: reportText(d) }));
 
 const marksIn = (text: string) => {
   const errors = errorsIn(text);
-  const lines = new Set(errors.filter(({ message }) => /can follow .* on its line\./.test(message)).map(({ line }) => line));
+  const lines = new Set(errors.filter(({ message }) => KEYWORD_LINE_CODES.has(message.split(" ")[0])).map(({ line }) => line));
   return errors.filter(({ line }) => lines.has(line));
 };
 
 const errorsOf = (text: string) =>
   allOf(compileScript(text).program)
     .filter(({ severity }) => severity === 1)
-    .map(({ code }) => String(code))
+    .map(codeOf)
     .sort();
 
 const spanOf = (text: string, { range: { start, end } }: SparkDiagnostic) =>
@@ -73,6 +77,26 @@ const NAMES = Object.keys(KEYWORDS);
 const placeOf = (lines: string[], written: string) => FIRST + lines.indexOf(written);
 
 const HOLDS_VALUE = ["until", "match", "plural"];
+const HEADS: Record<string, string> = { "then of a choose": "then", label: "label spot" };
+const PARTS: Record<string, string> = { if: "then", elseif: "then", for: "do", while: "do" };
+const ONE_CODE_EACH = ["scene", "branch", "choose", "if", "elseif", "else", "for", "while", "repeat", "until", "end", "label", "done", "fin", "then"];
+
+const afterKeyword = (code: string, name: string, values: Record<string, string>) =>
+  PARTS[name] ? coded(`${code}-part`, { part: PARTS[name], keyword: name, ...values }) : coded(code, { header: HEADS[name] ?? name, ...values });
+
+const textAfter = (name: string, text: string): string => {
+  if (name === "until") return coded("text-after-keyword-condition", { keyword: name, text });
+  if (name === "match" || name === "plural") return coded("text-after-alternator-value", { keyword: name });
+  if (/^(?:queue|cycle|chain|shuffle)\b/.test(name)) return coded("text-after-alternator", { header: name });
+  return afterKeyword(name === "done" || name === "fin" ? "text-after-flow-end" : "text-after-keyword", name, { text });
+};
+
+const startsText = (name: string, line: string): string => {
+  const escaped = `\`\\${line}\``;
+  if (ONE_CODE_EACH.includes(name)) return coded(`text-starts-with-${name}`, { escaped });
+  return coded(`text-starts-with-${HOLDS_VALUE.includes(name) ? "value" : "block"}-keyword`, { keyword: name, escaped });
+};
+
 const OTHERS = NAMES.filter((name) => !HOLDS_VALUE.includes(name));
 
 describe("a keyword's line in a scene ends after what belongs to the keyword (I-4534)", () => {
@@ -89,16 +113,13 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
     let written = "";
     const lines = KEYWORDS[name]!.lines((line) => (written = `${line} Hello there.`));
     const errors = errorsIn(inScene(...lines));
-    expect(errors).toEqual([{ line: placeOf(lines, written), text: "Hello there.", message: expect.stringContaining("Nothing can follow ") }]);
-    expect(errors[0]!.message).toContain(name.split(" ")[0]);
-    expect(errors[0]!.message).toMatch(/on the next line\.$|on a line of its own/);
+    expect(errors).toEqual([{ line: placeOf(lines, written), text: "Hello there.", message: textAfter(name, "`Hello there.`") }]);
   });
 
   test.for(NAMES.filter((name) => KEYWORDS[name]!.prose))("a line of text that starts with `%s` is one error, and `\\` shows it", (name, context) => {
     const { prose } = KEYWORDS[name]!;
     const text = inScene("Before.", prose, "After.");
-    expect(marksIn(text)).toEqual([{ line: FIRST + 1, text: prose, message: expect.stringContaining(`To show this line as text, write \`\\${prose}\`.`) }]);
-    expect(marksIn(text)[0]!.message.startsWith(`\`${name}\` `)).toBe(true);
+    expect(marksIn(text)).toEqual([{ line: FIRST + 1, text: prose, message: startsText(name, prose) }]);
     const escaped = inScene("Before.", `\\${prose}`, "After.");
     expect(errorsIn(escaped)).toEqual([]);
     expect(shownBy(escaped, context)).toEqual(["Before.", prose, "After."]);
@@ -107,13 +128,13 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
   test.each(["/* note */", "-- note"])("`%s` after a keyword is an error that shows the `//` form", (comment) => {
     for (const name of OTHERS) {
       const lines = KEYWORDS[name]!.lines((line) => `${line} ${comment}`);
-      expect(errorsIn(inScene(...lines)), name).toEqual([expect.objectContaining({ text: comment, message: expect.stringContaining("Write it as `// note`.") })]);
+      expect(errorsIn(inScene(...lines)), name).toEqual([expect.objectContaining({ text: comment, message: afterKeyword("comment-after-keyword", name, { comment: "`// note`" }) })]);
     }
   });
 
   test("the scene's and a branch's `end` follow the rule", () => {
-    expect(errorsIn("scene start\n  Hi.\nend Bye.\n")).toEqual([{ line: 2, text: "Bye.", message: expect.stringContaining("Nothing can follow `end`") }]);
-    expect(errorsIn("scene start\n  branch b\n    Hi.\n  end end\n")).toEqual([{ line: 3, text: "end", message: expect.stringContaining("Nothing can follow `end`") }]);
+    expect(errorsIn("scene start\n  Hi.\nend Bye.\n")).toEqual([{ line: 2, text: "Bye.", message: textAfter("end", "`Bye.`") }]);
+    expect(errorsIn("scene start\n  branch b\n    Hi.\n  end end\n")).toEqual([{ line: 3, text: "end", message: textAfter("end", "`end`") }]);
     expect(errorsIn("scene start\n  branch b\n    Hi.\n  end // note\nend // note\n")).toEqual([]);
   });
 });
@@ -125,7 +146,7 @@ describe("a comment after the value of `until`, `match` or `plural` (I-4534)", (
 
   test.each(HOLDS_VALUE.flatMap((name) => ["// note", "// some note", "/* note */"].map((comment) => [comment, name] as const)))("`%s` after `%s` and its value has no report of this rule", (comment, name) => {
     const { program } = compileScript(inScene(...KEYWORDS[name]!.lines((line) => `${line} ${comment}`)));
-    expect(allOf(program).filter(({ code }) => code === KEYWORD_LINE_CODE)).toEqual([]);
+    expect(allOf(program).filter(({ code }) => KEYWORD_LINE_CODES.has(code))).toEqual([]);
   });
 });
 
@@ -189,7 +210,7 @@ describe("one report for the line (I-4534)", () => {
   ])("`%s`", (line) => {
     const text = inScene(...(AROUND[line.split(" ")[0]!]?.(line) ?? [line]));
     const { program } = compileScript(text);
-    expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+    expect(allOf(program).map(codeOf)).toEqual([KEYWORD_LINE]);
   });
 
   test.for<[string, string[], number]>([
@@ -202,7 +223,7 @@ describe("one report for the line (I-4534)", () => {
     ["a loop from an `else`", ["repeat", "  else we die.", "  After.", "until x", "Later."], 1],
     ["a menu", ["choose", "  * One", "    end of the road.", "    After.", "  * Two", "end"], 2],
   ])("a sentence that closes %s has one report on its line, and the script has none once it is escaped", ([, lines, at]) => {
-    expect(errorsIn(inScene(...lines)).filter(({ line }) => line === FIRST + at)).toEqual([expect.objectContaining({ message: expect.stringContaining("To show this line as text") })]);
+    expect(errorsIn(inScene(...lines)).filter(({ line }) => line === FIRST + at)).toEqual([expect.objectContaining({ message: expect.stringMatching(/^text-starts-with-/) })]);
     expect(errorsIn(inScene(...lines.map((line, i) => (i === at ? line.replace(/\S/, "\\$&") : line.replace("done.", "\\done.")))))).toEqual([]);
   });
 
@@ -218,7 +239,7 @@ describe("one report for the line (I-4534)", () => {
   ])("one report with and without indentation: `%s`", (...lines) => {
     for (const indent of ["  ", ""]) {
       const text = [...PRELUDE, "scene start", ...["Before.", ...lines, "After."].map((line) => indent + line), "end", ""].join("\n");
-      expect(errorsOf(text), JSON.stringify(indent)).toEqual([KEYWORD_LINE_CODE]);
+      expect(errorsOf(text), JSON.stringify(indent)).toEqual([KEYWORD_LINE]);
     }
   });
 
@@ -229,7 +250,7 @@ describe("one report for the line (I-4534)", () => {
 
   test("a sentence that starts with `then` in a menu, and the same line escaped", (context) => {
     const menu = (line: string) => inScene("choose", "  * One", "    Hello.", `    ${line}`, "    More.", "end");
-    expect(errorsIn(menu("then he left."))).toEqual([{ line: FIRST + 3, text: "then he left.", message: expect.stringContaining("To show this line as text, write `\\then he left.`.") }]);
+    expect(errorsIn(menu("then he left."))).toEqual([{ line: FIRST + 3, text: "then he left.", message: startsText("then", "then he left.") }]);
     expect(errorsIn(menu("\\then he left."))).toEqual([]);
     expect(storyRun(recordedScript(menu("\\then he left."), context), [0]).beats.map((beat) => beat.text.trimEnd())).toContain("then he left.");
   });
@@ -276,39 +297,39 @@ describe("one report for the line (I-4534)", () => {
   ])("another mistake keeps its report: %s", (_name, lines, [code, line]) => {
     const { program } = compileScript([...PRELUDE, ...lines, ""].join("\n"));
     const errors = allOf(program).filter(({ severity }) => severity === 1);
-    expect(errors.map((d) => d.code)).toContain(KEYWORD_LINE_CODE);
+    expect(errors.map(codeOf)).toContain(KEYWORD_LINE);
     expect(errors.filter((d) => d.code === code).map((d) => d.range.start.line)).toEqual([PRELUDE.length + lines.indexOf(line)]);
   });
 
   test("`choose Pick one.`", () => {
     const { program } = compileScript(inScene("choose Pick one.", "  * Stay", "end"));
-    expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+    expect(allOf(program).map(codeOf)).toEqual([KEYWORD_LINE]);
   });
 
   test("the type checker adds none", async () => {
     const { program } = await compileTyped(programSession(inScene("if you dare, come in.", "if x then n = missing end")).compiler, MAIN_URI);
-    expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE, KEYWORD_LINE_CODE]);
+    expect(allOf(program).map(codeOf)).toEqual([KEYWORD_LINE, KEYWORD_LINE]);
   });
 
   test("the reports before a compile hold the same one", () => {
     const tier = new FastTier();
     tier.documents.add({ textDocument: { uri: MAIN_URI, languageId: "sparkdown", version: 1, text: inScene("if you dare, come in.", "He left.") } });
-    expect(tier.diagnostics(MAIN_URI)!.diagnostics.map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+    expect(tier.diagnostics(MAIN_URI)!.diagnostics.map(codeOf)).toEqual([KEYWORD_LINE]);
   });
 
   test("a cycle whose arms go on below its line", () => {
     expect(errorsIn(inScene("cycle | One.", "  | Two.", "end"))).toEqual([
-      { line: FIRST, text: "| One.", message: "Nothing can follow `cycle` on its line. Put each part of the block on a line of its own." },
+      { line: FIRST, text: "| One.", message: coded("block-after-keyword", { header: "cycle" }) },
     ]);
   });
 
   test("an unclosed block that is no line of text keeps its report", () => {
-    expect(errorsIn("scene start\n  do\n  Hello.\nend\n")).toEqual([expect.objectContaining({ line: 0, message: expect.stringContaining("Scene is missing its closing `end`") })]);
+    expect(errorsIn("scene start\n  do\n  Hello.\nend\n")).toEqual([expect.objectContaining({ line: 0, message: coded("unclosed-scene") })]);
   });
 
   test("`else if` names `elseif`", () => {
     expect(errorsIn(inScene("if x then", "  Yes.", "else if n == 1 then", "  One.", "end"))).toEqual([
-      { line: FIRST + 2, text: "if n == 1 then", message: "Nothing can follow `else` on its line. Write `elseif`, as one word, to test another condition." },
+      { line: FIRST + 2, text: "if n == 1 then", message: coded("if-after-else") },
     ]);
   });
 
@@ -317,7 +338,7 @@ describe("one report for the line (I-4534)", () => {
     ...["for i = 1 + do Hello.", "for i = 1, do Hello.", "for k, v in do Hello.", "for i = (1 + ), 2 do Hello.", "for i = 1 do Hello."],
     ...["for i = 1, 2, 3, 4 do Hello.", "for 1 in 2 do Hello."],
   ])("`%s`, whose header Luau refuses, has the one report", (line) => {
-    expect(allOf(compileScript(inScene(line, "end")).program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+    expect(allOf(compileScript(inScene(line, "end")).program).map(codeOf)).toEqual([KEYWORD_LINE]);
   });
 
   test("a condition that is still being typed keeps Luau's report", () => {
@@ -328,53 +349,53 @@ describe("one report for the line (I-4534)", () => {
 describe("the text the report marks and shows (I-4534)", () => {
   const YES = ["  Yes.", "end"];
   test.each<[string, string[], string, string]>([
-    ["an empty string in the condition", ['if n == "" then Hello.', ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a division in the text", ["if x then n = n // 2", ...YES], "n = n // 2", "Write `n = n // 2` on the next line."],
-    ["a division in a block on one line", ["do n = 10 // 3 end"], "n = 10 // 3 end", "Put each part of the block on a line of its own."],
-    ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", "Write it as `// a // b`."],
-    ["a `//` in a Luau comment", ["if x then -- a. // b", ...YES], "-- a. // b", "Write it as `// a. // b`."],
-    ["a comment in a Luau comment", ["if x then -- a /* b */ c", ...YES], "-- a /* b */ c", "Write it as `// a /* b */ c`."],
-    ["a set in braces in the text", ['if x then Hello {cycle | "a" | "b" end}.', ...YES], 'Hello {cycle | "a" | "b" end}.', "on the next line."],
-    ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", "Write it as `// a b`."],
-    ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", "Write it on a line of its own."],
-    ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", "Write it on a line of its own."],
-    ["a sentence with `until` after `do`", ["do Wait until dawn.", "end"], "Wait until dawn.", "Write `Wait until dawn.` on the next line."],
-    ["a sentence with `end` after `then`", ["if x then In the end.", ...YES], "In the end.", "Write `In the end.` on the next line."],
-    ["a `//` in quotes", ['if x then print("a // b")', ...YES], 'print("a // b")', 'Write `print("a // b")` on the next line.'],
-    ["a comment before the text", ["if x then /* note */ Hello.", ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a comment on each side of the text", ["if x then --[[ a ]] Hello. /* b */ // c", ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a Luau comment in brackets", ["if x then --[[ note ]]", ...YES], "--[[ note ]]", "Write it as `// note`."],
-    ["a comment before the arms of a `match`", ["match n --[[ note ]] | 0 => One. | other => Two. end"], "| 0 => One. | other => Two. end", "Put each part of the block on a line of its own."],
-    ["a comment before one arm of a `plural`", ["plural n --[[ note ]] | one => One.", "  | other => Two.", "end"], "| one => One.", "Put each part of the block on a line of its own."],
-    ["a comment before the text after an `until`", ["repeat", "  Once.", "until x --[[ note ]] Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a comment after the text of a `match`", ["match n Hello. // note", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
-    ["a comment after an arm on the line of a `match`", ["match n | 0 => One. // note", "  | other => Two.", "end"], "| 0 => One.", "Put each part of the block on a line of its own."],
-    ["a comment after the text of an `until`", ["repeat", "  Once.", "until x Hello. // note"], "Hello.", "Write `Hello.` on the next line."],
-    ["a division by a name", ["repeat", "  Once.", "until n // n == 3 Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a division by brackets", ["repeat", "  Once.", "until n // (n) Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a division by a call", ["match n // math.abs(n) Hello.", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
-    ["a division by a negative name", ["repeat", "  Once.", "until n // -n Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a comment over lines before the text", ["repeat", "  Once.", "until x --[[", "  note", "]] Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
-    ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", "Write `Hello. -- (note` on the next line."],
-    ["two comments and no text", ["if x then /* a */ /* b */", ...YES], "/* a */ /* b */", "Write it as `// a b`."],
-    ["the name of a `then`", ["choose", "  * One", "then (spot) Hello.", "end"], "Hello.", "Write `Hello.` on the next line."],
-    ["a value over two lines before a sentence", ["match math.max(1,", "  n) is great.", "  | 0 => One.", "end"], "is great.", "Write each arm on a line of its own, as `| ...`."],
-    ["a `break` after `else`", ["repeat", "  if x then", "    Yes.", "  else break", "  end", "until x"], "break", "Write `break` on the next line."],
-    ["a comment after the text", ["if x then Hello. // note", ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a condition over two lines", ["if math.max(1,", "  n) > 0 then Hello.", ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a loop's value over two lines", ["for i = 1, math.max(1,", "  n) do Hello.", ...YES], "Hello.", "Write `Hello.` on the next line."],
-    ["a division in the value of a `match`", ["match n // 2 Hello.", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
-    ["a division before a bar", ["match n // 2 | 0 => One.", "  | other => Two.", "end"], "| 0 => One.", "Put each part of the block on a line of its own."],
-    ["a division in the condition of an `until`", ["repeat", "  Once.", "until n // 2 == 0 Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a call over two lines in an `until`", ["repeat", "  Once.", "until math.max(1,", "  n) == 1 Hello."], "Hello.", "Write `Hello.` on the next line."],
-  ])("%s", (_name, lines, marked, remedy) => {
-    expect(marksIn(inScene(...lines))).toEqual([expect.objectContaining({ text: marked, message: expect.stringContaining(remedy) })]);
+    ["an empty string in the condition", ['if n == "" then Hello.', ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a division in the text", ["if x then n = n // 2", ...YES], "n = n // 2", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`n = n // 2`" })],
+    ["a division in a block on one line", ["do n = 10 // 3 end"], "n = 10 // 3 end", coded("block-after-keyword", { header: "do" })],
+    ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a // b`" })],
+    ["a `//` in a Luau comment", ["if x then -- a. // b", ...YES], "-- a. // b", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a. // b`" })],
+    ["a comment in a Luau comment", ["if x then -- a /* b */ c", ...YES], "-- a /* b */ c", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a /* b */ c`" })],
+    ["a set in braces in the text", ['if x then Hello {cycle | "a" | "b" end}.', ...YES], 'Hello {cycle | "a" | "b" end}.', coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello {cycle | \"a\" | \"b\" end}.`" })],
+    ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
+    ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", coded("comment-over-lines-after-keyword-part", { part: "then", keyword: "if" })],
+    ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", coded("comment-over-lines-after-keyword-part", { part: "then", keyword: "if" })],
+    ["a sentence with `until` after `do`", ["do Wait until dawn.", "end"], "Wait until dawn.", coded("text-after-keyword", { header: "do", text: "`Wait until dawn.`" })],
+    ["a sentence with `end` after `then`", ["if x then In the end.", ...YES], "In the end.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`In the end.`" })],
+    ["a `//` in quotes", ['if x then print("a // b")', ...YES], 'print("a // b")', coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`print(\"a // b\")`" })],
+    ["a comment before the text", ["if x then /* note */ Hello.", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a comment on each side of the text", ["if x then --[[ a ]] Hello. /* b */ // c", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a Luau comment in brackets", ["if x then --[[ note ]]", ...YES], "--[[ note ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// note`" })],
+    ["a comment before the arms of a `match`", ["match n --[[ note ]] | 0 => One. | other => Two. end"], "| 0 => One. | other => Two. end", coded("block-after-keyword-value", { keyword: "match" })],
+    ["a comment before one arm of a `plural`", ["plural n --[[ note ]] | one => One.", "  | other => Two.", "end"], "| one => One.", coded("block-after-keyword-value", { keyword: "plural" })],
+    ["a comment before the text after an `until`", ["repeat", "  Once.", "until x --[[ note ]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a comment after the text of a `match`", ["match n Hello. // note", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a comment after an arm on the line of a `match`", ["match n | 0 => One. // note", "  | other => Two.", "end"], "| 0 => One.", coded("block-after-keyword-value", { keyword: "match" })],
+    ["a comment after the text of an `until`", ["repeat", "  Once.", "until x Hello. // note"], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a division by a name", ["repeat", "  Once.", "until n // n == 3 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a division by brackets", ["repeat", "  Once.", "until n // (n) Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a division by a call", ["match n // math.abs(n) Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a division by a negative name", ["repeat", "  Once.", "until n // -n Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a comment over lines before the text", ["repeat", "  Once.", "until x --[[", "  note", "]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello. -- (note`" })],
+    ["two comments and no text", ["if x then /* a */ /* b */", ...YES], "/* a */ /* b */", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
+    ["the name of a `then`", ["choose", "  * One", "then (spot) Hello.", "end"], "Hello.", coded("text-after-keyword", { header: "then", text: "`Hello.`" })],
+    ["a value over two lines before a sentence", ["match math.max(1,", "  n) is great.", "  | 0 => One.", "end"], "is great.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a `break` after `else`", ["repeat", "  if x then", "    Yes.", "  else break", "  end", "until x"], "break", coded("text-after-keyword", { header: "else", text: "`break`" })],
+    ["a comment after the text", ["if x then Hello. // note", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a condition over two lines", ["if math.max(1,", "  n) > 0 then Hello.", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a loop's value over two lines", ["for i = 1, math.max(1,", "  n) do Hello.", ...YES], "Hello.", coded("text-after-keyword-part", { part: "do", keyword: "for", text: "`Hello.`" })],
+    ["a division in the value of a `match`", ["match n // 2 Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a division before a bar", ["match n // 2 | 0 => One.", "  | other => Two.", "end"], "| 0 => One.", coded("block-after-keyword-value", { keyword: "match" })],
+    ["a division in the condition of an `until`", ["repeat", "  Once.", "until n // 2 == 0 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a call over two lines in an `until`", ["repeat", "  Once.", "until math.max(1,", "  n) == 1 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+  ])("%s", (_name, lines, marked, message) => {
+    expect(marksIn(inScene(...lines))).toEqual([expect.objectContaining({ text: marked, message })]);
   });
 
   test.each(["if only.", "while waiting.", "for a in town.", "do not go.", "match point.", "end of the road.", "until then, we wait."])("a comment after `%s` changes nothing", (line) => {
     for (const comment of ["// note", "/* note */", "/* a */ // b"]) {
-      expect(errorsIn(inScene("Before.", `${line} ${comment}`, "After.")).filter((d) => d.line === FIRST + 1), comment).toEqual([expect.objectContaining({ text: line, message: expect.stringContaining(`write \`\\${line}\`.`) })]);
+      expect(errorsIn(inScene("Before.", `${line} ${comment}`, "After.")).filter((d) => d.line === FIRST + 1), comment).toEqual([expect.objectContaining({ text: line, message: startsText(line.split(" ")[0]!, line) })]);
     }
   });
 
@@ -388,12 +409,12 @@ describe("the text the report marks and shows (I-4534)", () => {
     [["match missing([[", "do not", "]]) Hello.", "  | other => One.", "end"]],
   ])("nothing else is said about the lines of the keyword's value: %j", async (lines) => {
     const { program } = await compileTyped(programSession(inScene(...lines)).compiler, MAIN_URI);
-    expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+    expect(allOf(program).map(codeOf)).toEqual([KEYWORD_LINE]);
   });
 
   test("a stray `end` keeps its report beside a closed block with text after its opener", () => {
     const codes = (...lines: string[]) => errorsOf(`${[...PRELUDE, "scene start", ...lines].join("\n")}\n`);
-    const STRAY = ["text-after-keyword", "top-level-statement", "unexpected-end"];
+    const STRAY = [KEYWORD_LINE, "top-level-statement", "unexpected-end"];
     expect(codes("  if x then Hello.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  if x then", "    Yes.", "  else No.", "  end", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  if x then n = 0 end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
@@ -439,7 +460,7 @@ describe("the first word decides (I-4534)", () => {
     const [first, ...rest] = errorsIn(inScene(...(keyword === "end" ? ["if x then", "  Yes.", line] : [line])));
     expect(rest).toEqual([]);
     expect(first).toMatchObject({ text: line });
-    expect(first!.message).toMatch(new RegExp(`^\`${keyword}\` .*To show this line as text`));
+    expect(first!.message).toBe(startsText(keyword, line));
   });
 
   test("other words, and a keyword that is not first or not in lower case, are text", (context) => {
@@ -499,7 +520,7 @@ test("blocks on one line in braces, in a function and in a `define` have no erro
 describe("an edit leaves the reports a new compile gives (I-4534)", () => {
   const keyed = (program: SparkProgram) =>
     allOf(program)
-      .map((d) => JSON.stringify([d.code, d.range, messageOf(d)]))
+      .map((d) => JSON.stringify([d.code, d.range, reportText(d)]))
       .sort();
 
   test.each([

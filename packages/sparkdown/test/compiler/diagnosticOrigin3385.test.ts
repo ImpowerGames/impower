@@ -111,7 +111,7 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     const a = `${ROOT}backgrounds/forest.png`;
     const b = `${ROOT}scripts/forest.png`;
     const origins = (line: string) =>
-      originOf(compiled([script(MAIN, `scene start\n  ${line}\nend\n`), image(a), image(b)]).program, /Asset name collision/);
+      originOf(compiled([script(MAIN, `scene start\n  ${line}\nend\n`), image(a), image(b)]).program, /^asset-collision/);
     expect(origins("Hello.")).toEqual(["asset-collisions"]);
     expect(origins("[[show backdrop forest]]")).toEqual(["references"]);
   });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -28,7 +29,7 @@ const errorsOf = (text: string): string[] => {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => (reportText(d)));
 };
 
 describe("a define's as parent declared under a subtype of its kind", () => {
@@ -39,6 +40,6 @@ describe("a define's as parent declared under a subtype of its kind", () => {
 
   test("still reports a parent no table of the kind or its subtypes holds", () => {
     const errors = errorsOf("define morph.child as missing {\n  blend = cut\n}\n");
-    expect(errors.filter((m) => m.startsWith("No morph is named `missing`."))).toHaveLength(1);
+    expect(errors.filter((m) => m === coded("unknown-define-parent", { kind: "morph", parent: "missing" }))).toHaveLength(1);
   });
 });

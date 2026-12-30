@@ -298,7 +298,7 @@ describe("a syntax error's message names the document's lines", () => {
   test("a type warning names the document's line too", async () => {
     const text = "\n\nfunction f()\n  -- a note\n  type T = number\n  type T = string\nend\n";
     const messages = await typedMessages(`${text}${STORY}`);
-    expect(messages).toContain("Redefinition of type 'T', previously defined at line 5");
+    expect(messages).toContainEqual(expect.stringMatching(/^Redefinition of type 'T'.* line 5$/));
   });
 
   test("a string that reads like a line reference is left as written", async () => {
@@ -341,6 +341,6 @@ describe("a .sdm file's errors are the official parser's", () => {
       .filter((d) => d.file === "snippet.sdm")
       .map((d) => d.message);
     expect(messages).toContain("Incomplete statement: expected assignment or a function call");
-    expect(messages.filter((m) => m.includes("read as a line of story text"))).toEqual([]);
+    expect(messages.filter((m) => m.startsWith("end-in-story-text"))).toEqual([]);
   });
 });

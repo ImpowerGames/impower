@@ -6,11 +6,11 @@ import { isTableCode } from "./tableCodes";
 const URI = "inmemory:///main.sd";
 
 const SCENE =
-  "Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.";
+  coded("unclosed-scene");
 const BRANCH =
-  "Branch is missing its closing `end` keyword. Every `branch` block must be terminated by an explicit `end` at the same indentation as the `branch` keyword.";
+  coded("unclosed-branch");
 const OUTSIDE =
-  "Branches are only allowed inside a `scene` block. Move this branch inside an enclosing `scene ... end`, or change it to a scene.";
+  coded("branch-outside-scene");
 const STRAY = "Expected <eof>, got 'end'";
 const IF =
   coded("unclosed-statement-block", { keyword: "if" });
@@ -35,26 +35,26 @@ const errors = (text: string) => errorsOf(open(text));
 
 describe("a scene or branch without its `end`, and an `end` without a scene or branch, are read from the tree (I-4329)", () => {
   test.each([
-    ["a scene closed by the next `scene` header", "scene a\n  A.\nscene b\n  B.\nend\n", [`0:0-0:7 unclosed-scene ${SCENE}`]],
+    ["a scene closed by the next `scene` header", "scene a\n  A.\nscene b\n  B.\nend\n", [`0:0-0:7 ${SCENE}`]],
     [
       "a branch closed by the next `branch` header",
       "scene a\n  branch x\n    X.\n  branch y\n    Y.\n  end\n  A.\nend\n",
-      [`1:2-1:10 unclosed-branch ${BRANCH}`],
+      [`1:2-1:10 ${BRANCH}`],
     ],
-    ["a scene whose last branch has no `end`", "scene a\n  A.\n  branch x\n    X.\nend\n", [`0:0-0:7 unclosed-scene ${SCENE}`]],
+    ["a scene whose last branch has no `end`", "scene a\n  A.\n  branch x\n    X.\nend\n", [`0:0-0:7 ${SCENE}`]],
     ["a stray `end` after a closed scene", "scene a\n  A.\nend\nend\n", [`3:0-3:3 unexpected-end ${STRAY}`]],
     ["two stray `end`s in a row", "scene a\n  A.\nend\nend\nend\n", [`3:0-3:3 unexpected-end ${STRAY}`]],
     ["an `end` after a one-line `if ... end`", "scene a\n  & if true then end\n  A.\nend\n", []],
     ["a stray `end` after a one-line `if ... end`", "scene a\n  & if true then end\n  A.\nend\nend\n", [`4:0-4:3 unexpected-end ${STRAY}`]],
-    ["an unclosed last scene at the end of the file", "scene a\n  A.\nend\nscene b\n  B.\n", [`3:0-3:7 unclosed-scene ${SCENE}`]],
+    ["an unclosed last scene at the end of the file", "scene a\n  A.\nend\nscene b\n  B.\n", [`3:0-3:7 ${SCENE}`]],
     ["an unclosed branch in an unclosed scene at the end of the file", "scene a\n  branch x\n    X.\n", [
-      `0:0-0:7 unclosed-scene ${SCENE}`,
-      `1:2-1:10 unclosed-branch ${BRANCH}`,
+      `0:0-0:7 ${SCENE}`,
+      `1:2-1:10 ${BRANCH}`,
     ]],
-    ["a branch outside any scene", "branch x\n  X.\nend\n", [`0:0-0:8 branch-outside-scene ${OUTSIDE}`]],
+    ["a branch outside any scene", "branch x\n  X.\nend\n", [`0:0-0:8 ${OUTSIDE}`]],
     ["an unclosed branch outside any scene", "branch x\n  X.\n", [
-      `0:0-0:8 branch-outside-scene ${OUTSIDE}`,
-      `0:0-0:8 unclosed-branch ${BRANCH}`,
+      `0:0-0:8 ${OUTSIDE}`,
+      `0:0-0:8 ${BRANCH}`,
     ]],
   ])("%s", (_title, text, expected) => {
     expect(errors(text)).toEqual(expected);
@@ -62,11 +62,11 @@ describe("a scene or branch without its `end`, and an `end` without a scene or b
 
   test("a block left open is reported before the scene and branch headers around it", () => {
     expect(errors("scene a\n  if true then\n    A.\n  branch x\n    X.\n  end\nend\n")).toEqual([`1:2-1:14 ${IF}`]);
-    expect(errors("scene a\n  if true then\n    A.\nend\n")).toEqual([`0:0-0:7 unclosed-scene ${SCENE}`]);
+    expect(errors("scene a\n  if true then\n    A.\nend\n")).toEqual([`0:0-0:7 ${SCENE}`]);
     expect(errors("scene a\n  repeat\n    A.\n  branch x\n    X.\n")).toEqual([
       `1:2-1:8 ${REPEAT}`,
-      `0:0-0:7 unclosed-scene ${SCENE}`,
-      `3:2-3:10 unclosed-branch ${BRANCH}`,
+      `0:0-0:7 ${SCENE}`,
+      `3:2-3:10 ${BRANCH}`,
     ]);
   });
 

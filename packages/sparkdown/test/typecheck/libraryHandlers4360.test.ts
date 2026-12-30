@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compilerOf, edit, found, lines, missing, programOf, reported, textOf } from "./undeclaredNameReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -21,9 +22,9 @@ const script = (button: string) =>
   );
 
 const noFunction = (at: string, name: string) =>
-  `${at} ${name} missing-handler: Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``;
+  `${at} ${name} missing-handler: ${coded("missing-handler", { name })}`;
 const onlyCalled = (at: string, name: string) =>
-  `${at} ${name} missing-handler: \`${name}\` is a library function, which a handler runs only as a call — write \`${name}(…)\`, or use an inline handler \`{ … }\``;
+  `${at} ${name} library-function-as-handler: ${coded("library-function-as-handler", { name })}`;
 
 describe.each([
   ["on a line", line, 20],

@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
+import { nilReport, refusedPath } from "../missingNames";
 import { compileScript, errorsOf, programSession, warningsOf } from "../program/programHarness";
 
 vi.setConfig({ testTimeout: 240_000 });
@@ -136,21 +137,21 @@ describe("an amendment of the numbered items of a definition's own body (I-4842)
 describe("the messages about a definition with numbered items in its own body (I-4842)", () => {
   test("name a property that a definition reads from it and that nothing gives", () => {
     const text = axe("[1] = 11") + block("define weapon.bow", "power = weapon.axe.nope");
-    expect(messagesOf(compiled(text))).toEqual(["Cannot find item or path named `weapon.axe.nope`"]);
+    expect(messagesOf(compiled(text))).toEqual([refusedPath("weapon.axe.nope")]);
   });
 
   test("have none for a number in quotes, which is the kind's own item", () => {
     quietly(axe('["1"] = 11'));
   });
 
-  const NAMED_NIL = [expect.stringMatching(/^`nil` changes nothing here: /)];
-  test.each<[string, string[], string, unknown[]]>([
-    ["a name that only the kind gives", ["[1] = 11"], "power = nil", NAMED_NIL],
+  const namedNil = (property: string) => [nilReport("nil-changes-nothing", "weapon `axe`", property, { kind: "weapon" })];
+  test.each<[string, string[], string, string[]]>([
+    ["a name that only the kind gives", ["[1] = 11"], "power = nil", namedNil("power")],
     ["a name that the definition gives", ["[1] = 11", "power = 2"], "power = nil", []],
     ["a number in quotes that the definition gives", ["[1] = 11"], '["1"] = nil', []],
     ["a number in quotes that the definition gives before a nil", ["[1] = 11", "[1] = nil"], '["1"] = nil', []],
-    ["a number in quotes that only the kind gives", ["[1] = 11"], '["2"] = nil', NAMED_NIL],
-    ["a name, where the numbers do not run from 1", ["[3] = 11"], "power = nil", NAMED_NIL],
+    ["a number in quotes that only the kind gives", ["[1] = 11"], '["2"] = nil', namedNil('["2"]')],
+    ["a name, where the numbers do not run from 1", ["[3] = 11"], "power = nil", namedNil("power")],
     ["a name beside a number known at the start", ["[math.pi] = 11"], "power = nil", []],
   ])("say whether nil in an override changes %s", (_, lines, change, messages) => {
     expect(messagesOf(compiled(axe(...lines) + block("override weapon.axe", change)))).toEqual(messages);
@@ -168,7 +169,7 @@ describe("nil in an override, over a number that has a value and then nil (I-484
 
   test("names the parent whose value stays", () => {
     const text = axe(...TWICE) + block("define weapon.big as axe") + block("override weapon.big", '["1"] = nil');
-    expect(messagesOf(compiled(text))).toEqual([expect.stringMatching(/ it inherits from weapon `axe`\.$/)]);
+    expect(messagesOf(compiled(text))).toEqual([nilReport("nil-changes-nothing", "weapon `big`", '["1"]', { source: "weapon `axe`" })]);
   });
 });
 

@@ -38,6 +38,7 @@ function motionsOf() {
   const log: string[] = [];
   const sent: { params: any; beat: number }[] = [];
   const left: any[] = [];
+  const requests: RequestMessage<string, any>[] = [];
   const afterSent: (() => void)[] = [];
   const waiting = new Map<IMessage, WaitingText>();
   let serial = 0;
@@ -97,6 +98,7 @@ function motionsOf() {
       endAnimations: (ended) => log.push(`end animations ${ended.map(({ id }) => id)}`),
       dropExits: (drops) => log.push(`drop exits ${["a", "b"].filter((id) => drops(elements[id]!))}`),
       emitSettled: async (request: RequestMessage<string, any>) => {
+        requests.push(request);
         log.push(`${request.method} ${request.params.settle ? "settle" : (request.params.elements ?? "")}`.trim());
         return undefined;
       },
@@ -144,7 +146,7 @@ function motionsOf() {
     motions.beatSent(beat, beat.motions.length > 0);
     await answered();
   };
-  return { motions, now, log, sent, left, waiting, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
+  return { motions, now, log, sent, left, requests, waiting, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
 }
 
 describe("the motions of a line", () => {
@@ -598,6 +600,14 @@ describe("the pictures of a line", () => {
     t.motions.supersedeBeatPictures([b!]);
     t.motions.settleBeatPictures();
     expect(t.said()).toEqual(["drop exits a", "ui/write-image a"]);
+  });
+
+  test("the write that shows a picture at once says that it settles what the line played there", () => {
+    const t = motionsOf();
+    t.beatOf();
+    t.motions.notePicture([t.elements["a"]!], () => picture());
+    t.motions.settleBeatPictures();
+    expect(t.requests.at(-1)!.params).toMatchObject({ target: "portrait", instant: true, elements: ["a"], settles: true });
   });
 
   describe("that is left before its motion ends", () => {

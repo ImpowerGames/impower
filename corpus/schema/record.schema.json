@@ -16,6 +16,8 @@
         "choose",
         "call",
         "standing",
+        "stack",
+        "end",
         "global",
         "setGlobal",
         "toSave",
@@ -61,6 +63,7 @@
     { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },
     { "if": { "properties": { "op": { "const": "call" } } }, "then": { "$ref": "#/$defs/call" } },
     { "if": { "properties": { "op": { "const": "standing" } } }, "then": { "$ref": "#/$defs/standing" } },
+    { "if": { "properties": { "op": { "const": "stack" } } }, "then": { "$ref": "#/$defs/stack" } },
     { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
     { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
     { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
@@ -76,7 +79,7 @@
     { "if": { "properties": { "op": { "const": "loadSaveValues" } } }, "then": { "$ref": "#/$defs/loadSaveValues" } },
     { "if": { "properties": { "op": { "const": "savedKey" } } }, "then": { "$ref": "#/$defs/savedKey" } },
     { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } },
-    { "if": { "properties": { "op": { "enum": ["setWatches", "setDecisions", "extendDecisions", "trackWrites", "trackChanges", "restoreChanges"] } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+    { "if": { "properties": { "op": { "enum": ["end", "setWatches", "setDecisions", "extendDecisions", "trackWrites", "trackChanges", "restoreChanges"] } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
     { "if": { "properties": { "op": { "const": "threads" } } }, "then": { "$ref": "#/$defs/threads" } },
     { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
     { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
@@ -868,6 +871,11 @@
       "$ref": "#/$defs/standingFields",
       "unevaluatedProperties": false,
       "properties": { "op": true }
+    },
+    "stack": {
+      "required": ["stack"],
+      "additionalProperties": false,
+      "properties": { "op": true, "stack": { "type": "array", "items": { "$ref": "#/$defs/position" } } }
     },
     "global": {
       "oneOf": [

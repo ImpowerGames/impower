@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const uri = "file:///project/main.sd";
 const asset = (path: string, type = "image"): File => ({
@@ -26,13 +28,13 @@ const compile = (lines: string[], files: File[] = []) =>
   compilerFor(lines.join("\n"), files).compile({ textDocument: { uri } }).program;
 const warnings = (program: ReturnType<typeof compile>) =>
   (program.diagnostics?.[uri] ?? []).map((d) => ({
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
     line: d.range.start.line,
     from: d.range.start.character,
     to: d.range.end.character,
   }));
 const missing = (program: ReturnType<typeof compile>) =>
-  warnings(program).filter((w) => w.message.startsWith("Cannot find"));
+  warnings(program).filter((w) => isUnresolved(w.message));
 
 describe("asset references in define bodies", () => {
   it("reads a bare name of a declared image or filtered image as a variable (I-4074)", () => {
@@ -52,8 +54,8 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `source`", line: 7, from: 10, to: 16 },
-      { message: "Cannot find variable named `warm`", line: 11, from: 10, to: 14 },
+      { message: coded("unresolved-variable", { name: "source" }), line: 7, from: 10, to: 16 },
+      { message: coded("unresolved-variable", { name: "warm" }), line: 11, from: 10, to: 14 },
     ]);
   });
 
@@ -77,9 +79,9 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `backdrop`", line: 3, from: 13, to: 21 },
-      { message: "Cannot find variable named `backdrop`", line: 7, from: 10, to: 18 },
-      { message: "Cannot find variable named `stack`", line: 11, from: 10, to: 15 },
+      { message: coded("unresolved-variable", { name: "backdrop" }), line: 3, from: 13, to: 21 },
+      { message: coded("unresolved-variable", { name: "backdrop" }), line: 7, from: 10, to: 18 },
+      { message: coded("unresolved-variable", { name: "stack" }), line: 11, from: 10, to: 15 },
     ]);
   });
 
@@ -107,7 +109,7 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `does_not_exist_anywhere`", line: 3, from: 10, to: 33 },
+      { message: coded("unresolved-variable", { name: "does_not_exist_anywhere" }), line: 3, from: 10, to: 33 },
     ]);
   });
 
@@ -120,7 +122,7 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `missing`", line: 3, from: 24, to: 31 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "missing" }), line: 3, from: 24, to: 31 },
     ]);
   });
 
@@ -137,8 +139,8 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find image named `missing`", line: 3, from: 16, to: 23 },
-      { message: "Cannot find layeredimage named `missing`", line: 7, from: 23, to: 30 },
+      { message: coded("unresolved-name", { type: "image", name: "missing" }), line: 3, from: 16, to: 23 },
+      { message: coded("unresolved-name", { type: "layeredimage", name: "missing" }), line: 7, from: 23, to: 30 },
     ]);
   });
 
@@ -154,7 +156,7 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `backdrop`", line: 3, from: 24, to: 32 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "backdrop" }), line: 3, from: 24, to: 32 },
     ]);
   });
 
@@ -195,8 +197,8 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `missing3`", line: 2, from: 11, to: 19 },
-      { message: "Cannot find variable named `missing4`", line: 5, from: 12, to: 20 },
+      { message: coded("unresolved-variable", { name: "missing3" }), line: 2, from: 11, to: 19 },
+      { message: coded("unresolved-variable", { name: "missing4" }), line: 5, from: 12, to: 20 },
     ]);
   });
 
@@ -214,8 +216,8 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `backdrop`", line: 2, from: 11, to: 19 },
-      { message: "Cannot find variable named `warm`", line: 5, from: 12, to: 16 },
+      { message: coded("unresolved-variable", { name: "backdrop" }), line: 2, from: 11, to: 19 },
+      { message: coded("unresolved-variable", { name: "warm" }), line: 5, from: 12, to: 16 },
     ]);
   });
 
@@ -233,7 +235,7 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `missing`", line: 2, from: 25, to: 32 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "missing" }), line: 2, from: 25, to: 32 },
     ]);
   });
 
@@ -253,11 +255,11 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program).map((w) => [w.line, w.message])).toEqual([
-      [2, "Cannot find variable named `backdrop`"],
-      [3, "Cannot find image named `missing`"],
-      [4, "Cannot find filteredimage named `missing`"],
-      [6, "Cannot find image named `missing`"],
-      [7, "Cannot find image named `missing`"],
+      [2, coded("unresolved-variable", { name: "backdrop" })],
+      [3, coded("unresolved-name", { type: "image", name: "missing" })],
+      [4, coded("unresolved-name", { type: "filteredimage", name: "missing" })],
+      [6, coded("unresolved-name", { type: "image", name: "missing" })],
+      [7, coded("unresolved-name", { type: "image", name: "missing" })],
     ]);
   });
 
@@ -271,10 +273,10 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find image named `missing`", line: 1, from: 21, to: 28 },
-      { message: "Cannot find filteredimage named `missing`", line: 2, from: 33, to: 40 },
-      { message: "Cannot find layeredimage named `missing`", line: 3, from: 24, to: 31 },
-      { message: "Cannot find image named `missing2`", line: 4, from: 17, to: 25 },
+      { message: coded("unresolved-name", { type: "image", name: "missing" }), line: 1, from: 21, to: 28 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "missing" }), line: 2, from: 33, to: 40 },
+      { message: coded("unresolved-name", { type: "layeredimage", name: "missing" }), line: 3, from: 24, to: 31 },
+      { message: coded("unresolved-name", { type: "image", name: "missing2" }), line: 4, from: 17, to: 25 },
     ]);
   });
 
@@ -307,7 +309,7 @@ describe("asset references in define bodies", () => {
     ] as const;
     expect(missing(program)).toEqual(
       at.map(([line, from], index) => ({
-        message: `Cannot find variable named \`missing${index + 1}\``,
+        message: coded("unresolved-variable", { name: `missing${index + 1}` }),
         line,
         from,
         to: from + 8,
@@ -381,14 +383,14 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program).map((w) => [w.line, w.message])).toEqual([
-      [1, "Cannot find image named `gone1`"],
-      [1, "Cannot find image named `gone2`"],
-      [5, "Cannot find image named `gone3`"],
-      [7, "Cannot find image named `gone4`"],
-      [8, "Cannot find filteredimage named `gone5`"],
-      [11, "Cannot find image named `gone6`"],
-      [12, "Cannot find layeredimage named `gone7`"],
-      [14, "Cannot find image named `gone8`"],
+      [1, coded("unresolved-name", { type: "image", name: "gone1" })],
+      [1, coded("unresolved-name", { type: "image", name: "gone2" })],
+      [5, coded("unresolved-name", { type: "image", name: "gone3" })],
+      [7, coded("unresolved-name", { type: "image", name: "gone4" })],
+      [8, coded("unresolved-name", { type: "filteredimage", name: "gone5" })],
+      [11, coded("unresolved-name", { type: "image", name: "gone6" })],
+      [12, coded("unresolved-name", { type: "layeredimage", name: "gone7" })],
+      [14, coded("unresolved-name", { type: "image", name: "gone8" })],
     ]);
   });
 
@@ -416,8 +418,8 @@ describe("asset references in define bodies", () => {
       "end",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
-      { message: "Cannot find variable named `absent`", line: 2, from: 51, to: 57 },
+      { message: coded("unresolved-variable", { name: "nowhere" }), line: 2, from: 21, to: 28 },
+      { message: coded("unresolved-variable", { name: "absent" }), line: 2, from: 51, to: 57 },
     ]);
     const constant = compile([
       "function outer(v)",
@@ -428,7 +430,7 @@ describe("asset references in define bodies", () => {
       "end",
     ]);
     expect(missing(constant)).toEqual([
-      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+      { message: coded("unresolved-variable", { name: "nowhere" }), line: 2, from: 21, to: 28 },
     ]);
   });
 
@@ -445,14 +447,14 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `none`", line: 7, from: 29, to: 33 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "none" }), line: 7, from: 29, to: 33 },
     ]);
   });
 
   it("finds no missing picture in the builtins", () => {
     const text = readFileSync(resolve(__dirname, "../../src/compiler/builtins/builtins.sd"), "utf8");
     expect(
-      missing(compile([text])).filter((w) => /^Cannot find (layered|filtered)?image /.test(w.message)),
+      missing(compile([text])).filter((w) => /^unresolved-name .*"type":"(?:layered|filtered)?image"/.test(w.message)),
     ).toEqual([]);
   });
 
@@ -504,17 +506,17 @@ describe("asset references in define bodies", () => {
       return incremental;
     };
 
-    const bare = { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 };
+    const bare = { message: coded("unresolved-variable", { name: "warm" }), line: 7, from: 10, to: 14 };
     expect(missing(compiler.compile({ textDocument: { uri } }).program)).toEqual([bare]);
     expect(edit("Last beat.", "Last beat, edited.")).toEqual([bare]);
     expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
       bare,
-      { message: "Cannot find filteredimage named `warm`", line: 11, from: 24, to: 28 },
-      { message: "Cannot find filteredimage named `warm`", line: 15, from: 29, to: 33 },
-      { message: "Cannot find filteredimage named `warm`", line: 19, from: 27, to: 31 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "warm" }), line: 11, from: 24, to: 28 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "warm" }), line: 15, from: 29, to: 33 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "warm" }), line: 19, from: 27, to: 31 },
     ]);
     expect(edit("First beat.", "\nFirst beat again.")).toContainEqual({
-      message: "Cannot find filteredimage named `warm`",
+      message: coded("unresolved-name", { type: "filteredimage", name: "warm" }),
       line: 20,
       from: 27,
       to: 31,
@@ -523,12 +525,12 @@ describe("asset references in define bodies", () => {
     expect(edit("store warm = 1", "First beat again.")).toHaveLength(4);
     expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([bare]);
     expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
-      { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },
+      { message: coded("unresolved-variable", { name: "warm2" }), line: 7, from: 10, to: 15 },
     ]);
     expect(edit("  image = warm2\n", "  image = warm\n")).toEqual([bare]);
     expect(edit("{ filteredimage.warm }", "{ filteredimage.cold }")).toEqual([
       bare,
-      { message: "Cannot find filteredimage named `cold`", line: 15, from: 29, to: 33 },
+      { message: coded("unresolved-name", { type: "filteredimage", name: "cold" }), line: 15, from: 29, to: 33 },
     ]);
     expect(edit("{ filteredimage.cold }", "{ filteredimage.cold or 1 }")).toEqual([bare]);
     expect(edit(" or 1", "")).toHaveLength(2);

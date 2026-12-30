@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
-const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
-
 const MAIN = "file://proj/main.sd";
 
 const compile = (text: string) => {
@@ -27,9 +24,8 @@ const compile = (text: string) => {
 const missingLayers = (program: any): string[] =>
   Object.values(program.diagnostics ?? {})
     .flatMap((list) => list as any[])
-    .map((d) => /Cannot find layer named `([^`]+)`/.exec(message(d)))
-    .filter((m): m is RegExpExecArray => Boolean(m))
-    .map((m) => m[1]!);
+    .filter((d) => d.code === "unresolved-name" && d.data.values.type === "layer")
+    .map((d) => d.data.values.name);
 
 const scene = (body: string) =>
   ["define image.BG {", '  src = "https://example.com/bg.png"', "}", "", "= scene", "", body, ""].join("\n");

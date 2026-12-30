@@ -1,3 +1,4 @@
+import uiScaling from "../../src/compiler/validators/script/configUiScaling.diagnostics";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -7,6 +8,7 @@ import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/typ
 import { BUILTINS_PRELUDE_URI } from "../../src/compiler/builtins/preludeTypes";
 
 const URI = "file:///proj/main.sd";
+const UI_SCALING_CODES: ReadonlySet<string> = new Set(Object.keys(uiScaling));
 const BUILTINS_PATH = resolve(__dirname, "../../src/compiler/builtins/builtins.sd");
 
 function compile(text: string) {
@@ -150,7 +152,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       '"yes"',
       '"1920x1080"',
     ]);
-    expect(warnings[0]!.message).toContain("reference_resolution");
+    expect(warnings[0]!.code).toBe("removed-root-text-size");
   });
 
   test("validates block-form reference_resolution direct properties only", () => {
@@ -337,8 +339,8 @@ describe("static config.ui scaling validation (#3718)", () => {
     });
     const preludeDiags = tier.diagnostics(BUILTINS_PRELUDE_URI)?.diagnostics ?? [];
     const userDiags = tier.diagnostics(URI)?.diagnostics ?? [];
-    expect(preludeDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
-    expect(userDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toHaveLength(1);
+    expect(preludeDiags.filter((d) => UI_SCALING_CODES.has(String(d.code)))).toEqual([]);
+    expect(userDiags.filter((d) => UI_SCALING_CODES.has(String(d.code)))).toHaveLength(1);
   });
 
   test("warns on invalid config.ui overrides preceded by frontmatter, comments, or another statement", () => {
@@ -360,7 +362,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       "define style.intro {\n  padding = \"1rem\"\n}\n",
     ]) {
       const source = prefix + invalidBlock;
-      const warnings = diagnosticsOf(source).filter((d) => d.code === "InvalidUIScaleConfig");
+      const warnings = diagnosticsOf(source).filter((d) => UI_SCALING_CODES.has(String(d.code)));
       expect(warnings).toHaveLength(5);
       expect(warnings.map((d) => sliceRange(source, d))).toEqual([
         '"stretch"',
@@ -388,7 +390,7 @@ describe("static config.ui scaling validation (#3718)", () => {
         text: initial,
       },
     });
-    expect(tier.diagnostics(URI)?.diagnostics.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
+    expect(tier.diagnostics(URI)?.diagnostics.filter((d) => UI_SCALING_CODES.has(String(d.code)))).toEqual([]);
 
     const lines = initial.split("\n");
     const targetLine = lines.length - 3;
@@ -412,7 +414,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       return originalIndexOf.call(this, searchString, position);
     };
     try {
-      expect(tier.diagnostics(URI)?.diagnostics.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
+      expect(tier.diagnostics(URI)?.diagnostics.filter((d) => UI_SCALING_CODES.has(String(d.code)))).toEqual([]);
     } finally {
       String.prototype.indexOf = originalIndexOf;
     }

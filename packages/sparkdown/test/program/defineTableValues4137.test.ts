@@ -16,12 +16,14 @@ import {
   warningsOf,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 vi.setConfig({ testTimeout: 240_000 });
 
 const script = (lines: readonly string[]) => [...lines, ""].join("\n");
 
-const NAMES_NOTHING = "Cannot find item or path named `ware.stand`";
+const NAMES_NOTHING = coded("unresolved-path", { path: "ware.stand" });
 const NAMES_ANOTHER_WRITE = "Expected this to be 'number', but got 'ware'";
 
 const mismatchesOf = async ({ program, compiler }: ReturnType<typeof compileScript>): Promise<[number, string][]> => {
@@ -101,7 +103,7 @@ describe("a reference to another definition in a table", () => {
     const text = script(['store k = "dyn"', ROBOT, `define robot.rob { ${value} }`, ...scene("it")]);
     const { program } = compileScript(text, { files: [...scriptFiles({ [MAIN_URI]: text }), SKY_FILE] as never });
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([]);
+    expect(warningsOf(program).filter(([, message]) => isUnresolved(message))).toEqual([]);
     expect(startingValue(program)).toEqual({ slot: SKY, ...beside });
   });
 
@@ -194,8 +196,8 @@ describe("a reference to another definition in a table", () => {
     ["beside a function's local", [ROBOT, "function make(own)", "define robot.rob { n = { own = own, slot = foo.bar } }", "end"], 2],
   ] as const)("warns once on a name nothing declares %s", (_place, lines, at) => {
     const { program } = compileScript(script(lines));
-    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([
-      [at, "Cannot find item or path named `foo.bar`"],
+    expect(warningsOf(program).filter(([, message]) => isUnresolved(message))).toEqual([
+      [at, coded("unresolved-path", { path: "foo.bar" })],
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -14,12 +15,12 @@ const compile = (text: string): SparkProgram => {
 
 const targetDiagnostics = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? [])
-    .filter((d) => d.code === "write-target")
+    .filter((d) => /-(?:line|write)-target/.test(String(d.code)))
     .map((d) => ({
       line: d.range.start.line,
       character: d.range.start.character,
       end: d.range.end.character,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const script = (element: string, write = "@clock: 12:00") => `define config.ui {
@@ -43,8 +44,7 @@ describe("write lines to a target no layout element is named after (#2552)", () 
     const found = targetDiagnostics(program);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ line: 10, character: 3, end: 8 });
-    expect(found[0]!.message).toContain("`clock`");
-    expect(found[0]!.message).toContain("`text.clock`");
+    expect(found[0]!.message).toBe(coded("class-as-line-target", { target: "clock", element: "text.clock" }));
   });
 
   it("does not warn when an element is named after the target", () => {
@@ -58,7 +58,7 @@ describe("write lines to a target no layout element is named after (#2552)", () 
   it("names the close match of a misspelled target", () => {
     const found = targetDiagnostics(compile(script("clock { text }", "@clok: 12:00")));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("Did you mean `clock`?");
+    expect(found[0]!.message).toBe(coded("unknown-line-target-with-match", { target: "clok", match: "clock" }));
   });
 
   it("does not warn on an instance of a named element", () => {
@@ -68,7 +68,6 @@ describe("write lines to a target no layout element is named after (#2552)", () 
   it("warns on a dotted target, which no element is named after", () => {
     const found = targetDiagnostics(compile(script("clock { text }", "@hud.clock: 12:00")));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("`hud.clock`");
-    expect(found[0]!.message).toContain("write to `clock`");
+    expect(found[0]!.message).toBe(coded("path-as-line-target", { target: "hud.clock", element: "clock" }));
   });
 });

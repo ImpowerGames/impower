@@ -129,7 +129,7 @@ describe("a layout that leaves a slot with a motion of its own (I-3864)", () => 
     const arriving = elementOf(h, "phone/chat");
     expect(arriving).toBeDefined();
     expect(arriving).not.toBe(leaving);
-    expect(destroyed(h)).not.toContain(leaving.id);
+    expect(destroyed(h)).toContain(leaving.id);
     expect(ui(h)._mountedLayouts.around(leaving)).toBeUndefined();
     expect(ui(h).findElements("heading")).toEqual([arriving.children[0]]);
     await release(h);

@@ -244,7 +244,7 @@ override gadget {
       expect(value, part).toContain("power = 4");
       expect(value, part).toContain('ringtone = "chime"');
     }
-    expect(await hoverAt(text.indexOf("gadget tablet") + 1)).not.toContain("defaults of every");
+    expect(await hoverAt(text.indexOf("gadget tablet") + 1)).not.toContain("defaults");
     expect(await hoverAt(text.indexOf("replace") + 1)).toContain("in the place of `component card`");
     expect(await hoverAt(text.indexOf("define gadget.phone") + 9)).not.toContain("keeps the rest");
     for (const header of ["replace layout main extra", "replace screen menu"]) {

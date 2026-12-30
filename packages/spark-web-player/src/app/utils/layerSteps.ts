@@ -1,6 +1,6 @@
 import AnimationPlayer, { getEffectTiming, setsProperties, type AnimationEffect } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import type PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { drivenByStyle } from "../../../../spark-dom/src/classes/PresencePlayer";
+import { drivenByStyle, finite } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpacity";
 import { endSparing, spareReplaced } from "../../../../spark-dom/src/utils/keepAnimation";
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
@@ -49,6 +49,10 @@ const layerHides = new WeakSet<globalThis.Animation>();
 const withheld = new WeakMap<globalThis.Animation, Keyframe[]>();
 
 const arrivals = new WeakMap<Element, { at: number; played: Promise<void> }>();
+
+const playedOn = new WeakMap<Element, Set<globalThis.Animation>>();
+
+const timers = new WeakSet<globalThis.Animation>();
 
 const delayOf = (animation: LineAnimation): number => Number(getEffectTiming(animation.timing).delay ?? 0);
 
@@ -108,6 +112,32 @@ const giveOpacity = (animation: globalThis.Animation): void => {
   }
 };
 
+const notePlayed = (layer: Element, animations: readonly globalThis.Animation[]): void => {
+  const noted = playedOn.get(layer) ?? new Set<globalThis.Animation>();
+  playedOn.set(layer, noted);
+  for (const animation of animations) {
+    noted.add(animation);
+    const drop = () => void noted.delete(animation);
+    animation.finished.then(drop, drop);
+  }
+};
+
+export const endLayerSteps = (layer: Element): void => {
+  const unfinished = [...(playedOn.get(layer) ?? [])].filter(
+    ({ playState }) => playState !== "idle" && playState !== "finished",
+  );
+  for (const animation of unfinished) {
+    if (timers.has(animation)) {
+      animation.cancel();
+      continue;
+    }
+    giveOpacity(animation);
+    if (finite(animation)) {
+      animation.finish();
+    }
+  }
+};
+
 const heldPlayers = (layer: Element): AnimationPlayer[] => (heldSteps.get(layer) ?? []).map(({ player }) => player);
 
 export const layerSteps = (
@@ -159,9 +189,10 @@ const startsLater = (animation: LineAnimation, { startTime, due }: LayerWrite): 
   delayOf(animation) > 0 || (startTime ?? 0) > due;
 
 const whenDue = (layer: HTMLElement, animation: LineAnimation, player: AnimationPlayer, run: () => void): void => {
-  void player
-    .addKeyframes(layer, [], { ...animation.timing, duration: "0s", iterations: 1, fill: "none" })
-    .finished.then(run, () => undefined);
+  const timer = player.addKeyframes(layer, [], { ...animation.timing, duration: "0s", iterations: 1, fill: "none" });
+  timers.add(timer);
+  notePlayed(layer, [timer]);
+  void timer.finished.then(run, () => undefined);
 };
 
 const arriving = (animations: globalThis.Animation[]): globalThis.Animation[] =>
@@ -204,6 +235,9 @@ const playStep = (
     : [];
   const outrank = () => under.filter((each) => unstarted.has(each)).forEach(takeOpacityFrom);
   added.forEach((each) => starts.set(each, startOf(animation, write)));
+  if (animation.arm == null) {
+    notePlayed(layer, added);
+  }
   if (animation.hides) {
     added.forEach((hide) => layerHides.add(hide));
   }
@@ -237,6 +271,7 @@ const playShow = (
   const held = () => elements.flatMap((element) => heldOn(element, [...before, ...players]));
   const earlier = held();
   const own = show.keyframes.length > 0 ? effects.flatMap((effect) => player.add(effect)) : [];
+  notePlayed(layer, own);
   const lasts = Number(getEffectTiming(show.timing).duration ?? 0) > 0;
   if (!lasts) {
     own.forEach(takeOpacityFrom);

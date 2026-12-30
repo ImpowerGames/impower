@@ -9,6 +9,7 @@ a-lone-inside-a-block-splits-it-without-an-empty-beat
 a-mid-line-break-splits-a-dialogue-line-into-two-beats-with-the-same-cue
 a-mid-line-break-splits-every-display-line-type
 a-picture-line-ending-in-pauses
+continuations-of-different-files-are-named-apart
 each-of-and-the-of-is-a-break
 hello-is-a-lone-followed-by-a-hello-line
 the-that-closes-a-text-command-is-not-a-break
