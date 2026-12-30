@@ -229,13 +229,13 @@ A project whose own open layout holds the option buttons, such as its own `main`
 
 #### Text in a layout of your own
 
-A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens the built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` element or a `content` for dialogue) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
+A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens the built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `content` for dialogue) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
 
 Each part of the built-in box is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
 ```sparkdown
 replace layout main {
-  textbox {
+  talk_box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }
@@ -245,7 +245,7 @@ replace layout main {
 
 #### How the box is styled and stacked
 
-A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. An element inside the layout that has the layout's name gets the same style, margins and all, so give it another name or leave it out. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
+A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
 
 ```sparkdown
 override style.dialogue {
@@ -304,7 +304,7 @@ replace layout textbox {
 }
 
 layout display {
-  display #clear { text }
+  content #clear { text }
 }
 
 layout phone {
@@ -617,6 +617,17 @@ scene explore
 `open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A layout that opens and closes by itself starts fresh in the same way.
 
 The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. They open by themselves, so none of them goes in another layout's `slot`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
+
+### One name for one thing
+
+A layout, a component, an element and a class each have a name, and `override style.name`, `[[open name]]` and `@showing(name)` all go by it. So a name belongs to one of them, and the editor reports an error where a second one takes it:
+
+- A layout and a component cannot have the same name, and neither can take the name of a built-in one of the other kind: `layout card` is an error, because `card` is a built-in component.
+- Neither can take the name of a built-in element, such as `box` or `button`, of an element the story fills in (`speakername`, `speakerparen`, `choice`, `portrait`, `backdrop`), or of a keyword of their bodies (`content`, `slot`, `fill`, `template`, `stream`, `cast`). Not even `replace component button` can: restyle `button` with `override style.button`, or build on it in a component of another name.
+- An element cannot have the name of a layout. An element with the name of a component is a use of that component.
+- A class cannot have the name of a layout, a component, a built-in element or an element the story fills in: write `text.stat_name`, not `text.label`.
+
+Putting your own in the place of a built-in layout or component of the same kind, as in `replace layout main` or `replace component card`, is no clash.
 
 ---
 

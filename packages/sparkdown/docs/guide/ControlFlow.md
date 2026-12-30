@@ -108,7 +108,7 @@ cleanly than a chain of `elseif`s:
 ```sparkdown
 store player = { class = "knight" }
 
-layout badge {
+layout rank {
   match player.class do
     case "knight"
       text "⚔ Knight"
