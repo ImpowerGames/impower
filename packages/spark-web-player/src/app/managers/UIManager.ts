@@ -213,6 +213,7 @@ interface PendingBatch {
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
+  caughtByPause?: boolean;
   later?: LaterDrawing;
   late?: Set<string>;
   lateTimer?: ReturnType<typeof setTimeout>;
@@ -1361,6 +1362,7 @@ export default class UIManager extends Manager {
   }
 
   override onPause() {
+    const starts = this._heldAt == null;
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
       this._bendClock.pause(this._heldAt);
@@ -1369,6 +1371,10 @@ export default class UIManager extends Manager {
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
+    const pending = this.ownPending();
+    if (starts && pending) {
+      pending.caughtByPause = true;
+    }
     this.pauseMovies();
   }
 
@@ -1825,6 +1831,10 @@ export default class UIManager extends Manager {
   protected ownPending(): PendingBatch | undefined {
     const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
     return pending?.owner === this ? pending : undefined;
+  }
+
+  protected heldByPause(pending: PendingBatch | undefined): boolean {
+    return this._heldAt != null && pending?.caughtByPause === true && !pending.params.settled && !this._queue.releases();
   }
 
   protected drainWaiting() {
@@ -2702,10 +2712,21 @@ export default class UIManager extends Manager {
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
-    const giveUp = this.documentNow() + this.drawSeconds() * 1000;
+    const storyNow = (now: number) => now - this.lag(now);
+    const began = this.documentNow();
+    const beganInStory = storyNow(began);
+    const limit = this.drawSeconds() * 1000;
+    const outwaited = () => {
+      const now = this.documentNow();
+      return this._heldAt != null ? now >= began + limit : storyNow(now) >= beganInStory + limit;
+    };
     return new Promise((resolve) => {
       const check = () => {
         if (this._leaveCheck !== check) {
+          return;
+        }
+        if (this.heldByPause(this.ownPending())) {
+          view.requestAnimationFrame(check);
           return;
         }
         const hiding = waiting();
@@ -2716,7 +2737,7 @@ export default class UIManager extends Manager {
               ...hiding.map((el) => (this._presenceRequests.hiding.has(el) ? remainingMs(el, true) : Infinity)),
               ...layout().map((el) => remainingMs(el, false)),
             );
-        if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
+        if (remaining > PREPARED_FRAME_MS && !outwaited()) {
           view.requestAnimationFrame(check);
           return;
         }
@@ -3423,7 +3444,9 @@ export default class UIManager extends Manager {
     const now = this.documentNow();
     const due = this.dueAt(pending, now);
     if (due - now <= 0) {
-      this.flushPendingBatch();
+      if (!this.heldByPause(pending)) {
+        this.flushPendingBatch();
+      }
       return;
     }
     if (this._heldAt == null) {
