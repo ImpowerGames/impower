@@ -159,7 +159,9 @@ beforeEach(async () => {
   overlay = document.getElementById("game-ui") as HTMLElement;
   ui = new UIManager({
     overlay,
-    answer() {},
+    answer(_request: unknown, answered: unknown) {
+      Promise.resolve(answered).catch(() => {});
+    },
     emit() {},
     audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time },
   } as never);
@@ -239,6 +241,60 @@ describe("a swap batch lands the moment the leave it follows ends (I-3356)", () 
     expect(exists("old")).toBe(false);
     expect(fakeOf("old", "hide")!.playState).toBe("finished");
     expect(fakeOf("new", "show")!.playState).toBe("finished");
+  });
+
+  const LIMIT_MS = 500;
+  const pausedMidLeave = async () => {
+    (ui as any)._drawTimeout = LIMIT_MS / 1000;
+    swapIn("old", "new");
+    await frame();
+    ui.onPause();
+    fakeOf("old", "hide")!.pause();
+  };
+  const frames = async (ms: number) => {
+    for (let spent = 0; spent < ms; spent += FRAME_MS) {
+      await frame();
+    }
+  };
+
+  test("a pause longer than the limit of its wait leaves the old entry in place, and the wait goes on after it (#4920)", async () => {
+    await pausedMidLeave();
+    await frames(LIMIT_MS * 2);
+    expect(exists("old")).toBe(true);
+    expect(exists("new")).toBe(false);
+    expect(fakeOf("old", "hide")!.playState).toBe("paused");
+    ui.onUnpause();
+    fakeOf("old", "hide")!.play();
+    await frame();
+    expect(exists("old")).toBe(true);
+    expect(exists("new")).toBe(false);
+    await until(() => exists("new"));
+    expect(exists("new")).toBe(true);
+    expect(exists("old")).toBe(false);
+    expect(HIDE_MS - (fakeOf("old", "hide")!.currentTime ?? 0)).toBeLessThanOrEqual(FRAME_MS * 2);
+  });
+
+  test.each([
+    ["before", 0],
+    ["after", LIMIT_MS * 2],
+  ])("a settled batch taken during that pause %s the limit of the wait lands at once (#4920)", async (_, waited) => {
+    await pausedMidLeave();
+    await frames(waited);
+    batch([create("stepped")], { settled: true });
+    await frames(FRAME_MS * 3);
+    expect(exists("new")).toBe(true);
+    expect(exists("stepped")).toBe(true);
+  });
+
+  test("a swap that arrives during a pause still lands at the limit of its wait (#4920)", async () => {
+    (ui as any)._drawTimeout = LIMIT_MS / 1000;
+    ui.onPause();
+    fakeOf("old", "hide")!.pause();
+    swapIn("old", "new");
+    await frames(LIMIT_MS / 2);
+    expect(exists("new")).toBe(false);
+    await frames(LIMIT_MS);
+    expect(exists("new")).toBe(true);
   });
 
   test("an end-leave that arrives after its swap has landed does not cut the next swap's arrival", async () => {
