@@ -759,35 +759,35 @@ spark-web-player #game .loading {
   pointer-events: auto;
   align-items: center;
   justify-content: center;
-}
-spark-web-player #game .loadingbackdrop {
-  position: absolute;
-  inset: 0px;
-  background-color: var(--theme-color-black);
-}
-spark-web-player #game .loadingcontent {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  width: min(60%, 480px);
-  color: var(--theme-color-white);
-}
-spark-web-player #game .loadingbar {
-  position: relative;
-  width: 100%;
-  height: 6px;
-  overflow: hidden;
-  background-color: rgb(255 255 255 / 20%);
-}
-spark-web-player #game .loadingfill {
-  width: 100%;
-  height: 100%;
-  background-color: var(--theme-color-cyan60);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.15s linear;
+  & .background {
+    position: absolute;
+    inset: 0px;
+    background-color: var(--theme-color-black);
+  }
+  & .body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    width: min(60%, 480px);
+    color: var(--theme-color-white);
+  }
+  & .bar {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    background-color: rgb(255 255 255 / 20%);
+  }
+  & .level {
+    width: 100%;
+    height: 100%;
+    background-color: var(--theme-color-cyan60);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.15s linear;
+  }
 }
 spark-web-player #game .cutscene {
   position: absolute;
@@ -814,38 +814,25 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
   & .backdrop {
-    &:where([data-display-target~=backdrop]) {
-      position: absolute;
-      inset: 0px;
-      background-position: center;
-      background-size: cover;
-    }
+    position: absolute;
+    inset: 0px;
+    background-position: center;
+    background-size: cover;
   }
   & .portrait {
-    &:where([data-display-target~=portrait]) {
-      position: absolute;
-      top: 10%;
-      right: 0px;
-      bottom: 0px;
-      left: 0px;
-      display: flex;
-      flex-direction: column;
-      background-size: auto 100%;
-      background-position: center;
-      >.image * {
-        mix-blend-mode: plus-lighter;
-      }
+    position: absolute;
+    top: 10%;
+    right: 0px;
+    bottom: 0px;
+    left: 0px;
+    display: flex;
+    flex-direction: column;
+    background-size: auto 100%;
+    background-position: center;
+    >.image * {
+      mix-blend-mode: plus-lighter;
     }
   }
-}
-spark-web-player #game .layoutchoices {
-  z-index: -1;
-}
-spark-web-player #game .layouttextbox {
-  z-index: -1;
-}
-spark-web-player #game .layouttextstream {
-  z-index: -1;
 }
 spark-web-player #game .cast {
   position: absolute;
@@ -872,9 +859,12 @@ spark-web-player #game .choices {
   @container screen (max-width:960px) {
     margin-bottom: 180px;
   }
-}
-spark-web-player #game .choice {
-  &:where([data-display-target~=choice]) {
+  &:where([data-layout-root]) {
+    z-index: -1;
+    flex: 0 1 auto;
+    width: auto;
+  }
+  & .choice {
     display: flex;
     flex-direction: row;
     width: 90%;
@@ -1505,34 +1495,6 @@ spark-web-player #game .muted {
   color: var(--theme-color-slate60);
   :where([data-color-scheme="dark"]) & {
     color: var(--theme-color-slate70);
-  }
-}
-spark-web-player #game .paper {
-  background-color: var(--theme-color-neutral99);
-  color: var(--theme-color-slate20);
-  color-scheme: light;
-  :where([data-color-scheme="dark"]) & {
-    background-color: var(--theme-color-neutral10);
-    color: var(--theme-color-slate90);
-    color-scheme: dark;
-  }
-}
-spark-web-player #game .ink {
-  color: var(--theme-color-slate20);
-  :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-slate90);
-  }
-}
-spark-web-player #game .accent {
-  color: var(--theme-color-orange30);
-  :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-orange80);
-  }
-}
-spark-web-player #game .alert {
-  color: var(--theme-color-red40);
-  :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-red80);
   }
 }
 spark-web-player #game .paragraph {
@@ -2244,52 +2206,49 @@ spark-web-player #game .textbox {
   align-items: center;
   color: var(--theme-color-white);
   flex: 1;
-}
-spark-web-player #game .textboxbackground {
-  position: absolute;
-  inset: 0px;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%);
-}
-spark-web-player #game .textboxcontent {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  max-width: 1200px;
-  width: 100%;
-  margin: 0px auto;
-  min-height: 300px;
-  padding: 24px 48px;
-  @container screen (max-width:960px) {
-    min-height: 360px;
-    padding: 24px;
+  &[data-layout-root] {
+    top: auto;
+    z-index: -1;
   }
-}
-spark-web-player #game .speakerinfo {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 12px;
-  line-height: 1;
-  font-size: 45px;
-  @container screen (max-width:960px) {
-    font-size: 36px;
+  >.background {
+    position: absolute;
+    inset: 0px;
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%);
   }
-}
-spark-web-player #game .speakername {
-  &:where([data-display-target~=speakername]) {
-    padding-bottom: 12px;
-    font-weight: 600;
-  }
-}
-spark-web-player #game .speakerparen {
-  &:where([data-display-target~=speakerparen]) {
-    padding-bottom: 12px;
-    font-weight: 400;
-    font-size: 24px;
+  >.body {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0px auto;
+    min-height: 300px;
+    padding: 24px 48px;
     @container screen (max-width:960px) {
-      font-size: 21px;
+      min-height: 360px;
+      padding: 24px;
+    }
+  }
+  >.continuemark {
+    line-height: 1;
+    width: 24px;
+    height: 24px;
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    font-size: 24px;
+    animation: 0.5s infinite bounce;
+    &:is([data-presence="initial"],[data-presence="initial"] *) {
+      opacity: 0;
+      animation-play-state: paused;
+    }
+    &:is([data-presence="show"],[data-presence="show"] *) {
+      transition: opacity 0.25s linear;
+    }
+    &:is([data-presence="hide"],[data-presence="hide"] *) {
+      opacity: 0;
+      animation-play-state: paused;
     }
   }
 }
@@ -2356,6 +2315,30 @@ spark-web-player #game .dialogue {
       width: 80%;
     }
   }
+  & .speakerinfo {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 12px;
+    line-height: 1;
+    font-size: 45px;
+    @container screen (max-width:960px) {
+      font-size: 36px;
+    }
+  }
+  & .speakername {
+    padding-bottom: 12px;
+    font-weight: 600;
+  }
+  & .speakerparen {
+    padding-bottom: 12px;
+    font-weight: 400;
+    font-size: 24px;
+    @container screen (max-width:960px) {
+      font-size: 21px;
+    }
+  }
 }
 spark-web-player #game .action {
   &:where([data-layout-root]) {
@@ -2373,43 +2356,47 @@ spark-web-player #game .action {
     text-align: center;
   }
 }
-spark-web-player #game .exchangenames {
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  max-width: 960px;
-  margin: 0px auto;
-}
-spark-web-player #game .exchangename {
-  &[data-variant=right] {
-    margin-left: auto;
+spark-web-player #game .exchange {
+  & .names {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    max-width: 960px;
+    margin: 0px auto;
+  }
+  & .speakername {
+    padding-bottom: 12px;
+    font-weight: 600;
+    &[data-variant=right] {
+      margin-left: auto;
+    }
+  }
+  & .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 960px;
+    margin: 0px auto;
+    padding-bottom: 36px;
+  }
+  & .line {
+    max-width: 60%;
+    opacity: 0.5;
+    &[data-latest] {
+      opacity: 1;
+    }
+    &[data-variant=left] {
+      align-self: flex-start;
+      text-align: left;
+    }
+    &[data-variant=right] {
+      align-self: flex-end;
+      text-align: right;
+    }
   }
 }
-spark-web-player #game .exchangelines {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: 960px;
-  margin: 0px auto;
-  padding-bottom: 36px;
-}
-spark-web-player #game .exchangeline {
-  max-width: 60%;
-  opacity: 0.5;
-  &[data-latest] {
-    opacity: 1;
-  }
-  &[data-variant=left] {
-    align-self: flex-start;
-    text-align: left;
-  }
-  &[data-variant=right] {
-    align-self: flex-end;
-    text-align: right;
-  }
-}
-spark-web-player #game .chatwindow {
+spark-web-player #game .chat {
   position: absolute;
   inset: 0px;
   display: flex;
@@ -2421,200 +2408,215 @@ spark-web-player #game .chatwindow {
   color: var(--theme-color-slate95);
   font-size: 24px;
   line-height: 1.4;
-}
-spark-web-player #game .chatthread {
-  flex: 1;
-  min-height: 0px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-  overflow-y: auto;
-  pointer-events: auto;
-}
-spark-web-player #game .chatmessage {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  align-self: flex-start;
-  max-width: 80%;
-  opacity: 1;
-  transition-property: opacity, translate, layout;
-  transition-duration: 0.38s;
-  &:is([data-presence="initial"],[data-presence="initial"] *) {
-    opacity: 0;
-    translate: 0px 18px;
+  & .thread {
+    flex: 1;
+    min-height: 0px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    overflow-y: auto;
+    pointer-events: auto;
   }
-  &:is([data-presence="hide"],[data-presence="hide"] *) {
-    opacity: 0;
-    transition-duration: 0.22s;
-  }
-  &[data-typing] {
-    >.chatrow>.chatbody>.chatbubble>.chattyping {
-      display: flex;
-    }
-    >.chatrow>.chatbody>.chatbubble>.chattext {
-      visibility: hidden;
-    }
-  }
-  &[data-speaker-repeated] {
-    >.chatrow>.chatbody>.chatname {
-      display: none;
-    }
-  }
-  &[data-variant=send] {
-    align-items: flex-end;
-    align-self: flex-end;
-    >.chatrow>.chatavatar {
-      display: none;
-    }
-    >.chatrow>.chatbody {
+  & .message {
+    >.row {
       align-items: flex-end;
+      gap: 12px;
     }
-    >.chatrow>.chatbody>.chatname {
-      display: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: flex-start;
+    max-width: 80%;
+    opacity: 1;
+    transition-property: opacity, translate, layout;
+    transition-duration: 0.38s;
+    &:is([data-presence="initial"],[data-presence="initial"] *) {
+      opacity: 0;
+      translate: 0px 18px;
     }
-    >.chatrow>.chatbody>.chatbubble {
-      background-color: var(--theme-color-sky40);
-      color: var(--theme-color-white);
+    &:is([data-presence="hide"],[data-presence="hide"] *) {
+      opacity: 0;
+      transition-duration: 0.22s;
+    }
+    &[data-typing] {
+      & .typing {
+        display: flex;
+      }
+      & .content {
+        visibility: hidden;
+      }
+    }
+    &[data-speaker-repeated] {
+      & .name {
+        display: none;
+      }
+    }
+    &[data-variant=send] {
+      align-items: flex-end;
+      align-self: flex-end;
+      & .avatar {
+        display: none;
+      }
+      & .body {
+        align-items: flex-end;
+      }
+      & .name {
+        display: none;
+      }
+      & .bubble {
+        background-color: var(--theme-color-sky40);
+        color: var(--theme-color-white);
+      }
     }
   }
-}
-spark-web-player #game .chatbody {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0px;
-}
-spark-web-player #game .chatname {
-  margin-bottom: 3px;
-  font-size: 18px;
-  font-weight: 600;
-  opacity: 0.7;
-}
-spark-web-player #game .chatrow {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 12px;
-}
-spark-web-player #game .chatavatar {
-  position: relative;
-  flex-shrink: 0;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  overflow: hidden;
-  >.image * {
-    background-size: cover;
+  & .avatar {
+    position: relative;
+    flex-shrink: 0;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    overflow: hidden;
+    >.image * {
+      background-size: cover;
+    }
   }
-}
-spark-web-player #game .chatbubble {
-  position: relative;
-  padding: 12px 18px;
-  border-radius: 24px;
-  background-color: var(--theme-color-slate30);
-  color: var(--theme-color-slate95);
-  overflow-wrap: anywhere;
-}
-spark-web-player #game .chattyping {
-  display: none;
-  position: absolute;
-  inset: 0px;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  padding: inherit;
-}
-spark-web-player #game .chatdot {
-  width: 0px;
-  height: 0px;
-  border: 4.5px solid;
-  border-radius: 50%;
-  opacity: 0.4;
-  animation: 1s infinite dotpulse;
-  &:nth-child(2) {
-    animation-delay: 0.15s;
+  & .body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0px;
   }
-  &:nth-child(3) {
-    animation-delay: 0.3s;
+  & .name {
+    margin-bottom: 3px;
+    font-size: 18px;
+    opacity: 0.7;
   }
-}
-spark-web-player #game .chatnote {
-  align-self: center;
-  max-width: 80%;
-  padding: 6px 0px;
-  text-align: center;
-  font-size: 19.2px;
-  font-style: italic;
-  opacity: 0.7;
-  transition-property: opacity, layout;
-  transition-duration: 0.38s;
-  &:is([data-presence="initial"],[data-presence="initial"] *) {
-    opacity: 0;
+  & .speakername {
+    font-weight: 600;
   }
-  &:is([data-presence="hide"],[data-presence="hide"] *) {
-    opacity: 0;
-    transition-duration: 0.22s;
+  & .bubble {
+    position: relative;
+    padding: 12px 18px;
+    border-radius: 24px;
+    background-color: var(--theme-color-slate30);
+    color: var(--theme-color-slate95);
+    overflow-wrap: anywhere;
   }
-}
-spark-web-player #game .chatreplies {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-end;
-  gap: 12px;
-  min-height: 84px;
-  padding: 12px 24px 18px;
-  border-top: 1.5px solid slate30;
-  pointer-events: auto;
-}
-spark-web-player #game .chatreply {
-  width: auto;
-  max-width: 100%;
-  padding: 12px 21px;
-  border-radius: 24px;
-  border: 1.5px solid sky70;
-  background-color: transparent;
-  color: var(--theme-color-sky80);
-  text-align: left;
-  cursor: pointer;
-}
-spark-web-player #game .continuemark {
-  line-height: 1;
-  width: 24px;
-  height: 24px;
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  font-size: 24px;
-  animation: 0.5s infinite bounce;
-  &:is([data-presence="initial"],[data-presence="initial"] *) {
-    opacity: 0;
-    animation-play-state: paused;
+  & .typing {
+    display: none;
+    position: absolute;
+    inset: 0px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: inherit;
   }
-  &:is([data-presence="show"],[data-presence="show"] *) {
-    transition: opacity 0.25s linear;
+  & .dot {
+    width: 0px;
+    height: 0px;
+    border: 4.5px solid;
+    border-radius: 50%;
+    opacity: 0.4;
+    animation: 1s infinite dotpulse;
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
   }
-  &:is([data-presence="hide"],[data-presence="hide"] *) {
-    opacity: 0;
-    animation-play-state: paused;
+  & .note {
+    align-self: center;
+    max-width: 80%;
+    padding: 6px 0px;
+    text-align: center;
+    font-size: 19.2px;
+    font-style: italic;
+    opacity: 0.7;
+    transition-property: opacity, layout;
+    transition-duration: 0.38s;
+    &:is([data-presence="initial"],[data-presence="initial"] *) {
+      opacity: 0;
+    }
+    &:is([data-presence="hide"],[data-presence="hide"] *) {
+      opacity: 0;
+      transition-duration: 0.22s;
+    }
+  }
+  & .replies {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 12px;
+    min-height: 84px;
+    padding: 12px 24px 18px;
+    border-top: 1.5px solid slate30;
+    pointer-events: auto;
+  }
+  & .choice {
+    display: flex;
+    flex-direction: row;
+    width: auto;
+    max-width: 100%;
+    background-color: transparent;
+    color: var(--theme-color-sky80);
+    padding: 12px 21px;
+    border-radius: 24px;
+    border: 1.5px solid;
+    text-align: left;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    :where(&) {
+      position: relative;
+    }
+    &:where(:not([aria-busy="true"])) {
+      &::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 50%;
+        left: 50%;
+        box-sizing: content-box;
+        width: 100%;
+        height: 100%;
+        translate: -50% -50%;
+        border-width: inherit;
+        border-style: solid;
+        border-color: transparent;
+        border-radius: inherit;
+        background-color: currentColor;
+        opacity: 0;
+        pointer-events: none;
+        cursor: default;
+        transition: opacity 0.2s ease-in-out;
+      }
+      &:hover::before, &:active::before, &:focus::before {
+        opacity: 0.13;
+      }
+    }
+    &:where([data-focused]) {
+      outline: 3px solid;
+      outline-offset: 3px;
+    }
   }
 }
 spark-web-player #game .ending {
   z-index: 900;
-}
-spark-web-player #game .endmark {
-  line-height: 1;
-  width: 24px;
-  height: 24px;
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  font-size: 24px;
-  text-align: center;
-  color: var(--theme-color-white);
+  & .endmark {
+    line-height: 1;
+    width: 24px;
+    height: 24px;
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    font-size: 24px;
+    text-align: center;
+    color: var(--theme-color-white);
+  }
 }
 spark-web-player #game .textstream {
   position: absolute;
@@ -2622,110 +2624,139 @@ spark-web-player #game .textstream {
   overflow-y: auto;
   pointer-events: auto;
   container-type: inline-size;
-}
-spark-web-player #game .textstreamcolumn {
-  max-width: 36em;
-  margin: 0px auto;
-  padding: clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px;
-  font-family: Georgia, serif;
-  font-size: clamp(21px, 3.2cqi, 25.5px);
-  line-height: 1.65;
-  font-weight: 400;
-  cursor: default;
-}
-spark-web-player #game .textstreamaction {
-  margin: 1.5em 0px;
-  font-style: italic;
-}
-spark-web-player #game .textstreamdialogue {
-  margin: 0px 4em;
-}
-spark-web-player #game .textstreamname {
-  display: block;
-  margin-top: 1.5em;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.05em;
-  font-weight: 700;
-}
-spark-web-player #game .textstreamheading {
-  margin: 0px;
-  text-align: center;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.1em;
-}
-spark-web-player #game .textstreamrule {
-  margin: 1.5em 0px;
-  border: 0;
-  border-top: 1.5px solid;
-  opacity: 0.3;
-}
-spark-web-player #game .textstreamoptions {
-  display: grid;
-  gap: 9px;
-  margin: 1em 0px 1.2em;
-}
-spark-web-player #game .textstreamoption {
-  min-height: 66px;
-  padding: 12px 21px;
-  text-align: left;
-  font: inherit;
-  line-height: 1.4;
-  color: inherit;
-  background: none;
-  border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 13.5px;
-  cursor: pointer;
-  :where(&) {
-    position: relative;
+  z-index: -1;
+  background-color: var(--theme-color-neutral99);
+  color: var(--theme-color-slate20);
+  color-scheme: light;
+  & .page {
+    max-width: 36em;
+    margin: 0px auto;
+    padding: clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px;
+    font-family: Georgia, serif;
+    font-size: clamp(21px, 3.2cqi, 25.5px);
+    line-height: 1.65;
+    font-weight: 400;
+    cursor: default;
   }
-  &:where(:not([aria-busy="true"])) {
+  & .line {
+    &[data-kind=action] {
+      margin: 1.5em 0px;
+      font-style: italic;
+    }
+    &[data-kind=dialogue] {
+      margin: 0px 4em;
+    }
+    &[data-kind=heading] {
+      margin: 0px;
+      text-align: center;
+      font-variant-caps: all-small-caps;
+      letter-spacing: 0.1em;
+    }
+  }
+  & .name {
+    display: block;
+    margin-top: 1.5em;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+  }
+  & .rule {
+    margin: 1.5em 0px;
+    border: 0;
+    border-top: 1.5px solid;
+    opacity: 0.3;
+  }
+  & .picks {
+    display: grid;
+    gap: 9px;
+    margin: 1em 0px 1.2em;
+  }
+  & .pick {
+    min-height: 66px;
+    padding: 12px 21px;
+    text-align: left;
+    font: inherit;
+    line-height: 1.4;
+    color: inherit;
+    background: none;
+    border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 13.5px;
+    cursor: pointer;
+    :where(&) {
+      position: relative;
+    }
+    &:where(:not([aria-busy="true"])) {
+      &::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 50%;
+        left: 50%;
+        box-sizing: content-box;
+        width: 100%;
+        height: 100%;
+        translate: -50% -50%;
+        border-width: inherit;
+        border-style: solid;
+        border-color: transparent;
+        border-radius: inherit;
+        background-color: currentColor;
+        opacity: 0;
+        pointer-events: none;
+        cursor: default;
+        transition: opacity 0.2s ease-in-out;
+      }
+      &:hover::before, &:active::before, &:focus::before {
+        opacity: 0.13;
+      }
+    }
+    &:where([data-focused]) {
+      outline: 3px solid;
+      outline-offset: 3px;
+    }
+  }
+  & .chosen {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    margin: 0px;
+    font-style: italic;
     &::before {
-      content: "";
-      position: absolute;
-      z-index: 1;
-      top: 50%;
-      left: 50%;
-      box-sizing: content-box;
-      width: 100%;
-      height: 100%;
-      translate: -50% -50%;
-      border-width: inherit;
-      border-style: solid;
-      border-color: transparent;
-      border-radius: inherit;
-      background-color: currentColor;
-      opacity: 0;
-      pointer-events: none;
-      cursor: default;
-      transition: opacity 0.2s ease-in-out;
-    }
-    &:hover::before, &:active::before, &:focus::before {
-      opacity: 0.13;
+      content: "▸";
+      margin-right: 0.35em;
+      font-style: normal;
     }
   }
-  &:where([data-focused]) {
-    outline: 3px solid;
-    outline-offset: 3px;
+  & .closing {
+    margin: 1em 0px;
+    text-align: center;
+    font-size: 0.8em;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.1em;
   }
-}
-spark-web-player #game .textstreamchosen {
-  display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  margin: 0px;
-  font-style: italic;
-  &::before {
-    content: "▸";
-    margin-right: 0.35em;
-    font-style: normal;
+  & .accent {
+    color: var(--theme-color-orange30);
+    :where([data-color-scheme="dark"]) & {
+      color: var(--theme-color-orange80);
+    }
   }
-}
-spark-web-player #game .textstreamend {
-  margin: 1em 0px;
-  text-align: center;
-  font-size: 0.8em;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.1em;
+  & .muted {
+    color: var(--theme-color-slate60);
+    :where([data-color-scheme="dark"]) & {
+      color: var(--theme-color-slate70);
+    }
+  }
+  & .alert {
+    color: var(--theme-color-red40);
+    :where([data-color-scheme="dark"]) & {
+      color: var(--theme-color-red80);
+    }
+  }
+  :where([data-color-scheme="dark"]) & {
+    background-color: var(--theme-color-neutral10);
+    color: var(--theme-color-slate90);
+    color-scheme: dark;
+  }
 }
 spark-web-player #game [data-layout-root] {
   display: flex;
@@ -2756,7 +2787,7 @@ spark-web-player #game [data-layout-root=fill] {
               },
               "children": [
                 {
-                  "class": "loadingbackdrop",
+                  "class": "background",
                   "tag": "div",
                 },
                 {
@@ -2764,16 +2795,16 @@ spark-web-player #game [data-layout-root=fill] {
                     {
                       "children": [
                         {
-                          "class": "loadingfill",
+                          "class": "level",
                           "style": "transform: scaleX(0);",
                           "tag": "div",
                         },
                       ],
-                      "class": "loadingbar",
+                      "class": "bar",
                       "tag": "div",
                     },
                   ],
-                  "class": "loadingcontent",
+                  "class": "body",
                   "tag": "div",
                 },
               ],
@@ -2816,9 +2847,6 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
                 {
-                  "attrs": {
-                    "data-display-target": "backdrop",
-                  },
                   "children": [
                     {
                       "children": [
@@ -2835,9 +2863,6 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
                 {
-                  "attrs": {
-                    "data-display-target": "portrait",
-                  },
                   "children": [
                     {
                       "children": [
@@ -2902,104 +2927,21 @@ spark-web-player #game [data-layout-root=fill] {
               },
               "children": [
                 {
+                  "class": "background",
+                  "tag": "div",
+                },
+                {
                   "children": [
                     {
-                      "class": "textboxbackground",
-                      "tag": "div",
-                    },
-                    {
+                      "attrs": {
+                        "data-layout-root": "slot",
+                      },
                       "children": [
                         {
-                          "attrs": {
-                            "data-layout-root": "slot",
-                          },
                           "children": [
                             {
-                              "children": [
-                                {
-                                  "attrs": {
-                                    "data-display-target": "speakername",
-                                    "text": "HERO",
-                                  },
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "children": [
-                                                {
-                                                  "class": "textletter",
-                                                  "style": "opacity: 0;",
-                                                  "tag": "span",
-                                                  "text": "HERO",
-                                                },
-                                              ],
-                                              "class": "textword",
-                                              "tag": "span",
-                                            },
-                                          ],
-                                          "class": "textline",
-                                          "tag": "div",
-                                        },
-                                      ],
-                                      "class": "stroke",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "children": [
-                                                {
-                                                  "class": "textletter",
-                                                  "style": "opacity: 0;",
-                                                  "tag": "span",
-                                                  "text": "HERO",
-                                                },
-                                              ],
-                                              "class": "textword",
-                                              "tag": "span",
-                                            },
-                                          ],
-                                          "class": "textline",
-                                          "tag": "div",
-                                        },
-                                      ],
-                                      "class": "text",
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": "speakername",
-                                  "tag": "div",
-                                },
-                                {
-                                  "attrs": {
-                                    "data-display-target": "speakerparen",
-                                  },
-                                  "children": [
-                                    {
-                                      "class": "stroke",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "class": "text",
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": "speakerparen",
-                                  "style": "display: none;",
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": "speakerinfo",
-                              "tag": "div",
-                            },
-                            {
                               "attrs": {
-                                "text": "(quietly)
-The line being previewed.",
+                                "text": "HERO",
                               },
                               "children": [
                                 {
@@ -3012,270 +2954,7 @@ The line being previewed.",
                                               "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "q",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "u",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "t",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "l",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "y",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": ")",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": "textline",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": "textline",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "T",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "h",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "l",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "n",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "b",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "n",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "g",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "p",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "r",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "v",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "w",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "d",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": ".",
+                                              "text": "HERO",
                                             },
                                           ],
                                           "class": "textword",
@@ -3299,270 +2978,7 @@ The line being previewed.",
                                               "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "q",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "u",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "t",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "l",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "y",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": ")",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": "textline",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": "textline",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "T",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "h",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "l",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "n",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "b",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "n",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "g",
-                                            },
-                                          ],
-                                          "class": "textword",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "display: inline; opacity: 0;",
-                                              "tag": "span",
-                                              "text": " ",
-                                            },
-                                          ],
-                                          "class": "textspace",
-                                          "tag": "span",
-                                        },
-                                        {
-                                          "children": [
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "p",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "r",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "v",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "i",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "w",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "e",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": "d",
-                                            },
-                                            {
-                                              "class": "textletter",
-                                              "style": "opacity: 0;",
-                                              "tag": "span",
-                                              "text": ".",
+                                              "text": "HERO",
                                             },
                                           ],
                                           "class": "textword",
@@ -3577,18 +2993,9 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "content",
+                              "class": "speakername",
                               "tag": "div",
                             },
-                          ],
-                          "class": "dialogue",
-                          "tag": "div",
-                        },
-                        {
-                          "attrs": {
-                            "data-layout-root": "slot",
-                          },
-                          "children": [
                             {
                               "children": [
                                 {
@@ -3600,20 +3007,710 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "content",
+                              "class": "speakerparen",
                               "style": "display: none;",
                               "tag": "div",
                             },
                           ],
-                          "class": "action",
+                          "class": "speakerinfo",
                           "tag": "div",
                         },
                         {
                           "attrs": {
-                            "data-layout-root": "slot",
+                            "text": "(quietly)
+The line being previewed.",
                           },
                           "children": [
                             {
+                              "children": [
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "(",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "q",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "u",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "t",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "l",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "y",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": ")",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "T",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "h",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "l",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "n",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "b",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "n",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "g",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "p",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "r",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "v",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "w",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "d",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": ".",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                              ],
+                              "class": "stroke",
+                              "tag": "div",
+                            },
+                            {
+                              "children": [
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "(",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "q",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "u",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "t",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "l",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "y",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": ")",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "T",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "h",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "l",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "n",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "b",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "n",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "g",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "display: inline; opacity: 0;",
+                                          "tag": "span",
+                                          "text": " ",
+                                        },
+                                      ],
+                                      "class": "textspace",
+                                      "tag": "span",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "p",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "r",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "v",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "i",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "w",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "e",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": "d",
+                                        },
+                                        {
+                                          "class": "textletter",
+                                          "style": "opacity: 0;",
+                                          "tag": "span",
+                                          "text": ".",
+                                        },
+                                      ],
+                                      "class": "textword",
+                                      "tag": "span",
+                                    },
+                                  ],
+                                  "class": "textline",
+                                  "tag": "div",
+                                },
+                              ],
+                              "class": "text",
+                              "tag": "div",
+                            },
+                          ],
+                          "class": "content",
+                          "tag": "div",
+                        },
+                      ],
+                      "class": "dialogue",
+                      "tag": "div",
+                    },
+                    {
+                      "attrs": {
+                        "data-layout-root": "slot",
+                      },
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "class": "stroke",
+                              "tag": "div",
+                            },
+                            {
+                              "class": "text",
+                              "tag": "div",
+                            },
+                          ],
+                          "class": "content",
+                          "style": "display: none;",
+                          "tag": "div",
+                        },
+                      ],
+                      "class": "action",
+                      "tag": "div",
+                    },
+                    {
+                      "attrs": {
+                        "data-layout-root": "slot",
+                      },
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "class": "stroke",
+                              "tag": "div",
+                            },
+                            {
+                              "class": "text",
+                              "tag": "div",
+                            },
+                          ],
+                          "class": "content",
+                          "style": "display: none;",
+                          "tag": "div",
+                        },
+                      ],
+                      "class": "title",
+                      "tag": "div",
+                    },
+                    {
+                      "attrs": {
+                        "data-layout-root": "slot",
+                      },
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "class": "stroke",
+                              "tag": "div",
+                            },
+                            {
+                              "class": "text",
+                              "tag": "div",
+                            },
+                          ],
+                          "class": "content",
+                          "style": "display: none;",
+                          "tag": "div",
+                        },
+                      ],
+                      "class": "heading",
+                      "tag": "div",
+                    },
+                    {
+                      "attrs": {
+                        "data-layout-root": "slot",
+                      },
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "class": "stroke",
+                              "tag": "div",
+                            },
+                            {
+                              "class": "text",
+                              "tag": "div",
+                            },
+                          ],
+                          "class": "content",
+                          "style": "display: none;",
+                          "tag": "div",
+                        },
+                      ],
+                      "class": "transitional",
+                      "tag": "div",
+                    },
+                    {
+                      "attrs": {
+                        "data-follow": "end",
+                        "data-layout-root": "slot",
+                      },
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "attrs": {
+                                "data-variant": "left",
+                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3624,20 +3721,13 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "content",
-                              "style": "display: none;",
+                              "class": "speakername",
                               "tag": "div",
                             },
-                          ],
-                          "class": "title",
-                          "tag": "div",
-                        },
-                        {
-                          "attrs": {
-                            "data-layout-root": "slot",
-                          },
-                          "children": [
                             {
+                              "attrs": {
+                                "data-variant": "right",
+                              },
                               "children": [
                                 {
                                   "class": "stroke",
@@ -3648,125 +3738,48 @@ The line being previewed.",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "content",
-                              "style": "display: none;",
+                              "class": "speakername",
                               "tag": "div",
                             },
                           ],
-                          "class": "heading",
-                          "tag": "div",
-                        },
-                        {
-                          "attrs": {
-                            "data-layout-root": "slot",
-                          },
-                          "children": [
-                            {
-                              "children": [
-                                {
-                                  "class": "stroke",
-                                  "tag": "div",
-                                },
-                                {
-                                  "class": "text",
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": "content",
-                              "style": "display: none;",
-                              "tag": "div",
-                            },
-                          ],
-                          "class": "transitional",
+                          "class": "names",
                           "tag": "div",
                         },
                         {
                           "attrs": {
                             "data-follow": "end",
-                            "data-layout-root": "slot",
+                            "data-stream": "",
                           },
-                          "children": [
-                            {
-                              "children": [
-                                {
-                                  "attrs": {
-                                    "data-variant": "left",
-                                  },
-                                  "children": [
-                                    {
-                                      "class": "stroke",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "class": "text",
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": "speakername exchangename",
-                                  "style": "display: none;",
-                                  "tag": "div",
-                                },
-                                {
-                                  "attrs": {
-                                    "data-variant": "right",
-                                  },
-                                  "children": [
-                                    {
-                                      "class": "stroke",
-                                      "tag": "div",
-                                    },
-                                    {
-                                      "class": "text",
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": "speakername exchangename",
-                                  "style": "display: none;",
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": "exchangenames",
-                              "tag": "div",
-                            },
-                            {
-                              "attrs": {
-                                "data-follow": "end",
-                                "data-stream": "",
-                              },
-                              "class": "stream exchangelines",
-                              "tag": "div",
-                            },
-                          ],
-                          "class": "exchange",
+                          "class": "stream lines",
                           "tag": "div",
                         },
                       ],
-                      "class": "textboxcontent",
-                      "tag": "div",
-                    },
-                    {
-                      "children": [
-                        {
-                          "children": [
-                            {
-                              "style": "display: inline;",
-                              "tag": "span",
-                              "text": "▼",
-                            },
-                          ],
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "continuemark",
+                      "class": "exchange",
                       "tag": "div",
                     },
                   ],
-                  "class": "textbox",
+                  "class": "body",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "style": "display: inline;",
+                          "tag": "span",
+                          "text": "▼",
+                        },
+                      ],
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "continuemark",
                   "tag": "div",
                 },
               ],
-              "class": "layouttextbox",
+              "class": "textbox",
               "tag": "div",
             },
             {
@@ -3777,117 +3790,85 @@ The line being previewed.",
                 {
                   "children": [
                     {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 0",
-                      "style": "display: none;",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 1",
-                      "style": "display: none;",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 2",
-                      "style": "display: none;",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 3",
-                      "style": "display: none;",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 4",
-                      "style": "display: none;",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "choice",
-                      },
-                      "children": [
-                        {
-                          "class": "text",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "choice 5",
-                      "style": "display: none;",
+                      "class": "text",
                       "tag": "div",
                     },
                   ],
-                  "class": "choices",
+                  "class": "choice 0",
+                  "style": "display: none;",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "choice 1",
+                  "style": "display: none;",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "choice 2",
+                  "style": "display: none;",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "choice 3",
+                  "style": "display: none;",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "choice 4",
+                  "style": "display: none;",
+                  "tag": "div",
+                },
+                {
+                  "children": [
+                    {
+                      "class": "text",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "choice 5",
+                  "style": "display: none;",
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "choices",
               "tag": "div",
             },
             {
               "attrs": {
+                "data-follow": "end",
                 "data-layout-root": "cover",
               },
               "children": [
                 {
-                  "attrs": {
-                    "data-follow": "end",
-                  },
-                  "children": [
-                    {
-                      "class": "textstreamcolumn",
-                      "tag": "div",
-                    },
-                  ],
-                  "class": "textstream paper ink",
+                  "class": "page",
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "textstream",
               "tag": "div",
             },
           ],
