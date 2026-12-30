@@ -257,10 +257,8 @@ ${SCENE}`);
     ["the unmarked one first", "portrait { image }\n    portrait #clear { image }", 1],
   ])("two sibling portraits, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
-layout main {
-  stage {
-    ${children}
-  }
+replace layout stage {
+  ${children}
 }
 
 scene start

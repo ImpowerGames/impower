@@ -813,6 +813,30 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
+  & .backdrop {
+    &:where([data-display-target~=backdrop]) {
+      position: absolute;
+      inset: 0px;
+      background-position: center;
+      background-size: cover;
+    }
+  }
+  & .portrait {
+    &:where([data-display-target~=portrait]) {
+      position: absolute;
+      top: 10%;
+      right: 0px;
+      bottom: 0px;
+      left: 0px;
+      display: flex;
+      flex-direction: column;
+      background-size: auto 100%;
+      background-position: center;
+      >.image * {
+        mix-blend-mode: plus-lighter;
+      }
+    }
+  }
 }
 spark-web-player #game .layoutchoices {
   z-index: -1;
@@ -822,30 +846,6 @@ spark-web-player #game .layouttextbox {
 }
 spark-web-player #game .layouttextstream {
   z-index: -1;
-}
-spark-web-player #game .backdrop {
-  &:where([data-display-target~=backdrop]) {
-    position: absolute;
-    inset: 0px;
-    background-position: center;
-    background-size: cover;
-  }
-}
-spark-web-player #game .portrait {
-  &:where([data-display-target~=portrait]) {
-    position: absolute;
-    top: 10%;
-    right: 0px;
-    bottom: 0px;
-    left: 0px;
-    display: flex;
-    flex-direction: column;
-    background-size: auto 100%;
-    background-position: center;
-    >.image * {
-      mix-blend-mode: plus-lighter;
-    }
-  }
 }
 spark-web-player #game .cast {
   position: absolute;
@@ -2812,66 +2812,76 @@ spark-web-player #game [data-layout-root=fill] {
               },
               "children": [
                 {
+                  "class": "animation",
+                  "tag": "div",
+                },
+                {
+                  "attrs": {
+                    "data-display-target": "backdrop",
+                  },
                   "children": [
                     {
-                      "class": "animation",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "backdrop",
-                      },
                       "children": [
                         {
-                          "children": [
-                            {
-                              "class": "instance",
-                              "tag": "span",
-                            },
-                          ],
-                          "class": "image",
-                          "tag": "div",
+                          "class": "instance",
+                          "tag": "span",
                         },
                       ],
-                      "class": "backdrop",
-                      "tag": "div",
-                    },
-                    {
-                      "attrs": {
-                        "data-display-target": "portrait",
-                      },
-                      "children": [
-                        {
-                          "children": [
-                            {
-                              "attrs": {
-                                "image": "SPRITE",
-                              },
-                              "children": [
-                                {
-                                  "attrs": {
-                                    "src": "https://example.com/hero.png",
-                                  },
-                                  "class": "object",
-                                  "tag": "img",
-                                },
-                              ],
-                              "class": "instance",
-                              "style": "background-image: url("https://example.com/hero.png");",
-                              "tag": "span",
-                            },
-                          ],
-                          "class": "image",
-                          "tag": "div",
-                        },
-                      ],
-                      "class": "portrait",
+                      "class": "image",
                       "tag": "div",
                     },
                   ],
-                  "class": "stage",
+                  "class": "backdrop",
                   "tag": "div",
                 },
+                {
+                  "attrs": {
+                    "data-display-target": "portrait",
+                  },
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "attrs": {
+                            "image": "SPRITE",
+                          },
+                          "children": [
+                            {
+                              "attrs": {
+                                "src": "https://example.com/hero.png",
+                              },
+                              "class": "object",
+                              "tag": "img",
+                            },
+                          ],
+                          "class": "instance",
+                          "style": "background-image: url("https://example.com/hero.png");",
+                          "tag": "span",
+                        },
+                      ],
+                      "class": "image",
+                      "tag": "div",
+                    },
+                  ],
+                  "class": "portrait",
+                  "tag": "div",
+                },
+              ],
+              "class": "stage",
+              "tag": "div",
+            },
+            {
+              "attrs": {
+                "data-layout-root": "cover",
+              },
+              "class": "main",
+              "tag": "div",
+            },
+            {
+              "attrs": {
+                "data-layout-root": "cover",
+              },
+              "children": [
                 {
                   "children": [
                     {
@@ -2883,7 +2893,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "main",
+              "class": "curtain",
               "tag": "div",
             },
             {

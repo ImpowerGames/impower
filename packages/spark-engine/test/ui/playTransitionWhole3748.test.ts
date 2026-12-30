@@ -16,10 +16,8 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-layout main {
-  stage {
-    backdrop { image "black" }
-  }
+replace layout stage {
+  backdrop { image "black" }
 }
 
 replace layout textbox {
@@ -47,8 +45,10 @@ const PICTURE_STORY = `define image.HERO {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout stage {
   portrait #clear { image }
+}
+layout main {
   content #kind=action #clear { text }
 }
 

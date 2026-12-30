@@ -277,7 +277,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
@@ -325,7 +325,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
@@ -864,7 +864,7 @@ define style.options_page {
       const h = harness(`${NO_BOX}
 ${FADING}
 
-layout stage {
+replace layout stage {
   content.said #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   slot { scene_layout }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { besideStage } from "./harness/besideStage";
 import { clickToContinue, typed, wroteText } from "./harness/reactiveDrivers";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
@@ -47,7 +48,7 @@ const recorded = (h: UIHarness): string[] =>
 
 const own = (layouts: readonly string[]) => layouts.filter((layout) => /^(menu|notes)/.test(layout));
 
-const shown = (h: UIHarness): string[] => [...(h.game.module.ui as any)._mountedLayouts.keys()].sort();
+const shown = (h: UIHarness): string[] => besideStage((h.game.module.ui as any)._mountedLayouts.keys()).sort();
 
 const agreed = (h: UIHarness, open: readonly string[]) => {
   const keys = open.flatMap((path) => path.split("/").map((_, at, names) => names.slice(0, at + 1).join("/")));

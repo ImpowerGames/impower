@@ -166,7 +166,7 @@ export class StoryRunner {
     "addresses" | "entryCode" | "watches"
   >;
 
-  protected readonly _scenes: Pick<SceneObserver, "arrivals" | "observe">;
+  protected readonly _scenes: Pick<SceneObserver, "arrivals" | "observePassed">;
 
   protected readonly _beats: Pick<
     BeatPresenter,
@@ -605,7 +605,7 @@ export class StoryRunner {
     const address = this._positions.previous();
     if (address != null && address !== this._executingAddress) {
       this._executingAddress = address;
-      this._scenes.observe(address);
+      this._scenes.observePassed(address);
     }
     const executed = this._executedSince;
     this._executedSince = [];

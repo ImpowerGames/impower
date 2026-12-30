@@ -23,12 +23,12 @@ const FILES = [
   { uri: "inmemory:///ui_dog_ear.svg", type: "image", name: "ui_dog_ear", ext: "svg", data: EAR_SVG },
 ];
 
-const SOURCE = `layout main {
-  stage {
-    portrait {
-      image
-    }
+const SOURCE = `replace layout stage {
+  portrait {
+    image
   }
+}
+layout main {
   textbox {
     ear {
       image

@@ -43,13 +43,15 @@ define style.said {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
-${arrives ? ARRIVES : ""}layout main {
+${arrives ? ARRIVES : ""}replace layout stage {
   backdrop {
     image
   }
   portrait {
     image
   }
+}
+layout main {
   speakername #clear {
     text
   }

@@ -36,7 +36,7 @@ const fades = (name: string, leave: string, arrive = leave, extra = "") => `defi
 `;
 
 const CAST = `${PEOPLE}
-layout main {
+replace layout stage {
   cast {
     template.actor {
       portrait #clear { image }
@@ -474,13 +474,11 @@ end
 const STATIC: Siblings = { frame: 'display = "block" z_index = 0', words: 'position = "static"' };
 
 const SHIFTS = `${PEOPLE}
-layout main {
-  stage {
-    banner #clear { text }
-    frame {
-      speakername #clear { text }
-      content.told #kind=action #clear { text }
-    }
+replace layout stage {
+  banner #clear { text }
+  frame {
+    speakername #clear { text }
+    content.told #kind=action #clear { text }
   }
 }
 
@@ -641,10 +639,8 @@ end
 `;
 
 const HIDES = (hide: string) => `${PEOPLE}
-layout main {
-  stage {
-    portrait { image }
-  }
+replace layout stage {
+  portrait { image }
 }
 
 define style.portrait {

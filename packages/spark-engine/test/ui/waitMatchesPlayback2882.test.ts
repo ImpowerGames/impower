@@ -26,8 +26,10 @@ define transition.only_in {
 define transition.only_out {
   on_hide = animation.late_out
 }
-layout main {
+replace layout stage {
   backdrop { image }
+}
+layout main {
   textbox { content #kind=dialogue #clear { text } }
 }
 layout menu {

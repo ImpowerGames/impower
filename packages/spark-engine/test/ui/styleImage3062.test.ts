@@ -731,7 +731,7 @@ end
   });
 
   test("an element inside a cast entry gets its style picture back after a load", async () => {
-    const source = `define character.mia {\n  name = "MIA"\n}\n\nlayout main {\n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
+    const source = `define character.mia {\n  name = "MIA"\n}\n\nreplace layout stage { \n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n }\n\n${scene()}`;
     const castOptions = { assets, reactive: true };
     const h = createHarness(source, 0, castOptions);
     await h.ready;
@@ -1403,11 +1403,9 @@ end
   const castSource = `define character.mia {
   name = "MIA"
 }
-layout main {
-  stage {
-    cast {
-      template.actor { portrait { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait { image } }
   }
 }
 define style.portrait { image = "resting", (@hovered) { image = "raised" } }
@@ -1725,11 +1723,9 @@ end
     const story = `define character.mia {
   name = "MIA"
 }
-layout main {
-  stage {
-    cast {
-      template.actor { portrait { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait { image } }
   }
 }
 define style.portrait { image = "resting", (@hovered) { image = "raised" } }

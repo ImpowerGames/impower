@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { Host } from "@impower/sparkdown/src/vm";
 import { ProgramView } from "../../../src/game/core/program/ProgramView";
 import { SaveValueEditor } from "../../../src/game/core/saves/SaveValueEditor";
@@ -88,6 +89,109 @@ describe("the starting values an editor holds", () => {
     view.update(program);
     editor.startingValueListing("start");
     expect(siblings).toHaveLength(2);
+  });
+});
+
+describe("the played values an editor holds (I-4636)", () => {
+  const PLAYED: PlayedValues = {
+    start: {
+      values: { "param:hour": '"nine"', "store:gold": "5", "store:name": '"Bea"', "visits:start": "2", seed: "7" },
+      draw: 11,
+      turn: 4,
+      visitedAt: { "visits:start": 3 },
+    },
+  };
+
+  const planOf = (played: PlayedValues, set: Record<string, string> = {}) => {
+    const { editor } = editorOf();
+    editor.setPlayedValues(played);
+    editor.setStartingValues({ start: set });
+    return editor.startPlan("start");
+  };
+
+  test("apply where no value is set", () => {
+    expect(planOf(PLAYED)).toEqual({
+      from: "start",
+      seed: 7,
+      values: [
+        { key: "store:gold", value: 5 },
+        { key: "store:name", value: "Bea" },
+        { key: "visits:start", value: 2 },
+      ],
+      args: ["nine"],
+      draw: 11,
+      turn: 4,
+      visitedAt: { "visits:start": 3 },
+    });
+  });
+
+  test("give way row by row to the values set, and leave the other rows in effect", () => {
+    const plan = planOf(PLAYED, { "param:hour": '"ten"', "store:gold": "9" });
+    expect(plan.args).toEqual(["ten"]);
+    expect(plan.values).toEqual([
+      { key: "store:gold", value: 9 },
+      { key: "store:name", value: "Bea" },
+      { key: "visits:start", value: 2 },
+    ]);
+    expect(plan).toMatchObject({ seed: 7, draw: 11, turn: 4, visitedAt: { "visits:start": 3 } });
+  });
+
+  test("lose their draw to a seed set, and the turn of a visit to a count set", () => {
+    const seeded = planOf(PLAYED, { seed: "1" });
+    expect(seeded).toMatchObject({ seed: 1, turn: 4, visitedAt: { "visits:start": 3 } });
+    expect(seeded).not.toHaveProperty("draw");
+    const counted = planOf(PLAYED, { "visits:start": "1" });
+    expect(counted.values).toContainEqual({ key: "visits:start", value: 1 });
+    expect(counted).toMatchObject({ draw: 11, turn: 4 });
+    expect(counted).not.toHaveProperty("visitedAt");
+  });
+
+  test("are ignored where the script no longer has the name, with the turn of its visit", () => {
+    const plan = planOf({
+      start: {
+        values: { "param:gone": "1", "store:gone": "2", "visits:gone": "3", "store:gold": "5" },
+        draw: 11,
+        turn: 4,
+        visitedAt: { "visits:gone": 2 },
+      },
+    });
+    expect(plan).toEqual({ from: "start", seed: 0, values: [{ key: "store:gold", value: 5 }], draw: 11, turn: 4 });
+  });
+
+  test("bring no turn of a visit where no store or visit of theirs applies", () => {
+    const plan = planOf({
+      start: { values: { "param:hour": '"nine"', "visits:gone": "3" }, turn: 4, visitedAt: { "visits:gone": 2 } },
+    });
+    expect(plan).toEqual({ from: "start", seed: 0, values: [], args: ["nine"], turn: 4 });
+    const unread = planOf({
+      start: { values: { "param:hour": '"nine"' }, turn: 4, visitedAt: { "visits:start": 2 } },
+    });
+    expect(unread).toEqual({ from: "start", seed: 0, values: [], args: ["nine"], turn: 4 });
+    const uncounted = planOf({
+      start: { values: { "store:gold": "5" }, turn: 4, visitedAt: { "store:gold": 2 } },
+    });
+    expect(uncounted).toEqual({ from: "start", seed: 0, values: [{ key: "store:gold", value: 5 }], turn: 4 });
+  });
+
+  test("change the start of the scenes they name and of no other, and leave a scene without them as it was", () => {
+    const { editor } = editorOf([...SOURCE, "scene cellar(hour)", "  Cellar.", "end"]);
+    editor.setStartingValues({ cellar: { "store:gold": "3", "param:hour": '"two"', seed: "9" } });
+    const start = editor.startPlanKey("start");
+    const cellar = editor.startPlanKey("cellar");
+    expect(start).toBe('{"from":"start","seed":0,"values":[]}');
+    expect(cellar).toBe('{"from":"cellar","seed":9,"values":[{"key":"store:gold","value":3}],"args":["two"]}');
+    expect(editor.setPlayedValues(PLAYED)).toBe(true);
+    expect(editor.setPlayedValues(structuredClone(PLAYED))).toBe(false);
+    const played = editor.startPlanKey("start");
+    expect(played).not.toBe(start);
+    expect(editor.startPlanKey("cellar")).toBe(cellar);
+    for (const changed of [{ draw: 12 }, { turn: 5 }, { visitedAt: { "visits:start": 2 } }]) {
+      expect(editor.setPlayedValues({ start: { ...PLAYED["start"]!, ...changed } })).toBe(true);
+      expect(editor.startPlanKey("start")).not.toBe(played);
+      expect(editor.startPlanKey("cellar")).toBe(cellar);
+    }
+    expect(editor.setPlayedValues({})).toBe(true);
+    expect(editor.startPlanKey("start")).toBe(start);
   });
 });
 

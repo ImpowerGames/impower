@@ -47,11 +47,12 @@ import {
 import {
   type AstExpr,
   AstExprCall,
+  AstExprError,
   AstExprGroup,
   AstExprTable,
   TableItemKind,
 } from "../../typecheck/luau/Ast";
-import { Position } from "../../typecheck/luau/Location";
+import { Location, Position } from "../../typecheck/luau/Location";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
@@ -715,20 +716,18 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
   const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
   const expr = reading?.expr ?? null;
-  if (key !== null && !expr) {
-    fields.push(pendingField(propNode, key, keySpan, Math.max(end, propNode.to)));
-  }
-  if (!expr) return end;
   if (key === null) {
     const number = readItemNumber(reader, keyNode, path);
     if (number) {
-      fields.push({
-        kind: "item",
-        ...number,
-        line: { from: keySpan.from, to: end },
-        value: readConfigExpression(reader, propNode, expr, reading ? reading.source.errors.length > 0 : false),
-      });
+      const value = reading
+        ? readConfigExpression(reader, propNode, reading.expr, reading.source.errors.length > 0)
+        : missingValue(number.numberKey.expr, end);
+      fields.push({ kind: "item", ...number, line: { from: keySpan.from, to: end }, value });
     }
+    return end;
+  }
+  if (!expr) {
+    fields.push(pendingField(propNode, key, keySpan, Math.max(end, propNode.to)));
     return end;
   }
   fields.push({
@@ -742,6 +741,13 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   });
   return end;
 }
+
+const missingValue = ({ location }: AstExpr, at: number): ConfigValue => ({
+  kind: "scalar",
+  expr: new AstExprError(new Location(location.end, location.end), []),
+  span: { from: at, to: at },
+  reported: true,
+});
 
 function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string | null {
   if (keyNode.name === "LuauSparkleHyphenatedName") return null;

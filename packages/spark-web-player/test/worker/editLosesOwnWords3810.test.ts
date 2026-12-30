@@ -50,10 +50,10 @@ define image.HAPPY {
 
 store flag = true
 
+replace layout stage {
+  illustration { image "BOX" }
+}
 layout main {
-  stage {
-    illustration { image "BOX" }
-  }
   textbox {
     content.narrated #kind=action { text }
   }
