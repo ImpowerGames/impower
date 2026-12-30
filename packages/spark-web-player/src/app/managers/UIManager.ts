@@ -113,7 +113,7 @@ import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
-import { layerSteps, playLayerStep } from "../utils/layerSteps";
+import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
@@ -4852,6 +4852,7 @@ export default class UIManager extends Manager {
         decision,
         params.reportsExit,
         params.bends,
+        params.settles,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -6049,8 +6050,12 @@ export default class UIManager extends Manager {
     decision?: WriteDecision,
     reportsExit?: boolean,
     bends?: boolean,
+    settles?: boolean,
   ) {
     const targetEls = this.writeTargets(target, elements);
+    if (settles) {
+      targetEls.forEach(endLayerSteps);
+    }
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
     const leftover = leftoverPictures(instructions, drawnBefore, (el) =>
