@@ -20,6 +20,7 @@ import { StyleBendsMessage } from "../classes/messages/StyleBendsMessage";
 import { WriteImageMessage } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ReactiveEnv } from "../reactive/storyValues";
+import { madeWithin } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
@@ -222,7 +223,7 @@ export class SwapGroups {
     group.waiting.delete(element);
     this._waiting.delete(element);
     this._unsent.delete(element);
-    const within = (id: string) => this.isWithin(this._port.find(id), element);
+    const within = (id: string) => madeWithin(this._port.find(id), element);
     group.kept = group.kept.filter(({ message }) => {
       const ids = this.idsOf(message);
       return !(ids.length > 0 && ids.every(within)) || this.drop(message);
@@ -475,7 +476,7 @@ export class SwapGroups {
 
   protected runEntries({ entries }: SwapGroup, later: readonly Element[] = []): void {
     for (const [element, work] of [...entries]) {
-      if (!later.some((other) => this.isWithin(element, other))) {
+      if (!later.some((other) => madeWithin(element, other))) {
         entries.delete(element);
         work();
       }
@@ -576,15 +577,6 @@ export class SwapGroups {
 
   protected idsOf(message: IMessage): string[] {
     return isWrite(message) ? (message.params.elements ?? []) : motionIds(message);
-  }
-
-  protected isWithin(element: Element | undefined, root: Element): boolean {
-    for (let at: Element | null | undefined = element; at; at = at.parent) {
-      if (at === root) {
-        return true;
-      }
-    }
-    return false;
   }
 
   protected groupAt(id: string): SwapGroup | undefined {

@@ -595,6 +595,7 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
       await goTo(LONG, "settings");
       expect(shows(h).map(({ continues }) => continues)).toContain(menu);
       expect(leaving(h)).toEqual([]);
+      expect(destroyed(h.messages).filter((id) => olds.includes(id)).sort()).toEqual([...olds].sort());
       h.reset();
       await goTo("Six.", "home", "second");
       expect(shows(h).filter(({ continues }) => olds.includes(continues!))).toEqual([]);
@@ -603,6 +604,35 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
       expect(atRest(h)).toEqual([]);
       expect(["menu", "home", "second", "settings"].map((name) => ids(h, name).length)).toEqual([1, 1, 1, 0]);
     }
+  });
+
+  test.each([
+    ["had no transition", ["menu", "badge"]],
+    ["was gone first", ["menu", "home", "badge"]],
+  ])("what still leaves inside a layout that is taken over ends with it when the layout between them %s", async (_, moving) => {
+    const source = slotSource("")
+      .replace(fades("home", "settings"), `store shown = true\n\n${fades(...moving)}`)
+      .replace('text "Home"', 'text "Home"\n  if shown then\n    badge { text "!" }\n  end');
+    const h = await openStage(source);
+    await one(h);
+    await settle(h);
+    const [menu, home, badge] = ["menu", "home", "badge"].map((name) => ids(h, name)[0]!);
+    const leaving = () => [...(h.game.module.ui as any).parts.timeline.retiring].map(({ element }: any) => element.id);
+    const toSettings = (text: string) => play(h, layouts(text, { control: "open", name: "menu", to: ["settings"] }));
+    setGlobal(h.game.vm, "shown", false);
+    await play(h, caption("Two."));
+    await toSettings("Three.");
+    await play(h, layouts("Four.", { control: "close", name: "menu" }));
+    await finish(h, "hide", home);
+    expect(leaving()).toEqual(expect.arrayContaining([menu, badge]));
+    expect(leaving()).not.toContain(home);
+    h.reset();
+    await toSettings(LONG);
+    expect(shows(h).map(({ continues }) => continues)).toContain(menu);
+    expect(leaving()).toEqual([]);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+    expect(["menu", "home", "badge", "settings"].map((name) => ids(h, name).length)).toEqual([1, 0, 0, 1]);
   });
 
   test("a close and an open on lines of their own overlap, and a close that waits does not", async () => {
