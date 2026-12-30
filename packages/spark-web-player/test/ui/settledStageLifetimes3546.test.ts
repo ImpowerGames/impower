@@ -9,21 +9,21 @@ import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness"
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `layout main {
-  stage {
-    other {
+const SOURCE = `replace layout stage {
+  other {
+    image
+  }
+  wrapper {
+    nested {
       image
-    }
-    wrapper {
-      nested {
-        image
-      }
-    }
-    sigil {
-      image
-      mask
     }
   }
+  sigil {
+    image
+    mask
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

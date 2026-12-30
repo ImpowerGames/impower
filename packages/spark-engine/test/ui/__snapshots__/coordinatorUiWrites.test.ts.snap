@@ -633,7 +633,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.text.change",
     "line clear",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",
@@ -662,7 +661,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   [
     "ui.image.clearMarked",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",
@@ -1464,7 +1462,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.text.change",
     "line clear",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",
@@ -1493,7 +1490,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   [
     "ui.image.clearMarked",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",
@@ -2123,7 +2119,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.text.change",
     "line clear",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",
@@ -2152,7 +2147,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
   [
     "ui.image.clearMarked",
     [
-      "backdrop",
       "speakername",
       "speakerparen",
       "dialogue",

@@ -85,8 +85,10 @@ define style.styled_exit {
   (@show) { transition_duration = "280ms" }
   (@hide) { opacity = 0 }
 }
-layout main {
+replace layout stage {
   backdrop styled_exit { image }
+}
+layout main {
   textbox { content #kind=dialogue #clear { text } }
 }
 scene start

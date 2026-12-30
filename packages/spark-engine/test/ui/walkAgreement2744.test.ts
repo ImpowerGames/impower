@@ -193,7 +193,7 @@ const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const mounted = (h: Harness): string[] =>
   [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
-    (name: string) => !["main", "loading", "ending"].includes(name),
+    (name: string) => !["stage", "main", "curtain", "loading", "ending"].includes(name),
   );
 
 function wire(messages: any[]): any[] {

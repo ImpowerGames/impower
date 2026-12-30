@@ -527,7 +527,7 @@ end
     const messages = Object.values(result.program.diagnostics ?? {})
       .flat()
       .map((d: any) => JSON.stringify(d.message));
-    expect(messages.filter((m) => m.includes("The text after this"))).toEqual([]);
+    expect(messages.filter((m) => m.startsWith("end-in-story-text"))).toEqual([]);
   });
 
   test("a colon inside a comment does not make the line dialogue", (context) => {

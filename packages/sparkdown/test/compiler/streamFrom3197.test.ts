@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -24,7 +25,7 @@ function diagnostics(source: string): string[] {
       const message = reportText(d);
       return `${d.range.start.line + 1}: ${message}`;
     })
-    .filter((line) => !line.includes("Cannot find character"));
+    .filter((line) => !isUnresolved(line, "character"));
 }
 
 const fromWarnings = (source: string) => diagnostics(source).filter((line) => /: (?:(?:invalid|unknown)-template-from\b|\S+ \{"prop":"from"\})/.test(line));

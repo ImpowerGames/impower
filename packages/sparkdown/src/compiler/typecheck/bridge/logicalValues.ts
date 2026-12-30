@@ -31,6 +31,14 @@ export function branchesOf(expr: AstExpr): AstExpr[] {
   return isLogical(expr) ? [expr.left, expr.right] : [];
 }
 
+export function withBranches(expr: AstExpr, replaced: (branch: AstExpr) => AstExpr): AstExpr {
+  const { location } = expr;
+  if (expr instanceof AstExprGroup) return new AstExprGroup(location, replaced(expr.expr));
+  if (expr instanceof AstExprIfElse) return new AstExprIfElse(location, expr.condition, expr.hasThen, replaced(expr.trueExpr), expr.hasElse, replaced(expr.falseExpr));
+  if (expr instanceof AstExprTable) return new AstExprTable(location, expr.items.map((item) => ({ ...item, value: replaced(item.value) })));
+  return isLogical(expr) ? new AstExprBinary(location, expr.op, replaced(expr.left), replaced(expr.right)) : expr;
+}
+
 export function mayGiveNil(expr: AstExpr): boolean {
   if (expr instanceof AstExprConstantNil) return true;
   if (expr instanceof AstExprTable) return false;
@@ -66,21 +74,14 @@ export function settledParts(expr: AstExpr, keepsWords: boolean): SettledParts {
 export function withSettledParts(expr: AstExpr, keepsWords: boolean): AstExpr {
   const parts = settledParts(expr, keepsWords);
   if (parts.size === 0) return expr;
-  const rebuilt = (at: AstExpr): AstExpr => {
-    const { location } = at;
-    if (at instanceof AstExprGroup) return new AstExprGroup(location, placed(at.expr));
-    if (at instanceof AstExprIfElse) return new AstExprIfElse(location, at.condition, at.hasThen, placed(at.trueExpr), at.hasElse, placed(at.falseExpr));
-    if (at instanceof AstExprTable) return new AstExprTable(location, at.items.map((item) => ({ ...item, value: placed(item.value) })));
-    return isLogical(at) ? new AstExprBinary(location, at.op, placed(at.left), placed(at.right)) : at;
-  };
   const placed = (at: AstExpr): AstExpr => {
     const { location } = at;
     const settled = parts.get(at);
     if (settled === "word" && at instanceof AstExprConstantBool) return new AstExprTypeAssertion(location, at, new AstTypeSingletonBool(location, at.value));
     if (settled === "word" && at instanceof AstExprConstantString) return new AstExprTypeAssertion(location, at, new AstTypeSingletonString(location, at.value));
     if (settled === "untyped") return new AstExprTypeAssertion(location, at, new AstTypeReference(location, undefined, "any", undefined, location));
-    if (settled !== "typed") return rebuilt(at);
-    const table = new AstExprTable(location, [{ kind: TableItemKind.List, key: undefined, value: rebuilt(at) }]);
+    if (settled !== "typed") return withBranches(at, placed);
+    const table = new AstExprTable(location, [{ kind: TableItemKind.List, key: undefined, value: withBranches(at, placed) }]);
     return new AstExprIndexExpr(location, new AstExprGroup(location, table), new AstExprConstantNumber(location, 1));
   };
   return placed(expr);

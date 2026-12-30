@@ -79,7 +79,6 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
           warnAt(name.from, name.to, TEMPLATE_OUTSIDE, ctx);
           continue;
         }
-        locateProp(element, bindingSpan(name.from, name.to, ctx));
         const parts = [...sparklePartNodes(entry), ...continuationPartNodes(entry.from, ctx)];
         const kinds = partClassNodes(parts).filter((word) => isBuiltInLineKind(ctx.read(word.from, word.to)));
         if (kinds.length > 0) {
@@ -159,7 +158,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     children: [],
   };
   element.children = buildBlockEntries();
-  if (name && isBuiltInLineKind(tag)) {
+  if (name) {
     locateProp(element, bindingSpan(name.from, name.to, ctx));
   }
   return element;

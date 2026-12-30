@@ -12,7 +12,7 @@ export interface AttributePlace {
   group?: string;
 }
 
-export type AttributeDiagnostic = AttributePlace & Worded<{ code: string; message: PlainText; severity: "warning" | "error" }>;
+export type AttributeDiagnostic = AttributePlace & Worded<{ code: string; message: PlainText; severity: "warning" }>;
 
 export interface LayerCondition {
   group: string;

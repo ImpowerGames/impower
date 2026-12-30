@@ -5,6 +5,7 @@ import {
   makeRuntimeStoryFromSource,
   runToEnd,
 } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Misc (ported from inkjs)", () => {
   test("hello world", (context) => {
@@ -47,7 +48,7 @@ describe("Misc — ported from ink fixture rewrites", () => {
   test("empty source reports the missing scene start", (context) => {
     const ctx = makeRuntimeStoryFromFile("misc", "empty", context);
     expect(ctx.errorMessages).toEqual([
-      "no scene named start; add one for the story to begin in",
+      coded("no-start-scene"),
     ]);
   });
 

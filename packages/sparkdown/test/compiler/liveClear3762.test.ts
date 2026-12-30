@@ -76,7 +76,7 @@ describe("a live `#clear` (I-3762)", () => {
     ["parentheses for braces", "#clear=(not flag)", [CLEAR_VALUE, coded("invalid-syntax")]],
     ["empty braces", "#clear={}", [CLEAR_VALUE]],
     ["a quoted word", '#clear="false"', [CLEAR_VALUE]],
-    ["no value before the element's own block", "#clear=", ["Cannot find variable named `text`"]],
+    ["no value before the element's own block", "#clear=", [coded("unresolved-variable", { name: "text" })]],
   ])("tells an author who writes %s what the prop takes", (_mistake, prop, expected) => {
     const source = `store flag = true\nlayout phone {\n  content #kind=action ${prop} { text }\n}\nscene start\n  Hello.\nend\n`;
     expect(diagnosticsOf(source)).toEqual(expected);

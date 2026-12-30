@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const reported = (program: any, text: string): string[] => {
   const lines = text.split("\n");
   return Object.values<any[]>(program.diagnostics ?? {})
     .flat()
-    .map(({ range: { start, end }, severity, message }) => {
+    .map(({ code, data, range: { start, end }, severity, message }) => {
       const word = lines[start.line]!.slice(start.character, end.character);
-      return `${severity === 1 ? "error" : "warning"} ${start.line}:${word}: ${message.value ?? message}`;
+      return `${severity === 1 ? "error" : "warning"} ${start.line}:${word}: ${reportText({ code, message, data })}`;
     });
 };
 
@@ -54,7 +55,7 @@ end
 `;
 
 const twice = (kind: string, text = "a line") =>
-  `\`${kind}\` is listed in \`letter\` and \`phone\`, so ${text} cannot tell which to open: list it in one, or open the one you want first, as \`[[open letter to ${kind}]]\``;
+  coded(text === "a menu" ? "slot-kind-of-menu" : "slot-kind", { layout: kind, paths: "`letter`", path_last: "phone", directive: `[[open letter to ${kind}]]` });
 
 describe("a kind of text whose layout is listed in several places, none under `textbox`, is reported at each (I-3866)", () => {
   const LAYOUTS = LISTS("dialogue", "dialogue");
@@ -110,7 +111,7 @@ describe("a name in `layouts_initial` that shows inside another layout is report
 ${LISTS("page", "dialogue")}`;
 
   const inside = (name: string, outer: string) =>
-    `\`${name}\` shows inside \`${outer}\`: \`layouts_initial\` names layouts that open on their own`;
+    coded("initial-layout", { layout: name, layout_outer: outer });
 
   test.each([
     ["a kind of text", `"dialogue"`, [`warning 1:"dialogue": ${inside("dialogue", "textbox")}`]],
@@ -127,7 +128,7 @@ ${LISTS("page", "dialogue")}`;
         .replace("@note: Hello.", "Rain (softly) falls.")
         .concat('\noverride config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n');
     expect(reports(text("slot { tray }"))).toEqual([]);
-    expect(reports(text("slot { page }")).join()).toContain("which the `action` layout does not hold");
+    expect(reports(text("slot { page }")).join()).toContain(`${coded("write-outside-layout", { target: "speakerparen", layout: "action" })}`);
   });
 
   test.each([

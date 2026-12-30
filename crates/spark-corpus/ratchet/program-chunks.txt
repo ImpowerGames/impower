@@ -8,6 +8,7 @@ shows-a-trailing-glue-before-a-break
 shows-a-trailing-glue-chain
 shows-action-and-dialogue
 shows-breaks
+shows-fin
 shows-glue-inside-a-block-body
 shows-glued-dialogue
 shows-tags

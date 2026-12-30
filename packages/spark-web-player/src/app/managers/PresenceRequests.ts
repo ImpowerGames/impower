@@ -8,6 +8,7 @@ export interface PresenceRequestsHost {
   presence: PresencePlayer;
   motion: LayoutMotion;
   leaving: LeavingElements;
+  remove(id: string): void;
 }
 
 export class PresenceRequests {
@@ -45,7 +46,7 @@ export class PresenceRequests {
         continue;
       }
       played.push(effect.element);
-      motions.push(effect.presence === "hide" ? this.hide(element, effect.lifts) : this.show(element, effect.returns));
+      motions.push(effect.presence === "hide" ? this.hide(element, effect.lifts) : this.show(element, effect.returns, effect.continues));
     }
     this._playing += 1;
     try {
@@ -56,11 +57,15 @@ export class PresenceRequests {
     return played;
   }
 
-  protected show(element: HTMLElement, returns = false): Promise<void> {
+  protected show(element: HTMLElement, returns = false, continues?: string): Promise<void> {
     this.hidden.delete(element);
     this.hiding.delete(element);
     this._host.leaving.restore(element);
-    const presence = this._host.presence.play(element, "show", returns);
+    const old = continues ? this._host.element(continues) : undefined;
+    const presence = this._host.presence.play(element, "show", returns, undefined, old && { old, held: (el, name) => this._host.leaving.lookOf(el, name) });
+    if (old) {
+      this._host.remove(continues!);
+    }
     this._turns.set(element, presence);
     return presence;
   }

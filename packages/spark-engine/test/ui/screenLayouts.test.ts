@@ -90,12 +90,12 @@ function screenLayoutsOf() {
 }
 
 describe("ScreenLayouts", () => {
-  test("constructs main, or the layouts it is asked for that the program declares", () => {
+  test("constructs the layouts always open, or the layouts it is asked for that the program declares", () => {
     const { screen, now, taken, layouts, mount } = screenLayoutsOf();
     mount("note");
     screen.construct([]);
-    expect([...layouts.keys()]).toEqual(["main"]);
-    expect(taken()).toEqual([["mount", "main"]]);
+    expect([...layouts.keys()]).toEqual(["stage", "main", "curtain"]);
+    expect(taken()).toEqual([["mount", "stage"], ["mount", "main"], ["mount", "curtain"]]);
     screen.construct(["chat", "$type", "", "constructor", "nothing"]);
     expect(taken()).toEqual([["mount", "phone/chat"]]);
     now.watching = false;

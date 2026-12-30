@@ -23,12 +23,12 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {

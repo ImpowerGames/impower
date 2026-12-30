@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
+import { besideStage } from "./harness/besideStage";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -17,7 +18,7 @@ define style.headed {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   backdrop { image }
 }
 
@@ -94,7 +95,7 @@ const apply = async (h: Harness, instant: boolean, ...instructions: LayoutInstru
   await flushMicrotasks(10);
 };
 
-const keys = (h: Harness): string[] => [...ui(h)._mountedLayouts.keys()].filter((key) => key !== "main").sort();
+const keys = (h: Harness): string[] => besideStage(ui(h)._mountedLayouts.keys()).filter((key) => key !== "main").sort();
 
 const elementOf = (h: Harness, key: string): any => ui(h)._mountedLayouts.get(key)?.element;
 
@@ -128,7 +129,7 @@ describe("a layout that leaves a slot with a motion of its own (I-3864)", () => 
     const arriving = elementOf(h, "phone/chat");
     expect(arriving).toBeDefined();
     expect(arriving).not.toBe(leaving);
-    expect(destroyed(h)).not.toContain(leaving.id);
+    expect(destroyed(h)).toContain(leaving.id);
     expect(ui(h)._mountedLayouts.around(leaving)).toBeUndefined();
     expect(ui(h).findElements("heading")).toEqual([arriving.children[0]]);
     await release(h);

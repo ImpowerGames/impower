@@ -1,3 +1,9 @@
+a-branch-diverted-to-runs-its-own-lines-only-and-ends-at-its-end
+a-branch-reaching-its-end-inside-a-thread-ends-the-thread-and-t-2d60bbf8
+a-branch-reaching-its-end-inside-a-tunnel-stops-the-story-witho-06a56af9
+a-scene-reaching-its-end-inside-a-tunnel-stops-the-story-withou-5d08e329
 a-scene-that-opens-on-a-branch-does-not-enter-it
 a-scene-that-opens-on-a-branch-runs-its-lines-after-the-branch-s-end
+a-scene-with-parameters-that-opens-on-a-branch-does-not-enter-it
 the-lines-after-a-branch-s-end-run-as-the-scene-s-after-the-sce-f11d0563
+the-lines-between-two-branches-run-as-the-scene-s

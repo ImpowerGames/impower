@@ -8,19 +8,16 @@ import { reportText } from "../reportText";
 const URI = "inmemory:///main.sd";
 
 export const NOT_SYNTAX: RegExp[] = [
-  /^Cannot find /,
-  /^`\w+` is not a builtin kind or a type declared with /,
-  /^`\w+` is not a kind of `\w+`\. A define's `as` parent /,
-  /^No \w+ is named `\w+`\. The `as` parent /,
+  /^(?:define-kind|define-parent-of-other-kind|self-parented-define|self-parented-element|unknown-define-parent|unknown-element-parent)\b/,
+  /^(?:unresolved|refused)-(?:name|path|type|variable)\b/,
   /^Duplicate identifier /,
   /^Return statements can only be used (?:in |inside a function body)/,
   /shouldn't be preceded by '->' here\.$/,
   /cannot be used for the name of a function because it's a built in function$/,
   /^starting-value-/,
-  /^(?:Scene|Branch) is missing its closing `end` keyword\./,
+  /^unclosed-(?:scene|branch)\b/,
   /^(?:top-level-statement|local-outside-flow|store-inside-flow|store-inside-function|definition-inside-flow|declaration-inside-flow)\b/,
-  /^no scene named start; /,
-  /^scene start cannot take parameters; /,
+  /^(?:no-start-scene|start-scene-parameters)\b/,
   /^`external` functions are not supported: /,
   /^A function can't be diverted to: /,
   /^This statement cannot be compiled as it is written\.$/,

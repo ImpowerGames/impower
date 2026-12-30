@@ -4,6 +4,8 @@ import { levelsInside, ownLevel } from "../../src/compiler/validators/tables/hel
 import { compileTyped } from "./compiledTypes";
 import { inScene, livingSession, reports, STRICT } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { undeclaredProperty, unknownProperty, unknownPropertyInTable } from "../missingNames";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -13,10 +15,9 @@ const END = inScene("Hi.");
 const soldier = (...body: string[]) => lines("define soldier {", ...body.map((line) => `  ${line}`), "}");
 const kim = (...body: string[]) => lines("define soldier.kim {", ...body.map((line) => `  ${line}`), "}");
 
-const question = (meant?: string) => (meant ? ` Did you mean \`${meant}\`?` : "");
-const unknown = (key: string, kind: string, meant?: string) => `${key}: Cannot add property \`${key}\` to ${kind}.${question(meant)} To add it on purpose, write \`declare ${key}\`.`;
-const inTable = (key: string, kind: string, block: string, meant?: string) =>
-  `${key}: Cannot add property \`${key}\` to ${kind}.${question(meant)} To add it on purpose, write it in a block instead of a table: \`${block}\`.`;
+const unknown = (key: string, kind: string, meant?: string) => `${key}: ${unknownProperty(key, kind, key, meant)}`;
+const inTable = (key: string, kind: string, block: string, meant?: string) => `${key}: ${unknownPropertyInTable(key, kind, block, meant)}`;
+const redundant = (property: string, owner: string) => `declare: ${coded("redundant-declare", { property, owner })}`;
 
 const inBothModes = async (text: string, expected: readonly string[], files: Record<string, string> = {}) => {
   for (const mode of MODES) expect(await reports(mode + text, files), mode).toEqual(expected);
@@ -40,7 +41,7 @@ describe("a misspelt name in a block written over a property that holds a defini
 
     test("is reported in the table given to `new`", async () => {
       const made = (table: string) => inScene(`& local made = new soldier({ equipped = ${table} })`, "Got {made.equipped}.");
-      await inBothModes(kinds + made("{ powr = 2 }"), ["powr: Cannot add property `powr` to weapon. Did you mean `power`?"]);
+      await inBothModes(kinds + made("{ powr = 2 }"), [`powr: ${undeclaredProperty("powr", "weapon", "power")}`]);
       await inBothModes(kinds + made("{ power = 2, blade = 1, grip = { length = 2 } }"), []);
     });
 
@@ -71,8 +72,8 @@ describe("a misspelt name in a block written over a property that holds a defini
       const added = kim("equipped {", "  declare edge = 2", "}") + lines("define soldier.bob as kim {", "  equipped { edge = 3 }", "}");
       await inBothModes(kinds + added + END, []);
       await inBothModes(kinds + kim("equipped {", "  declare power = 2", "  declare blade = 1", "}") + END, [
-        "declare: Property `power` is already declared by weapon; remove `declare` to override it.",
-        "declare: Property `blade` is already declared by weapon `axe`; remove `declare` to override it.",
+        redundant("power", "weapon"),
+        redundant("blade", "weapon `axe`"),
       ]);
     });
   });

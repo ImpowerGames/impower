@@ -22,7 +22,7 @@ import type { BeatMotions } from "../compose/BeatMotions";
 import type { CompositionKind } from "../compose/Composition";
 import type { ContentKind } from "../compose/Presence";
 import type { StylePictureChange } from "../media/pictureChanges";
-import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
+import { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type {
   ImageRecords,
   LineLabels,
@@ -424,9 +424,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._reactive = true;
     this.parts.roots.constructStyles(themeVariables);
     if (this._game.program?.sparkle?.layouts) {
-      const fonts = this._game.module.assets?.prepareLayout("main");
-      if (fonts) {
-        await fonts;
+      const { assets } = this._game.module;
+      const fonts = ALWAYS_OPEN_LAYOUTS.flatMap((name) => assets?.prepareLayout(name) ?? []);
+      if (fonts.length > 0) {
+        await Promise.all(fonts);
         if (this.superseded(epoch)) {
           return;
         }

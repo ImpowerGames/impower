@@ -198,11 +198,9 @@ layout phone {`,
 
 describe("a cast's entries come from its template elements (#3206)", () => {
   const story = (templates: string) => `${CHARACTERS}
-layout main {
-  stage {
-    cast {
+replace layout stage {
+  cast {
 ${templates}
-    }
   }
 }
 
@@ -224,7 +222,7 @@ end
       new Coordinator(h.game, beat);
       await flushMicrotasks(20);
     }
-    const entries = ui.casts.entries("main") as CastEntry[];
+    const entries = ui.casts.entries("stage") as CastEntry[];
     const actors = (ui.findElements("actor") as { name: string }[]).map((el) => el.name);
     return { entries, actors };
   }
@@ -250,11 +248,9 @@ end
 
 describe("a saved cast entry follows its character's template (#3206)", () => {
   const story = (templates: string[]) => `${CHARACTERS}
-layout main {
-  stage {
-    cast {
-      ${templates.join("\n      ")}
-    }
+replace layout stage {
+  cast {
+    ${templates.join("\n      ")}
   }
 }
 
@@ -269,7 +265,7 @@ end
   const MIA = "template.actor.mia #speaker=mia { portrait { image } }";
   const portrait = (game: Game) =>
     game.module.ui.casts
-      .entries("main")
+      .entries("stage")
       .find((entry) => entry.speaker === "mia")
       ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
   const advanceTo = (game: Game, text: string) => {
@@ -349,7 +345,7 @@ end
       `${CHARACTERS}
 store selected = "mia"
 
-layout main {
+replace layout stage {
   cast {
     template.other { fallback { image } }
     template.special #speaker={selected} { portrait { image } }
@@ -371,7 +367,7 @@ end
     h.jumpToFlow("start");
     const ui = h.game.module.ui;
     const portrait = () =>
-      (ui.casts.entries("main") as CastEntry[])
+      (ui.casts.entries("stage") as CastEntry[])
         .find((entry) => entry.speaker === "mia")
         ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
     let beat = h.nextBeat();
@@ -437,7 +433,7 @@ end
   const boundCast = (body: string) => `${CHARACTERS}
 store selected = "mia"
 
-layout main {
+replace layout stage {
   cast {
     ${body}
   }
@@ -470,7 +466,7 @@ end
     expect(beatText(g.vm).trim()).toBe(line);
   };
   const miaPortrait = (g: Game) =>
-    (g.module.ui.casts.entries("main") as CastEntry[])
+    (g.module.ui.casts.entries("stage") as CastEntry[])
       .find((entry) => entry.speaker === "mia")
       ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
 

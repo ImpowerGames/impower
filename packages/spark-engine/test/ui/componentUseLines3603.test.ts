@@ -37,7 +37,7 @@ end
 
 const layoutsOpen = (h: Harness): string[] =>
   [...((h.game.module.ui as any)._mountedLayouts as Map<string, { name: string }>).values()].map(({ name }) => name).filter(
-    (name) => !["main", "loading", "ending"].includes(name),
+    (name) => !["stage", "main", "curtain", "loading", "ending"].includes(name),
   );
 
 const created = (h: Harness): { name: string; attributes?: Record<string, unknown> }[] =>

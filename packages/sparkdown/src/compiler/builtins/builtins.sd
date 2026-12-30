@@ -1538,6 +1538,30 @@ define style.stage {
   z_index = -2
   display = "flex"
   flex_direction = "column"
+  (>> backdrop) {
+    (&:where(#data_display_target~=backdrop)) {
+      position = "absolute"
+      inset = 0
+      background_position = "center"
+      background_size = "cover"
+    }
+  }
+  (>> portrait) {
+    (&:where(#data_display_target~=portrait)) {
+      position = "absolute"
+      top = "10%"
+      right = 0
+      bottom = 0
+      left = 0
+      display = "flex"
+      flex_direction = "column"
+      background_size = "auto 100%"
+      background_position = "center"
+      (> image >> *) {
+        mix_blend_mode = "plus-lighter"
+      }
+    }
+  }
 }
 
 define style.layoutchoices {
@@ -1550,32 +1574,6 @@ define style.layouttextbox {
 
 define style.layouttextstream {
   z_index = -1
-}
-
-define style.backdrop {
-  (&:where(#data_display_target~=backdrop)) {
-    position = "absolute"
-    inset = 0
-    background_position = "center"
-    background_size = "cover"
-  }
-}
-
-define style.portrait {
-  (&:where(#data_display_target~=portrait)) {
-    position = "absolute"
-    top = "10%"
-    right = 0
-    bottom = 0
-    left = 0
-    display = "flex"
-    flex_direction = "column"
-    background_size = "auto 100%"
-    background_position = "center"
-    (> image >> *) {
-      mix_blend_mode = "plus-lighter"
-    }
-  }
 }
 
 define style.cast {
@@ -3594,16 +3592,20 @@ layout ending {
   }
 }
 
-layout main {
-  stage {
-    animation
-    backdrop {
-      image "transparent"
-    }
-    portrait #clear {
-      image
-    }
+layout stage {
+  animation
+  backdrop {
+    image "transparent"
   }
+  portrait #clear {
+    image
+  }
+}
+
+layout main {
+}
+
+layout curtain {
   screen {
     animation
   }

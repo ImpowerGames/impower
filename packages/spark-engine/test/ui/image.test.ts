@@ -17,14 +17,12 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
+  }
+  portrait #clear {
+    image
   }
 }
 `;

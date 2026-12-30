@@ -1,15 +1,15 @@
 import { type AmendRejection, amendRejection, type RefusedKind } from "../../syntax/amendHeaders";
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
-import { DiagnosticSeverity, type PlainText, type Reported } from "../../types/diagnosticTypes";
+import type { Reported } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 
 export const AMENDMENT_NODES: readonly string[] = ["LuauDefine", "LuauLayout", "LuauComponent"];
 
-export const amendWarning = (at: { from: number; to: number }, worded: Reported | { code: string; message: PlainText }, data?: unknown): Outcome => ({
+export const amendWarning = (at: { from: number; to: number }, report: Reported, data?: object): Outcome => ({
   kind: "diagnostic",
   from: at.from,
   to: at.to,
-  ...("severity" in worded ? { report: worded } : { ...worded, severity: DiagnosticSeverity.Warning }),
+  report,
   suppressedBy: DECLARATION_PLACEMENT_CODES,
   ...(data ? { data } : {}),
 });

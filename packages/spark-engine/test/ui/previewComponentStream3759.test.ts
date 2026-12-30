@@ -334,8 +334,8 @@ MIA [send]: three
   });
 
   test.each([
-    ["shows", ["main", "phone"]],
-    ["hides", ["main", "phone", "textbox", "dialogue"]],
+    ["shows", ["stage", "main", "curtain", "phone"]],
+    ["hides", ["stage", "main", "curtain", "phone", "textbox", "dialogue"]],
   ])("a line on the beat that opens its layout reads the condition `%s` around the stream", async (condition, opened) => {
     const source = script(
       layout(`if ${condition} then

@@ -21,12 +21,12 @@ define style.portrait {
   }
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   content #kind=dialogue #clear {
     text
   }
@@ -130,12 +130,12 @@ define style.portrait {
   }
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   content #kind=dialogue #clear {
     text
   }

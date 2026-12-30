@@ -67,6 +67,16 @@ import {
   startingValuesFrom,
   type StartingValues,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
+import {
+  forgetPlayedScene,
+  forgetPlayedValues,
+  movePlayedPlaceLines,
+  playedPlaceLinesOf,
+  playedValuesFrom,
+  recordPlayedValues,
+  type PlayedValues,
+} from "@impower/sparkdown/src/program/playedValues";
+import type { ChangeStartingValuesParams } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
 import { ChangedEditorRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorRoutePinsMessage";
 import { SetEditorRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorRoutePinsMessage";
 import {
@@ -1205,10 +1215,13 @@ export default class WorkspaceWindow {
     message: ChangedEditorStartingValueLinesMessage.Notification,
   ) => {
     const { textDocument, moves } = message.params;
+    const lines = new Map(moves);
     const values = this.startingValues;
-    const moved = movePlaceLines(values, textDocument.uri, new Map(moves));
-    if (moved !== values) {
-      this.setStartingValues(moved, false);
+    const played = this.playedValues;
+    const movedValues = movePlaceLines(values, textDocument.uri, lines);
+    const movedPlayed = movePlayedPlaceLines(played, textDocument.uri, lines);
+    if (movedValues !== values || movedPlayed !== played) {
+      this.setStartingValues(movedValues, movedPlayed, false);
     }
   };
 
@@ -1353,19 +1366,45 @@ export default class WorkspaceWindow {
     return startingValuesFrom(this.store.debug.startingValues);
   }
 
-  changeStartingValues(start: string, changes: Record<string, string | null>) {
+  get playedValues(): PlayedValues {
+    return playedValuesFrom(this.store.debug.playedValues);
+  }
+
+  changeStartingValues({
+    start,
+    changes,
+    forget,
+    forgetAll,
+  }: ChangeStartingValuesParams) {
+    const played = this.playedValues;
     this.setStartingValues(
       changeStartingValues(this.startingValues, start, changes),
+      forgetAll
+        ? forgetPlayedScene(played, start)
+        : forgetPlayedValues(played, start, forget ?? []),
       true,
     );
   }
 
-  protected setStartingValues(values: StartingValues, lines: boolean) {
+  recordPlayedValues(run: PlayedValues) {
+    this.setStartingValues(
+      this.startingValues,
+      recordPlayedValues(this.playedValues, run),
+      true,
+    );
+  }
+
+  protected setStartingValues(
+    values: StartingValues,
+    played: PlayedValues,
+    lines: boolean,
+  ) {
     this.update({
       ...this.store,
       debug: {
         ...this.store.debug,
         startingValues: values,
+        playedValues: played,
       },
     });
     this.publishStartingValues(lines);
@@ -1373,10 +1412,16 @@ export default class WorkspaceWindow {
 
   publishStartingValues(lines = true) {
     const values = this.startingValues;
-    sendProtocolMessage(SetStartingValuesMessage.type.request({ values }));
+    const played = this.playedValues;
+    sendProtocolMessage(
+      SetStartingValuesMessage.type.request({ values, played }),
+    );
     if (lines) {
       const uris = new Set<string>();
-      for (const set of Object.values(values)) {
+      for (const set of [
+        ...Object.values(values),
+        ...Object.values(played).map(({ values }) => values),
+      ]) {
         for (const key of Object.keys(set)) {
           const place = readPlaceKey(key);
           if (place) {
@@ -1392,11 +1437,19 @@ export default class WorkspaceWindow {
         SetEditorStartingValueLinesMessage.type.request({
           scripts: [...uris].map((uri) => ({
             uri,
-            lines: placeLinesOf(values, uri),
+            lines: this.startingValueLinesOf(uri),
           })),
         }),
       );
     }
+  }
+
+  protected startingValueLinesOf(uri: string): number[] {
+    const lines = new Set([
+      ...placeLinesOf(this.startingValues, uri),
+      ...playedPlaceLinesOf(this.playedValues, uri),
+    ]);
+    return [...lines].sort((a, b) => a - b);
   }
 
   getRouteChoices(): { pins: RoutePin[]; played: RoutePin[] } {
@@ -1551,7 +1604,7 @@ export default class WorkspaceWindow {
             breakpointLines: this.store.debug?.breakpoints?.[uri],
             pinpointLines: this.store.debug?.pinpoints?.[uri],
             highlightLines: this.store.debug?.highlights?.[uri],
-            startingValueLines: placeLinesOf(this.startingValues, uri),
+            startingValueLines: this.startingValueLinesOf(uri),
             routePins: this.store.debug?.routePins?.[uri],
             playedChoices: this.store.debug?.playedChoices?.[uri],
           };
@@ -1599,7 +1652,7 @@ export default class WorkspaceWindow {
           selectedRange: openEditor.selectedRange,
           breakpointLines: this.store.debug?.breakpoints?.[uri],
           pinpointLines: this.store.debug?.pinpoints?.[uri],
-          startingValueLines: placeLinesOf(this.startingValues, uri),
+          startingValueLines: this.startingValueLinesOf(uri),
         };
       }
     }

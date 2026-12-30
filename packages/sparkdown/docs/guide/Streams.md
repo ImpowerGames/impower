@@ -557,13 +557,11 @@ layout phone {
 A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
 
 ```sparkdown
-replace layout main {
-  stage {
-    backdrop { image }
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  backdrop { image }
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }
@@ -572,12 +570,10 @@ replace layout main {
 Each entry is a copy of a `template` written directly inside the cast, so `cast { template.actor { portrait { image }; speakername { text } } }` gives each character a picture and a name. The template is chosen once, when the character's entry is made: a template with `#speaker=mia` makes Mia's entry, and the first template without `#speaker` makes every other character's. A character with no template of their own and no template without `#speaker` gets no entry. A cast does not choose its template by `#variant`, because a character's variant changes while the entry lasts, so `#variant`, `#add` and `#from` on a cast's template get a warning; `#variant=` in a style still selects an entry by its character's newest line. As in a stream, only a `template` makes entries, and the editor warns on any other element written directly inside a cast.
 
 ```sparkdown
-replace layout main {
-  stage {
-    cast {
-      template.actor { portrait #clear { image } }
-      template.actor.tall #speaker=mia { portrait #clear { image } }
-    }
+replace layout stage {
+  cast {
+    template.actor { portrait #clear { image } }
+    template.actor.tall #speaker=mia { portrait #clear { image } }
   }
 }
 ```
@@ -631,9 +627,11 @@ define style.actor {
   (@latest) { (> portrait) { filter = "none" } }
 }
 
-override style.portrait {
-  filter = "brightness(55%) saturate(85%)"
-  transition = "filter 0.26s"
+override style.stage {
+  (>> portrait) {
+    filter = "brightness(55%) saturate(85%)"
+    transition = "filter 0.26s"
+  }
 }
 ```
 
@@ -649,15 +647,15 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 
 When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream trade places by the same rule (see [Replacing at each run](#replacing-at-each-run)).
 
+A character who speaks again while their old entry is still leaving turns round. When a player clicks quickly from Mia to Sam and back to Mia, her entry goes on from the look it has at that moment, with the picture of the new line, and she is never on screen twice (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)). A cast with `#swap=wait` does the same, and her return does not wait for the entry it goes on from.
+
 With `#swap=wait` on the cast, the new entry arrives once the old one is gone, and the old one keeps its room until then:
 
 ```sparkdown
-replace layout main {
-  stage {
-    cast #swap=wait {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  cast #swap=wait {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }
@@ -669,7 +667,7 @@ An emptied entry stays, unseen, until another character's entry arrives or the s
 
 Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.
 
-The built-in `main` layout keeps its plain `portrait` slot. Write your own with `replace layout main` to use a cast.
+The built-in `stage` layout keeps its plain `portrait` slot. Write your own with `replace layout stage` to use a cast.
 
 ## The built-in chat
 

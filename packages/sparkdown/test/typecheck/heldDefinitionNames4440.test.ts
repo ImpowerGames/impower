@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { undeclaredKey, undeclaredProperty } from "../missingNames";
 import { coded, reportText } from "../reportText";
 import { compileTyped } from "./compiledTypes";
 import { askType, sparkdownCompletions } from "./luauCompletions";
@@ -8,8 +9,8 @@ import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
 
-const missing = (key: string, table: string, suggestion = "") => `${key}: Key \`${key}\` not found in table \`${table}\`${suggestion && `. Did you mean \`${suggestion}\`?`}`;
-const added = (key: string, owner: string, suggestion = "") => `${key}: Cannot add property \`${key}\` to ${owner}${suggestion && `. Did you mean \`${suggestion}\`?`}`;
+const missing = (key: string, table: string, suggestion = "") => `${key}: ${undeclaredKey(key, table, suggestion)}`;
+const added = (key: string, owner: string, suggestion = "") => `${key}: ${undeclaredProperty(key, owner, suggestion)}`;
 
 const HERO = lines("define hero {", "  health = 3", "}", "define hero.ann {", "  declare bow = 1", "}", "define hero.bob {}");
 const FOE = lines("define foe {", "  size = 1", "}", "define foe.rat {}");
@@ -272,7 +273,7 @@ describe("a name read or written through a property that holds a definition (I-4
     const keyframes = "  keyframes { (from) { opacity = 0 }; (to) { opacity = 1 } }";
     const text = lines("define texteffect.bounce {", keyframes, "}", "define morph.grow {", '  method = "match"', '  keyframes { (from) { screen { state = "off" } }; (to) { screen { state = "on" } } }', "}", "define hero {", "  p = morph.grow", "}", "define hero.ann {}");
     expect(await reports(text + inScene("Got {texteffect.bounce.keyframes.to}, {morph.grow.keyframes.from}, {hero.ann.p.keyframes.from}, {hero.ann.p.keyframes.frm}."))).toEqual([missing("to", "bounce"), missing("from", "grow"), missing("from", "morph"), missing("frm", "morph")]);
-    await inBothModes(text + inScene("& morph.grow.keyframes.from = 1"), ["from: Cannot add property `from` to morph `grow`"]);
+    await inBothModes(text + inScene("& morph.grow.keyframes.from = 1"), [added("from", "morph `grow`")]);
     await inBothModes(text + inScene("Got {morph.grow.keyframes[1].offset}, {texteffect.bounce.keyframes[1].opacity}."), []);
   });
 

@@ -456,7 +456,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
     });
   }, 60_000);
 
-  test("a layout reopened by the waiting beat is unmarked between the old one's removal and that beat", async () => {
+  test("a layout reopened by the waiting beat is unmarked until that beat puts it in the place of the old one", async () => {
     await heldBeat(async (h, ui, timeline) => {
       expect(ui.beginCompose()).toBe(true);
       await ui.closeLayout("notice", [{ with: "fadeout", over: 0.5 }]);
@@ -475,9 +475,11 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
-      expect(h.overlay.querySelector(".notice")).toBeNull();
+      const leaving = () => [...h.overlay.querySelectorAll(".notice")].map((el: Element) => el.hasAttribute("data-leaving"));
+      expect(leaving()).toEqual([true]);
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       await commitHeldBeat(h, timeline);
+      expect(leaving()).toEqual([false]);
       expect(h.overlay.getAttribute("data-showing")).toBe("action notice");
     });
   }, 60_000);

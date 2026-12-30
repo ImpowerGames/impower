@@ -6,6 +6,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { coded, isCoded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -46,7 +47,7 @@ const messages = (program: SparkProgram) =>
     diagnostics.map((d) => ({
       file: leaf(uri),
       line: d.range.start.line,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     })),
   );
 
@@ -54,8 +55,8 @@ const warnings = (program: SparkProgram) => messages(program).filter(({ message 
 
 const collisions = (program: SparkProgram) =>
   messages(program)
-    .filter(({ message }) => message.startsWith("Asset name collision"))
-    .map(({ file, message }) => `${file}: ${/`([^`]+)`/.exec(message)![1]}`);
+    .filter(({ message }) => isCoded(message, "asset-collision", "asset-collision-in-file"))
+    .map(({ file, message }) => `${file}: ${/"name":"([^"]+)"/.exec(message)![1]}`);
 
 const AVA = [
   `${P}/ava.png`,
@@ -136,7 +137,7 @@ describe("layer files beside a picture compose into it (#2201)", () => {
     const program = compile(AVA, scene("[[ava@night:hat]]"));
     expect(drawn(program, "ava@night:hat")).toEqual(["ava@night.png"]);
     expect(warnings(program).map(({ message }) => message)).toEqual([
-      'This image has no attribute "hat". The attribute is ignored.',
+      coded("unknown-attribute", { attribute: "hat" }),
     ]);
   });
 
@@ -183,7 +184,7 @@ ${scene("[[mia_party]]")}`;
 }
 
 ${scene("[[nobody_party]]")}`;
-    expect(warnings(compile(AVA, text)).map(({ message }) => message)).toContain("Cannot find image named `nobody`");
+    expect(warnings(compile(AVA, text)).map(({ message }) => message)).toContain(coded("unresolved-name", { type: "image", name: "nobody" }));
   });
 
   it("lets an explicit layeredimage of that name override the composed picture", () => {
@@ -279,7 +280,7 @@ describe("the problems a picture's layer files can have (#1039)", () => {
     const program = compile(AVA, scene("[[ava@night:sad]]"));
     expect(drawn(program, "ava@night:sad")).toEqual(["ava@night.png"]);
     expect(warnings(program)).toEqual([
-      { file: "main.sd", line: 1, message: 'This image has no attribute "sad". The attribute is ignored.' },
+      { file: "main.sd", line: 1, message: coded("unknown-attribute", { attribute: "sad" }) },
     ]);
   });
 

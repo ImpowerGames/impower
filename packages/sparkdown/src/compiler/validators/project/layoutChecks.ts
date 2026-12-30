@@ -1,11 +1,11 @@
-import { DiagnosticSeverity, type Reported } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { isBuiltInLineKind } from "../../syntax/contentKinds";
 import { entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { componentUseWarnings } from "../../syntax/componentUses";
 import { kindNamedElements } from "../../syntax/kindNames";
 import { kindPropProblems } from "../../syntax/kindProps";
+import { mainDoubles } from "../../syntax/mainDoubles";
 import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
@@ -28,13 +28,8 @@ export const SPEAKER_NAMES: ProjectCheck<SparkleRootKey> = {
   check: (key, read) =>
     unmatchedSpeakers(rootOf(read, key)?.children, (name) => read.has("character", name)).map(
       ({ prop, name }): ProjectOutcome => ({
-        kind: "diagnostic",
+        ...validationDiagnostic(report(diagnostics["speaker-name"], { name }), 0, 0),
         place: { at: prop, word: name },
-        from: 0,
-        to: 0,
-        code: "speaker-name",
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `No character is named \`${name}\`.` },
       }),
     ),
 };
@@ -84,19 +79,10 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
       }
     }
     if (layouts.length < 2) return [];
-    const listed = layouts.map((name) => `\`${name}\``);
     return claims.map(
       (claim): ProjectOutcome => ({
-        kind: "diagnostic",
+        ...validationDiagnostic(report(diagnostics["variant-layouts"], { variant: claim.variant, kind: claim.kind, layouts }), 0, 0),
         place: { at: claim.at },
-        from: 0,
-        to: 0,
-        code: "variant-layouts",
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown",
-          value: `\`${claim.variant}\` ${claim.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
-        },
       }),
     );
   },
@@ -141,6 +127,15 @@ export const KIND_NAMES: ProjectCheck<SparkleRootKey> = {
   check: (key, read) =>
     kindNamedElements(rootOf(read, key)?.children, sparkleRecord(read).components ?? {}).map(({ at, named, kind }) =>
       outcomeOf({ at, report: report(KIND_NAME_REPORTS[named], { kind }) }),
+    ),
+};
+
+export const MAIN_DOUBLES: ProjectCheck<string> = {
+  name: "main-doubles",
+  keys: (read) => read.get(SPARKLE_ORDER, "layouts").filter((layout) => layout === "main"),
+  check: (_layout, read) =>
+    mainDoubles(sparkleRecord(read)).map(({ at, element, layout }) =>
+      outcomeOf({ at, report: layout === "curtain" ? report(diagnostics["main-screen"]) : report(diagnostics["main-picture"], { element }) }),
     ),
 };
 

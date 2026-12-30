@@ -20,6 +20,8 @@ export { definitionKinds, isDefinitionKind } from "./statement/amendTargets";
 export { type DefinedTarget } from "./opaque/definitionReadings";
 export { picturedCharacters } from "./picturedCharacters";
 export { resolveSelector } from "./resolveSelector";
+export { REDEFINITION_CODES } from "./statement/redefinitions";
+export { default as startSceneDiagnostics } from "./statement/startScene.diagnostics.ts";
 export {
   kindSetByNew,
   newPropertyKeyAt,

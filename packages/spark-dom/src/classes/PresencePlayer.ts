@@ -3,6 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -73,6 +74,8 @@ export interface PresenceTurns {
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
+  protected _followed = new Map<Element, Set<Animation>>();
+
   protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
 
   protected _carried = new Map<Element, Animation[]>();
@@ -84,6 +87,8 @@ export default class PresencePlayer {
   protected _arriving = new Set<Promise<void>>();
 
   protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
+
+  protected readonly _moved: MovedStyles = new WeakMap();
 
   constructor(
     protected hold: AnimationHold,
@@ -103,6 +108,7 @@ export default class PresencePlayer {
     presence: Exclude<Presence, "initial">,
     returns = false,
     arrival?: number,
+    continues?: LeavingLook,
   ): Promise<void> {
     if (presence === "hide") {
       this.dropArrivals(element);
@@ -132,7 +138,13 @@ export default class PresencePlayer {
       this.turns?.before(element, arrival);
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
+    if (continues) {
+      continueLook(continues, element, this._moved);
+    }
     const after = this.animations(element);
+    if (presence === "hide") {
+      noteMoved(this._moved, after);
+    }
     if (returns && opacity) {
       after.filter((animation) => !before.has(animation)).forEach((animation) => startFrom(animation, element, opacity));
     }
@@ -264,8 +276,14 @@ export default class PresencePlayer {
   }
 
   endWithin(root: Element): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+    for (const element of [
+      ...this._motions.keys(),
+      ...this._followed.keys(),
+      ...this._carried.keys(),
+      ...this._arrivals.keys(),
+    ]) {
       if (root === element || root.contains(element)) {
+        this._followed.delete(element);
         this.dropArrivals(element);
         this.end(element);
       }
@@ -273,6 +291,7 @@ export default class PresencePlayer {
   }
 
   endAll(): void {
+    this._followed.clear();
     for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
       this.dropArrivals(element);
       this.end(element);
@@ -284,26 +303,38 @@ export default class PresencePlayer {
     if (timed.length === 0) {
       return;
     }
-    const motion: Motion = { animations: timed, end: () => {} };
-    this._motions.set(element, motion);
-    void Promise.allSettled(timed.map((animation) => animation.finished)).then(
-      () => {
-        if (this._motions.get(element) === motion) {
-          this._motions.delete(element);
+    const followed = this._followed.get(element) ?? new Set<Animation>();
+    this._followed.set(element, followed);
+    for (const animation of timed) {
+      followed.add(animation);
+      const drop = () => {
+        followed.delete(animation);
+        if (followed.size === 0 && this._followed.get(element) === followed) {
+          this._followed.delete(element);
         }
-      },
-    );
+      };
+      void animation.finished.then(drop, drop);
+    }
+  }
+
+  settleFollowed(element: Element): void {
+    const followed = this._followed.get(element) ?? [];
+    this._followed.delete(element);
+    for (const animation of followed) {
+      animation.finish();
+    }
   }
 
   settle(element: Element): void {
     for (const animation of this._motions.get(element)?.animations ?? []) {
       animation.finish();
     }
+    this.settleFollowed(element);
     this.end(element);
   }
 
   settleAll(): void {
-    for (const element of [...this._motions.keys()]) {
+    for (const element of new Set([...this._motions.keys(), ...this._followed.keys()])) {
       this.settle(element);
     }
   }

@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { compileUI, createHarness, type UIHarness } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      mask.shadow_1
-      image
-    }
+const LAYOUT = `replace layout stage {
+  backdrop #clear {
+    image
   }
+  portrait #clear {
+    mask.shadow_1
+    image
+  }
+}
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {

@@ -30,8 +30,10 @@ layout page {
   }
 }
 
-layout main {
+replace layout stage {
   portrait { image }
+}
+layout main {
   box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }

@@ -181,7 +181,7 @@ define style.parcel {
     ])("after `%s`: %j, then %j", (word, first, second, color) => {
       const { warnings, ...both } = valuesOf(block(word, first), block("override", second));
       expect(both.shown).toMatchObject({ color });
-      expect(warnings).toEqual(word === "define" ? [expect.stringMatching(/^Redefinition of (`style`|style `parcel`), previously defined /)] : []);
+      expect(warnings).toEqual(word === "define" ? [expect.stringMatching(/^(?:merged-redefinition|redefined-builtin|redefinition)[\w-]* \{"definition":"(?:`style`|style `parcel`)"/)] : []);
       if (!first.includes("\n")) expect({ warnings: [], ...both }).toEqual(valuesOf(block("override", second)));
     });
 
@@ -239,7 +239,7 @@ override style.crad {
   background_color = tint
 }
 `);
-    expect(messagesOf(program)[0]).toContain("`crad` is not a known style");
+    expect(messagesOf(program)[0]).toContain(coded("amend-target-with-match", { name: "crad", kind: "style", match: "card" }));
     expect(styleOf(program, "crad")).toBeUndefined();
     expect(live(program)["style"]?.["crad"]).toBeUndefined();
   });
@@ -322,7 +322,7 @@ describe("an unknown type checking mode", () => {
   const modeLines = (text: string): number[] =>
     Object.values(compile(text).diagnostics ?? {})
       .flat()
-      .filter(({ code }) => code === "UnknownTypecheckMode")
+      .filter(({ code }) => code === "unknown-typecheck-mode")
       .map(({ range }) => range.start.line);
   const DEFINED = 'define config.typecheck {\n  mode = "slow"\n}\n';
 
@@ -341,7 +341,7 @@ describe("an unknown type checking mode", () => {
     const files = { [MAIN_URI]: main + SCENE, [OTHER]: other };
     const { program } = programCompiler(files, { seedBuiltinsIntoStory: true }).compile();
     return Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
-      list.filter(({ code }) => code === "UnknownTypecheckMode").map(({ range }) => [uri, range.start.line]),
+      list.filter(({ code }) => code === "unknown-typecheck-mode").map(({ range }) => [uri, range.start.line]),
     );
   };
   const modeBlock = (word: string, mode: string) => `${word} config.typecheck {\n  mode = "${mode}"\n}\n`;
@@ -497,7 +497,7 @@ describe("a header or body that cannot be used", () => {
   test("`as` is reported unless it is the parent the definition has", () => {
     const [message, ...rest] = messagesOf(compile(`${LAMP}\noverride ware.lamp as rug {\n  price = 6\n}\n`));
     expect(rest).toEqual([]);
-    expect(message).toContain("`as rug` does nothing here");
+    expect(message).toBe(coded("amend-parent", { parent: "rug", mode: "override", kind: "ware", name: "lamp" }));
     clean(`${LAMP}\noverride ware.rug as lamp {\n  price = 6\n}\n`);
   });
 
@@ -548,7 +548,7 @@ define style.other_box {
       const block = (header: string) => compile(`${FAMILY}\n${word} ${header} {\n  ${property}\n}\n`);
       const written = block(`${target} as ${parent}`);
       const plain = block(target);
-      expect(messagesOf(written)).toEqual([expect.stringContaining(`as ${parent}`)]);
+      expect(messagesOf(written)).toEqual([expect.stringMatching(new RegExp(`^amend-parent .*"parent":"${parent}"`))]);
       expect(messagesOf(plain)).toEqual([]);
       expect((written.context as Tables)[type]![name]).toEqual((plain.context as Tables)[type]![name]);
       expect(live(plain)[type]![name]).toBeDefined();
@@ -591,7 +591,7 @@ end
   test.each(["override", "replace"])("`...` in a table of `%s` is reported as in a `define`", (word) => {
     const bodyOf = (header: string) => `${LAMP}\n${header} {\n  declare sizes = { ... }\n}\n`;
     const [reported] = messagesOf(compile(bodyOf("define ware.lantern")));
-    expect(reported).toContain("`...` opens a block, not a table");
+    expect(reported).toContain("open-mark-in-table");
     expect(messagesOf(compile(bodyOf(`${word} ware.lamp`)))).toEqual([reported]);
   });
 
@@ -610,13 +610,13 @@ end
       ["override ware.lamp big {\n  price = 9\n}", readPast("override ware.lamp", "override ware.lamp")],
       ["replace layout main big {\n  stage\n}", readPast("replace layout main", "replace layout main")],
       ["replace layout mian big {\n  stage\n}", readPast("replace layout mian", "replace layout mian")],
-      ["replace ware { prise = 9 }", "`replace` takes one definition, not a whole kind. Write `replace ware.NAME { … }`"],
-      ["replace animation { target = 9 }", "`replace` takes one definition, not a whole kind. Write `replace animation.NAME { … }`"],
-      ["replace waer {\n  price = 9\n}", "`waer` is not a known kind of definition. Did you mean `ware`? `replace` takes a definition, as `replace KIND.NAME { … }`"],
-      ["replace zzqx { price = 9 }", "`zzqx` is not a known kind of definition. `replace` takes a definition, as `replace KIND.NAME { … }`"],
-      ["replace main {\n  stage\n}", /^`main` is a layout\. .*`replace layout main \{ … \}`\.$/],
-      ['replace tile { text "hi" }', /^`tile` is a component\. .*`replace component tile \{ … \}`\.$/],
-      ["override main { price = 9 }", /^`main` is a layout, and a layout can't be merged\. .*`replace layout main \{ … \}`\.$/],
+      ["replace ware { prise = 9 }", coded("amend-header", { kind: "ware" })],
+      ["replace animation { target = 9 }", coded("amend-header", { kind: "animation" })],
+      ["replace waer {\n  price = 9\n}", coded("unknown-replace-kind-with-match", { kind: "waer", match: "ware" })],
+      ["replace zzqx { price = 9 }", coded("unknown-replace-kind", { kind: "zzqx" })],
+      ["replace main {\n  stage\n}", coded("element-as-replace-kind", { name: "main", element: "layout" })],
+      ['replace tile { text "hi" }', coded("element-as-replace-kind", { name: "tile", element: "component" })],
+      ["override main { price = 9 }", coded("element-as-override-kind", { name: "main", element: "layout" })],
       ["override ware as lamp { prise = 9 }", coded("parent-on-whole-kind", { kind: "ware" })],
       ["override ware.lapm", goesInBraces("override", "ware.lapm")],
       ["override ware. { price = 9 }", coded("unnamed-amendment", { mode: "override", kind: "ware" })],
@@ -633,7 +633,7 @@ end
     ])("%j", (block, message) => {
       const program = compile(`${LAMP}\n${block}\n`);
       expect(errorsOf(program)).toEqual([]);
-      expect(messagesOf(program)).toEqual([typeof message === "string" ? expect.stringContaining(message) : expect.stringMatching(message)]);
+      expect(messagesOf(program)).toEqual([expect.stringContaining(message)]);
       expect(program.context).toEqual(plain.context);
       expect(program.sparkle).toEqual(plain.sparkle);
       expect(live(program)).toEqual(live(plain));

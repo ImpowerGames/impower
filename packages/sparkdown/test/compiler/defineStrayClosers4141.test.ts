@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
 import { reportText } from "../reportText";
 
@@ -25,7 +24,7 @@ function read(text: string, kind = "gadget"): { fields: Record<string, unknown>;
   const { program } = compiler.compile({ textDocument: { uri: MAIN } } as never);
   const { $type, $name, ...fields } = (program.context as any)?.[kind]?.["mine"] ?? {};
   const reports = (program.diagnostics?.[MAIN] ?? [])
-    .filter(({ code }) => code !== UNKNOWN_PROPERTY_CODE)
+    .filter(({ code }) => !String(code).startsWith("unknown-property"))
     .map(({ code, data, message, range, severity }) => {
       const written = reportText({ code, message, data });
       return `${severity === 1 ? "error" : "warning"} ${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${written}`;

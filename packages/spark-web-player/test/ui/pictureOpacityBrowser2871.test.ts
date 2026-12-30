@@ -105,6 +105,8 @@ define image.bunny {
 
 ${ANIMATIONS}
 
+replace layout stage {
+}
 layout main {
   ${layout}
   content.said #kind=dialogue #clear { text }

@@ -1,0 +1,318 @@
+//! Threads: a story's flow forked in two, one of which runs to its end before the other goes on.
+//!
+//! A story runs one thread. Forking it leaves a [`Waiting`] behind, which holds the call stack as it stood at the fork and the position the thread goes on at, and the story goes on in the fork, whose call stack is a copy: the same frames, scopes and blocks, with locals of its own. When the fork ends, the story takes up the newest waiting thread again, with every local as it was. A fork can fork again, so the waiting threads stand one above another. The threads of a story share its globals, its tables, its counts, its line and the values on its stack.
+//!
+//! # Captured variables
+//!
+//! A local that a closure captured lives in a cell, which the closure refers to. The fork has a variable of its own for such a local too, so it gets a cell of its own, and for as long as the fork holds that local the first cell refers to the fork's: a closure made before the fork then reads and writes the fork's variable while the fork runs, as it reads and writes the variable of whichever thread runs. A [`Link`] is that pair of cells with what the first one held, and what it held is put back when the fork ends, or as soon as the fork drops the local. A closure made in the fork captures the fork's own cell and keeps that variable after the fork has ended. One that a function made before the fork returns there captures what that function did, the first cell, so a declaration that is given the function's reference binds its name to that cell and not to the fork's.
+//!
+//! A variable that no frame of the thread declares, as a global and one of a function that has returned, is the same in every thread.
+
+use alloc::vec::Vec;
+use core::mem;
+
+use super::Story;
+use super::flow::Position;
+use super::frame::{Frames, MOST_FRAMES, MOST_SCOPES};
+use crate::error::{Fault, Raised};
+use crate::heap::{CellId, Marker, Trace};
+use crate::native::VmAbort;
+use crate::value::Value;
+
+/// A captured variable of a thread that waits, and the variable the fork has in its place.
+#[derive(Clone, Copy, Debug)]
+struct Link {
+    /// The place of the local among the locals of the fork's call stack.
+    place: usize,
+    /// The cell of the waiting thread's variable, which refers to `copy` for as long as the link stands.
+    original: CellId,
+    /// The cell of the fork's variable.
+    copy: CellId,
+    /// What the waiting thread's variable holds.
+    kept: Value,
+}
+
+/// A thread that waits for the one forked from it to end.
+#[derive(Clone, Debug)]
+struct Waiting {
+    /// The thread's call stack.
+    frames: Frames,
+    /// Where the thread goes on.
+    resume: Position,
+    /// The variables that the fork has in the place of the thread's own.
+    links: Vec<Link>,
+}
+
+/// The threads of a story that wait, each for the one after it, and the last for the one that runs.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Threads {
+    waiting: Vec<Waiting>,
+    /// How many frames the call stacks of the threads that wait hold together.
+    frames: usize,
+    /// How many scopes they hold together.
+    scopes: usize,
+}
+
+impl Threads {
+    /// How many threads wait.
+    pub(crate) const fn waiting(&self) -> usize {
+        self.waiting.len()
+    }
+
+    /// Where the thread that waits for the one that runs goes on, or `None` where none waits.
+    pub(crate) fn resume(&self) -> Option<Position> {
+        self.waiting.last().map(|thread| thread.resume)
+    }
+
+    /// Whether `cell` is a variable of a thread that waits, which refers to the fork's for as long as the fork has it.
+    pub(crate) fn lends(&self, cell: CellId) -> bool {
+        let links = self.waiting.iter().flat_map(|thread| &thread.links);
+        links.into_iter().any(|link| link.original == cell)
+    }
+
+    /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
+    fn has_room_for(&self, frames: &Frames) -> bool {
+        let twice = |held: usize, own: usize| held.saturating_add(own.saturating_mul(2));
+        twice(self.frames, frames.depth()) <= MOST_FRAMES
+            && twice(self.scopes, frames.scopes()) <= MOST_SCOPES
+    }
+
+    /// Adds a thread that waits for the one that runs.
+    fn push(&mut self, thread: Waiting) {
+        self.frames = self.frames.saturating_add(thread.frames.depth());
+        self.scopes = self.scopes.saturating_add(thread.frames.scopes());
+        self.waiting.push(thread);
+    }
+
+    /// Takes the newest thread that waits.
+    fn pop(&mut self) -> Option<Waiting> {
+        let thread = self.waiting.pop()?;
+        self.frames = self.frames.saturating_sub(thread.frames.depth());
+        self.scopes = self.scopes.saturating_sub(thread.frames.scopes());
+        Some(thread)
+    }
+
+    /// The call stack of each thread that waits and the position it goes on at, the oldest first.
+    pub(crate) fn stacks(&self) -> impl Iterator<Item = (&Frames, Position)> {
+        let waiting = self.waiting.iter();
+        waiting.map(|thread| (&thread.frames, thread.resume))
+    }
+}
+
+impl Trace for Threads {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for thread in &self.waiting {
+            thread.frames.trace(marker);
+            for link in &thread.links {
+                marker.cell(link.original);
+                marker.cell(link.copy);
+                marker.value(link.kept);
+            }
+        }
+    }
+}
+
+impl Story {
+    /// `Thread`: forks the thread. The story goes on in the fork, and the thread goes on at the instruction `to` of the statement that is executing once the fork has ended.
+    ///
+    /// # Errors
+    ///
+    /// A stack overflow when the call stacks of the threads that wait and that of the fork would hold more frames or scopes together than one call stack can.
+    pub(super) fn fork_thread(&mut self, to: u32) -> Result<(), Fault> {
+        let at = self.executing.ok_or(VmAbort::Unlinked)?;
+        if !self.threads.has_room_for(&self.frames) {
+            return Err(Raised::StackOverflow.into());
+        }
+        let frames = self.frames.clone();
+        let mut links = Vec::new();
+        for (place, original) in frames.captures() {
+            let kept = self.heap.cell(original).unwrap_or(Value::Nil);
+            let copy = self.heap.new_cell(kept);
+            self.heap.set_cell(original, Value::VarPtr(copy));
+            self.frames.capture(place, copy);
+            links.push(Link {
+                place,
+                original,
+                copy,
+                kept,
+            });
+        }
+        self.threads.push(Waiting {
+            frames,
+            resume: at.at(to),
+            links,
+        });
+        Ok(())
+    }
+
+    /// Ends the thread that runs and goes on with the one it was forked from. `false`, with nothing done, where no thread waits past the first `floor`.
+    pub(super) fn end_thread(&mut self, floor: usize) -> bool {
+        if self.threads.waiting() <= floor {
+            return false;
+        }
+        let Some(thread) = self.threads.pop() else {
+            return false;
+        };
+        for link in &thread.links {
+            self.heap.set_cell(link.original, link.kept);
+        }
+        self.frames = thread.frames;
+        self.position = Some(thread.resume);
+        true
+    }
+
+    /// Gives each captured variable back to the thread that waits where the fork no longer holds the local that stood in its place. It is called wherever the fork may have dropped a local, and costs a look at one length where no thread waits.
+    pub(super) fn release_links(&mut self) {
+        let Some(thread) = self.threads.waiting.last_mut() else {
+            return;
+        };
+        if thread.links.is_empty() {
+            return;
+        }
+        let frames = &self.frames;
+        let holds = |link: &Link| frames.captured(link.place) == Some(link.copy);
+        if thread.links.iter().all(holds) {
+            return;
+        }
+        let (kept, dropped): (Vec<Link>, Vec<Link>) =
+            mem::take(&mut thread.links).into_iter().partition(holds);
+        thread.links = kept;
+        for link in dropped {
+            self.heap.set_cell(link.original, link.kept);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, Packed, Scene, Statement};
+    use spark_program::{Address, Instruction, IntrinsicOp};
+
+    use crate::fixture::{address_where, number, run, vm};
+    use crate::value::SurfaceValue;
+    use crate::vm::{Ending, RunOptions, Status, Stop};
+
+    /// The statement `<- <name>`.
+    fn fork(name: &str) -> Statement {
+        Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym(name)])
+    }
+
+    #[test]
+    fn a_collection_while_a_fork_runs_keeps_what_the_waiting_thread_s_locals_hold() {
+        let mut packed = Packed::new();
+        packed.scene(&[
+            Statement::new(&[
+                Code::Int(1),
+                Code::True,
+                Code::MakeTable { pairs: 1 },
+                Code::Dup,
+                Code::call_std("watch", 1),
+                Code::Pop,
+                Code::local("held"),
+            ]),
+            fork("side"),
+            Statement::new(&[
+                Code::call_std("watched", 0),
+                Code::global("kept"),
+                Code::Nil,
+                Code::set("held"),
+                Code::call_std("churn", 0),
+                Code::Pop,
+                Code::call_std("watched", 0),
+                Code::global("freed"),
+                Code::Done,
+            ]),
+        ]);
+        packed.add_scene(Scene::named(
+            "side",
+            &[Statement::new(&[Code::call_std("churn", 0), Code::Pop])],
+        ));
+        let mut vm = vm(&packed);
+
+        run(&mut vm);
+
+        assert_eq!(vm.global("kept"), Ok(SurfaceValue::Bool(true)));
+        assert_eq!(vm.global("freed"), Ok(SurfaceValue::Bool(false)));
+    }
+
+    #[test]
+    fn a_thread_that_forks_itself_without_end_raises_an_overflow() {
+        let mut packed = Packed::new();
+        packed.scene(&[fork("start")]);
+        let mut vm = vm(&packed);
+
+        let ran = vm.run(&RunOptions::default());
+
+        assert!(matches!(
+            ran.stop,
+            Stop::Ended {
+                ending: Some(Ending::Error),
+                ..
+            }
+        ));
+        assert_eq!(ran.diagnostics[0].message, "stack overflow");
+        assert_eq!(vm.story.threads.waiting(), 0);
+    }
+
+    #[test]
+    fn a_thread_that_runs_out_leaves_the_story_past_the_statement_that_forked_it() {
+        let mut packed = Packed::new();
+        packed.scene(&[fork("side"), Statement::new(&[Code::Done])]);
+        let nothing = Statement::new(&[Code::Nil, Code::Pop]);
+        packed.add_scene(Scene::named("side", &[nothing]));
+        let mut vm = vm(&packed);
+        let thread = address_where(&vm, |code| matches!(code, Instruction::Thread { .. }));
+        let done = address_where(&vm, |code| matches!(code, Instruction::Done { .. }));
+
+        let to_the_end_of_the_fork = RunOptions {
+            steps: Some(5),
+            ..RunOptions::default()
+        };
+        vm.run(&to_the_end_of_the_fork);
+
+        let standing = vm.standing();
+        assert_eq!(standing.at, Some(done));
+        assert_eq!(standing.rests_after, Some(thread));
+    }
+
+    #[test]
+    fn a_run_pauses_inside_a_fork_and_the_next_goes_on_there_and_then_with_the_thread() {
+        let add = |amount: i32| {
+            Statement::new(&[
+                Code::get("sum"),
+                Code::Int(10),
+                Code::Intrinsic(IntrinsicOp::Multiply),
+                Code::Int(amount),
+                Code::Intrinsic(IntrinsicOp::Add),
+                Code::set("sum"),
+            ])
+        };
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[Code::Int(0), Code::global("sum")]));
+        packed.scene(&[fork("side"), add(2), Statement::new(&[Code::Done])]);
+        packed.add_scene(Scene::named("side", &[add(1)]));
+        let mut vm = vm(&packed);
+        let thread = address_where(&vm, |code| matches!(code, Instruction::Thread { .. }));
+        let after_the_fork = Address::new(thread.chunk(), 4);
+        let one = RunOptions {
+            steps: Some(1),
+            ..RunOptions::default()
+        };
+
+        let mut stacks = Vec::new();
+        for _ in 0..4 {
+            assert_eq!(vm.run(&one).stop, Stop::StepLimit);
+            assert_eq!(vm.standing().status, Status::Paused);
+            stacks.push(vm.stack());
+        }
+        run(&mut vm);
+
+        for stack in stacks {
+            assert_eq!((stack.len(), stack[0]), (2, after_the_fork));
+        }
+        assert_eq!(vm.global("sum"), Ok(number(12.0)));
+        assert_eq!(vm.stack(), []);
+    }
+}

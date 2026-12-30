@@ -54,7 +54,7 @@ describe("layout verbs the engine does not handle", () => {
     await flushMicrotasks();
 
     expect(ui._mountedLayouts.has("hud")).toBe(false);
-    expect(ui.openedLayoutsAfter([unknownVerb("reveal")])).toEqual(["main"]);
+    expect(ui.openedLayoutsAfter([unknownVerb("reveal")])).toEqual(["stage", "main", "curtain"]);
     expect(
       h.snapshotFiltered("ui/create").map((m: any) => m.params?.name),
     ).not.toContain("hud");

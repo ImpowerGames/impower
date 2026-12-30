@@ -204,7 +204,7 @@ ${START}`;
 
   test("but not #kind on a cast's template, which takes lines as a stream's does", () => {
     const cast = (kind: string) =>
-      found(`layout stage {\n  cast {\n    template.actor #kind=${kind} { text }\n  }\n}\n${START}`).map(({ code }) => code);
+      found(`layout phone {\n  cast {\n    template.actor #kind=${kind} { text }\n  }\n}\n${START}`).map(({ code }) => code);
     expect(cast("dialogue")).toEqual([]);
     expect(cast("dialogue,action")).toEqual(["kind-prop-value"]);
   });
@@ -317,19 +317,19 @@ layout duel {
       ["undeclared-line-target", "kind-prop-place"],
       [],
       [],
-      ["write-target", "variant-layouts", "variant-layouts"],
-      ["write-target", "kind-prop-place"],
-      ["unresolved-variable", "write-target", "kind-prop-place", "kind-prop-value"],
+      ["unknown-write-target", "variant-layouts", "variant-layouts"],
+      ["unknown-write-target", "kind-prop-place"],
+      ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-value"],
       [
         "unresolved-variable",
         "content-component-name",
         "undeclared-line-target",
-        "write-target",
+        "unknown-write-target",
         "kind-prop-place",
         "kind-prop-place",
         "kind-prop-value",
       ],
-      ["unresolved-variable", "content-component-name", "write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
+      ["unresolved-variable", "content-component-name", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
     ]);
   });
 });

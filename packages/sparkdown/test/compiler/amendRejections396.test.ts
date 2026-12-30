@@ -144,14 +144,14 @@ describe("a header that cannot be used", () => {
   });
 
   test.each([
-    ["override view.main {", "`view` is not a known kind of definition."],
-    ["replace view.main {", "`view` is not a known kind of definition."],
-    ["override view {", "`view` is not a known kind of definition."],
-    ["replace view {", "`view` is not a known kind of definition."],
+    ["override view.main {", coded("unknown-override-kind", { kind: "view" })],
+    ["replace view.main {", coded("unknown-replace-kind", { kind: "view" })],
+    ["override view {", coded("unknown-override-kind", { kind: "view" })],
+    ["replace view {", coded("unknown-replace-kind", { kind: "view" })],
     ["replace view main {", coded("unread-amend-header", { mode: "replace", header: "replace view", form: "replace view.main { … }" })],
     ["override view main {", coded("unread-amend-header", { mode: "override", header: "override view", form: "override view.main { … }" })],
-    ["override script.main {", "`script` is not a known kind of definition."],
-    ["replace script.main {", "`script` is not a known kind of definition."],
+    ["override script.main {", coded("unknown-override-kind", { kind: "script" })],
+    ["replace script.main {", coded("unknown-replace-kind", { kind: "script" })],
   ])("%j names no kind and changes nothing", (header, report) => {
     const program = compile(`${header}\n  price = 9\n}`);
     expect(errorsOf(program)).toEqual([]);
@@ -170,9 +170,9 @@ describe("a header that cannot be used", () => {
       expect(partsChangedBy(program, plain).filter((part) => part !== "story"), block).toEqual([]);
       return warningsOf(program).map(([, message]) => message);
     };
-    expect(shown("override view.main {\n  price = 9\n}")).toEqual(["`main` is not a known view."]);
-    expect(shown("replace view.main {\n  prise = 9\n}")).toEqual(["`main` is not a known view."]);
-    expect(shown("replace hud {\n}")).toEqual([expect.stringContaining("`hud` is not a known kind of definition.")]);
+    expect(shown("override view.main {\n  price = 9\n}")).toEqual([coded("amend-target", { name: "main", kind: "view" })]);
+    expect(shown("replace view.main {\n  prise = 9\n}")).toEqual([coded("amend-target", { name: "main", kind: "view" })]);
+    expect(shown("replace hud {\n}")).toEqual([coded("unknown-replace-kind", { kind: "hud" })]);
   });
 
   test("changes something when it can be used", () => {

@@ -10,12 +10,12 @@ const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -258,7 +258,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout stage {
   left {
     portrait #clear {
       image
@@ -314,7 +314,7 @@ end
 
   test("closing the layout that holds an exiting picture releases its claim without a report (#2777 round 2)", async () => {
     const h = await pairExiting();
-    await h.game.module.ui.closeLayout("main", undefined, true);
+    await h.game.module.ui.closeLayout("stage", undefined, true);
     await flushMicrotasks(20);
     expect(h.game.module.ui.findIds("portrait")).toEqual([]);
     expect(marked(h)).toEqual([]);
@@ -323,7 +323,7 @@ end
 
   test("a report that arrives after its picture's layout was closed changes nothing (#2777 round 3)", async () => {
     const h = await pairExiting();
-    await h.game.module.ui.closeLayout("main", undefined, true);
+    await h.game.module.ui.closeLayout("stage", undefined, true);
     await flushMicrotasks(20);
     expect(claims(h)).toBe(0);
     const before = wire(h.messages).filter((m: any) => m?.method === "ui/showing").length;

@@ -22,13 +22,15 @@ import { defineReader } from "../../src/compiler/lower/define/defineReader";
 import { loweringDiagnostics } from "../../src/compiler/diagnostics/loweringDiagnostics";
 import { LANGUAGE_NAME } from "../../src/compiler/types/documentTypes";
 import { rangeContains } from "../../src/compiler/diagnostics/compilerDiagnostics";
-import { isStartSceneMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import startScene from "../../src/compiler/validators/statement/startScene.diagnostics";
+import startSceneParameters from "../../src/compiler/validators/script/startSceneParameters.diagnostics";
 import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { STORE_SYNTAX } from "../../src/compiler/validators/syntax/storeSyntax";
 import { listAreas, readArea } from "../corpus/caseFiles";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { PortedTypeChecks } from "../typecheck/compiledTypes";
+import { reportText } from "../reportText";
 
 export type BaselineFile = [uri: string, name: string, ext: string, languageId: string, version: number, text: string];
 
@@ -62,7 +64,7 @@ export function luauCorpusCompile(name: string, text: string): BaselineCompile {
 
 const TYPE_VARIABLE_ID = /\*([a-z]+)-\d+\*/g;
 
-const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);
+const messageOf = (d: SparkDiagnostic) => (reportText(d));
 
 export const describeDiagnostic = (uri: string, d: SparkDiagnostic): string =>
   `${uri} ${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${d.severity ?? ""} ${d.code ?? ""} ${messageOf(d).replace(TYPE_VARIABLE_ID, "*$1-#*")}`;
@@ -303,7 +305,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       errorsBefore.set(
         scriptUri,
         (program.diagnostics?.[scriptUri] ?? []).filter(
-          (d) => d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(String(d.code)) && !isStartSceneMessage(messageOf(d)),
+          (d) => d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(String(d.code)) && ![startScene, startSceneParameters].some((table) => Object.hasOwn(table, String(d.code))),
         ),
       );
     }

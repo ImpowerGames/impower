@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { reportText } from "../reportText";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
@@ -66,8 +67,7 @@ function errorsFrom(compiler: SparkdownCompiler): string[] {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === DiagnosticSeverity.Error)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
-      return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
+      return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${reportText(d)}`;
     })
     .sort();
 }
@@ -88,7 +88,7 @@ describe.each(WORDS)("`%s` before an index is a name (I-4014)", (word) => {
     }
     const text = place("WORD[1]");
     if (name === STORY_LINE) {
-      expect(errorsOf(spell(text, word))).toEqual([expect.stringContaining(`To show this line as text, write \`\\${word}[1]\`.`)]);
+      expect(errorsOf(spell(text, word))).toEqual([expect.stringContaining(`"escaped":"\`\\\\${word}[1]\`"`)]);
     } else {
       expect(errorsOf(spell(text, word))).toEqual(errorsOf(spell(text, control)).map(asWord));
     }

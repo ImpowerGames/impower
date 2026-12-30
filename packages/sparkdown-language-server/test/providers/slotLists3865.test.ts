@@ -64,7 +64,7 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
   ])("%s", (_, menu, expected) => {
     const { own, labels, detail } = offered(menu);
     expect(own).toEqual(expected);
-    expect(labels.filter((label) => ["main", "loading", "ending"].includes(label))).toEqual([]);
+    expect(labels.filter((label) => ["stage", "main", "curtain", "loading", "ending"].includes(label))).toEqual([]);
     expect(detail(expected[0]!)).toBe("layout");
   });
 
@@ -72,6 +72,8 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
     ["in the layout's body", "layout menu {\n  sl@1\n}", true],
     ["inside an element", "layout menu {\n  panel {\n    @1\n  }\n}", true],
     ["in a layout the engine manages", "layout main {\n  sl@1\n}", false],
+    ["in the layout of the pictures", "replace layout stage {\n  sl@1\n}", false],
+    ["in the layout of the fade", "replace layout curtain {\n  sl@1\n}", false],
   ])("the word itself is offered where a layout can hold a list: %s", (_, menu, expected) => {
     const { labels } = offered(menu);
     expect(labels).toContain("text");
@@ -113,6 +115,8 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
     ["after a name, where a bar belongs", "layout menu {\n  slot { home @1 }\n}"],
     ["in a component's `slot`", "component card {\n  slot { @1 }\n}"],
     ["in `main`", "replace layout main {\n  slot { @1 }\n}"],
+    ["in `stage`", "replace layout stage {\n  slot { @1 }\n}"],
+    ["in `curtain`", "replace layout curtain {\n  slot { @1 }\n}"],
   ])("offers nothing %s", (_, block) => {
     expect(offered(block).labels).toEqual([]);
   });

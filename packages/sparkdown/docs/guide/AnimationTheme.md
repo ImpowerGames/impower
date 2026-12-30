@@ -229,7 +229,8 @@ end
 - The transition plays in place of the line's own show and hide: the arriving
   picture gets its `on_show` animation and the picture leaving its `on_hide`
   animation. Its other parts, such as the `screen` pulse of `screenfade`, play
-  on their own layers.
+  on their own layers. The `screen` layer is in the built-in `curtain` layout, so
+  it is there whatever your own `main` holds.
 - The line's `over` stretches the whole transition to that length, `after`
   delays it and `ease` eases it. With none of them, each of its animations
   plays its declared timing.

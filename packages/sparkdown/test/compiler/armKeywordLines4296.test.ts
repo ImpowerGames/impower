@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { KEYWORD_LINE_CODE } from "../../src/compiler/types/diagnosticTypes";
-import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FIRST_KEYWORD } from "../../src/compiler/syntax/storyBlocks";
 import { CaseProgram } from "../corpus/CaseProgram";
 import { CorpusStory } from "../corpus/CorpusStory";
 import { compileScript, programSession, recordedScript, storyRun } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const PRELUDE = ["store n = 0", "store x = true", "define character.GUIDE {", '  name = "Guide"', "}", ""];
 
@@ -34,8 +33,6 @@ const scriptOf = (flow: string, bodies: string[][]) =>
 
 const oneScript = (flow: string, body: string[]) => [...PRELUDE, ...FLOWS[flow]!(body, "start"), ...OTHER].join("\n");
 
-const messageOf = ({ message }: SparkDiagnostic) => (typeof message === "string" ? message : message.value);
-
 const problemsIn = (text: string, program: SparkProgram = compileScript(text).program) =>
   Object.values(program.diagnostics ?? {})
     .flat()
@@ -44,7 +41,7 @@ const problemsIn = (text: string, program: SparkProgram = compileScript(text).pr
       const lines = text.split("\n").slice(start.line, end.line + 1);
       lines[lines.length - 1] = lines.at(-1)!.slice(0, end.character);
       const marked = lines.join("\n").slice(start.character);
-      return JSON.stringify([problem.code, problem.severity, messageOf(problem), marked.replace(/\n\s*/g, "\n")]);
+      return JSON.stringify([problem.code, problem.severity, reportText(problem), marked.replace(/\n\s*/g, "\n")]);
     })
     .sort();
 
@@ -211,24 +208,24 @@ describe("what a keyword after an arm's mark does (I-4296)", () => {
     expect(targets).toHaveLength(shown.filter((shownText) => shownText !== "" && !line.startsWith("GUIDE")).length + (line.startsWith("GUIDE") ? 1 : 0));
   });
 
-  const REFUSED: [line: string, below: string[], marked: string, message: string][] = [
-    ["done with that.", [], "done with that.", "To show this line as text, write `\\done with that.`."],
-    ["label spot Hello.", [], "Hello.", "Write `Hello.` on the next line."],
-    ["do not go.", [], "do not go.", "To show this line as text, write `\\do not go.`."],
-    ["if you dare, come in.", [], "if you dare, come in.", "To show this line as text, write `\\if you dare, come in.`."],
-    ["if x then Hello.", ["end"], "Hello.", "Write `Hello.` on the next line."],
-    ["if x then n = 0 end", [], "n = 0 end", "Put each part of the block on a line of its own."],
-    ["queue | One. | Two. end", [], "| One. | Two. end", "Put each part of the block on a line of its own."],
-    ["scene two", [], "scene two", "`scene` opens a scene, and a scene can't start on an arm's line. To show this line as text, write `\\scene two`."],
-    ["scene two begins.", [], "scene two begins.", "`scene` opens a scene, and a scene can't start on an arm's line. To show this line as text, write `\\scene two begins.`."],
-    ["branch two", [], "branch two", "`branch` opens a branch, and a branch can't start on an arm's line. To show this line as text, write `\\branch two`."],
-    ["branch offices close. // note", [], "branch offices close.", "`branch` opens a branch, and a branch can't start on an arm's line. To show this line as text, write `\\branch offices close.`."],
+  const REFUSED: [line: string, below: string[], marked: string, report: string][] = [
+    ["done with that.", [], "done with that.", coded("text-starts-with-done", { escaped: "`\\done with that.`" })],
+    ["label spot Hello.", [], "Hello.", coded("text-after-keyword", { header: "label spot", text: "`Hello.`" })],
+    ["do not go.", [], "do not go.", coded("text-starts-with-block-keyword", { keyword: "do", escaped: "`\\do not go.`" })],
+    ["if you dare, come in.", [], "if you dare, come in.", coded("text-starts-with-if", { escaped: "`\\if you dare, come in.`" })],
+    ["if x then Hello.", ["end"], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["if x then n = 0 end", [], "n = 0 end", coded("block-after-keyword-part", { part: "then", keyword: "if" })],
+    ["queue | One. | Two. end", [], "| One. | Two. end", coded("block-after-keyword", { header: "queue" })],
+    ["scene two", [], "scene two", coded("scene-on-arm-line", { escaped: "`\\scene two`" })],
+    ["scene two begins.", [], "scene two begins.", coded("scene-on-arm-line", { escaped: "`\\scene two begins.`" })],
+    ["branch two", [], "branch two", coded("branch-on-arm-line", { escaped: "`\\branch two`" })],
+    ["branch offices close. // note", [], "branch offices close.", coded("branch-on-arm-line", { escaped: "`\\branch offices close.`" })],
   ];
 
-  test.each(PLACES.flatMap(([set, flow]) => REFUSED.map((row) => [row[0], set, flow, row] as const)))("`%s` after %s in %s is one error", (_line, set, flow, [line, below, marked, message]) => {
+  test.each(PLACES.flatMap(([set, flow]) => REFUSED.map((row) => [row[0], set, flow, row] as const)))("`%s` after %s in %s is one error", (_line, set, flow, [line, below, marked, report]) => {
     for (const more of [[], ["Below."]]) {
       const problems = problemsIn(oneScript(flow, armWith(set, true, [line, ...below, ...more]))).map((problem) => JSON.parse(problem));
-      expect(problems).toEqual([[KEYWORD_LINE_CODE, 1, expect.stringContaining(message), marked]]);
+      expect(problems).toEqual([[report.split(" ")[0], 1, report, marked]]);
     }
   });
 
@@ -260,7 +257,7 @@ describe("what a keyword after an arm's mark does (I-4296)", () => {
     ['"a\\x"', "validation"],
   ])("a report about the arm's name `%s` stays beside the error", (name, code) => {
     const text = oneScript("a scene", ["match n", `  | ${name} => done with that.`, "end"]);
-    expect(problemsIn(text).map((problem) => JSON.parse(problem)[0]).sort()).toEqual([code, KEYWORD_LINE_CODE].sort());
+    expect(problemsIn(text).map((problem) => JSON.parse(problem)[0]).sort()).toEqual([code, "text-starts-with-done"].sort());
   });
 });
 

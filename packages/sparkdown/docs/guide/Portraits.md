@@ -239,16 +239,14 @@ The editor's autocomplete, after you type `:`, lists only the options this portr
 
 ## How long a portrait stays
 
-A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` layout. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
+A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in [`stage` layout](./Layouts.md#the-stage-and-the-curtain). That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
 
-In a `main` layout of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
+In a `stage` layout of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
 
 ```sparkdown
-replace layout main {
-  stage {
-    backdrop { image }
-    portrait #clear { image }
-  }
+replace layout stage {
+  backdrop { image }
+  portrait #clear { image }
 }
 ```
 
@@ -529,7 +527,8 @@ A picture drawn on a canvas follows these rules:
 A `mask` element shows the outline of the picture written to its element, as a shadow behind a portrait does. The outline is cut from the `mask` element's child, so the fill goes on `> *`, while the opacity and offset go on the `mask` element itself. A fill set on the `mask` element itself shows as a full rectangle:
 
 ```
-replace layout main {
+replace layout stage {
+  backdrop { image }
   portrait #clear {
     mask.shadow
     image

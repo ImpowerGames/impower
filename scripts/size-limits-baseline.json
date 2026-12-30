@@ -118,8 +118,8 @@
     "max-lines-per-function": 108
   },
   "packages/spark-web-player/src/main/workers/installPlayerWorker.ts": {
-    "max-lines": 1189,
-    "max-lines-per-function": 1064,
+    "max-lines": 1153,
+    "max-lines-per-function": 1022,
     "complexity": 28
   },
   "packages/spark-web-player/src/main/workers/installWorkspaceWorker.ts": {
@@ -131,9 +131,6 @@
   "packages/spark-web-player/src/route/RouteViews.tsx": {
     "max-lines-per-function": 322,
     "complexity": 42
-  },
-  "packages/spark-web-player/src/route/StartingValuesViews.tsx": {
-    "max-lines-per-function": 113
   },
   "packages/spark-web-player/src/synth/ArpeggioSteps.tsx": {
     "max-lines-per-function": 132

@@ -1,4 +1,4 @@
-import { unresolvedVariable } from "../../../../../compiler/types/diagnosticTypes";
+import { unresolvedVariable } from "../../../../../compiler/diagnostics/unresolvedNames";
 import {
   isStdLibConstantName,
   isStdLibFunctionName,
@@ -46,8 +46,8 @@ export function reportCapture(
   if (writtenAt.length === 0 || name === VARARGS_LOCAL_NAME || isLibraryName(name) || mayHoldValueAt(name, capture, story, place)) return;
   const found = new Path([new Identifier(name)]).ResolveFromContext(capture);
   if (!found) {
-    const { message, detail } = unresolvedVariable(name);
-    for (const place of writtenAt) if (!place.isTypeChecked) capture.Error(message, place, true, capture, detail);
+    const { message, isWarning, detail } = unresolvedVariable(name);
+    for (const place of writtenAt) if (!place.isTypeChecked) capture.Error(message, place, isWarning, capture, detail);
     return;
   }
   const flow = asOrNull(found, FlowBase);

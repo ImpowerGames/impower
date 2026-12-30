@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, isCoded, reportText } from "../reportText";
 
 const ROOT = "file:///repo/game/";
 const MAIN_URI = `${ROOT}main.sd`;
 const SUB_MAIN_URI = `${ROOT}sub/main.sd`;
-const COLLISION_HINT = "Asset name collision";
 
 const msg = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d ?? {});
 
 const collisionsOn = (program: any, uri: string): any[] =>
   (program.diagnostics?.[uri] ?? []).filter((d: any) =>
-    msg(d).includes(COLLISION_HINT),
+    isCoded(msg(d), "asset-collision", "asset-collision-in-file"),
   );
 
 const assetFile = (uri: string, type = "image"): File => {
@@ -114,7 +114,7 @@ describe("assets scoped to the project of the compiled script", () => {
     expect(collisionsOn(program, a)).toHaveLength(1);
     expect(collisionsOn(program, b)).toHaveLength(0);
     expect(msg(collisionsOn(program, a)[0])).toBe(
-      "Asset name collision: `forest` (image) is provided by more than one file.\n`backgrounds/forest.png` and `scripts/chapters/forest.png` share the name, so a script that references `forest` is ambiguous. Rename or remove one of them.",
+      coded("asset-collision-in-file", { name: "forest", type: "image", paths: "`backgrounds/forest.png`", path_last: "scripts/chapters/forest.png" }),
     );
   });
 
@@ -156,7 +156,7 @@ describe("assets scoped to the project of the compiled script", () => {
       const other = root === ROOT ? `${ROOT}sub/` : ROOT;
       expect(JSON.stringify(mia)).not.toContain(`${other}assets/mia/`);
       for (const diagnostics of Object.values(program.diagnostics ?? {})) {
-        expect(diagnostics.filter((d: any) => msg(d).includes(COLLISION_HINT)))
+        expect(diagnostics.filter((d: any) => isCoded(msg(d), "asset-collision", "asset-collision-in-file")))
           .toHaveLength(0);
       }
     }

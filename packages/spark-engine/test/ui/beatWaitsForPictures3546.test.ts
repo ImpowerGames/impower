@@ -28,10 +28,12 @@ define style.told {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait {
     image
   }
+}
+layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -127,12 +129,10 @@ const SAME_BOX = `define character.mia {
   name = "MIA"
 }
 
-layout main {
-  stage {
-    cast {
-      template.actor {
-        portrait #clear { image }
-      }
+replace layout stage {
+  cast {
+    template.actor {
+      portrait #clear { image }
     }
   }
 }

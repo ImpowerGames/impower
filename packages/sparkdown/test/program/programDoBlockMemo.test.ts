@@ -5,12 +5,13 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { expectCompilesAsCold } from "./coldParity";
 import { MAIN_URI, programSession } from "./programHarness";
 import { unknownGlobalsIn } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const diagnosticsOf = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character} ${message}`;
     })
     .sort();
@@ -48,9 +49,9 @@ function replay(start: string, edits: [string, string][]) {
 }
 
 const BODY_DIAGNOSTICS = [
-  "9:10 Cannot find item or path named `t.a`",
-  "9:16 Cannot find variable named `i`",
-  "9:4 Cannot find variable named `t`",
+  `9:10 ${coded("unresolved-path", { path: "t.a" })}`,
+  `9:16 ${coded("unresolved-variable", { name: "i" })}`,
+  `9:4 ${coded("unresolved-variable", { name: "t" })}`,
 ];
 
 describe("a do block served from its memo reports its body's diagnostics (#1846)", () => {

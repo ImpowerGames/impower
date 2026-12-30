@@ -1,34 +1,6 @@
 variables:
   LUAU_SHARED_UNTIL_ACCESS_SUFFIX: "(?:{{WS}}*(?:[.:]{{WS}}*{{LUAU_IDENTIFIER}}|\\[[^\\]\\n]*\\]))"
   _LUAU_SHARED_EXPORTED_TYPE_PREFIX_: "(?:(export){{LUAU_NAME_END}}({{WS}}*))"
-  # lookaround: LuauFunctionAccessor owns a colon followed by a method call; LuauAccessPath must leave that suffix to it.
-  LUAU_SHARED_PATH_NO_METHOD_CALL: "(?!{{WS}}*[:]{{WS}}*{{LUAU_IDENTIFIER}}{{LUAU_SHARED_PATH_TRIVIA}}*{{LUAU_FUNCTION_CALL_START}})"
-  # lookaround: LuauChainedPropertyAccess and LuauChainedFunctionCall keep member and call continuations inside the path.
-  # A name goes on the path only right after its accessor: after whitespace
-  # it begins the next statement (`Hello there`), which no path reads on to.
-  LUAU_SHARED_PATH_NO_CONTINUATION: "(?!{{LUAU_IDENTIFIER}}|{{WS}}*{{LUAU_PATH_BLOCK_COMMENTS}}{{LUAU_SHARED_PATH_CONTINUATION}})"
-  LUAU_PATH_BLOCK_COMMENTS: (?:{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}*)
-  # lookaround: a line that begins with a bar begins an arm, which
-  # `LuauAlternatorSeparator` reads (`LuauSparkdownAlternatorArmLines`), so an
-  # operator waiting for its operand ends at that line's start instead of
-  # reading on to the bar, which no operand can begin with.
-  LUAU_ARM_LINE_AHEAD: ^(?={{WS}}*[|])
-  # lookaround: LuauTypeAnnotationOperation owns a declaration's colon; LuauAccessPath must yield before the annotation.
-  LUAU_SHARED_PATH_TYPE_ANNOTATION_AHEAD: "(?={{WS}}*{{LUAU_TYPE_ANNOTATION_OPERATOR}})"
-  LUAU_SHARED_PATH_CONTINUATION: "(?:{{LUAU_ACCESSOR_OPERATOR}}|{{LUAU_INDEXER_START}})"
-  LUAU_SHARED_PATH_END_KEYWORDS: "(?:{{LUAU_BINARY_OPERATORS}}|{{LUAU_TERMINATOR_KEYWORDS}})"
-  LUAU_SHARED_PATH_TRIVIA: "(?:{{LUAU_BLOCK_COMMENT_ON_LINE}}|{{WS}})"
-  # lookaround: LuauEndKeyword and LuauUntilKeyword own terminators rather than identifier paths.
-  LUAU_SHARED_PATH_KEYWORD_GUARD: "(?!{{LUAU_TERMINATOR_KEYWORDS}})"
-  # lookaround: LuauThenExpression owns then; LuauOperatorMissingOperand must not report the clause delimiter as an operand.
-  LUAU_SHARED_MISSING_OPERAND_WORDS: "(?:and|or|not|if(?!{{WS}}*then{{LUAU_NAME_END}}))"
-  # lookaround: LuauIfBlock owns statement clauses on the next line; LuauTernaryExpression must yield to them.
-  LUAU_SHARED_TERNARY_NEXT_LINE_GUARD: "(?!{{WS}}*{{LUAU_IF_BLOCK_KEYWORDS}})"
-  # lookaround: LuauElseifBlock owns elseif; LuauTernaryExpression must not treat its suffix as a separate if.
-  LUAU_SHARED_NOT_ELSEIF: "(?<!{{LUAU_NAME_START_BEHIND}}elseif)"
-  LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS: "(?:end|until)"
-  LUAU_SHARED_TERNARY_CONTEXT: "(?:{{AFTER_LUAU_TERNARY_PRECEDING_TOKEN}}|{{LUAU_TERNARY_WITH_ELSE_AHEAD}})"
-  LUAU_SHARED_PROPERTY_CHAIN_START: "(?:[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})"
   _LUAU_SHARED_SEQUENTIAL_MODIFIER_PREFIX_: "(?:({{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}})({{WS}}*))"
   # lookaround: a head that read no word leaves the word to LuauAccessPath.
   LUAU_AFTER_SEQUENTIAL_HEAD: "(?<=[a-zA-Z0-9_])"
@@ -42,14 +14,6 @@ variables:
   LUAU_SHARED_THEN_NEXT_LINE_GUARD: "(?!{{WS}}*{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_EXPRESSION_LINE_CONTINUATION}})"
   LUAU_SHARED_THEN_ARM_END: "(?:else{{LUAU_NAME_END}}|elseif{{LUAU_NAME_END}}|[)}\\],;])"
   LUAU_SHARED_THEN_ARM_CLOSER: "(?:{{BEAT}}|{{WS}}*{{LUAU_SHARED_THEN_ARM_END}}|{{WS}}+{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})"
-  LUAU_SHARED_PATH_OR_CALL_CONTINUATION: "(?:{{LUAU_ACCESSOR_OPERATOR}}{{WS}}*{{LUAU_IDENTIFIER}}|{{LUAU_DANGLING_ACCESSOR_START}}|{{LUAU_FUNCTION_CALL_START}}|\\[|{{LUAU_LINE_CONTINUATION_OPERATOR}})"
-  # lookaround: LuauThenExpression and LuauLineContinuation keep then and operator continuations inside the condition.
-  LUAU_SHARED_TERNARY_CONDITION_LINE_END: "(?!{{WS}}*then{{LUAU_NAME_END}}|{{LUAU_EXPRESSION_LINE_CONTINUATION}})"
-  # lookaround: LuauTypeofFunction owns typeof calls; LuauVariableAssignment must not mistake typeof for a binding name.
-  LUAU_SHARED_NOT_TYPEOF: "(?!typeof{{LUAU_NAME_END}})"
-  # lookaround: LuauTypeAnnotationOperation and LuauAssignmentOperation own annotations and values; LuauVariableAssignment must yield before either.
-  LUAU_SHARED_VARIABLE_HEAD_END: "(?:[,]|[=](?![=])|[:](?![:])(?!{{WS}}*{{LUAU_SHARED_NOT_TYPEOF}}{{LUAU_IDENTIFIER}}{{WS}}*[(])|--|\\n|\\r|$)"
-  LUAU_SHARED_DIVERT_DOTTED_PART: "(?:[.]{{IDENTIFIER}})"
   # lookaround: LuauIfBlock, LuauRepeatLoop and the bodies' end patterns
   # own the four closers, which can close a block the unread run cannot
   # see, so LuauUnreadName and LuauUnreadCharacter leave them to those
@@ -58,13 +22,6 @@ variables:
   LUAU_BRANCH_OR_UNTIL: (?:(?:else|elseif|until){{LUAU_NAME_END}})
   LUAU_UNTIL: (?:until{{LUAU_NAME_END}})
   LUAU_END_OR_BRANCH: (?:(?:end|else|elseif){{LUAU_NAME_END}})
-  # lookaround: `LUAU_TYPECAST_OPERATOR` owns `::`, and `LuauTypeAnnotationOperation` keeps every other `:` no name follows (`t: = 2`, `{x:}`), whose missing method name the validator reports there; read only inside `LuauAccessPath`'s `end:` lookahead, which hands this `:` to `LuauTableMethodColon` (GRAMMAR.md §10.1, the end carrying the load).
-  LUAU_COLON_BEFORE_NO_NAME: (?:[:](?![:])(?={{WS}}*[0-9"']))
-  # lookaround: read only in `LuauExpressionKeywordMethodAccessor`'s negative lookbehind, with no lookaround of its own.
-  LUAU_TYPE_OPERATOR_BEHIND: (?:(?:[|&:]|->){{WS}}*)
-  # lookaround: `LuauLoopHeaderMethodColon`, `LuauIfHeaderMethodColon` and `LuauExpressionKeywordMethodAccessor` read a `:` before `do` or `then`; `LuauKeywordMethodAccessor`, which a type tries before its stray-colon token, steps aside for them.
-  LUAU_KEYWORD_NOT_HEADER_END: (?:(?!{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}){{LUAU_KEYWORD}})
-  LUAU_NOT_SQUARE_BRACKET_CLOSER: (?:{{LUAU_CLOSER}}|[)}])
   # lookaround: an `end` that a letter outside ASCII continues is a key (`endé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the rules around it to end before.
   LUAU_DEFINE_END_WORD: (?:end{{LUAU_NAME_END}}(?!\p{L}))
   # lookaround: an `end` on the line of a define's `{`, with no `}` after it there, follows a define left without its `}` (`if a then define X { end`), and the block around the define takes it; the rival is `LuauStrayCloser`, which reads an `end` that a `}` follows (`define X { a = 1 end }`). The second group of the begin of the body, the block or the table holds its line up to its `{` when the define opens on that line and an `end` follows there (`_LUAU_DEFINE_LINE_IN_GROUP_2_`), so `(?!\2)`, which an empty group fails, asks for such a line, and the lookbehind for the same one.
@@ -106,30 +63,19 @@ variables:
   LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})(?!{{WS}}*(?:[)}\]]{{LUAU_DEFINE_TYPE_REST}}*)+[>])
   LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES: (?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)
   LUAU_DEFINE_TYPE_REST: (?:[,;]|{{LUAU_DEFINE_UNFINISHED_TYPE_PART}})
-  LUAU_GLUED_KEYWORD: (?:(?:then|do|end|else|elseif|until){{LUAU_NAME_END}})
   LUAU_UNREAD_SYMBOL: (?:\.\.\.|\.\.=|//=|\.\.|::|==|~=|<=|>=|\+=|-=|\*=|/=|%=|\^=|->|//|&&|\|\||!=)
   # lookaround: LuauAttribute and LuauAttributeList own an `@` before an identifier or `[`; LuauUnreadableCharacter, last in its rules' patterns, must leave that `@` to them, and no order of patterns can, since it is the catch-all for what they decline. An `@` before a keyword opens neither.
   LUAU_UNREADABLE_CHARACTER: (?:[$!?%^|~\[\\]|@(?![\[]|{{LUAU_IDENTIFIER}})|[^\x00-\x7F])
 
   LUAU_SCOPE_MODIFIERS: ["store", "local", "const"]
   LUAU_DECLARE_KEYWORDS: ["declare"]
-  LUAU_END_KEYWORDS: ["end"]
   LUAU_CONDITIONAL_ALTERNATOR_KEYWORDS: ["match", "plural"]
-  LUAU_FLOW_BLOCK_KEYWORDS: ["do", "if", "for", "while", "repeat"]
-  LUAU_IF_BLOCK_KEYWORDS: ["then", "elseif", "else"]
   LUAU_IF_BRANCH_END_KEYWORDS: ["end", "elseif", "else"]
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
   LUAU_LOOP_BLOCK_KEYWORDS: ["break", "continue"]
-  LUAU_BREAK_KEYWORDS: ["break"]
-  LUAU_ITERATOR_KEYWORDS: ["in"]
-  LUAU_REPEAT_BLOCK_KEYWORDS: ["until"]
-  LUAU_JUMP_KEYWORDS: ["goto"]
-  LUAU_RETURN_KEYWORDS: ["return"]
-  LUAU_MODULE_KEYWORDS: ["export"]
   LUAU_FILE_SPARKDOWN_WORDS: ["define", "store", "layout", "component"]
   LUAU_AMEND_KEYWORDS: ["override", "replace"]
   LUAU_MATCH_CASE_END_KEYWORDS: ["case", "else", "end"]
-  LUAU_TERNARY_PRECEDING_KEYWORDS: (?:return|and|or|not|then|else|if|elseif|while|until|in)
   LUAU_UNTIL_CONDITION_END_KEYWORDS:
     - "until"
     - "if"
@@ -163,137 +109,15 @@ variables:
     - "while"
     - "repeat"
     - "for"
-  LUAU_RESERVED_WORDS:
-    [
-      "and",
-      "break",
-      "continue",
-      "do",
-      "else",
-      "elseif",
-      "end",
-      "false",
-      "for",
-      "function",
-      "if",
-      "in",
-      "local",
-      "nil",
-      "not",
-      "or",
-      "repeat",
-      "return",
-      "then",
-      "true",
-      "until",
-      "while",
-    ]
-  LUAU_NON_EXPRESSION_KEYWORDS:
-    [
-      "and",
-      "break",
-      "do",
-      "else",
-      "elseif",
-      "end",
-      "for",
-      "in",
-      "local",
-      "or",
-      "repeat",
-      "return",
-      "then",
-      "until",
-      "while",
-    ]
-  LUAU_GLOBAL_DECLARATION_KEYWORDS: ["define", "override", "replace"]
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
   LUAU_LOCAL_DECLARATION_KEYWORDS: ["local", "const", "function"]
-  LUAU_STANDARD_LIB_GLOBALS: ["_G", "_VERSION"]
-  LUAU_STANDARD_LIB_CONSTANTS: [
-      "bit32",
-      "coroutine",
-      "debug",
-      "math",
-      "os",
-      "string",
-      "table",
-      "task",
-      "utf8",
-      "buffer",
-      "vector",
-      "system",
-      "count",
-      "lang",
-      "plural",
-    ]
-  LUAU_STANDARD_LIB_FUNCTIONS:
-    [
-      "assert",
-      "collectgarbage",
-      "display",
-      "error",
-      "gcinfo",
-      "getfenv",
-      "getmetatable",
-      "ipairs",
-      "loadstring",
-      "newproxy",
-      "next",
-      "pairs",
-      "pcall",
-      "print",
-      "rawequal",
-      "rawset",
-      "require",
-      "select",
-      "setfenv",
-      "setmetatable",
-      "tonumber",
-      "tostring",
-      "type",
-      "typeof",
-      "unpack",
-      "warn",
-      "xpcall",
-    ]
-  LUAU_META_METHODS:
-    [
-      "__add",
-      "__call",
-      "__concat",
-      "__div",
-      "__eq",
-      "__index",
-      "__le",
-      "__len",
-      "__lt",
-      "__metatable",
-      "__mod",
-      "__mode",
-      "__mul",
-      "__newindex",
-      "__pow",
-      "__sub",
-      "__tostring",
-      "__unm",
-      "__iter",
-      "__idiv",
-    ]
-
-  LUAU_GLUEABLE_OPERAND_END: (?:[)\]}"'`]|\.\.\.|/[dgimsuvy]{0,8})
-  LUAU_THEN_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}then|/[dgimsuvy]{1,8}then)
   LUAU_GLUED_THEN_BEHIND: (?:{{LUAU_GLUEABLE_OPERAND_END}}then)
-  # lookaround: read only in lookbehinds, with no lookaround of its own. A `--` in a string, a long bracket, a regex, a story's text or a story's block comment is no comment, wherever the line began. Code after such a `--` follows the closer of the string, the bracket, the regex or the block comment (`*/`), or the opener that leads from text into code: the `{` of an interpolation, or the `>` of a divert's or an arm's arrow. Text after a `--` that holds none of these can only be a comment's. No regex holds the `--` on a line with no `@` before it, so a `/` is a closer only after one. Any other text may be code, and is left as such.
-  LUAU_LINE_COMMENT_BEHIND: (?:--[^"'`\]{>*/\r\n]*|^[^@\r\n]*--[^"'`\]{>*\r\n]*)
   # lookaround: read only in lookbehinds, with no lookaround of its own. One token of a line that begins in code; none of them begins a comment that the line ends in. A line with a token this does not read is not taken for code.
   LUAU_LINE_CODE_BEHIND: (?:{{LUAU_LINE_CODE_START_BEHIND}}?{{LUAU_LINE_CODE_TEXT_BEHIND}}|{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_PLAIN_LONG_BRACKET}})
   LUAU_LINE_CODE_START_BEHIND: (?:\[-?|-)
   LUAU_LINE_CODE_TEXT_BEHIND: (?:{{LUAU_LINE_CODE_STRING_BEHIND}}|[^"'`@\[\r\n-])
   LUAU_LINE_CODE_STRING_BEHIND: (?:"{{LUAU_LINE_CODE_CHARACTER_BEHIND}}*"|'{{LUAU_LINE_CODE_CHARACTER_BEHIND}}*')
   LUAU_LINE_CODE_CHARACTER_BEHIND: (?:\\.|[^"'\]\\\r\n])
-  LUAU_STATEMENT_LINE_START: (?:do{{LUAU_NAME_END}}|{{LUAU_STATEMENT_LINE_START_WITHOUT_DO}})
-  LUAU_STATEMENT_LINE_START_WITHOUT_DO: (?:(?:end|until|local|return|break|while|repeat|for){{LUAU_NAME_END}}|;|function{{WS}}+{{LUAU_IDENTIFIER}})
   LUAU_LIST_LINE_START_STATEMENT: (?:{{LUAU_DECLARATION_STOP}}|{{LUAU_STATEMENT_LINE_START}}|then{{LUAU_NAME_END}}|[:][:]|(?:define|layout|component){{LUAU_NAME_END}}{{WS}}+{{LUAU_IDENTIFIER}}|{{LUAU_AMEND_HEADER_START}})
   # lookaround: the `(?!…)` leaves the line to the rules that read on to
   # it: `LuauThenExpression` and `LuauTernaryExpression` read a line that
@@ -319,9 +143,6 @@ variables:
   LUAU_AFTER_ASSIGNMENT_OPERATOR: (?:(?<=[^=~<>]={{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for LUAU_AFTER_ASSIGNMENT_OPERATOR.
   LUAU_PAST_ASSIGNMENT_OPERATOR: (?!{{LUAU_AFTER_ASSIGNMENT_OPERATOR}})
-  # lookaround: LuauVariableDefinition and LuauReassignment read an
-  # indented value; the narrative statements end there.
-  LUAU_AT_LATER_LINE_TOKEN: (?<=^{{WS}}*)(?!{{LUAU_ASSIGNMENT_OPERATORS}})
   # lookaround: LuauTernaryExpression reads it where an assignment's value
   # begins; LuauIfBlock reads it anywhere else.
   LUAU_LINE_START_IF: (?<=^{{WS}}*)if{{LUAU_NAME_END}}
@@ -377,7 +198,6 @@ variables:
   # an assignment to a variable named as an alternator is no alternator. The
   # heads are spelled out, since Oniguruma refuses the lists here.
   LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)(?<!^{{WS}}*(?:{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?{{LUAU_LINE_ALTERNATOR_END_BEHIND}})
-  LUAU_ALTERNATOR_WORDS_BEHIND: (?:shuffle|queue|cycle|chain|match|plural)
   LUAU_LINE_ALTERNATOR_END_BEHIND: (?:{{LUAU_ALTERNATOR_WORDS_BEHIND}}){{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*
   LUAU_NOT_ASSIGNED_BEHIND: (?:{{WS}}+[^\s.,:=\[+*/%^]|[^a-zA-Z0-9_\s.,:=\[+*/%^])
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
@@ -422,9 +242,6 @@ variables:
   LUAU_STORY_TARGETS_BEHIND: '{{LUAU_NAME_BEHIND}}(?:{{WS}}*{{LUAU_STORY_TARGET_PART_BEHIND}})*'
   LUAU_STORY_TARGET_PART_BEHIND: (?:[.:,]{{WS}}*{{LUAU_NAME_BEHIND}}|{{LUAU_REASSIGNMENT_INDEX}}|{{LUAU_REASSIGNMENT_CALL}})
   LUAU_CALL_START: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*(?:[("''`{]|\[=*\[)'
-
-  LUAU_TERMINATOR_KEYWORDS: (?:{{LUAU_END_KEYWORDS}}|{{LUAU_FLOW_BLOCK_KEYWORDS}}|{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_BREAK_KEYWORDS}}|{{LUAU_ITERATOR_KEYWORDS}}|{{LUAU_REPEAT_BLOCK_KEYWORDS}}|{{LUAU_JUMP_KEYWORDS}}|{{LUAU_RETURN_KEYWORDS}}|{{LUAU_LOGICAL_KEYWORDS}}|{{LUAU_GLOBAL_DECLARATION_KEYWORDS}}{{LUAU_DECLARATION_NAME_AHEAD}}|(?:local|function){{LUAU_NAME_END}}|const{{LUAU_NAME_END}}{{LUAU_DECLARATION_NAME_AHEAD}}|{{LUAU_MODULE_KEYWORDS}})
-  LUAU_LINE_END_OR_COMMENT: (?:$|{{LUAU_COMMENT_START}})
   # lookaround: LuauForCondition and LuauWhileCondition own the line break
   # after a `for` or `while` that ends its line, since Luau lets the
   # condition begin on the next line. The loop's line-end end would win at
@@ -432,6 +249,8 @@ variables:
   # steps aside there; the condition then reads on to its `do`.
   LUAU_NOT_AFTER_LOOP_KEYWORD: (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_CONDITION_LOOP_KEYWORDS}}{{WS}}*)
   LUAU_CONDITION_LOOP_KEYWORDS: (?:for|while)
+  # lookaround: a loop ends after any `end` it stands behind, since LuauDoBlock consumes the one that closes the body. A header whose value ends in an `end` (a function value, an alternator) therefore reads the whitespace after that `end` before it ends, so that the loop never stands right behind it; after any other value the whitespace is left to LuauDoBlock.
+  LUAU_LOOP_DO_AHEAD: (?:(?=do{{LUAU_NAME_END}})|(?<!{{LUAU_NAME_START_BEHIND}}end)(?={{WS}}+do{{LUAU_NAME_END}}))
   # lookaround: LuauForCondition and LuauWhileCondition would read the body of a loop that has no `do` as more of the header, and its first inner block would lose its `end` to the loop. They end before an indented line that begins with a word only a statement begins with, and LuauLoopBodyWithoutDo reads the lines from there. A header may go on over any other line. An `if` may also begin a value, and a value on a line after `for`, `while`, `in`, `,` or `=` is read by the rule that carries that line break (`LuauLoopHeaderLineBreakWhitespace`, `LuauAssignmentLineBreak`), so an `if` begins the body here unless its line shows a value (`LUAU_LOOP_BODY_IF`).
   LUAU_LOOP_BODY_LINE_WITHOUT_DO: (?:^(?={{WS}}+{{LUAU_LOOP_BODY_FIRST_WORD}})|{{LUAU_LOOP_BODY_AFTER_INDENTATION}})
   # lookaround: as for LUAU_LOOP_BODY_LINE_WITHOUT_DO, after a rule that carried an unfinished header over the line break and read the next line's indentation (`while a and`, `for k in`). A value is still to come there, so an `if` is one.
@@ -557,21 +376,16 @@ variables:
   # assignment, declaration or `until` condition.
   LUAU_SEPARATOR_AHEAD: (?={{WS}}*[|])
   LUAU_HEAD_SEPARATOR: (?:[|]{{WS}}*(?:{{LUAU_ALTERNATOR_KEY}}{{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)?)
-  LUAU_ALTERNATOR_ARROW: (?:=>)
   LUAU_ALTERNATOR_KEY: (?:{{LUAU_IDENTIFIER}}|{{LUAU_ALTERNATOR_KEY_VALUE}})
   LUAU_ALTERNATOR_KEY_NUMBER_FRACTION: (?:[.][0-9_]*)
   LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT: (?:[eE][\+\-]?_*[0-9][0-9_]*{{LUAU_ALTERNATOR_KEY_NUMBER_FRACTION}}?)
   LUAU_ALTERNATOR_KEY_NUMBER_DECIMAL: (?:[0-9][0-9_]*{{LUAU_ALTERNATOR_KEY_NUMBER_FRACTION}}?|[.][0-9][0-9_]*)
   # lookaround: a whole Luau number, as LuauNumericHex, LuauNumericBinary and LuauNumericDecimal read it, so no key ends inside a longer number or a name.
   LUAU_ALTERNATOR_KEY_NUMBER: (?:(?:0_*[xX]_*[0-9a-fA-F_]*{{LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT}}?|0_*[bB][01_]+{{LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT}}?|{{LUAU_ALTERNATOR_KEY_NUMBER_DECIMAL}}{{LUAU_ALTERNATOR_KEY_NUMBER_EXPONENT}}?)(?![0-9A-Za-z_.]))
-  LUAU_BRACELESS_DOUBLE_QUOTED: (?:["](?:[^"\\{}\r\n]|[\\][^\r\n{}])*["])
-  LUAU_BRACELESS_SINGLE_QUOTED: (?:['](?:[^'\\{}\r\n]|[\\][^\r\n{}])*['])
   LUAU_ALTERNATOR_KEY_VALUE: (?:-{{LUAU_ALTERNATOR_KEY_NUMBER}}|{{LUAU_ALTERNATOR_KEY_LITERAL}})
   LUAU_ALTERNATOR_KEY_LITERAL: (?:{{LUAU_ALTERNATOR_KEY_NUMBER}}|{{LUAU_BRACELESS_DOUBLE_QUOTED}}|{{LUAU_BRACELESS_SINGLE_QUOTED}}|{{BOOLEAN_WORD}}{{LUAU_NAME_END}})
   # lookaround: `LuauAlternatorHead`'s end consumed the separator.
   LUAU_AFTER_HEAD_SEPARATOR: (?<={{LUAU_NAME_START_BEHIND}}end[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
-  LUAU_ARM_KEY_BEHIND: (?:(?:{{LUAU_NAME_BEHIND}}|{{LUAU_ARM_KEY_VALUE_BEHIND}}){{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)
-  LUAU_ARM_KEY_VALUE_BEHIND: (?:-?[0-9.](?:[eE][+-]|[0-9a-zA-Z_.])*|{{LUAU_BRACELESS_DOUBLE_QUOTED}}|{{LUAU_BRACELESS_SINGLE_QUOTED}})
   # lookaround: `LuauDivertTargetLiteral` reads the mark before a target, and
   # `LuauAlternatorArms` reads the `end` after an arm's lone mark.
   LUAU_EMPTY_DIVERT_AHEAD: (?={{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}}|{{WS}}*[-][>]{{WS}}*(?:[|,;)\]}]|$))
@@ -681,60 +495,16 @@ variables:
   LUAU_AMEND_ELEMENTS_PREFIX: (?:{{LUAU_AMEND_KEYWORDS}}{{LUAU_AMEND_ELEMENTS_AHEAD}}{{WS}}+)
   LUAU_AMEND_HEADER_START: (?:{{LUAU_AMEND_KEYWORDS}}(?:{{LUAU_AMEND_TARGET_AHEAD}}|{{LUAU_AMEND_ELEMENTS_AHEAD}}))
   LUAU_CODE_SCOPE_MODIFIER: (?:local{{LUAU_NAME_END}}|{{LUAU_NAMED_DECLARATION_WORD}}|{{LUAU_STORE_OR_CONST}}{{LUAU_DECLARATION_NAME_HIDDEN_AHEAD}})
-  LUAU_FUNCTION_CALL_START: (?:<<|[({"']|\[=*\[)
   # lookaround: LuauFunctionDefinition and the next LuauAttribute or
   # LuauAttributeList own what follows an attribute; the attribute takes
   # the space before them only when they are there, since a value that ends
   # at a space (LuauAssignmentOperation) cannot otherwise reach them.
   LUAU_ATTRIBUTE_FOLLOWER: (?=@|{{LUAU_LOCAL_PREFIX}}?function{{LUAU_NAME_END}})
   _LUAU_ATTRIBUTE_FOLLOWER_SPACE_: (?:({{WS}}+){{LUAU_ATTRIBUTE_FOLLOWER}})?
-  LUAU_LOCAL_PREFIX: (?:local{{LUAU_NAME_END}}{{WS}}*{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}*)
-  LUAU_ATTRIBUTE_NAME_ON_LINE: (?:@{{LUAU_NAME_BEHIND}})
-  LUAU_STRING_ON_LINE: (?:{{LUAU_DOUBLE_QUOTED_STRING_ON_LINE}}|{{LUAU_SINGLE_QUOTED_STRING_ON_LINE}}|{{LUAU_BACKTICK_STRING_ON_LINE}})
-  LUAU_PLAIN_ATTRIBUTE_LIST_TEXT: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_PLAIN_LONG_BRACKET}}|[^\[\]"'`\r\n])
-  LUAU_ATTRIBUTE_TRIVIA: (?:{{WS}}|{{LUAU_PLAIN_BLOCK_COMMENT}})
-  # lookaround: Write owns an unspaced write (`@hud: text`,
-  # `@hud.panel: text`), whose target is a name or a dotted name path glued
-  # to the `@` and followed by a `:`. Luau never follows an attribute with
-  # a `.` or a `:`, so that line is a write, and LuauFunctionAttributes
-  # owns any other line that begins with `@` glued to a name or a `[`. A
-  # spaced write (`@ hud: text`) never begins an attribute.
-  LUAU_ATTRIBUTE_LINE_START: (?={{LUAU_ATTRIBUTE_NOT_WRITE}})
-  LUAU_ATTRIBUTE_NOT_WRITE: (?:@(?:\[|{{LUAU_ATTRIBUTE_NAME_NOT_WRITE}}))
-  # lookaround: as LUAU_ATTRIBUTE_LINE_START, the attribute's name unless
-  # an unspaced write's target goes on from it, which Write owns.
-  LUAU_ATTRIBUTE_NAME_NOT_WRITE: (?:{{LUAU_IDENTIFIER}}(?!{{LUAU_WRITE_TARGET_TAIL}}))
-  LUAU_WRITE_TARGET_TAIL: (?:(?:\.{{LUAU_IDENTIFIER}})*{{WS}}*:)
-  # lookaround: LuauFunctionAttributes and LuauAttributedFunctionValue hold
-  # a function and its attributes, and the enclosing block or value reads
-  # what comes after them. The rule ends right after the function's `end`;
-  # no text inside it can end with a word `end` there, since a line comment
-  # in it (LuauAttributeLineComment) takes its line break and a string or
-  # block comment ends with its own delimiter. The line-start alternative
-  # steps aside for a line that goes on with a comment, the function or an
-  # attribute, but not for an unspaced write (`@hud: text`); the last ends
-  # before any other token, which the enclosing rule reads and where Luau
-  # reports the missing function.
-  LUAU_ATTRIBUTED_FUNCTION_END: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|^(?!{{WS}}*(?:$|--|{{LUAU_LOCAL_PREFIX}}?function{{LUAU_NAME_END}}|{{LUAU_ATTRIBUTE_NOT_WRITE}}))|(?=[^\s@])(?!--|{{LUAU_LOCAL_PREFIX}}?function{{LUAU_NAME_END}})
-  LUAU_LENGTH_OPERATOR: (?:[#])
-  LUAU_ALTERNATOR_OPERATOR: (?:[|])
-  LUAU_ACCESSOR_OPERATOR: (?:[.]|[:])
-  # lookaround: `LuauAssignmentOperation` owns a compound operator that begins a line. Ordering it before `LuauLineContinuation` would not leave it the operator: the ends of `LuauLineContinuation`, of a condition and of a reassignment read this variable too, and would stay open at the operator, so splitting the rule would repeat the test in each of them. The test is the variable tightened to the binary operators, and only the character after an operator tells the two apart.
-  LUAU_LINE_CONTINUATION_OPERATOR: "(?!{{LUAU_ASSIGNMENT_OPERATORS}})(?:[+*/%^]|[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|==|~=|[<>]|[:][:](?!{{WS}}*{{LUAU_IDENTIFIER}}{{WS}}*[:][:])|(?:and|or){{LUAU_NAME_END}})"
-  LUAU_LINE_CONTINUATION: (?:{{WS}}*(?:{{LUAU_ACCESSOR_OPERATOR}}{{LUAU_IDENTIFIER}}|[.](?![.\d])|{{LUAU_LINE_CONTINUATION_OPERATOR}}|{{LUAU_LINE_START_KEYWORD_METHOD}}))
-  LUAU_LINE_START_KEYWORD_METHOD: (?:{{LUAU_SINGLE_COLON}}{{LUAU_LINE_START_METHOD_NAME}})
-  LUAU_LINE_START_METHOD_NAME: (?:{{LUAU_METHOD_TRIVIA}}{{LUAU_NOT_LINE_START_HEADER_WORD}}{{LUAU_NON_TYPE_KEYWORDS}}|{{LUAU_METHOD_TRIVIA_TO_LONG_COMMENT}})
-  # lookaround: a condition reads a `:` before its `do` or `then` (`LuauLoopHeaderMethodColon`, `LuauIfHeaderMethodColon`), and a `for` loop's variable takes a `:` before `in` as its annotation's, so a line that begins with one of them is not `LuauLineContinuation`'s.
-  LUAU_NOT_LINE_START_HEADER_WORD: (?!(?:{{LUAU_LINE_START_HEADER_WORDS}}){{LUAU_NAME_END}})
-  LUAU_LINE_START_HEADER_WORDS: ["in", "do", "then"]
-  # lookaround: as `LUAU_KEYWORD_ON_COLON_LINE_AHEAD`'s, and `do` and `then` are left to the condition that may hold the line.
-  LUAU_LINE_START_NAME_PAST_COMMENT_AHEAD: (?:(?<={{LUAU_METHOD_COLON_LINE_BEHIND}}){{LUAU_KEYWORD_NOT_HEADER_END}})
   # lookaround: `LuauFunctionBody` and the ends of `LuauVariableAssignment` and `LuauFunctionDefinition` meet the line break at the same position; the lookahead keeps the carriers to the line's end, where they are tried first.
   LUAU_CARRIER_LINE_END: (?={{WS}}*$)
   # lookaround: `LuauComment` begins at the same comment when code follows it on the line, and `LuauAssignmentOperation` or `LuauTypeAnnotationOperation` reads that code, so `LuauTargetLineBreak`, tried first, takes only comments that reach the line's end. `\G` keeps it to the target's name: after an annotation or a value, the end of `LuauVariableAssignment` takes the line's end.
   LUAU_TARGET_LINE_BREAK_START: \G(?={{LUAU_COMMENTS_TO_LINE_END}})
-  # lookaround: as `LUAU_TARGET_LINE_BREAK_START` says.
-  LUAU_LINE_END_PAST_TARGET_NAME: (?!\G)$
   # lookaround: `LuauComment` begins at the same comment. `LuauFunctionHeaderLineBreak` takes one that closes on a later line, since only a scope can hold across the lines that a header came before it, and leaves one that closes on its line to `LuauComment`. The lookbehind leaves to `LuauComment` the first comment before the name (`LuauFunctionDeclarationName`) or the list (`LuauFunctionParameters`).
   LUAU_HEADER_LINE_BREAK_START: (?:{{LUAU_CARRIER_LINE_END}}|(?<=[)\]]{{WS}}*)(?={{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_UNCLOSED_BLOCK_COMMENT_START}}))
   # lookaround: past a comment that closed on this line, the carrier ends before code, which the rules around it read. `LuauCarriedBlockComment` ends before its closing brackets when code directly follows them.
@@ -749,21 +519,8 @@ variables:
   LUAU_PAST_LINE_START_COLON: (?!$)(?<={{LUAU_LINE_START_COLON_BEHIND}})
   # lookaround: read only in lookbehinds, with no lookaround of its own.
   LUAU_LINE_START_COLON_BEHIND: (?:^{{WS}}*[:][^\n\r]*)
-  # lookaround: `LuauComment` owns `--`, `LuauDivertTargetLiteral` `->` and `LuauAssignmentOperation` `-=`; as for `LUAU_LINE_CONTINUATION_OPERATOR`, only the character after the `-` tells them apart, and rules' ends read this variable too.
-  LUAU_MINUS_LINE_START: -(?![->=])
-  LUAU_DANGLING_ACCESSOR_START: "[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}"
-  # lookaround: LuauMultilineString claims a long-bracket opener. Tightening
-  # the shared indexer token keeps LuauAccessPath and its chained/line ends
-  # from waiting for LuauPropertyIndexer where only a string can follow.
-  # Reordering a child list cannot close those parent scopes; no Switch is
-  # involved, and the parent ends still need the same token distinction.
-  LUAU_INDEXER_START: \[(?!=*\[)
-  LUAU_INDEXER_LINE_CONTINUATION: (?:{{WS}}*{{LUAU_INDEXER_START}})
-  LUAU_EXPRESSION_LINE_CONTINUATION: (?:{{LUAU_LINE_CONTINUATION}}|{{LUAU_INDEXER_LINE_CONTINUATION}}|{{WS}}*{{LUAU_MINUS_LINE_START}})
   # lookaround: read only in the ends of an `if`'s and an `elseif`'s condition, which leave a line that begins a statement to `LuauBlockBody`. No statement begins with a table or a string, so the line holds the argument of the call that the line before it begins.
   LUAU_ARGUMENT_LINE_START: (?:{{WS}}*(?:[{"']|\[=*\[))
-  LUAU_FUNCTION_HEADER: (?:(?:{{LUAU_NAME_START_BEHIND}}{{LUAU_HEADER_KEYWORDS}}(?:{{WS}}+{{LUAU_FUNCTION_HEADER_NAME}}?)?|{{LUAU_HEADER_LINE_START}}{{LUAU_HEADER_KEYWORDS}}{{LUAU_HEADER_COMMENTS}}{{LUAU_FUNCTION_HEADER_NAME}}?)(?:{{WS}}*<[^<>\n]*>)?)
-  LUAU_FUNCTION_HEADER_NAME: (?:{{LUAU_NAME_BEHIND}}(?:{{WS}}*[.:]{{WS}}*{{LUAU_NAME_BEHIND}})*)
   LUAU_NAME_OR_LINE_END: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_AHEAD: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_NAME_OR_LINE_END}})
   # lookaround: LuauInheritanceOperation reads an `as` clause after a define's or struct's name; the name header ends at any other text, which `LuauDefine` and the struct rules then read, since a header that cannot read a character would otherwise pass over it.
@@ -799,25 +556,6 @@ variables:
   # lookaround: `LuauBlockComment` reads a comment that a later line closes;
   # code can follow it there, and the operator's end sees only this line.
   _LUAU_VALUE_OPERATOR_COMMENTS_: (?:{{_LUAU_OPERATOR_COMMENTS_BEFORE_CODE_}}|{{LUAU_BLOCK_COMMENT_ON_LINE}}*(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{WS}}*{{LUAU_COMMENT_START}}\[=*\[)
-  # lookaround: `LuauBodyOperation`'s operators end with their line there, and the value on the next line is `LuauBodyLineContinuation`'s or the body's.
-  LUAU_LINE_END_AFTER_COMMENT: (?=$)(?<=\]=*\]{{WS}}*)
-  LUAU_WORD_ARGUMENT_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}*(?:{{LUAU_BARE_ARGUMENT_BEHIND}}{{WS}}*)*{{LUAU_BARE_ARGUMENT_BEHIND}})
-  LUAU_NEW_NAME_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}new{{WS}}+{{LUAU_DEFINITION_NAME_BEHIND}}{{WS}}*{{LUAU_LONG_BRACKET_ON_LINE_BEHIND}}*)
-  LUAU_DEFINITION_NAME_BEHIND: (?:{{LUAU_NAME_BEHIND}}(?:[.]{{LUAU_NAME_BEHIND}})?)
-  LUAU_LONG_BRACKET_ON_LINE_BEHIND: (?:{{LUAU_COMMENT_START}}?{{LUAU_LONG_STRING_ON_LINE_BEHIND}}{{WS}}*)
-  LUAU_BARE_ARGUMENT_BEHIND: (?:{{LUAU_BRACELESS_DOUBLE_QUOTED}}|{{LUAU_BRACELESS_SINGLE_QUOTED}}|`[^`\r\n]*`|{{LUAU_TABLE_ON_LINE_BEHIND}}|{{LUAU_LONG_STRING_ON_LINE_BEHIND}})
-  LUAU_TABLE_ON_LINE_BEHIND: (?:\{(?:[^{}\r\n]|{{LUAU_INNER_TABLE_BEHIND}})*\})
-  LUAU_INNER_TABLE_BEHIND: (?:\{(?:[^{}\r\n]|\{[^{}\r\n]*\})*\})
-  LUAU_LONG_STRING_ON_LINE_BEHIND: (?:\[\[{{LUAU_LEVEL_0_TEXT_BEHIND}}*\]\]|\[=\[{{LUAU_LEVELED_TEXT_BEHIND}}*\]=\]|\[={2,}\[{{LUAU_LEVELED_TEXT_BEHIND}}*\]={2,}\])
-  LUAU_LEVEL_0_TEXT_BEHIND: (?:[^\]\r\n]|\][^\]\r\n])
-  LUAU_LEVELED_TEXT_BEHIND: (?:[^\]\r\n]|\]+[^\]=\r\n])
-  # lookaround: `LuauAccessPath` reads the name after the `.`.
-  LUAU_DOT_BEFORE_LATER_NAME: (?:(?={{WS}}*{{LUAU_DOT_WITHOUT_NAME_ON_LINE}})(?<={{LUAU_WORD_ARGUMENT_BEHIND}}[^\r\n]*))
-  # lookaround: `LuauPropertyAccessor` reads a name after the `.`.
-  LUAU_DOT_WITHOUT_NAME_ON_LINE: (?:[.](?!{{LUAU_BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{LUAU_WORD}}){{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
-  LUAU_COMMENTED_MEMBER_AHEAD: (?:{{WS}}*(?:{{LUAU_ANY_LEVEL_BLOCK_COMMENT}})+{{LUAU_WHOLE_MEMBER_OR_INDEX_START}})
-  LUAU_WHOLE_MEMBER_OR_INDEX_START: (?:[.]{{WS}}*{{LUAU_WORD}}|{{LUAU_INDEXER_START}})
-  LUAU_MEMBER_OR_INDEX_START: (?:[.]{{LUAU_BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{LUAU_WORD}}|{{LUAU_INDEXER_START}})
   LUAU_COMMENT_CLOSE_BEFORE_CODE: (?:\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
   # lookaround: `Action` reads a line that begins with closing brackets as story text. Only the statement whose comment they close knows them for a comment's, and that comment ends before them with the statement still open, so the statement steps past its own end there and `LuauTypeTrailingBlockCommentClose` among its patterns reads them. Ordering cannot give them to it, since an end is tried before the patterns. A statement is at that place for no other reason: the end of its line ends it before.
   LUAU_NOT_AT_COMMENT_CLOSE: (?!{{LUAU_COMMENT_CLOSE_BEFORE_CODE}})
@@ -832,20 +570,6 @@ variables:
   LUAU_STORY_CODE_LINE_BEHIND: (?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_EARLIER_COMMENT_LINE_BEHIND}})
   # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`. A `(` right after the close begins a statement, and further along the line it is `Action`'s.
   LUAU_STORY_STATEMENT_AT_COMMENT_CLOSE: (?:(?={{WS}}*(?:{{LUAU_STORY_FOLLOWING_START}}|[(])){{LUAU_EARLIER_COMMENT_CLOSE_BEHIND}})
-  # lookaround: `LuauAccessPath` ended before the comment, whose first line cannot show that a member follows its close, so the member is told by the brackets behind it. `LuauAccessPath` reads a member after an index itself, and no other value that ends in them has one. An index is left out: `LuauTableIndexDeclaration` begins the same way after a comment.
-  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?:(?=[.]{{WS}}*{{LUAU_WORD}})(?<=\]=*\]{{WS}}*))
-  # lookaround: `LuauComment` begins at the same comment, as `LuauCommentedPropertyAccess` says.
-  LUAU_COMMENTED_MEMBER_START: (?:(?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)|{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}})
-  LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE: (?<!{{LUAU_FUNCTION_HEADER}})(?=\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
-  # lookaround: `LuauTypeTrailingBlockComment` reads its closing brackets before a `do`, which is a loop's in a condition, so `LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE` does not see them. After a return type the `do` begins the body.
-  LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT: (?<=\]=*\])(?<!{{LUAU_FUNCTION_HEADER}})(?=do{{LUAU_NAME_END}})
-  LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT: (?<={{LUAU_TYPE_END}})(?<!{{LUAU_FUNCTION_HEADER}})(?={{WS}}+{{LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD}}\S)
-  LUAU_FUNCTION_BODY_AFTER_PARAMETERS: (?<=[)])(?={{LUAU_NOT_END_OR_COMMENT_AHEAD}}(?:[\w"'`(\[{&\-@#;]|::))
-  # lookaround: `LuauFunctionDeclarationName` and `LuauFunctionParameters` own what follows the header, which the lookbehind leaves to them, and `LuauFunctionDefinition`'s own `end:` owns an `end` right after the return type (`function f(): {}end`).
-  LUAU_FUNCTION_BODY_AT_ADJACENT_STATEMENT: (?<!{{LUAU_FUNCTION_HEADER}})(?!end{{LUAU_NAME_END}}){{LUAU_STATEMENT_AFTER_TYPE}}
-  # lookaround: comments that end the header's line are the definition's `LuauComment`'s, so that `LuauFunctionHeaderLineBreak` takes the line break after them; no rule of the body can carry it.
-  LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*(?:;|{{LUAU_COMMENT_START}}\[=*\[))(?!{{LUAU_COMMENTS_TO_LINE_END}})
-  LUAU_FUNCTION_BODY_AT_LINE_START: ^(?!{{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})(?={{WS}}*\S)
   # lookaround: a method that begins its line also stops before a code line at its indentation (`\3`), the define's next member, read ahead so that the define's body reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, as above, so no code line ends a method that opens right after a brace body's `{`, whose body may begin at any indentation.
   LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?=\3{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
   # lookaround: a call written by mistake at the start of a line of a define's body (`print(1); ring = 2`) looks like a method's header, and LuauMethodDefinition would read the field after its `;` or `,` as part of the method. Luau takes neither right after a function's parameters, so the method's begin refuses such a line, and LuauBlockBody reads the call as a statement. The begin must decide it: once the method is open, a `;` after its header and one after a call in its body follow the same `)`. The call's text passes over strings and comments whole, and its parentheses nest up to six deep.
@@ -890,18 +614,8 @@ variables:
   # (`--[[define Fake { --[[c]] print(1)`) opens no body, so the
   # `(?<!…)` refuses a `{` behind an unclosed comment's open on its line.
   _LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_: (?:(?<=([{]){{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)(?<!--\[=*\[[^\]\r\n]*[{]{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}))
-  LUAU_NOT_END_OR_COMMENT_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}})
-  LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}}|{{LUAU_SINGLE_COLON}}|[<])
-  LUAU_SINGLE_COLON: '[:](?![:])'
   # lookaround: `(?!\]\6\])` reads a comment's text up to the close of its own level, as LuauBlockComment's end does with its `\3`, so a header's begin takes each comment whole and LuauLayoutNameHeader and the other header names open after it; the level is the sixth group of the begins that use it (LuauLayout and the other structures, LuauDefine).
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_: (?:--\[(=*)\[(?:(?!\]\6\])[^\r\n])*\]\6\]{{WS}}*)+
-  # lookaround: as _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_, for LuauFunctionTypeDeclaration, whose comments' level is its tenth group, so LuauTypeFunctionName opens after them.
-  _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_: (?:--\[(=*)\[{{LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE}}*\]\10\]{{WS}}*)+
-  # lookaround: a character of a block comment whose level is a begin's
-  # tenth group, before the close of that level, as LuauBlockComment's end
-  # reads it with its `\3`; the rival is the close itself, which ends the
-  # comment (`_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_`).
-  LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE: (?:(?!\]\10\])[^\r\n])
   LUAU_LINE_LEADING_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*)
   LUAU_DEFINE_BRACE_HEADER: (?:{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)
   LUAU_DOTTED_NAME: (?:[.]{{LUAU_IDENTIFIER}})
@@ -990,14 +704,7 @@ variables:
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
   LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE: --\[====+\[[^\r\n]*\]====+\]
-  LUAU_HEADER_LINE_START: (?:^{{WS}}*{{LUAU_HEADER_ATTRIBUTE}}*{{LUAU_DECLARATION_MODIFIER}}*)
-  LUAU_HEADER_ATTRIBUTE: (?:(?:{{LUAU_ATTRIBUTE_NAME_ON_LINE}}|@\[{{LUAU_PLAIN_ATTRIBUTE_LIST_TEXT}}*\]){{LUAU_ATTRIBUTE_TRIVIA}}*)
-  LUAU_DECLARATION_MODIFIER: (?:{{LUAU_DECLARATION_MODIFIER_WORDS}}{{WS}}+)
-  LUAU_DECLARATION_MODIFIER_WORDS: (?:local|export|type)
   LUAU_DECLARATION_KEYWORDS: (?:function|external)
-  LUAU_HEADER_KEYWORDS: (?:function|scene|branch|external|component)
-  LUAU_TERNARY_PRECEDING_TOKEN: (?:[-+*/%^<>=~(\[{,]|[.][.]|{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_PRECEDING_KEYWORDS}})
-  LUAU_TERNARY_WITH_ELSE_AHEAD: (?={{WS}}*if{{LUAU_NAME_END}}{{LUAU_TERNARY_CONDITION_CHAR}}*{{LUAU_TERNARY_ELSE_OR_CLOSE}})
   LUAU_ELSE_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}else)
   LUAU_ELSE_OR_ELSEIF: (?:else(?:if)?{{LUAU_NAME_END}})
   # lookaround: an arm leaves the keyword that ends it to `LuauDefineBlockIf`, and a `}` to `LuauDefineBlock`.
@@ -1010,20 +717,13 @@ variables:
   # lookaround: `LuauBlockComment` owns a comment that a value may follow on its line.
   LUAU_DEFINE_BLOCK_IF_COMMENT_LINE: (?:--(?!{{LUAU_LONG_BRACKET_OPEN}})|{{LUAU_PLAIN_BLOCK_COMMENT}}{{WS}}*$)
   LUAU_DEFINE_BLOCK_IF_STOP: (?:[},;]|{{LUAU_UNTIL}})
-  LUAU_TERNARY_CONDITION_CHAR: (?:[^\n=]|==|~=|<=|>=)
-  LUAU_TERNARY_ELSE_OR_CLOSE: (?:{{LUAU_NAME_START}}else(?:if)?{{LUAU_NAME_END}}|\})
-  _LUAU_DANGLING_ACCESSOR_COMMENT_: (?:--\[(=*)\[(?:[^\]\r\n]|\](?!\3\]))*\]\3\]{{WS}}*)
-  LUAU_UNRESERVED_IDENTIFIER: (?!{{LUAU_RESERVED_WORDS}}){{LUAU_IDENTIFIER}}
   _LUAU_TRIVIA_AHEAD_: (?:{{WS}}|--\[(=*)\[(?:[^\]\r\n]|\](?!\4\]))*\]\4\]|--(?!\[=*\[)[^\r\n]*(?![^\r\n]))*
   _LUAU_EXPRESSION_END_AHEAD_: (?:{{_LUAU_TRIVIA_AHEAD_}}(?:[;,)\]}]|(?<![-+*/%^.<>~=])=(?!=)|{{LUAU_NON_EXPRESSION_KEYWORDS}}))
   LUAU_SPARKDOWN_TYPE_ANNOTATION_END_AHEAD: (?:{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_COMMENT_TO_LINE_END}}?(?:$|{{LUAU_TYPE_ANNOTATION_END_TOKEN}}))
-  LUAU_BINARY_OPERATORS: (?:{{LUAU_TYPE_OPTIONAL_OPERATOR}}|{{LUAU_TYPE_BINARY_OPERATORS}}|{{LUAU_VALUE_BINARY_OPERATORS}}|{{LUAU_ALTERNATOR_OPERATOR}})
   _LUAU_VALUE_OPERATOR_AHEAD_: (?:({{WS}}*)(?={{LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
-  _LUAU_SHARED_OPERATOR_AHEAD_: (?:({{WS}}+|(?![>]))(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
   _LUAU_TYPE_OPERATOR_AHEAD_: (?:({{WS}}*)(?![<>])(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|({{WS}}+)(?=[<>])|(?=$|.))
 
 repository:
-
   LuauFile:
     patterns:
       - { include: "#LuauFileSparkdownWord" }
@@ -1157,95 +857,11 @@ repository:
     name: keyword.control.label.luau
     match: (label){{LUAU_NAME_END}}
 
-  LuauDivertTargetLiteral:
-    match: "(?!{{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}})({{WS}}*)([-][>])({{WS}}*)({{IDENTIFIER}}{{LUAU_SHARED_DIVERT_DOTTED_PART}}*)({{WS}}*)"
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#DivertMark" }
-      3:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      4:
-        patterns:
-          - { include: "#DivertPath" }
-      5:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
-  LuauDivertMissingTarget:
-    match: ({{WS}}*)([-][>])({{WS}}*)
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauEmptyDivertMark" }
-      3:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauExpression:
-    patterns:
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauReturnStatement" }
-      - { include: "#LuauTernaryExpression" }
-      - { include: "#LuauAlternatorBlocks" }
-      - { include: "#LuauDivertTargetLiteral" }
-      - { include: "#LuauDivertMissingTarget" }
-      - { include: "#LuauDeclarationWordAsName" }
-      - { include: "#LuauExpressionDeclarations" }
-      - { include: "#LuauAssignmentOperation" }
-      - { include: "#LuauRegexLiteral" }
-      - { include: "#LuauStoryTextLiteral" }
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauArithmeticOperation" }
-      - { include: "#LuauCompareOperation" }
-      - { include: "#LuauConcatOperation" }
-      - { include: "#LuauLengthOperation" }
-      - { include: "#LuauLogicalOperation" }
-      - { include: "#LuauTypeCastOperation" }
-      - { include: "#LuauParenthetical" }
-      - { include: "#LuauAttributedFunctionValue" }
-      - { include: "#LuauAttributeList" }
-      - { include: "#LuauAttribute" }
-      - { include: "#LuauNumber" }
-      - { include: "#LuauString" }
-      - { include: "#LuauBoolean" }
-      - { include: "#LuauNil" }
-      - { include: "#LuauKeyword" }
-      - { include: "#LuauNewExpression" }
-      - { include: "#LuauAccessPath" }
-      - { include: "#LuauExpressionKeywordMethodAccessor" }
-      - { include: "#LuauTable" }
-      - { include: "#LuauChainedFunctionCall" }
-      - { include: "#LuauChainedPropertyAccess" }
-      - { include: "#LuauTypeAnnotationOperation" }
-
   LuauDeclarations:
     patterns:
       - { include: "#LuauExpressionDeclarations" }
       - { include: "#LuauBreakStatement" }
       - { include: "#LuauContinueStatement" }
-
-  LuauExpressionDeclarations:
-    patterns:
-      - { include: "#LuauShebang" }
-      - { include: "#LuauLayout" }
-      - { include: "#LuauComponent" }
-      - { include: "#LuauDefine" }
-      - { include: "#LuauFunctionDefinition" }
-      - { include: "#LuauVariableDefinition" }
-      - { include: "#LuauFunctionTypeDeclaration" }
-      - { include: "#LuauDataTypeDeclaration" }
-      - { include: "#LuauGotoStatement" }
-      - { include: "#LuauLabel" }
 
   LuauSparkdownExplicitStatement:
     contentName: meta.embedded.line.luau
@@ -3325,17 +2941,6 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
 
-  LuauFunctionBody:
-    tag: meta
-    name: meta.function.body.luau
-    contentName: meta.embedded.block.luau
-    begin: "{{LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE}}|{{LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT}}|{{LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT}}|{{LUAU_FUNCTION_BODY_AFTER_PARAMETERS}}|{{LUAU_FUNCTION_BODY_AT_ADJACENT_STATEMENT}}|{{LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT}}|{{LUAU_FUNCTION_BODY_AT_LINE_START}}"
-    patterns:
-      - { include: "#LuauBlockBody" }
-      - { include: "#LuauStrayCloser" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})
-
   # lookaround: the `ExtraWhitespace` inside `LuauFunctionHeaderLineBreak` reads the whitespace of a line that holds nothing else, which is Luau; this copy of it, outside the carrier's `contentName`, takes only what follows the header on its own line.
   LuauFunctionHeaderEndWhitespace:
     variantOf: ExtraWhitespace
@@ -3381,11 +2986,6 @@ repository:
         patterns:
           - { include: "#PunctuationParenClose" }
 
-  LuauVariadicParameter:
-    match: ([.][.][.])
-    tag: special(variableName)
-    name: variable.parameter.function.varargs.luau
-
   LuauFunctionParameter:
     match: ({{LUAU_IDENTIFIER}})
     tag: function(variableName)
@@ -3409,11 +3009,6 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
     end: (?={{BEAT}})|(?={{LUAU_TYPE_LINE_BREAK}}|$|{{WS}}|[;=,)\]}>]|{{LUAU_NON_TYPE_KEYWORDS}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_TYPE_CODE_AHEAD}}|{{LUAU_COLON_BEFORE_RESERVED_WORD}})|{{LUAU_STATEMENT_AFTER_TYPE}}
-
-  LuauFunctionName:
-    tag: function(name)
-    name: entity.name.function.luau
-    match: ({{LUAU_IDENTIFIER}})
 
   LuauVariableDefinition:
     contentName: meta.embedded.line.luau
@@ -3511,44 +3106,6 @@ repository:
       - { include: "#LuauChainedFunctionCall" }
       - { include: "#LuauChainedPropertyAccess" }
       - { include: "#LuauTypeAnnotationOperation" }
-
-  # lookaround: the begin's lookaheads step aside for the values after a
-  # declaration's `=`, which `LuauVariableDefinition` and
-  # `LuauSparkdownVariableDefinition` read with `LuauVariableDefinitionValue`
-  # and `LuauExpression` after this rule. A target is a name followed by
-  # `,`, `=` (not `==`), `:` (not `::`, `LuauTargetTypeCast`, and not a
-  # method call `s:upper()`, though `t: typeof(x)` is an annotation), a
-  # comment or the line's end, and is not a reserved word before a comma,
-  # a comment or the line's end (`nil`, `true`, `false`, or `and` ending a
-  # line that the next line continues). Removing any one part changes the
-  # tree of luau-declaration/target-or-value (`local a, b = 10, g()`,
-  # `1, s:upper()`, `x, x == 1`, `1, nil`, `t: typeof(x)`). The
-  # fixes in GRAMMAR.md §10.1 do not reach it: which side of the `=` a
-  # name is on is state that only a scope can hold, and the targets and
-  # values are siblings in the declaration, so no order of its patterns
-  # tells them apart, and the lowerer reads the values as those siblings.
-  # The declaration's end cannot carry it either: the values are inside the
-  # declaration, so its end cannot stop before them. Ordering `LuauBoolean` and `LuauNil` before this rule covers `nil`,
-  # `true` and `false`, but not `x and` at a line's end. A reserved word
-  # before `=` stays a target, so a define body can name a property
-  # `repeat`.
-  LuauVariableAssignment:
-    begin: "(?!{{LUAU_RESERVED_WORDS}}{{WS}}*(?:--|,|$))({{LUAU_IDENTIFIER}})({{WS}}*)(?={{WS}}*{{LUAU_SHARED_VARIABLE_HEAD_END}})"
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauVariableName" }
-      2:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauTargetLineBreak" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauTargetTypeCastAfterComment" }
-      - { include: "#LuauTypeAnnotationOperation" }
-      - { include: "#LuauAssignmentOperation" }
-      - { include: "#LuauFunctionDefinition" }
-    end: (?={{BEAT}})|(?=^|{{WS}}|[,;)\]}])|{{LUAU_LINE_END_PAST_TARGET_NAME}}|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_STATEMENT_AFTER_TYPE}}
 
   LuauTargetLineBreak:
     begin: "{{LUAU_TARGET_LINE_BREAK_START}}"
@@ -3649,111 +3206,6 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
       - { include: "#LuauUnreadToken" }
-
-  # lookaround: as for the operations it varies. An operator of a line in a body ends before a comment that ends the line, and the operand on the next line is the body's (`LuauReassignment` reads `y, ` there as the start of a list, which a later `if` value belongs to). `LuauIfBlockCondition` has no such line after it, so the plain operators hold the comment and the operand.
-  LuauBodyOperation:
-    patterns:
-      - { include: "#LuauBodyArithmeticOperation" }
-      - { include: "#LuauBodyCompareOperation" }
-      - { include: "#LuauBodyConcatOperation" }
-      - { include: "#LuauBodyLogicalOperation" }
-      - { include: "#LuauBodyTypeCastOperation" }
-
-  LuauBodyArithmeticOperation:
-    variantOf: LuauArithmeticOperation
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauBodyArithmeticOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauBodyOperation" }
-      - { include: "#LuauExpression" }
-
-  # lookaround: as for `LuauBodyOperation`.
-  LuauBodyArithmeticOperator:
-    variantOf: LuauArithmeticOperator
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
-
-  LuauBodyCompareOperation:
-    variantOf: LuauCompareOperation
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauBodyCompareOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauBodyOperation" }
-      - { include: "#LuauExpression" }
-
-  # lookaround: as for `LuauBodyOperation`.
-  LuauBodyCompareOperator:
-    variantOf: LuauCompareOperator
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
-
-  LuauBodyConcatOperation:
-    variantOf: LuauConcatOperation
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauBodyConcatOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauBodyOperation" }
-      - { include: "#LuauExpression" }
-
-  # lookaround: as for `LuauBodyOperation`.
-  LuauBodyConcatOperator:
-    variantOf: LuauConcatOperator
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
-
-  LuauBodyLogicalOperation:
-    variantOf: LuauLogicalOperation
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauBodyLogicalOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauBodyOperation" }
-      - { include: "#LuauExpression" }
-
-  # lookaround: as for `LuauBodyOperation`.
-  LuauBodyLogicalOperator:
-    variantOf: LuauLogicalOperator
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
-
-  LuauBodyTypeCastOperation:
-    variantOf: LuauTypeCastOperation
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauBodyTypeCastOperator" }
-      - { include: "#LuauTypeTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauTypeLiteral" }
-
-  # lookaround: as for `LuauBodyOperation`.
-  LuauBodyTypeCastOperator:
-    variantOf: LuauTypeCastOperator
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?!$|{{WS}})
-
-  LuauBodyLineContinuation:
-    variantOf: LuauLineContinuation
-    patterns:
-      - { include: "#LuauLineStartKeywordMethodAccessor" }
-      - { include: "#LuauBodyOperation" }
-      - { include: "#LuauAccessPart" }
-      - { include: "#LuauParenthetical" }
-      - { include: "#LuauString" }
-      - { include: "#LuauTable" }
-      - { include: "#ExtraWhitespace" }
 
   LuauBodyIndexerLineContinuation:
     variantOf: LuauIndexerLineContinuation
@@ -3922,7 +3374,7 @@ repository:
       - { include: "#LuauCommaSeparator" }
       - { include: "#RequiredWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})|{{LUAU_LOOP_BODY_WITHOUT_DO}}
+    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|{{LUAU_LOOP_DO_AHEAD}}|{{LUAU_LOOP_BODY_WITHOUT_DO}}
 
   # lookaround: Newline and LuauComment read a line break in a loop's header one line at a time, and nothing then shows that a value is still to come, so an `if` on the next line would begin the body (`LUAU_LOOP_BODY_LINE_WITHOUT_DO`). This rule holds the break after `for`, `while`, `in` or `,`, whose own rules have read them, and ends at the value. Its name ends in `Whitespace` so that the readers of a header step over it as over the whitespace and comments in it.
   LuauLoopHeaderLineBreakWhitespace:
@@ -4007,7 +3459,7 @@ repository:
       - { include: "#LuauCommaSeparator" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|(?={{WS}}*do{{LUAU_NAME_END}})|{{LUAU_LOOP_BODY_WITHOUT_DO}}
+    end: (?={{BEAT}}|{{WS}}*{{LUAU_CLOSER}}|[)\]}])|{{LUAU_LOOP_DO_AHEAD}}|{{LUAU_LOOP_BODY_WITHOUT_DO}}
 
   LuauSparkdownRepeatLoop:
     begin: ({{WS}}*)(repeat){{LUAU_NAME_END}}({{WS}}*)
@@ -4238,13 +3690,13 @@ repository:
       - { include: "#LuauSemicolonSeparator" }
       - { include: "#LuauUnreadableCharacter" }
       - { include: "#LuauUnreadStatementMark" }
-    end: (?={{BEAT}}|{{END}}|[)\]}]|{{WS}}*do{{LUAU_NAME_END}})|$
+    end: (?={{BEAT}}|{{END}}|[)\]}])|{{LUAU_LOOP_DO_AHEAD}}|$
 
   LuauSparkdownLoopCondition:
     variantOf: LuauSparkdownExplicitLoopCondition
     replace:
       LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
-    end: (?={{BEAT}}|{{END}}|{{WS}}*do{{LUAU_NAME_END}})|$
+    end: (?={{BEAT}}|{{END}})|{{LUAU_LOOP_DO_AHEAD}}|$
 
   LuauSparkdownExplicitRepeatLoop:
     begin: ({{WS}}*)(repeat){{LUAU_NAME_END}}({{WS}}*)
@@ -4306,7 +3758,6 @@ repository:
     begin: "\\G({{WS}}*)(?!$|{{WS}}|then{{LUAU_NAME_END}})"
     beginCaptures:
       1:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -4318,7 +3769,6 @@ repository:
     end: "({{WS}}+)(?=then{{LUAU_NAME_END}})|(?=^then{{LUAU_NAME_END}})|(?={{BEAT}}|[)}\\],;]|^{{LUAU_SHARED_TERNARY_CONDITION_LINE_END}})|{{AFTER_LUAU_GLUEABLE_OPERAND}}(then){{LUAU_NAME_END}}|$"
     endCaptures:
       1:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
       2:
@@ -4676,7 +4126,6 @@ repository:
         tag: operator
         name: keyword.operator.comma.luau
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -4739,16 +4188,24 @@ repository:
     end: "(?!{{WS}}*{{LUAU_SHARED_PROPERTY_CHAIN_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}|$|{{LUAU_DOT_BEFORE_LATER_NAME}}"
     endCaptures:
       1:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
 
-  # lookaround: as for `LuauCommentedPropertyAccess`.
+  # lookaround: `LuauComment` begins at the same comment, as `LuauCommentedPropertyAccess` says.
   LuauSparkdownExplicitCommentedPropertyAccess:
-    variantOf: LuauSparkdownExplicitChainedPropertyAccess
+    node: LuauSparkdownExplicitChainedPropertyAccess
     begin: "{{LUAU_COMMENTED_MEMBER_START}}"
-    beginCaptures: {}
+    patterns:
+      - { include: "#LuauComment" }
+      - { include: "#LuauDanglingAccessor" }
+      - { include: "#LuauMethodNameAccessor" }
+      - { include: "#LuauPropertyAccessor" }
+      - { include: "#LuauPropertyIndexer" }
     end: "(?!{{WS}}*{{LUAU_WHOLE_MEMBER_OR_INDEX_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}|$"
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
 
   LuauSparkdownExplicitReassignment:
     # lookaround: LuauVariableDefinition owns declarations; this reassignment opens only at identifier bindings followed by an assignment and ends before unrelated content.
@@ -4853,7 +4310,6 @@ repository:
         patterns:
           - { include: "#LuauIfKeyword" }
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -5084,7 +4540,6 @@ repository:
         tag: arithmeticOperator
         name: keyword.operator.arithmetic.luau
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -5104,7 +4559,6 @@ repository:
         tag: compareOperator
         name: keyword.operator.comparison.luau
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -5124,7 +4578,6 @@ repository:
         tag: special(operator)
         name: keyword.operator.concat.luau
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -5144,7 +4597,6 @@ repository:
         tag: special(operator)
         name: keyword.operator.length.luau
       3:
-        emit: true
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -5164,7 +4616,6 @@ repository:
         tag: special(logicOperator)
         name: keyword.operator.logical.luau keyword.operator.wordlike.luau
       3:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
@@ -5469,7 +4920,6 @@ repository:
     end: "(?={{BEAT}})|(?=$|{{WS}}*{{LUAU_SHARED_PATH_END_KEYWORDS}}|{{LUAU_SHARED_PATH_NO_CONTINUATION}}|{{LUAU_SHARED_FOR_BINDING_BEHIND}}{{LUAU_SHARED_PATH_TYPE_ANNOTATION_AHEAD}}{{LUAU_SHARED_PATH_NO_METHOD_CALL}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}"
     endCaptures:
       1:
-        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
 
@@ -5714,45 +5164,6 @@ repository:
         patterns:
           - { include: "#LuauThenKeyword" }
 
-  LuauTernaryElseifClause:
-    begin: (elseif){{LUAU_NAME_END}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauElseifKeyword" }
-    patterns:
-      - { include: "#LuauTernaryExpressionCondition" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  # lookaround: LuauThenExpression owns `then`; the condition opens where the `if` or a clause `elseif` ended, never at a line end or before `then`.
-  LuauTernaryExpressionCondition:
-    begin: "\\G({{WS}}*)(?!$|{{WS}}|then{{LUAU_NAME_END}})"
-    beginCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauLineContinuation" }
-      - { include: "#LuauIndexerLineContinuation" }
-      - { include: "#LuauIfHeaderLongCommentMethodColon" }
-      - { include: "#LuauIfHeaderMethodColon" }
-      - { include: "#LuauExpression" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    # lookaround: the `(?<=[:])` beside `AFTER_LUAU_GLUEABLE_OPERAND` is that one case; the variable's other users read a glued keyword after an operand, which a `:` is not.
-    end: "({{WS}}+)(?=then{{LUAU_NAME_END}})|(?=^then{{LUAU_NAME_END}})|(?={{BEAT}}|[)}\\],;]|^{{LUAU_SHARED_TERNARY_CONDITION_LINE_END}})|(?:{{AFTER_LUAU_GLUEABLE_OPERAND}}|(?<=[:]))(then){{LUAU_NAME_END}}"
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauThenKeyword" }
-
   LuauSparkdownElseifBlock:
     begin: ({{WS}}*)(elseif){{LUAU_NAME_END}}({{WS}}*)
     beginCaptures:
@@ -5937,46 +5348,6 @@ repository:
     tag: controlKeyword
     name: keyword.control.choose.luau
     match: (choose){{LUAU_NAME_END}}
-
-  LuauTernaryExpression:
-    begin: "{{LUAU_SHARED_TERNARY_CONTEXT}}({{WS}}*)(if){{LUAU_NAME_END}}({{WS}}*)"
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauIfKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauTernaryExpressionCondition" }
-      - { include: "#LuauThenExpression" }
-      - { include: "#LuauElseExpression" }
-      - { include: "#LuauExpression" }
-      - { include: "#LuauTernaryElseifClause" }
-      - { include: "#LuauTernaryKeyword" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#RequiredWhitespace" }
-      - { include: "#Newline" }
-    # lookaround: a `then` glued to its condition is taken by the condition,
-    # so at a line end right after it no then arm is open yet, and the end,
-    # tried before the patterns, would close the expression there. The
-    # `(?!{{AFTER_LUAU_THEN}})`, which looks back only on the current line, keeps the end of
-    # the line from ending the expression right after a `then`, so that
-    # `LuauThenExpression` opens and its `LuauThenOperator` reads the line
-    # break. Reordering the patterns cannot help, since the end is tried
-    # first, and the condition cannot leave the `then` to the arm (see
-    # `LuauThenExpression`).
-    #
-    # It also ends before an `end` or `until` after its last arm, which
-    # closes the block around it (`return if a then 2 else 3 end`), as its
-    # `LuauSparkdownExplicitTernaryExpression` twin does, and before a bar,
-    # which `LuauAlternatorSeparator` reads as the arm separator of a set
-    # whose value it is (`match if c then "a" else "b" | a => A. end`).
-    end: "(?={{BEAT}}|(?!{{AFTER_LUAU_THEN}})$|{{WS}}*[|]|{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}|[)}\\],;]|{{LUAU_SHARED_NOT_ELSEIF}}{{WS}}+{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})|(?<=^{{WS}}*)(?={{LUAU_STATEMENT_LINE_START}})"
 
   # lookaround: `AFTER_LUAU_THEN` finds that `then`, which a
   # sibling's end took, not a parent's begin. Without it the empty alternative opens the arm at
@@ -6826,11 +6197,6 @@ repository:
     replace:
       LuauTypeAnnotationOperation: LuauDefineTypeAnnotationOperation
 
-  LuauAccessModifier:
-    tag: modifier
-    name: storage.modifier.access.luau
-    match: ({{LUAU_ACCESS_MODIFIERS}})
-
   LuauScopeModifier:
     tag: modifier
     name: storage.modifier.scope.luau
@@ -6839,12 +6205,6 @@ repository:
   LuauControlKeyword:
     tag: controlKeyword
     name: keyword.control.luau
-
-  LuauTernaryKeyword:
-    patterns:
-      - { include: "#LuauThenKeyword" }
-      - { include: "#LuauElseifKeyword" }
-      - { include: "#LuauElseKeyword" }
 
   LuauKeyword:
     patterns:
@@ -6955,87 +6315,6 @@ repository:
     name: storage.modifier.const.luau
     match: (const){{LUAU_NAME_END}}{{LUAU_DECLARATION_NAME_AHEAD}}
 
-  LuauFunctionKeyword:
-    tag: controlKeyword
-    name: keyword.control.luau
-    match: (function){{LUAU_NAME_END}}
-
-  LuauSelfKeyword:
-    tag: self
-    name: variable.language.self.luau
-    match: (self){{LUAU_NAME_END}}
-
-  LuauUnitKeywords:
-    tag: variableName
-    name: variable.other.readwrite.unit.luau
-    match: (?<!\.)[.][.][.](?!\.)
-
-  LuauAccessPath:
-    begin: "(?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})"
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAccessPart" }
-    end: "(?={{BEAT}})|(?=$|{{WS}}*{{LUAU_SHARED_PATH_END_KEYWORDS}}|{{WS}}*{{LUAU_COLON_BEFORE_HEADER_END}}|{{WS}}*{{LUAU_COLON_BEFORE_LONG_COMMENT}}|{{WS}}*{{LUAU_COLON_BEFORE_NO_NAME}}|{{LUAU_SHARED_PATH_NO_CONTINUATION}}|{{LUAU_SHARED_FOR_BINDING_BEHIND}}{{LUAU_SHARED_PATH_TYPE_ANNOTATION_AHEAD}}{{LUAU_SHARED_PATH_NO_METHOD_CALL}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}"
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauAccessPart:
-    emit: true
-    patterns:
-      - { include: "#LuauKeywordMethodAccessor" }
-      - { include: "#LuauNextLineMethodAccessor" }
-      - { include: "#LuauTypeAnnotationMissingType" }
-      - { include: "#LuauFunctionAccessor" }
-      - { include: "#LuauDanglingAccessor" }
-      - { include: "#LuauMethodNameAccessor" }
-      - { include: "#LuauPropertyAccessor" }
-      - { include: "#LuauPropertyIndexer" }
-      - { include: "#LuauFunctionDeclarationName" }
-      - { include: "#LuauFunctionCall" }
-      - { include: "#LuauVariable" }
-
-  # lookaround: the begin's lookahead keeps the rule to a `:` that ends its
-  # line or a comment follows, the one `:` whose method name is past the
-  # line's end or a comment. The §10.1 alternatives: ordering alone cannot
-  # do it, since without the lookahead this rule, tried first, takes every
-  # `:` of a path, and tried after the rivals that read what follows a `:`
-  # on its own line (a name and its call, `LuauFunctionAccessor`; a keyword,
-  # `LuauKeywordMethodAccessor`; a missing type,
-  # `LuauTypeAnnotationMissingType`), it takes the `:` they leave mid-line
-  # too. A `begin:` cannot read the name, since a regex never spans the line
-  # break, and the parent's `end:` cannot, since the path ends with its
-  # line, so this rule's `end:` reads it, wherever the trivia the rule's
-  # patterns read leaves it. The end's `BEAT` lookahead ends the rule before
-  # a header line (`scene`, `branch`), whose keyword story reads; its last
-  # lookahead ends it before a token that is no name, space, line break or
-  # comment, wherever the trivia leaves it (`end` at a line's start or after
-  # a block comment, a `(`), leaving what is there to be read as what it
-  # is, so the rule never closes incomplete (§17.2).
-  LuauNextLineMethodAccessor:
-    begin: ({{WS}}*)([:](?![:]))(?={{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)({{LUAU_UNRESERVED_IDENTIFIER}})|(?!{{WS}}|$|{{LUAU_COMMENT_START}}|{{LUAU_UNRESERVED_IDENTIFIER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauFunctionName" }
-
   # lookaround: `LUAU_TYPECAST_OPERATOR` owns `::`, which this access never takes; the begin's lookahead and the end's lookbehind are `LuauExpressionKeywordMethodAccessor`'s, for the reasons given there.
   LuauKeywordMethodAccessor:
     begin: ({{WS}}*)([:](?![:]))(?={{LUAU_METHOD_TRIVIA}}{{LUAU_KEYWORD_NOT_HEADER_END}})
@@ -7051,46 +6330,6 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauKeywordMethodName" }
     end: (?<=[a-z])|$
-
-  # lookaround: the begin's lookahead is what tells this `:` from the rivals
-  # that begin at the same character (`LuauTypeAnnotationOperation`,
-  # `LuauChainedFunctionCall`, `LuauTypeAnnotationMissingType`), and keeps the
-  # access to a keyword on the `:`'s line, as Luau reads it. The §10.1
-  # alternatives were each tried: ordering cannot do it, since this rule
-  # tried first would take every `:` of the expression, and tried after its
-  # rivals it never meets the colon. A narrower rule is what this is,
-  # included only where an expression stands, with the header's own colon
-  # rules tried before it in each condition. The parent's `end:` already
-  # does its part (the path ends before the `:`). A match that took the
-  # keyword with no lookahead would have to capture the block comments
-  # between, and no capture here reads a comment, since `LuauBlockComment`
-  # is a scoped rule. An `end:` that took the keyword would end on `end`
-  # in `a:end`, a closer, which a rule bounded by it must refuse when it
-  # did not open it. So the keyword is read by the rule's patterns, and
-  # the end is zero-width right after it: a lowercase letter stands before
-  # only the keyword's end, since the trivia ends in a space, a `]` or the
-  # `:`. The `$` is the end's bail-out, which the begin's lookahead never
-  # leaves it to need. The begin's lookbehinds name the value before the
-  # `:`, which no rule that reads the `:` can know: the receiver is a
-  # sibling the expression read before it, and the type that ended before
-  # the `:` cannot read it either, since a type's `:` is no method's. The
-  # begin first looks for the `:` itself, so the lookbehinds, which read back
-  # along the line, run only at a `:` and not at every character an
-  # expression tries the rule at.
-  LuauExpressionKeywordMethodAccessor:
-    begin: (?={{WS}}*{{LUAU_SINGLE_COLON}})(?:(?={{WS}}*{{LUAU_COLON_BEFORE_LONG_COMMENT}})(?<={{LUAU_TYPE_END}}{{WS}}*)|(?={{WS}}*{{LUAU_COLON_BEFORE_HEADER_END}})(?<!{{LUAU_TYPE_OPERATOR_BEHIND}})|(?={{WS}}*{{LUAU_COLON_BEFORE_RESERVED_WORD}})(?<={{LUAU_TYPE_END}}{{WS}}*)(?!{{LUAU_SHARED_FOR_BINDING_BEHIND}}))({{WS}}*)([:](?![:]))(?={{LUAU_METHOD_TRIVIA}}{{LUAU_KEYWORD}}|{{LUAU_METHOD_TRIVIA_TO_LONG_COMMENT}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauKeywordMethodName" }
-    end: (?<=[a-z])|$|(?!{{WS}}|{{LUAU_COMMENT_START}}|{{LUAU_KEYWORD_ON_COLON_LINE_AHEAD}})
 
   # lookaround: the lookahead leaves the keyword to the condition's `end:`,
   # which reads it (GRAMMAR.md §10.1, the end carrying the load), and tells
@@ -7134,26 +6373,6 @@ repository:
     name: invalid.illegal.luau
     match: ({{LUAU_WORD}})
 
-  LuauFunctionAccessor:
-    match: ({{WS}}*)({{LUAU_ACCESSOR_OPERATOR}})({{WS}}*)({{LUAU_IDENTIFIER}})({{WS}}*)(?={{LUAU_FUNCTION_CALL_START}})
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#LuauStdLibMethods" }
-          - { include: "#LuauFunctionName" }
-      5:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
   # lookaround: the lookbehind reads a name only after `function` or `external`, since LuauAccessPart includes this rule and would otherwise declare every path's first name; `(?!{{LUAU_ACCESSOR_OPERATOR}})` leaves a dotted or method name to LuauPropertyAccessor and LuauFunctionAccessor; GRAMMAR.md §10.1 gives why neither ordering nor a tighter variable replaces either.
   LuauFunctionDeclarationName:
     match: (?<={{LUAU_NAME_START_BEHIND}}{{LUAU_DECLARATION_KEYWORDS}}{{WS}}+|{{LUAU_HEADER_LINE_START}}{{LUAU_DECLARATION_KEYWORDS}}{{LUAU_HEADER_COMMENTS}})({{LUAU_IDENTIFIER}}){{LUAU_NAME_END}}({{WS}}*)(?!{{LUAU_ACCESSOR_OPERATOR}})
@@ -7164,106 +6383,6 @@ repository:
       2:
         patterns:
           - { include: "#ExtraWhitespace" }
-
-  LuauChainedFunctionCall:
-    begin: ({{WS}}*)(?=[:]{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_FUNCTION_CALL_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauFunctionAccessor" }
-      - { include: "#LuauParenthetical" }
-    end: (?!{{WS}}*[:]{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_FUNCTION_CALL_START}})
-
-  # lookaround: `LuauConcatOperation` owns consecutive dots, and
-  # `LuauAccessPath` a call's own members. A string or a table after an
-  # alternator's word is read before the word is known for a call, so this
-  # rule reads its members, and ends before a `.` whose name is past the line,
-  # which `LuauAccessPath` reads. Only the text behind tells
-  # that value from a comment's `]]` or a value of no call.
-  # `LuauNewExpression` is one match that ends with the name after `new`, and
-  # a match cannot hold an index, which holds expressions and can span lines,
-  # so this rule reads the members after that name too. Without the text
-  # behind, it would open at any `[` or `.` the expression reaches, before
-  # the rules that report one with no value before it. Ordering cannot tell
-  # the two apart, since the `new` was read before the `[` or the `.` is.
-  LuauChainedPropertyAccess:
-    begin: "((?<=[)}\"'`]){{WS}}*(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})|(?={{WS}}*{{LUAU_MEMBER_OR_INDEX_START}})(?<={{LUAU_WORD_ARGUMENT_BEHIND}}|{{LUAU_NEW_NAME_BEHIND}}){{WS}}*)"
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauDanglingAccessor" }
-      - { include: "#LuauMethodNameAccessor" }
-      - { include: "#LuauPropertyAccessor" }
-      - { include: "#LuauPropertyIndexer" }
-    end: "(?!{{WS}}*{{LUAU_SHARED_PROPERTY_CHAIN_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}|{{LUAU_DOT_BEFORE_LATER_NAME}}"
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  # lookaround: `LuauComment` begins at the same comment, so this rule is tried before it, and what follows the comments on the line tells one that a member or an index goes on past from any other. Without the lookbehind it would begin at every comment before a table's `[key]`.
-  LuauCommentedPropertyAccess:
-    variantOf: LuauChainedPropertyAccess
-    begin: "{{LUAU_COMMENTED_MEMBER_START}}"
-    beginCaptures: {}
-    end: "(?!{{WS}}*{{LUAU_WHOLE_MEMBER_OR_INDEX_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}}){{_LUAU_VALUE_OPERATOR_AHEAD_}}"
-
-  LuauLineContinuation:
-    begin: ^({{WS}}*)(?={{LUAU_LINE_CONTINUATION}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauLineStartKeywordMethodAccessor" }
-      - { include: "#LuauLogicalOperation" }
-      - { include: "#LuauAccessPart" }
-      - { include: "#LuauParenthetical" }
-      - { include: "#LuauString" }
-      - { include: "#LuauTable" }
-      - { include: "#LuauArithmeticOperation" }
-      - { include: "#LuauCompareOperation" }
-      - { include: "#LuauConcatOperation" }
-      - { include: "#LuauTypeCastOperation" }
-      - { include: "#ExtraWhitespace" }
-    end: "(?={{BEAT}})|(?!{{WS}}*{{LUAU_SHARED_PATH_OR_CALL_CONTINUATION}}|{{WS}}*{{LUAU_LINE_START_KEYWORD_METHOD}})"
-
-  # lookaround: the begin's lookahead tells this `:` from the `:name` access `LuauAccessPart` reads; the end's lookahead leaves a header's `do` or `then` past a long comment to the condition that may hold the line, as `LuauLoopHeaderLongCommentMethodColon` does, and its lookbehind is `LuauExpressionKeywordMethodAccessor`'s.
-  LuauLineStartKeywordMethodAccessor:
-    begin: ({{WS}}*)(?={{LUAU_LINE_START_KEYWORD_METHOD}})([:])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauKeywordMethodName" }
-    end: (?<=[a-z])|$|(?!{{WS}}|{{LUAU_COMMENT_START}}|{{LUAU_LINE_START_NAME_PAST_COMMENT_AHEAD}})
-
-  LuauMinusLineContinuation:
-    begin: ^({{WS}}*)(?={{LUAU_MINUS_LINE_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauAccessPart" }
-      - { include: "#LuauParenthetical" }
-      - { include: "#LuauString" }
-      - { include: "#LuauTable" }
-      - { include: "#LuauBodyOperation" }
-    end: (?={{BEAT}})|(?!{{WS}}*(?:{{LUAU_ACCESSOR_OPERATOR}}{{WS}}*{{LUAU_IDENTIFIER}}|{{LUAU_DANGLING_ACCESSOR_START}}|{{LUAU_FUNCTION_CALL_START}}|\[|{{LUAU_MINUS_LINE_START}}|{{LUAU_LINE_CONTINUATION_OPERATOR}}))
 
   LuauIndexerLineContinuation:
     begin: ^({{WS}}*)(?={{LUAU_INDEXER_LINE_CONTINUATION}})
@@ -7282,103 +6401,6 @@ repository:
       - { include: "#LuauLogicalOperation" }
       - { include: "#LuauTypeCastOperation" }
     end: "(?={{BEAT}})|(?!{{WS}}*{{LUAU_SHARED_PATH_OR_CALL_CONTINUATION}})"
-
-  LuauFunctionCall:
-    begin: ({{LUAU_IDENTIFIER}})({{WS}}*)(?={{LUAU_FUNCTION_CALL_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStdLibFunctions" }
-          - { include: "#LuauFunctionName" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauGenericsInstantiation" }
-      - { include: "#LuauFunctionCallParameters" }
-      - { include: "#LuauString" }
-      - { include: "#LuauTable" }
-    applyEndPatternLast: true
-    end: (?={{BEAT}})|(?=$|.)
-
-  LuauFunctionCallParameters:
-    tag: meta
-    name: meta.parameter.luau
-    brackets: true
-    begin: ([(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-    patterns:
-      - { include: "#LuauLineContinuation" }
-      - { include: "#LuauIndexerLineContinuation" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{NAMED_BEAT}})|([)])|(?={{WS}}*{{LUAU_NOT_PARENTHESIS_CLOSER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  LuauVariable:
-    match: ({{LUAU_IDENTIFIER}})
-    captures:
-      1:
-        patterns:
-          - { include: "#LuauSelfKeyword" }
-          - { include: "#LuauStdLibConstants" }
-          - { include: "#LuauStdLibGlobals" }
-          - { include: "#LuauVariableName" }
-
-  LuauMethodNameAccessor:
-    match: ({{WS}}*)({{LUAU_SINGLE_COLON}})({{WS}}*)({{LUAU_IDENTIFIER}})
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#LuauStdLibMethods" }
-          - { include: "#LuauFunctionName" }
-
-  LuauPropertyAccessor:
-    match: ({{WS}}*)({{LUAU_ACCESSOR_OPERATOR}})({{WS}}*)({{LUAU_WORD}})
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#LuauStdLibMethods" }
-          - { include: "#LuauPropertyName" }
-
-  LuauDanglingAccessor:
-    match: ({{WS}}*)([.])(?![.]|{{LUAU_WORD}}|{{WS}}*{{_LUAU_DANGLING_ACCESSOR_COMMENT_}}*{{LUAU_UNRESERVED_IDENTIFIER}})
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: invalid
-        name: invalid.illegal.luau
 
   LuauPropertyIndexer:
     brackets: true
@@ -7414,40 +6436,10 @@ repository:
     name: variable.other.property.luau
     match: ({{LUAU_WORD}})
 
-  LuauVariableName:
-    tag: variableName
-    name: variable.other.readwrite.luau
-    match: ({{LUAU_IDENTIFIER}})
-
   LuauDefineKeywordKey:
     tag: variableName
     name: variable.other.readwrite.luau
     match: ({{LUAU_DEFINE_LETTER_KEY}}|{{LUAU_WORD}})
-
-  LuauAccessorOperator:
-    tag: separator
-    name: meta.template.expression.accessor.sd
-    match: ({{LUAU_ACCESSOR_OPERATOR}})
-
-  LuauStdLibGlobals:
-    tag: atom
-    name: constant.language.luau
-    match: ({{LUAU_STANDARD_LIB_GLOBALS}}){{LUAU_NAME_END}}
-
-  LuauStdLibFunctions:
-    tag: standard(function(name))
-    name: support.function.luau
-    match: ({{LUAU_STANDARD_LIB_FUNCTIONS}})
-
-  LuauStdLibConstants:
-    tag: standard(variableName)
-    name: support.type.standard.sd
-    match: ({{LUAU_STANDARD_LIB_CONSTANTS}})
-
-  LuauStdLibMethods:
-    tag: standard(function(name))
-    name: support.function.luau
-    match: ({{LUAU_META_METHODS}})
 
   # lookaround: as `LuauTypeTrailingBlockComment`, for a comment that a line-break carrier reads: when code follows its close, the whitespace after it, or its closing brackets, stay for the rules around the carrier, which end or open a body there.
   LuauCarriedBlockComment:
@@ -7477,147 +6469,6 @@ repository:
       1:
         patterns:
           - { include: "#PunctuationBraceClose" }
-
-  LuauFunctionCallShorthand:
-    tag: meta
-    name: meta.template.expression.function-shorthand.luau
-    contentName: meta.embedded.line.luau
-    brackets: true
-    begin: ([{])([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-      2:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauExpression" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#LuauSemicolonSeparator" }
-      - { include: "#LuauUnreadableCharacter" }
-      - { include: "#LuauUnreadStatementMark" }
-    end: ([}])([}])?|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
-      2:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
-
-  LuauBoolean:
-    match: (true|false){{LUAU_NAME_END}}{{_LUAU_SHARED_OPERATOR_AHEAD_}}
-    captures:
-      1:
-        tag: bool
-        name: constant.language.boolean.luau
-      2:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauNil:
-    match: (nil){{LUAU_NAME_END}}{{_LUAU_VALUE_OPERATOR_AHEAD_}}
-    captures:
-      1:
-        tag: "null"
-        name: constant.language.nil.luau
-      2:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauTable:
-    brackets: true
-    begin: ([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauLineContinuation" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#LuauSemicolonSeparator" }
-      - { include: "#LuauTableIndexDeclaration" }
-      - { include: "#LuauTableMethodColon" }
-      - { include: "#LuauExpression" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{NAMED_BEAT}})|([}]){{_LUAU_VALUE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
-      2:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauTableMethodColon:
-    match: ({{WS}}*)({{LUAU_SINGLE_COLON}})({{WS}}*)({{LUAU_IDENTIFIER}})?
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAccessorOperator" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#LuauFunctionName" }
-
-  LuauTableIndexDeclaration:
-    brackets: true
-    begin: ({{LUAU_INDEXER_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBracketOpen" }
-    patterns:
-      - { include: "#LuauLineContinuation" }
-      - { include: "#LuauIndexerLineContinuation" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#LuauExpression" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{NAMED_BEAT}})|(\])|(?={{WS}}*{{LUAU_NOT_SQUARE_BRACKET_CLOSER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBracketClose" }
-
-  LuauParenthetical:
-    brackets: true
-    begin: ([(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-    patterns:
-      - { include: "#LuauLineContinuation" }
-      - { include: "#LuauIndexerLineContinuation" }
-      - { include: "#LuauCommaSeparator" }
-      - { include: "#LuauExpression" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{NAMED_BEAT}})|([)]){{_LUAU_VALUE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NOT_PARENTHESIS_CLOSER}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-      2:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
 
   LuauAssignmentOperation:
     begin: ({{WS}}*)(?={{LUAU_ASSIGNMENT_OPERATORS}})
@@ -7674,11 +6525,6 @@ repository:
     # lookaround: `LuauAssignmentOperator` reads the operator the operation begins at (`\G`); any operator after it stands where the value belongs. No order tells the two apart, since both read the same token, and splitting the rule would give the first operator a second node name in every reader of the operation.
     match: (?!\G)({{WS}}*)({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
 
-  LuauOperatorMissingOperand:
-    tag: invalid
-    name: invalid.illegal.luau
-    match: "({{WS}}*)(?<![-])(?![-][>])({{LUAU_ASSIGNMENT_OPERATORS}}|{{LUAU_ARITHMETIC_OPERATORS}}|{{LUAU_COMPARE_OPERATORS}}|{{LUAU_CONCAT_OPERATOR}}|{{LUAU_TYPECAST_OPERATOR}}|{{LUAU_LENGTH_OPERATOR}}|(?<![\\w.]|[\\w]@){{LUAU_SHARED_MISSING_OPERAND_WORDS}}(?!\\w|@[\\w]))({{WS}}*)(?={{_LUAU_EXPRESSION_END_AHEAD_}})"
-
   LuauFunctionReturnMissingType:
     tag: invalid
     name: invalid.illegal.luau
@@ -7699,208 +6545,6 @@ repository:
       - { include: "#LuauSparkdownExplicitTypeLiteral" }
     end: (?={{BEAT}})|(?={{LUAU_TYPE_LINE_BREAK}}|$|{{LUAU_TYPE_WHITESPACE_END}}|[,;)\]}>=])|{{LUAU_STATEMENT_AFTER_TYPE}}
 
-  LuauArithmeticOperation:
-    begin: ({{WS}}*)(?={{LUAU_ARITHMETIC_OPERATORS}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauArithmeticOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})
-
-  LuauArithmeticOperator:
-    begin: ({{WS}}*)({{LUAU_ARITHMETIC_OPERATORS}})({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        tag: arithmeticOperator
-        name: keyword.operator.arithmetic.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauComment" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauCompareOperation:
-    begin: ({{WS}}*)(?={{LUAU_COMPARE_OPERATORS}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauCompareOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})
-
-  LuauCompareOperator:
-    begin: ({{WS}}*)({{LUAU_COMPARE_OPERATORS}})({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        tag: compareOperator
-        name: keyword.operator.comparison.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauComment" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauConcatOperation:
-    begin: ({{WS}}*)(?={{LUAU_CONCAT_OPERATOR}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauConcatOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})
-
-  LuauConcatOperator:
-    begin: ({{WS}}*)({{LUAU_CONCAT_OPERATOR}})({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        tag: special(operator)
-        name: keyword.operator.concat.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauComment" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauLengthOperation:
-    begin: ({{WS}}*)(?={{LUAU_LENGTH_OPERATOR}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauLengthOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})
-
-  LuauLengthOperator:
-    begin: ({{WS}}*)({{LUAU_LENGTH_OPERATOR}})({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        tag: special(operator)
-        name: keyword.operator.length.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauComment" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauLogicalOperation:
-    begin: ({{WS}}*)(?={{LUAU_LOGICAL_KEYWORDS}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauOperatorMissingOperand" }
-      - { include: "#LuauLogicalOperator" }
-      - { include: "#LuauCommentedPropertyAccess" }
-      - { include: "#LuauValueTrailingBlockComment" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})
-
-  LuauLogicalOperator:
-    begin: ({{WS}}*)({{LUAU_LOGICAL_KEYWORDS}})({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        tag: special(logicOperator)
-        name: keyword.operator.logical.luau keyword.operator.wordlike.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#ExtraWhitespace" }
-      - { include: "#LuauComment" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauCommaSeparator:
-    match: ({{WS}}*)([,])({{WS}}*)
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: operator
-        name: keyword.operator.comma.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauCommaLineBreak:
-    begin: ({{WS}}*)([,])({{WS}}*)(?=$|{{LUAU_COMMENT_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: operator
-        name: keyword.operator.comma.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauCommaLineBreakGap" }
-      - { include: "#LuauTernaryExpression" }
-    end: (?={{BEAT}})|(?<!,{{WS}}*)(?!^if{{LUAU_NAME_END}})
-
   # lookaround: it begins only right after the operator
   # (`LUAU_AFTER_ASSIGNMENT_OPERATOR`), where its end does not end it, and
   # the operation's `LuauComment` reads a comment anywhere else.
@@ -7911,89 +6555,9 @@ repository:
       - { include: "#LuauTernaryExpression" }
     end: (?={{BEAT}})|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?!{{LUAU_LINE_START_IF}})
 
-  LuauCommaLineBreakGap:
-    begin: (?=$|{{LUAU_COMMENT_START}})
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
-
-  LuauSemicolonSeparator:
-    match: ({{WS}}*)([;])({{WS}}*)
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: operator
-        name: keyword.operator.semicolon.luau
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-
-  LuauFunctionTypeDeclaration:
-    tag: meta
-    name: meta.function.luau
-    begin: "({{WS}}*){{_LUAU_SHARED_EXPORTED_TYPE_PREFIX_}}?(type){{LUAU_NAME_END}}({{WS}}*)(function){{LUAU_NAME_END}}({{WS}}*)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_}})?)"
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauExportModifier" }
-      3:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      4:
-        patterns:
-          - { include: "#LuauTypeKeyword" }
-      5:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      6:
-        patterns:
-          - { include: "#LuauFunctionKeyword" }
-      7:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      9:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauFunctionHeaderEndWhitespace" }
-      - { include: "#LuauFunctionHeaderLineBreak" }
-      - { include: "#LuauFunctionBody" }
-      - { include: "#LuauComment" }
-      - { include: "#LuauGenericsDeclaration" }
-      - { include: "#LuauFunctionReturnMissingType" }
-      - { include: "#LuauFunctionReturnType" }
-      - { include: "#LuauTypeFunctionName" }
-      - { include: "#LuauFunctionParameters" }
-      - { include: "#LuauBlockBody" }
-      - { include: "#LuauStrayCloser" }
-      - { include: "#LuauUnreadToken" }
-    end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauEndKeyword" }
-
   LuauSparkdownCommentClose:
     variantOf: LuauTypeTrailingBlockCommentClose
     match: (\]=*\])
-
-  LuauDivertTargetType:
-    tag: standard(typeName)
-    name: support.type.divert-target.sd
-    match: ([-][>])
 
   LuauLabel:
     match: ({{WS}}*)([:][:])({{LUAU_IDENTIFIER}})([:][:])
@@ -8077,22 +6641,6 @@ repository:
   # LuauFunctionAttributes.
   LuauAttributedFunctionValue:
     begin: (?<=\S{{WS}}*)(?=@(?:{{LUAU_IDENTIFIER}}|\[))
-    patterns:
-      - { include: "#LuauAttributeLineComment" }
-      - { include: "#LuauComment" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauAttributeList" }
-      - { include: "#LuauAttribute" }
-      - { include: "#LuauFunctionDefinition" }
-    end: "{{LUAU_ATTRIBUTED_FUNCTION_END}}"
-
-  LuauFunctionAttributes:
-    begin: ({{WS}}*){{LUAU_ATTRIBUTE_LINE_START}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
     patterns:
       - { include: "#LuauAttributeLineComment" }
       - { include: "#LuauComment" }

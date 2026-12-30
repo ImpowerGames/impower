@@ -33,7 +33,7 @@ function compiledAfterEdit(before: string, find: string, replace: string) {
 const saying = (diagnostics: string[], message: string) =>
   diagnostics.filter((d) => d.includes(message));
 
-const UNKNOWN_TOTAL = "Cannot find variable named `total`";
+const UNKNOWN_TOTAL = '"unresolved":"total"';
 const UNREACHABLE = "Unreachable statement detected.";
 
 describe("a name a function assigns that is or is not its parameter", () => {

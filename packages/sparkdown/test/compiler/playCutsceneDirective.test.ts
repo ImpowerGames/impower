@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { File } from "../../src/compiler/types/programTypes";
 import { coded, isCoded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "file://proj/main.sd";
 
@@ -79,13 +80,13 @@ describe("[[play NAME]] validation", () => {
 
   test("an image name is reported as a video that cannot be found", () => {
     const diags = diagnosticsFor(inScene("[[play bunny]]"));
-    expect(diags).toContain("Cannot find video named `bunny`");
+    expect(diags).toContain(coded("unresolved-name", { type: "video", name: "bunny" }));
     expect(diags.some((m) => isCoded(m, "unknown-command"))).toBe(false);
   });
 
   test("an unknown name is reported as a video that cannot be found", () => {
     expect(diagnosticsFor(inScene("[[play ghost]]"))).toContain(
-      "Cannot find video named `ghost`",
+      coded("unresolved-name", { type: "video", name: "ghost" }),
     );
   });
 
@@ -101,7 +102,7 @@ describe("[[play NAME]] validation", () => {
     (line) => {
       const diags = diagnosticsFor(inScene(line));
       expect(diags.some((m) => m.startsWith(coded("not-one-video")))).toBe(true);
-      expect(diags.some((m) => m.includes("Cannot find image"))).toBe(false);
+      expect(diags.some((m) => isUnresolved(m, "image"))).toBe(false);
     },
   );
 

@@ -1,7 +1,6 @@
 import { assetCollisionReport } from "../../diagnostics/compilerDiagnostics";
 import type { ProjectCheck } from "../contracts";
 import { ASSET_COLLISIONS, COLLIDING_NAMES, REFERENCED_COLLISION } from "../inputTables";
-import { ASSET_COLLISION_CODE } from "../referenceValidator";
 
 export const UNREFERENCED_COLLISIONS: ProjectCheck<string> = {
   name: "asset-collisions",
@@ -17,7 +16,6 @@ export const UNREFERENCED_COLLISIONS: ProjectCheck<string> = {
           place: { uri },
           from: 0,
           to: 0,
-          code: ASSET_COLLISION_CODE,
           ...assetCollisionReport(collision, uri),
         };
       }),

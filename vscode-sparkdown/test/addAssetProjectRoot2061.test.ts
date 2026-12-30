@@ -44,6 +44,8 @@ vi.mock("vscode", async () => {
 });
 
 import { addAsset } from "../src/utils/activateAddAsset";
+import { reportText } from "../../packages/sparkdown/test/reportText";
+import { isUnresolved } from "../../packages/sparkdown/test/missingNames";
 
 const SCRIPT = ["scene start", "  ((play sound boom))", "  Hello.", "end", ""].join(String.fromCharCode(10));
 
@@ -61,7 +63,7 @@ const unresolvedSounds = (entry: string, asset?: string) => {
     const program = compiler.compile({ textDocument: { uri: entry } }).program;
     return Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).includes("Cannot find audio named"))
+      .filter((d) => isUnresolved((reportText(d)), "audio"))
       .length;
   } finally {
     quiet.forEach((spy) => spy.mockRestore());
