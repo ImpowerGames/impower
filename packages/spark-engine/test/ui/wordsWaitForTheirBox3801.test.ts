@@ -30,8 +30,10 @@ layout page {
   }
 }
 
-layout main {
+replace layout stage {
   portrait { image }
+}
+layout main {
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }
@@ -868,8 +870,10 @@ layout page {
   }
 }
 
-layout main {
+replace layout stage {
   portrait { image }
+}
+layout main {
   box {
     content.said #kind=dialogue #clear { text }
   }

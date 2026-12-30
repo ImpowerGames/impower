@@ -114,12 +114,12 @@ function set_pic(name)
   return ""
 end
 
-layout main {
-  stage {
-    badge {
-      image "{pic}"
-    }
+replace layout stage {
+  badge {
+    image "{pic}"
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -298,12 +298,12 @@ const SWAPPED = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
 
-layout main {
-  stage {
-    backdrop.portrait #clear {
-      image
-    }
+replace layout stage {
+  backdrop.portrait #clear {
+    image
   }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
@@ -376,15 +376,15 @@ const IMPLIED = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
 
-layout main {
-  stage {
-    portrait #clear {
-      image
-    }
-    badge {
-      image "HAPPY:sad"
-    }
+replace layout stage {
+  portrait #clear {
+    image
   }
+  badge {
+    image "HAPPY:sad"
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text

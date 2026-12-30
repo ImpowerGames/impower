@@ -18,10 +18,12 @@ define style.portrait {
   (@initial) { opacity = 0 }
 }
 
-layout main {
+replace layout stage {
   portrait #clear {
     image
   }
+}
+layout main {
   content #kind=action #clear {
     text
   }

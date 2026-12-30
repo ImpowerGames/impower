@@ -94,14 +94,16 @@ const PLACES: Place[] = [
     next: '.actor[data-speaker="mia"]',
     source: (swap, looks) =>
       story(
-        `layout main {
-  cast.frame ${swap} {
+        `replace layout stage {
+          cast.frame ${swap} {
     template.actor { portrait #clear { image } }
   }
-  below { text "Below" }
+        }
+        layout main {
+          below { text "Below" }
   content #kind=action #clear { text }
   content #kind=dialogue #clear { text }
-}`,
+        }`,
         `${look("actor", 120, looks)}
 define style.portrait {
   height = "100px"

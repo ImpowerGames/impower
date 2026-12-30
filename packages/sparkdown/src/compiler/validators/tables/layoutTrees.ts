@@ -1,5 +1,6 @@
 import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/layoutElementNames";
 import { layoutStreams } from "../../syntax/layoutStreams";
+import { ALWAYS_OPEN_LAYOUTS } from "../../syntax/slotLists";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 import { componentsOf, LAYOUT_KINDS, layoutAlone, REACHED_COMPONENTS, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
@@ -76,7 +77,7 @@ const shownLayoutsHold = (layoutName: string, element: string, read: ProjectRead
 export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string, element: string], boolean> = {
   name: "lineLayoutHoldsElement",
   compute: ([lineTarget, element], read) => {
-    if (layoutTreeHoldsElement("main", element, read)) return true;
+    if (ALWAYS_OPEN_LAYOUTS.some((layout) => layoutTreeHoldsElement(layout, element, read))) return true;
     const configuredInitial = read.entry("config", "ui")?.layouts_initial;
     const initialList: unknown[] = Array.isArray(configuredInitial)
       ? configuredInitial

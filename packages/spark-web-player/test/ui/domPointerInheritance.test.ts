@@ -196,7 +196,7 @@ end
             [
               ".backdrop > .image",
               ".portrait > .image",
-              ".main > .screen",
+              ".curtain > .screen",
               ".dialogue > .content > .text",
               ".dialogue > .content > .stroke",
               ".plain_text",

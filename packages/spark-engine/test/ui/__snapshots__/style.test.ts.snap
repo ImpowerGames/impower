@@ -1358,16 +1358,6 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "24px",
             "text_color": "slate80",
           },
-          "backdrop": {
-            "$name": "backdrop",
-            "$type": "style",
-            "&:where(#data_display_target~=backdrop)": {
-              "background_position": "center",
-              "background_size": "cover",
-              "inset": "0",
-              "position": "absolute",
-            },
-          },
           "badge": {
             "$name": "badge",
             "$type": "style",
@@ -3067,24 +3057,6 @@ exports[`style > style + variables construction stream 1`] = `
             "height": "auto",
             "width_max": "100%",
           },
-          "portrait": {
-            "$name": "portrait",
-            "$type": "style",
-            "&:where(#data_display_target~=portrait)": {
-              "> image >> *": {
-                "mix_blend_mode": "plus-lighter",
-              },
-              "background_position": "center",
-              "background_size": "auto 100%",
-              "bottom": "0",
-              "display": "flex",
-              "flex_direction": "column",
-              "left": "0",
-              "position": "absolute",
-              "right": "0",
-              "top": "10%",
-            },
-          },
           "progress": {
             "$name": "progress",
             "$type": "style",
@@ -3344,6 +3316,30 @@ exports[`style > style + variables construction stream 1`] = `
           "stage": {
             "$name": "stage",
             "$type": "style",
+            ">> backdrop": {
+              "&:where(#data_display_target~=backdrop)": {
+                "background_position": "center",
+                "background_size": "cover",
+                "inset": "0",
+                "position": "absolute",
+              },
+            },
+            ">> portrait": {
+              "&:where(#data_display_target~=portrait)": {
+                "> image >> *": {
+                  "mix_blend_mode": "plus-lighter",
+                },
+                "background_position": "center",
+                "background_size": "auto 100%",
+                "bottom": "0",
+                "display": "flex",
+                "flex_direction": "column",
+                "left": "0",
+                "position": "absolute",
+                "right": "0",
+                "top": "10%",
+              },
+            },
             "display": "flex",
             "flex_direction": "column",
             "inset": "0",

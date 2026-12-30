@@ -27,16 +27,16 @@ define framing.sofa {
   zoom = 1.2
 }
 
-layout main {
-  stage {
-    backdrop #clear {
-      image
-    }
-    portrait #clear {
-      mask.shade
-      image
-    }
+replace layout stage {
+  backdrop #clear {
+    image
   }
+  portrait #clear {
+    mask.shade
+    image
+  }
+}
+layout main {
   textbox {
     content #kind=dialogue #clear {
       text
