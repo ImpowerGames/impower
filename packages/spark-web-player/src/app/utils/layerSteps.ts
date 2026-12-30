@@ -5,6 +5,7 @@ import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpa
 import { endSparing, spareReplaced } from "../../../../spark-dom/src/utils/keepAnimation";
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
+import { keepTicking } from "../../../../spark-dom/src/utils/tickWithPage";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
 import type { ReplacedPictures } from "./ReplacedPictures";
@@ -105,6 +106,7 @@ const giveOpacity = (animation: globalThis.Animation): void => {
   if (keyframes) {
     withheld.delete(animation);
     (animation.effect as KeyframeEffect).setKeyframes(keyframes);
+    keepTicking(animation);
     if (animation.replaceState === "removed") {
       animation.persist();
     }
