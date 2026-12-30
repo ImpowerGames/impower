@@ -236,8 +236,6 @@ export interface OpenBlock {
 
 export const UNCLOSED_BLOCK_CODES: readonly string[] = Object.keys(diagnostics);
 
-export const blockLabel = ({ form, keyword }: BlockKind): string => (form === "function" ? keyword : `\`${keyword}\` ${form}`);
-
 const UNCLOSED_FORMS = {
   function: diagnostics["unclosed-function"],
   block: diagnostics["unclosed-statement-block"],
