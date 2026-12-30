@@ -178,57 +178,131 @@ describe("a picture cut by image_slice stays solid where it is cut (#4964)", () 
     }
   });
 
-  test("a layer its morph moves by part of a pixel is put together first and moved whole", async () => {
+  test.each([
+    ["an image file laid out as tiles", { width: 96, height: 96 }, undefined, "293px 101px"],
+    ["an image file trimmed to its painted part", { width: 80, height: 78 }, { x: 10, y: 12, width: 80, height: 78 }, "100% 100%"],
+  ])("%s", async (_name, image, box, size) => {
+    const env = installJSDOM();
+    restore = env.restore;
+    const canvases = recordingCanvases();
+    const playback = new MorphPlayback(env.overlay, {
+      requestFrame: () => 0,
+      cancelFrame: () => {},
+      pictureCanvas: canvases.factory,
+      loadPicture: async () => ({ image: image as never, width: 96, height: 96, ...(box ? { box } : {}) }),
+    });
+    const span = sliced(env, "23.4 17.3 11.6 13.7", "panel.png", 881, 303);
+    span.style.setProperty("background-size", size);
+    span.style.setProperty("background-position", "0px 0px");
+    span.style.setProperty("background-repeat", "repeat");
+    const picture: LayeredPicture = { layer: 0, span: 1, sliced: true, files: [{ src: "panel.png", name: "panel.png" }] };
+    await playback.mount(span, { plays: [], epoch: 0 }, 'url("panel.png")', "background", "panel:0", undefined, [picture]).whenDrawn();
+    const { draws } = canvases.shown(span);
+    expect(draws.length).toBeGreaterThanOrEqual(box ? 9 : 27);
+    const inside = (pixels: number[], from: number, to: number) => pixels.filter((pixel) => pixel >= Math.ceil(from) && pixel + 1 <= Math.floor(to));
+    const top = Math.min(...draws.map((draw) => draw.y));
+    const bottom = Math.max(...draws.map((draw) => draw.y + draw.height));
+    const left = Math.min(...draws.map((draw) => draw.x));
+    const right = Math.max(...draws.map((draw) => draw.x + draw.width));
+    expect(bottom - top).toBeGreaterThan(200);
+    expect(inside(seeThrough(draws, "y", "height", 303), top, bottom)).toEqual([]);
+    expect(inside(seeThrough(draws, "x", "width", 881), left, right)).toEqual([]);
+  });
+
+  const moved = async (faces: string[]) => {
     const env = installJSDOM();
     restore = env.restore;
     const canvases = recordingCanvases();
     const recipe = serializeMorphRecipe(buildMorphRecipe("slide", { blend: "cut", keyframes: [{ offset: 0, face: { translate: "0 0" } }, { offset: 1, face: { translate: "0 10px" } }] } as never));
     const art =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
-      '<image data-name="base" data-layer="0" x="0" y="0" width="100" height="100"/>' +
-      '<g data-name="face"><image data-name="shade" data-layer="1" x="0" y="0" width="100" height="100"/></g></svg>';
+      '<image data-name="base" data-layer="0" x="0" y="0" width="100" height="100"/><g data-name="face">' +
+      faces.map((name, index) => `<image data-name="${name.split(".")[0]}" data-layer="${index + 1}" x="0" y="0" width="100" height="100"/>`).join("") +
+      "</g></svg>";
+    const held = { rasters: false };
     const playback = new MorphPlayback(env.overlay, {
       host: createMorphHost({ service: new MorphBakeService(), channel: () => ({ recipes: { slide: recipe }, variants: {} }), readSource: async () => ({ text: art }) }),
       seed: "s",
       requestFrame: () => 0,
       cancelFrame: () => {},
       pictureCanvas: canvases.factory,
-      loadPicture: async (src) => ({ image: { id: src, width: 100, height: 100 } as never, width: 100, height: 100 }),
+      loadPicture: async (src) => ({
+        image: { id: src, width: 100, height: 100 } as never,
+        width: 100,
+        height: 100,
+        ...(src.endsWith(".svg") ? { vector: { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100"/></svg>', viewBox: true } } : {}),
+      }),
+      rasterizeSvgLayer: async (_source, _natural, width, height) => (held.rasters ? new Promise(() => {}) : { image: { id: "raster", width, height } as never, release: () => {} }),
       animate: () => ({ sample: () => {}, cancel: () => {} }),
       readPose: () => ({ matrix: [1, 0, 0, 1, 0, 0.3], opacity: 0.5 }),
     });
+    const files = ["base.png", ...faces];
     const span = sliced(env, "20 0 10 0", "base.png", 300, 201);
-    const background = 'url("shade.png"), url("base.png")';
+    const background = [...files].reverse().map((src) => `url("${src}")`).join(", ");
     span.style.setProperty("background-image", background);
-    const timing = { duration: 1, delay: 0, easing: "linear", iterations: 1, direction: "normal" } as const;
     const content: MorphImageContent = {
       plays: [
         {
           layer: 0,
-          picture: { span: 2, files: [{ src: "base.png", name: "base.png" }, { src: "shade.png", name: "shade.png" }] },
+          picture: { span: files.length, files: files.map((src) => ({ src, name: src })) },
           ref: { morphs: ["slide"], key: "picture", image: "kit", selection: "{}", groups: [] },
           morph: "slide",
-          timing,
+          timing: { duration: 1, delay: 0, easing: "linear", iterations: 1, direction: "normal" },
           motion: { face: [{ offset: 0, values: { translate: "0 0" } }, { offset: 1, values: { translate: "0 10px" } }] },
           definition: "s",
         },
       ],
       epoch: 0,
     };
-    playback.mount(span, content, background, "background", "panel:0");
-    for (let i = 0; i < 400 && !span.querySelector(":scope > span.morph")?.shadowRoot?.querySelector("canvas"); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+    const layer = playback.mount(span, content, background, "background", "panel:0");
+    await layer.whenDrawn();
     playback.advance(0.5);
-    const { canvas, draws } = canvases.shown(span);
-    const height = canvas.height;
-    const moved = draws.filter(({ transform }) => transform[5] !== 0);
-    expect(moved).toHaveLength(1);
-    expect(moved[0]).toMatchObject({ alpha: 0.5, x: 0, y: 0, width: canvas.width, height });
-    const whole = canvases.records.get(moved[0]!.image as never)!.at(-1)!;
-    expect(whole).toHaveLength(3);
-    expect(whole.every(({ image, alpha, transform }) => image.id === "shade.png" && alpha === 1 && transform[5] === 0)).toBe(true);
-    expect(seeThrough(whole, "y", "height", height)).toEqual([]);
-    const still = draws.filter(({ image }) => image.id === "base.png");
-    expect(still).toHaveLength(3);
-    expect(seeThrough(still, "y", "height", height)).toEqual([]);
+    const framesOf = (image: unknown) => canvases.records.get(image as HTMLCanvasElement)!;
+    const solid = (draws: Draw[], id: string, height: number) => {
+      expect(draws).toHaveLength(3);
+      expect(draws.every(({ image, alpha, transform }) => image.id === id && alpha === 1 && transform[5] === 0)).toBe(true);
+      expect(seeThrough(draws, "y", "height", height)).toEqual([]);
+    };
+    return { span, layer, held, framesOf, solid, shown: () => canvases.shown(span) };
+  };
+
+  test("a layer its morph moves by part of a pixel is put together first and moved whole", async () => {
+    const { shown, framesOf, solid } = await moved(["shade.png"]);
+    const { canvas, draws } = shown();
+    const { width, height } = canvas;
+    solid(draws.slice(0, 3), "base.png", height);
+    expect(draws).toHaveLength(4);
+    expect(draws[3]).toMatchObject({ alpha: 0.5, x: 0, y: 0, width, height });
+    expect(draws[3]!.transform[5]).toBeGreaterThan(0);
+    solid(framesOf(draws[3]!.image).at(-1)!, "shade.png", height);
+  });
+
+  test("two layers moved and faded as one group are each put together before they join it", async () => {
+    const { shown, framesOf, solid } = await moved(["shade.png", "mask.png"]);
+    const { canvas, draws } = shown();
+    expect(draws).toHaveLength(4);
+    expect(draws[3]).toMatchObject({ alpha: 0.5, transform: [1, 0, 0, 1, 0, 0] });
+    const group = framesOf(draws[3]!.image).at(-1)!;
+    expect(group).toHaveLength(2);
+    expect(group.every(({ alpha, transform }) => alpha === 1 && transform[5]! > 0)).toBe(true);
+    expect(group[0]!.image).not.toBe(draws[3]!.image);
+    const [shade, mask] = framesOf(group[0]!.image).slice(-2);
+    solid(shade!, "shade.png", canvas.height);
+    solid(mask!, "mask.png", canvas.height);
+  });
+
+  test("a moved vector layer drawn from an older raster is put together first, and is moved directly while its raster fits", async () => {
+    const { span, layer, held, shown, framesOf, solid } = await moved(["shade.svg"]);
+    const settled = shown().draws;
+    expect(settled).toHaveLength(4);
+    expect(settled[3]!.image.id).toBe("raster");
+    held.rasters = true;
+    span.style.setProperty("height", "247px");
+    layer.layout();
+    const { canvas, draws } = shown();
+    expect(canvas.height).toBe(247);
+    expect(draws).toHaveLength(4);
+    expect(draws[3]!.transform[5]).toBeGreaterThan(0);
+    solid(framesOf(draws[3]!.image).at(-1)!, "raster", 247);
   });
 });
