@@ -503,6 +503,28 @@ describe("a page paused while a line's pictures are still being drawn (#4920)", 
     expect(page.text()).toBe(NEXT);
   });
 
+  test.each([
+    ["only waited for its time", false],
+    ["still waited for its pictures", true],
+  ])("a line whose sounds have begun goes up with a second pause when it %s in the first", async (_, draws) => {
+    const page = await makePage();
+    const drawing = draws ? holdDrawing(page.ui) : undefined;
+    page.ui.onReceiveNotification(beat(NEXT, 1100));
+    await page.runTo(1050);
+    page.ui.onPause();
+    await page.runTo(1250);
+    page.ui.onUnpause();
+    await page.runTo(1260);
+    await drawing?.finish();
+    await page.runTo(1290);
+    timeline.currentTime = 1305;
+    expect(page.text()).toBe(SHOWN);
+    page.ui.onPause();
+    expect(page.text()).toBe(NEXT);
+    await page.runTo(1700);
+    expect(page.text()).toBe(NEXT);
+  });
+
   test("a line whose pictures finish after the resume goes up then", async () => {
     const { page, drawing } = await pausedPastDue();
     page.ui.onUnpause();

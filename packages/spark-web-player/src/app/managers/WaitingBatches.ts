@@ -45,6 +45,7 @@ export class WaitingBatches {
   }
 
   pause(): void {
+    this._caught = undefined;
     this.markHeld();
     if (!this.releases()) {
       this.endSwapWait();
