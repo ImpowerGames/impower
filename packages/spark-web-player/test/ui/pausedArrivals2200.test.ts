@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import { BatchElementsMessage, type BatchElementsParams } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AudioClock } from "../../src/app/AudioClock";
@@ -27,14 +27,15 @@ const write = (text: string, time: number | undefined, instant: boolean) =>
     ...(time === undefined ? {} : { time }),
   });
 
-const beat = (text: string, time: number) =>
+const beat = (text: string, time: number | undefined, kind: Partial<BatchElementsParams> = {}) =>
   BatchElementsMessage.type.notification({
     beat: ++beatNumber,
     messages: [
       WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
       write(text, time, false),
     ],
-    time,
+    ...(time === undefined ? {} : { time }),
+    ...kind,
   } as any);
 
 const settledBeat = (text: string) =>
@@ -270,6 +271,54 @@ describe("a page paused while a beat waits (#2200)", () => {
       answered = true;
     });
     await rolled.runTo(1200);
+    expect(answered).toBe(true);
+  });
+
+  test("a settled beat shows although putting the waiting beat up first starts a motion", async () => {
+    const page = await pausedWithBeatWaiting();
+    vi.spyOn((page.ui as any)._layoutMotion, "play").mockReturnValueOnce(true);
+    page.ui.onReceiveNotification(settledBeat("done"));
+    await page.runTo(2200);
+    expect(page.text()).toBe("done");
+  });
+
+  test.each([
+    ["waits for its time", 1050],
+    ["is up but has not started", 1100],
+  ])("a newer stream's request is answered during the pause when a swap is queued behind a beat that %s", async (_, pausedAt) => {
+    const page = await makePage();
+    vi.spyOn((page.ui as any)._layoutMotion, "play").mockReturnValueOnce(true);
+    page.ui.onReceiveNotification({ ...beat(NEXT, 1100), epoch: 1 } as any);
+    await page.runTo(pausedAt);
+    page.ui.onPause();
+    page.ui.onReceiveNotification({ ...beat(LATER, undefined, { swap: true }), epoch: 1 } as any);
+    let answered = false;
+    void page.ui.onReceiveRequest({ ...mark("b"), epoch: 2 } as any).then(() => {
+      answered = true;
+    });
+    await page.runTo(1500);
+    expect(answered).toBe(true);
+    expect(page.badge.getAttribute("data-mark")).toBe("b");
+  });
+
+  test("a beat that waits for its swap stays off a paused page, past the limit of that wait and with other traffic", async () => {
+    const page = await makePage();
+    page.ui.onPause();
+    page.ui.onReceiveNotification(beat(NEXT, undefined, { waitsForSwap: true }));
+    const limit = (page.ui as any).drawSeconds() * 1000;
+    expect(limit).toBeGreaterThan(0);
+    await page.runTo(1000 + limit + 500);
+    expect(page.text()).toBe(SHOWN);
+    let answered = false;
+    void page.ui.onReceiveRequest(mark("a")).then(() => {
+      answered = true;
+    });
+    await page.runTo(1000 + limit + 700);
+    expect(page.seen).toEqual([`${SHOWN}|`]);
+    page.ui.onUnpause();
+    await page.runTo(1000 + limit + 900);
+    expect(page.text()).toBe(NEXT);
+    expect(page.badge.getAttribute("data-mark")).toBe("a");
     expect(answered).toBe(true);
   });
 

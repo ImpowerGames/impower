@@ -1402,6 +1402,7 @@ export default class UIManager extends Manager {
     this.resumeMovies();
     this._unfired.tell(this._wordStarts.resume());
     this.scheduleCommit();
+    this.drainWaiting();
   }
 
   protected passesUnseen(): boolean {
@@ -1808,9 +1809,6 @@ export default class UIManager extends Manager {
     this._batchMarks.received(params);
     const endsHold = params.settled === true || this.newerThanWaiting(epoch);
     this._waitingBatches.push(Object.assign(params, { lag: this._lag, epoch, endsHold }));
-    if (endsHold && this._heldAt != null) {
-      this._unfired.fire();
-    }
     this.drainWaiting();
   }
 
@@ -1845,6 +1843,10 @@ export default class UIManager extends Manager {
     );
   }
 
+  protected pauseReleases(): boolean {
+    return this._heldAt != null && this._waitingBatches.some(({ endsHold }) => endsHold);
+  }
+
   protected pauseHoldsBeat(): boolean {
     return this.ownPending() !== undefined && this.pauseHolds();
   }
@@ -1873,7 +1875,7 @@ export default class UIManager extends Manager {
       epoch: (direct.msg as StreamMessage).epoch,
       endsHold: this.endsHold(direct.msg),
     });
-    if (this.pauseHolds()) {
+    if (this.pauseReleases()) {
       this.drainWaiting();
     }
   }
@@ -1884,9 +1886,19 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired.pending && !this.drawingPending() && !this.pauseHoldsBeat() && !this.followsPending()) {
+      while (this._waitingBatches.length > 0) {
+        const releases = this.pauseReleases();
+        if (releases) {
+          this._unfired.fire();
+        }
+        if (this._unfired.pending || this.drawingPending() || this.pauseHoldsBeat() || (!releases && this.followsPending())) {
+          break;
+        }
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
+        if (releases) {
+          this._unfired.fire();
+        }
         if (this._unfired.pending || this.drawingPending()) {
           this._waitingBatches.unshift(next);
           break;
@@ -1897,7 +1909,8 @@ export default class UIManager extends Manager {
         }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
-          if (!follower && this.awaitSwap(next)) {
+          const parked = this._heldAt != null && !releases && (!follower || follower.direct !== undefined);
+          if ((!follower && this.awaitSwap(next)) || parked) {
             this._waitingBatches.unshift(next);
             break;
           }
