@@ -1,29 +1,31 @@
+import { PRESENCE_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { finite } from "../classes/PresencePlayer";
+
 type Animated = Element & { getAnimations?: (options?: { subtree?: boolean }) => Animation[] };
 
 const unstarted = (element: Animated, subtree = false): Animation[] =>
   (element.getAnimations?.({ subtree }) ?? []).filter(
-    ({ pending, playState, startTime, playbackRate }) => pending && playState === "running" && startTime === null && playbackRate !== 0,
+    (animation) => animation.pending && animation.playState === "running" && animation.startTime === null && animation.playbackRate !== 0 && finite(animation),
   );
 
-export const startPendingAround = (elements: readonly Element[], late: number): void => {
-  const moving = new Set<Element>();
-  for (const element of elements) {
-    let outermost: Element | undefined;
-    for (let at: Element | null = element; at; at = at.parentElement) {
-      if (unstarted(at).length > 0) {
-        outermost = at;
-      }
-    }
-    if (outermost) {
-      moving.add(outermost);
+const unstartedAround = (element: Element): Animation[] => {
+  const around: Animation[] = [];
+  let arriving: Element | undefined;
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    const own = unstarted(at);
+    around.push(...own);
+    if (own.length > 0 && at.hasAttribute(PRESENCE_ATTRIBUTE)) {
+      arriving = at;
     }
   }
-  for (const element of moving) {
-    for (const animation of unstarted(element, true)) {
-      const now = animation.timeline?.currentTime;
-      if (now != null) {
-        animation.startTime = Number(now) - late - Number(animation.currentTime ?? 0) / animation.playbackRate;
-      }
+  return arriving ? [...around, ...unstarted(arriving, true)] : around;
+};
+
+export const startPendingAround = (elements: readonly Element[], late: number): void => {
+  for (const animation of new Set(elements.flatMap(unstartedAround))) {
+    const now = animation.timeline?.currentTime;
+    if (now != null) {
+      animation.startTime = Number(now) - late - Number(animation.currentTime ?? 0) / animation.playbackRate;
     }
   }
 };

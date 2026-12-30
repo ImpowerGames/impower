@@ -7,6 +7,7 @@ export const fadeBegun = (element: Element): boolean =>
     const effect = animation.effect as KeyframeEffect | null;
     return (
       animation.playState === "running" &&
+      animation.playbackRate !== 0 &&
       finite(animation) &&
       !effect?.pseudoElement &&
       Number(animation.currentTime ?? NaN) >= Number(effect?.getTiming().delay) - ROUNDING_MS &&

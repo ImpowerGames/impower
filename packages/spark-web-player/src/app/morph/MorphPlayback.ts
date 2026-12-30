@@ -1415,10 +1415,9 @@ export class MorphPlayback {
   protected startUnpainted() {
     this.holdWaiters();
     if (this.gated || this.told.early) return;
-    const starting = this.startingChanges();
-    tickAround(starting);
-    startPendingAround(starting, this.told.late * 1000);
-    for (const layer of this.layers) layer.paintedChanges();
+    tickAround(this.startingChanges());
+    const started = [...this.layers].filter((layer) => layer.paintedChanges()).map((layer) => layer.span);
+    startPendingAround(started, this.told.late * 1000);
     this.told.set(undefined);
   }
 
@@ -2885,15 +2884,16 @@ export class MorphLayer {
     this.playback.track(this);
   }
 
-  paintedChanges() {
-    if (this.frozen || this.disposed) return;
+  paintedChanges(): boolean {
+    if (this.frozen || this.disposed) return false;
     const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
-    if (waiting.length === 0 || this.hidden()) return;
-    for (const image of waiting) {
-      if (!this.changeShown(image)) continue;
+    if (waiting.length === 0 || this.hidden()) return false;
+    const shown = waiting.filter((image) => this.changeShown(image));
+    for (const image of shown) {
       for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
     }
     this.finishDepartures();
+    return shown.length > 0;
   }
 
   holdsChange(): boolean {

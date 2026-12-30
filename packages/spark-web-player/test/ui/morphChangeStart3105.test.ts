@@ -272,7 +272,7 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
-  const fadeOf = (over: { currentTime: number; startTime: number | null; delay?: number; endTime?: number }) => {
+  const fadeOf = (over: { currentTime: number; startTime: number | null; delay?: number; endTime?: number; playbackRate?: number }) => {
     const { delay = 0, endTime = 300, ...timing } = over;
     return {
       playState: "running",
@@ -318,10 +318,31 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
 
   test.each([
     ["that still waits out its delay", { currentTime: 20, startTime: 4980, delay: 200, endTime: 500 }],
-    ["that never ends", { currentTime: 20, startTime: 4980, endTime: Infinity }],
-  ])("a change under an invisible element with a fade %s waits (I-4927)", async (_, timing) => {
-    const play = await changedUnder(fadeOf(timing));
+    ["that is yet to start its delay", { currentTime: 0, startTime: null, delay: 200, endTime: 500 }],
+    ["that never ends", { currentTime: 0, startTime: null, endTime: Infinity }],
+    ["that stands still", { currentTime: 0, startTime: null, playbackRate: 0 }],
+  ])("a change under an invisible element with a fade %s waits, and leaves the fade's start alone (I-4927)", async (_, timing) => {
+    const fade = fadeOf(timing);
+    const play = await changedUnder(fade);
     expect(play()).toEqual([40, 40, 40, 40]);
+    expect(fade.startTime).toBe(timing.startTime);
+  });
+
+  test("a change gives its start to what arrives with it, and to nothing beside that (I-4927)", async () => {
+    const { h, playback, edge, ready, portrait } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    const pending = () => fadeOf({ currentTime: 0, startTime: null });
+    const [own, inside, around, beside] = [pending(), pending(), pending(), pending()];
+    const animate = (el: Element, animations: unknown[], within: unknown[]) =>
+      Object.assign(el, { getAnimations: ({ subtree = false } = {}) => (subtree ? [...animations, ...within] : animations) });
+    portrait().setAttribute("data-presence", "show");
+    animate(portrait(), [own], [inside]);
+    animate(portrait().parentElement!, [around], [own, inside, beside]);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+    expect([own, inside, around, beside].map(({ startTime }) => startTime)).toEqual([5000, 5000, 5000, null]);
   });
 
   test("a change under a zero-opacity ancestor that generates no box plays without waiting", async () => {
