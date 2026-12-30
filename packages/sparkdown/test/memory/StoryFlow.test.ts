@@ -654,6 +654,7 @@ describe("counts of visits and turns", () => {
 
   test.for([
     ["a table", ["  local x = { 1 }", "  Count {count.visits(x)}."], "a table value."],
+    ["a function value", ["  local x = function() return 1 end", "  Count {count.visits(x)}."], "a function value."],
     ["what a function that returned nothing gives", ["  Count {count.visits(nothing())}."], "nil."],
   ] as const)("a count of %s is an error that says what it was given", ([, written, saw], context) => {
     const story = memoryStory(

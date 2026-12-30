@@ -3,6 +3,7 @@ a-closure-keeps-its-flow-s-variable-and-not-the-fork-s-once-an-029eca1f
 a-closure-keeps-its-flow-s-variable-and-not-the-fork-s-once-an-95390825
 a-closure-keeps-its-flow-s-variable-once-the-story-is-stopped-f-3e10b698
 a-closure-of-the-flow-s-writes-the-flow-s-own-variable-once-its-ac27c34b
+a-count-of-a-function-value-is-an-error-that-says-what-it-was-given
 a-count-of-a-table-is-an-error-that-says-what-it-was-given
 a-count-of-what-a-function-that-returned-nothing-gives-is-an-er-5d50c249
 a-function-counts-when-it-is-called-but-not-by-itself-nor-from-3ea60b96
