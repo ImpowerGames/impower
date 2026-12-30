@@ -491,18 +491,15 @@ describe("a page paused while a line's pictures are still being drawn (#4920)", 
     expect(page.text()).toBe(NEXT);
   });
 
-  test("a line that has come due but is not up yet when the pause begins waits for the resume", async () => {
+  test("a line whose sounds have begun, as its time came while the page was busy, goes up with the pause and stays", async () => {
     const page = await makePage();
     page.ui.onReceiveNotification(beat(NEXT, 1100));
     await page.runTo(1090);
     timeline.currentTime = 1105;
     expect(page.text()).toBe(SHOWN);
     page.ui.onPause();
-    expect(page.text()).toBe(SHOWN);
+    expect(page.text()).toBe(NEXT);
     await page.runTo(1500);
-    expect(page.text()).toBe(SHOWN);
-    page.ui.onUnpause();
-    await page.runTo(1550);
     expect(page.text()).toBe(NEXT);
   });
 

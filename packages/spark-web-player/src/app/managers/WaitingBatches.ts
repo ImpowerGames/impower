@@ -46,10 +46,13 @@ export class WaitingBatches {
 
   pause(): void {
     this.markHeld();
-    this._caught = this._host.pending();
     if (!this.releases()) {
       this.endSwapWait();
     }
+  }
+
+  catchPending(): void {
+    this._caught = this._host.pending();
   }
 
   holdsPending(): boolean {

@@ -1362,6 +1362,7 @@ export default class UIManager extends Manager {
   }
 
   override onPause() {
+    const starts = this._heldAt == null;
     if (this._heldAt == null) {
       this._heldAt = this.presentNow();
       this._bendClock.pause(this._heldAt);
@@ -1370,6 +1371,9 @@ export default class UIManager extends Manager {
     this._hold.pause(this._heldAt);
     this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
+    if (starts) {
+      this._queue.catchPending();
+    }
     this.pauseMovies();
   }
 
