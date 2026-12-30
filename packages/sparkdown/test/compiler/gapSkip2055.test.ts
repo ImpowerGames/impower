@@ -5,7 +5,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -101,13 +101,11 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   });
 
   test.each([
-    ["layout l 2s {\n}\n", "0:0-0:8", "`layout l`"],
-    ["component c(t) junk {\n}\n", "0:0-0:14", "`component c(t)`"],
+    ["layout l 2s {\n}\n", "0:0-0:8", { keyword: "layout", header: "layout l", form: "layout NAME {" }],
+    ["component c(t) junk {\n}\n", "0:0-0:14", { keyword: "component", header: "component c(t)", form: "component NAME[(PARAMETERS)] [as PARENT] {" }],
   ])("a struct header %j is reported on its readable part", (text, range, readable) => {
-    const header = errorsOf(text).filter((e) => /This (?:layout|component) header cannot be read past/.test(e));
-    expect(header).toHaveLength(1);
-    expect(header[0]).toContain(`${range} This`);
-    expect(header[0]).toContain(` past ${readable}`);
+    const header = errorsOf(text).filter((e) => e.includes("unread-element-header"));
+    expect(header).toEqual([`${range} ${coded("unread-element-header", readable)}`]);
   });
 
   test.each([
@@ -115,7 +113,7 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
     ["define bad ! {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad"],
   ])("a define header %j the grammar cannot read is reported on its readable part", (text, readable) => {
     expect(errorsOf(text)).toEqual([
-      expect.stringMatching(new RegExp(`^0:0-0:${readable.length} .*cannot be read past \`${readable}\``)),
+      `0:0-0:${readable.length} ${coded("unread-define-header", { header: readable })}`,
     ]);
   });
 

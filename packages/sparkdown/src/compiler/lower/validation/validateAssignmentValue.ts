@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../types/Error";
+import { reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import { commentAt } from "../../syntax/codeComments";
 import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
@@ -47,6 +47,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
+import { LOWERING_CODE } from "../../types/diagnosticTypes";
 import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
@@ -204,11 +205,7 @@ export function validateAssignmentValue(opNode: SyntaxNode, ctx: LowerContext): 
   const sourceRange = atKeyword
     ? { from: got.from, to: got.from + got.text.length }
     : range;
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing expression, got ${display(got)}`,
-    severity: ErrorType.Error,
-    source: makeSource(sourceRange.from, sourceRange.to, ctx),
-  });
+  reportParseError(`Expected identifier when parsing expression, got ${display(got)}`, sourceRange, ctx);
 }
 
 function validateListComma(
@@ -241,11 +238,7 @@ function validateListComma(
   }
   const got = nextTokenAfter(comma, at + 1, ctx);
   const parsing = afterAssignment ? "expression" : "variable name";
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing ${parsing}, got ${display(got)}`,
-    severity: ErrorType.Error,
-    source: makeSource(at, at + 1, ctx),
-  });
+  reportParseError(`Expected identifier when parsing ${parsing}, got ${display(got)}`, { from: at, to: at + 1 }, ctx);
 }
 
 function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
@@ -254,11 +247,7 @@ function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
   if (!operator) return;
   const range = operatorTokenRange(operator, ctx);
   const got = ctx.read(range.from, range.to);
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing expression, got '${got}'`,
-    severity: ErrorType.Error,
-    source: makeSource(range.from, range.to, ctx),
-  });
+  reportParseError(`Expected identifier when parsing expression, got '${got}'`, range, ctx);
 }
 
 interface ReassignmentScanState {
@@ -664,8 +653,7 @@ function reportParseError(
   ctx: LowerContext,
 ): void {
   ctx.diagnostics?.push({
-    message,
-    severity: ErrorType.Error,
+    report: reportUpstream(LOWERING_CODE, "error", message),
     source: makeSource(range.from, range.to, ctx),
   });
 }

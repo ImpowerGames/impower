@@ -80,7 +80,7 @@ describe("a misspelt name in a block written over a property that holds a defini
 
   test("a written type with no value names the kind as well (I-4825)", async () => {
     const kinds = WEAPON + soldier("equipped: weapon");
-    const unset = "severity 1 equipped: weapon: Nothing is set here. Write `equipped: weapon = …` to give it a value, or `equipped = weapon` if `weapon` is the value.";
+    const unset = `severity 1 equipped: weapon: ${coded("unset-field-with-word", { field: "equipped: weapon = …", key: "equipped", word: "weapon" })}`;
     await inBothModes(kinds + kim("equipped { powr = 2; power = 2 }") + END, [unset, unknown("powr", "weapon", "power")]);
   });
 

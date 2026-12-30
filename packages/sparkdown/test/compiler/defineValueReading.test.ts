@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { reportText } from "../reportText";
 
 function compile(source: string): any {
   const compiler = new SparkdownCompiler();
@@ -44,7 +45,7 @@ describe("define property values in the struct registry", () => {
     const errors = Object.values(program.diagnostics ?? {})
       .flat()
       .filter((d: any) => d.severity === 1)
-      .map((d: any) => [d.range.start.line, d.message.value]);
+      .map((d: any) => [d.range.start.line, reportText(d)]);
     expect(errors).toEqual([[6, REFUSED_VALUE]]);
   });
 

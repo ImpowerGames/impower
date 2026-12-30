@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { morphRefsForStruct } from "../../src/morph/channel";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -35,7 +36,7 @@ function compile(text: string) {
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         severity: d.severity,
         text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
       };
@@ -246,8 +247,8 @@ define morph.rim_in as base {
       } as any);
       const program = compiler.compile({ textDocument: { uri: URI } }).program;
       return (program.diagnostics?.[URI] ?? [])
-        .map((d) => [source.split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character), typeof d.message === "string" ? d.message : d.message.value])
-        .filter(([, message]) => message!.startsWith("Keyframe positions and list entries cannot be mixed"))
+        .map((d) => [source.split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character), reportText(d)])
+        .filter(([, message]) => message === coded("keyframes-mixed"))
         .map(([text]) => text);
     };
     expect(generic(`define morph.base {\n  method = "match"\n${mixed}${clean}}\n`)).toEqual(['(to) { rim { state = "action" } }']);
@@ -270,7 +271,7 @@ define morph.rim_in as base {
     const lines = source.split("\n");
     const plainTo = lines.findIndex((line, index) => index < lines.indexOf("define morph.shift {") && line.trim().startsWith("(to) {"));
     const mixedLines = (program.diagnostics?.[URI] ?? [])
-      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).startsWith("Keyframe positions and list entries cannot be mixed"))
+      .filter((d) => d.code === "keyframes-mixed")
       .map((d) => d.range.start.line);
     expect(mixedLines).toEqual([plainTo]);
   });
@@ -308,7 +309,7 @@ define morph.rim_in as base {
   test("a morph with another trigger keeps the mixed-forms message", () => {
     const appear = compile(`define morph.rim_in {\n  method = "match"\n  keyframes {\n    { rim { state = "action" } }\n    (to) { rim { state = "dialogue" } }\n  }\n}\n`);
     expect(appear.diagnostics.map((d) => d.message)).toContain(
-      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
+      coded("keyframes-mixed"),
     );
   });
 
@@ -338,7 +339,7 @@ define morph.rim_in as base {
       ],
     } as any);
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
-    expect((program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value))).toEqual([]);
+    expect((program.diagnostics?.[URI] ?? []).map((d) => reportText(d))).toEqual([]);
   });
 
   test("a group named at only one end needs no state in the first keyframe", () => {

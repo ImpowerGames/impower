@@ -29,7 +29,14 @@ const read = (compiler: SparkdownCompiler) => {
 
 const compile = (text: string) => read(configured(text));
 
-const misplaced = (reports: readonly Report[]) => reports.filter(({ message }) => message.includes("is a top-level declaration"));
+const misplaced = (reports: readonly Report[]) => reports.filter(({ message }) => message.startsWith("declaration-inside-"));
+
+const misplacedIn = (declaration: string, position: string): string => {
+  const [, keyword, form] = /^an? (\w+)(?: (block|loop))?$/.exec(position)!;
+  if (form === "loop") return coded("declaration-inside-loop", { declaration, loop: keyword! });
+  if (form !== "block") return coded("declaration-inside-body", { declaration, body: keyword! });
+  return coded(position.startsWith("an ") ? "declaration-inside-if-block" : "declaration-inside-block", { declaration, block: keyword! });
+};
 
 const DECLARATIONS = [
   { type: "layout", keyword: "layout", name: "form", lines: ["layout form {", '  text "Hi"', "}"] },
@@ -103,7 +110,7 @@ const around = (shape: Shape, lines: readonly string[]) => [...shape.before, ...
 const expectedAt = ({ keyword, lines }: (typeof DECLARATIONS)[number], position: string, line: number): Report => {
   const from = INDENT + lines[0].indexOf(keyword);
   return {
-    message: `'${keyword}' is a top-level declaration and cannot be written inside ${position}`,
+    message: misplacedIn(keyword, position),
     severity: 1,
     at: `${line}:${from}-${line}:${from + keyword.length}`,
   };
@@ -131,7 +138,7 @@ describe("a top-level declaration inside a story block or a define (I-1530)", ()
   test("an if block adds only its own top-level statement error", () => {
     const { reports } = compile(atTopLevel(around(BLOCKS["an if"]!, DECLARATIONS[0].lines)));
     expect(reports.map(({ message }) => message).sort()).toEqual([
-      "'layout' is a top-level declaration and cannot be written inside an if block",
+      coded("declaration-inside-if-block", { block: "if", declaration: "layout" }),
       TOP_LEVEL_STATEMENT,
     ]);
   });
@@ -148,7 +155,7 @@ describe("a top-level declaration inside a story block or a define (I-1530)", ()
     for (const { lines } of DECLARATIONS) {
       const { reports } = compile(atTopLevel(["define style.outer {", ...indented(lines), "}"]));
       expect(misplaced(reports)).toEqual([]);
-      expect(reports.filter(({ message }) => message.startsWith("Expected a field here"))).toHaveLength(1);
+      expect(reports.filter(({ message }) => message === coded("unread-define-line"))).toHaveLength(1);
     }
   });
 
@@ -192,7 +199,7 @@ describe("the error follows edits (I-1530)", () => {
       expect(registered).toBe(isRegistered(fresh.context, DECLARATIONS[0]));
       const found = misplaced(edited.reports);
       expect(found.length).toBeLessThanOrEqual(1);
-      const position = found[0]?.message.split(" written inside ")[1];
+      const position = found[0]?.message;
       expect(registered && position !== undefined).toBe(false);
       positions.push(registered ? "registered" : position);
     }
@@ -200,6 +207,8 @@ describe("the error follows edits (I-1530)", () => {
   };
 
   const LAYOUT = 'layout form {\n  text "Hi"\n}\n';
+  const told = (...positions: (string | undefined)[]) =>
+    positions.map((position) => (position === undefined || position === "registered" ? position : misplacedIn("layout", position)));
 
   test("a layout moves into a block and out of it", () => {
     const start = `store g = 0\nif g == 0 then\nend\n${LAYOUT}scene start\n  Go.\nend\n`;
@@ -211,30 +220,18 @@ describe("the error follows edits (I-1530)", () => {
         ["}\n", "}\nend\n"],
         ["if g == 0 then\n", ""],
       ]),
-    ).toEqual(["an if block", "registered", "an if block", "an if block", "registered"]);
+    ).toEqual(told("an if block", "registered", "an if block", "an if block", "registered"));
   });
 
   test("the block around an unedited layout changes kind", () => {
     const start = `store g = 0\nqueue\n  | A.\n${LAYOUT}  | B.\nend\nscene start\n  Go.\nend\n`;
-    expect(follow(start, [["queue", "cycle"], ["cycle", "shuffle"], ["B.", "C."]])).toEqual([
-      "a cycle block",
-      "a shuffle block",
-      "a shuffle block",
-    ]);
+    expect(follow(start, [["queue", "cycle"], ["cycle", "shuffle"], ["B.", "C."]])).toEqual(told("a cycle block", "a shuffle block", "a shuffle block"));
     const loop = `store g = 0\nif g == 0 then\n${LAYOUT}end\nscene start\n  Go.\nend\n`;
-    expect(follow(loop, [["if g == 0 then", "while g == 0 do"], ["while g == 0 do", "function f()"], ["function f()", "do"]])).toEqual([
-      "a while loop",
-      "a function",
-      "a do block",
-    ]);
+    expect(follow(loop, [["if g == 0 then", "while g == 0 do"], ["while g == 0 do", "function f()"], ["function f()", "do"]])).toEqual(told("a while loop", "a function", "a do block"));
   });
 
   test("a scene opened or closed above an unedited block swaps the error for the placement error and back", () => {
     const start = `store g = 0\nscene a\n  Hi.\nend\nif g == 0 then\n${LAYOUT}end\nscene start\n  Go.\nend\n`;
-    expect(follow(start, [["  Hi.\nend\n", "  Hi.\n"], ["  Hi.\n", "  Hi.\nend\n"], ["Hi.", "Hello."]])).toEqual([
-      undefined,
-      "an if block",
-      "an if block",
-    ]);
+    expect(follow(start, [["  Hi.\nend\n", "  Hi.\n"], ["  Hi.\n", "  Hi.\nend\n"], ["Hi.", "Hello."]])).toEqual(told(undefined, "an if block", "an if block"));
   });
 });

@@ -178,7 +178,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       expect.arrayContaining([
         coded("clear-beside-element", { element: "dialogue" }),
         coded("unread-layout-line"),
-        "Expected '=' when parsing field, got ':'",
+        coded("colon-in-field"),
       ]),
     );
   });

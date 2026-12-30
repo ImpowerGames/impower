@@ -1,11 +1,12 @@
 import type { SyntaxNode } from "@lezer/common";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { amendFormOf, amendHeaderOf } from "../../syntax/amendHeaders";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { defineBody } from "../../syntax/defineSyntax";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
-import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
+import diagnostics from "./validateAmendStructure.diagnostics.ts";
 
 export function amendStructureProblems(
   node: SyntaxNode,
@@ -16,11 +17,9 @@ export function amendStructureProblems(
   if (!header) return undefined;
   const body = defineBody(node);
   if (!body || blockIsClosed(body)) return [];
-  const { mode } = header;
   return [
     {
-      message: `This \`${mode}\` is missing its closing \`}\`: \`${amendFormOf(header)}\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this \`${mode}\`.`,
-      severity: ErrorType.Warning,
+      report: report(diagnostics["unclosed-amendment"], { mode: header.mode, form: amendFormOf(header) }),
       source: makeSource(headerLine.from, headerLine.to, ctx),
     },
   ];

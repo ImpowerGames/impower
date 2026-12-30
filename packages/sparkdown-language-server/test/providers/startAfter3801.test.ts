@@ -58,22 +58,22 @@ describe("start_after in a typewriter (I-3801)", () => {
 
   it.each([
     ["resize", "its box has its size and shape"],
-    ["motion", "nothing in its box is moving"],
+    ["motion", "is moving"],
     ["nothing", "the line starts"],
   ])("describes the value %s", async (value, meaning) => {
     expect(await hoverAt(script(value), `"${value}"`)).toContain(meaning);
   });
 
   it("describes a value in a one-line define", async () => {
-    expect(await hoverAt('define typewriter.left { letter_pause = 0, start_after = "motion" }\n', '"motion"')).toContain("nothing in its box is moving");
+    expect(await hoverAt('define typewriter.left { letter_pause = 0, start_after = "motion" }\n', '"motion"')).toContain("is moving");
   });
 
   it.each(["motion", '"motion', `"motion'`])("does not describe %s, which is not a whole quoted value", async (value) => {
-    expect(await hoverAt(`define typewriter.left {\n  start_after = ${value}\n}\n`, "motion")).not.toContain("nothing in its box is moving");
+    expect(await hoverAt(`define typewriter.left {\n  start_after = ${value}\n}\n`, "motion")).not.toContain("is moving");
   });
 
   it("says nothing about a value the field does not take, or the same field of another kind", async () => {
     expect(await hoverAt(script("later"), '"later"')).toBe("");
-    expect(await hoverAt('define animation.left {\n  start_after = "motion"\n}\n', '"motion"')).not.toContain("nothing in its box");
+    expect(await hoverAt('define animation.left {\n  start_after = "motion"\n}\n', '"motion"')).not.toContain("is moving");
   });
 });

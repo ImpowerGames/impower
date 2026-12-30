@@ -147,10 +147,6 @@ variables:
     - '{{LUAU_WORD}}'
     - '{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
 
-  LUAU_BOOLEAN_WORD:
-    - 'true'
-    - 'false'
-
   LUAU_OPERAND_WORD_BEHIND:
     - '[\w.]'
     - '[\w]@'

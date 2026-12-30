@@ -13,14 +13,14 @@ import {
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { reports } from "../typecheck/typeReports";
 import { nilReport } from "../missingNames";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
 type Tables = Record<string, Record<string, any>>;
 
-const KEEPS = "`nil` does not clear a property here. Leave the property out, so that it keeps the value it has.";
-const INHERITS = "`nil` does not clear a property here. Leave the property out, so that it has the value it inherits.";
+const KEEPS = coded("nil-in-override");
+const INHERITS = coded("nil-in-definition");
 
 const NILS = ["nil", "(nil)", "((nil))", "nil :: any", "(nil :: any)"];
 
@@ -493,7 +493,7 @@ describe("`nil` in a kind that reads its own values is refused (I-4299)", () => 
     Object.values(diagnostics ?? {})
       .flat()
       .filter(({ severity }) => severity === 1)
-      .map(({ range: { start, end }, message }) => [`${start.line}:${start.character}-${end.line}:${end.character}`, typeof message === "string" ? message : message.value]);
+      .map((d) => [`${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`, reportText(d)]);
 
   test.each([
     ["define animation.fade", INHERITS],
@@ -522,7 +522,7 @@ describe("`nil` in a kind that reads its own values is refused (I-4299)", () => 
 
   test("while a value that is worked out keeps its own message", () => {
     const { program } = compileScript(HERO + block("override hero", "title = 1 + 2") + NAMES);
-    expect(at(program).map(([, message]) => message)).toEqual(["Initial value must be a number, string, boolean, or reference"]);
+    expect(at(program).map(([, message]) => message)).toEqual([coded("unreadable-property-value")]);
   });
 });
 
