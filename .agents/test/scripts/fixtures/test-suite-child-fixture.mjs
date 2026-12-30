@@ -10,7 +10,7 @@ if(mode==='coordinator-death'||mode==='coordinator-held') {
   const directory=path.dirname(inventory);
   const persist=value=>fs.writeFileSync(path.join(directory,'expected.json'),JSON.stringify(value));
   const request={directory,command:process.execPath,args:[import.meta.filename,'detach',inventory],
-    cwd:directory,timeoutMs:15000,reservationToken:randomUUID(),onReady:persist,onStarted(value) {
+    cwd:directory,timeoutMs:60000,reservationToken:randomUUID(),onReady:persist,onStarted(value) {
       persist(value);
       const watch=setInterval(()=>{
         if(mode==='coordinator-death'&&fs.existsSync(inventory)&&fs.readFileSync(inventory,'utf8').trim().split('\n').length===3)process.exit(29);
@@ -28,7 +28,7 @@ if(mode==='console-grandchild') {
   const options={stdio:'ignore',windowsHide:false};
   const child=/* windows-hide: caller */ spawn(executable,['record',windows],options);
   child.unref();
-  await new Promise(resolve=>setTimeout(resolve,15000));
+  await new Promise(resolve=>setTimeout(resolve,60000));
 }
 else if(mode==='loop')for(;;) {}
 else if(mode==='exit0')process.exitCode=0;
@@ -45,7 +45,10 @@ else if(mode==='leak') {
   const child=spawnDetached(process.execPath,[import.meta.filename,mode==='detach-held'?'leak-held':'sleep',inventory],
     {stdio:'ignore'});
   child.unref();
-  await new Promise(resolve=>setTimeout(resolve,15000));
-} else if(mode==='sleep')await new Promise(resolve=>setTimeout(resolve,15000));
-else if(mode==='sentinel')await new Promise(resolve=>setTimeout(resolve,60000));
+  await new Promise(resolve=>setTimeout(resolve,60000));
+} else if(mode==='sleep')await new Promise(resolve=>setTimeout(resolve,60000));
+else if(mode==='held') {
+  const end=Date.now()+300000;
+  while(!fs.existsSync(inventory+'.release')&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,25));
+} else if(mode==='sentinel')process.stdin.resume();
 else throw new Error('Unknown fixture mode');
