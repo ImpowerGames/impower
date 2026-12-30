@@ -1,12 +1,24 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineMemberContent, defineWrittenKindNode, propertyAssignment } from "../../syntax/defineSyntax";
+import { stringLiteralValue } from "../../syntax/literals";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 
 export const TYPEWRITER_EFFECT_CODE = "typewriter-effect";
 
 const EFFECT_PROPERTIES = new Set(["tilde_effect", "colon_effect"]);
+
+type RefusedEffect = { code: string; severity: DiagnosticSeverity; message: string };
+
+export function refusedEffectName(property: string, name: string, read: Pick<ProjectReadView, "has">): RefusedEffect | undefined {
+  if (!EFFECT_PROPERTIES.has(property) || read.has("texteffect", name)) return undefined;
+  return {
+    code: TYPEWRITER_EFFECT_CODE,
+    severity: DiagnosticSeverity.Error,
+    message: name ? `No \`texteffect\` is named \`${name}\`.` : `\`${property}\` must name a \`texteffect\`.`,
+  };
+}
 
 function unquoteStringLiteral(raw: string): string | undefined {
   const trimmed = raw.trim();
@@ -14,7 +26,7 @@ function unquoteStringLiteral(raw: string): string | undefined {
     const first = trimmed[0];
     const last = trimmed[trimmed.length - 1];
     if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return trimmed.slice(1, -1);
+      return stringLiteralValue(trimmed, false);
     }
   }
   return undefined;
@@ -59,17 +71,8 @@ export const TYPEWRITER_EFFECTS: StatementValidator<NodeView> = {
       if (!valueNode) continue;
       const effectName = unquoteStringLiteral(valueNode.text());
       if (effectName === undefined) continue;
-      if (effectName && read.has("texteffect", effectName)) continue;
-      outcomes.push({
-        kind: "diagnostic",
-        from: valueNode.from,
-        to: valueNode.to,
-        code: TYPEWRITER_EFFECT_CODE,
-        severity: DiagnosticSeverity.Error,
-        message: effectName
-          ? `No \`texteffect\` is named \`${effectName}\`.`
-          : `\`${propName}\` must name a \`texteffect\`.`,
-      });
+      const refused = refusedEffectName(propName, effectName, read);
+      if (refused) outcomes.push({ kind: "diagnostic", from: valueNode.from, to: valueNode.to, ...refused });
     }
     return outcomes;
   },
