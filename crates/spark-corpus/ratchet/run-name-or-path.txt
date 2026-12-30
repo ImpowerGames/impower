@@ -1,0 +1,16 @@
+finds-a-file-by-its-name-before-the-first-dot
+reports-a-quote-the-line-never-closes-run-helpers
+reports-a-quote-the-line-never-closes-run-lib-helpers
+reports-an-unquoted-path-and-asks-for-its-quotes
+reports-every-candidate-of-a-shared-name-and-warns-on-each-file
+resolves-relative-to-the-script-run-lib-helpers-6fbc8d3c
+resolves-relative-to-the-script-run-lib-helpers-deb9170f
+resolves-relative-to-the-script-run-lib-helpers-sdm
+runs-the-one-helpers-sdm-in-the-project-wherever-it-lives-run-h-271f8d96
+runs-the-one-helpers-sdm-in-the-project-wherever-it-lives-run-helpers
+says-the-spelling-of-a-name-that-differs-only-by-case-run-helpers
+says-the-spelling-of-a-name-that-differs-only-by-case-run-helpers-sdm
+says-the-spelling-of-a-path-into-another-project
+says-the-spelling-of-a-path-that-differs-only-by-case-run-helpers
+says-the-spelling-of-a-path-that-differs-only-by-case-run-helpers-sdm
+says-the-spelling-of-a-path-that-differs-only-by-case-run-lib-helpers

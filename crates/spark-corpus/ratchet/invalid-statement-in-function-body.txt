@@ -14,6 +14,7 @@ gives-a-declaration-the-values-on-the-next-line
 gives-a-negative-value-after-a-line-ending-its-value-on-the-nex-3d48225a
 gives-a-reassignment-the-values-on-the-next-line
 gives-a-typed-declaration-whose-ends-its-line-its-value-on-the-c3bb8f87
+gives-the-else-arm-of-an-if-expression-its-value-on-the-next-li-c0a8788a
 keeps-an-end-in-a-string-or-a-comment-inside-the-line-so-the-fu-6fcf2790
 keeps-an-end-in-a-string-or-a-comment-inside-the-line-so-the-fu-6fcf2790-2
 leaves-a-narrative-reassignment-at-its-line-so-the-story-line-a-fef61461

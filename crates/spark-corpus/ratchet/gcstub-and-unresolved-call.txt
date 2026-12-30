@@ -1,1 +1,3 @@
 reachable-unknown-global-produces-runtime-error-not-compile-time
+sprinkled-collectgarbage-calls-between-asserts
+unreachable-unknown-global-compiles-cleanly

@@ -139,7 +139,7 @@ export default class PresencePlayer {
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     if (continues) {
-      continueLook(continues, element, this._moved);
+      continueLook(continues, element, this._moved, before);
     }
     const after = this.animations(element);
     if (presence === "hide") {

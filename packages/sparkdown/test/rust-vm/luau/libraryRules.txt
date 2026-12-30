@@ -1,0 +1,2449 @@
+math.abs 0 = 0
+math.abs -0 = 0
+math.abs 0.5 = 0.5
+math.abs -0.5 = 0.5
+math.abs 1 = 1
+math.abs -1 = 1
+math.abs 2 = 2
+math.abs 3.7 = 3.7
+math.abs -3.7 = 3.7
+math.abs 2.5 = 2.5
+math.abs -2.5 = 2.5
+math.abs 100.25 = 100.25
+math.abs 0.49999999999999994 = 0.49999999999999994
+math.abs 1e-7 = 1e-07
+math.abs 1e300 = 1e+300
+math.abs -1e300 = 1e+300
+math.abs 4503599627370497.5 = 4503599627370498
+math.abs inf = inf
+math.abs -inf = inf
+math.abs nan = nan
+math.abs s:10 = 10
+math.abs s:0x10 = 16
+math.abs s:abc ! invalid argument #1 to 'abs' (number expected, got string)
+math.abs nil ! invalid argument #1 to 'abs' (number expected, got nil)
+math.abs true ! invalid argument #1 to 'abs' (number expected, got boolean)
+math.abs t: ! invalid argument #1 to 'abs' (number expected, got table)
+math.abs f:print ! invalid argument #1 to 'abs' (number expected, got function)
+math.acos 0 = 1.5707963267948966
+math.acos -0 = 1.5707963267948966
+math.acos 0.5 = 1.0471975511965979
+math.acos -0.5 = 2.0943951023931957
+math.acos 1 = 0
+math.acos -1 = 3.141592653589793
+math.acos 2 = nan
+math.acos 3.7 = nan
+math.acos -3.7 = nan
+math.acos 2.5 = nan
+math.acos -2.5 = nan
+math.acos 100.25 = nan
+math.acos 0.49999999999999994 = 1.0471975511965979
+math.acos 1e-7 = 1.5707962267948967
+math.acos 1e300 = nan
+math.acos -1e300 = nan
+math.acos 4503599627370497.5 = nan
+math.acos inf = nan
+math.acos -inf = nan
+math.acos nan = nan
+math.acos s:10 = nan
+math.acos s:0x10 = nan
+math.acos s:abc ! invalid argument #1 to 'acos' (number expected, got string)
+math.acos nil ! invalid argument #1 to 'acos' (number expected, got nil)
+math.acos true ! invalid argument #1 to 'acos' (number expected, got boolean)
+math.acos t: ! invalid argument #1 to 'acos' (number expected, got table)
+math.acos f:print ! invalid argument #1 to 'acos' (number expected, got function)
+math.asin 0 = 0
+math.asin -0 = -0
+math.asin 0.5 = 0.5235987755982989
+math.asin -0.5 = -0.5235987755982989
+math.asin 1 = 1.5707963267948966
+math.asin -1 = -1.5707963267948966
+math.asin 2 = nan
+math.asin 3.7 = nan
+math.asin -3.7 = nan
+math.asin 2.5 = nan
+math.asin -2.5 = nan
+math.asin 100.25 = nan
+math.asin 0.49999999999999994 = 0.5235987755982988
+math.asin 1e-7 = 1.0000000000000017e-07
+math.asin 1e300 = nan
+math.asin -1e300 = nan
+math.asin 4503599627370497.5 = nan
+math.asin inf = nan
+math.asin -inf = nan
+math.asin nan = nan
+math.asin s:10 = nan
+math.asin s:0x10 = nan
+math.asin s:abc ! invalid argument #1 to 'asin' (number expected, got string)
+math.asin nil ! invalid argument #1 to 'asin' (number expected, got nil)
+math.asin true ! invalid argument #1 to 'asin' (number expected, got boolean)
+math.asin t: ! invalid argument #1 to 'asin' (number expected, got table)
+math.asin f:print ! invalid argument #1 to 'asin' (number expected, got function)
+math.atan 0 = 0
+math.atan -0 = -0
+math.atan 0.5 = 0.4636476090008061
+math.atan -0.5 = -0.4636476090008061
+math.atan 1 = 0.7853981633974483
+math.atan -1 = -0.7853981633974483
+math.atan 2 = 1.1071487177940904
+math.atan 3.7 = 1.3068326031691921
+math.atan -3.7 = -1.3068326031691921
+math.atan 2.5 = 1.1902899496825317
+math.atan -2.5 = -1.1902899496825317
+math.atan 100.25 = 1.5608215952767879
+math.atan 0.49999999999999994 = 0.4636476090008061
+math.atan 1e-7 = 9.999999999999966e-08
+math.atan 1e300 = 1.5707963267948966
+math.atan -1e300 = -1.5707963267948966
+math.atan 4503599627370497.5 = 1.5707963267948963
+math.atan inf = 1.5707963267948966
+math.atan -inf = -1.5707963267948966
+math.atan nan = nan
+math.atan s:10 = 1.4711276743037347
+math.atan s:0x10 = 1.5083775167989393
+math.atan s:abc ! invalid argument #1 to 'atan' (number expected, got string)
+math.atan nil ! invalid argument #1 to 'atan' (number expected, got nil)
+math.atan true ! invalid argument #1 to 'atan' (number expected, got boolean)
+math.atan t: ! invalid argument #1 to 'atan' (number expected, got table)
+math.atan f:print ! invalid argument #1 to 'atan' (number expected, got function)
+math.ceil 0 = 0
+math.ceil -0 = -0
+math.ceil 0.5 = 1
+math.ceil -0.5 = -0
+math.ceil 1 = 1
+math.ceil -1 = -1
+math.ceil 2 = 2
+math.ceil 3.7 = 4
+math.ceil -3.7 = -3
+math.ceil 2.5 = 3
+math.ceil -2.5 = -2
+math.ceil 100.25 = 101
+math.ceil 0.49999999999999994 = 1
+math.ceil 1e-7 = 1
+math.ceil 1e300 = 1e+300
+math.ceil -1e300 = -1e+300
+math.ceil 4503599627370497.5 = 4503599627370498
+math.ceil inf = inf
+math.ceil -inf = -inf
+math.ceil nan = nan
+math.ceil s:10 = 10
+math.ceil s:0x10 = 16
+math.ceil s:abc ! invalid argument #1 to 'ceil' (number expected, got string)
+math.ceil nil ! invalid argument #1 to 'ceil' (number expected, got nil)
+math.ceil true ! invalid argument #1 to 'ceil' (number expected, got boolean)
+math.ceil t: ! invalid argument #1 to 'ceil' (number expected, got table)
+math.ceil f:print ! invalid argument #1 to 'ceil' (number expected, got function)
+math.cos 0 = 1
+math.cos -0 = 1
+math.cos 0.5 = 0.8775825618903728
+math.cos -0.5 = 0.8775825618903728
+math.cos 1 = 0.5403023058681398
+math.cos -1 = 0.5403023058681398
+math.cos 2 = -0.4161468365471424
+math.cos 3.7 = -0.848100031710408
+math.cos -3.7 = -0.848100031710408
+math.cos 2.5 = -0.8011436155469337
+math.cos -2.5 = -0.8011436155469337
+math.cos 100.25 = 0.9607883312760612
+math.cos 0.49999999999999994 = 0.8775825618903728
+math.cos 1e-7 = 0.999999999999995
+math.cos 1e300 = -0.5753861119575491
+math.cos -1e300 = -0.5753861119575491
+math.cos 4503599627370497.5 = -0.5928697445178994
+math.cos inf = nan
+math.cos -inf = nan
+math.cos nan = nan
+math.cos s:10 = -0.8390715290764524
+math.cos s:0x10 = -0.9576594803233847
+math.cos s:abc ! invalid argument #1 to 'cos' (number expected, got string)
+math.cos nil ! invalid argument #1 to 'cos' (number expected, got nil)
+math.cos true ! invalid argument #1 to 'cos' (number expected, got boolean)
+math.cos t: ! invalid argument #1 to 'cos' (number expected, got table)
+math.cos f:print ! invalid argument #1 to 'cos' (number expected, got function)
+math.cosh 0 = 1
+math.cosh -0 = 1
+math.cosh 0.5 = 1.1276259652063807
+math.cosh -0.5 = 1.1276259652063807
+math.cosh 1 = 1.5430806348152437
+math.cosh -1 = 1.5430806348152437
+math.cosh 2 = 3.7621956910836314
+math.cosh 3.7 = 20.23601394326887
+math.cosh -3.7 = 20.23601394326887
+math.cosh 2.5 = 6.132289479663686
+math.cosh -2.5 = 6.132289479663686
+math.cosh 100.25 = 1.725805366562962e+43
+math.cosh 0.49999999999999994 = 1.1276259652063807
+math.cosh 1e-7 = 1.000000000000005
+math.cosh 1e300 = inf
+math.cosh -1e300 = inf
+math.cosh 4503599627370497.5 = inf
+math.cosh inf = inf
+math.cosh -inf = inf
+math.cosh nan = nan
+math.cosh s:10 = 11013.232920103324
+math.cosh s:0x10 = 4443055.260253992
+math.cosh s:abc ! invalid argument #1 to 'cosh' (number expected, got string)
+math.cosh nil ! invalid argument #1 to 'cosh' (number expected, got nil)
+math.cosh true ! invalid argument #1 to 'cosh' (number expected, got boolean)
+math.cosh t: ! invalid argument #1 to 'cosh' (number expected, got table)
+math.cosh f:print ! invalid argument #1 to 'cosh' (number expected, got function)
+math.deg 0 = 0
+math.deg -0 = -0
+math.deg 0.5 = 28.64788975654116
+math.deg -0.5 = -28.64788975654116
+math.deg 1 = 57.29577951308232
+math.deg -1 = -57.29577951308232
+math.deg 2 = 114.59155902616465
+math.deg 3.7 = 211.9943841984046
+math.deg -3.7 = -211.9943841984046
+math.deg 2.5 = 143.2394487827058
+math.deg -2.5 = -143.2394487827058
+math.deg 100.25 = 5743.901896186503
+math.deg 0.49999999999999994 = 28.647889756541158
+math.deg 1e-7 = 0.000005729577951308232
+math.deg 1e300 = 5.729577951308232e+301
+math.deg -1e300 = -5.729577951308232e+301
+math.deg 4503599627370497.5 = 258037251265019740
+math.deg inf = inf
+math.deg -inf = -inf
+math.deg nan = nan
+math.deg s:10 = 572.9577951308232
+math.deg s:0x10 = 916.7324722093172
+math.deg s:abc ! invalid argument #1 to 'deg' (number expected, got string)
+math.deg nil ! invalid argument #1 to 'deg' (number expected, got nil)
+math.deg true ! invalid argument #1 to 'deg' (number expected, got boolean)
+math.deg t: ! invalid argument #1 to 'deg' (number expected, got table)
+math.deg f:print ! invalid argument #1 to 'deg' (number expected, got function)
+math.exp 0 = 1
+math.exp -0 = 1
+math.exp 0.5 = 1.6487212707001282
+math.exp -0.5 = 0.6065306597126334
+math.exp 1 = 2.718281828459045
+math.exp -1 = 0.36787944117144233
+math.exp 2 = 7.38905609893065
+math.exp 3.7 = 40.4473043600674
+math.exp -3.7 = 0.024723526470339388
+math.exp 2.5 = 12.182493960703473
+math.exp -2.5 = 0.0820849986238988
+math.exp 100.25 = 3.451610733125924e+43
+math.exp 0.49999999999999994 = 1.648721270700128
+math.exp 1e-7 = 1.000000100000005
+math.exp 1e300 = inf
+math.exp -1e300 = 0
+math.exp 4503599627370497.5 = inf
+math.exp inf = inf
+math.exp -inf = 0
+math.exp nan = nan
+math.exp s:10 = 22026.465794806718
+math.exp s:0x10 = 8886110.520507872
+math.exp s:abc ! invalid argument #1 to 'exp' (number expected, got string)
+math.exp nil ! invalid argument #1 to 'exp' (number expected, got nil)
+math.exp true ! invalid argument #1 to 'exp' (number expected, got boolean)
+math.exp t: ! invalid argument #1 to 'exp' (number expected, got table)
+math.exp f:print ! invalid argument #1 to 'exp' (number expected, got function)
+math.floor 0 = 0
+math.floor -0 = -0
+math.floor 0.5 = 0
+math.floor -0.5 = -1
+math.floor 1 = 1
+math.floor -1 = -1
+math.floor 2 = 2
+math.floor 3.7 = 3
+math.floor -3.7 = -4
+math.floor 2.5 = 2
+math.floor -2.5 = -3
+math.floor 100.25 = 100
+math.floor 0.49999999999999994 = 0
+math.floor 1e-7 = 0
+math.floor 1e300 = 1e+300
+math.floor -1e300 = -1e+300
+math.floor 4503599627370497.5 = 4503599627370498
+math.floor inf = inf
+math.floor -inf = -inf
+math.floor nan = nan
+math.floor s:10 = 10
+math.floor s:0x10 = 16
+math.floor s:abc ! invalid argument #1 to 'floor' (number expected, got string)
+math.floor nil ! invalid argument #1 to 'floor' (number expected, got nil)
+math.floor true ! invalid argument #1 to 'floor' (number expected, got boolean)
+math.floor t: ! invalid argument #1 to 'floor' (number expected, got table)
+math.floor f:print ! invalid argument #1 to 'floor' (number expected, got function)
+math.frexp 0 = 0 0
+math.frexp -0 = -0 0
+math.frexp 0.5 = 0.5 0
+math.frexp -0.5 = -0.5 0
+math.frexp 1 = 0.5 1
+math.frexp -1 = -0.5 1
+math.frexp 2 = 0.5 2
+math.frexp 3.7 = 0.925 2
+math.frexp -3.7 = -0.925 2
+math.frexp 2.5 = 0.625 2
+math.frexp -2.5 = -0.625 2
+math.frexp 100.25 = 0.783203125 7
+math.frexp 0.49999999999999994 = 0.9999999999999999 -1
+math.frexp 1e-7 = 0.8388608 -23
+math.frexp 1e300 = 0.7466108948025751 997
+math.frexp -1e300 = -0.7466108948025751 997
+math.frexp 4503599627370497.5 = 0.5000000000000002 53
+math.frexp s:10 = 0.625 4
+math.frexp s:0x10 = 0.5 5
+math.frexp s:abc ! invalid argument #1 to 'frexp' (number expected, got string)
+math.frexp nil ! invalid argument #1 to 'frexp' (number expected, got nil)
+math.frexp true ! invalid argument #1 to 'frexp' (number expected, got boolean)
+math.frexp t: ! invalid argument #1 to 'frexp' (number expected, got table)
+math.frexp f:print ! invalid argument #1 to 'frexp' (number expected, got function)
+math.isfinite 0 = true
+math.isfinite -0 = true
+math.isfinite 0.5 = true
+math.isfinite -0.5 = true
+math.isfinite 1 = true
+math.isfinite -1 = true
+math.isfinite 2 = true
+math.isfinite 3.7 = true
+math.isfinite -3.7 = true
+math.isfinite 2.5 = true
+math.isfinite -2.5 = true
+math.isfinite 100.25 = true
+math.isfinite 0.49999999999999994 = true
+math.isfinite 1e-7 = true
+math.isfinite 1e300 = true
+math.isfinite -1e300 = true
+math.isfinite 4503599627370497.5 = true
+math.isfinite inf = false
+math.isfinite -inf = false
+math.isfinite nan = false
+math.isfinite s:10 = true
+math.isfinite s:0x10 = true
+math.isfinite s:abc ! invalid argument #1 to 'isfinite' (number expected, got string)
+math.isfinite nil ! invalid argument #1 to 'isfinite' (number expected, got nil)
+math.isfinite true ! invalid argument #1 to 'isfinite' (number expected, got boolean)
+math.isfinite t: ! invalid argument #1 to 'isfinite' (number expected, got table)
+math.isfinite f:print ! invalid argument #1 to 'isfinite' (number expected, got function)
+math.isinf 0 = false
+math.isinf -0 = false
+math.isinf 0.5 = false
+math.isinf -0.5 = false
+math.isinf 1 = false
+math.isinf -1 = false
+math.isinf 2 = false
+math.isinf 3.7 = false
+math.isinf -3.7 = false
+math.isinf 2.5 = false
+math.isinf -2.5 = false
+math.isinf 100.25 = false
+math.isinf 0.49999999999999994 = false
+math.isinf 1e-7 = false
+math.isinf 1e300 = false
+math.isinf -1e300 = false
+math.isinf 4503599627370497.5 = false
+math.isinf inf = true
+math.isinf -inf = true
+math.isinf nan = false
+math.isinf s:10 = false
+math.isinf s:0x10 = false
+math.isinf s:abc ! invalid argument #1 to 'isinf' (number expected, got string)
+math.isinf nil ! invalid argument #1 to 'isinf' (number expected, got nil)
+math.isinf true ! invalid argument #1 to 'isinf' (number expected, got boolean)
+math.isinf t: ! invalid argument #1 to 'isinf' (number expected, got table)
+math.isinf f:print ! invalid argument #1 to 'isinf' (number expected, got function)
+math.isnan 0 = false
+math.isnan -0 = false
+math.isnan 0.5 = false
+math.isnan -0.5 = false
+math.isnan 1 = false
+math.isnan -1 = false
+math.isnan 2 = false
+math.isnan 3.7 = false
+math.isnan -3.7 = false
+math.isnan 2.5 = false
+math.isnan -2.5 = false
+math.isnan 100.25 = false
+math.isnan 0.49999999999999994 = false
+math.isnan 1e-7 = false
+math.isnan 1e300 = false
+math.isnan -1e300 = false
+math.isnan 4503599627370497.5 = false
+math.isnan inf = false
+math.isnan -inf = false
+math.isnan nan = true
+math.isnan s:10 = false
+math.isnan s:0x10 = false
+math.isnan s:abc ! invalid argument #1 to 'isnan' (number expected, got string)
+math.isnan nil ! invalid argument #1 to 'isnan' (number expected, got nil)
+math.isnan true ! invalid argument #1 to 'isnan' (number expected, got boolean)
+math.isnan t: ! invalid argument #1 to 'isnan' (number expected, got table)
+math.isnan f:print ! invalid argument #1 to 'isnan' (number expected, got function)
+math.log 0 = -inf
+math.log -0 = -inf
+math.log 0.5 = -0.6931471805599453
+math.log -0.5 = nan
+math.log 1 = 0
+math.log -1 = nan
+math.log 2 = 0.6931471805599453
+math.log 3.7 = 1.308332819650179
+math.log -3.7 = nan
+math.log 2.5 = 0.9162907318741551
+math.log -2.5 = nan
+math.log 100.25 = 4.6076670661866785
+math.log 0.49999999999999994 = -0.6931471805599454
+math.log 1e-7 = -16.11809565095832
+math.log 1e300 = 690.7755278982137
+math.log -1e300 = nan
+math.log 4503599627370497.5 = 36.04365338911715
+math.log inf = inf
+math.log -inf = nan
+math.log nan = nan
+math.log s:10 = 2.302585092994046
+math.log s:0x10 = 2.772588722239781
+math.log s:abc ! invalid argument #1 to 'log' (number expected, got string)
+math.log nil ! invalid argument #1 to 'log' (number expected, got nil)
+math.log true ! invalid argument #1 to 'log' (number expected, got boolean)
+math.log t: ! invalid argument #1 to 'log' (number expected, got table)
+math.log f:print ! invalid argument #1 to 'log' (number expected, got function)
+math.log10 0 = -inf
+math.log10 -0 = -inf
+math.log10 0.5 = -0.3010299956639812
+math.log10 -0.5 = nan
+math.log10 1 = 0
+math.log10 -1 = nan
+math.log10 2 = 0.3010299956639812
+math.log10 3.7 = 0.568201724066995
+math.log10 -3.7 = nan
+math.log10 2.5 = 0.3979400086720376
+math.log10 -2.5 = nan
+math.log10 100.25 = 2.00108438129222
+math.log10 0.49999999999999994 = -0.30102999566398125
+math.log10 1e-7 = -7
+math.log10 1e300 = 300
+math.log10 -1e300 = nan
+math.log10 4503599627370497.5 = 15.653559774527022
+math.log10 inf = inf
+math.log10 -inf = nan
+math.log10 nan = nan
+math.log10 s:10 = 1
+math.log10 s:0x10 = 1.2041199826559248
+math.log10 s:abc ! invalid argument #1 to 'log10' (number expected, got string)
+math.log10 nil ! invalid argument #1 to 'log10' (number expected, got nil)
+math.log10 true ! invalid argument #1 to 'log10' (number expected, got boolean)
+math.log10 t: ! invalid argument #1 to 'log10' (number expected, got table)
+math.log10 f:print ! invalid argument #1 to 'log10' (number expected, got function)
+math.modf 0 = 0 0
+math.modf -0 = -0 -0
+math.modf 0.5 = 0 0.5
+math.modf -0.5 = -0 -0.5
+math.modf 1 = 1 0
+math.modf -1 = -1 -0
+math.modf 2 = 2 0
+math.modf 3.7 = 3 0.7000000000000002
+math.modf -3.7 = -3 -0.7000000000000002
+math.modf 2.5 = 2 0.5
+math.modf -2.5 = -2 -0.5
+math.modf 100.25 = 100 0.25
+math.modf 0.49999999999999994 = 0 0.49999999999999994
+math.modf 1e-7 = 0 1e-07
+math.modf 1e300 = 1e+300 0
+math.modf -1e300 = -1e+300 -0
+math.modf 4503599627370497.5 = 4503599627370498 0
+math.modf inf = inf 0
+math.modf -inf = -inf -0
+math.modf nan = nan nan
+math.modf s:10 = 10 0
+math.modf s:0x10 = 16 0
+math.modf s:abc ! invalid argument #1 to 'modf' (number expected, got string)
+math.modf nil ! invalid argument #1 to 'modf' (number expected, got nil)
+math.modf true ! invalid argument #1 to 'modf' (number expected, got boolean)
+math.modf t: ! invalid argument #1 to 'modf' (number expected, got table)
+math.modf f:print ! invalid argument #1 to 'modf' (number expected, got function)
+math.noise 0 = 0
+math.noise -0 = 0
+math.noise 0.5 = 0
+math.noise -0.5 = -0.5
+math.noise 1 = 0
+math.noise -1 = 0
+math.noise 2 = 0
+math.noise 3.7 = -0.11415588855743408
+math.noise -3.7 = 0
+math.noise 2.5 = 0
+math.noise -2.5 = 0
+math.noise 100.25 = -0.146484375
+math.noise 0.49999999999999994 = 0
+math.noise 1e-7 = 1.0000000116860974e-07
+math.noise 1e300 = nan
+math.noise -1e300 = nan
+math.noise 4503599627370497.5 = 0
+math.noise inf = nan
+math.noise -inf = nan
+math.noise nan = nan
+math.noise s:10 = 0
+math.noise s:0x10 = 0
+math.noise s:abc ! invalid argument #1 to 'noise' (number expected, got string)
+math.noise nil ! invalid argument #1 to 'noise' (number expected, got nil)
+math.noise true ! invalid argument #1 to 'noise' (number expected, got boolean)
+math.noise t: ! invalid argument #1 to 'noise' (number expected, got table)
+math.noise f:print ! invalid argument #1 to 'noise' (number expected, got function)
+math.rad 0 = 0
+math.rad -0 = -0
+math.rad 0.5 = 0.008726646259971648
+math.rad -0.5 = -0.008726646259971648
+math.rad 1 = 0.017453292519943295
+math.rad -1 = -0.017453292519943295
+math.rad 2 = 0.03490658503988659
+math.rad 3.7 = 0.0645771823237902
+math.rad -3.7 = -0.0645771823237902
+math.rad 2.5 = 0.04363323129985824
+math.rad -2.5 = -0.04363323129985824
+math.rad 100.25 = 1.7496925751243153
+math.rad 0.49999999999999994 = 0.008726646259971646
+math.rad 1e-7 = 1.7453292519943295e-09
+math.rad 1e300 = 1.7453292519943297e+298
+math.rad -1e300 = -1.7453292519943297e+298
+math.rad 4503599627370497.5 = 78602641689204.92
+math.rad inf = inf
+math.rad -inf = -inf
+math.rad nan = nan
+math.rad s:10 = 0.17453292519943295
+math.rad s:0x10 = 0.2792526803190927
+math.rad s:abc ! invalid argument #1 to 'rad' (number expected, got string)
+math.rad nil ! invalid argument #1 to 'rad' (number expected, got nil)
+math.rad true ! invalid argument #1 to 'rad' (number expected, got boolean)
+math.rad t: ! invalid argument #1 to 'rad' (number expected, got table)
+math.rad f:print ! invalid argument #1 to 'rad' (number expected, got function)
+math.round 0 = 0
+math.round -0 = -0
+math.round 0.5 = 1
+math.round -0.5 = -1
+math.round 1 = 1
+math.round -1 = -1
+math.round 2 = 2
+math.round 3.7 = 4
+math.round -3.7 = -4
+math.round 2.5 = 3
+math.round -2.5 = -3
+math.round 100.25 = 100
+math.round 0.49999999999999994 = 0
+math.round 1e-7 = 0
+math.round 1e300 = 1e+300
+math.round -1e300 = -1e+300
+math.round 4503599627370497.5 = 4503599627370498
+math.round inf = inf
+math.round -inf = -inf
+math.round nan = nan
+math.round s:10 = 10
+math.round s:0x10 = 16
+math.round s:abc ! invalid argument #1 to 'round' (number expected, got string)
+math.round nil ! invalid argument #1 to 'round' (number expected, got nil)
+math.round true ! invalid argument #1 to 'round' (number expected, got boolean)
+math.round t: ! invalid argument #1 to 'round' (number expected, got table)
+math.round f:print ! invalid argument #1 to 'round' (number expected, got function)
+math.sign 0 = 0
+math.sign -0 = 0
+math.sign 0.5 = 1
+math.sign -0.5 = -1
+math.sign 1 = 1
+math.sign -1 = -1
+math.sign 2 = 1
+math.sign 3.7 = 1
+math.sign -3.7 = -1
+math.sign 2.5 = 1
+math.sign -2.5 = -1
+math.sign 100.25 = 1
+math.sign 0.49999999999999994 = 1
+math.sign 1e-7 = 1
+math.sign 1e300 = 1
+math.sign -1e300 = -1
+math.sign 4503599627370497.5 = 1
+math.sign inf = 1
+math.sign -inf = -1
+math.sign nan = 0
+math.sign s:10 = 1
+math.sign s:0x10 = 1
+math.sign s:abc ! invalid argument #1 to 'sign' (number expected, got string)
+math.sign nil ! invalid argument #1 to 'sign' (number expected, got nil)
+math.sign true ! invalid argument #1 to 'sign' (number expected, got boolean)
+math.sign t: ! invalid argument #1 to 'sign' (number expected, got table)
+math.sign f:print ! invalid argument #1 to 'sign' (number expected, got function)
+math.sin 0 = 0
+math.sin -0 = -0
+math.sin 0.5 = 0.479425538604203
+math.sin -0.5 = -0.479425538604203
+math.sin 1 = 0.8414709848078965
+math.sin -1 = -0.8414709848078965
+math.sin 2 = 0.9092974268256817
+math.sin 3.7 = -0.5298361409084934
+math.sin -3.7 = 0.5298361409084934
+math.sin 2.5 = 0.5984721441039564
+math.sin -2.5 = -0.5984721441039564
+math.sin 100.25 = -0.2772828564548513
+math.sin 0.49999999999999994 = 0.47942553860420295
+math.sin 1e-7 = 9.999999999999982e-08
+math.sin 1e300 = -0.8178819121159085
+math.sin -1e300 = 0.8178819121159085
+math.sin 4503599627370497.5 = -0.8052983708137504
+math.sin inf = nan
+math.sin -inf = nan
+math.sin nan = nan
+math.sin s:10 = -0.5440211108893698
+math.sin s:0x10 = -0.2879033166650653
+math.sin s:abc ! invalid argument #1 to 'sin' (number expected, got string)
+math.sin nil ! invalid argument #1 to 'sin' (number expected, got nil)
+math.sin true ! invalid argument #1 to 'sin' (number expected, got boolean)
+math.sin t: ! invalid argument #1 to 'sin' (number expected, got table)
+math.sin f:print ! invalid argument #1 to 'sin' (number expected, got function)
+math.sinh 0 = 0
+math.sinh -0 = -0
+math.sinh 0.5 = 0.5210953054937474
+math.sinh -0.5 = -0.5210953054937474
+math.sinh 1 = 1.1752011936438014
+math.sinh -1 = -1.1752011936438014
+math.sinh 2 = 3.626860407847019
+math.sinh 3.7 = 20.21129041679853
+math.sinh -3.7 = -20.21129041679853
+math.sinh 2.5 = 6.0502044810397875
+math.sinh -2.5 = -6.0502044810397875
+math.sinh 100.25 = 1.725805366562962e+43
+math.sinh 0.49999999999999994 = 0.5210953054937473
+math.sinh 1e-7 = 1.0000000000000015e-07
+math.sinh 1e300 = inf
+math.sinh -1e300 = -inf
+math.sinh 4503599627370497.5 = inf
+math.sinh inf = inf
+math.sinh -inf = -inf
+math.sinh nan = nan
+math.sinh s:10 = 11013.232874703393
+math.sinh s:0x10 = 4443055.26025388
+math.sinh s:abc ! invalid argument #1 to 'sinh' (number expected, got string)
+math.sinh nil ! invalid argument #1 to 'sinh' (number expected, got nil)
+math.sinh true ! invalid argument #1 to 'sinh' (number expected, got boolean)
+math.sinh t: ! invalid argument #1 to 'sinh' (number expected, got table)
+math.sinh f:print ! invalid argument #1 to 'sinh' (number expected, got function)
+math.sqrt 0 = 0
+math.sqrt -0 = -0
+math.sqrt 0.5 = 0.7071067811865476
+math.sqrt -0.5 = nan
+math.sqrt 1 = 1
+math.sqrt -1 = nan
+math.sqrt 2 = 1.4142135623730951
+math.sqrt 3.7 = 1.9235384061671346
+math.sqrt -3.7 = nan
+math.sqrt 2.5 = 1.5811388300841898
+math.sqrt -2.5 = nan
+math.sqrt 100.25 = 10.012492197250394
+math.sqrt 0.49999999999999994 = 0.7071067811865475
+math.sqrt 1e-7 = 0.00031622776601683794
+math.sqrt 1e300 = 1e+150
+math.sqrt -1e300 = nan
+math.sqrt 4503599627370497.5 = 67108864.00000001
+math.sqrt inf = inf
+math.sqrt -inf = nan
+math.sqrt nan = nan
+math.sqrt s:10 = 3.1622776601683795
+math.sqrt s:0x10 = 4
+math.sqrt s:abc ! invalid argument #1 to 'sqrt' (number expected, got string)
+math.sqrt nil ! invalid argument #1 to 'sqrt' (number expected, got nil)
+math.sqrt true ! invalid argument #1 to 'sqrt' (number expected, got boolean)
+math.sqrt t: ! invalid argument #1 to 'sqrt' (number expected, got table)
+math.sqrt f:print ! invalid argument #1 to 'sqrt' (number expected, got function)
+math.tan 0 = 0
+math.tan -0 = -0
+math.tan 0.5 = 0.5463024898437905
+math.tan -0.5 = -0.5463024898437905
+math.tan 1 = 1.5574077246549023
+math.tan -1 = -1.5574077246549023
+math.tan 2 = -2.185039863261519
+math.tan 3.7 = 0.6247330752245639
+math.tan -3.7 = -0.6247330752245639
+math.tan 2.5 = -0.7470222972386603
+math.tan -2.5 = 0.7470222972386603
+math.tan 100.25 = -0.2885993172779075
+math.tan 0.49999999999999994 = 0.5463024898437905
+math.tan 1e-7 = 1.0000000000000033e-07
+math.tan 1e300 = 1.4214488238747245
+math.tan -1e300 = -1.4214488238747245
+math.tan 4503599627370497.5 = 1.358305729479568
+math.tan inf = nan
+math.tan -inf = nan
+math.tan nan = nan
+math.tan s:10 = 0.6483608274590866
+math.tan s:0x10 = 0.3006322420239034
+math.tan s:abc ! invalid argument #1 to 'tan' (number expected, got string)
+math.tan nil ! invalid argument #1 to 'tan' (number expected, got nil)
+math.tan true ! invalid argument #1 to 'tan' (number expected, got boolean)
+math.tan t: ! invalid argument #1 to 'tan' (number expected, got table)
+math.tan f:print ! invalid argument #1 to 'tan' (number expected, got function)
+math.tanh 0 = 0
+math.tanh -0 = -0
+math.tanh 0.5 = 0.46211715726000974
+math.tanh -0.5 = -0.46211715726000974
+math.tanh 1 = 0.7615941559557649
+math.tanh -1 = -0.7615941559557649
+math.tanh 2 = 0.9640275800758169
+math.tanh 3.7 = 0.9987782412811312
+math.tanh -3.7 = -0.9987782412811312
+math.tanh 2.5 = 0.9866142981514303
+math.tanh -2.5 = -0.9866142981514303
+math.tanh 100.25 = 1
+math.tanh 0.49999999999999994 = 0.46211715726000974
+math.tanh 1e-7 = 9.999999999999965e-08
+math.tanh 1e300 = 1
+math.tanh -1e300 = -1
+math.tanh 4503599627370497.5 = 1
+math.tanh inf = 1
+math.tanh -inf = -1
+math.tanh nan = nan
+math.tanh s:10 = 0.9999999958776927
+math.tanh s:0x10 = 0.9999999999999747
+math.tanh s:abc ! invalid argument #1 to 'tanh' (number expected, got string)
+math.tanh nil ! invalid argument #1 to 'tanh' (number expected, got nil)
+math.tanh true ! invalid argument #1 to 'tanh' (number expected, got boolean)
+math.tanh t: ! invalid argument #1 to 'tanh' (number expected, got table)
+math.tanh f:print ! invalid argument #1 to 'tanh' (number expected, got function)
+math.abs ! missing argument #1 to 'abs' (number expected)
+math.acos ! missing argument #1 to 'acos' (number expected)
+math.asin ! missing argument #1 to 'asin' (number expected)
+math.atan ! missing argument #1 to 'atan' (number expected)
+math.ceil ! missing argument #1 to 'ceil' (number expected)
+math.cos ! missing argument #1 to 'cos' (number expected)
+math.cosh ! missing argument #1 to 'cosh' (number expected)
+math.deg ! missing argument #1 to 'deg' (number expected)
+math.exp ! missing argument #1 to 'exp' (number expected)
+math.floor ! missing argument #1 to 'floor' (number expected)
+math.frexp ! missing argument #1 to 'frexp' (number expected)
+math.isfinite ! missing argument #1 to 'isfinite' (number expected)
+math.isinf ! missing argument #1 to 'isinf' (number expected)
+math.isnan ! missing argument #1 to 'isnan' (number expected)
+math.log ! missing argument #1 to 'log' (number expected)
+math.log10 ! missing argument #1 to 'log10' (number expected)
+math.modf ! missing argument #1 to 'modf' (number expected)
+math.noise ! missing argument #1 to 'noise' (number expected)
+math.rad ! missing argument #1 to 'rad' (number expected)
+math.round ! missing argument #1 to 'round' (number expected)
+math.sign ! missing argument #1 to 'sign' (number expected)
+math.sin ! missing argument #1 to 'sin' (number expected)
+math.sinh ! missing argument #1 to 'sinh' (number expected)
+math.sqrt ! missing argument #1 to 'sqrt' (number expected)
+math.tan ! missing argument #1 to 'tan' (number expected)
+math.tanh ! missing argument #1 to 'tanh' (number expected)
+math.atan2 0 0 = 0
+math.atan2 0 -0 = 3.141592653589793
+math.atan2 0 1 = 0
+math.atan2 0 -1 = 3.141592653589793
+math.atan2 0 2.5 = 0
+math.atan2 0 -3 = 3.141592653589793
+math.atan2 0 10 = 0
+math.atan2 0 1e10 = 0
+math.atan2 0 inf = 0
+math.atan2 0 -inf = 3.141592653589793
+math.atan2 0 nan = nan
+math.atan2 -0 0 = -0
+math.atan2 -0 -0 = -3.141592653589793
+math.atan2 -0 1 = -0
+math.atan2 -0 -1 = -3.141592653589793
+math.atan2 -0 2.5 = -0
+math.atan2 -0 -3 = -3.141592653589793
+math.atan2 -0 10 = -0
+math.atan2 -0 1e10 = -0
+math.atan2 -0 inf = -0
+math.atan2 -0 -inf = -3.141592653589793
+math.atan2 -0 nan = nan
+math.atan2 1 0 = 1.5707963267948966
+math.atan2 1 -0 = 1.5707963267948966
+math.atan2 1 1 = 0.7853981633974483
+math.atan2 1 -1 = 2.356194490192345
+math.atan2 1 2.5 = 0.3805063771123649
+math.atan2 1 -3 = 2.819842099193151
+math.atan2 1 10 = 0.09966865249116204
+math.atan2 1 1e10 = 1e-10
+math.atan2 1 inf = 0
+math.atan2 1 -inf = 3.141592653589793
+math.atan2 1 nan = nan
+math.atan2 -1 0 = -1.5707963267948966
+math.atan2 -1 -0 = -1.5707963267948966
+math.atan2 -1 1 = -0.7853981633974483
+math.atan2 -1 -1 = -2.356194490192345
+math.atan2 -1 2.5 = -0.3805063771123649
+math.atan2 -1 -3 = -2.819842099193151
+math.atan2 -1 10 = -0.09966865249116204
+math.atan2 -1 1e10 = -1e-10
+math.atan2 -1 inf = -0
+math.atan2 -1 -inf = -3.141592653589793
+math.atan2 -1 nan = nan
+math.atan2 2.5 0 = 1.5707963267948966
+math.atan2 2.5 -0 = 1.5707963267948966
+math.atan2 2.5 1 = 1.1902899496825317
+math.atan2 2.5 -1 = 1.9513027039072617
+math.atan2 2.5 2.5 = 0.7853981633974483
+math.atan2 2.5 -3 = 2.44685437739309
+math.atan2 2.5 10 = 0.24497866312686414
+math.atan2 2.5 1e10 = 2.5e-10
+math.atan2 2.5 inf = 0
+math.atan2 2.5 -inf = 3.141592653589793
+math.atan2 2.5 nan = nan
+math.atan2 -3 0 = -1.5707963267948966
+math.atan2 -3 -0 = -1.5707963267948966
+math.atan2 -3 1 = -1.2490457723982544
+math.atan2 -3 -1 = -1.892546881191539
+math.atan2 -3 2.5 = -0.8760580505981934
+math.atan2 -3 -3 = -2.356194490192345
+math.atan2 -3 10 = -0.2914567944778671
+math.atan2 -3 1e10 = -3e-10
+math.atan2 -3 inf = -0
+math.atan2 -3 -inf = -3.141592653589793
+math.atan2 -3 nan = nan
+math.atan2 10 0 = 1.5707963267948966
+math.atan2 10 -0 = 1.5707963267948966
+math.atan2 10 1 = 1.4711276743037347
+math.atan2 10 -1 = 1.6704649792860586
+math.atan2 10 2.5 = 1.3258176636680326
+math.atan2 10 -3 = 1.8622531212727638
+math.atan2 10 10 = 0.7853981633974483
+math.atan2 10 1e10 = 1e-09
+math.atan2 10 inf = 0
+math.atan2 10 -inf = 3.141592653589793
+math.atan2 10 nan = nan
+math.atan2 1e10 0 = 1.5707963267948966
+math.atan2 1e10 -0 = 1.5707963267948966
+math.atan2 1e10 1 = 1.5707963266948965
+math.atan2 1e10 -1 = 1.5707963268948968
+math.atan2 1e10 2.5 = 1.5707963265448965
+math.atan2 1e10 -3 = 1.5707963270948968
+math.atan2 1e10 10 = 1.5707963257948967
+math.atan2 1e10 1e10 = 0.7853981633974483
+math.atan2 1e10 inf = 0
+math.atan2 1e10 -inf = 3.141592653589793
+math.atan2 1e10 nan = nan
+math.atan2 inf 0 = 1.5707963267948966
+math.atan2 inf -0 = 1.5707963267948966
+math.atan2 inf 1 = 1.5707963267948966
+math.atan2 inf -1 = 1.5707963267948966
+math.atan2 inf 2.5 = 1.5707963267948966
+math.atan2 inf -3 = 1.5707963267948966
+math.atan2 inf 10 = 1.5707963267948966
+math.atan2 inf 1e10 = 1.5707963267948966
+math.atan2 inf inf = 0.7853981633974483
+math.atan2 inf -inf = 2.356194490192345
+math.atan2 inf nan = nan
+math.atan2 -inf 0 = -1.5707963267948966
+math.atan2 -inf -0 = -1.5707963267948966
+math.atan2 -inf 1 = -1.5707963267948966
+math.atan2 -inf -1 = -1.5707963267948966
+math.atan2 -inf 2.5 = -1.5707963267948966
+math.atan2 -inf -3 = -1.5707963267948966
+math.atan2 -inf 10 = -1.5707963267948966
+math.atan2 -inf 1e10 = -1.5707963267948966
+math.atan2 -inf inf = -0.7853981633974483
+math.atan2 -inf -inf = -2.356194490192345
+math.atan2 -inf nan = nan
+math.atan2 nan 0 = nan
+math.atan2 nan -0 = nan
+math.atan2 nan 1 = nan
+math.atan2 nan -1 = nan
+math.atan2 nan 2.5 = nan
+math.atan2 nan -3 = nan
+math.atan2 nan 10 = nan
+math.atan2 nan 1e10 = nan
+math.atan2 nan inf = nan
+math.atan2 nan -inf = nan
+math.atan2 nan nan = nan
+math.fmod 0 0 = nan
+math.fmod 0 -0 = nan
+math.fmod 0 1 = 0
+math.fmod 0 -1 = 0
+math.fmod 0 2.5 = 0
+math.fmod 0 -3 = 0
+math.fmod 0 10 = 0
+math.fmod 0 1e10 = 0
+math.fmod 0 inf = 0
+math.fmod 0 -inf = 0
+math.fmod 0 nan = nan
+math.fmod -0 0 = nan
+math.fmod -0 -0 = nan
+math.fmod -0 1 = -0
+math.fmod -0 -1 = -0
+math.fmod -0 2.5 = -0
+math.fmod -0 -3 = -0
+math.fmod -0 10 = -0
+math.fmod -0 1e10 = -0
+math.fmod -0 inf = -0
+math.fmod -0 -inf = -0
+math.fmod -0 nan = nan
+math.fmod 1 0 = nan
+math.fmod 1 -0 = nan
+math.fmod 1 1 = 0
+math.fmod 1 -1 = 0
+math.fmod 1 2.5 = 1
+math.fmod 1 -3 = 1
+math.fmod 1 10 = 1
+math.fmod 1 1e10 = 1
+math.fmod 1 inf = 1
+math.fmod 1 -inf = 1
+math.fmod 1 nan = nan
+math.fmod -1 0 = nan
+math.fmod -1 -0 = nan
+math.fmod -1 1 = -0
+math.fmod -1 -1 = -0
+math.fmod -1 2.5 = -1
+math.fmod -1 -3 = -1
+math.fmod -1 10 = -1
+math.fmod -1 1e10 = -1
+math.fmod -1 inf = -1
+math.fmod -1 -inf = -1
+math.fmod -1 nan = nan
+math.fmod 2.5 0 = nan
+math.fmod 2.5 -0 = nan
+math.fmod 2.5 1 = 0.5
+math.fmod 2.5 -1 = 0.5
+math.fmod 2.5 2.5 = 0
+math.fmod 2.5 -3 = 2.5
+math.fmod 2.5 10 = 2.5
+math.fmod 2.5 1e10 = 2.5
+math.fmod 2.5 inf = 2.5
+math.fmod 2.5 -inf = 2.5
+math.fmod 2.5 nan = nan
+math.fmod -3 0 = nan
+math.fmod -3 -0 = nan
+math.fmod -3 1 = -0
+math.fmod -3 -1 = -0
+math.fmod -3 2.5 = -0.5
+math.fmod -3 -3 = -0
+math.fmod -3 10 = -3
+math.fmod -3 1e10 = -3
+math.fmod -3 inf = -3
+math.fmod -3 -inf = -3
+math.fmod -3 nan = nan
+math.fmod 10 0 = nan
+math.fmod 10 -0 = nan
+math.fmod 10 1 = 0
+math.fmod 10 -1 = 0
+math.fmod 10 2.5 = 0
+math.fmod 10 -3 = 1
+math.fmod 10 10 = 0
+math.fmod 10 1e10 = 10
+math.fmod 10 inf = 10
+math.fmod 10 -inf = 10
+math.fmod 10 nan = nan
+math.fmod 1e10 0 = nan
+math.fmod 1e10 -0 = nan
+math.fmod 1e10 1 = 0
+math.fmod 1e10 -1 = 0
+math.fmod 1e10 2.5 = 0
+math.fmod 1e10 -3 = 1
+math.fmod 1e10 10 = 0
+math.fmod 1e10 1e10 = 0
+math.fmod 1e10 inf = 10000000000
+math.fmod 1e10 -inf = 10000000000
+math.fmod 1e10 nan = nan
+math.fmod inf 0 = nan
+math.fmod inf -0 = nan
+math.fmod inf 1 = nan
+math.fmod inf -1 = nan
+math.fmod inf 2.5 = nan
+math.fmod inf -3 = nan
+math.fmod inf 10 = nan
+math.fmod inf 1e10 = nan
+math.fmod inf inf = nan
+math.fmod inf -inf = nan
+math.fmod inf nan = nan
+math.fmod -inf 0 = nan
+math.fmod -inf -0 = nan
+math.fmod -inf 1 = nan
+math.fmod -inf -1 = nan
+math.fmod -inf 2.5 = nan
+math.fmod -inf -3 = nan
+math.fmod -inf 10 = nan
+math.fmod -inf 1e10 = nan
+math.fmod -inf inf = nan
+math.fmod -inf -inf = nan
+math.fmod -inf nan = nan
+math.fmod nan 0 = nan
+math.fmod nan -0 = nan
+math.fmod nan 1 = nan
+math.fmod nan -1 = nan
+math.fmod nan 2.5 = nan
+math.fmod nan -3 = nan
+math.fmod nan 10 = nan
+math.fmod nan 1e10 = nan
+math.fmod nan inf = nan
+math.fmod nan -inf = nan
+math.fmod nan nan = nan
+math.ldexp 0 0 = 0
+math.ldexp 0 -0 = 0
+math.ldexp 0 1 = 0
+math.ldexp 0 -1 = 0
+math.ldexp 0 2.5 = 0
+math.ldexp 0 -3 = 0
+math.ldexp 0 10 = 0
+math.ldexp 0 1e10 = 0
+math.ldexp 0 inf = 0
+math.ldexp 0 -inf = 0
+math.ldexp 0 nan = 0
+math.ldexp -0 0 = -0
+math.ldexp -0 -0 = -0
+math.ldexp -0 1 = -0
+math.ldexp -0 -1 = -0
+math.ldexp -0 2.5 = -0
+math.ldexp -0 -3 = -0
+math.ldexp -0 10 = -0
+math.ldexp -0 1e10 = -0
+math.ldexp -0 inf = -0
+math.ldexp -0 -inf = -0
+math.ldexp -0 nan = -0
+math.ldexp 1 0 = 1
+math.ldexp 1 -0 = 1
+math.ldexp 1 1 = 2
+math.ldexp 1 -1 = 0.5
+math.ldexp 1 2.5 = 4
+math.ldexp 1 -3 = 0.125
+math.ldexp 1 10 = 1024
+math.ldexp 1 1e10 = inf
+math.ldexp 1 inf = inf
+math.ldexp 1 -inf = 0
+math.ldexp 1 nan = 1
+math.ldexp -1 0 = -1
+math.ldexp -1 -0 = -1
+math.ldexp -1 1 = -2
+math.ldexp -1 -1 = -0.5
+math.ldexp -1 2.5 = -4
+math.ldexp -1 -3 = -0.125
+math.ldexp -1 10 = -1024
+math.ldexp -1 1e10 = -inf
+math.ldexp -1 inf = -inf
+math.ldexp -1 -inf = -0
+math.ldexp -1 nan = -1
+math.ldexp 2.5 0 = 2.5
+math.ldexp 2.5 -0 = 2.5
+math.ldexp 2.5 1 = 5
+math.ldexp 2.5 -1 = 1.25
+math.ldexp 2.5 2.5 = 10
+math.ldexp 2.5 -3 = 0.3125
+math.ldexp 2.5 10 = 2560
+math.ldexp 2.5 1e10 = inf
+math.ldexp 2.5 inf = inf
+math.ldexp 2.5 -inf = 0
+math.ldexp 2.5 nan = 2.5
+math.ldexp -3 0 = -3
+math.ldexp -3 -0 = -3
+math.ldexp -3 1 = -6
+math.ldexp -3 -1 = -1.5
+math.ldexp -3 2.5 = -12
+math.ldexp -3 -3 = -0.375
+math.ldexp -3 10 = -3072
+math.ldexp -3 1e10 = -inf
+math.ldexp -3 inf = -inf
+math.ldexp -3 -inf = -0
+math.ldexp -3 nan = -3
+math.ldexp 10 0 = 10
+math.ldexp 10 -0 = 10
+math.ldexp 10 1 = 20
+math.ldexp 10 -1 = 5
+math.ldexp 10 2.5 = 40
+math.ldexp 10 -3 = 1.25
+math.ldexp 10 10 = 10240
+math.ldexp 10 1e10 = inf
+math.ldexp 10 inf = inf
+math.ldexp 10 -inf = 0
+math.ldexp 10 nan = 10
+math.ldexp 1e10 0 = 10000000000
+math.ldexp 1e10 -0 = 10000000000
+math.ldexp 1e10 1 = 20000000000
+math.ldexp 1e10 -1 = 5000000000
+math.ldexp 1e10 2.5 = 40000000000
+math.ldexp 1e10 -3 = 1250000000
+math.ldexp 1e10 10 = 10240000000000
+math.ldexp 1e10 1e10 = inf
+math.ldexp 1e10 inf = inf
+math.ldexp 1e10 -inf = 0
+math.ldexp 1e10 nan = 10000000000
+math.ldexp inf 0 = inf
+math.ldexp inf -0 = inf
+math.ldexp inf 1 = inf
+math.ldexp inf -1 = inf
+math.ldexp inf 2.5 = inf
+math.ldexp inf -3 = inf
+math.ldexp inf 10 = inf
+math.ldexp inf 1e10 = inf
+math.ldexp inf inf = inf
+math.ldexp inf -inf = inf
+math.ldexp inf nan = inf
+math.ldexp -inf 0 = -inf
+math.ldexp -inf -0 = -inf
+math.ldexp -inf 1 = -inf
+math.ldexp -inf -1 = -inf
+math.ldexp -inf 2.5 = -inf
+math.ldexp -inf -3 = -inf
+math.ldexp -inf 10 = -inf
+math.ldexp -inf 1e10 = -inf
+math.ldexp -inf inf = -inf
+math.ldexp -inf -inf = -inf
+math.ldexp -inf nan = -inf
+math.ldexp nan 0 = nan
+math.ldexp nan -0 = nan
+math.ldexp nan 1 = nan
+math.ldexp nan -1 = nan
+math.ldexp nan 2.5 = nan
+math.ldexp nan -3 = nan
+math.ldexp nan 10 = nan
+math.ldexp nan 1e10 = nan
+math.ldexp nan inf = nan
+math.ldexp nan -inf = nan
+math.ldexp nan nan = nan
+math.log 0 0 = nan
+math.log 0 -0 = nan
+math.log 0 1 = -inf
+math.log 0 -1 = nan
+math.log 0 2.5 = -inf
+math.log 0 -3 = nan
+math.log 0 10 = -inf
+math.log 0 1e10 = -inf
+math.log 0 inf = nan
+math.log 0 -inf = nan
+math.log 0 nan = nan
+math.log -0 0 = nan
+math.log -0 -0 = nan
+math.log -0 1 = -inf
+math.log -0 -1 = nan
+math.log -0 2.5 = -inf
+math.log -0 -3 = nan
+math.log -0 10 = -inf
+math.log -0 1e10 = -inf
+math.log -0 inf = nan
+math.log -0 -inf = nan
+math.log -0 nan = nan
+math.log 1 0 = -0
+math.log 1 -0 = -0
+math.log 1 1 = nan
+math.log 1 -1 = nan
+math.log 1 2.5 = 0
+math.log 1 -3 = nan
+math.log 1 10 = 0
+math.log 1 1e10 = 0
+math.log 1 inf = 0
+math.log 1 -inf = nan
+math.log 1 nan = nan
+math.log -1 0 = nan
+math.log -1 -0 = nan
+math.log -1 1 = nan
+math.log -1 -1 = nan
+math.log -1 2.5 = nan
+math.log -1 -3 = nan
+math.log -1 10 = nan
+math.log -1 1e10 = nan
+math.log -1 inf = nan
+math.log -1 -inf = nan
+math.log -1 nan = nan
+math.log 2.5 0 = -0
+math.log 2.5 -0 = -0
+math.log 2.5 1 = inf
+math.log 2.5 -1 = nan
+math.log 2.5 2.5 = 1
+math.log 2.5 -3 = nan
+math.log 2.5 10 = 0.3979400086720376
+math.log 2.5 1e10 = 0.03979400086720376
+math.log 2.5 inf = 0
+math.log 2.5 -inf = nan
+math.log 2.5 nan = nan
+math.log -3 0 = nan
+math.log -3 -0 = nan
+math.log -3 1 = nan
+math.log -3 -1 = nan
+math.log -3 2.5 = nan
+math.log -3 -3 = nan
+math.log -3 10 = nan
+math.log -3 1e10 = nan
+math.log -3 inf = nan
+math.log -3 -inf = nan
+math.log -3 nan = nan
+math.log 10 0 = -0
+math.log 10 -0 = -0
+math.log 10 1 = inf
+math.log 10 -1 = nan
+math.log 10 2.5 = 2.51294159473206
+math.log 10 -3 = nan
+math.log 10 10 = 1
+math.log 10 1e10 = 0.1
+math.log 10 inf = 0
+math.log 10 -inf = nan
+math.log 10 nan = nan
+math.log 1e10 0 = -0
+math.log 1e10 -0 = -0
+math.log 1e10 1 = inf
+math.log 1e10 -1 = nan
+math.log 1e10 2.5 = 25.1294159473206
+math.log 1e10 -3 = nan
+math.log 1e10 10 = 10
+math.log 1e10 1e10 = 1
+math.log 1e10 inf = 0
+math.log 1e10 -inf = nan
+math.log 1e10 nan = nan
+math.log inf 0 = nan
+math.log inf -0 = nan
+math.log inf 1 = inf
+math.log inf -1 = nan
+math.log inf 2.5 = inf
+math.log inf -3 = nan
+math.log inf 10 = inf
+math.log inf 1e10 = inf
+math.log inf inf = nan
+math.log inf -inf = nan
+math.log inf nan = nan
+math.log -inf 0 = nan
+math.log -inf -0 = nan
+math.log -inf 1 = nan
+math.log -inf -1 = nan
+math.log -inf 2.5 = nan
+math.log -inf -3 = nan
+math.log -inf 10 = nan
+math.log -inf 1e10 = nan
+math.log -inf inf = nan
+math.log -inf -inf = nan
+math.log -inf nan = nan
+math.log nan 0 = nan
+math.log nan -0 = nan
+math.log nan 1 = nan
+math.log nan -1 = nan
+math.log nan 2.5 = nan
+math.log nan -3 = nan
+math.log nan 10 = nan
+math.log nan 1e10 = nan
+math.log nan inf = nan
+math.log nan -inf = nan
+math.log nan nan = nan
+math.max 0 0 = 0
+math.max 0 -0 = 0
+math.max 0 1 = 1
+math.max 0 -1 = 0
+math.max 0 2.5 = 2.5
+math.max 0 -3 = 0
+math.max 0 10 = 10
+math.max 0 1e10 = 10000000000
+math.max 0 inf = inf
+math.max 0 -inf = 0
+math.max 0 nan = 0
+math.max -0 0 = -0
+math.max -0 -0 = -0
+math.max -0 1 = 1
+math.max -0 -1 = -0
+math.max -0 2.5 = 2.5
+math.max -0 -3 = -0
+math.max -0 10 = 10
+math.max -0 1e10 = 10000000000
+math.max -0 inf = inf
+math.max -0 -inf = -0
+math.max -0 nan = -0
+math.max 1 0 = 1
+math.max 1 -0 = 1
+math.max 1 1 = 1
+math.max 1 -1 = 1
+math.max 1 2.5 = 2.5
+math.max 1 -3 = 1
+math.max 1 10 = 10
+math.max 1 1e10 = 10000000000
+math.max 1 inf = inf
+math.max 1 -inf = 1
+math.max 1 nan = 1
+math.max -1 0 = 0
+math.max -1 -0 = -0
+math.max -1 1 = 1
+math.max -1 -1 = -1
+math.max -1 2.5 = 2.5
+math.max -1 -3 = -1
+math.max -1 10 = 10
+math.max -1 1e10 = 10000000000
+math.max -1 inf = inf
+math.max -1 -inf = -1
+math.max -1 nan = -1
+math.max 2.5 0 = 2.5
+math.max 2.5 -0 = 2.5
+math.max 2.5 1 = 2.5
+math.max 2.5 -1 = 2.5
+math.max 2.5 2.5 = 2.5
+math.max 2.5 -3 = 2.5
+math.max 2.5 10 = 10
+math.max 2.5 1e10 = 10000000000
+math.max 2.5 inf = inf
+math.max 2.5 -inf = 2.5
+math.max 2.5 nan = 2.5
+math.max -3 0 = 0
+math.max -3 -0 = -0
+math.max -3 1 = 1
+math.max -3 -1 = -1
+math.max -3 2.5 = 2.5
+math.max -3 -3 = -3
+math.max -3 10 = 10
+math.max -3 1e10 = 10000000000
+math.max -3 inf = inf
+math.max -3 -inf = -3
+math.max -3 nan = -3
+math.max 10 0 = 10
+math.max 10 -0 = 10
+math.max 10 1 = 10
+math.max 10 -1 = 10
+math.max 10 2.5 = 10
+math.max 10 -3 = 10
+math.max 10 10 = 10
+math.max 10 1e10 = 10000000000
+math.max 10 inf = inf
+math.max 10 -inf = 10
+math.max 10 nan = 10
+math.max 1e10 0 = 10000000000
+math.max 1e10 -0 = 10000000000
+math.max 1e10 1 = 10000000000
+math.max 1e10 -1 = 10000000000
+math.max 1e10 2.5 = 10000000000
+math.max 1e10 -3 = 10000000000
+math.max 1e10 10 = 10000000000
+math.max 1e10 1e10 = 10000000000
+math.max 1e10 inf = inf
+math.max 1e10 -inf = 10000000000
+math.max 1e10 nan = 10000000000
+math.max inf 0 = inf
+math.max inf -0 = inf
+math.max inf 1 = inf
+math.max inf -1 = inf
+math.max inf 2.5 = inf
+math.max inf -3 = inf
+math.max inf 10 = inf
+math.max inf 1e10 = inf
+math.max inf inf = inf
+math.max inf -inf = inf
+math.max inf nan = inf
+math.max -inf 0 = 0
+math.max -inf -0 = -0
+math.max -inf 1 = 1
+math.max -inf -1 = -1
+math.max -inf 2.5 = 2.5
+math.max -inf -3 = -3
+math.max -inf 10 = 10
+math.max -inf 1e10 = 10000000000
+math.max -inf inf = inf
+math.max -inf -inf = -inf
+math.max -inf nan = -inf
+math.max nan 0 = nan
+math.max nan -0 = nan
+math.max nan 1 = nan
+math.max nan -1 = nan
+math.max nan 2.5 = nan
+math.max nan -3 = nan
+math.max nan 10 = nan
+math.max nan 1e10 = nan
+math.max nan inf = nan
+math.max nan -inf = nan
+math.max nan nan = nan
+math.min 0 0 = 0
+math.min 0 -0 = 0
+math.min 0 1 = 0
+math.min 0 -1 = -1
+math.min 0 2.5 = 0
+math.min 0 -3 = -3
+math.min 0 10 = 0
+math.min 0 1e10 = 0
+math.min 0 inf = 0
+math.min 0 -inf = -inf
+math.min 0 nan = 0
+math.min -0 0 = -0
+math.min -0 -0 = -0
+math.min -0 1 = -0
+math.min -0 -1 = -1
+math.min -0 2.5 = -0
+math.min -0 -3 = -3
+math.min -0 10 = -0
+math.min -0 1e10 = -0
+math.min -0 inf = -0
+math.min -0 -inf = -inf
+math.min -0 nan = -0
+math.min 1 0 = 0
+math.min 1 -0 = -0
+math.min 1 1 = 1
+math.min 1 -1 = -1
+math.min 1 2.5 = 1
+math.min 1 -3 = -3
+math.min 1 10 = 1
+math.min 1 1e10 = 1
+math.min 1 inf = 1
+math.min 1 -inf = -inf
+math.min 1 nan = 1
+math.min -1 0 = -1
+math.min -1 -0 = -1
+math.min -1 1 = -1
+math.min -1 -1 = -1
+math.min -1 2.5 = -1
+math.min -1 -3 = -3
+math.min -1 10 = -1
+math.min -1 1e10 = -1
+math.min -1 inf = -1
+math.min -1 -inf = -inf
+math.min -1 nan = -1
+math.min 2.5 0 = 0
+math.min 2.5 -0 = -0
+math.min 2.5 1 = 1
+math.min 2.5 -1 = -1
+math.min 2.5 2.5 = 2.5
+math.min 2.5 -3 = -3
+math.min 2.5 10 = 2.5
+math.min 2.5 1e10 = 2.5
+math.min 2.5 inf = 2.5
+math.min 2.5 -inf = -inf
+math.min 2.5 nan = 2.5
+math.min -3 0 = -3
+math.min -3 -0 = -3
+math.min -3 1 = -3
+math.min -3 -1 = -3
+math.min -3 2.5 = -3
+math.min -3 -3 = -3
+math.min -3 10 = -3
+math.min -3 1e10 = -3
+math.min -3 inf = -3
+math.min -3 -inf = -inf
+math.min -3 nan = -3
+math.min 10 0 = 0
+math.min 10 -0 = -0
+math.min 10 1 = 1
+math.min 10 -1 = -1
+math.min 10 2.5 = 2.5
+math.min 10 -3 = -3
+math.min 10 10 = 10
+math.min 10 1e10 = 10
+math.min 10 inf = 10
+math.min 10 -inf = -inf
+math.min 10 nan = 10
+math.min 1e10 0 = 0
+math.min 1e10 -0 = -0
+math.min 1e10 1 = 1
+math.min 1e10 -1 = -1
+math.min 1e10 2.5 = 2.5
+math.min 1e10 -3 = -3
+math.min 1e10 10 = 10
+math.min 1e10 1e10 = 10000000000
+math.min 1e10 inf = 10000000000
+math.min 1e10 -inf = -inf
+math.min 1e10 nan = 10000000000
+math.min inf 0 = 0
+math.min inf -0 = -0
+math.min inf 1 = 1
+math.min inf -1 = -1
+math.min inf 2.5 = 2.5
+math.min inf -3 = -3
+math.min inf 10 = 10
+math.min inf 1e10 = 10000000000
+math.min inf inf = inf
+math.min inf -inf = -inf
+math.min inf nan = inf
+math.min -inf 0 = -inf
+math.min -inf -0 = -inf
+math.min -inf 1 = -inf
+math.min -inf -1 = -inf
+math.min -inf 2.5 = -inf
+math.min -inf -3 = -inf
+math.min -inf 10 = -inf
+math.min -inf 1e10 = -inf
+math.min -inf inf = -inf
+math.min -inf -inf = -inf
+math.min -inf nan = -inf
+math.min nan 0 = nan
+math.min nan -0 = nan
+math.min nan 1 = nan
+math.min nan -1 = nan
+math.min nan 2.5 = nan
+math.min nan -3 = nan
+math.min nan 10 = nan
+math.min nan 1e10 = nan
+math.min nan inf = nan
+math.min nan -inf = nan
+math.min nan nan = nan
+math.pow 0 0 = 1
+math.pow 0 -0 = 1
+math.pow 0 1 = 0
+math.pow 0 -1 = inf
+math.pow 0 2.5 = 0
+math.pow 0 -3 = inf
+math.pow 0 10 = 0
+math.pow 0 1e10 = 0
+math.pow 0 inf = 0
+math.pow 0 -inf = inf
+math.pow 0 nan = nan
+math.pow -0 0 = 1
+math.pow -0 -0 = 1
+math.pow -0 1 = -0
+math.pow -0 -1 = -inf
+math.pow -0 2.5 = 0
+math.pow -0 -3 = -inf
+math.pow -0 10 = 0
+math.pow -0 1e10 = 0
+math.pow -0 inf = 0
+math.pow -0 -inf = inf
+math.pow -0 nan = nan
+math.pow 1 0 = 1
+math.pow 1 -0 = 1
+math.pow 1 1 = 1
+math.pow 1 -1 = 1
+math.pow 1 2.5 = 1
+math.pow 1 -3 = 1
+math.pow 1 10 = 1
+math.pow 1 1e10 = 1
+math.pow 1 inf = 1
+math.pow 1 -inf = 1
+math.pow 1 nan = 1
+math.pow -1 0 = 1
+math.pow -1 -0 = 1
+math.pow -1 1 = -1
+math.pow -1 -1 = -1
+math.pow -1 2.5 = nan
+math.pow -1 -3 = -1
+math.pow -1 10 = 1
+math.pow -1 1e10 = 1
+math.pow -1 inf = 1
+math.pow -1 -inf = 1
+math.pow -1 nan = nan
+math.pow 2.5 0 = 1
+math.pow 2.5 -0 = 1
+math.pow 2.5 1 = 2.5
+math.pow 2.5 -1 = 0.4
+math.pow 2.5 2.5 = 9.882117688026186
+math.pow 2.5 -3 = 0.064
+math.pow 2.5 10 = 9536.7431640625
+math.pow 2.5 1e10 = inf
+math.pow 2.5 inf = inf
+math.pow 2.5 -inf = 0
+math.pow 2.5 nan = nan
+math.pow -3 0 = 1
+math.pow -3 -0 = 1
+math.pow -3 1 = -3
+math.pow -3 -1 = -0.3333333333333333
+math.pow -3 2.5 = nan
+math.pow -3 -3 = -0.037037037037037035
+math.pow -3 10 = 59049
+math.pow -3 1e10 = inf
+math.pow -3 inf = inf
+math.pow -3 -inf = 0
+math.pow -3 nan = nan
+math.pow 10 0 = 1
+math.pow 10 -0 = 1
+math.pow 10 1 = 10
+math.pow 10 -1 = 0.1
+math.pow 10 2.5 = 316.22776601683796
+math.pow 10 -3 = 0.001
+math.pow 10 10 = 10000000000
+math.pow 10 1e10 = inf
+math.pow 10 inf = inf
+math.pow 10 -inf = 0
+math.pow 10 nan = nan
+math.pow 1e10 0 = 1
+math.pow 1e10 -0 = 1
+math.pow 1e10 1 = 10000000000
+math.pow 1e10 -1 = 1e-10
+math.pow 1e10 2.5 = 1e+25
+math.pow 1e10 -3 = 1e-30
+math.pow 1e10 10 = 1e+100
+math.pow 1e10 1e10 = inf
+math.pow 1e10 inf = inf
+math.pow 1e10 -inf = 0
+math.pow 1e10 nan = nan
+math.pow inf 0 = 1
+math.pow inf -0 = 1
+math.pow inf 1 = inf
+math.pow inf -1 = 0
+math.pow inf 2.5 = inf
+math.pow inf -3 = 0
+math.pow inf 10 = inf
+math.pow inf 1e10 = inf
+math.pow inf inf = inf
+math.pow inf -inf = 0
+math.pow inf nan = nan
+math.pow -inf 0 = 1
+math.pow -inf -0 = 1
+math.pow -inf 1 = -inf
+math.pow -inf -1 = -0
+math.pow -inf 2.5 = inf
+math.pow -inf -3 = -0
+math.pow -inf 10 = inf
+math.pow -inf 1e10 = inf
+math.pow -inf inf = inf
+math.pow -inf -inf = 0
+math.pow -inf nan = nan
+math.pow nan 0 = 1
+math.pow nan -0 = 1
+math.pow nan 1 = nan
+math.pow nan -1 = nan
+math.pow nan 2.5 = nan
+math.pow nan -3 = nan
+math.pow nan 10 = nan
+math.pow nan 1e10 = nan
+math.pow nan inf = nan
+math.pow nan -inf = nan
+math.pow nan nan = nan
+math.atan2 1 s:x ! invalid argument #2 to 'atan2' (number expected, got string)
+math.fmod 1 s:x ! invalid argument #2 to 'fmod' (number expected, got string)
+math.ldexp 1 s:x ! invalid argument #2 to 'ldexp' (number expected, got string)
+math.log 1 s:x ! invalid argument #2 to 'log' (number expected, got string)
+math.max 1 s:x ! invalid argument #2 to 'max' (number expected, got string)
+math.min 1 s:x ! invalid argument #2 to 'min' (number expected, got string)
+math.pow 1 s:x ! invalid argument #2 to 'pow' (number expected, got string)
+math.clamp 0 0 1 = 0
+math.clamp 5 0 1 = 1
+math.clamp -5 0 1 = 0
+math.clamp 0.5 0 1 = 0.5
+math.clamp nan 0 1 = nan
+math.clamp 1 2 1 ! invalid argument #3 to 'clamp' (max must be greater than or equal to min)
+math.clamp 1 nan 2 ! invalid argument #3 to 'clamp' (max must be greater than or equal to min)
+math.clamp 1 1 1 = 1
+math.clamp 1 0 ! missing argument #3 to 'clamp' (number expected)
+math.clamp s:5 s:0 s:1 = 1
+math.lerp 0 10 0 = 0
+math.lerp 0 10 1 = 10
+math.lerp 0 10 0.5 = 5
+math.lerp 10 0 0.1 = 9
+math.lerp 0.1 0.3 1 = 0.3
+math.lerp 1 2 ! missing argument #3 to 'lerp' (number expected)
+math.lerp 0 inf 0 = nan
+math.lerp nan 1 1 = 1
+math.map 5 0 10 0 100 = 50
+math.map 5 0 0 0 1 = inf
+math.map 0 0 0 0 1 = nan
+math.map -1 0 10 5 6 = 4.9
+math.map 1 2 3 4 ! missing argument #5 to 'map' (number expected)
+math.map 1 2 3 4 t: ! invalid argument #5 to 'map' (number expected, got table)
+math.max 1 5 3 = 5
+math.min 1 5 3 = 1
+math.max 1 nan 3 = 3
+math.min 1 nan 3 = 1
+math.max nan 1 = nan
+math.min nan 1 = nan
+math.max s:3 2 1 = 3
+math.min s:3 2 1 = 1
+math.max 1 2 t: ! invalid argument #3 to 'max' (number expected, got table)
+math.min 1 2 t: ! invalid argument #3 to 'min' (number expected, got table)
+math.max 1 nil 3 ! invalid argument #2 to 'max' (number expected, got nil)
+math.min 1 nil 3 ! invalid argument #2 to 'min' (number expected, got nil)
+math.noise ! missing argument #1 to 'noise' (number expected)
+math.noise 0.5 0.5 = -0.25
+math.noise 0.5 0.5 0.5 = -0.25
+math.noise 0.5 nil 0.5 = -0.25
+math.noise 0.5 0.5 nil = -0.25
+math.noise 300.7 1e9 0.3 = 0.11785295605659485
+math.noise 1e20 0.5 0.5 = -0.125
+math.noise -3.2 7.7 100.1 = 0.08746714890003204
+math.noise 0.1 t: ! invalid argument #2 to 'noise' (number expected, got table)
+math.noise 0.1 0.1 s:x ! invalid argument #3 to 'noise' (number expected, got string)
+math.random 0 ! invalid argument #1 to 'random' (interval is empty)
+math.random -5 ! invalid argument #1 to 'random' (interval is empty)
+math.random 5 1 ! invalid argument #2 to 'random' (interval is empty)
+math.random 1 2 3 ! wrong number of arguments
+math.random s:x ! invalid argument #1 to 'random' (number expected, got string)
+math.random 1 s:x ! invalid argument #2 to 'random' (number expected, got string)
+math.random nil ! invalid argument #1 to 'random' (number expected, got nil)
+math.random -2147483648 2147483647 ! invalid argument #2 to 'random' (interval is too large)
+math.random -inf inf ! invalid argument #2 to 'random' (interval is too large)
+math.random 5 nan ! invalid argument #2 to 'random' (interval is empty)
+math.randomseed ! missing argument #1 to 'randomseed' (number expected)
+math.randomseed s:x ! invalid argument #1 to 'randomseed' (number expected, got string)
+math.randomseed nil ! invalid argument #1 to 'randomseed' (number expected, got nil)
+assert ! missing argument #1
+assert nil ! assertion failed!
+assert false ! assertion failed!
+assert true = true
+assert 1 2 3 = 1 2 3
+assert nil s:no ! no
+assert false 5 ! 5
+assert false t: ! invalid argument #2 to 'assert' (string expected, got table)
+assert false nil ! assertion failed!
+error !! nil
+error s:no ! no
+error s:no 0 ! no
+error s:no 1 ! no
+error s:no 99 ! no
+error s:no -1 ! no
+error 5 ! 5
+error 5 0 !! 5
+error t: !! table
+error nil !! nil
+error true !! true
+error s:no t: ! invalid argument #2 to 'error' (number expected, got table)
+error s:no s:0 ! no
+error 5 1 ! 5
+error 5 -1 !! 5
+error nan 0 !! nan
+error -0 0 !! -0
+error x:ff00 0 !! x:ff00
+error x:ff00 !! x:ff00
+error s:nil 0 ! nil
+error s:true ! true
+error s:table 0 ! table
+error true 1 !! true
+getfenv -1 ! invalid argument #1 to 'getfenv' (level must be non-negative)
+getfenv 99 ! invalid argument #1 to 'getfenv' (invalid level)
+getfenv t: ! invalid argument #1 to 'getfenv' (number expected, got table)
+getfenv s:x ! invalid argument #1 to 'getfenv' (number expected, got string)
+setfenv ! missing argument #2 to 'setfenv' (table expected)
+setfenv 1 ! missing argument #2 to 'setfenv' (table expected)
+setfenv t: t: ! invalid argument #1 to 'setfenv' (number expected, got table)
+setfenv f:print t: ! 'setfenv' cannot change environment of given object
+setfenv 99 t: ! invalid argument #1 to 'setfenv' (invalid level)
+setfenv -1 t: ! invalid argument #1 to 'setfenv' (level must be non-negative)
+ipairs ! missing argument #1 to 'ipairs' (table expected)
+next ! missing argument #1 to 'next' (table expected)
+pairs ! missing argument #1 to 'pairs' (table expected)
+rawlen ! invalid argument #1 to 'rawlen' (table or string expected)
+type ! missing argument #1
+typeof ! missing argument #1
+ipairs nil ! invalid argument #1 to 'ipairs' (table expected, got nil)
+next nil ! invalid argument #1 to 'next' (table expected, got nil)
+pairs nil ! invalid argument #1 to 'pairs' (table expected, got nil)
+rawlen nil ! invalid argument #1 to 'rawlen' (table or string expected)
+type nil = s:nil
+typeof nil = s:nil
+ipairs 5 ! invalid argument #1 to 'ipairs' (table expected, got number)
+next 5 ! invalid argument #1 to 'next' (table expected, got number)
+pairs 5 ! invalid argument #1 to 'pairs' (table expected, got number)
+rawlen 5 ! invalid argument #1 to 'rawlen' (table or string expected)
+type 5 = s:number
+typeof 5 = s:number
+ipairs s:a ! invalid argument #1 to 'ipairs' (table expected, got string)
+next s:a ! invalid argument #1 to 'next' (table expected, got string)
+pairs s:a ! invalid argument #1 to 'pairs' (table expected, got string)
+rawlen s:a = 1
+type s:a = s:string
+typeof s:a = s:string
+ipairs t: = function table 0
+next t: = nil
+pairs t: = function table nil
+rawlen t: = 0
+type t: = s:table
+typeof t: = s:table
+ipairs f:print ! invalid argument #1 to 'ipairs' (table expected, got function)
+next f:print ! invalid argument #1 to 'next' (table expected, got function)
+pairs f:print ! invalid argument #1 to 'pairs' (table expected, got function)
+rawlen f:print ! invalid argument #1 to 'rawlen' (table or string expected)
+type f:print = s:function
+typeof f:print = s:function
+getmetatable ! missing argument #1
+getmetatable nil = nil
+getmetatable 5 = nil
+getmetatable t: = nil
+getmetatable f:print = nil
+newproxy = userdata
+newproxy nil = userdata
+newproxy true = userdata
+newproxy false = userdata
+newproxy 1 ! invalid argument #1 to 'newproxy' (nil or boolean expected, got number)
+newproxy t: ! invalid argument #1 to 'newproxy' (nil or boolean expected, got table)
+next t: nil = nil
+next t: 1 ! invalid key to 'next'
+next t: s:x ! invalid key to 'next'
+next t: nan ! invalid key to 'next'
+pcall ! missing argument #1
+pcall nil = false x:617474656d707420746f2063616c6c2061206e696c2076616c7565
+pcall 5 = false x:617474656d707420746f2063616c6c2061206e756d6265722076616c7565
+pcall f:tostring 5 = true s:5
+pcall f:error s:no = false s:no
+pcall f:error t: = false table
+pcall f:error s:no 0 = false s:no
+pcall f:pcall = false x:6d697373696e6720617267756d656e74202331
+pcall f:pcall f:error s:no = true false s:no
+pcall f:select 9 = true
+xpcall ! missing argument #2 to 'xpcall' (function expected)
+xpcall f:tostring ! missing argument #2 to 'xpcall' (function expected)
+xpcall f:tostring 5 ! invalid argument #2 to 'xpcall' (function expected, got number)
+xpcall f:tostring f:tostring 5 = true s:5
+xpcall f:error f:tostring s:no = false s:no
+xpcall f:error f:error s:no = false x:6572726f7220696e206572726f722068616e646c696e67
+xpcall f:error f:type t: = false s:table
+xpcall nil f:tostring = false x:617474656d707420746f2063616c6c2061206e696c2076616c7565
+xpcall f:error f:pcall s:no = false false
+xpcall f:error f:select 9 = false nil
+xpcall f:error f:type 5 0 = false s:number
+xpcall f:error f:type 5 = false s:string
+xpcall f:error f:error 5 0 = false x:6572726f7220696e206572726f722068616e646c696e67
+xpcall f:select f:type 9 = true
+xpcall 5 f:tostring = false x:617474656d707420746f2063616c6c2061206e756d6265722076616c7565
+xpcall f:tostring t: ! invalid argument #2 to 'xpcall' (function expected, got table)
+rawequal ! missing argument #1
+rawequal 1 ! missing argument #2
+rawequal 1 1 = true
+rawequal 1 s:1 = false
+rawequal nan nan = false
+rawequal 0 -0 = true
+rawequal nil nil = true
+rawequal t: t: = false
+rawequal s:a s:a = true
+rawget ! missing argument #1 to 'rawget' (table expected)
+rawget t: ! missing argument #2
+rawget t: 1 = nil
+rawget t: nil = nil
+rawget s:a 1 ! invalid argument #1 to 'rawget' (table expected, got string)
+rawget 1 1 ! invalid argument #1 to 'rawget' (table expected, got number)
+rawset ! missing argument #1 to 'rawset' (table expected)
+rawset t: ! missing argument #2
+rawset t: 1 ! missing argument #3
+rawset t: 1 2 = table
+rawset t: nil 1 ! table index is nil
+rawset t: nan 1 ! table index is NaN
+rawset s:a 1 1 ! invalid argument #1 to 'rawset' (table expected, got string)
+select ! missing argument #1 to 'select' (number expected)
+select nil ! invalid argument #1 to 'select' (number expected, got nil)
+select s:x ! invalid argument #1 to 'select' (number expected, got string)
+select x:23 1 2 = 2
+select x:2378 1 2 = 2
+select s:2 1 2 3 = 2 3
+select 0 ! invalid argument #1 to 'select' (index out of range)
+select 1 =
+select 1 5 6 = 5 6
+select 2 5 6 = 6
+select 9 5 6 =
+select -1 5 6 = 6
+select -2 5 6 = 5 6
+select -3 5 6 ! invalid argument #1 to 'select' (index out of range)
+select 1.9 5 6 = 5 6
+select x:23 = 0
+setmetatable ! missing argument #1 to 'setmetatable' (table expected)
+setmetatable t: ! missing argument #2 to 'setmetatable' (nil or table expected)
+setmetatable t: nil = table
+setmetatable t: t: = table
+setmetatable t: 1 ! invalid argument #2 to 'setmetatable' (nil or table expected, got number)
+setmetatable 1 t: ! invalid argument #1 to 'setmetatable' (table expected, got number)
+setmetatable nil nil ! invalid argument #1 to 'setmetatable' (table expected, got nil)
+tostring ! missing argument #1
+tostring nil = s:nil
+tostring true = s:true
+tostring 5 = s:5
+tostring -0 = s:-0
+tostring 1e-7 = s:1e-07
+tostring 1e21 = s:1e+21
+tostring nan = s:nan
+tostring inf = s:inf
+tostring s:a = s:a
+unpack t: =
+unpack t: 1 3 = nil nil nil
+unpack t: 3 1 =
+unpack t: -1 1 = nil nil nil
+unpack t: 1 1e7 ! too many results to unpack
+unpack t: 1 1e300 ! too many results to unpack
+unpack t: 1 7998 ! too many results to unpack
+unpack t: 1 8000 ! too many results to unpack
+unpack t: 1 1000000 ! too many results to unpack
+unpack t: -inf inf ! too many results to unpack
+unpack t: 1e15 1e15 = nil
+unpack t: 2147483647 1e300 = nil
+unpack t: nan nan = nil
+unpack t: s:x ! invalid argument #2 to 'unpack' (number expected, got string)
+unpack t: 1 t: ! invalid argument #3 to 'unpack' (number expected, got table)
+unpack s:a ! invalid argument #1 to 'unpack' (table expected, got string)
+unpack ! missing argument #1 to 'unpack' (table expected)
+tonumber s:10 2 = 2
+tonumber s:10 8 = 8
+tonumber s:10 16 = 16
+tonumber s:10 36 = 36
+tonumber s:0x10 2 = nil
+tonumber s:0x10 8 = nil
+tonumber s:0x10 16 = 16
+tonumber s:0x10 36 = 42804
+tonumber s:0X1f 2 = nil
+tonumber s:0X1f 8 = nil
+tonumber s:0X1f 16 = 31
+tonumber s:0X1f 36 = 42819
+tonumber s:0x 2 = nil
+tonumber s:0x 8 = nil
+tonumber s:0x 16 = 0
+tonumber s:0x 36 = 33
+tonumber s:0xg 2 = nil
+tonumber s:0xg 8 = nil
+tonumber s:0xg 16 = nil
+tonumber s:0xg 36 = 1204
+tonumber s:zz 2 = nil
+tonumber s:zz 8 = nil
+tonumber s:zz 16 = nil
+tonumber s:zz 36 = 1295
+tonumber s:Zz 2 = nil
+tonumber s:Zz 8 = nil
+tonumber s:Zz 16 = nil
+tonumber s:Zz 36 = 1295
+tonumber s:-ff 2 = nil
+tonumber s:-ff 8 = nil
+tonumber s:-ff 16 = 18446744073709552000
+tonumber s:-ff 36 = 18446744073709552000
+tonumber s:+7 2 = nil
+tonumber s:+7 8 = 7
+tonumber s:+7 16 = 7
+tonumber s:+7 36 = 7
+tonumber s:- 2 = nil
+tonumber s:- 8 = nil
+tonumber s:- 16 = nil
+tonumber s:- 36 = nil
+tonumber s: 2 = nil
+tonumber s: 8 = nil
+tonumber s: 16 = nil
+tonumber s: 36 = nil
+tonumber s:8 2 = nil
+tonumber s:8 8 = nil
+tonumber s:8 16 = 8
+tonumber s:8 36 = 8
+tonumber s:1.5 2 = nil
+tonumber s:1.5 8 = nil
+tonumber s:1.5 16 = nil
+tonumber s:1.5 36 = nil
+tonumber s:12 2 = nil
+tonumber s:12 8 = 10
+tonumber s:12 16 = 18
+tonumber s:12 36 = 38
+tonumber 10 2 = 2
+tonumber 10 8 = 8
+tonumber 10 16 = 16
+tonumber 10 36 = 36
+tonumber 1.5 2 = nil
+tonumber 1.5 8 = nil
+tonumber 1.5 16 = nil
+tonumber 1.5 36 = nil
+tonumber nil 2 ! invalid argument #1 to 'tonumber' (string expected, got nil)
+tonumber nil 8 ! invalid argument #1 to 'tonumber' (string expected, got nil)
+tonumber nil 16 ! invalid argument #1 to 'tonumber' (string expected, got nil)
+tonumber nil 36 ! invalid argument #1 to 'tonumber' (string expected, got nil)
+tonumber t: 2 ! invalid argument #1 to 'tonumber' (string expected, got table)
+tonumber t: 8 ! invalid argument #1 to 'tonumber' (string expected, got table)
+tonumber t: 16 ! invalid argument #1 to 'tonumber' (string expected, got table)
+tonumber t: 36 ! invalid argument #1 to 'tonumber' (string expected, got table)
+tonumber x:202b3720 8 = 7
+tonumber x:0b0c370d0a 8 = 7
+tonumber x:370078 8 = 7
+tonumber x:372037 8 = nil
+tonumber x:2d2031 8 = nil
+tonumber x:20 8 = nil
+tonumber x:00 8 = nil
+tonumber s:ffffffffffffffff 16 = 18446744073709552000
+tonumber s:10000000000000000 16 = 18446744073709552000
+tonumber s:ffffffffffffffffffff 16 = 18446744073709552000
+tonumber s:-ffffffffffffffffffff 16 = 18446744073709552000
+tonumber s:-1 16 = 18446744073709552000
+tonumber s:8000000000000001 16 = 9223372036854776000
+tonumber ! missing argument #1
+tonumber nil = nil
+tonumber t: = nil
+tonumber s:1 1 ! invalid argument #2 to 'tonumber' (base out of range)
+tonumber s:1 37 ! invalid argument #2 to 'tonumber' (base out of range)
+tonumber s:1 0 ! invalid argument #2 to 'tonumber' (base out of range)
+tonumber s:1 -2 ! invalid argument #2 to 'tonumber' (base out of range)
+tonumber s:1 s:10 = 1
+tonumber s:1 t: ! invalid argument #2 to 'tonumber' (number expected, got table)
+tonumber s:1e1 10.7 = 10
+tonumber s:-1 10 = -1
+tonumber s:1 nil = 1
+tonumber s:7 8.9 = 7
+tonumber 5 = 5
+tonumber s:x = nil
+math.acos -0.36199555546 = 1.9412040736747938
+math.acos -0.815918534994 = 2.52511244763633
+math.acos 0.683581998572 = 0.8181372037238792
+math.acos 0.962947636843 = 0.27306945707752706
+math.acos 0.292723463848 = 1.273722501644985
+math.acos 0.195498567075 = 1.3740305256480707
+math.acos 0.591721773148 = 0.937603337969228
+math.acos 0.46871092543 = 1.0829654142207303
+math.acos 0.263202572241 = 1.3044559995883829
+math.acos -0.833994403481 = 2.5571041113354496
+math.acos 0.124860428274 = 1.4456091694576696
+math.acos 0.00550828501582 = 1.56528801392403
+math.acos 0.727609528229 = 0.7559655428622005
+math.acos -0.751329082996 = 2.420870086101784
+math.acos 0.281941691414 = 1.284979024042245
+math.acos 0.991093732417 = 0.13356286413827473
+math.acos -0.777427015826 = 2.4613609683589233
+math.acos -0.810488138348 = 2.5157813110793787
+math.acos -0.857649819925 = 2.6014781783926546
+math.acos -0.722310179844 = 2.377933334308125
+math.acos -0.196257954463 = 1.7683365166379934
+math.acos 0.644156187773 = 0.8708767321168585
+math.acos -0.547250322998 = 2.149871743176379
+math.acos -0.934725953266 = 2.7782834472868894
+math.acos 0.524785509333 = 1.0183332092791022
+math.acos -0.602664252743 = 2.2176319272553453
+math.acos 0.636909611523 = 0.8803133375106257
+math.acos -0.669285926968 = 2.3040436367991033
+math.acos -0.703168394044 = 2.3506401663396392
+math.acos -0.36577549018 = 1.9452622240369295
+math.acos -0.727184154093 = 2.385007227896521
+math.acos 0.9810280893 = 0.19510102489221876
+math.acos 0.308416066691 = 1.2572688493902933
+math.acos -0.381641386077 = 1.962367768831062
+math.acos 0.573571806774 = 0.9599367402557132
+math.acos 0.958799369633 = 0.2880510226027832
+math.acos -0.295896720141 = 1.8711904669200785
+math.acos -0.625861594453 = 2.247032072293764
+math.acos -0.42922972329 = 2.014436095618986
+math.acos 0.931928690523 = 0.37110086622844923
+math.asin -0.0609296802431 = -0.06096744285059467
+math.asin -0.227541252971 = -0.22955195362776662
+math.asin 0.303330874071 = 0.30818628512152546
+math.asin -0.902704739943 = -1.1260149221954558
+math.asin 0.877954779193 = 1.0715732612224667
+math.asin 0.387026390061 = 0.39740446807090624
+math.asin 0.585706388578 = 0.625751305222226
+math.asin 0.797991689295 = 0.9239554632523115
+math.asin -0.27106451802 = -0.274498781984764
+math.asin -0.577463550493 = -0.6156184561723748
+math.asin 0.059865526855 = 0.05990134313813272
+math.asin -0.698189953342 = -0.7728660622456396
+math.asin -0.145040689036 = -0.1455540962732021
+math.asin -0.00910073332489 = -0.009100858955104789
+math.asin -0.690618308261 = -0.7623436428181398
+math.asin 0.180621877313 = 0.18161869119802296
+math.asin -0.966774104163 = -1.3122947328352172
+math.asin 0.185391796753 = 0.18647055583750527
+math.asin 0.944319352508 = 1.2355197771059034
+math.asin -0.5783131551 = -0.6166594906303116
+math.asin -0.135737610981 = -0.13615792604446686
+math.asin -0.0934690870345 = -0.09360572320817062
+math.asin -0.822098832577 = -0.9650876674512663
+math.asin 0.904667563736 = 1.1305989234942033
+math.asin -0.25603570044 = -0.2589189649495625
+math.asin 0.0455794837326 = 0.045595280320061965
+math.asin -0.00898645631969 = -0.008986577276391638
+math.asin 0.766562623903 = 0.873471159892933
+math.asin 0.369915451854 = 0.37891801561071714
+math.asin -0.50072902441 = -0.5244407852414661
+math.asin -0.612900616601 = -0.6597263107110422
+math.asin 0.645024428144 = 0.701055250030181
+math.asin 0.726386923343 = 0.8130502194878483
+math.asin -0.482456134632 = -0.5034566163146901
+math.asin 0.500711861998 = 0.5244209582631294
+math.asin 0.749423315749 = 0.8471906447730309
+math.asin -0.79522385262 = -0.9193766914394117
+math.asin 0.282551983371 = 0.2864534597082204
+math.asin -0.956151463091 = -1.2735664945746086
+math.asin -0.269665302709 = -0.2730454410855039
+math.atan 35.2221172303 = 1.5424126996662555
+math.atan 28.6125939339 = 1.5358609014635702
+math.atan 13.2319357991 = 1.4953649865666643
+math.atan -35.7752826065 = -1.5428513433805837
+math.atan 32.9837117344 = 1.540487616140516
+math.atan -12.7266989648 = -1.492382467526367
+math.atan -17.857183516 = -1.514854882668614
+math.atan -0.451313257217 = -0.42394549504401796
+math.atan -7.04662375152 = -1.42982569985968
+math.atan -0.824441090226 = -0.6894673928098453
+math.atan 38.4365388751 = 1.5447852838055671
+math.atan 14.4277247041 = 1.501596000183888
+math.atan -20.9413541108 = -1.5230801697780796
+math.atan -29.0890162438 = -1.5364326226653409
+math.atan -36.7467623204 = -1.5435897596781707
+math.atan 20.3528977931 = 1.5217027535817442
+math.atan -26.3380231708 = -1.5328466337717384
+math.atan -19.0637706965 = -1.518388839665205
+math.atan -39.4401974231 = -1.545446915316453
+math.atan 28.1959244609 = 1.5353450673165334
+math.atan 33.3552316576 = 1.5408249997924262
+math.atan -35.88884525 = -1.54293972354658
+math.atan 38.9051374048 = 1.5450984388075932
+math.atan 5.00964447856 = 1.3737710216969083
+math.atan 39.3907879293 = 1.5454151321471088
+math.atan 15.878380239 = 1.5079006777303041
+math.atan -9.23942029476 = -1.4629840972098116
+math.atan 0.176142305136 = 0.17435381262215052
+math.atan -0.226100608706 = -0.2223617703158763
+math.atan -33.7156271189 = -1.5411451826578988
+math.atan -2.93336331844 = -1.242246278218094
+math.atan -14.6647185832 = -1.502710853077001
+math.atan -29.9314879626 = -1.5373991170606407
+math.atan 14.4102592766 = 1.5015123964451706
+math.atan -30.3322090954 = -1.5378400086117188
+math.atan -29.9245756865 = -1.5373914083780047
+math.atan 31.8154128641 = 1.5393753645613246
+math.atan -15.1573635638 = -1.5049172645535511
+math.atan 14.5578906685 = 1.5022127915549777
+math.atan 31.617019847 = 1.5391783327489421
+math.cos -4.03982587159 = -0.6229929652512373
+math.cos -0.411482453346 = 0.9165288955377063
+math.cos -2.20408655703 = -0.5918001607598048
+math.cos 39.1453895718 = 0.12419707308757658
+math.cos 32.5413791835 = 0.4307680633778763
+math.cos 21.9996476918 = -0.9999638827253142
+math.cos 15.9241668135 = -0.9767189133349341
+math.cos 6.99475310743 = 0.7573389992340747
+math.cos 13.1582403183 = 0.8298989969113626
+math.cos 6.51545532048 = 0.9731463748081045
+math.cos 35.6981730461 = -0.41700029871435357
+math.cos 0.45806594193 = 0.8969094425313926
+math.cos 4.57307502627 = -0.13886374824914877
+math.cos 32.1528089046 = 0.7405671476055041
+math.cos -25.6507752836 = 0.8687943410957283
+math.cos 28.1938629597 = -0.9967639621384881
+math.cos -22.2805283964 = -0.958421032708054
+math.cos -31.2312880158 = 0.9830026793846904
+math.cos -8.83110567927 = -0.8288919665189886
+math.cos 0.0977995991707 = 0.9952214298469324
+math.cos 23.6775289476 = 0.1153268567189813
+math.cos -7.14108802378 = 0.6540254427210822
+math.cos -16.0882668942 = -0.9285519715803956
+math.cos 22.9624883831 = -0.5641938356563513
+math.cos -34.9060997367 = -0.9398584935870106
+math.cos -10.928023383 = -0.06749954241733372
+math.cos 39.5915658772 = -0.3161396821902408
+math.cos 25.3494589031 = 0.9766084917372776
+math.cos -26.7664330453 = -0.06285403054457356
+math.cos -30.1373688877 = 0.2880967068172837
+math.cos 26.0291355848 = 0.6244303193905468
+math.cos 27.6920183748 = -0.835191455131214
+math.cos 29.0130794793 = -0.7393138062924665
+math.cos 26.4315597713 = 0.2686370446329375
+math.cos -1.84232518077 = -0.26820458935258495
+math.cos -15.1029330492 = -0.8224849099784358
+math.cos -11.1143232882 = 0.1184701109658187
+math.cos -36.1662368476 = 0.03791224331878901
+math.cos 2.37918779254 = -0.7231771559965522
+math.cos -19.4225165993 = 0.8402996110041416
+math.cosh -16.4225127548 = 6779172.309638801
+math.cosh -28.4070108831 = 1086370785781.4043
+math.cosh 15.7770825177 = 3555247.848737121
+math.cosh 33.2286181301 = 134888678371779.61
+math.cosh -16.0667627305 = 4749811.77989313
+math.cosh -19.123243764 = 100946030.79640828
+math.cosh 4.239346385 = 34.68845883016939
+math.cosh -34.5755775273 = 518743338912313.8
+math.cosh -27.3547398299 = 379299758651.0285
+math.cosh 0.488257929683 = 1.1215848241750779
+math.cosh -27.0041567832 = 267132226377.7569
+math.cosh 21.8260319531 = 1506243699.8767529
+math.cosh -23.5404347628 = 8364710666.804798
+math.cosh 19.1922968626 = 108162975.71518
+math.cosh 36.5088322014 = 3585538334896838
+math.cosh -29.8795775324 = 4737024689165.712
+math.cosh -10.0549343228 = 11635.163686407792
+math.cosh -13.4063518047 = 332104.3893208085
+math.cosh -9.73710365593 = 8467.211213768387
+math.cosh 14.3603043258 = 862126.3746652694
+math.cosh 22.1211008728 = 2023215050.4789736
+math.cosh -10.883814618 = 26653.278370105247
+math.cosh -25.2661009878 = 46978402287.30244
+math.cosh 35.1235705614 = 897310777182825.9
+math.cosh 26.2648272514 = 127537983991.98483
+math.cosh -1.40342451632 = 2.1574324018503575
+math.cosh 25.7993336022 = 80071547976.97395
+math.cosh 0.594599694014 = 1.1820443634641034
+math.cosh 32.6621112972 = 76549914157476.2
+math.cosh 23.7053208053 = 9864158041.59938
+math.cosh -26.2247359008 = 122525954779.54134
+math.cosh -22.5254882872 = 3031553728.2477727
+math.cosh 23.259101361 = 6313488292.237797
+math.cosh 12.2815199196 = 107836.63683724261
+math.cosh 4.58817623556 = 49.16256730841107
+math.cosh 15.7906650007 = 3603866.374913933
+math.cosh -0.856184139848 = 1.3894701401077987
+math.cosh 3.66798952222 = 19.599298896235922
+math.cosh -28.6324049532 = 1361023046065.5205
+math.cosh 24.1351428628 = 15161053127.181314
+math.exp -39.1800795496 = 9.645120350435169e-18
+math.exp -5.34273974597 = 0.004782749225820065
+math.exp -16.899728179 = 4.5765826116490104e-08
+math.exp -27.1000529826 = 1.7005778980559275e-12
+math.exp 20.4795110971 = 783679816.1266912
+math.exp -2.76115439832 = 0.06321874660478137
+math.exp -27.4503809214 = 1.1979840605187163e-12
+math.exp 30.3790510446 = 15611845119628.604
+math.exp 19.7153938562 = 364994869.83448327
+math.exp -2.26332247257 = 0.10400435844748417
+math.exp -25.6842818111 = 7.005806497325371e-12
+math.exp 10.3379823267 = 30883.65401686463
+math.exp 20.4242618382 = 741556444.1329118
+math.exp -36.9281921536 = 9.168323336549932e-17
+math.exp 24.8232246935 = 60337805041.043495
+math.exp -33.1859397143 = 3.868383349475196e-15
+math.exp -27.1542965621 = 1.6107896970877667e-12
+math.exp -21.4677331597 = 4.749872474632954e-10
+math.exp 5.49601301551 = 243.71829156040002
+math.exp -3.75564627349 = 0.023385332404102056
+math.exp -22.6761706173 = 1.4186139631422668e-10
+math.exp 0.272889062762 = 1.3137544924454034
+math.exp -19.0938476473 = 5.100906095053747e-09
+math.exp -19.0445814282 = 5.358501733879574e-09
+math.exp -29.578621313 = 1.4261591133011624e-13
+math.exp -16.4476162195 = 7.19268490723009e-08
+math.exp -12.7293668687 = 0.0000029628264345373672
+math.exp -7.67643727362 = 0.00046362372435357124
+math.exp -11.0437753052 = 0.000015986350314015595
+math.exp -5.96051767468 = 0.0025785767625545186
+math.exp 22.9387114942 = 9165492869.943157
+math.exp -5.59989802539 = 0.0036982408239206177
+math.exp 11.4710468799 = 95898.62087474686
+math.exp -37.8293563426 = 3.723225037609666e-17
+math.exp -22.6204325259 = 1.4999299455343656e-10
+math.exp 30.9367078543 = 27267260634684.086
+math.exp -2.13299185038 = 0.1184822817859465
+math.exp -28.2308381051 = 5.489120837574905e-13
+math.exp 25.1890235394 = 86986914774.65314
+math.exp 17.6380999386 = 45722447.99247505
+math.log 13.7433892488 = 2.6205579265944476
+math.log -38.1319399178 = nan
+math.log 37.5513631105 = 3.6257096787629886
+math.log -27.2906982899 = nan
+math.log -34.3866036832 = nan
+math.log 0.682483464479 = -0.3820169800861189
+math.log -37.3570335656 = nan
+math.log -29.9942585826 = nan
+math.log -23.3468656987 = nan
+math.log -19.8297807574 = nan
+math.log 3.59923169017 = 1.2807204032876818
+math.log -31.490548104 = nan
+math.log 15.8707240969 = 2.764476160271235
+math.log 18.2495771348 = 2.9041419090641654
+math.log 36.3299486786 = 3.592642433586916
+math.log 29.3065417558 = 3.377810759218446
+math.log 37.7509222925 = 3.6310099069859914
+math.log -21.1261707544 = nan
+math.log -3.0415956676 = nan
+math.log -19.0109588951 = nan
+math.log 27.6604495943 = 3.3200035804175996
+math.log -14.1161698103 = nan
+math.log -39.9875810742 = nan
+math.log 9.55877229571 = 2.257459297865797
+math.log 18.8307979703 = 2.9354937193760415
+math.log -18.7255569547 = nan
+math.log 3.71297806501 = 1.3118342675583172
+math.log -19.6408958733 = nan
+math.log -20.7977339625 = nan
+math.log -26.7738162726 = nan
+math.log 38.219634369 = 3.6433493722828514
+math.log 23.7545268238 = 3.1677731154255544
+math.log -35.0965026021 = nan
+math.log 24.5509471744 = 3.2007504349382403
+math.log 24.6347523481 = 3.2041581430978217
+math.log 35.9649191797 = 3.58254399612369
+math.log 14.4716957211 = 2.6721947225195537
+math.log -27.9551059753 = nan
+math.log -10.5736899376 = nan
+math.log 24.8913766444 = 3.214521423986206
+math.log10 -4.77160096169 = nan
+math.log10 1.98253378272 = 0.29722059650609806
+math.log10 -33.161656782 = nan
+math.log10 1.388534531 = 0.14255668454452633
+math.log10 37.5955066085 = 1.5751359414237465
+math.log10 3.62711921334 = 0.5595618298690731
+math.log10 -0.0492832064629 = nan
+math.log10 -14.4303694367 = nan
+math.log10 14.1701292247 = 1.1513738108203775
+math.log10 -22.1670396626 = nan
+math.log10 -24.8470364511 = nan
+math.log10 -17.7030299604 = nan
+math.log10 -24.3874257058 = nan
+math.log10 -13.0757300556 = nan
+math.log10 -39.5390912145 = nan
+math.log10 -1.1012802273 = nan
+math.log10 -5.70328079164 = nan
+math.log10 17.8513739258 = 1.2516716470829976
+math.log10 6.04617409408 = 0.7814806481361636
+math.log10 -12.1662265807 = nan
+math.log10 -3.99751715362 = nan
+math.log10 34.8283046484 = 1.5419323346430016
+math.log10 14.2276534438 = 1.153133278127579
+math.log10 15.2863891423 = 1.1843049111303119
+math.log10 -23.9551898837 = nan
+math.log10 -34.2860431224 = nan
+math.log10 29.8283751309 = 1.4746295962751048
+math.log10 -20.6724434346 = nan
+math.log10 9.50368598104 = 0.9778920779996412
+math.log10 -28.9562793821 = nan
+math.log10 25.3144931793 = 1.4033692368132524
+math.log10 16.5064369142 = 1.2176533364061173
+math.log10 5.6366892904 = 0.7510240959903494
+math.log10 -22.3780129105 = nan
+math.log10 37.4488724023 = 1.5734387454845775
+math.log10 30.9126183391 = 1.4901357919304454
+math.log10 -15.6830006838 = nan
+math.log10 -0.279514491558 = nan
+math.log10 29.712677598 = 1.4729417905999602
+math.log10 -11.4033095539 = nan
+math.sin 39.0380201489 = 0.9732342335390286
+math.sin -10.1628960669 = 0.6728969989917906
+math.sin 17.5005243719 = -0.9755108031910528
+math.sin 1.23354069889 = 0.943666326836249
+math.sin 14.7420339286 = 0.822577742852585
+math.sin -3.91713030636 = 0.7001000846425158
+math.sin 27.6550345868 = 0.5804647296532739
+math.sin -8.02171647549 = -0.9859654629267277
+math.sin 39.4987425953 = 0.9739314583556999
+math.sin -17.9211910814 = 0.8006413155233509
+math.sin -33.1505779177 = -0.9866057686418229
+math.sin 30.358902365 = -0.8708968221289712
+math.sin 31.4776644856 = 0.06169873737740404
+math.sin 13.4594748169 = 0.7790218228438827
+math.sin 35.3359401971 = -0.7021560158881033
+math.sin 2.79737628996 = 0.33745911253058714
+math.sin 37.1530321985 = -0.5193410217253023
+math.sin 30.4722792655 = -0.8097038407429247
+math.sin 14.8787555844 = 0.7373964243749362
+math.sin -17.8441942483 = 0.8443558002608338
+math.sin 18.1611450762 = -0.6353107497788205
+math.sin -14.1648287326 = -0.9996174370418924
+math.sin -30.5076669902 = 0.7884343480245378
+math.sin 27.3791694641 = 0.7803119173070048
+math.sin -2.37477771938 = -0.6938451187601328
+math.sin -21.1072790623 = -0.7731985670932222
+math.sin -30.7415605336 = 0.6244022247581532
+math.sin 28.2805639505 = -0.00623002788988735
+math.sin 9.08774346113 = 0.3306898905641746
+math.sin -38.1251931936 = -0.4133056926940814
+math.sin -13.7080909312 = -0.9093505460737763
+math.sin 11.9984064251 = -0.5379169806109666
+math.sin -23.0653295666 = 0.8792002267093131
+math.sin -5.32559886575 = 0.8178049595644051
+math.sin -30.5585896224 = 0.7561023802146958
+math.sin -4.85856093466 = 0.9893358878587729
+math.sin 12.5867182016 = 0.020346183203943265
+math.sin 8.39815147221 = 0.8555573669444484
+math.sin 11.584739387 = -0.8314048955708668
+math.sin -26.1671739072 = -0.8595725857663585
+math.sinh -26.8441144377 = -227625428423.85718
+math.sinh -11.2070067227 = -36822.32294282115
+math.sinh -34.051419273 = -307123816241230.4
+math.sinh 28.9333451539 = 1838917084649.8296
+math.sinh -39.4819638133 = -70108233293061624
+math.sinh 33.0349053442 = 111134040817377.9
+math.sinh -4.08630251884 = -29.75130559954705
+math.sinh 33.0325134099 = 110868533158276.03
+math.sinh -18.7608412653 = -70258656.63729362
+math.sinh 14.6078259498 = 1104252.0315801236
+math.sinh -14.0893389285 = -657494.5459979343
+math.sinh 32.6488708705 = 75543041054383.25
+math.sinh 3.72083775699 = 20.63738222676053
+math.sinh 2.78477586806 = 8.067222230490904
+math.sinh -1.44562624395 = -2.004455460401805
+math.sinh 13.128791675 = 251612.25086017384
+math.sinh 1.99516057968 = 3.60869596110271
+math.sinh 39.4729202986 = 69477066738358344
+math.sinh -13.0416321009 = -230610.3849631441
+math.sinh 34.9570094794 = 759637376257698.8
+math.sinh 39.9150419235 = 108106661693088540
+math.sinh 37.5126309693 = 9783598819654120
+math.sinh 24.3748555332 = 19267938861.300823
+math.sinh 28.1180264056 = 813717608976.7134
+math.sinh 26.4746962488 = 157320201956.53882
+math.sinh -8.18708315492 = -1797.1114357265128
+math.sinh 11.8626429886 = 70933.33760414795
+math.sinh -19.6443296969 = -169978499.98501384
+math.sinh 5.85305601358 = 174.1471427256435
+math.sinh -33.5924676061 = -194085602086662.3
+math.sinh -25.9086819738 = -89323888123.63614
+math.sinh 2.05151505768 = 3.82556941690038
+math.sinh -7.46712237597 = -874.7821366914376
+math.sinh 14.4652297348 = 957501.4881503789
+math.sinh -17.0376300812 = -12540612.060622834
+math.sinh 11.4975349605 = 49236.36619936736
+math.sinh 22.0842028409 = 1949922880.620094
+math.sinh 35.6778048724 = 1561866057232732.5
+math.sinh 27.1345903724 = 304349695636.0644
+math.sinh -9.38067786396 = -5928.524706417344
+math.sqrt 26.2960213423 = 5.127964639337912
+math.sqrt -32.8965373337 = nan
+math.sqrt -10.5928311497 = nan
+math.sqrt -6.26856647432 = nan
+math.sqrt -15.6329636276 = nan
+math.sqrt 29.085964933 = 5.393140544525054
+math.sqrt 17.1874713898 = 4.145777537422865
+math.sqrt 2.06101454794 = 1.4356234004570976
+math.sqrt -16.0604857653 = nan
+math.sqrt -30.4591092467 = nan
+math.sqrt 24.9052453041 = 4.990515534902181
+math.sqrt -2.90805436671 = nan
+math.sqrt 7.50756330788 = 2.739993304349483
+math.sqrt -13.8148601353 = nan
+math.sqrt -7.57093265653 = nan
+math.sqrt 23.4710304439 = 4.844690954426299
+math.sqrt 9.4162967056 = 3.068598492080709
+math.sqrt -30.0510370731 = nan
+math.sqrt -10.6505162269 = nan
+math.sqrt 28.6699495465 = 5.354432700716295
+math.sqrt -33.6833945662 = nan
+math.sqrt 38.1992161274 = 6.18055144201551
+math.sqrt -7.34237663448 = nan
+math.sqrt 25.6308463961 = 5.062691615741572
+math.sqrt -31.5184085071 = nan
+math.sqrt 17.074880749 = 4.132176272740551
+math.sqrt -25.7674467564 = nan
+math.sqrt -31.825736016 = nan
+math.sqrt -20.6437356025 = nan
+math.sqrt 9.50081676245 = 3.0823394950021323
+math.sqrt -33.7165018916 = nan
+math.sqrt 10.1083029062 = 3.179355737598421
+math.sqrt 33.9268323779 = 5.824674443941052
+math.sqrt 18.6520773917 = 4.318805088412766
+math.sqrt 37.5381057709 = 6.126834890128834
+math.sqrt -24.8430385441 = nan
+math.sqrt 34.5698166639 = 5.8796102476184595
+math.sqrt -26.0898708552 = nan
+math.sqrt 7.46897496283 = 2.7329425465658805
+math.sqrt -12.7224719524 = nan
+math.tan -26.5578897297 = -6.817258532633841
+math.tan -14.6351699531 = 1.8392078760680015
+math.tan -27.4311020225 = 1.1229129720648967
+math.tan -18.9773988724 = -0.12854401517513953
+math.tan -8.40686619282 = 1.6205324978138052
+math.tan -38.1682926416 = -0.506935746083042
+math.tan 24.3650760502 = -0.9651483999320001
+math.tan -20.2558424324 = -6.023728834654931
+math.tan 22.5804629177 = 0.6685630602822938
+math.tan 28.2765370607 = 0.0022031819566075968
+math.tan -37.4345047027 = 0.2709608062313752
+math.tan -10.8900412917 = -9.440505579503409
+math.tan 37.8256488591 = 0.1272167236967186
+math.tan 12.2459023446 = -0.33190918056754964
+math.tan 29.8914787918 = -21.560181036323154
+math.tan 35.8356321603 = 3.3185387912978848
+math.tan -16.8375575542 = -2.1175233353077556
+math.tan 11.2825921178 = -3.387901907399128
+math.tan 37.7039389312 = 0.00482712561446935
+math.tan 35.9847774357 = 6.918880463131382
+math.tan -38.3879038692 = -0.8233073058188335
+math.tan 34.3136092275 = -0.24886480790275858
+math.tan 19.8351350427 = 1.5090905479195342
+math.tan -0.119018852711 = -0.11958404208250871
+math.tan 38.1059438735 = 0.43086995826907226
+math.tan 12.3753809184 = -0.19334633503658977
+math.tan -37.1521276981 = 0.6089633502850128
+math.tan 33.6638586968 = -1.2438813945984781
+math.tan -3.53625059128 = -0.4165103714527417
+math.tan -14.0663093328 = -14.089183399125597
+math.tan 2.6797183603 = -0.49778531670610665
+math.tan -17.5034606457 = 4.375203780957879
+math.tan -32.3840539902 = -1.4533573911813917
+math.tan -11.4959935099 = 1.8286652157095928
+math.tan 7.81863927841 = 28.28288009275199
+math.tan -21.5518449247 = 0.4699301214022136
+math.tan -12.0462599397 = 0.5727087963713691
+math.tan -29.0441436321 = -0.9692992618076139
+math.tan -10.9029910713 = -10.770215043839443
+math.tan 8.17261725664 = -3.0314432497361623
+math.tanh -27.4363324791 = -1
+math.tanh -12.3494745791 = -0.999999999962467
+math.tanh -1.24904893339 = -0.8480167314869363
+math.tanh 26.6594396532 = 1
+math.tanh 36.3330562413 = 1
+math.tanh -30.9731562436 = -1
+math.tanh 32.5969665498 = 1
+math.tanh -30.0198949873 = -1
+math.tanh -39.6231652051 = -1
+math.tanh 22.7322030067 = 1
+math.tanh -29.1474825144 = -1
+math.tanh -11.1568280309 = -0.9999999995923079
+math.tanh -37.1651495993 = -1
+math.tanh -13.8569626957 = -0.9999999999981591
+math.tanh -9.13500458002 = -0.9999999767477048
+math.tanh -36.317172423 = -1
+math.tanh 37.8018615395 = 1
+math.tanh 23.348666057 = 1
+math.tanh 24.5851658285 = 1
+math.tanh 9.29232820868 = 0.9999999830247468
+math.tanh 34.2533494532 = 1
+math.tanh 1.19798220694 = 0.833038103570714
+math.tanh 11.0628123581 = 0.9999999995079681
+math.tanh -3.69302719831 = -0.9987610943889635
+math.tanh -33.0183897167 = -1
+math.tanh 9.16356816888 = 0.999999978038813
+math.tanh -21.4197565615 = -1
+math.tanh 2.67738483846 = 0.9905933361789873
+math.tanh -25.6150875241 = -1
+math.tanh 34.7829865664 = 1
+math.tanh 8.39623615146 = 0.9999998981052249
+math.tanh -9.75588545203 = -0.9999999932829967
+math.tanh 33.601417318 = 1
+math.tanh -16.5920239687 = -0.9999999999999922
+math.tanh -18.9880284667 = -0.9999999999999999
+math.tanh -30.3498019278 = -1
+math.tanh -19.3582434952 = -1
+math.tanh -16.1728397012 = -0.9999999999999821
+math.tanh -9.0437079221 = -0.999999972089662
+math.tanh 17.7006027102 = 0.9999999999999991

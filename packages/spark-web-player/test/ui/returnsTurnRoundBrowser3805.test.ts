@@ -286,6 +286,153 @@ mia: [[show portrait mia@angry]] Through the window.`;
     });
   }, 60_000);
 
+  test.each([
+    ["with another picture", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest mia@angry]]"], "happy", "angry"],
+    ["with the picture it had", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest]]"], "happy", "happy"],
+    ["with the picture the line of its hide gave it", "guest { image }", ["[[show guest mia@happy]]", "[[show guest mia@angry]]\n[[hide guest]]", "[[show guest]]"], undefined, "angry"],
+    ["with new words, once `#clear` has emptied it", "content.guest #kind=dialogue #clear { text }", ["mia: <speed=0>Hello.", "", "mia: <speed=0>Again."], null, null],
+  ])("an element that a line shows again while it fades out, %s, takes its whole arrival from there (#4947)", async (_, inside, changes, hidden, shown) => {
+    const lines = changes.map((change, i) => (change.startsWith("mia:") ? change : `${change}\n<speed=0>Line ${i}.`)).join("\n");
+    const source = `${PEOPLE}
+layout main {
+  ${inside}
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".guest");
+      const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
+      const back = own.findIndex(({ presence }, i) => presence !== "hide" && own[i - 1]?.presence === "hide");
+      expect(back, told).toBeGreaterThan(0);
+      const old = own[back - 1]!;
+      expect(old.shown, told).toBeGreaterThan(0.05);
+      expect(old.shown, told).toBeLessThan(0.7);
+      if (hidden !== undefined) {
+        expect(old.picture, told).toBe(hidden);
+      }
+      own.slice(back).forEach((is, i) => {
+        const was = own[back + i - 1]!;
+        const fades = i === 0 ? (is.at - was.at) / LEAVE_MS : 0;
+        const arrived = ((is.at - old.at) / ARRIVE_MS) * (1 - old.shown);
+        expect(is.picture, told).toBe(shown);
+        expect(is.shown, told).toBeGreaterThan(was.shown - fades - 0.02);
+        expect(is.shown, told).toBeLessThan(old.shown + arrived + 0.05);
+      });
+      expect(own.at(-1)!.shown, told).toBe(1);
+      expect(own.at(-1)!.presence, told).toBeNull();
+    });
+  }, 60_000);
+
+  test.each([
+    ["`[[hide]]`, at rest, whose `@hide` moves and widens it", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest]]"], false, `, left = "40px", width = "240px"`],
+    ["`[[hide]]`, half arrived", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest]]"], true, ""],
+    ["`#clear`, half arrived", "content.guest #kind=dialogue #clear { text }", ["mia: <speed=0>Hello.", "", "mia: <speed=0>Again."], true, ""],
+  ])("an element that is held in its place, out of the flow, by %s goes on from the place and size it is drawn at (#4947)", async (_, inside, changes, half, leaves) => {
+    const lines = [...(half ? ["<speed=0>Zero."] : []), ...changes.map((change, i) => (change.startsWith("mia:") ? change : `${change}\n<speed=0>Line ${i}.`))].join("\n");
+    const source = `${PEOPLE}
+layout main {
+  hall {
+    ${inside}
+  }
+  content.told #kind=action #clear { text }
+}
+
+define style.hall {
+  display = "block"
+  width = "400px"
+  padding = "40px 0 0 100px"
+}
+
+define style.guest {
+  position = "relative"
+  opacity = 1
+  left = "0px"
+  margin_left = "24px"
+  width = "120px"
+  height = "60px"
+  background = "rgb(0, 128, 0)"
+  transition = "all ${ARRIVE_MS}ms linear"
+  (@initial) { opacity = 0, left = "-20px", margin_left = "0px", width = "40px" }
+  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms"${leaves} }
+}
+
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".guest", { properties: ["position"], half, below: half ? 0.3 : 0.7 });
+      const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
+      const back = own.findIndex(({ presence }, i) => presence !== "hide" && own[i - 1]?.presence === "hide");
+      expect(back, told).toBeGreaterThan(0);
+      const [was, is, end] = [own[back - 1]!, own[back]!, own.at(-1)!];
+      const passed = (is.at - was.at) / ARRIVE_MS;
+      expect(was.look["position"], told).toBe("absolute");
+      expect(end.width - was.width > 5, told).toBe(half);
+      expect(Math.abs(is.left - was.left), told).toBeLessThan(44 * passed + 1);
+      expect(Math.abs(is.width - was.width), told).toBeLessThan(96 * passed + 1);
+      own.slice(back).forEach((each, i) => {
+        const before = own[back + i - 1]!;
+        expect(each.left, told).toBeGreaterThan(before.left - 0.6);
+        expect(each.left, told).toBeLessThan(end.left + 0.6);
+        expect(each.width, told).toBeGreaterThan(before.width - 0.6);
+        expect(each.width, told).toBeLessThan(end.width + 0.6);
+      });
+      expect(end.shown, told).toBe(1);
+    });
+  }, 60_000);
+
+  test("what is still leaving inside an element that a line shows again keeps its own pace (#4947)", async () => {
+    const slow = 1500;
+    const lines = `[[show guest mia@happy]]
+<speed=0>One.
+& items = {2}
+<speed=0>Two.
+[[hide guest]]
+<speed=0>Three.
+[[show guest]]
+<speed=0>Four.`;
+    const source = `store items = {1, 2}
+
+${PEOPLE}
+layout main {
+  guest {
+    image
+    for n in items do
+      dot { text "{n}" }
+    end
+  }
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+define style.dot {
+  opacity = 1
+  transition = "opacity ${ARRIVE_MS}ms linear"
+  (@hide) { opacity = 0, transition_duration = "${slow}ms" }
+}
+
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ":is(.guest, .dot)", { clicks: 3, below: 0.8, properties: ["opacity"] });
+      const dots = (name: string) =>
+        shots.flatMap(({ at, seen }) =>
+          seen.filter((each) => each.id.includes("dot") && each.name === name).map(({ look, leaving }) => ({ at, opacity: Number(look["opacity"]), leaving })),
+        );
+      const goes = dots("1").filter(({ leaving, opacity }) => leaving && opacity < 1);
+      expect(goes.length, told).toBeGreaterThan(10);
+      for (const { at, opacity } of goes) {
+        expect(Math.abs(goes[0]!.opacity - opacity - (at - goes[0]!.at) / slow), told).toBeLessThan(0.04);
+      }
+      expect(goes.at(-1)!.opacity, told).toBeLessThan(0.05);
+      const stays = dots("2").map(({ opacity }) => opacity);
+      const turned = stays.slice(stays.indexOf(Math.min(...stays)));
+      expect(turned[0], told).toBeLessThan(1);
+      expect(turned[0], told).toBeGreaterThan(0.8);
+      expect(turned, told).toEqual(turned.toSorted((a, b) => a - b));
+      expect(shots.at(-1)!.seen.map(({ shown }) => shown), told).toEqual([1, 1]);
+    });
+  }, 60_000);
+
   test("on a page that is busy as the line starts, no frame shows both or neither", async () => {
     await inPage(stage({}), async (page) => {
       const { shots, told } = await quickly(page, ".actor", { busy: 120 });

@@ -1,0 +1,11 @@
+calls-itself-by-that-name
+calls-itself-from-a-function-nested-in-it
+calls-itself-when-a-call-returns-it
+calls-itself-when-a-field-is-assigned-beside-it
+calls-itself-when-several-targets-are-assigned
+calls-the-function-assigned-last
+is-reached-by-calls-after-an-assignment-of-several-targets
+leaves-the-builtin-to-a-call-before-the-assignment
+leaves-the-builtin-to-a-call-in-another-target-s-key
+leaves-the-builtin-to-a-call-in-the-assigned-value
+leaves-the-builtin-to-a-function-the-assigned-value-calls

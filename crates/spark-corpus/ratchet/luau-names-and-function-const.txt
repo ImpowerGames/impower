@@ -1,3 +1,4 @@
+a-call-that-returns-fewer-values-than-names-leaves-the-rest-nil
 a-comment-between-the-comma-and-the-name
 a-compound-assignment-to-it-reports-luau-s-reassignment-error
 a-const-does-not-hide-a-story-const-of-its-name-outside-the-function
@@ -29,6 +30,7 @@ a-table-named-const-assigned-through-a-spaced-field
 a-table-named-const-assigned-through-a-spaced-index
 a-value-that-is-not-constant-is-reported
 an-assignment-to-it-reports-luau-s-reassignment-error
+branch-as-a-generic-for-s-second-variable
 branch-as-a-local
 branch-as-a-local-function-s-name
 branch-as-a-parameter
@@ -36,6 +38,8 @@ branch-as-a-table-key
 branch-as-the-second-name-of-a-const-s-list
 branch-as-the-second-name-of-a-local-s-list
 branch-as-the-second-parameter
+const-as-a-generic-for-s-second-variable-3e3e7ff6
+const-as-a-generic-for-s-second-variable-44955856
 const-as-a-local-9a3e54d9
 const-as-a-local-a3764279
 const-as-a-local-function-s-name-1b25b09c
@@ -52,6 +56,8 @@ const-as-the-second-parameter-6a2c843d
 const-as-the-second-parameter-f316065d
 const-assigned-after-a-comment-spanning-lines
 const-continuing-an-expression-before-a-comment-spanning-lines
+define-as-a-generic-for-s-second-variable-12f341bf
+define-as-a-generic-for-s-second-variable-90e4364a
 define-as-a-local-758e2735
 define-as-a-local-a176acdc
 define-as-a-local-function-s-name-2ff31ba9
@@ -72,6 +78,8 @@ define-as-the-second-parameter-d7f26412
 define-assigned-after-a-comment-spanning-lines
 define-beginning-a-line-as-a-table-and-a-function
 define-continuing-an-expression-before-a-comment-spanning-lines
+external-as-a-generic-for-s-second-variable-0adf6636
+external-as-a-generic-for-s-second-variable-3ba28ab6
 external-as-a-local-4d61f4b9
 external-as-a-local-ad00e939
 external-as-a-local-function-s-name-1f1f67dc
@@ -86,6 +94,8 @@ external-as-the-second-name-of-a-local-s-list-9073f77c
 external-as-the-second-name-of-a-local-s-list-d8e2effc
 external-as-the-second-parameter-0902b81d
 external-as-the-second-parameter-31b0a59d
+include-as-a-generic-for-s-second-variable-1a94154d
+include-as-a-generic-for-s-second-variable-cfdf05ed
 include-as-a-local-4e2d017a
 include-as-a-local-de3aa95a
 include-as-a-local-function-s-name-8b1849a7
@@ -110,6 +120,7 @@ local-until-1-is-rejected-with-luau-s-message
 more-names-than-values-reports-luau-s-missing-initializer
 no-value-reports-luau-s-missing-initializer
 one-of-several-targets-to-it-reports-luau-s-reassignment-error
+scene-as-a-generic-for-s-second-variable
 scene-as-a-local
 scene-as-a-local-function-s-name
 scene-as-a-parameter
@@ -119,6 +130,7 @@ scene-as-the-second-name-of-a-local-s-list
 scene-as-the-second-parameter
 several-names-report-the-one-name-rule
 several-names-take-their-values
+store-as-a-generic-for-s-second-variable
 store-as-a-local
 store-as-a-local-function-s-name
 store-as-a-name-at-column-0-in-a-function
@@ -132,6 +144,7 @@ store-as-the-second-parameter
 store-assigned-after-a-comment-spanning-lines
 store-beginning-a-line-as-a-table-and-a-function
 store-continuing-an-expression-before-a-comment-spanning-lines
+system-as-a-generic-for-s-second-variable
 system-as-a-local
 system-as-a-local-function-s-name
 system-as-a-parameter
@@ -139,6 +152,7 @@ system-as-a-table-key
 system-as-the-second-name-of-a-const-s-list
 system-as-the-second-name-of-a-local-s-list
 system-as-the-second-parameter
+temp-as-a-generic-for-s-second-variable
 temp-as-a-local
 temp-as-a-local-function-s-name
 temp-as-a-parameter
@@ -148,6 +162,8 @@ temp-as-the-second-name-of-a-local-s-list
 temp-as-the-second-parameter
 the-reported-script-compiles-and-runs
 two-functions-each-have-their-own-const-of-one-name
+var-as-a-generic-for-s-second-variable-274deaa8
+var-as-a-generic-for-s-second-variable-7d9b0f88
 var-as-a-local-dc8ce17b
 var-as-a-local-e895219b
 var-as-a-local-function-s-name-b17e92be

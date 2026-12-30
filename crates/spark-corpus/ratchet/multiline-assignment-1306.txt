@@ -1,3 +1,4 @@
+calls-all-eight-next-line-values-in-order-exactly-once-lf
 keeps-a-reassignment-out-of-the-value
 keeps-a-scene-s-comma-ended-prose-out-of-the-value
 keeps-a-scene-s-prose-out-of-the-value

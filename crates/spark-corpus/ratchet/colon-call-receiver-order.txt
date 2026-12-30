@@ -1,0 +1,12 @@
+a-field-receiver-is-read-before-the-arguments
+a-global-receiver-is-read-before-the-arguments
+a-local-copy-of-a-field-keeps-the-table-it-holds
+a-local-receiver-an-argument-reassigns-is-read-after-the-arguments
+a-local-receiver-keeps-every-argument-in-order
+a-local-receiver-passes-nothing-for-a-last-call-that-returns-no-values
+a-local-receiver-passes-the-table-it-holds-after-the-arguments-as-self
+a-local-receiver-s-method-is-looked-up-after-the-arguments
+a-local-receiver-spreads-a-last-call-s-values
+a-local-receiver-spreads-a-last-vararg
+a-local-receiver-with-no-other-arguments
+an-upvalue-receiver-is-read-before-the-arguments

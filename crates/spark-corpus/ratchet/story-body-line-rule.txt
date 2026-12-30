@@ -1,11 +1,14 @@
 a-block-comment
+a-bracket-spans-lines-in-a-declaration
 a-bracket-spans-lines-in-an-attribute-list
+a-bracket-spans-lines-in-an-line
 a-bracket-spans-lines-in-an-table
 a-comment-glued-to-the-target
 a-comparison-ending-in-an-operator-leaves-the-next-line-to-the-story
 a-concatenation-ending-in-an-operator-leaves-the-next-line-to-the-story
 a-declaration-ending-in-an-operator-leaves-the-next-line-to-the-story
 a-declaration-ending-in-its-type-ends-at-its-line
+a-declaration-s-call
 a-declaration-s-else-in-a-scene
 a-for-in-a-function-whose-condition-is-on-the-next-line-still-runs
 a-for-with-its-body-on-later-lines-still-runs
@@ -22,6 +25,7 @@ a-marked-while-with-its-do-block-still-runs
 a-multi-line-store-table-declares
 a-one-line-for-after-still-runs
 a-reassignment-ending-in-an-operator-leaves-the-next-line-to-the-story
+a-reassignment-s-call
 a-reassignment-s-else-in-the-start-scene
 a-reassignment-s-then-in-the-start-scene
 a-repeat-with-its-until-condition-on-its-line-still-runs
@@ -34,6 +38,7 @@ an-after-a-reassignment
 an-after-an-if-expression
 an-after-an-operation
 an-after-an-until-condition
+an-call
 an-declaration
 an-declaration-ending-in-an-operator-leaves-the-next-line-to-the-story
 an-indented-reassignment-in-a-scene-with-the-story-line-at-column-0

@@ -1,3 +1,8 @@
 calls-a-top-level-function
+reads-a-const
+reads-a-plain-local
+reads-a-store
+reads-an-local
 reads-it
+writes-a-store
 writes-it

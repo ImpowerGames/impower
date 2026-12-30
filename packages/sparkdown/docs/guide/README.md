@@ -18,7 +18,7 @@ Read in order:
 12. **[Type Checking](./TypeChecking.md)** — warnings about the types in your Luau, and how strict they are.
 13. **[Joining Lines](./JoiningLines.md)** — `..` at the end and start of a line, beside a `>` break, `>>` to carry on without a click, and the `<speed>` and `<wait>` tags.
 14. **[Video](./Video.md)** — movies on a layer, full-screen cutscenes, their sound, and video formats.
-15. **[Previewing a Line](./PreviewingALine.md)** — the route the Game Preview takes to your line: playing its beat, the route button, the route list and the four kinds of decision.
+15. **[Previewing a Line](./PreviewingALine.md)** — the route the Game Preview takes to your line: playing its beat, the route button, the route list and the five kinds of decision, played choices, starting values and played values.
 16. **[Portrait Morphs](./PortraitMorphs.md)** — portraits that move between their drawn states, such as a blink: preparing the layers, keyframes, clips, timing and the "Show idle animations" switch.
 17. **[Fonts](./Fonts.md)** — font files, and the `@bold`, `@italic` and `@bolditalic` files of a family.
 18. **[The Web Editor](./WebEditor.md)** — writing, playing and sharing your story in the browser: Story, Scripts, Assets, Share and Settings, on a computer and on a phone.

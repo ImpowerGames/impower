@@ -1,0 +1,14 @@
+a-block-comment-after-the-attribute
+a-block-comment-before-a-function-value
+a-block-comment-before-a-local-function
+a-function-value
+a-function-value-inside-a-function
+a-line-comment-after-the-attribute
+a-line-comment-before-a-function-value
+a-local-function-with-a-typed-parameter
+a-method-target
+a-named-function
+a-property-target
+a-variadic-local-function
+an-attribute-on-the-line-before
+two-attributes

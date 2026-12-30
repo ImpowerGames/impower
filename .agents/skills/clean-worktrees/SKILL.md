@@ -9,6 +9,7 @@ Run from the main checkout, dry run first:
 
 ```sh
 node .agents/skills/clean-worktrees/clean-worktrees.mjs
+node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
@@ -16,7 +17,9 @@ The dry run fetches origin with prune and prints remove/keep reasons and sizes. 
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
-In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch; a coordinated writer runs the dry run only, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
+`--worktrees` is the preflight's dry run: worktree rows only, without sizes, [stopped after 90 seconds](references/classification.md#the-worktrees-only-dry-run).
+
+In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
 
@@ -66,4 +69,4 @@ A stand-alone resolve-issue session leaves [a program that removes its own files
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 
-When modifying cleanup behavior, run its Node test against printed scratch repositories; retain Windows-only and unavailable-filesystem skips as limitations.
+When modifying cleanup behavior, run its Node tests; report skips as limitations.

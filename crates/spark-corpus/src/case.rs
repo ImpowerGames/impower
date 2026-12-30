@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use spark_program::Address;
 
+use crate::compare::Tolerance;
 use crate::error::CorpusError;
 
 /// The characters that begin the first line of a case, and no other line.
@@ -180,6 +181,21 @@ impl Area {
             area: self.name.clone(),
             name: name.to_owned(),
         })?;
+        let first = lines.start.checked_sub(1);
+        let first = first.and_then(|first| self.lines.get(first));
+        let marks = first.map(|line| parse(line, &self.path)).transpose()?;
+        let tolerance = marks.as_ref();
+        let tolerance = tolerance.and_then(|marks| marks.pointer("/marks/tolerance"));
+        let tolerance = match tolerance.map(Value::as_str) {
+            None => Tolerance::Exact,
+            Some(Some("one-ulp")) => Tolerance::OneUlp,
+            Some(_) => {
+                return Err(format_error(
+                    &self.path,
+                    "marks a case with a tolerance other than one-ulp",
+                ));
+            }
+        };
         let mut steps = Vec::new();
         for line in self.lines.get(lines.clone()).unwrap_or_default() {
             let mut line: Value = parse(line, &self.path)?;
@@ -198,6 +214,7 @@ impl Area {
             name: name.to_owned(),
             program: program(&self.name, name)?,
             steps,
+            tolerance,
             positions,
         })
     }
@@ -223,6 +240,8 @@ pub struct Case {
     pub program: Vec<u8>,
     /// The case's steps, in the order they are performed.
     pub steps: Vec<Step>,
+    /// How closely the story's own numbers have to match the expected ones.
+    pub tolerance: Tolerance,
     positions: BTreeMap<i64, String>,
 }
 
@@ -347,6 +366,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{Case, Step};
+    use crate::Tolerance;
 
     fn case_of(steps: &[(Value, Value)]) -> Case {
         let steps = steps.iter().cloned();
@@ -357,6 +377,7 @@ mod tests {
             steps: steps
                 .map(|(step, expected)| Step { step, expected })
                 .collect(),
+            tolerance: Tolerance::Exact,
             positions: BTreeMap::new(),
         }
     }
