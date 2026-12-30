@@ -29,7 +29,7 @@ const run = async (argv, { intercept = () => null, ...over } = {}) => {
   const lines = [];
   const scans = [];
   const at = { ms: 0 };
-  const exec = (cmd, args, cwd, timeout) => (cmd === "gh" ? none : intercept(args, cwd, timeout, at) ?? liveDeps.exec(cmd, args, cwd, timeout));
+  const answer = (cmd, args, cwd, timeout) => (cmd === "gh" ? none : intercept(args, cwd, timeout, at) ?? liveDeps.exec(cmd, args, cwd, timeout));
   const deps = {
     ...liveDeps,
     cwd: () => mainRoot,
@@ -38,8 +38,8 @@ const run = async (argv, { intercept = () => null, ...over } = {}) => {
     driverHome: () => path.join(scratch, "driver"),
     reviewerSlotRoot: () => path.join(scratch, "slots"),
     processes: () => ({ ok: true, list: [] }),
-    exec,
-    execAsync: async (...args) => exec(...args),
+    exec: answer,
+    execAsync: async (...args) => answer(...args),
     scan: (dir, options) => {
       scans.push(dir);
       return scanTree(dir, options);
