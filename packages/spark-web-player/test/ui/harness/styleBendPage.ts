@@ -185,7 +185,7 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
 
 let numbered: NumberedSample[] = [];
 
-function numberFrames(box: string, sized: string) {
+function numberFrames(box: string, sized: string, busy = 0) {
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
   const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
@@ -198,6 +198,8 @@ function numberFrames(box: string, sized: string) {
     if (holder && el) {
       numbered[data] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
     }
+    const until = performance.now() + busy;
+    while (performance.now() < until);
   };
   const mark = () => {
     number += 1;

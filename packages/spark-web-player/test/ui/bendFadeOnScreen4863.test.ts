@@ -15,6 +15,8 @@ const SMALL = 10;
 
 const STEPS = 18;
 
+const BUSY = 25;
+
 const drawing = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${inside}</svg>`;
 
 const shape = (name: string, wide: number) =>
@@ -24,6 +26,10 @@ const PICTURES = [
   { name: "ui_box", data: drawing(shape("full default", FULL) + shape("small", SMALL)) },
   { name: "bunny", data: drawing(`<rect width="100" height="100" fill="#fff"/>`) },
 ];
+
+const FADES = `transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }`;
 
 const STORY = (...lines: string[]) => `define config.ui {
   layouts_initial = { "main", "stage" }
@@ -48,9 +54,7 @@ define style.guest {
   height = "100px"
   background_color = "#ffffff"
   opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  ${lines.some((line) => line.includes("with gone")) ? "" : FADES}
 }
 
 define style.box {
@@ -133,7 +137,7 @@ async function filmed(lines: string[], hides: boolean, preview: boolean): Promis
     } else if (hides) {
       await probe("advance", ".box", ".guest", 900);
     }
-    await probe("numberFrames", ".box", ".guest");
+    await probe("numberFrames", ".box", ".guest", BUSY);
     const played = () =>
       preview
         ? probe("replay", lineOf(story, lines[0]!), lineOf(story, lines[1]!), ".box", ".guest", 900)
@@ -151,7 +155,7 @@ const told = (frames: FilmedFrame[]) =>
 
 const SHOWN = "[[open textbox]] [[show guest bunny]] Quietly.";
 
-describe("in Chromium, each frame on screen shows the fade and the bend the page drew for it (I-4863)", () => {
+describe("in Chromium, each frame on screen shows the fade and the bend the page drew for it, while the page is busy (I-4863)", () => {
   test.each([
     ["an element a line hides", [SHOWN, "[[hide guest]] >"], true],
     ["an element a line hides, with its line's words on screen", [SHOWN, "[[hide guest]] <speed=0>Gone."], true],
