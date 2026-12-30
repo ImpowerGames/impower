@@ -40,6 +40,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import {
+  findLoopDoBlock,
   forwardBlockDiagnostics,
   unwrapBlockContent,
   wrapInWeave,
@@ -142,6 +143,19 @@ export function unreadStatement(
     });
   }
   return {};
+}
+
+export function readLoopBody(
+  stat: AstStatWhile | AstStatFor | AstStatForIn,
+  loop: SyntaxNode,
+  site: StatementSite,
+  keyword: string,
+  ctx: LowerContext,
+): ReturnType<typeof findLoopDoBlock> {
+  const reported = ctx.diagnostics?.length;
+  const doBlock = findLoopDoBlock(loop, ctx);
+  if (!doBlock && stat.hasDo && ctx.diagnostics?.length === reported) unreadStatement(stat, site, keyword, ctx);
+  return doBlock;
 }
 
 export function statementRange(

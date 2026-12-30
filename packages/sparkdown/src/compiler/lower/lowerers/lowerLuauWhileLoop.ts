@@ -14,9 +14,9 @@ import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { syntheticId } from "../luau/functionBindings";
 import { testHasSyntaxError } from "../luau/luauAst";
-import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { openBody, recordLoop } from "../memo/statementShape";
-import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
+import { readLoopBody, statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const WHILE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauWhileCondition",
@@ -34,7 +34,7 @@ export function lowerLuauWhileLoop(
 ): CompiledBlock {
   const node = statementNodeAt(stat, site, WHILE_NODES, ctx);
   if (!node) return unreadStatement(stat, site, "while", ctx);
-  const doBlock = findLoopDoBlock(node, ctx);
+  const doBlock = readLoopBody(stat, node, site, "while", ctx);
   const bodyContent = doBlock
     ? findChildByName(doBlock, `${doBlock.name}_content`)
     : null;
