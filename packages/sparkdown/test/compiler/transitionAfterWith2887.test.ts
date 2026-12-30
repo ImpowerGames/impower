@@ -34,7 +34,7 @@ function issuesOn(line: string): string[] {
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
-    .filter((issue: string) => !/: Cannot find (?:image|audio) named/.test(issue));
+    .filter((issue: string) => !/: unresolved-name .*"type":"(?:image|audio)"/.test(issue));
 }
 
 describe("a transition after `with` is an error on its name (I-2887)", () => {
@@ -103,7 +103,7 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
 
   test("a name after `with` that is neither kind is not found", () => {
     expect(issuesOn("[[show portrait hero with nothing_here]]")).toEqual([
-      "warning nothing_here: Cannot find animation named `nothing_here`",
+      `warning nothing_here: ${coded("unresolved-name", { type: "animation", name: "nothing_here" })}`,
     ]);
   });
 });

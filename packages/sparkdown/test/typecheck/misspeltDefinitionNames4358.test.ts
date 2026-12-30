@@ -4,6 +4,8 @@ import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { compileTyped } from "./compiledTypes";
 import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER, undeclaredIn } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { undeclaredKey } from "../missingNames";
 
 const LIMIT = 240_000;
 const MODES = { "the default mode": "", strict: STRICT };
@@ -27,7 +29,7 @@ const KINDS = lines(
 
 afterAll(disposeAnalyses);
 
-const missing = (key: string, kind = "item", near = "", written = key) => `${written}: Key \`${key}\` not found in table \`${kind}\`${near && `. Did you mean \`${near}\`?`}`;
+const missing = (key: string, kind = "item", near = "", written = key) => `${written}: ${undeclaredKey(key, kind, near)}`;
 const swrd = missing("swrd", "item", "sword");
 
 describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)", { timeout: LIMIT }, (_mode, head) => {
@@ -52,19 +54,19 @@ describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)"
     ["a built-in kind", inScene("Got {animation.fadin.timing}."), [missing("fadin", "animation", "fadein")]],
     ["a property of the kind", inScene("Got {item.sharpnes}."), [missing("sharpnes", "item", "sharpness")]],
     ["a name that is close to none", inScene("Got {item.umbrella}."), [missing("umbrella")]],
-    ["a name that a compound assignment needs", inScene("& item.swrd += 1"), ["swrd: Cannot add property `swrd` to item. Did you mean `sword`?"]],
+    ["a name that a compound assignment needs", inScene("& item.swrd += 1"), [`swrd: ${coded("undeclared-property-with-match", { property: "swrd", owner: "item", match: "sword" })}`]],
   ])("is reported once in %s", async (_place, script, expected) => {
     expect(await found(script)).toEqual(expected);
   });
 
   test("has only the message of a definition's value there", async () => {
     const value = lines("define box {", "  held = item.sword", "}", "define box.a {", "  held = item.swrd", "}") + inScene("Hi.");
-    expect(await found(value)).toEqual(["item.swrd: Cannot find item or path named `item.swrd`. Did you mean `item.sword`?"]);
+    expect(await found(value)).toEqual([`item.swrd: ${coded("unresolved-path-with-match", { path: "item.swrd", match: "item.sword" })}`]);
   });
 
   test("has only the message of a value that names a built-in kind there", async () => {
     const values = lines("define shadow.a {", "  declare tint = color.reed", "  declare pace = ease.lineer", "}") + inScene("Hi.");
-    expect(await found(values)).toEqual([expect.stringContaining("lineer: Cannot find ease named `lineer`"), expect.stringContaining("reed: Cannot find color named `reed`")]);
+    expect(await found(values)).toEqual([expect.stringContaining(`lineer: ${coded("unresolved-name", { type: "ease", name: "lineer" })}`), expect.stringContaining(`reed: ${coded("unresolved-name", { type: "color", name: "reed" })}`)]);
   });
 
   test.each<[string, string, string?]>([
@@ -163,7 +165,7 @@ describe("the report of a misspelt definition name (I-4358)", { timeout: LIMIT }
     const text = KINDS + inScene("Got {item.swrd.sharpness}.", 'Got {item["swrd"]}.');
     const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
     const [plain, quoted] = undeclaredIn(program);
-    expect(plain).toMatchObject({ code: "UnknownProperty", severity: 2, range: { start: { line: 16, character: 12 }, end: { line: 16, character: 16 } }, data: { expect: "swrd" } });
+    expect(plain).toMatchObject({ code: "undeclared-key-with-match", severity: 2, range: { start: { line: 16, character: 12 }, end: { line: 16, character: 16 } }, data: { expect: "swrd" } });
     expect(closeMatchesOf(plain!.data)).toEqual(["sword"]);
     expect(quoted).toMatchObject({ data: { expect: '"swrd"' } });
     expect(closeMatchesOf(quoted!.data)).toEqual(['"sword"']);
@@ -190,7 +192,7 @@ describe("the report of a misspelt definition name (I-4358)", { timeout: LIMIT }
     expect((await session.step()).found).toEqual([]);
 
     session.edit(OTHER, "define item.swrd", "define item.swrdd");
-    expect((await session.step()).found).toEqual([expect.stringContaining("Key `swrd` not found in table `item`. Did you mean one of")]);
+    expect((await session.step()).found).toEqual([expect.stringMatching(/undeclared-key-with-matches .*"property":"swrd","table":"item"/)]);
   });
 
   test("follows the edits of its own file", async () => {

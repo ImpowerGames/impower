@@ -140,9 +140,9 @@ describe("the talking section of the portrait morphs guide chapter", () => {
     expect(messages(text.replace('  blend = "cut"\n  default = true', '  blend = "cut"').replace("define morph.blink {\n", "define morph.blink {\n  default = true\n"))).toContainEqual(
       expect.stringContaining("this morph is not a speech morph"),
     );
-    expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([expect.stringContaining("`blink` is not a speech morph")]);
+    expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([coded("morph-clause-not-speech", { name: "blink" })]);
     expect(messages(text.replace("morph talk_gritted]]", "morph talk_grin]]"))).toEqual([coded("morph-clause-unknown", { name: "talk_grin" })]);
-    expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([expect.stringContaining("`talk_smile` plays on no image in this directive")]);
+    expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([coded("morph-clause-unplayed", { name: "talk_smile" })]);
     expect(messages(text.replace("  default = true\n", ""))).toContainEqual(expect.stringContaining("none is marked `default = true`"));
   });
 
@@ -192,7 +192,7 @@ describe("the portrait morphs guide chapter", () => {
     expect(diagnosticsOf(first, undefined, "[[mia:eyes.closed]]")).toEqual([]);
     const plain = first.replace('  unless = "eyes.closed"\n', "");
     const overridden = diagnosticsOf(plain, undefined, "[[mia:eyes.closed]]");
-    expect(overridden.map((d) => d.message)).toEqual([expect.stringContaining("`blink` plays on this look and rests its `eyes` on `open`")]);
+    expect(overridden.map((d) => d.message)).toEqual([coded("hidden-look-option", { morph: "blink", group: "eyes", rest: "open", choice: "closed" })]);
     expect(diagnosticsOf(plain)).toEqual([]);
     const lacking = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="left" id="l"><g data-name="lid eyes.open default" id="lo"/><g data-name="lid eyes.closed" id="lc"/></g>

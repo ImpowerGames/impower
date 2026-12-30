@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DOCS = resolve(HERE, "../../docs");
@@ -42,7 +43,7 @@ const compile = (script: string, assets: ReturnType<typeof loadSampleAssets> = [
 const diagnosticsOf = (program: ReturnType<typeof compile>) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d: any) => `${d.range?.start?.line + 1}: ${typeof d.message === "string" ? d.message : d.message?.value}`);
+    .map((d: any) => `${d.range?.start?.line + 1}: ${reportText(d)}`);
 
 const collectMarkdownFiles = (dir: string): string[] => {
   const results: string[] = [];

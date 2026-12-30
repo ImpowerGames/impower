@@ -3,6 +3,7 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript, storyBeats } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const uri = "inmemory:///main.sd";
 
@@ -29,8 +30,8 @@ const indented = (body: string) => body.replace(/^/gm, "  ");
 const scene = (body: string) => `scene start\n${indented(body)}\nend\n`;
 const inFunction = (body: string) => `function f()\n${indented(body)}\nend\n\n${scene("Got {f().sharpness}.")}`;
 
-const shown = ({ range, code, message }: SparkDiagnostic) =>
-  `${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${code}: ${typeof message === "string" ? message : message.value}`;
+const shown = ({ data, range, code, message }: SparkDiagnostic) =>
+  `${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${code}: ${reportText({ code, message, data })}`;
 
 const compiled = (script: string) => {
   const compiler = testCompiler();
@@ -127,7 +128,7 @@ test("renaming the local and naming it back reports what a fresh compile reports
     compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ range: { start: at, end: { ...at, character: 11 } }, text }] });
     return diagnosticsOf(compiler.compile({ textDocument: { uri } }).program);
   };
-  const renamed = ["2:36-37 unresolved-variable: Cannot find variable named `T`"];
+  const renamed = [`2:36-37 unresolved-variable: ${coded("unresolved-variable", { name: "T" })}`];
   expect(diagnosticsOf(compiled(script.replace("local T", "local U")).program)).toEqual(renamed);
   expect(rename("U", 2)).toEqual(renamed);
   expect(rename("T", 3)).toEqual([]);

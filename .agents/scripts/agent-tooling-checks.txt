@@ -116,6 +116,7 @@
 .agents/test/skills/orchestrate-issues/merged-branch.test.mjs
 .agents/test/skills/orchestrate-issues/recorded-delivery.test.mjs
 .agents/test/skills/orchestrate-issues/released-artifacts.test.mjs
+.agents/test/skills/orchestrate-issues/retire-cleanup.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint-authority.test.mjs
 .agents/test/skills/orchestrate-issues/review-checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/review-jobs-walk.test.mjs

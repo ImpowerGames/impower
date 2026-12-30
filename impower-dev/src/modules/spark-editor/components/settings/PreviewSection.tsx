@@ -36,8 +36,9 @@ const PREVIEW_SWITCHES: readonly { key: PreviewSwitchKey; name: string; detail: 
   { key: "previewFollowsCursor", name: "Game preview follows cursor", detail: "The game shows the line the caret is on." },
   {
     key: "previewFollowsPlayed",
-    name: "Game preview follows played choices",
-    detail: "The stopped preview takes the options you last chose while playing.",
+    name: "Game preview follows played choices and values",
+    detail:
+      "The stopped preview takes the options you last chose while playing, and starts each scene with the values your last run brought into it.",
   },
   {
     key: "previewAutoPlayBeats",

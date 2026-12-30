@@ -80,21 +80,21 @@ describe("what a list reports (I-3865)", () => {
     [
       "a name no layout has",
       story("  slot { home | shop }"),
-      ["warning shop: Cannot find layout named `shop`"],
+      [`warning shop: ${coded("unresolved-name", { type: "layout", name: "shop" })}`],
       story("  slot { home | settings }"),
     ],
     [
       "a layout in its own list",
       story("  slot { home | menu }"),
-      ["warning menu: `menu` cannot show inside itself: `menu` lists `menu`"],
+      [`warning menu: ${coded("slot-cycle", { layout: "menu", chain: "`menu` lists `menu`" })}`],
       story("  slot { home | audio }"),
     ],
     [
       "a layout in the list of one it shows",
       story("  slot { home | hub }", "layout hub {\n  slot { audio | menu }\n}\n"),
       [
-        "warning hub: `menu` cannot show inside itself: `menu` lists `hub`, which lists `menu`",
-        "warning menu: `hub` cannot show inside itself: `hub` lists `menu`, which lists `hub`",
+        `warning hub: ${coded("slot-cycle", { layout: "menu", chain: "`menu` lists `hub`, which lists `menu`" })}`,
+        `warning menu: ${coded("slot-cycle", { layout: "hub", chain: "`hub` lists `menu`, which lists `hub`" })}`,
       ],
       story("  slot { home | hub }", "layout hub {\n  slot { audio | home }\n}\n"),
     ],
@@ -102,9 +102,9 @@ describe("what a list reports (I-3865)", () => {
       "a layout that shows itself two lists down",
       story("  slot { hub }", "layout hub {\n  slot { den }\n}\n\nlayout den {\n  slot { menu }\n}\n"),
       [
-        "warning hub: `menu` cannot show inside itself: `menu` lists `hub`, which lists `den`, which lists `menu`",
-        "warning den: `hub` cannot show inside itself: `hub` lists `den`, which lists `menu`, which lists `hub`",
-        "warning menu: `den` cannot show inside itself: `den` lists `menu`, which lists `hub`, which lists `den`",
+        `warning hub: ${coded("slot-cycle", { layout: "menu", chain: "`menu` lists `hub`, which lists `den`, which lists `menu`" })}`,
+        `warning den: ${coded("slot-cycle", { layout: "hub", chain: "`hub` lists `den`, which lists `menu`, which lists `hub`" })}`,
+        `warning menu: ${coded("slot-cycle", { layout: "den", chain: "`den` lists `menu`, which lists `hub`, which lists `den`" })}`,
       ],
       story("  slot { hub }", "layout hub {\n  slot { den }\n}\n\nlayout den {\n  slot { audio }\n}\n"),
     ],
@@ -219,8 +219,8 @@ describe("what a list reports (I-3865)", () => {
     expect(Object.keys(compile(text).sparkle.layouts).filter((name) => ["menu", "home", "settings"].includes(name))).toEqual(["menu"]);
     expect(reports(text)).toEqual([
       expect.stringMatching(/^error layout menu \{: This layout is missing its closing `\}`/),
-      "warning home: Cannot find layout named `home`",
-      "warning settings: Cannot find layout named `settings`",
+      `warning home: ${coded("unresolved-name", { type: "layout", name: "home" })}`,
+      `warning settings: ${coded("unresolved-name", { type: "layout", name: "settings" })}`,
     ]);
   });
 
@@ -238,39 +238,39 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
   const lines = (line: string, body = "  slot { home | settings | hub }") => reports(story(body, HUB, line));
 
   test.each([
-    ["[[open menu to shop_page]]", ["warning shop_page: Cannot find layout named `shop_page`"], "[[open menu to settings]]"],
-    ["[[open menu to audio]]", ["warning audio: `menu` does not list `audio` in its slot"], "[[open menu to hub to audio]]"],
+    ["[[open menu to shop_page]]", [`warning shop_page: ${coded("unresolved-name", { type: "layout", name: "shop_page" })}`], "[[open menu to settings]]"],
+    ["[[open menu to audio]]", [`warning audio: ${coded("open-path", { layout_outer: "menu", layout: "audio" })}`], "[[open menu to hub to audio]]"],
     [
       "[[open settings]]",
-      ["warning settings: `settings` shows inside `menu`: open it by its path, as `[[open menu to settings]]`"],
+      [`warning settings: ${coded("listed-layout", { layout: "settings", layout_outer: "menu", directive: "[[open menu to settings]]" })}`],
       "[[open menu]]",
     ],
     [
       "[[open audio]]",
-      ["warning audio: `audio` shows inside `hub`: open it by its path, as `[[open menu to hub to audio]]`"],
+      [`warning audio: ${coded("listed-layout", { layout: "audio", layout_outer: "hub", directive: "[[open menu to hub to audio]]" })}`],
       "[[open menu to hub]]",
     ],
     [
       "[[open hub to audio]]",
-      ["warning hub: `hub` shows inside `menu`: open it by its path, as `[[open menu to hub to audio]]`"],
+      [`warning hub: ${coded("listed-layout", { layout: "hub", layout_outer: "menu", directive: "[[open menu to hub to audio]]" })}`],
       "[[open menu to hub to audio wait]]",
     ],
     [
       "[[close settings]]",
-      ["warning settings: `settings` shows inside `menu`: close `menu`, or open another of its layouts, as `[[open menu to home]]`"],
+      [`warning settings: ${coded("close-of-listed-layout-with-other", { layout: "settings", layout_outer: "menu", layout_outermost: "menu", directive: "[[open menu to home]]" })}`],
       "[[close menu]]",
     ],
     [
       "[[close audio]]",
-      ["warning audio: `audio` shows inside `hub`: close `menu`, or open another layout in `hub`, as `[[open menu to hub to home]]`"],
+      [`warning audio: ${coded("close-of-listed-layout-with-other-inside", { layout: "audio", layout_outer: "hub", layout_outermost: "menu", directive: "[[open menu to hub to home]]" })}`],
       "[[clear textstream]]",
     ],
     [
       "[[open hub to settings to audio]]",
       [
-        "warning hub: `hub` shows inside `menu`: open it by its path, as `[[open menu to hub]]`",
-        "warning settings: `hub` does not list `settings` in its slot",
-        "warning audio: `settings` does not list `audio` in its slot",
+        `warning hub: ${coded("listed-layout", { layout: "hub", layout_outer: "menu", directive: "[[open menu to hub]]" })}`,
+        `warning settings: ${coded("open-path", { layout_outer: "hub", layout: "settings" })}`,
+        `warning audio: ${coded("open-path", { layout_outer: "settings", layout: "audio" })}`,
       ],
       "[[open menu to hub to audio]]",
     ],
@@ -283,7 +283,7 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
     const found = Object.values<any[]>(compile(story("  slot { home | settings | hub }", HUB, line)).diagnostics ?? {}).flat();
     const listed = found.filter(({ code }) => code === "listed-layout");
     expect(listed, line).toHaveLength(1);
-    return listed[0].data?.listedLayout.paths;
+    return listed[0].data?.listedLayout?.paths;
   };
 
   test.each([
@@ -336,7 +336,7 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
 
   test("closing the only layout in a list names the outer one alone", () => {
     expect(lines("[[close settings]]", "  slot { settings }")).toEqual([
-      "warning settings: `settings` shows inside `menu`: close `menu`",
+      `warning settings: ${coded("close-of-listed-layout", { layout: "settings", layout_outer: "menu", layout_outermost: "menu" })}`,
     ]);
   });
 });

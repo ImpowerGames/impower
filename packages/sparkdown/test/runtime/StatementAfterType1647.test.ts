@@ -119,11 +119,15 @@ const STORE = [
   "scene start",
 ];
 
+const storyLine = (line: string) => [...STORE, `  ${line}`, "  Now {n} {last}.", "end", ""].join("\n");
+const armLine = (line: string) => [...STORE, "  cycle", `  | ${line}`, "  | Other.", "  end", "  Now {n} {last}.", "end", ""].join("\n");
+const blockLine = (line: string) => [...STORE, "  if n == 0 then", `    ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n");
+
 const PLACES: Record<string, (line: string) => string> = {
-  "a story line": (line) => [...STORE, `  ${line}`, "  Now {n} {last}.", "end", ""].join("\n"),
-  "an arm's line": (line) => [...STORE, "  cycle", `  | ${line}`, "  | Other.", "  end", "  Now {n} {last}.", "end", ""].join("\n"),
+  "a story line": storyLine,
+  "an arm's line": armLine,
   "a keyed arm's line": (line) => [...STORE, "  match n", `  | 0 => ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
-  "a block's line": (line) => [...STORE, "  if n == 0 then", `    ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
+  "a block's line": blockLine,
 };
 
 const STORY_CALLS: [string, string][] = [
@@ -145,24 +149,25 @@ const STORY_CALLS: [string, string][] = [
 const STORY_TEXT = ["he left.", "x", "x: number", "x, y", "string", "then", "f(9) he left.", "f(9) x", "he left. f(9)", "Hello f(9)"];
 
 describe("what directly follows a declaration's type in a story (I-1647)", () => {
-  const calls = Object.keys(PLACES).flatMap((place) => STORY_CALLS.map(([call, shown]) => [call, place, shown] as const));
-  test.for(calls)("`%s` on %s runs as it does after a space", ([call, place, shown], context) => {
-    const write = PLACES[place]!;
-    expect(run(context, write(`local v: {}${call}`))).toEqual({ errors: [], output: shown });
-    expect(run(context, write(`local v: {} ${call}`))).toEqual({ errors: [], output: shown });
-  });
+  for (const [place, write] of Object.entries(PLACES)) {
+    test.for(STORY_CALLS)(`\`%s\` on ${place} runs as it does after a space`, ([call, shown], context) => {
+      expect(run(context, write(`local v: {}${call}`))).toEqual({ errors: [], output: shown });
+      expect(run(context, write(`local v: {} ${call}`))).toEqual({ errors: [], output: shown });
+    });
+  }
 
-  const types = ["a story line", "an arm's line"].flatMap((place) => TYPES.map(([name, type]) => [name, place, type] as const));
-  test.for(types)("a call after the %s type on %s runs", ([, place, type], context) => {
-    expect(run(context, PLACES[place]!(`local v: ${type}f(9)`))).toEqual({ errors: [], output: "Now 1 9.\n" });
-  });
+  for (const [place, write] of [["a story line", storyLine], ["an arm's line", armLine]] as const) {
+    test.for(TYPES)(`a call after the %s type on ${place} runs`, ([, type], context) => {
+      expect(run(context, write(`local v: ${type}f(9)`))).toEqual({ errors: [], output: "Now 1 9.\n" });
+    });
+  }
 
-  const texts = ["a story line", "an arm's line", "a block's line"].flatMap((place) => [...STORY_TEXT, "return"].map((text) => [text, place] as const));
-  test.for(texts)("`%s` on %s reads as it does after a space", ([text, place], context) => {
-    const write = PLACES[place]!;
-    const adjacent = play(context, write(`local v: (number)${text}`));
-    expect(adjacent).toEqual(play(context, write(`local v: (number) ${text}`)));
-    expect([...adjacent.errors, ...adjacent.raised]).not.toEqual([]);
-    expect(adjacent.output).not.toContain(text);
-  });
+  for (const [place, write] of [["a story line", storyLine], ["an arm's line", armLine], ["a block's line", blockLine]] as const) {
+    test.for([...STORY_TEXT, "return"])(`\`%s\` on ${place} reads as it does after a space`, (text, context) => {
+      const adjacent = play(context, write(`local v: (number)${text}`));
+      expect(adjacent).toEqual(play(context, write(`local v: (number) ${text}`)));
+      expect([...adjacent.errors, ...adjacent.raised]).not.toEqual([]);
+      expect(adjacent.output).not.toContain(text);
+    });
+  }
 });

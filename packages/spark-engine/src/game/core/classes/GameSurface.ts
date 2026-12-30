@@ -61,6 +61,7 @@ import type {
   RollTarget,
   SkipResult,
 } from "../types/RunHistory";
+import type { SceneArrival } from "../types/SceneArrival";
 import type { ScriptLocation } from "../types/ScriptLocation";
 import type { ShownBeatDescription } from "../types/ShownBeatDescription";
 import type { StackFrame } from "../types/StackFrame";
@@ -309,6 +310,7 @@ export abstract class GameSurface {
   }
 
   load(saveJSON: string) {
+    this._runHistory.forgetStartArrivals();
     return this._saves.loadProgramSave(saveJSON);
   }
 
@@ -664,8 +666,20 @@ export abstract class GameSurface {
     return runMenus(route, this._runHistory.playedMenus);
   }
 
+  get passedSceneJump(): boolean {
+    return this._scenes.jumpedAmong(this._runner.runtimeState.pathsExecutedThisFrame);
+  }
+
+  get sceneArrivals(): ReadonlyMap<string, SceneArrival> {
+    return this._runHistory.sceneArrivals;
+  }
+
+  playedValuesOf(arrivals: ReadonlyMap<string, SceneArrival>): PlayedValues {
+    return this._saveValueEditor.playedValuesOf(arrivals);
+  }
+
   playedArrivals(): PlayedValues {
-    return this._saveValueEditor.playedValuesOf(this._runHistory.sceneArrivals);
+    return this.playedValuesOf(this.sceneArrivals);
   }
 
   runMeetings(menus: RunMenu[]): RunMeeting[] | null {

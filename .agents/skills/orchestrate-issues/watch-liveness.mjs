@@ -102,6 +102,24 @@ export function watchLiveness(recordFile, { now = Date.now(), identify = process
   return { live: true, beat };
 }
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function endWatch(recordFile, { identify = processIdentity, kill = process.kill, sleep = pause, tries = 40 } = {}) {
+  const workDir = path.dirname(path.resolve(recordFile));
+  const held = holders(workDir, identify);
+  const unknown = held.find((h) => h.state === "unknown");
+  if (unknown) throw new Error(`the watch lock ${unknown.file} names an owner whose state cannot be read; inspect it before removing it by hand`);
+  const live = held.filter((h) => h.state === "running");
+  for (const { holder } of live) {
+    try { kill(holder.identity.pid); } catch (error) { if (error.code !== "ESRCH") throw new Error(`the watch, pid ${holder.identity.pid}, could not be stopped (${error.code ?? error.message}); stop it by hand`); }
+    for (let i = 0; running(holder.identity, identify) !== "gone"; i += 1) {
+      if (i >= tries) throw new Error(`the watch, pid ${holder.identity.pid}, still runs after it was told to stop; stop it by hand`);
+      await sleep(250);
+    }
+  }
+  return live.map(({ holder }) => holder.identity.pid);
+}
+
 export function assertLiveWatch(record, recordFile, options) {
   if (!watchMode(record)) return null;
   const state = watchLiveness(recordFile, options);

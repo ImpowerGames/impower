@@ -4,6 +4,8 @@ import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTyp
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
+import { coded } from "../reportText";
+import { refusedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -102,7 +104,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
 
   test("reports a name the library does not have, where nothing hides the library", () => {
     for (const [value, message] of [
-      ["math.pie", "Cannot find item or path named `math.pie`"],
+      ["math.pie", refusedPath("math.pie")],
       ["math.floor", "Initial value must be a number, string, boolean, or reference"],
     ] as const) {
       const { program, valueErrors } = read([], value);
@@ -116,7 +118,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
     const { program, published } = read([], "nope.size");
     expect(published).toEqual({ $type: "nope", $name: "size" });
     expect(warningsOf(program).filter(([, message]) => message.includes("nope"))).toEqual([
-      [define("").findIndex((line) => line.includes(`${path.at(-1)} =`)), "Cannot find item or path named `nope.size`"],
+      [define("").findIndex((line) => line.includes(`${path.at(-1)} =`)), coded("unresolved-path", { path: "nope.size" })],
     ]);
   });
 
@@ -264,17 +266,17 @@ describe("a field of a definition or of its kind, in a definition of any other k
     });
 
     test.each([
-      ["ware.lmap.price", ". Did you mean `ware.lamp.price`?"],
-      ["ware.lamp.prcie", ". Did you mean `ware.lamp.price`?"],
-      ["ware.low.prcie", ". Did you mean `ware.low.price`?"],
-      ["ware.lamp.box.depe", ". Did you mean `ware.lamp.box.deep`?"],
+      ["ware.lmap.price", "ware.lamp.price"],
+      ["ware.lamp.prcie", "ware.lamp.price"],
+      ["ware.low.prcie", "ware.low.price"],
+      ["ware.lamp.box.depe", "ware.lamp.box.deep"],
       ["ware.lamp.price.x", ""],
       ["nope.a.b", ""],
-      ["animation.spin.timnig", ". Did you mean `animation.spin.timing`?"],
-      ["animation.timing.easnig", ". Did you mean `animation.timing.easing`?"],
-    ])("`%s` is an error, once", (value, question) => {
+      ["animation.spin.timnig", "animation.spin.timing"],
+      ["animation.timing.easnig", "animation.timing.easing"],
+    ])("`%s` is an error, once", (value, match) => {
       const line = WARES.length + head.length;
-      expect(read(value).errors).toEqual([[line, `Cannot find item or path named \`${value}\`${question}`]]);
+      expect(read(value).errors).toEqual([[line, refusedPath(value, match)]]);
     });
   });
 
@@ -293,7 +295,7 @@ describe("a field of a definition or of its kind, in a definition of any other k
       errorsOf(compile([...WARES, "define tool { declare c = ware.lamp.extra }", "function _set()", `  ${write}`, "end"]));
     expect(errors("ware.lamp.extra = 4")).toEqual([]);
     expect(errors('ware.lamp["extra"] = 4')).toEqual([]);
-    expect(errors("ware.lamp.other = 4")).toEqual([[WARES.length, "Cannot find item or path named `ware.lamp.extra`"]]);
+    expect(errors("ware.lamp.other = 4")).toEqual([[WARES.length, refusedPath("ware.lamp.extra")]]);
   });
 
   const readsBox = (box: string) =>
@@ -306,7 +308,7 @@ describe("a field of a definition or of its kind, in a definition of any other k
   });
 
   test("the kind's nested table does not lend a field to a list that replaces it", () => {
-    expect(errorsOf(readsBox("box = { 1 }"))).toEqual([[2, "Cannot find item or path named `ware.lamp.box.deep`"]]);
+    expect(errorsOf(readsBox("box = { 1 }"))).toEqual([[2, refusedPath("ware.lamp.box.deep")]]);
   });
 });
 

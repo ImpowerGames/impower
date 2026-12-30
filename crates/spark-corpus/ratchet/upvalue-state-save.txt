@@ -1,0 +1,3 @@
+a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value
+a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load
+a-thread-s-own-local-does-not-close-the-cell-its-parent-thread-222e061f

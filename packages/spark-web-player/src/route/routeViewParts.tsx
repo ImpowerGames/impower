@@ -26,15 +26,18 @@ export const valueInputClass = ({
   status,
   set,
   unset,
+  played,
 }: {
   status?: string;
   set?: boolean;
   unset?: boolean;
+  played?: boolean;
 }) =>
   cn(
     "sv-input",
     VALUE_BOX_CLASS,
-    "w-full flex-1 pr-6 font-[family-name:monospace] placeholder:text-muted placeholder:opacity-100",
+    "w-full flex-1 font-[family-name:monospace] placeholder:text-muted placeholder:opacity-100",
+    played ? (status ? "pr-18" : "pr-14") : "pr-6",
     unset && "unset placeholder:text-warning",
     set &&
       "border-[color-mix(in_srgb,var(--accent)_55%,var(--swp-route-field-border-color))] focus:border-[color-mix(in_srgb,var(--accent)_55%,var(--swp-route-field-border-color))]",
@@ -50,6 +53,15 @@ export const valueBadgeClass = (status?: string) =>
 
 export const VALUE_ROW_SET_CLASS =
   "before:absolute before:top-1 before:bottom-1 before:left-0 before:w-[3px] before:rounded-[2px] before:bg-accent";
+
+export const VALUE_ROW_PLAYED_CLASS =
+  "before:absolute before:top-1 before:bottom-1 before:left-0 before:w-[3px] before:bg-[repeating-linear-gradient(to_bottom,var(--accent)_0_3px,transparent_3px_6px)]";
+
+export const valuePlayedTagClass = (badged: boolean) =>
+  cn(
+    "sv-played absolute top-0 bottom-0 flex cursor-text items-center text-muted",
+    badged ? "right-6" : "right-2",
+  );
 
 export const VALUE_GROUP_HEAD_CLASS =
   "sv-group-head mx-0 mt-1 mb-0 flex flex-row gap-1.5 [font-size:inherit] font-semibold tracking-[0.04em] [text-transform:uppercase]";

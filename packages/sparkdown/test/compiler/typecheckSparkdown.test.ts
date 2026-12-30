@@ -4,6 +4,7 @@ import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -18,7 +19,7 @@ function describeDiagnostics(program: SparkProgram, types: boolean): string[] {
   return (program.diagnostics?.[MAIN] ?? [])
     .filter((d) => TYPE_ERROR_KINDS.has(String(d.code)) === types && d.severity !== DiagnosticSeverity.Hint)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     });
 }
@@ -68,7 +69,7 @@ end
       "14:26-14:27 Expected this to be 'string', but got 'number'",
     ]);
     expect(describeDiagnostics(program, false)).toEqual([
-      "13:25-13:29 Cannot find variable named `copy`",
+      `13:25-13:29 ${coded("unresolved-variable", { name: "copy" })}`,
     ]);
   });
 
@@ -202,7 +203,7 @@ end
 `);
     const diagnostics = [...describeDiagnostics(program, true), ...describeDiagnostics(program, false)];
     const lines = (name: string) =>
-      diagnostics.filter((d) => d.includes(`\`${name}\``) || d.includes(`'${name}'`)).map((d) => Number(d.split(":")[0]));
+      diagnostics.filter((d) => d.includes(`"name":"${name}"`) || d.includes(`'${name}'`)).map((d) => Number(d.split(":")[0]));
     expect({
       missingInFunction: lines("missingInFunction"),
       missingAtTop: lines("missingAtTop"),
@@ -349,6 +350,6 @@ scene start
 end
 `);
     expect(typeWarnings(program)).toEqual(["8:26-8:27 Expected this to be 'string', but got 'number'"]);
-    expect(describeDiagnostics(program, false)).toEqual(["7:12-7:15 Cannot find variable named `any`"]);
+    expect(describeDiagnostics(program, false)).toEqual([`7:12-7:15 ${coded("unresolved-variable", { name: "any" })}`]);
   });
 });

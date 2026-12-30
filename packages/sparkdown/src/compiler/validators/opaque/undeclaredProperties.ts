@@ -1,16 +1,16 @@
-import { closeMatchDataOf, closeMatches } from "../../diagnostics/messageFormatting";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { closeMatchDataOf, closeMatches, type CloseMatchData } from "../../diagnostics/messageFormatting";
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { isLuauName, quoteLuauString, RESERVED } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
-import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { ProjectReadView } from "../contracts";
 import { finishedProgramView, type LiveInputs } from "../programView";
 import type { StoreValue } from "./definitionAnnotationTypes";
-import { oneOf, ownerText } from "../statement/definitionProperties";
+import { listedMatches, ownerText } from "../statement/definitionProperties";
 import { mayBeUnlisted } from "../statement/definitionValues";
 import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
@@ -35,6 +35,7 @@ import {
   type WrittenTypes,
 } from "../tables/definitionProperties";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
+import diagnostics from "./undeclaredProperties.diagnostics.ts";
 
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
@@ -50,7 +51,34 @@ export interface ProgramDefinitions extends DefinitionShapes {
   held: HeldFields;
 }
 
-const WRITE = "CannotExtendTable";
+export type PropertyUse = "read" | "write";
+
+export interface UndeclaredReport {
+  report: Reported;
+  data?: CloseMatchData;
+}
+
+function useReport(use: PropertyUse, property: string, { owner, table }: { owner: string; table: string }, keys: readonly string[]): Reported {
+  const [match] = keys;
+  const matches = listedMatches(keys);
+  if (use === "write") {
+    if (match === undefined) return report(diagnostics["undeclared-property"], { property, owner });
+    return keys.length === 1
+      ? report(diagnostics["undeclared-property-with-match"], { property, owner, match })
+      : report(diagnostics["undeclared-property-with-matches"], { property, owner, matches });
+  }
+  if (match === undefined) return report(diagnostics["undeclared-key"], { property, table });
+  return keys.length === 1
+    ? report(diagnostics["undeclared-key-with-match"], { property, table, match })
+    : report(diagnostics["undeclared-key-with-matches"], { property, table, matches });
+}
+
+export function undeclaredReport(use: PropertyUse, key: string, holder: { owner: string; table: string }, keys: readonly string[], written: string): UndeclaredReport {
+  const reported = useReport(use, key, holder, keys);
+  if (keys.length === 0) return { report: reported };
+  const [match, ...others] = written !== key ? keys.map(quoteLuauString) : keys;
+  return { report: reported, data: { ...closeMatchDataOf(key, match!, others), expect: written } };
+}
 
 export function programDefinitions(
   program: SparkProgram,
@@ -108,28 +136,18 @@ function suggestedKeys(
   return isInside && !inBrackets && inner.every(isLuauName) ? [inner.join(".")] : [];
 }
 
-function reported(problem: string, key: string, keys: readonly string[], written: string): Pick<SparkDiagnostic, "message" | "data"> {
-  if (keys.length === 0) return { message: problem };
-  const [match, ...others] = written !== key ? keys.map(quoteLuauString) : keys;
-  return {
-    message: `${problem}. Did you mean ${oneOf(keys)}?`,
-    data: { ...closeMatchDataOf(key, match!, others), expect: written },
-  };
-}
-
 export function undeclaredName(
   { view }: ProgramDefinitions,
   mayGiveName: (type: string, key: string) => boolean,
   { type, key }: UndeclaredProperty,
-  code: string,
+  use: PropertyUse,
   written: string,
-): Pick<SparkDiagnostic, "message" | "data"> | undefined {
+): UndeclaredReport | undefined {
   if (key.startsWith("$") || !isAuthoredLuauName(key) || view.has(type, key) || mayBeUnlisted(view, type, key)) return undefined;
   const known = knownDefinitionProperties(view, type, KIND_DEFAULTS, [], true);
   if (knownProperty(known, type, key) || mayGiveName(type, key)) return undefined;
   const near = closeMatches(key, [...view.names(type), ...known.properties.map((property) => property.key)]);
-  const problem = code === WRITE ? `Cannot add property \`${key}\` to ${type}` : `Key \`${key}\` not found in table \`${type}\``;
-  return reported(problem, key, written !== key ? near : near.filter(isLuauName), written);
+  return undeclaredReport(use, key, { owner: type, table: type }, written !== key ? near : near.filter(isLuauName), written);
 }
 
 export const isFilePropertyOfKind = ({ type, path, key }: UndeclaredProperty): boolean =>
@@ -138,18 +156,15 @@ export const isFilePropertyOfKind = ({ type, path, key }: UndeclaredProperty): b
 export function undeclaredProperty(
   { view }: ProgramDefinitions,
   undeclared: UndeclaredProperty,
-  code: string,
+  use: PropertyUse,
   written: string,
-): Pick<SparkDiagnostic, "message" | "data"> | undefined {
+): UndeclaredReport | undefined {
   const { type, path, key, kinds, hasFixedFields } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
   if (!hasFixedFields && (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known)))) return undefined;
   const held = kinds?.join(" | ");
-  const problem =
-    code === WRITE
-      ? `Cannot add property \`${key}\` to ${held ?? ownerText({ type, name })}`
-      : `Key \`${key}\` not found in table \`${held ?? (name === KIND_DEFAULTS ? type : name)}\``;
-  return reported(problem, key, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
+  const holder = { owner: held ?? ownerText({ type, name }), table: held ?? (name === KIND_DEFAULTS ? type : name) };
+  return undeclaredReport(use, key, holder, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
 }

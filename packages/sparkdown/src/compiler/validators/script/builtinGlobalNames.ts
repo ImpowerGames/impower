@@ -1,10 +1,9 @@
 import { commentAt } from "../../syntax/codeComments";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { findWithin } from "../../syntax/declarations";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { LoweredFlow, NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
-
-export const BUILTIN_GLOBAL_NAME_CODE = "builtin-global-name";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./builtinGlobalNames.diagnostics.ts";
 
 const FLOW_KEYWORD = /\b(?:function|branch)\b/g;
 const WORD = /\w+/y;
@@ -57,16 +56,7 @@ export const BUILTIN_GLOBAL_NAMES: ScriptRule = {
       const key = `${from}:${name}`;
       if (reported.has(key)) return [];
       reported.add(key);
-      return [
-        {
-          kind: "diagnostic",
-          from,
-          to,
-          code: BUILTIN_GLOBAL_NAME_CODE,
-          severity: DiagnosticSeverity.Error,
-          message: diagnosticMarkup(`\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`),
-        },
-      ];
+      return [validationDiagnostic(report(diagnostics["builtin-global-name"], { name }), from, to)];
     });
   },
 };

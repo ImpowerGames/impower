@@ -315,16 +315,19 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     return loweredReadingFor(node, this.statementDocumentText, this.loweredReadings, this.luauCache);
   }
 
+  private loweredReadingReports(luauText: string, from: number, to: number): boolean {
+    const errors = this.loweredReadingErrors(this.tree?.resolveInner(from, 1) ?? null);
+    return loweredReadingReportsFor(errors, (a, b) => this.read(a, b), luauText, from, to);
+  }
+
   private error(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     worded: Reported | PlainText,
     from: number,
     to: number,
   ): void {
-    const message = typeof worded === "string" ? worded : worded.message.value;
-    const errors = this.loweredReadingErrors(this.tree?.resolveInner(from, 1) ?? null);
-    if (loweredReadingReportsFor(errors, (a, b) => this.read(a, b), message, from, to)) return;
-    const mark: Diagnostic = typeof worded === "string" ? { message, severity: "error" } : { report: worded };
+    if (typeof worded === "string" && this.loweredReadingReports(worded, from, to)) return;
+    const mark: Diagnostic = typeof worded === "string" ? { message: worded, severity: "error" } : { report: worded };
     annotations.push(SparkdownAnnotation.mark<Diagnostic>(mark).range(from, to));
   }
 

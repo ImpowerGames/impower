@@ -6,8 +6,6 @@ export interface BuiltinTypeCall extends NameRange {
   name: string;
 }
 
-export const builtinTypeCallMessage = (name: string): string => `\`${name}\` is a builtin type, so it cannot be called`;
-
 const GLOBALS_TABLE = "_G";
 const FUNCTION_ENVIRONMENT = "getfenv";
 

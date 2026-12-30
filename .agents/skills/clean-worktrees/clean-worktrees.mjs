@@ -1794,7 +1794,7 @@ function ancestorsOf(pid, list) {
   return chain;
 }
 
-const lockOptions = (deps) => ({
+export const lockOptions = (deps) => ({
   processes: () => {
     const listed = deps.processes();
     if (!listed.ok) return listed;
@@ -2536,9 +2536,9 @@ export function classifyFilerJob(dir, deps, ctx) {
   return { remove: true, reason: `a finished filing run: ${finished}` };
 }
 
-export async function cleanFilerJobs(ctx, deps, apply, record) {
+export async function cleanFilerJobs(ctx, deps, apply, record, only = null) {
   const root = filerJobRootOf(ctx.mainRoot);
-  const names = deps.listDirs(root);
+  const names = deps.listDirs(root).filter((name) => !only || only(name));
   const link = behindLink(root, ctx, deps);
   if (!names.length) return noJobs("filer", root, link, deps, apply, record);
   const log = deps.log;
@@ -3695,7 +3695,7 @@ function scratchesToJudge(ctx, deps, folders, chosen, only) {
     const key = scratchKey(session.scratch, ctx, deps);
     const named = recorded.get(key);
     recorded.delete(key);
-    return { ...session, key, recorded: Boolean(named), whole: !only || Boolean(named?.chosen) };
+    return { ...session, key, recorded: Boolean(named), whole: !only || Boolean(named?.chosen) || Boolean(only.scratch?.(session.scratch)) };
   });
   for (const { key, scratch, chosen: whole } of recorded.values()) {
     if ((only && !whole) || isGone(scratch, deps)) continue;
@@ -4019,7 +4019,7 @@ const recorder = (logPath, ctx, deps) => (obj) => {
   }
 };
 
-export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch = null, writer = null, ticket = null, launchers = false }, deps = liveDeps) {
+export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch = null, writer = null, ticket = null, launchers = false, filers = null, scratch = null }, deps = liveDeps) {
   const lock = await deps.lockApply(mainRoot, "what a merged ticket left", deps.log, lockOptions(deps));
   if (lock.refused) return { failed: 1, refused: lock.refused };
   try {
@@ -4036,7 +4036,12 @@ export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch =
       defaultBranches: new Set(["main", originHead.out.slice("refs/remotes/origin/".length)]),
       ownWorktrees: ownWorktreesOf(entries, parseLog(deps.readLog(logPath))),
     };
-    return await cleanLeftoversOf({ path: worktree, branch }, ctx, deps, record, { writer, ticket });
+    if (worktree === null) {
+      ctx.processes = deps.processes();
+      ctx.processStarts = processStartsOf(ctx.processes);
+      return filers ? await cleanFilerJobs(ctx, deps, true, record, filers) : await cleanWriterArtifacts(ctx, deps, true, record, { dirs: writer, tickets: new Set([ticket]), scratch });
+    }
+    return await cleanLeftoversOf({ path: worktree, branch: ctx.defaultBranches.has(branch) ? null : branch }, ctx, deps, record, { writer, ticket });
   } finally {
     lock.release();
   }

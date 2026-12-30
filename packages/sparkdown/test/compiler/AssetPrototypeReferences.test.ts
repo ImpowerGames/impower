@@ -16,6 +16,8 @@ import {
   lookupStdLibBuiltin,
   lookupStdLibDeprecation,
 } from "../../src/program/stdlib/StdLibSignatures";
+import { coded, isCoded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const uri = "file:///project/main.sd";
 const names = ["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"];
@@ -37,7 +39,7 @@ const compile = (text: string, files: File[] = [], seedBuiltinsIntoStory = false
   return compiler.compile({ textDocument: { uri } }).program;
 };
 const messages = (program: ReturnType<typeof compile>, target = uri) =>
-  (program.diagnostics?.[target] ?? []).map(d => typeof d.message === "string" ? d.message : d.message.value);
+  (program.diagnostics?.[target] ?? []).map(d => reportText(d));
 const playerAssets = (program: ReturnType<typeof compile>) =>
   new ProgramTransportDecoder().decode(
     structuredClone(new ProgramTransportEncoder().encode(program)),
@@ -47,7 +49,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   it.each(names)("warns when the referenced image %s is missing", name => {
     const program = compile(`scene start\n  [[show backdrop ${name}]]\n  Missing image.\nend\n`);
     const diagnostic = program.diagnostics?.[uri]?.find(d =>
-      (typeof d.message === "string" ? d.message : d.message.value) === `Cannot find image named \`${name}\``,
+      (reportText(d)) === coded("unresolved-name", { type: "image", name }),
     );
     expect(diagnostic).toBeDefined();
     expect(diagnostic?.range).toEqual({ start: { line: 1, character: 18 }, end: { line: 1, character: 18 + name.length } });
@@ -55,7 +57,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("finds the existing image %s without a missing-reference warning", name => {
     const program = compile(`scene start\n  [[show backdrop ${name}]]\nend`, [asset(`${name}.png`)]);
-    expect(messages(program).filter(m => m.startsWith("Cannot find"))).toEqual([]);
+    expect(messages(program).filter(m => isUnresolved(m))).toEqual([]);
     const image = resolveImageReference(program.assets, { $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([`/file:/local/assets/${name}.png`]);
   });
@@ -71,7 +73,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("warns about an unavailable attribute on %s", name => {
     const program = compile(`scene start\n  [[${name}:face.nowhere]]\nend`, [asset(`${name}.svg`, svg)]);
-    expect(messages(program).some(m => m.includes('no attribute "face.nowhere"'))).toBe(true);
+    expect(messages(program).some(m => m === coded("unknown-attribute", { attribute: "face.nowhere" }))).toBe(true);
   });
 
   it.each(names)("constructs the raster portrait folder %s", name => {
@@ -82,7 +84,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([
       `/file:/local/assets/${name}/90 body.png`, `/file:/local/assets/${name}/30 face.happy default.png`,
     ]);
-    expect(Object.values(program.diagnostics ?? {}).flat().map(d => String(typeof d.message === "string" ? d.message : d.message.value)).filter(m => m.includes("Asset name collision"))).toEqual([]);
+    expect(Object.values(program.diagnostics ?? {}).flat().map(d => String(reportText(d))).filter(m => isCoded(m, "asset-collision", "asset-collision-in-file"))).toEqual([]);
   });
 
   it.each(names)("reports an omitted raster layer in folder %s", name => {

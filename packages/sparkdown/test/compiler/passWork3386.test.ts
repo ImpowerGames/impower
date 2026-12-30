@@ -270,9 +270,9 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
       .map((d) => (reportText(d)));
     expect(messages).toEqual(
       expect.arrayContaining([
-        "Cannot find image named `hero_clam`",
+        coded("unresolved-name", { type: "image", name: "hero_clam" }),
         coded("morph-clause-unknown", { name: "tlak" }),
-        expect.stringContaining("No layout element is named `clok`"),
+        expect.stringMatching(/^unknown-(?:line|write)-target.*"target":"clok"/),
       ]),
     );
     expect(compiler.validationWorkStats["references"]!.evaluatedIn[DEFINITIONS]).toBeGreaterThan(0);

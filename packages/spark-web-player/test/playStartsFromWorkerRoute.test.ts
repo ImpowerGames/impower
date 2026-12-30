@@ -209,6 +209,55 @@ describe("pressing play reuses the worker's route search", () => {
   });
 });
 
+describe("a recorded run whose checkpoint passed a scene's divert", () => {
+  const put = (records: boolean, passedSceneJump: boolean, simulation: string) => {
+    const game = recordingGame(3);
+    game.program = PROGRAM;
+    game.passedSceneJump = passedSceneJump;
+    game.simulate = () => {
+      game.calls.push("simulate");
+      game.simulation = simulation;
+      game.routeErrors = [{ message: "raised again" }];
+    };
+    const errors = putAtStartPoint(game, {
+      checkpoint: SIMULATED_SAVE,
+      address: 3,
+      programId: MATCHING_PROGRAM_ID,
+      errors: [{ message: "raised by the preview" }] as any,
+      recordsArrivals: records,
+    });
+    return { calls: game.calls, simulation: game.simulation, errors: errors.map((e) => e.message) };
+  };
+  const loaded = "load:the state at main.3";
+
+  test("is simulated again, so the scenes it went through are noted", () => {
+    expect(put(true, true, "success")).toEqual({
+      calls: [loaded, "simulate"],
+      simulation: "success",
+      errors: ["raised again"],
+    });
+  });
+
+  test("starts from the checkpoint where the simulation reaches no start point", () => {
+    expect(put(true, true, "fail")).toEqual({
+      calls: [loaded, "simulate", loaded],
+      simulation: "success",
+      errors: ["raised by the preview"],
+    });
+  });
+
+  test.each([
+    ["nothing is recorded", false, true],
+    ["no scene was entered", true, false],
+  ])("is not simulated again where %s", (_, records, passed) => {
+    expect(put(records, passed, "success")).toEqual({
+      calls: [loaded],
+      simulation: "success",
+      errors: ["raised by the preview"],
+    });
+  });
+});
+
 describe("the worker's own route reaches the rule", () => {
   test("PLAY's game is put at its start point from the route the worker replayed", async () => {
     const line = 3;

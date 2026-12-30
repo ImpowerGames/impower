@@ -459,6 +459,13 @@ export class ProgramStoryState {
     this.blockStack = this.blockStack.slice();
   }
 
+  forkedIn(position: ProgramPosition): boolean {
+    const { _threads: threads } = this.callStack;
+    const waiting = threads[threads.length - 2];
+    const resumed = waiting && this.resumeOf(waiting);
+    return resumed?.sequence === position.sequence && resumed.entry === position.entry;
+  }
+
   get canPopThread(): boolean {
     return this.callStack.canPopThread;
   }
@@ -916,7 +923,7 @@ export class ProgramStoryState {
   }
 
   ForceEnd(): void {
-    this.callStack.Reset();
+    this.callStack.End();
     this.DiscardLineEnd();
     this.generatedChoices.length = 0;
     this.position = null;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed, diagnoseFilesDetailed } from "../luau-conformance/diagnosticTestHarness";
+import { reportText } from "../reportText";
 
 const shadows = (source: string) => diagnoseDetailed(source).filter((d) => d.code === "LocalShadow");
 const messages = (source: string) => shadows(source).map((d) => d.message);
@@ -195,7 +196,7 @@ describe("LocalShadow of a global", () => {
     compiler.configure({ files: [file("main.sd", "Ready.\n"), file("subject.sd", subject), file("use.sd", inScene("Nothing.\n"))] });
     const found = () => {
       const program: SparkProgram = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } }).program;
-      return (program.diagnostics?.["inmemory:///subject.sd"] ?? []).filter((d) => d.code === "LocalShadow").map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      return (program.diagnostics?.["inmemory:///subject.sd"] ?? []).filter((d) => d.code === "LocalShadow").map((d) => (reportText(d)));
     };
     const update = (path: string, text: string, version: number) => compiler.updateDocument({ textDocument: { uri: `inmemory:///${path}`, version }, contentChanges: [{ text }] });
     expect(found()).toEqual([]);

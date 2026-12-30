@@ -1,5 +1,9 @@
+calls-nothing-when-the-script-s-table-has-no-such-member
 calls-nothing-when-the-table-has-no-such-member-a-const
 calls-nothing-when-the-table-has-no-such-member-a-local
 calls-nothing-when-the-table-has-no-such-member-a-store
 calls-nothing-when-the-table-has-no-such-member-an-assigned-global
+gives-the-script-s-function-what-any-function-of-the-script-receives
+passes-the-script-s-functions-any-arguments
 runs-the-script-s-method-written-as-a-statement
+runs-the-script-s-visited-written-as-a-statement

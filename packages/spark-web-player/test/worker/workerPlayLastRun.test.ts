@@ -1,16 +1,23 @@
 import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeRoutePinsMessage";
+import { RecordPlayedValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/RecordPlayedValuesMessage";
 import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
-import { describe, expect, it } from "vitest";
+import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
+import { INTERROGATION, lineWith } from "@impower/spark-engine/test/harness/playedRuns";
+import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
+import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
+import { describe, expect, it, vi } from "vitest";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { HeldPlayedValues } from "../../src/main/workers/HeldPlayedValues";
 import { PlayMessage } from "../../src/main/workers/messages/PlayMessage";
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";
+import { putAtStartPoint } from "../../src/main/workers/putAtStartPoint";
 import { programIdentity } from "../../src/utils/programIdentity";
 import {
   changedPins,
   LAST_RUN_CHANGED,
   RUN_NOT_KEPT,
 } from "../../src/route/routeView";
-import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
 import { choiceTexts, choicesOf, globalIfDeclared } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
@@ -802,5 +809,470 @@ describe("PLAY and the played choices", () => {
         ["pinned", "Tell the truth.", "pin"],
       ]);
     });
+  }, 120_000);
+});
+
+interface HostValues {
+  values: StartingValues;
+  played?: PlayedValues;
+  followPlayed?: boolean;
+}
+
+const valuesHostOf = async (h: any, lists: HostValues) => {
+  const requests: [string, any][] = [];
+  const host = { lists, requests, keeps: true, answering: Promise.resolve() };
+  h.controller.requestHost = async (type: any, params: any) => {
+    if (type.method !== RecordPlayedValuesMessage.method) {
+      return type.method === "preview/listSaves" ? { saves: [] } : {};
+    }
+    requests.push([type.method, params]);
+    await host.answering;
+    if (!host.keeps) {
+      throw new Error("not kept");
+    }
+    lists.played = recordPlayedValues(lists.played!, params.played);
+    return {};
+  };
+  const { values, played, followPlayed } = lists;
+  await h.controller.handleSetRoutePins(
+    SetRoutePinsMessage.type.request({
+      pins: [],
+      ...(followPlayed === undefined ? {} : { followPlayed }),
+    }),
+  );
+  await h.controller.handleSetStartingValues(
+    SetStartingValuesMessage.type.request({ values, ...(played ? { played } : {}) }),
+  );
+  await settle(40);
+  return host;
+};
+
+const valueRecords = (h: any) =>
+  h.toPage
+    .filter(
+      (m: any) =>
+        m.method === StopPlayMessage.method && m.result?.choices !== undefined,
+    )
+    .map((m: any) => m.result.playedValues);
+
+const ROUNDS = [
+  "store trust = 0",
+  "",
+  "scene start",
+  '  -> round("one")',
+  "end",
+  "",
+  "scene round(n)",
+  "  Round {n}.",
+  '  -> round("two")',
+  "end",
+];
+
+const DIVERTS = [
+  "store trust = 0",
+  "",
+  "scene start",
+  '  -> interrogation("nine")',
+  "end",
+  "",
+  "scene interrogation(hour)",
+  "  Where were you at {hour}?",
+  "  Go on.",
+  "end",
+];
+
+const LAPS = [
+  "store laps = 0",
+  "",
+  "scene start",
+  '  -> lap("one")',
+  "end",
+  "",
+  "scene lap(n)",
+  "  laps += 1",
+  "  if laps < 3 then",
+  '    -> lap("again")',
+  "  end",
+  "  Lap {n}.",
+  "  Go on.",
+  "end",
+];
+
+const AFTER_TUNNEL = [
+  "store gold = 0",
+  "",
+  "scene start",
+  "  -> before ->",
+  '  -> interrogation("nine")',
+  "end",
+  "",
+  "scene before",
+  "  gold += 1",
+  "  Passed.",
+  "  ->->",
+  "end",
+  "",
+  "scene interrogation(hour)",
+  "  Where were you at {hour}?",
+  "  Go on.",
+  "end",
+];
+
+describe("PLAY and the played values", () => {
+  const withValues = async (
+    lists: HostValues,
+    run: (h: any, host: Awaited<ReturnType<typeof valuesHostOf>>) => Promise<void>,
+    source: readonly string[] = INTERROGATION,
+    line = lineWith(source, "scene start"),
+  ) => {
+    const h = await playerOf(source.join("\n") + "\n", line);
+    try {
+      await h.compile();
+      await h.select(line);
+      await settle(40);
+      await run(h, await valuesHostOf(h, lists));
+    } finally {
+      h.dispose();
+    }
+  };
+
+  const SIT_DOWN = lineWith(INTERROGATION, "Sit down.");
+  const ASKS = lineWith(INTERROGATION, "Where were you at");
+  const sitKey = (moved = 0) =>
+    `place:0:${lineWith(INTERROGATION, "[Sit.]") + moved}:${MAIN_URI}`;
+  const SAT = {
+    interrogation: {
+      values: {
+        "param:hour": '"nine"',
+        "store:trust": "2",
+        "visits:start": "1",
+        [sitKey()]: "1",
+      },
+      draw: 0,
+      turn: 0,
+      visitedAt: { "visits:start": -1, [sitKey()]: 0 },
+    },
+  };
+
+  const shownAt = async (h: any, line: number) => {
+    const before = h.toRouter.length;
+    await h.select(line);
+    await settle(40);
+    return writtenText(h.toRouter.slice(before));
+  };
+
+  const playSat = async (h: any) => {
+    await playTo(h, SIT_DOWN, ["Sit."]);
+    for (let i = 0; i < 20 && !h.playing().sceneArrivals.has("interrogation"); i++) {
+      h.playing().clickedToContinue();
+      await h.tick(1000 / 60, 2);
+    }
+    await settle(10);
+  };
+
+  const setFollowing = async (h: any, followPlayed: boolean) => {
+    const before = h.toRouter.length;
+    await h.controller.handleSetRoutePins(
+      SetRoutePinsMessage.type.request({ pins: [], followPlayed }),
+    );
+    await settle(40);
+    return writtenText(h.toRouter.slice(before));
+  };
+
+  it("previews the ended line by the run's values from the first preview after STOP, and changes no set value", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      expect(await shownAt(h, ASKS)).toContain("Where were you at nil?");
+      let answer = () => {};
+      host.answering = new Promise<void>((resolve) => (answer = resolve));
+      await playSat(h);
+      const before = h.toRouter.length;
+      await h.controller.stopGame("quit");
+      await h.select(ASKS);
+      await settle(40);
+      const waiting = writtenText(h.toRouter.slice(before));
+      expect(waiting).toContain("Where were you at nine?");
+      answer();
+      await settle(40);
+      expect(writtenText(h.toRouter.slice(before))).not.toContain("nil");
+
+      const next = lineWith(INTERROGATION, "Take your time.");
+      expect(await shownAt(h, next)).toContain("Take your time.");
+      expect(shown(h)).toEqual({ decisions: [], trust: 2 });
+      expect(valueRecords(h)).toEqual([{ run: SAT }]);
+      expect(host.requests).toEqual([[RecordPlayedValuesMessage.method, { played: SAT }]]);
+      expect(host.lists.played).toEqual(SAT);
+      expect(h.controller._valueFields.kept).toEqual({});
+    });
+  }, 120_000);
+
+  it("a second run replaces only the scenes it arrived at", async () => {
+    const attic = { values: { "store:trust": "9" } };
+    await withValues(
+      {
+        values: {},
+        played: { attic, interrogation: { values: { "store:trust": "7", "visits:attic": "3" } } },
+      },
+      async (h, host) => {
+        await playSat(h);
+        await h.controller.stopGame("quit");
+        await settle(40);
+        expect(host.lists.played).toEqual({ attic, ...SAT });
+        expect(h.controller._valueFields.played).toEqual({ attic, ...SAT });
+        await playAndStop(h, SIT_DOWN, []);
+        expect(host.lists.played).toEqual({ attic, ...SAT });
+        expect(host.requests).toHaveLength(1);
+      },
+    );
+  }, 120_000);
+
+  it("a value set is taken over the played one", async () => {
+    await withValues(
+      { values: { interrogation: { "store:trust": "-1" } }, played: {} },
+      async (h) => {
+        await playSat(h);
+        await h.controller.stopGame("quit");
+        await settle(40);
+        const quickly = await shownAt(h, lineWith(INTERROGATION, "Quickly."));
+        expect(quickly).toContain("Quickly.");
+        expect(shown(h)).toEqual({ decisions: [], trust: -1 });
+        expect(await shownAt(h, ASKS)).toContain("Where were you at nine?");
+      },
+    );
+  }, 120_000);
+
+  it("with following off, records the run and previews as before it, and following again takes it without another run", async () => {
+    await withValues({ values: {}, played: {}, followPlayed: false }, async (h, host) => {
+      expect(await shownAt(h, ASKS)).toContain("Where were you at nil?");
+      await playSat(h);
+      const before = h.toRouter.length;
+      await h.controller.stopGame("quit");
+      await h.select(ASKS);
+      await settle(40);
+      const stopped = writtenText(h.toRouter.slice(before));
+      expect(stopped).toContain("Where were you at nil?");
+      expect(stopped).not.toContain("nine");
+      expect(host.lists.played).toEqual(SAT);
+
+      expect(await setFollowing(h, true)).toContain("Where were you at nine?");
+      expect(await setFollowing(h, false)).toContain("Where were you at nil?");
+    });
+  }, 120_000);
+
+  it("records nothing for a host that keeps no played values", async () => {
+    await withValues({ values: {} }, async (h, host) => {
+      await playTo(h, SIT_DOWN, ["Sit."]);
+      h.playing().clickedToContinue();
+      await h.tick(1000 / 60, 2);
+      expect([...h.playing().sceneArrivals]).toEqual([]);
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(valueRecords(h)).toEqual([undefined]);
+      expect(host.requests).toEqual([]);
+      expect(await shownAt(h, ASKS)).toContain("Where were you at nil?");
+    });
+  }, 120_000);
+
+  it("a run the host does not keep leaves the preview on the values the host last sent, and says so", async () => {
+    const kept = { interrogation: { values: { "param:hour": '"ten"' } } };
+    await withValues({ values: {}, played: kept }, async (h, host) => {
+      host.keeps = false;
+      await playSat(h);
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(host.requests).toHaveLength(1);
+      expect(await shownAt(h, ASKS)).toContain("Where were you at ten?");
+      expect(h.controller._valueFields.played).toEqual(kept);
+      expect(h.controller._playedNotSaved).toBe(true);
+    });
+  }, 120_000);
+
+  it("values the host sent while the run was stopping do not take the run's from the preview", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      let answer = () => {};
+      host.answering = new Promise<void>((resolve) => (answer = resolve));
+      await playSat(h);
+      const stopped = h.controller.stopGame("quit");
+      void h.controller.handleSetStartingValues(
+        SetStartingValuesMessage.type.request({ values: {}, played: {} }),
+      );
+      await stopped;
+      await settle(40);
+      expect(await shownAt(h, ASKS)).toContain("Where were you at nine?");
+      answer();
+      await settle(40);
+      await h.select(SIT_DOWN);
+      expect(await shownAt(h, ASKS)).toContain("Where were you at nine?");
+    });
+  }, 120_000);
+
+  it("a restart starts on the run's values though the worker took older ones after it stopped the run", async () => {
+    const at = lineWith(ROUNDS, "Round {n}.");
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      host.answering = new Promise<void>(() => {});
+      await playTo(h, at, []);
+      for (let i = 0; i < 20 && !h.playing().sceneArrivals.has("round"); i++) {
+        h.playing().clickedToContinue();
+        await h.tick(1000 / 60, 2);
+      }
+      expect([...h.playing().sceneArrivals.keys()]).toEqual(["round"]);
+      const report = HeldPlayedValues.prototype.report;
+      const reported = vi
+        .spyOn(HeldPlayedValues.prototype, "report")
+        .mockImplementationOnce(function (this: HeldPlayedValues) {
+          void h.controller.handleSetStartingValues(
+            SetStartingValuesMessage.type.request({
+              values: { round: { "store:trust": "1" } },
+              played: {},
+            }),
+          );
+          return report.call(this);
+        });
+      const before = h.toRouter.length;
+      try {
+        expect(await h.controller.restartGame()).toBe(true);
+        await settle(40);
+        expect(reported).toHaveBeenCalled();
+      } finally {
+        reported.mockRestore();
+      }
+      const restarted = writtenText(h.toRouter.slice(before));
+      expect(restarted).toContain("Round two.");
+      expect(restarted).not.toContain("Round nil.");
+    }, ROUNDS, at);
+  }, 120_000);
+
+  it("a run whose scenes are all gone from the script is not sent to the host", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playSat(h);
+      const line = lineWith(INTERROGATION, "scene interrogation");
+      const divert = lineWith(INTERROGATION, "-> interrogation");
+      await h.edit(
+        [line, divert].map((at) => {
+          const character = INTERROGATION[at]!.indexOf("interrogation");
+          return {
+            range: {
+              start: { line: at, character },
+              end: { line: at, character: character + "interrogation".length },
+            },
+            text: "questioning",
+          };
+        }),
+      );
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(valueRecords(h)).toEqual([undefined]);
+      expect(host.requests).toEqual([]);
+    });
+  }, 120_000);
+
+  it("records the lines an edit made while playing moved its options to", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playSat(h);
+      await h.edit([
+        {
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+          text: "\n\n",
+        },
+      ]);
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(host.lists.played!["interrogation"]!.values).toEqual({
+        "param:hour": '"nine"',
+        "store:trust": "2",
+        "visits:start": "1",
+        [sitKey(2)]: "1",
+      });
+    });
+  }, 120_000);
+
+  it("a run whose edited script could not be compiled records nothing and says so", async () => {
+    const kept = { interrogation: { values: { "param:hour": '"ten"' } } };
+    await withValues({ values: {}, played: kept }, async (h, host) => {
+      await playSat(h);
+      await h.edit([
+        {
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+          text: " ",
+        },
+      ]);
+      h.workerState.compilerState.compiler.compile = () => ({});
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(valueRecords(h)).toEqual([{ lost: true }]);
+      expect(host.requests).toEqual([]);
+      expect(host.lists.played).toEqual(kept);
+      expect(h.controller._playedNotSaved).toBe(true);
+    });
+  }, 120_000);
+
+  it("a run replaced by another is recorded as the next one starts", async () => {
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playSat(h);
+      expect(await h.controller.restartGame()).toBe(true);
+      await settle(40);
+      expect(host.lists.played).toEqual(SAT);
+    });
+  }, 120_000);
+
+  it.each([
+    ["the start line, loading the preview's checkpoint", DIVERTS, "scene start", true],
+    ["the start line, simulating its start", DIVERTS, "scene start", false],
+    ["a line past a tunnel, loading the preview's checkpoint", AFTER_TUNNEL, "-> interrogation", true],
+    ["a line past a tunnel, simulating its start", AFTER_TUNNEL, "-> interrogation", false],
+  ])(
+    "records only the scene PLAY's line diverts to, stopped on its first line, from %s",
+    async (_label, source, from, previewed) => {
+      await withValues(
+        { values: {}, played: {} },
+        async (h, host) => {
+          const line = lineWith(source, from);
+          await h.select(line);
+          await settle(40);
+          const starts: string[] = [];
+          h.workerState.player.putAtStartPoint = (built: any, route: any, id: string) => {
+            for (const step of ["load", "simulate"]) {
+              const run = built[step].bind(built);
+              built[step] = (...args: unknown[]) => {
+                starts.push(step);
+                return run(...args);
+              };
+            }
+            return putAtStartPoint(
+              built,
+              previewed ? route : { ...route, address: undefined },
+              id,
+            );
+          };
+          expect(await h.controller.startGameAndApp()).toBe(true);
+          await settle(40);
+          expect(starts[0]).toBe(previewed ? "load" : "simulate");
+          expect(writtenText(h.toRouter)).toContain("Where were you at nine?");
+          await h.controller.stopGame("quit");
+          await settle(40);
+          expect(Object.keys(host.lists.played!)).toEqual(["interrogation"]);
+          expect(host.lists.played!["interrogation"]!.values["param:hour"]).toBe('"nine"');
+          expect(await shownAt(h, lineWith(source, "Go on."))).toContain("Go on.");
+          expect(await shownAt(h, lineWith(source, "Where were you at"))).toContain(
+            "Where were you at nine?",
+          );
+        },
+        source,
+      );
+    },
+    120_000,
+  );
+
+  it("records a scene that runs PLAY's own line again on its way to the first line it shows", async () => {
+    const line = lineWith(LAPS, "laps += 1");
+    await withValues({ values: {}, played: {} }, async (h, host) => {
+      await playTo(h, line, []);
+      expect(writtenText(h.toRouter)).toContain("Lap again.");
+      await h.controller.stopGame("quit");
+      await settle(40);
+      expect(host.lists.played!["lap"]!.values).toMatchObject({
+        "param:n": '"again"',
+        "store:laps": "2",
+      });
+    }, LAPS, line);
   }, 120_000);
 });

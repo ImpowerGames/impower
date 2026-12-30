@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const SCENE = "scene start\n  Hi.\nend\n";
@@ -15,15 +16,15 @@ const compilerOf = (text: string, seedBuiltinsIntoStory = false): SparkdownCompi
 };
 
 const problems = (compiler: SparkdownCompiler): string[] =>
-  (compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []).map(({ message, severity, range: { start, end } }) => {
-    const text = typeof message === "string" ? message : message.value;
-    return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
+  (compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []).map((diagnostic) => {
+    const { severity, range: { start, end } } = diagnostic;
+    return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`;
   });
 
 const define = (head: string, ...lines: string[]): string => `define ${head} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${SCENE}`;
 const unassigned = (severity: number, at: string, key: string, more = ""): string =>
   `${severity} ${at} Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`${more}.`;
-const refused = (name: string, at: string): string => `1 ${at} \`${name}\` is a builtin type, so it cannot be called`;
+const refused = (name: string, at: string): string => `1 ${at} ${coded("builtin-type-call", { name })}`;
 const OR_LIST = ", or put `,` between two list entries";
 
 describe("a definition line that is missing its `=` calls nothing (I-4104)", () => {
@@ -69,7 +70,7 @@ describe("a definition line that is missing its `=` calls nothing (I-4104)", () 
     ["a list entry of a plain define", define("hero", "x = {", '  color "red"', "}"), refused("color", "2:4-2:9")],
     ["what follows a line's string", define("style.mine", 'color "red" + game("x")'), refused("game", "1:16-1:20")],
   ])("and a call keeps its error in %s", (_, text, expected) => {
-    expect(problems(compilerOf(text)).filter((problem) => problem.includes("cannot be called"))).toEqual([expected]);
+    expect(problems(compilerOf(text)).filter((problem) => problem.includes("builtin-type-call"))).toEqual([expected]);
   });
 
   test("and its key is no global that a local shadows", () => {

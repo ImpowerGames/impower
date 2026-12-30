@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file:///project/main.sd";
 
@@ -16,12 +17,12 @@ const reported = async (text: string): Promise<string[]> => {
   } as any);
   const lines = text.split("\n");
   return ((await compileTyped(compiler, MAIN)).program.diagnostics?.[MAIN] ?? [])
-    .map(({ range: { start, end }, severity, message }) => {
+    .map(({ code, data, range: { start, end }, severity, message }) => {
       const on = start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : "...";
       return {
         start,
         text: `${start.line}:${start.character}-${end.line}:${end.character} ${on} | ${severity} | ${
-          typeof message === "string" ? message : message.value
+          reportText({ code, message, data })
         }`,
       };
     })
@@ -33,7 +34,7 @@ const CONTINUES =
   "continues the line before it, which does not end in a value it can continue. Join it to the value it continues.";
 const INCOMPLETE = "Incomplete statement: expected assignment or a function call";
 const global = (name: string) => `Unknown global '${name}'; consider assigning to it first`;
-const variable = (name: string) => `Cannot find variable named \`${name}\``;
+const variable = (name: string) => coded("unresolved-variable", { name });
 const expected = (got: string) => `Expected identifier when parsing expression, got '${got}'`;
 
 const ROWS: [string, string, string[]][] = [

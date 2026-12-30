@@ -1,4 +1,6 @@
 import { assetCollisionReport } from "../diagnostics/compilerDiagnostics";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import { UNRESOLVED_VARIABLE_CODES } from "../diagnostics/unresolvedNames";
 import type { Reference } from "../documents/annotators/ReferenceAnnotator";
 import {
   formatList,
@@ -12,7 +14,7 @@ import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import { isStdLibFunctionName } from "../../program/stdlib/StdLibSignatures";
-import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision, type Reported } from "../types/diagnosticTypes";
+import type { AssetCollision } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
@@ -47,26 +49,15 @@ import {
   type ResolvedSelector,
 } from "./tables/lookups";
 import { PICTURED_CHARACTER } from "./tables/pictureOwners";
+import diagnostics from "./referenceValidator.diagnostics.ts";
 
 const isNoPicture = (type: string, name: string) => type === "image" && name === "none";
 
-export const ASSET_COLLISION_CODE = "asset-collision";
+export const UNRESOLVED_REFERENCE_CODES: ReadonlySet<string> = new Set(
+  [diagnostics["unresolved-name"], diagnostics["unresolved-name-of-any-type"], diagnostics["unresolved-type-name"], diagnostics["unresolved-type"]].map(({ code }) => code),
+);
 
-export const REFERENCE_CODES = {
-  missingHandler: "missing-handler",
-  aliasConflict: "alias-conflict",
-  unresolvedName: "unresolved-name",
-  notAssignable: "not-assignable",
-  imageAndVideo: "image-and-video",
-  ambiguousAlias: "ambiguous-alias",
-  layerAndCharacter: "layer-and-character",
-  propertyType: "property-type",
-} as const;
-
-interface ReportOutcome {
-  (reported: Reported): void;
-  (code: string, severity: DiagnosticSeverity, message: string, data?: Partial<CloseMatchData & MissingAssetData>): void;
-}
+type PushReport = (reported: Reported, data?: Partial<CloseMatchData & MissingAssetData>) => void;
 
 const layoutElementName = (selector: SparkSelector | undefined) => {
   if (selector?.displayType !== "layer" || !selector.name) {
@@ -95,7 +86,7 @@ const missingAmong = (
 function checkCharacterAlias(
   reference: Reference,
   read: ProjectReadView,
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   const id = reference.symbolIds?.[0];
   const alias = id?.slice(CHARACTER_ALIAS_ID.length);
@@ -105,31 +96,17 @@ function checkCharacterAlias(
     | { name?: unknown; aliases?: unknown }
     | undefined;
   if (alias === owner || alias === nameText(own?.name)) {
-    report(
-      REFERENCE_CODES.aliasConflict,
-      DiagnosticSeverity.Error,
-      `\`${alias}\` already names this character, so it cannot be one of its aliases`,
-    );
+    push(report(diagnostics["alias-of-own-name"], { alias }));
   } else if (
     Array.isArray(own?.aliases) &&
     own.aliases.indexOf(alias) !== own.aliases.lastIndexOf(alias)
   ) {
-    report(
-      REFERENCE_CODES.aliasConflict,
-      DiagnosticSeverity.Error,
-      `\`${alias}\` is listed more than once in these aliases`,
-    );
+    push(report(diagnostics["repeated-alias"], { alias }));
   } else {
     const other = read
       .get(CHARACTER_NAME_OWNERS, alias)
       .find((name) => name !== owner);
-    if (other) {
-      report(
-        REFERENCE_CODES.aliasConflict,
-        DiagnosticSeverity.Error,
-        `\`${alias}\` names the character \`${other}\`, so it cannot be an alias of \`${owner}\``,
-      );
-    }
+    if (other) push(report(diagnostics["alias-of-other-character"], { alias, character_other: other, character: owner }));
   }
 }
 
@@ -138,18 +115,14 @@ function checkResolvedSelector(
   found: ResolvedSelector,
   expectedSelectorTypes: readonly string[],
   read: ProjectReadView,
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   if (
     expectedSelectorTypes.length > 0 &&
     found.typed &&
     !expectedSelectorTypes.includes(found.type as string)
   ) {
-    report(
-      REFERENCE_CODES.notAssignable,
-      DiagnosticSeverity.Warning,
-      `Type '${found.type}' is not assignable to type ${formatList([...expectedSelectorTypes])}`,
-    );
+    push(report(diagnostics["not-assignable"], { type: found.type as string, types_expected: formatList([...expectedSelectorTypes])! }));
   }
   const name = selector?.name;
   if (
@@ -158,11 +131,7 @@ function checkResolvedSelector(
     read.has("video", name) &&
     selector.types.some((type) => type !== "video" && read.has(type, name))
   ) {
-    report(
-      REFERENCE_CODES.imageAndVideo,
-      DiagnosticSeverity.Error,
-      `\`${name}\` is defined as both an image and a video, so \`[[show]]\` and \`[[animate]]\` cannot tell which to display: rename one of them`,
-    );
+    push(report(diagnostics["image-and-video"], { name }));
   }
 }
 
@@ -170,43 +139,28 @@ function reportAmbiguousAlias(
   reference: Reference,
   selector: SparkSelector | undefined,
   aliasOwners: readonly string[],
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   const cue =
     selector?.displayName ??
     reference.selectors!.find((s) => s.property === "aliases")!.value;
-  const either = (items: readonly string[], last: string) =>
-    `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
-  report(
-    REFERENCE_CODES.ambiguousAlias,
-    DiagnosticSeverity.Warning,
-    `\`${cue}\` is an alias of ${either(
-      aliasOwners.map((owner) => `\`${owner}\``),
-      "and",
-    )}, so this line names none of them: write ${either(
-      aliasOwners.map((owner) => `\`${cue} as ${owner}\``),
-      "or",
-    )} to say who speaks`,
+  push(
+    report(diagnostics["ambiguous-alias"], {
+      cue: cue!,
+      characters: aliasOwners.slice(0, -1).map((owner) => `\`${owner}\``).join(", "),
+      character_last: aliasOwners.at(-1)!,
+      cues: aliasOwners.map((owner) => `${cue} as ${owner}`),
+    }),
   );
 }
 
-function describeUnresolvedSelector(
-  selector: SparkSelector | undefined,
-  expectedSelectorTypes: readonly string[],
-): string {
-  const display = selector?.displayName || selector?.name;
-  if (selector && display) {
-    if (selector.displayType) return `${selector.displayType} named \`${display}\``;
-    if (selector.types && selector.types.length > 0) {
-      return `${selector.types[0]} named \`${display}\``;
-    }
-    if (expectedSelectorTypes.length > 0) {
-      return `${expectedSelectorTypes[0]} named \`${display}\``;
-    }
-    return `\`${display}\``;
+function unresolvedSelector(selector: SparkSelector | undefined, expectedSelectorTypes: readonly string[]): Reported {
+  const name = selector?.displayName || selector?.name;
+  if (selector && name) {
+    const type = selector.displayType || selector.types?.[0] || expectedSelectorTypes[0];
+    return type ? report(diagnostics["unresolved-name"], { type, name }) : report(diagnostics["unresolved-name-of-any-type"], { name });
   }
-  if (selector?.types) return `type named \`${selector.types[0]}\``;
-  return "type";
+  return selector?.types ? report(diagnostics["unresolved-type-name"], { type: selector.types[0]! }) : report(diagnostics["unresolved-type"]);
 }
 
 function isSuppressedUnresolved(
@@ -235,7 +189,7 @@ function reportUnresolvedSelector(
   selector: SparkSelector | undefined,
   expectedSelectorTypes: readonly string[],
   read: ProjectReadView,
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   if (isSuppressedUnresolved(reference, selector, read)) {
     return;
@@ -245,7 +199,7 @@ function reportUnresolvedSelector(
     selector?.name &&
     read.has(reference.otherKind.kind, selector.name)
   ) {
-    report(otherClauseKindReport(selector.name, reference.otherKind));
+    push(otherClauseKindReport(selector.name, reference.otherKind));
     return;
   }
   const type =
@@ -254,10 +208,8 @@ function reportUnresolvedSelector(
     selector?.types && selector.types.length > 0
       ? selector.types
       : expectedSelectorTypes;
-  report(
-    REFERENCE_CODES.unresolvedName,
-    DiagnosticSeverity.Warning,
-    `Cannot find ${describeUnresolvedSelector(selector, expectedSelectorTypes)}`,
+  push(
+    unresolvedSelector(selector, expectedSelectorTypes),
     selector?.name && !selector.name.includes(".")
       ? missingAmong(read, selector.name, type, searched)
       : undefined,
@@ -268,7 +220,7 @@ function checkSelectors(
   reference: Reference,
   expectedSelectorTypes: readonly string[],
   read: ProjectReadView,
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   const selectors = reference.selectors!;
   const selector = selectors[0];
@@ -281,7 +233,7 @@ function checkSelectors(
     if (resolved) found = resolved;
   }
   if (found) {
-    checkResolvedSelector(selector, found, expectedSelectorTypes, read, report);
+    checkResolvedSelector(selector, found, expectedSelectorTypes, read, push);
     return;
   }
   const aliasMatches = selectors
@@ -293,49 +245,41 @@ function checkSelectors(
     [];
   if (aliasOwners.length === 1) return;
   if (aliasOwners.length > 1) {
-    reportAmbiguousAlias(reference, selector, aliasOwners, report);
+    reportAmbiguousAlias(reference, selector, aliasOwners, push);
     return;
   }
   const layer = layoutElementName(selector);
   if (layer !== undefined && read.get(LAYER_NAME, layer)) {
     if (reference.castTarget && read.get(PICTURED_CHARACTER, selector!.name!)) {
-      report(
-        REFERENCE_CODES.layerAndCharacter,
-        DiagnosticSeverity.Warning,
-        `\`${selector!.name}\` names a layer and a character. \`hide\` and \`animate\` use the layer.`,
-      );
+      push(report(diagnostics["layer-and-character"], { name: selector!.name! }));
     }
     return;
   }
-  reportUnresolvedSelector(reference, selector, expectedSelectorTypes, read, report);
+  reportUnresolvedSelector(reference, selector, expectedSelectorTypes, read, push);
 }
 
 export function wrongPropertyType(
   declaration: DeclarationKey,
   assigned: AssignedValueType,
   read: ProjectReadView,
-): { code: string; severity: DiagnosticSeverity; message: string } | undefined {
+): Reported | undefined {
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
   if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
   if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
-  return {
-    code: REFERENCE_CODES.propertyType,
-    severity: DiagnosticSeverity.Error,
-    message: `Cannot assign '${assigned.typeOf}' to '${expected.label}' property`,
-  };
+  return report(diagnostics["property-type"], { type: assigned.typeOf, type_expected: expected.label });
 }
 
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
   written: string,
   read: ProjectReadView,
-  report: ReportOutcome,
+  push: PushReport,
 ): void {
   const [type, name] = declaration;
   if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type) || type === SYNTH_TYPE)) return;
   const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
   const wrong = assigned && wrongPropertyType(declaration, assigned, read);
-  if (wrong) report(wrong.code, wrong.severity, wrong.message);
+  if (wrong) push(wrong);
 }
 
 const COLLIDING_TYPES: readonly string[] = ASSET_TYPES;
@@ -386,48 +330,28 @@ const checkReference = (
   const reference = item.value;
   const outcomes: Outcome[] = [];
   const { from, to } = item;
-  const report: ReportOutcome = (worded: Reported | string, severity: DiagnosticSeverity = DiagnosticSeverity.Error, message: string = "", data?: object) => {
-    outcomes.push(
-      typeof worded === "string"
-        ? {
-            kind: "diagnostic",
-            from,
-            to,
-            code: worded,
-            severity,
-            message: { value: message, kind: "markdown" },
-            ...(data ? { data } : {}),
-          }
-        : validationDiagnostic(worded, from, to),
-    );
+  const push: PushReport = (reported, data) => {
+    outcomes.push({ ...validationDiagnostic(reported, from, to), ...(data ? { data } : {}) });
   };
   const collision = collisionOf(item, read);
   if (collision) {
-    outcomes.push({ kind: "diagnostic", from, to, code: ASSET_COLLISION_CODE, ...assetCollisionReport(collision) });
+    outcomes.push({ kind: "diagnostic", from, to, ...assetCollisionReport(collision) });
     emit(`${collision.table}/${collision.name}`, true);
   }
   if (reference.usage === "handler") {
     const name = reference.symbolIds?.[0];
     if (name && !read.get(CALLABLE, name)) {
-      const value =
-        !reference.called && isStdLibFunctionName(name)
-          ? `\`${name}\` is a library function, which a handler runs only as a call — write \`${name}(…)\`, or use an inline handler \`{ … }\``
-          : `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``;
+      const isLibraryFunction = !reference.called && isStdLibFunctionName(name);
       outcomes.push({
-        kind: "diagnostic",
-        from,
-        to,
-        code: REFERENCE_CODES.missingHandler,
-        severity: DiagnosticSeverity.Warning,
-        message: { value, kind: "markdown" },
-        supersedes: [UNRESOLVED_VARIABLE_CODE],
+        ...validationDiagnostic(report(diagnostics[isLibraryFunction ? "library-function-as-handler" : "missing-handler"], { name }), from, to),
+        supersedes: UNRESOLVED_VARIABLE_CODES,
         ...(reference.called ? { onlySuperseding: true as const } : {}),
       });
     }
     return outcomes;
   }
   if (reference.declaration === "character_alias") {
-    checkCharacterAlias(reference, read, report);
+    checkCharacterAlias(reference, read, push);
     return outcomes;
   }
   if (reference.asset) {
@@ -436,23 +360,13 @@ const checkReference = (
       typedImageTypes(type).some((table) => read.has(table, name)),
     );
     if (!declared && !isNoPicture(types[0]!, name)) {
-      report(
-        REFERENCE_CODES.unresolvedName,
-        DiagnosticSeverity.Warning,
-        `Cannot find ${types[0]} named \`${name}\``,
-        missingAmong(read, name, types[0], types),
-      );
+      push(report(diagnostics["unresolved-name"], { type: types[0]!, name }), missingAmong(read, name, types[0], types));
     }
   }
   if (reference.member) {
     const { kind, name } = reference.member;
     if (!read.has(kind, name)) {
-      report(
-        REFERENCE_CODES.unresolvedName,
-        DiagnosticSeverity.Warning,
-        `Cannot find ${kind} named \`${name}\``,
-        missingAmong(read, name, kind, [kind]),
-      );
+      push(report(diagnostics["unresolved-name"], { type: kind, name }), missingAmong(read, name, kind, [kind]));
     }
     return outcomes;
   }
@@ -462,9 +376,9 @@ const checkReference = (
     outcomes.push({ kind: "color", from, to });
   }
   if (reference.selectors) {
-    checkSelectors(reference, expectedSelectorTypes, read, report);
+    checkSelectors(reference, expectedSelectorTypes, read, push);
   } else if (reference.prop) {
-    checkPropertyValue(declaration, item.written, read, report);
+    checkPropertyValue(declaration, item.written, read, push);
   }
   return outcomes;
 };

@@ -141,6 +141,11 @@ export class CasePlayer {
         return this.call(step);
       case "standing":
         return { op: "standing", ...this.standing(this.vm.standing()) };
+      case "stack":
+        return { op: "stack", stack: this.vm.stack().map(this.position) };
+      case "end":
+        this.vm.end();
+        return { op: "end" };
       case "global":
         return this.global(step);
       case "setGlobal":
@@ -639,7 +644,7 @@ export class CasePlayer {
 
   protected start(step: StepOf<"start">): RecordOf<"start"> {
     const preset = step.preset && { seed: step.preset.seed, values: step.preset.values.map(this.change) };
-    const started = this.vm.start(startTargetOf(step.target), preset);
+    const started = this.vm.start(this.startTarget(step.target), preset);
     if (started.ok) {
       return preset && step.preset
         ? {
@@ -655,6 +660,16 @@ export class CasePlayer {
       throw new Error(`The corpus format has no record for a start refused as ${failure.kind}.`);
     }
     return { op: "start", ok: false, failure };
+  }
+
+  protected startTarget(target: StartTargetStep): StartTarget {
+    if (target.kind === "beginning") {
+      return target;
+    }
+    const args = target.args?.map(fromPlainLiteral);
+    return target.kind === "flow"
+      ? { kind: "flow", name: target.name, args: args ?? [] }
+      : { kind: "address", address: this.firstAddress(target.address, "A start"), ...(args ? { args } : {}) };
   }
 
   protected run(step: StepOf<"run">): RecordOf<"run"> {
@@ -675,13 +690,15 @@ export class CasePlayer {
     };
   }
 
-  protected readonly breakpoint = (position: Position): ProgramAddress => {
+  protected readonly breakpoint = (position: Position): ProgramAddress => this.firstAddress(position, "A breakpoint");
+
+  protected firstAddress(position: Position, what: string): ProgramAddress {
     const address = this._program.firstAddressAt(position);
     if (address === undefined) {
-      throw new Error(`A breakpoint names ${position}, and no instruction of the program has that position.`);
+      throw new Error(`${what} names ${position}, and no instruction of the program has that position.`);
     }
     return address;
-  };
+  }
 
   protected readonly break = (hit: Break): BreakRecord =>
     hit.kind === "address" ? { kind: "address", address: this.position(hit.address) } : hit;
@@ -860,8 +877,3 @@ const beatRecordOf = (beat: Beat): BeatRecord => ({
   tags: [...beat.tags],
   display: beat.display.map(toPlain),
 });
-
-const startTargetOf = (target: StartTargetStep): StartTarget =>
-  target.kind === "beginning"
-    ? target
-    : { kind: "flow", name: target.name, args: (target.args ?? []).map(fromPlainLiteral) };

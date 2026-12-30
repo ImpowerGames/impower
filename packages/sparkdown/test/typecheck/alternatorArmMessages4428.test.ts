@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -30,7 +31,7 @@ const arms = (kind: Kind, first: readonly string[], second: readonly string[]): 
 const branches = (first: readonly string[], second: readonly string[]): string[] => ["if open then", ...indented(first), "else", ...indented(second), "end"];
 
 const unknown = (name: string) => `${name}: Unknown global '${name}'; consider assigning to it first`;
-const missing = (name: string) => `${name}: Cannot find variable named \`${name}\``;
+const missing = (name: string) => `${name}: ${coded("unresolved-variable", { name })}`;
 const mismatch = (value: string) => wrong(value, "number", "string");
 
 interface Case {
@@ -109,7 +110,7 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
 
   test("in a definition's function: a local of the other arm, once, where the resolver reports it", async () => {
     const { first, second } = otherArm!;
-    for (const place of [inDefinition, inMethod]) expect(await messages(true, place(arms("queue", first, second!)))).toEqual(["a: Cannot find variable named `a`"]);
+    for (const place of [inDefinition, inMethod]) expect(await messages(true, place(arms("queue", first, second!)))).toEqual([`a: ${coded("unresolved-variable", { name: "a" })}`]);
   });
 
   test("in a block of one line in script", async () => {

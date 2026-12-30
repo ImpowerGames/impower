@@ -435,7 +435,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
   }
 
   if (current() !== LINES - 1 || !coordinator(h)._finishedExecution) {
-    return problem(`the story stands on line ${current()} at the end`);
+    return problem(`the story stands on line ${current()} after the last write`);
   }
   const stays = [...waiting.values()].map(textOf).filter(Boolean);
   if (answers.length > 0 || stays.length > 0) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
-import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
+import { forgetPlayedValues, recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import type { Game } from "../../src/game/core/classes/Game";
 import {
@@ -157,6 +157,72 @@ describe("the values a run brings to each scene's top", () => {
     recompile(compiler, game, ["scene attic", "  Attic.", "end", ...lines].join("\n"));
     playTo("Here 1 2.");
     expect(game.playedArrivals()["cellar"]?.values).toMatchObject({ "param:a": "1", "param:b": "2" });
+  });
+
+  test.each([
+    {
+      named: "a start line that only diverts",
+      lines: ["scene start", '  -> interrogation("nine")', "end", "scene interrogation(hour)", "  Where were you at {hour}?", "  Go on.", "end"],
+      from: "scene start",
+      shows: "Where were you at nine?",
+      brought: { interrogation: { "param:hour": '"nine"', "visits:start": "1" } },
+    },
+    {
+      named: "each scene of a chain",
+      lines: ["store x = 0", "scene start", "  -> hall", "end", "scene hall", "  x += 1", "  -> cellar(x, 2)", "end", "scene cellar(a, b)", "  x += 1", "  Here {a} {b}.", "end"],
+      from: "scene start",
+      shows: "Here 1 2.",
+      brought: {
+        hall: { "visits:start": "1" },
+        cellar: { "param:a": "1", "param:b": "2", "store:x": "1", "visits:start": "1", "visits:hall": "1" },
+      },
+    },
+    {
+      named: "the last lap of a scene that diverts to its own top",
+      lines: ["store x = 0", "scene track", "  x += 1", "  if x < 3 then", "    -> track", "  end", "  Lap {x}.", "end"],
+      from: "x += 1",
+      shows: "Lap 3.",
+      brought: { track: { "store:x": "2" } },
+    },
+    {
+      named: "a tunnel that returns after the start line, but not the one before it",
+      lines: ["store x = 0", "scene start", "  -> before ->", "  x += 1", "  -> aside ->", "  Back with {x}.", "end", "scene before", "  x += 10", "  Passed.", "  ->->", "end", "scene aside", "  x += 100", "  ->->", "end"],
+      from: "  x += 1",
+      shows: "Back with 111.",
+      brought: { aside: { "store:x": "11", "visits:start": "1", "visits:before": "1" } },
+    },
+    {
+      named: "no scene for a tunnel before the start line or a divert after the first shown line",
+      lines: ["scene start", "  -> before ->", "  Shown.", "  -> cellar", "end", "scene before", "  Passed.", "  ->->", "end", "scene cellar", "  Dark.", "end"],
+      from: "Shown.",
+      shows: "Shown.",
+      brought: {},
+    },
+  ])("hold $named, where the run goes there before its first shown line", async ({ lines, from, shows, brought }) => {
+    const { game } = playing(lines, { from });
+    const broughtBy = () =>
+      Object.fromEntries(Object.entries(game.playedArrivals()).map(([scene, { values }]) => [scene, values]));
+    expect(shownText(game)).toContain(shows);
+    expect(broughtBy()).toEqual(brought);
+    game.clickedToContinue();
+    if ((await game.rollBack("beat")).moved) {
+      expect(broughtBy()).toMatchObject(brought);
+    }
+    const off = playing(lines, { from, recordsSceneArrivals: false });
+    expect(shownText(off.game)).toBe(shownText(playing(lines, { from }).game));
+    expect(off.game.playedArrivals()).toEqual({});
+  });
+
+  test("are not read on the way to the line a run starts on", () => {
+    const lines = ["scene start", "  -> aside ->", "  -> aside ->", "  Shown.", "end", "scene aside", "  Passed.", "  ->->", "end"];
+    const { game } = gameOf(lines);
+    game.setStartFrom({ file: URI, line: lineWith(lines, "Shown.") });
+    const reads = vi.spyOn(game.vm, "saveValues");
+    game.simulate();
+    expect(game.simulation).toBe("success");
+    expect(reads).not.toHaveBeenCalled();
+    game.start();
+    expect(game.playedArrivals()).toEqual({});
   });
 
   test("are only the new run's when the same game starts again", () => {
@@ -370,7 +436,71 @@ const ARRIVALS: readonly [ways: string, lines: readonly string[], line: string, 
   ],
 ];
 
+const bagRun = (first: string, change: string, reads: string): string[] => [
+  `store bag = ${first}`,
+  "define weapon.axe {",
+  "  store power = 4",
+  "}",
+  "define weapon.bow {",
+  "  store power = 9",
+  "}",
+  "scene start",
+  "  First.",
+  `  ${change}`,
+  "  -> cellar",
+  "end",
+  "scene cellar",
+  `  Bag ${reads}.`,
+  "end",
+];
+
 describe("a scene started with its played values", () => {
+  test("shows where the run was in the random sequence as the seed's row, and starts it over once that is forgotten", () => {
+    const lines = [
+      "scene start",
+      "  Rolled {math.random(1, 100000)}.",
+      "  -> cellar",
+      "end",
+      "scene cellar",
+      "  Here {math.random(1, 100000)}.",
+      "end",
+    ];
+    const run = playedBy(lines, "Here");
+    expect(run.played["cellar"]?.values).toEqual({ "visits:start": "1", seed: "0" });
+    expect(previewing(lines, "Here", run.played).shows).toBe(run.text);
+    const fresh = previewing(lines, "Here", {}).shows;
+    expect(fresh).not.toBe(run.text);
+    expect(previewing(lines, "Here", forgetPlayedValues(run.played, "cellar", ["visits:start"])).shows).toBe(run.text);
+    expect(previewing(lines, "Here", forgetPlayedValues(run.played, "cellar", ["seed"])).shows).toBe(fresh);
+    expect(previewing(lines, "Here", run.played, { cellar: { seed: "0" } }).shows).toBe(fresh);
+  });
+
+  test("still reads the run's turn when no name the run brought is in the script now", () => {
+    const lines = ["scene start", "  Turn {count.turns()}.", "end"];
+    const played = { start: { values: { "store:gone": "1" }, draw: 0, turn: 3 } };
+    expect(previewing(lines, "Turn", played).shows).toBe("Turn 4.");
+    expect(previewing(lines, "Turn", {}).shows).toBe("Turn 0.");
+  });
+
+  test.each([
+    ["a changed field", "{coins = 1, keys = 0}", "bag.coins = 4", "{bag.coins} {bag.keys}", { "store:bag.coins": "4" }],
+    ["two changed fields", "{coins = 1, keys = 0}", "bag = {coins = 4, keys = 2}", "{bag.coins} {bag.keys}", { "store:bag.coins": "4", "store:bag.keys": "2" }],
+    ["a field it did not have", "{coins = 1}", "bag = {coins = 4, gems = 2}", "{bag.coins} {bag.gems}", { "store:bag": "{ coins = 4, gems = 2 }" }],
+    ["a field gone", "{coins = 1, keys = 3}", "bag = {coins = 4}", "{bag.coins} {bag.keys}", { "store:bag.coins": "4", "store:bag.keys": "nil" }],
+    ["a field gone and one it did not have", "{coins = 1, keys = 3}", "bag = {coins = 1, gems = 2}", "{bag.keys} {bag.gems}", { "store:bag": "{ coins = 1, gems = 2 }" }],
+    ["a longer list", "{1, 2}", "bag = {1, 2, 3}", "{#bag}", { "store:bag": "{ 1, 2, 3 }" }],
+    ["another define", "weapon.axe", "bag = weapon.bow", "{bag.power}", { "store:bag": '{ ["$type"] = "weapon", ["$name"] = "bow" }', "store:bag.power": "9" }],
+  ])("holds a table store with %s once, and starts from its first value once that is forgotten", (_, first, change, reads, stores) => {
+    const lines = bagRun(first, change, reads);
+    const run = playedBy(lines, "Bag");
+    const values = run.played["cellar"]!.values;
+    expect(Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("store:")))).toEqual(stores);
+    expect(previewing(lines, "Bag", run.played).shows).toBe(run.text);
+    const fresh = previewing(lines, "Bag", {}).shows;
+    expect(fresh).not.toBe(run.text);
+    expect(previewing(lines, "Bag", forgetPlayedValues(run.played, "cellar", Object.keys(stores))).shows).toBe(fresh);
+  });
+
   test("shows what the run showed and forces nothing, and starts from a value set over a played one", () => {
     const { played } = playedBy(INTERROGATION, "Take your time.", ["Sit."]);
     expect(previewing(INTERROGATION, "Where were you", {}).shows).toContain("Where were you at nil?");

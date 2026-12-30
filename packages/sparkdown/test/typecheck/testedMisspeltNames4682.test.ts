@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { inScene, livingSession, reports, STRICT } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { undeclaredKey } from "../missingNames";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -12,7 +14,7 @@ const bothModes = async (text: string) => ({ strict: await reports(STRICT + HERO
 
 const inBoth = (...expected: string[]) => ({ strict: expected, default: expected });
 
-const missed = (key: string, holder: string, meant?: string) => `${key}: Key \`${key}\` not found in table \`${holder}\`.${meant ? ` Did you mean \`${meant}\`?` : ""}`;
+const missed = (key: string, holder: string, meant?: string) => `${key}: ${undeclaredKey(key, holder, meant)}`;
 
 const GRET = missed("gret", "ann", "greet");
 
@@ -53,7 +55,7 @@ describe("a misspelt name of a definition's function gets one message", () => {
   });
 
   test("where the definition's name is the misspelt one", async () => {
-    expect(await bothModes(inFunction("", "if hero.an then", "  hero.an()", "end"))).toEqual(inBoth("an: Key `an` not found in table `hero`"));
+    expect(await bothModes(inFunction("", "if hero.an then", "  hero.an()", "end"))).toEqual(inBoth(`an: ${coded("undeclared-key", { property: "an", table: "hero" })}`));
   });
 });
 
@@ -63,7 +65,7 @@ describe("a misspelt name inside a test for another name gets the same message",
     ["a call after `and`", ["local x = hero.ann.greet and hero.ann:gret(1)", "print(x)"], [GRET]],
     ["a read", ["if hero.ann.power then", "  print(hero.ann.gret)", "end"], [GRET]],
     ["a read through a local", ["local h = hero.ann", "if h.power then", "  print(h.gret)", "end"], [GRET]],
-    ["a write", ["if hero.ann.power then", "  hero.ann.gret = 1", "end"], ["gret: Cannot add property `gret` to hero `ann`. Did you mean `greet`?"]],
+    ["a write", ["if hero.ann.power then", "  hero.ann.gret = 1", "end"], [`gret: ${coded("undeclared-property-with-match", { property: "gret", owner: "hero `ann`", match: "greet" })}`]],
     ["a read in a tested block", ["if hero.ann.stats.size then", "  print(hero.ann.stats.siz, hero.ann.gret)", "end"], [missed("siz", "ann", "size"), GRET]],
     ["a call of the kind", ["if hero.greet then", "  hero:gret(1)", "end"], [missed("gret", "hero", "greet")]],
     ["another misspelt name", ["if hero.ann.gret then", "  print(hero.ann.gree)", "end"], [GRET, missed("gree", "ann", "greet")]],

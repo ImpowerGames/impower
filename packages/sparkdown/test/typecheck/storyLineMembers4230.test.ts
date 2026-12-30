@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { askSparkdown } from "./luauCompletions";
 import { inScene, ITEM, livingSession, reports, STRICT } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 const ITEM_MEMBERS = ["name", "sharpness", "tags", "timing"];
@@ -55,18 +56,18 @@ describe("an unfinished member brings no message and removes none (I-4230)", () 
   ];
 
   const typed = (found: string[]) => found.filter((report) => !report.startsWith("severity")).sort();
-  const ofCompiler = (name: string) => `${name}: Cannot find variable named \`${name}\``;
+  const ofCompiler = (name: string) => `${name}: ${coded("unresolved-variable", { name })}`;
 
   it.each([
     ["The blade {sword.} shines.", [[], [], [ofCompiler("sword")]]],
     ["The blade {1 + sword.} shines.", [[], [], [ofCompiler("sword")]]],
     ["The blade {missing.} shines.", [[ofCompiler("missing")], [ofCompiler("missing")], [ofCompiler("missing")]]],
-    ["The blade {item.missing.} shines.", [[], [], ["item.missing: Cannot find item or path named `item.missing`"]]],
+    ["The blade {item.missing.} shines.", [[], [], [`item.missing: ${coded("unresolved-path", { path: "item.missing" })}`]]],
     ["The blade {p.} shines.", [[ofCompiler("p")], [ofCompiler("p")], []]],
     ["The blade {sword:} shines.", [[], [], []]],
     ["The blade {tostring(sword:())} shines.", [[], [], [ofCompiler("sword")]]],
     ["The blade {math.floor(p.)} shines.", [[ofCompiler("p")], [ofCompiler("p")], []]],
-    ["The blade {tostring(sword.) .. sword.sharp} shines.", [["sharp: Key `sharp` not found in table `item`"], ["sharp: Key `sharp` not found in table `item`"], [ofCompiler("sword"), "sword.sharp: Cannot find item or path named `sword.sharp`"]]],
+    ["The blade {tostring(sword.) .. sword.sharp} shines.", [[`sharp: ${coded("undeclared-key", { property: "sharp", table: "item" })}`], [`sharp: ${coded("undeclared-key", { property: "sharp", table: "item" })}`], [ofCompiler("sword"), `sword.sharp: ${coded("unresolved-path", { path: "sword.sharp" })}`]]],
   ])("%s", async (line, ofLine) => {
     const without = texts("The blade shines.");
     for (const [index, text] of texts(line).entries()) {
@@ -83,7 +84,7 @@ describe("an unfinished member brings no message and removes none (I-4230)", () 
 
   it("says of an unclosed brace that its line is unfinished, and keeps quiet about the lines it swallows", async () => {
     const found = await reports(lines(ITEM, inScene("local sword = new item()", "The blade {sword.", "local n = 5", "& print(n)")));
-    expect(found.filter((report) => /Cannot find variable|sharpness|any/.test(report))).toEqual([]);
+    expect(found.filter((report) => /unresolved-variable|sharpness|any/.test(report))).toEqual([]);
     expect(found.length).toBeGreaterThan(0);
   }, LIMIT);
 
