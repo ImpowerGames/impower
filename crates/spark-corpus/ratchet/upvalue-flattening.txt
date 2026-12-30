@@ -1,0 +1,10 @@
+closure-over-do-block-local-escapes-the-block-basic-luau-line-68
+escaped-do-block-closure-called-while-frame-is-still-live
+function-args-are-properly-closed-over-basic-luau-line-65
+local-mutability-capture-then-reassign-basic-luau-line-71
+nested-closure-reads-outer-local-through-middle-fn-basic-luau-line-62
+regression-single-level-capture-still-works
+three-levels-of-nesting-share-one-cell
+upval-mutability-iife-writes-the-upval-basic-luau-line-74
+upvalue-whose-value-is-nil-still-closes-cleanly
+write-through-a-flattened-upvalue-reaches-the-original-cell

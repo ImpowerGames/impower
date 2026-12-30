@@ -1,0 +1,8 @@
+bracket-write-dot-read-basic-luau-line-49
+dot-write-bracket-read-basic-luau-line-48
+dynamic-key-through-g
+g-reads-the-global-even-when-a-local-shadows-it
+g-write-is-visible-as-a-plain-global-read
+plain-global-write-is-visible-through-g
+reading-an-absent-global-through-g-is-nil
+type-g-is-table

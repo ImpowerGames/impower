@@ -1,0 +1,17 @@
+a-block-in-the-body-declares-a-local-of-the-same-name
+a-function-statement-in-a-block-of-the-function-s-body-binds-the-name
+a-function-statement-in-a-nested-function-names-the-outer-local
+a-function-statement-in-the-function-s-body-binds-the-name
+a-function-statement-variadic-in-the-function-s-body-binds-the-name
+a-local-s-initializer-reads-the-outer-local
+a-loop-in-the-body-declares-a-variable-of-the-same-name
+a-nested-function-declares-a-local-of-the-same-name
+a-nested-function-takes-a-parameter-of-the-same-name
+a-parameter-of-the-same-name-is-the-closure-s-own
+a-returned-closure-keeps-the-outer-cell
+a-write-to-the-outer-local-beside-a-nested-local-of-its-name
+declared-after-the-read
+declared-in-a-block
+declared-in-a-function-beside-one-that-reads-the-outer-local
+declared-in-a-nested-function
+the-body-declares-a-local-of-the-same-name-after-the-read

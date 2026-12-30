@@ -1,0 +1,5 @@
+bare-multi-declaration-shadows-globals
+regression-initialized-one-line-local-if-still-works
+regression-property-path-before-is-not-a-bare-declaration
+shadows-an-existing-global-basic-luau-line-84-in-context
+write-lands-on-the-local-not-the-global

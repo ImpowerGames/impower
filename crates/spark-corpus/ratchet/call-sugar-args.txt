@@ -1,0 +1,6 @@
+f-a-1-b-2-keyed-table-call-sugar
+f-empty-table-call-sugar-on-user-fn
+f-hello-double-quoted-string-call-sugar
+f-hello-string-call-sugar-on-user-fn
+regression-type-foo-number-still-parses-as-type-alias
+type-stdlib-call-with-table-sugar-was-data-type-declaration

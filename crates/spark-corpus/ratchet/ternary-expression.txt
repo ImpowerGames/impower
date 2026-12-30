@@ -1,7 +1,9 @@
 a-bare-if-reports-it-and-keeps-what-follows
+a-call-argument
 a-condition-and-an-arm-split-inside-parentheses
 a-continuation-at-column-0-stays-in-the-expression
 a-continuation-line-after-a-bracketed-if-expression
+a-continuation-line-after-a-call-whose-last-argument-is-an-if-expression
 a-continuation-line-after-a-nested-else-arm
 a-continuation-line-after-a-returned-else-arm
 a-continuation-line-after-the-else-arm-s-value
@@ -24,6 +26,7 @@ a-then-arm-with-only-a-length-operator-reports-luau-s-errors-an-328c87fc
 a-then-arm-with-only-a-minus-reports-luau-s-errors-and-keeps-wh-d4857fb8
 a-then-arm-with-only-not-reports-luau-s-errors-and-keeps-what-follows
 a-value-on-the-line-after-then-and-else
+an-else-arm-glued-to-the-enclosing-then
 an-else-value-at-column-0-stays-in-the-expression
 an-else-value-at-column-0-that-is-a-name-stays-in-the-expression
 an-empty-else-arm-reports-luau-s-errors-and-keeps-what-follows
@@ -37,6 +40,7 @@ condition-on-its-own-line
 display-text-may-leave-out-the-else
 else-arm-on-the-next-line
 elseif-chain
+evaluates-to-the-name-s-value
 in-a-compound-assignment-followed-by-a-statement-at-column-0
 in-a-reassignment-followed-by-a-call-at-column-0
 in-a-reassignment-followed-by-a-do-block-at-column-0
@@ -48,6 +52,9 @@ in-a-reassignment-followed-by-a-while-loop-at-column-0
 in-a-reassignment-followed-by-an-if-statement-at-column-0
 in-a-reassignment-with-no-then-after-elseif-followed-by-a-reass-c676398e
 in-a-reassignment-with-no-then-yet-followed-by-a-reassignment-a-47001cee
+issue-sources-through-the-conformance-harness
+issue-sources-through-the-conformance-harness-2
+issue-sources-through-the-conformance-harness-3
 local-x-if-t-1-then-a-y-else-2-return-x-a
 local-x-if-t-then-1-y-else-2-return-x-1
 nested
@@ -62,7 +69,9 @@ no-then-before-elseif-reports-luau-s-errors-and-keeps-what-follows
 no-then-yet-reports-it-and-keeps-what-follows
 no-then-yet-right-before-the-function-s-end-keeps-the-next-function
 one-clause-per-line
+return-if-next-a-1-then-1-else-2
 return-if-true-then-a-b-else-c
 returned
 shows-its-condition-s-value
 then-and-else-at-column-0-stays-in-the-expression
+while-loop-runs-while-the-expression-is-true
