@@ -57,7 +57,7 @@ function channelOf(places: Record<string, string[]>) {
   const images = new ImageChannel(
     {
       store,
-      tree: { textElements: reach, clearReach: (target) => reach(target) },
+      tree: { textElements: reach, clearReach: (target) => reach(target), findElements: (target) => reach(target) },
       catalog: {
         contentPlaces: (target: string) => new Map([[target, [target]]]),
         markedPaths: (target: string) => [target],

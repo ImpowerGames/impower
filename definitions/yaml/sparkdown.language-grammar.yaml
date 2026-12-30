@@ -39,10 +39,6 @@ variables:
   # here.
   # referenced-from: definitions/src/language.ts
   STORY_NAME_START: (?<![0-9_\p{L}]|[0-9_\p{L}][@])
-
-  AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
-  # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
-  AFTER_LUAU_THEN: (?:(?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
   AFTER_LUAU_GLUED_THEN: (?:(?<={{LUAU_GLUED_THEN_BEHIND}})(?:(?<!{{LUAU_COMMENT_START}}.*)|(?<=^{{LUAU_LINE_CODE_BEHIND}}*then)))
   # lookaround: where a styled span's text ends in an alternator's arm: where
@@ -219,16 +215,6 @@ variables:
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
   SPARKLE_CONDITION_KEYWORDS: (?:if|elseif|match)
-  # lookaround: LuauIfBlock and LuauSparkdownIfBlock own an `if` that begins
-  # a statement, and LuauTernaryExpression one that begins a value. Both
-  # begin at the `if`, and a body tries the statement rules first, so only
-  # what comes before the `if` tells them apart: a token no statement ends
-  # with can only be followed by a value. The parent's end cannot carry the
-  # choice, and splitting the rules leaves the same `if` to both. A comment
-  # between the token and the `if` leaves the token the one the `if` follows.
-  AFTER_LUAU_TERNARY_PRECEDING_TOKEN: (?<=^{{WS}}*|{{LUAU_TERNARY_PRECEDING_TOKEN}}{{WS}}*|{{LUAU_TERNARY_PRECEDING_TOKEN}}{{LUAU_PLAIN_BLOCK_COMMENTS}})
-  AFTER_ALTERNATOR_ARM_SEPARATOR: (?<=[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
-  END_DIVERT_CLOSING_ALTERNATOR: '{{WS}}*[-][>]{{WS}}*{{LUAU_END_KEYWORDS}}(?!{{IDENTIFIER_GOES_ON}}){{WS}}*[}]'
 
 patterns:
   - { include: "#EndOfLine" }
@@ -260,7 +246,6 @@ patterns:
   - { include: "#Whitespace" }
 
 repository:
-
   SparkdownStatement:
     patterns:
       - { include: "#Choice" }

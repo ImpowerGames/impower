@@ -94,6 +94,7 @@ function motionsOf() {
       moving: () => now.moving,
       transitionsLayout: () => now.transitionsLayout,
       retiring: () => now.retiring,
+      endAnimations: (ended) => log.push(`end animations ${ended.map(({ id }) => id)}`),
       dropExits: (drops) => log.push(`drop exits ${["a", "b"].filter((id) => drops(elements[id]!))}`),
       emitSettled: async (request: RequestMessage<string, any>) => {
         log.push(`${request.method} ${request.params.settle ? "settle" : (request.params.elements ?? "")}`.trim());
@@ -449,6 +450,18 @@ describe("a line whose words wait for their box", () => {
 });
 
 describe("a line that ends early", () => {
+  test("what a line plays on other elements goes on when the next line starts, and ends when that line is settled, on what is still there", () => {
+    const t = motionsOf();
+    t.beatOf();
+    t.motions.accompany([t.elements["a"]!, t.elements["b"]!]);
+    t.beatOf(2000);
+    expect(t.log.filter((entry) => entry.startsWith("end animations"))).toEqual([]);
+    t.now.gone.add(t.elements["b"]!);
+    t.motions.settleBeat();
+    t.motions.settleBeat();
+    expect(t.log.filter((entry) => entry.startsWith("end animations"))).toEqual(["end animations a"]);
+  });
+
   test("settled, each motion settles once, its words are not waited for, and its held exits are given up", async () => {
     const t = motionsOf();
     const { beat, typesAt } = t.beatOf();

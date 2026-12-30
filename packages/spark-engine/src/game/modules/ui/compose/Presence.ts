@@ -37,6 +37,14 @@ export interface Retirement extends Departure {
   turn?: SwapTurn;
 }
 
+export interface RetirementOptions {
+  pins?: readonly string[];
+  holders?: readonly RetirementHolder[];
+  swaps?: boolean;
+  closes?: boolean;
+  moves?: boolean;
+}
+
 export interface PictureExit extends Departure {
   elements: Element[];
   epoch: number;
@@ -53,4 +61,12 @@ export interface PresenceRecord extends HeldPresence {
 export interface ElementEffect {
   element: Element;
   animations: Animation[];
+}
+
+export interface LayoutDeparture {
+  pins?: readonly string[];
+  styled: boolean;
+  effects: ElementEffect[];
+  after?: Promise<unknown>;
+  inside?: readonly Departure[];
 }
