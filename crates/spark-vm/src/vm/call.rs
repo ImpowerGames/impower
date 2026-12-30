@@ -10,8 +10,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
+use spark_program::{Address, CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId};
 
+use super::flow::Position;
 use super::frame::{FrameKind, MOST_FRAMES};
 use super::level::Callee;
 use super::link::{Linkage, Target};
@@ -42,6 +43,21 @@ pub struct Called {
     pub draws: u32,
     /// How many times the call read something the story does not hold.
     pub ambient_reads: u32,
+}
+
+/// Where the story stands when a call that catches errors begins, which is where it goes on once one is caught.
+#[derive(Clone, Copy, Debug)]
+struct Before {
+    /// How many frames the call stack holds.
+    depth: usize,
+    /// How many library functions are running.
+    callees: usize,
+    /// Where the story goes on.
+    position: Option<Position>,
+    /// The instruction that is executing.
+    executing: Option<Position>,
+    /// The address of the instruction that is executing.
+    running: Option<Address>,
 }
 
 /// A function of the script as a call enters it.
@@ -255,7 +271,7 @@ impl Story {
 
     /// Enters a function of the script with the arguments that stand on the stack from `base` on: the arguments are cut or filled with nil to the function's own number, those past it are held at once for a `...`, the variables a closure captured are put beneath them, and a frame is pushed that returns to where the story stands. The line trims what the function writes, except where a caller outside the VM called it.
     fn enter(&mut self, entered: Entered, base: usize) -> Result<(), Fault> {
-        if self.frames.depth() >= MOST_FRAMES {
+        if self.frames.depth() >= self.most(MOST_FRAMES) {
             return Err(Raised::StackOverflow.into());
         }
         let written = self.spread(base);
@@ -384,14 +400,14 @@ impl Story {
             arguments = usize::from(most);
             self.stack.truncate(base.saturating_add(arguments));
         }
+        let before = self.before();
         self.callees.push(Callee {
             value: callee,
-            depth: self.frames.depth(),
+            depth: before.depth,
         });
         let mut context = NativeContext::new(self, host, base, arguments, callee);
-        let returned = (builtin.function())(&mut context);
-        self.callees.pop();
-        let returned = returned?;
+        let returned = (builtin.function())(&mut context)?;
+        self.go_back_to(before);
         let first = self.stack.len().saturating_sub(returned).max(base);
         let result = match self.stack.get(first..).unwrap_or_default() {
             [] => Value::Void,
@@ -600,11 +616,10 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may.
+    /// The fault the function raised, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. The calls that were running when the fault was raised are then still on the call stack, so that whoever catches it can count them, and [`Story::go_back_to`] takes them off.
     pub(crate) fn call_back(&mut self, host: &mut dyn Host, arguments: usize) -> Result<(), Fault> {
         let floor = self.floor(arguments.saturating_add(1))?;
         if self.waiting.len() >= MOST_WAITING {
-            self.stack.truncate(floor);
             return Err(VmAbort::CallbackDepth {
                 limit: u32::try_from(MOST_WAITING).unwrap_or(u32::MAX),
             }
@@ -628,14 +643,40 @@ impl Story {
         if let Some(window) = window {
             self.line.resume(window);
         }
-        (self.executing, self.running) = at;
-        if done.is_err() {
-            if let Some(frame) = self.frames.unwind(depth) {
-                self.position = frame.return_to;
-            }
-            self.stack.truncate(floor);
+        if done.is_ok() {
+            (self.executing, self.running) = at;
         }
         done
+    }
+
+    /// Where the story stands now, for [`Story::go_back_to`].
+    fn before(&self) -> Before {
+        Before {
+            depth: self.frames.depth(),
+            callees: self.callees.len(),
+            position: self.position,
+            executing: self.executing,
+            running: self.running,
+        }
+    }
+
+    /// Takes every call that began since `before` off the call stack, those that an error left there among them, and goes on where the story then stood.
+    fn go_back_to(&mut self, before: Before) {
+        self.callees.truncate(before.callees);
+        self.executing = before.executing;
+        self.running = before.running;
+        if self.frames.unwind(before.depth).is_some() {
+            self.position = before.position;
+        }
+    }
+
+    /// How many the story may hold of something it holds `most` of at once: an eighth more while the function that handles an error runs, so that it can run where the error is that `most` were held.
+    pub(super) const fn most(&self, most: usize) -> usize {
+        if self.handling {
+            most.saturating_add(most / 8)
+        } else {
+            most
+        }
     }
 
     /// Executes instructions until the call stack is back to `depth` frames, which is when the function the VM entered above them has returned.
@@ -683,20 +724,48 @@ impl Story {
             })
     }
 
-    /// Calls a function for a library function, and catches a script error it raises: the value that was raised then stands at `floor` of the stack, where the function stood.
+    /// Calls a function for a library function, and catches a script error it raises: the value that was raised then stands at `floor` of the stack, where the function stood. Where there is a `handler`, what it returns for the value stands there instead. The handler runs while the calls that the error left are still on the call stack.
     pub(crate) fn call_back_protected(
         &mut self,
         host: &mut dyn Host,
         arguments: usize,
         floor: usize,
+        handler: Option<Value>,
     ) -> Result<Protected, VmAbort> {
+        let before = self.before();
         match self.call_back_for_library(host, arguments) {
             Ok(()) => Ok(Protected::Returned(self.spread(floor))),
             Err(Fault::ScriptError(error)) => {
                 let raised = self.raised_value(&error);
+                let caught = match handler {
+                    Some(handler) => self.handled(host, handler, raised)?,
+                    None => raised,
+                };
+                self.go_back_to(before);
                 self.stack.truncate(floor);
-                self.stack.push(raised);
+                self.stack.push(caught);
                 Ok(Protected::Raised)
+            }
+            Err(Fault::VmAbort(abort)) => Err(abort),
+        }
+    }
+
+    /// The first value that `handler` returns for `raised`, the value of an error, or Luau's message for a handler that raises an error itself.
+    fn handled(
+        &mut self,
+        host: &mut dyn Host,
+        handler: Value,
+        raised: Value,
+    ) -> Result<Value, VmAbort> {
+        let around = mem::replace(&mut self.handling, true);
+        self.stack.extend([handler, raised]);
+        let returned = self.call_for_value(host, 1);
+        self.handling = around;
+        match returned {
+            Ok(value) => Ok(value),
+            Err(Fault::ScriptError(_)) => {
+                let message = self.heap.intern(b"error in error handling");
+                Ok(Value::String(message))
             }
             Err(Fault::VmAbort(abort)) => Err(abort),
         }

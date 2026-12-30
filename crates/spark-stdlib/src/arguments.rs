@@ -16,17 +16,17 @@ pub(crate) fn number(context: &NativeContext<'_>, index: usize) -> Result<f64, N
     number.ok_or_else(|| mistyped(context, index, "number"))
 }
 
-/// The whole part of a number, as `luaL_checkinteger` takes it. NaN is 0, and a number past what an `i64` holds is the last one on its side.
-pub(crate) fn integer(context: &NativeContext<'_>, index: usize) -> Result<i64, NativeFault> {
-    number(context, index).map(|number| number as i64)
+/// The whole part of a number, as `luaL_checkinteger` takes it: a whole number of 32 bits. NaN is 0, and a number past what 32 bits hold is the last one on its side.
+pub(crate) fn integer(context: &NativeContext<'_>, index: usize) -> Result<i32, NativeFault> {
+    number(context, index).map(|number| number as i32)
 }
 
 /// The whole part of a number as [`integer`] takes it, or `otherwise` for no argument and for nil, as `luaL_optinteger` takes it.
 pub(crate) fn integer_or(
     context: &NativeContext<'_>,
     index: usize,
-    otherwise: i64,
-) -> Result<i64, NativeFault> {
+    otherwise: i32,
+) -> Result<i32, NativeFault> {
     if context.value(index).is_nil() {
         Ok(otherwise)
     } else {

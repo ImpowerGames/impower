@@ -180,6 +180,7 @@ pub(crate) struct Story {
     callback_left: Option<u64>,
     waiting: Vec<usize>,
     callees: Vec<Callee>,
+    handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
 }
@@ -321,6 +322,7 @@ impl Story {
             callback_left: None,
             waiting: Vec::new(),
             callees: Vec::new(),
+            handling: false,
             conditions: Vec::new(),
             declaring: None,
         }

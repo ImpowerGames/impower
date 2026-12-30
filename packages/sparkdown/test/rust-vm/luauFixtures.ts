@@ -288,8 +288,8 @@ local function token(v)
 end
 local function run(f, ...)
   local given = table.pack(pcall(f, ...))
-  if not given[1] and type(given[2]) == "string" then return print("! " .. given[2]) end
-  local shown = { given[1] and "=" or "!" }
+  if not given[1] and type(given[2]) == "string" and string.match(given[2], "^[ -~]*$") then return print("! " .. given[2]) end
+  local shown = { given[1] and "=" or "!!" }
   for i = 2, given.n do shown[i] = token(given[i]) end
   print(table.concat(shown, " "))
 end
@@ -310,6 +310,7 @@ export const playedLibrary = (vm: LuauVm, cases: readonly Pick<OperatorCase, "op
       .map(({ op, operands }) => `run(${[op, ...operands.map(libraryValue)].join(", ")})`);
     const run = vm([LIBRARY, ...lines].join("\n"));
     if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for a library function.`);
+    if (run.prints.length !== lines.length) throw new Error("A library function that was called printed a line of its own.");
     results.push(...run.prints);
   }
   return results;
@@ -335,7 +336,7 @@ export const parseOperatorCases = (text: string): OperatorCase[] =>
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => {
-      const at = line.search(/ [=!](?: |$)/);
+      const at = line.search(/ (?:=|!!?)(?: |$)/);
       if (at < 0) throw new Error(`The line ${JSON.stringify(line)} is no operator, its operands and what it gives.`);
       const [op, ...operands] = line.slice(0, at).split(" ");
       if (op === undefined) throw new Error(`The line ${JSON.stringify(line)} names no operator.`);
@@ -669,10 +670,10 @@ const OF_SEVERAL: readonly (readonly [name: string, operands: string])[] = [
   ...["", "0.5 0.5", "0.5 0.5 0.5", "0.5 nil 0.5", "0.5 0.5 nil", "300.7 1e9 0.3", "1e20 0.5 0.5", "-3.2 7.7 100.1", "0.1 t:", "0.1 0.1 s:x"].map(
     (operands) => ["math.noise", operands] as const,
   ),
-  ...["0", "-5", "5 1", "1 2 3", "s:x", "1 s:x", "nil"].map((operands) => ["math.random", operands] as const),
+  ...["0", "-5", "5 1", "1 2 3", "s:x", "1 s:x", "nil", "-2147483648 2147483647", "-inf inf", "5 nan"].map((operands) => ["math.random", operands] as const),
   ...["", "s:x", "nil"].map((operands) => ["math.randomseed", operands] as const),
   ...["", "nil", "false", "true", "1 2 3", "nil s:no", "false 5", "false t:", "false nil"].map((operands) => ["assert", operands] as const),
-  ...["", "s:no", "s:no 0", "s:no 1", "s:no 99", "s:no -1", "5", "5 0", "t:", "nil", "true", "s:no t:", "s:no s:0"].map(
+  ...["", "s:no", "s:no 0", "s:no 1", "s:no 99", "s:no -1", "5", "5 0", "t:", "nil", "true", "s:no t:", "s:no s:0", "5 1", "5 -1", "nan 0", "-0 0", "x:c3a900 0", "x:c3a900", "s:nil 0", "s:true", "s:table 0", "true 1"].map(
     (operands) => ["error", operands] as const,
   ),
   ...["-1", "99", "t:", "s:x"].map((operands) => ["getfenv", operands] as const),
@@ -686,7 +687,7 @@ const OF_SEVERAL: readonly (readonly [name: string, operands: string])[] = [
   ...["", "nil", "5", "f:tostring 5", "f:error s:no", "f:error t:", "f:error s:no 0", "f:pcall", "f:pcall f:error s:no", "f:select 9"].map(
     (operands) => ["pcall", operands] as const,
   ),
-  ...["", "f:tostring", "f:tostring 5", "f:tostring f:tostring 5", "f:error f:tostring s:no", "f:error f:error s:no", "f:error f:type t:", "nil f:tostring", "f:error f:pcall s:no", "f:error f:select 9"].map(
+  ...["", "f:tostring", "f:tostring 5", "f:tostring f:tostring 5", "f:error f:tostring s:no", "f:error f:error s:no", "f:error f:type t:", "nil f:tostring", "f:error f:pcall s:no", "f:error f:select 9", "f:error f:type 5 0", "f:error f:type 5", "f:error f:error 5 0", "f:select f:type 9", "5 f:tostring", "f:tostring t:"].map(
     (operands) => ["xpcall", operands] as const,
   ),
   ...["", "1", "1 1", "1 s:1", "nan nan", "0 -0", "nil nil", "t: t:", "s:a s:a"].map((operands) => ["rawequal", operands] as const),
@@ -697,7 +698,7 @@ const OF_SEVERAL: readonly (readonly [name: string, operands: string])[] = [
   ),
   ...["", "t:", "t: nil", "t: t:", "t: 1", "1 t:", "nil nil"].map((operands) => ["setmetatable", operands] as const),
   ...["", "nil", "true", "5", "-0", "1e-7", "1e21", "nan", "inf", "s:a"].map((operands) => ["tostring", operands] as const),
-  ...["t:", "t: 1 3", "t: 3 1", "t: -1 1", "t: 1 1e7", "t: 1 1e300", "t: s:x", "t: 1 t:", "s:a", ""].map((operands) => ["unpack", operands] as const),
+  ...["t:", "t: 1 3", "t: 3 1", "t: -1 1", "t: 1 1e7", "t: 1 1e300", "t: 1 7998", "t: 1 8000", "t: 1 1000000", "t: -inf inf", "t: 1e15 1e15", "t: 2147483647 1e300", "t: nan nan", "t: s:x", "t: 1 t:", "s:a", ""].map((operands) => ["unpack", operands] as const),
 ];
 const READ_IN_BASES = [
   ...["s:10", "s:0x10", "s:0X1f", "s:0x", "s:0xg", "s:zz", "s:Zz", "s:-ff", "s:+7", "s:-", "s:", "s:8", "s:1.5", "s:12", "10", "1.5", "nil", "t:"].flatMap(

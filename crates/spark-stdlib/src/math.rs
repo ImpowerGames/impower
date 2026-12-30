@@ -18,8 +18,8 @@ use crate::arguments;
 /// How many radians a degree is.
 const RADIANS_PER_DEGREE: f64 = consts::PI / 180.0;
 
-/// The number that a draw of the story's generator is divided by for `math.random()`, 2^32.
-const DRAWS: f64 = 4_294_967_296.0;
+/// How many numbers a draw of the story's generator is one of: the whole numbers from 1 to this one.
+const DRAWS: f64 = 2_147_483_646.0;
 
 /// Holds each function and each constant of this module in `library`, under the name a program knows it by.
 pub(crate) fn define(library: &mut Library) {
@@ -234,8 +234,6 @@ fn isnan(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn ldexp(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let number = arguments::number(context, 0)?;
     let exponent = arguments::integer(context, 1)?;
-    let bound = i64::from(i32::MAX);
-    let exponent = i32::try_from(exponent.clamp(-bound, bound)).unwrap_or(0);
     context.push(Value::Number(libm::ldexp(number, exponent)));
     Ok(1)
 }
@@ -357,12 +355,12 @@ fn unsigned(number: f64) -> u32 {
     whole as u32
 }
 
-/// `math.random()` returns a number from 0 up to 1, `math.random(most)` a whole number from 1 to `most`, and `math.random(least, most)` one from `least` to `most`, each from one draw of the story's generator. A range that holds no number raises an error, and nothing is drawn.
+/// `math.random()` returns a number from 0 up to 1 and never 1 itself, `math.random(most)` a whole number from 1 to `most`, and `math.random(least, most)` one from `least` to `most`, each from one draw of the story's generator. A range that holds no number raises an error, as does the one that holds every whole number of 32 bits, and nothing is drawn.
 fn random(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let (least, most) = match context.arguments() {
         0 => {
-            let drawn = f64::from(context.draw());
-            context.push(Value::Number(drawn / DRAWS));
+            let drawn = context.draw().saturating_sub(1);
+            context.push(Value::Number(f64::from(drawn) / DRAWS));
             return Ok(1);
         }
         1 => (1, arguments::integer(context, 0)?),
@@ -376,17 +374,18 @@ fn random(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let last = context.arguments().saturating_sub(1);
         return Err(arguments::refused(context, last, "interval is empty"));
     }
-    let numbers = i128::from(most) - i128::from(least) + 1;
-    let place = i128::from(context.draw()) % numbers;
-    let drawn = i128::from(least) + place;
-    context.push(Value::Number(drawn as f64));
+    let Some(numbers) = most.abs_diff(least).checked_add(1) else {
+        return Err(arguments::refused(context, 1, "interval is too large"));
+    };
+    let place = context.draw() % numbers;
+    context.push(Value::Number(f64::from(least) + f64::from(place)));
     Ok(1)
 }
 
-/// `math.randomseed(seed)` seeds the story's generator with the whole part of `seed`, so that every draw after it follows from the seed.
+/// `math.randomseed(seed)` seeds the story's generator with the whole part of `seed`, so that every draw after it follows from the seed. The generator takes a seed of 64 bits, so two times in milliseconds are two seeds.
 fn randomseed(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let seed = arguments::integer(context, 0)?;
-    context.seed(seed);
+    let seed = arguments::number(context, 0)?;
+    context.seed(seed as i64);
     Ok(0)
 }
 
@@ -520,6 +519,18 @@ mod tests {
         (called.values, called.draws)
     }
 
+    /// What `math.random()` returns first after the seed `seed`.
+    fn first_after(seed: f64) -> SurfaceValue {
+        let code = [
+            Code::Num(seed),
+            Code::call_std("math.randomseed", 1),
+            Code::Pop,
+            Code::call_std("math.random", 0),
+            Code::Return,
+        ];
+        returned(&[], &code).unwrap().remove(0)
+    }
+
     #[test]
     fn a_random_number_is_the_story_s_next_draw_brought_into_the_range() {
         let brought = |into: fn(f64) -> f64| ([48_271.0, 182_654_065.0].map(into).map(number), 2);
@@ -528,10 +539,13 @@ mod tests {
             (<[SurfaceValue; 2]>::try_from(values).unwrap(), draws)
         };
 
-        assert_eq!(drawn(&[]), brought(|draw| draw / 4_294_967_296.0));
+        assert_eq!(drawn(&[]), brought(|draw| (draw - 1.0) / 2_147_483_646.0));
         assert_eq!(drawn(&[6.0]), brought(|draw| draw % 6.0 + 1.0));
         assert_eq!(drawn(&[-3.0, 3.9]), brought(|draw| draw % 7.0 - 3.0));
-        assert_eq!(drawn(&[f64::NEG_INFINITY, f64::INFINITY]).1, 2);
+        assert_eq!(
+            drawn(&[f64::NEG_INFINITY, 2_147_483_646.0]),
+            brought(|draw| draw - 2_147_483_648.0)
+        );
     }
 
     #[test]
@@ -544,6 +558,23 @@ mod tests {
         ];
 
         assert_eq!(called(&[], &code).unwrap().draws, 0);
+    }
+
+    #[test]
+    fn a_random_number_from_0_to_1_is_0_for_the_lowest_draw_and_below_1_for_the_highest() {
+        assert_eq!(first_after(1_899_818_559.0), number(0.0));
+        assert_eq!(
+            first_after(247_665_088.0),
+            number(2_147_483_645.0 / 2_147_483_646.0)
+        );
+    }
+
+    #[test]
+    fn two_seeds_past_32_bits_draw_two_numbers() {
+        assert_ne!(
+            first_after(1_779_148_800_000.0),
+            first_after(1_779_148_800_001.0)
+        );
     }
 
     #[test]

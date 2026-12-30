@@ -116,6 +116,7 @@ impl Story {
         self.previous = None;
         self.paused = false;
         self.stack.clear();
+        self.callees.clear();
         self.frames.reset();
     }
 
@@ -124,6 +125,7 @@ impl Story {
         self.position = None;
         self.paused = false;
         self.stack.clear();
+        self.callees.clear();
         self.frames.reset();
     }
 

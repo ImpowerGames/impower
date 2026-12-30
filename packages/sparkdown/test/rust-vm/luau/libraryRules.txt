@@ -1630,6 +1630,9 @@ math.random 1 2 3 ! wrong number of arguments
 math.random s:x ! invalid argument #1 to 'random' (number expected, got string)
 math.random 1 s:x ! invalid argument #2 to 'random' (number expected, got string)
 math.random nil ! invalid argument #1 to 'random' (number expected, got nil)
+math.random -2147483648 2147483647 ! invalid argument #2 to 'random' (interval is too large)
+math.random -inf inf ! invalid argument #2 to 'random' (interval is too large)
+math.random 5 nan ! invalid argument #2 to 'random' (interval is empty)
 math.randomseed ! missing argument #1 to 'randomseed' (number expected)
 math.randomseed s:x ! invalid argument #1 to 'randomseed' (number expected, got string)
 math.randomseed nil ! invalid argument #1 to 'randomseed' (number expected, got nil)
@@ -1642,19 +1645,29 @@ assert nil s:no ! no
 assert false 5 ! 5
 assert false t: ! invalid argument #2 to 'assert' (string expected, got table)
 assert false nil ! assertion failed!
-error ! nil
+error !! nil
 error s:no ! no
 error s:no 0 ! no
 error s:no 1 ! no
 error s:no 99 ! no
 error s:no -1 ! no
 error 5 ! 5
-error 5 0 ! 5
-error t: ! table
-error nil ! nil
-error true ! true
+error 5 0 !! 5
+error t: !! table
+error nil !! nil
+error true !! true
 error s:no t: ! invalid argument #2 to 'error' (number expected, got table)
 error s:no s:0 ! no
+error 5 1 ! 5
+error 5 -1 !! 5
+error nan 0 !! nan
+error -0 0 !! -0
+error x:c3a900 0 !! x:c3a900
+error x:c3a900 !! x:c3a900
+error s:nil 0 ! nil
+error s:true ! true
+error s:table 0 ! table
+error true 1 !! true
 getfenv -1 ! invalid argument #1 to 'getfenv' (level must be non-negative)
 getfenv 99 ! invalid argument #1 to 'getfenv' (invalid level)
 getfenv t: ! invalid argument #1 to 'getfenv' (number expected, got table)
@@ -1736,6 +1749,12 @@ xpcall f:error f:type t: = false s:table
 xpcall nil f:tostring = false x:617474656d707420746f2063616c6c2061206e696c2076616c7565
 xpcall f:error f:pcall s:no = false false
 xpcall f:error f:select 9 = false nil
+xpcall f:error f:type 5 0 = false s:number
+xpcall f:error f:type 5 = false s:string
+xpcall f:error f:error 5 0 = false x:6572726f7220696e206572726f722068616e646c696e67
+xpcall f:select f:type 9 = true
+xpcall 5 f:tostring = false x:617474656d707420746f2063616c6c2061206e756d6265722076616c7565
+xpcall f:tostring t: ! invalid argument #2 to 'xpcall' (function expected, got table)
 rawequal ! missing argument #1
 rawequal 1 ! missing argument #2
 rawequal 1 1 = true
@@ -1797,6 +1816,13 @@ unpack t: 3 1 =
 unpack t: -1 1 = nil nil nil
 unpack t: 1 1e7 ! too many results to unpack
 unpack t: 1 1e300 ! too many results to unpack
+unpack t: 1 7998 ! too many results to unpack
+unpack t: 1 8000 ! too many results to unpack
+unpack t: 1 1000000 ! too many results to unpack
+unpack t: -inf inf ! too many results to unpack
+unpack t: 1e15 1e15 = nil
+unpack t: 2147483647 1e300 = nil
+unpack t: nan nan = nil
 unpack t: s:x ! invalid argument #2 to 'unpack' (number expected, got string)
 unpack t: 1 t: ! invalid argument #3 to 'unpack' (number expected, got table)
 unpack s:a ! invalid argument #1 to 'unpack' (table expected, got string)

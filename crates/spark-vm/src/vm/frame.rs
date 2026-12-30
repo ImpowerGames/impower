@@ -184,9 +184,9 @@ impl Frames {
         last
     }
 
-    /// Opens a scope in the newest frame. `false` when the call stack holds as many scopes as it can.
-    pub(crate) fn begin_scope(&mut self) -> bool {
-        if self.scopes.len() >= MOST_SCOPES {
+    /// Opens a scope in the newest frame. `false` when the call stack holds `most` scopes, which is as many as it can.
+    pub(crate) fn begin_scope(&mut self, most: usize) -> bool {
+        if self.scopes.len() >= most {
             return false;
         }
         self.scopes.push(self.locals.len());
@@ -311,7 +311,7 @@ mod tests {
     use alloc::boxed::Box;
     use alloc::vec::Vec;
 
-    use super::{BlockEntry, FrameKind, Frames};
+    use super::{BlockEntry, FrameKind, Frames, MOST_SCOPES};
     use crate::heap::{Heap, StringId};
     use crate::value::Value;
     use crate::vm::place::Mark;
@@ -340,7 +340,7 @@ mod tests {
         let mut frames = Frames::default();
 
         frames.declare(x, 0, Value::Number(1.0));
-        assert!(frames.begin_scope());
+        assert!(frames.begin_scope(MOST_SCOPES));
         frames.declare(x, 0, Value::Number(2.0));
         frames.declare(y, 0, Value::Bool(true));
         assert_eq!(held(&frames, x), Some(Value::Number(2.0)));
@@ -359,7 +359,7 @@ mod tests {
         let returned = Value::Tuple(heap.new_tuple(Vec::new()));
 
         frames.declare(x, 0, extras);
-        assert!(frames.begin_scope());
+        assert!(frames.begin_scope(MOST_SCOPES));
         frames.declare(y, 0, Value::Nil);
         assert!(frames.holds(extras));
         assert!(!frames.holds(returned), "another value that holds none");
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(read(&frames, &listed(&[2, 0])), Some(number(12.0)));
         assert_eq!(read(&frames, &Mark::Global), None);
 
-        assert!(frames.begin_scope());
+        assert!(frames.begin_scope(MOST_SCOPES));
         frames.declare(x, 1, number(21.0));
         assert_eq!(read(&frames, &Mark::Deepest(2)), Some(number(21.0)));
         assert_eq!(read(&frames, &Mark::Deepest(1)), Some(number(21.0)));
@@ -502,8 +502,8 @@ mod tests {
         frames.end_scopes();
         assert_eq!(held(&frames, x), Some(Value::Bool(true)));
 
-        frames.begin_scope();
-        frames.begin_scope();
+        frames.begin_scope(MOST_SCOPES);
+        frames.begin_scope(MOST_SCOPES);
         frames.declare(y, 0, Value::Bool(false));
         frames.end_scopes();
 

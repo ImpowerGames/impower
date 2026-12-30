@@ -2,6 +2,7 @@ a-builtin-does-not-equal-a-named-function
 a-closure-does-not-equal-a-named-function
 a-constructor-that-starts-with-nil-has-its-full-length
 a-constructor-with-nil-in-its-middle-has-its-full-length
+a-level-counts-from-the-handler-of-xpcall-through-the-calls-tha-27d94d87
 a-library-function-read-by-its-name-stays-the-library-s-after-a-f9093a0f
 a-library-function-read-by-its-name-stays-the-library-s-after-i-2ec7fdc4
 a-library-held-in-a-local-gives-its-functions
@@ -26,10 +27,12 @@ a-read-of-a-userdata-with-an-empty-metatable-raises-an-error
 a-read-of-a-userdata-with-no-index-raises-an-error-whatever-its-namecall
 a-write-of-a-new-global-goes-to-the-newindex-of-the-globals-table
 error-at-level-0-and-level-1-raise-different-messages
+error-at-level-0-raises-a-number-as-a-number
 error-at-level-0-raises-the-bare-message
 error-at-level-2-counts-through-a-metamethod
 error-at-level-2-in-a-function-that-pcall-calls-raises-the-bare-message
 error-at-level-2-names-the-place-of-the-call-that-reached-it
+math-random-with-no-arguments-gives-numbers-on-both-sides-of-a-half
 next-visits-each-global-of-the-script-once-while-the-walk-clears-them
 pairs-visits-each-global-of-the-script-once
 print-joins-its-arguments-with-a-tab

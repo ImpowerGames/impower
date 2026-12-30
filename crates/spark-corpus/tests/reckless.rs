@@ -105,6 +105,30 @@ fn protect(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(returned + 1)
 }
 
+/// Calls its first argument with those after the second, which handles the error it raises.
+fn handle(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let Some(arguments) = context.arguments().checked_sub(2) else {
+        return Err(context.error("missing argument #2"));
+    };
+    let (function, handler) = (context.value(0), context.value(1));
+    context.set(0, handler);
+    context.set(1, function);
+    let returned = match context.call_handled(arguments, handler)? {
+        Protected::Returned(returned) => returned,
+        Protected::Raised => 1,
+    };
+    Ok(returned + 1)
+}
+
+/// Calls its first argument, and goes on whether or not it raised an error.
+fn ignore(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.push(context.value(0));
+    let _ = context.call(0);
+    context.push(context.value(0));
+    let returned = context.call(0).unwrap_or(0);
+    Ok(returned)
+}
+
 fn raise(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let raised = context.value(0);
     Err(match context.bytes(raised) {
@@ -213,8 +237,10 @@ fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// The library functions a packed program of these tests calls by name.
-const LIBRARY: [&str; 16] = [
+const LIBRARY: [&str; 18] = [
     "pcall",
+    "xpcall",
+    "ignore",
     "error",
     "setmetatable",
     "getmetatable",
@@ -235,6 +261,8 @@ const LIBRARY: [&str; 16] = [
 fn library() -> Arc<Library> {
     let functions = [
         Builtin::new(protect),
+        Builtin::new(handle),
+        Builtin::new(ignore),
         Builtin::new(raise),
         Builtin::new(give_metatable),
         Builtin::new(metatable_of),

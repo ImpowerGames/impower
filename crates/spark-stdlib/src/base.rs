@@ -26,8 +26,8 @@ const IPAIRS_STEP: &str = "__ipairs_step";
 /// The step of a `for` loop through a table, which goes by the keys the table held when the loop began.
 const LOOP_STEP: &str = "__loop_step";
 
-/// The most values `unpack` gives, which is how many a script's stack holds.
-const MOST_UNPACKED: i64 = 1_000_000;
+/// The most slots `unpack` fills, its arguments among them, which is how many a function of Luau's library may.
+const MOST_SLOTS: usize = 8_000;
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
@@ -126,12 +126,13 @@ fn joined(context: &mut NativeContext<'_>) -> Result<Vec<u8>, NativeFault> {
     Ok(line)
 }
 
-/// `error(message, level)` raises its first argument. A string or a number is a message, which begins with the script and the line of the call that `level` counts to, 1 where there is none: the function that called `error`. At level 0 it is raised as it is, and so is any other value.
+/// `error(message, level)` raises its first argument. A string or a number is a message, which begins with the script and the line of the call that `level` counts to, 1 where there is none: the function that called `error`. At level 0 and below it is raised as it is, a number as a number, and so is any other value.
 fn error(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let level = arguments::integer_or(context, 1, 1)?;
     let raised = context.value(0);
     let level = usize::try_from(level).unwrap_or(0);
-    Err(match context.string_bytes(raised) {
+    let message = context.string_bytes(raised).filter(|_| level > 0);
+    Err(match message {
         Some(message) => context.error_from(level, &message),
         None => ScriptError::value(raised).into(),
     })
@@ -162,7 +163,7 @@ fn pcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(returned.saturating_add(1))
 }
 
-/// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised.
+/// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised. The handler runs where the error was raised, with the calls that led there still running.
 fn xpcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let handler = context.value(1);
     if context.type_name(handler) != "function" {
@@ -172,27 +173,12 @@ fn xpcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     context.set(0, handler);
     context.set(1, function);
     let passed = context.arguments().saturating_sub(2);
-    if let Protected::Returned(returned) = context.call_protected(passed)? {
-        context.set(0, Value::Bool(true));
-        return Ok(returned.saturating_add(1));
-    }
-    let raised = context.pop();
-    context.push(Value::Bool(false));
-    context.push(handler);
-    context.push(raised);
-    let handled = match context.call_protected(1)? {
-        Protected::Returned(returned) => {
-            let handled = context.value(2);
-            context.truncate(2);
-            if returned == 0 { Value::Nil } else { handled }
-        }
-        Protected::Raised => {
-            context.pop();
-            context.string(b"error in error handling")
-        }
+    let (held, returned) = match context.call_handled(passed, handler)? {
+        Protected::Returned(returned) => (true, returned),
+        Protected::Raised => (false, 1),
     };
-    context.push(handled);
-    Ok(2)
+    context.set(0, Value::Bool(held));
+    Ok(returned.saturating_add(1))
 }
 
 /// `select(n, ...)` returns its arguments from the one numbered `n` after the first, counted from the end where `n` is negative, and `select("#", ...)` how many there are.
@@ -205,7 +191,7 @@ fn select(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Ok(1);
     }
     let first = arguments::integer(context, 0)?;
-    let held = i64::try_from(given).unwrap_or(i64::MAX);
+    let held = i32::try_from(given).unwrap_or(i32::MAX);
     let first = if first < 0 {
         held.saturating_add(first)
     } else {
@@ -217,22 +203,23 @@ fn select(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(usize::try_from(held.saturating_sub(first)).unwrap_or(0))
 }
 
-/// `unpack(list, first, last)` returns the values the table itself holds under the whole numbers from `first`, or 1, to `last`, or the table's length.
+/// `unpack(list, first, last)` returns the values the table itself holds under the whole numbers from `first`, or 1, to `last`, or the table's length. More than the function's slots have room for raise an error.
 pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let list = arguments::table(context, 0)?;
     let first = arguments::integer_or(context, 1, 1)?;
     let length = context.length(list);
-    let last = arguments::integer_or(context, 2, i64::try_from(length).unwrap_or(i64::MAX))?;
+    let last = arguments::integer_or(context, 2, i32::try_from(length).unwrap_or(i32::MAX))?;
     if first > last {
         return Ok(0);
     }
-    if last.saturating_sub(first) >= MOST_UNPACKED {
+    let given = last.abs_diff(first) as usize;
+    if context.slots().saturating_add(given) >= MOST_SLOTS {
         return Err(context.error("too many results to unpack"));
     }
     for key in first..=last {
-        context.push(context.raw_get(list, Value::Number(key as f64)));
+        context.push(context.raw_get(list, Value::Number(f64::from(key))));
     }
-    Ok(usize::try_from(last.saturating_sub(first).saturating_add(1)).unwrap_or(0))
+    Ok(given.saturating_add(1))
 }
 
 /// `rawequal(a, b)` returns whether the two are the same value, and asks no `__eq`.
@@ -360,11 +347,11 @@ fn walk(
     Ok(3)
 }
 
-/// The step of the walk that `ipairs` hands out: returns the key after its second argument with the value the table itself holds under it, or nothing where it holds none.
+/// The step of the walk that `ipairs` hands out: returns the key after its second argument with the value the table itself holds under it, or nothing where it holds none. The key after the last whole number of 32 bits is the first.
 fn ipairs_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let after = arguments::integer(context, 1)?;
     let table = arguments::table(context, 0)?;
-    let key = Value::Number(after.saturating_add(1) as f64);
+    let key = Value::Number(f64::from(after.wrapping_add(1)));
     let value = context.raw_get(table, key);
     if value.is_nil() {
         return Ok(0);
@@ -573,6 +560,31 @@ mod tests {
         }
         code.extend([Code::Pack(3), Code::Return]);
         returned(&[three()], &code).unwrap()
+    }
+
+    #[test]
+    fn a_handler_runs_where_the_calls_that_overflowed_the_stack_still_are() {
+        let deep =
+            Function::named("deep").body(&[Code::call("deep", 0), Code::Unpack(1), Code::Return]);
+        let handled_by = |handler: &str| {
+            let code = [
+                Code::get("deep"),
+                Code::get(handler),
+                Code::call_std("xpcall", 2),
+                Code::Return,
+            ];
+            returned(&[deep.clone(), three()], &code)
+        };
+        let failed = SurfaceValue::Bool(false);
+
+        assert_eq!(
+            handled_by("three"),
+            Ok(Vec::from([failed.clone(), number(7.0)]))
+        );
+        assert_eq!(
+            handled_by("deep"),
+            Ok(Vec::from([failed, text("error in error handling")]))
+        );
     }
 
     #[test]

@@ -111,6 +111,7 @@ impl Story {
             let diagnostic = self.diagnostic_of(&fault);
             errors.push(self.declared_by(declaring, diagnostic));
             self.aborted = None;
+            self.callees.clear();
             self.frames.unwind(depth);
             self.frames.end_scopes();
             self.line.clear();

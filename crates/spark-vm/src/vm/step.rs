@@ -16,7 +16,7 @@ use spark_program::{
 };
 
 use super::flow::{Next, Position, Standing};
-use super::frame::BlockEntry;
+use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Raised, Severity};
@@ -284,7 +284,7 @@ impl Story {
         self.note_address(next.address);
         let done = self.execute(host, next.instruction);
         let done = done.and_then(|()| {
-            if self.stack.len() > MOST_VALUES {
+            if self.stack.len() > self.most(MOST_VALUES) {
                 Err(Raised::StackOverflow.into())
             } else {
                 Ok(())
@@ -643,7 +643,7 @@ impl Story {
 
     /// `BeginScope`: opens a scope of local variables.
     fn begin_scope(&mut self) -> Result<(), Fault> {
-        if self.frames.begin_scope() {
+        if self.frames.begin_scope(self.most(MOST_SCOPES)) {
             Ok(())
         } else {
             Err(Raised::StackOverflow.into())

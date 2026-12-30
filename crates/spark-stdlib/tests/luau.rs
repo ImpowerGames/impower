@@ -1,6 +1,6 @@
 //! The library's functions held to what the official Luau VM returns and raises for the same calls.
 //!
-//! `packages/sparkdown/test/rust-vm/luau/libraryRules.txt` holds one call on each line: a function, its arguments, and after ` = ` the values Luau returns or after ` ! ` what it raises. `docs/engine/rust-vm.md` describes the file. Each call is made from a script through `pcall`, as the recorder makes it in Luau, so an error reads without a place.
+//! `packages/sparkdown/test/rust-vm/luau/libraryRules.txt` holds one call on each line: a function, its arguments, and after ` = ` the values Luau returns, after ` ! ` the message it raises, or after ` !! ` any other value it raises. `docs/engine/rust-vm.md` describes the file. Each call is made from a script through `pcall`, as the recorder makes it in Luau, so an error reads without a place.
 
 #![cfg(test)]
 
@@ -90,12 +90,13 @@ fn token(context: &NativeContext<'_>, value: Value) -> String {
 /// `shown(...)`: what a case writes for the values that `pcall` returned.
 fn shown(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let held = context.value(0) == Value::Bool(true);
-    let raised = context.bytes(context.value(1));
-    let line = match raised.filter(|_| !held) {
-        Some(message) => format!("! {}", String::from_utf8_lossy(message)),
+    let is_message = |bytes: &&[u8]| !held && bytes.iter().all(|byte| (b' '..=b'~').contains(byte));
+    let message = context.bytes(context.value(1)).filter(is_message);
+    let line = match message {
+        Some(message) => format!("! {}", str::from_utf8(message).unwrap()),
         None => {
             let values = (1..context.arguments()).map(|index| token(context, context.value(index)));
-            let mark = if held { "=" } else { "!" };
+            let mark = if held { "=" } else { "!!" };
             let shown: Vec<String> = [mark.to_owned()].into_iter().chain(values).collect();
             shown.join(" ")
         }
@@ -136,11 +137,14 @@ fn answers(calls: &[&str]) -> Vec<String> {
     answers.collect()
 }
 
-/// Whether two answers are each one number, with no double between them.
+/// Whether two answers are each one finite number, with no double between them.
 fn is_within_one_place(given: &str, recorded: &str) -> bool {
     let number = |answer: &str| read_number(answer.strip_prefix("= ")?.as_bytes());
     match (number(given), number(recorded)) {
-        (Some(given), Some(recorded)) => given.to_bits().abs_diff(recorded.to_bits()) == 1,
+        (Some(given), Some(recorded)) => {
+            let are_finite = given.is_finite() && recorded.is_finite();
+            are_finite && given.to_bits().abs_diff(recorded.to_bits()) == 1
+        }
         _ => false,
     }
 }
@@ -150,7 +154,7 @@ fn a_library_function_gives_what_the_official_luau_vm_gives_for_every_recorded_c
     let cases: Vec<(&str, &str)> = LIBRARY_RULES
         .lines()
         .map(|line| {
-            let marks = [" = ", " ! ", " ="];
+            let marks = [" = ", " !! ", " ! ", " ="];
             let at = marks.iter().find_map(|mark| line.find(mark)).unwrap();
             let (call, recorded) = line.split_at(at);
             (call, recorded.trim_start())

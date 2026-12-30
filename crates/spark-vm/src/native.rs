@@ -838,7 +838,7 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// # Errors
     ///
-    /// The [`NativeFault`] the call raised, which the function passes on, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
+    /// The [`NativeFault`] the call raised, which the function returns at once, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
     pub fn call(&mut self, arguments: usize) -> Result<usize, NativeFault> {
         let floor = self.call_floor(arguments)?;
         self.story.call_back_for_library(self.host, arguments)?;
@@ -852,7 +852,19 @@ impl<'vm> NativeContext<'vm> {
     /// The [`VmAbort`] the call raised, which nothing catches, and a [`VmAbort`] when the function and its arguments are not all there.
     pub fn call_protected(&mut self, arguments: usize) -> Result<Protected, VmAbort> {
         let floor = self.call_floor(arguments)?;
-        self.story.call_back_protected(self.host, arguments, floor)
+        let story = &mut self.story;
+        story.call_back_protected(self.host, arguments, floor, None)
+    }
+
+    /// Calls a function as [`NativeContext::call_protected`] does, and calls `handler`, a function in a slot that stays, with the value of a [`ScriptError`] it raises. The handler is called where the error was raised, so the calls that led there are still running and a level counts to them. The first value it returns, or nil, is the one on top of the slots. An error that the handler raises gives the message `error in error handling` in its place.
+    ///
+    /// # Errors
+    ///
+    /// The [`VmAbort`] the call or the handler raised, which nothing catches, and a [`VmAbort`] when the function and its arguments are not all there.
+    pub fn call_handled(&mut self, arguments: usize, handler: Value) -> Result<Protected, VmAbort> {
+        let floor = self.call_floor(arguments)?;
+        let story = &mut self.story;
+        story.call_back_protected(self.host, arguments, floor, Some(handler))
     }
 
     /// Where the stack stands below a function and its `arguments` arguments, which are the function's own slots.
@@ -1297,6 +1309,45 @@ mod tests {
         assert_eq!(
             diagnostics[0].address,
             raising.map(|chunk| chunk.address(1))
+        );
+    }
+
+    fn ignores(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        context.push(context.value(0));
+        let raised = context.call(0).is_err();
+        context.push(Value::Bool(raised));
+        Ok(1)
+    }
+
+    fn counts_calls(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let running = (0..9).take_while(|level| context.running(*level).is_some());
+        let running = running.count();
+        context.push(Value::Number(running as f64));
+        Ok(1)
+    }
+
+    #[test]
+    fn a_function_that_goes_on_after_an_error_leaves_none_of_the_calls_that_raised_it() {
+        let code = [
+            Code::get("fails"),
+            Code::call_std("ignores", 1),
+            Code::call_std("counts_calls", 0),
+            Code::Pack(2),
+            Code::Return,
+        ];
+        let mut library = fixture::library();
+        library.define("ignores", Builtin::new(ignores));
+        library.define("counts_calls", Builtin::new(counts_calls));
+        let fails = Function::named("fails").body(&[
+            Code::str("no"),
+            Code::call_std("error", 1),
+            Code::Return,
+        ]);
+        let story = fixture::story(&[fails, fixture::main(&code)]);
+
+        assert_eq!(
+            fixture::called(&mut fixture::vm_with(&story, library), "main"),
+            Ok(Vec::from([SurfaceValue::Bool(true), number(2.0)]))
         );
     }
 

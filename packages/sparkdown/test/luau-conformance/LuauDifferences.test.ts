@@ -311,6 +311,20 @@ print(blamed == raised)`,
       "true",
     ],
     [
+      "error at level 0 raises a number as a number",
+      `local _, bare = pcall(error, 5, 0) local _, placed = pcall(error, 5)
+print(type(bare) .. " " .. type(placed))`,
+      "number string",
+    ],
+    [
+      "a level counts from the handler of xpcall through the calls that raised the error",
+      `local function inner() error("nope") end local _, raised = pcall(inner)
+local function handler() return (select(2, pcall(function() error("nope", 5) end))) end
+local _, blamed = xpcall(function() inner() end, handler)
+print(blamed == raised)`,
+      "true",
+    ],
+    [
       "debug.info gives the function running at level 1",
       `local function f() return debug.info(1, "f") == f end
 print(f())`,
@@ -585,6 +599,23 @@ print(t[1] .. t[2] .. tostring(t[3]) .. " " .. #t)`,
 local t = { [4] = "keep", "a", "b", pass("c", nil) }
 print(t[1] .. t[2] .. t[3] .. tostring(t[4]) .. " " .. #t)`,
       "abcnil 3",
+    ],
+  ]);
+});
+
+describe("a random number from 0 to 1", () => {
+  checks([
+    [
+      "math.random with no arguments gives numbers on both sides of a half",
+      `math.randomseed(7)
+local within, high = true, false
+for _ = 1, 100 do
+  local drawn = math.random()
+  within = within and drawn >= 0 and drawn < 1
+  high = high or drawn >= 0.5
+end
+print(within and high)`,
+      "true",
     ],
   ]);
 });
