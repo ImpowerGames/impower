@@ -62,7 +62,8 @@ export class PresenceRequests {
     this.hiding.delete(element);
     this._host.leaving.restore(element);
     const old = continues ? this._host.element(continues) : undefined;
-    const presence = this._host.presence.play(element, "show", returns, undefined, old && { old, held: (el, name) => this._host.leaving.lookOf(el, name) });
+    const from = old ?? (returns ? element : undefined);
+    const presence = this._host.presence.play(element, "show", returns, undefined, from && { old: from, held: (el, name) => this._host.leaving.lookOf(el, name) });
     if (old) {
       this._host.remove(continues!);
     }

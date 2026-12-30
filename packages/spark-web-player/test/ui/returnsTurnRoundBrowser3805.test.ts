@@ -286,6 +286,45 @@ mia: [[show portrait mia@angry]] Through the window.`;
     });
   }, 60_000);
 
+  test.each([
+    ["with another picture", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest mia@angry]]"], "happy", "angry"],
+    ["with the picture it had", "guest { image }", ["[[show guest mia@happy]]", "[[hide guest]]", "[[show guest]]"], "happy", "happy"],
+    ["with the picture the line of its hide gave it", "guest { image }", ["[[show guest mia@happy]]", "[[show guest mia@angry]]\n[[hide guest]]", "[[show guest]]"], undefined, "angry"],
+    ["with new words, once `#clear` has emptied it", "content.guest #kind=dialogue #clear { text }", ["mia: <speed=0>Hello.", "", "mia: <speed=0>Again."], null, null],
+  ])("an element that a line shows again while it fades out, %s, takes its whole arrival from there (#4947)", async (_, inside, changes, hidden, shown) => {
+    const lines = changes.map((change, i) => (change.startsWith("mia:") ? change : `${change}\n<speed=0>Line ${i}.`)).join("\n");
+    const source = `${PEOPLE}
+layout main {
+  ${inside}
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+${scene(lines)}`;
+    await inPage(source, async (page) => {
+      const { shots, told } = await quickly(page, ".guest");
+      const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
+      const back = own.findIndex(({ presence }, i) => presence !== "hide" && own[i - 1]?.presence === "hide");
+      expect(back, told).toBeGreaterThan(0);
+      const old = own[back - 1]!;
+      expect(old.shown, told).toBeGreaterThan(0.05);
+      expect(old.shown, told).toBeLessThan(0.7);
+      if (hidden !== undefined) {
+        expect(old.picture, told).toBe(hidden);
+      }
+      own.slice(back).forEach((is, i) => {
+        const was = own[back + i - 1]!;
+        const fades = i === 0 ? (is.at - was.at) / LEAVE_MS : 0;
+        const arrived = ((is.at - old.at) / ARRIVE_MS) * (1 - old.shown);
+        expect(is.picture, told).toBe(shown);
+        expect(is.shown, told).toBeGreaterThan(was.shown - fades - 0.02);
+        expect(is.shown, told).toBeLessThan(old.shown + arrived + 0.05);
+      });
+      expect(own.at(-1)!.shown, told).toBe(1);
+      expect(own.at(-1)!.presence, told).toBeNull();
+    });
+  }, 60_000);
+
   test("on a page that is busy as the line starts, no frame shows both or neither", async () => {
     await inPage(stage({}), async (page) => {
       const { shots, told } = await quickly(page, ".actor", { busy: 120 });
