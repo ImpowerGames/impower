@@ -673,7 +673,7 @@ export function pendingBatchImageSrcs(
     ...new Set([
       ...pinned,
       ...(pending.later?.srcs ?? []),
-      ...[...batchOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+      ...[...pending.ops, ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
         WriteImageMessage.type.isRequest(op as RequestMessage)
           ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
               (i) =>
@@ -803,7 +803,6 @@ export default class UIManager extends Manager {
     picture: (holder) => this.pictureNamed(holder),
     sample: (holder) => this.sampleStyleImage(holder).picture,
     applying: () => this._applying > 0,
-    draws: drawsPicture,
     drawn: (instructions) => !this.morphs || !this.stageSlot() || instructions.every((each) => !drawsPicture(each) || this._prepared.has(each)),
     discard: (instructions) => this.discardPrepared(instructions),
     write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
@@ -3031,7 +3030,7 @@ export default class UIManager extends Manager {
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends;
+    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
     const all = [...ops, ...waiting];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -3075,6 +3074,10 @@ export default class UIManager extends Manager {
     }
     for (const each of bends ? this._styleBends.drawnAhead(page, ops) : []) {
       stagePrepared(each.write, each.later);
+    }
+    for (const write of this._styleBends.chooseSettled(page, params.openingPictures ?? [])) {
+      ops.push(write);
+      stagePrepared(write.params);
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
@@ -3154,7 +3157,8 @@ export default class UIManager extends Manager {
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
   ): void {
-    if (!params.settled || !params.settledPictures?.length) {
+    const settles = params.settled && params.settledPictures?.length;
+    if (!settles && !params.openingPictures?.length) {
       return;
     }
     const page = this.batchPage(true);
@@ -3167,12 +3171,11 @@ export default class UIManager extends Manager {
     if (params.sweep) {
       page?.sweep();
     }
-    for (const op of params.waitsForPictures ?? []) {
+    ops.push(...this._styleBends.chooseSettled(page, params.openingPictures ?? []));
+    for (const op of (settles && params.waitsForPictures) || []) {
       page?.apply(op);
     }
-    for (const write of this.settledWritesFor(page, params)) {
-      ops.push(write);
-    }
+    ops.push(...(settles ? this.settledWritesFor(page, params) : []));
   }
 
   protected settledWritesFor(
@@ -3195,11 +3198,7 @@ export default class UIManager extends Manager {
         }
       }
     }
-    const chosen = this._styleBends.chooseSettled(page, settled, settledHidden);
-    for (const write of chosen) {
-      this._settledChoices.add(write);
-    }
-    return chosen;
+    return this._styleBends.chooseSettled(page, settled, settledHidden);
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
@@ -3796,8 +3795,6 @@ export default class UIManager extends Manager {
 
   protected _batchOps: readonly IMessage[] = [];
 
-  protected _settledChoices = new WeakSet<IMessage>();
-
   protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
     const id = write.params.elements?.[0];
     const holder = id ? this.peekElement(id) : undefined;
@@ -3835,7 +3832,7 @@ export default class UIManager extends Manager {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBatchMessage(op, decision);
-        if (this._settledChoices.has(op)) {
+        if (this._styleBends.chose(op)) {
           this.showSettledHolder(op as RequestMessage<string, WriteImageParams>);
         }
       }

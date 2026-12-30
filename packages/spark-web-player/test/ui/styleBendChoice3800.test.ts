@@ -31,7 +31,6 @@ async function chosen(standing: string, named: string, writes: StylePictureWrite
     picture: () => named,
     sample: () => named,
     applying: () => false,
-    draws: () => true,
     drawn: () => drawn,
     discard: () => {},
     write: async (_target, instructions) => {

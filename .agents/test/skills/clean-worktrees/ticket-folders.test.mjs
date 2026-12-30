@@ -261,6 +261,156 @@ try {
     assert.equal(files(await f.sweep(true)).decision, "removed");
   });
 
+  const byName = (f, dir, over) => f.run(["--apply", "--root", f.repo, "--remove", dir], over);
+  const refuses = (f, dir, why, over) => assert.rejects(byName(f, dir, over), (err) => {
+    assert.match(err.message, why, dir);
+    assert.match(err.message, /nothing was touched|name that worktree instead/, dir);
+    return true;
+  }, `${dir} was accepted`);
+
+  await check("--remove takes a folder the dry run lists in a session's scratch directory, unlinks what leads out of it, and the next run finishes the ticket folder", async (f) => {
+    const cli = path.join(sessionScratchRoot(f.repo, f.temp), "session-60", "scratchpad"), found = f.session("000000000060"), recorded = f.session("000000000061");
+    write(path.join(found, "w", "writer-60-old", "owner.json"), JSON.stringify({ issue: 60, worktree: f.repo }));
+    f.records(61, recorded);
+    for (const issue of [60, 61]) f.closed.add(issue);
+    const folders = [[cli, "bare"], [found, "top"], [found, path.join("w", "beside")], [recorded, "probe"], [recorded, "left.removing"]].map(([scratch, name]) => ({ dir: path.join(scratch, name), label: path.join(path.basename(path.dirname(scratch)), "scratchpad", name) }));
+    const target = path.join(f.at, "live-checkout"), bytes = Buffer.from([0, 1, 2, 253, 254, 255]);
+    write(path.join(target, "node_modules", "kept.bin"), bytes);
+    write(path.join(target, "repo", ".git", "HEAD"));
+    for (const { dir } of folders) {
+      write(path.join(dir, "inner", "note.txt"));
+      fs.symlinkSync(target, path.join(dir, "inner", "out"), LINK);
+      fs.symlinkSync(path.join(dir, "inner"), path.join(dir, "around"), LINK);
+    }
+    const dry = await f.dry();
+    for (const { label } of folders) row(dry, label, "keep", /not a folder this tool knows .*`--apply --root <main> --remove <path>` removes it by name/);
+    f.closed.delete(60);
+    const full = await f.apply();
+    f.closed.add(60);
+    assert.equal(full.status, 0, full.out);
+    assert.deepEqual([folders.filter(({ dir }) => !fs.existsSync(dir)), fs.readdirSync(f.folder(61))], [[], ["scratch-a.json"]], full.out);
+    for (const { dir } of folders) {
+      const r = await byName(f, dir);
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /^removed\s.*2 links unlinked first, targets untouched/m);
+      assert.ok(!fs.existsSync(dir), `${dir} is still there`);
+      assert.deepEqual([fs.readFileSync(path.join(target, "node_modules", "kept.bin")), fs.readdirSync(target).sort()], [bytes, ["node_modules", "repo"]], "a link was followed");
+    }
+    const logged = fs.readFileSync(path.join(f.repo, ".git", "clean-worktrees.log"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((r) => r.decision === "removed").map((r) => r.path);
+    assert.deepEqual(folders.filter(({ dir }) => !logged.includes(dir)), [], "a removal is not in the log");
+    assert.deepEqual([fs.readdirSync(recorded), fs.existsSync(f.folder(61))], [[], true]);
+    const last = await f.apply();
+    row(last, path.join("issue-61", "scratch-a.json"), "removed");
+    row(last, "issue-61", "removed");
+    assert.ok(!fs.existsSync(f.folder(61)));
+  });
+
+  await check("--remove refuses a scratch folder that is or holds a repository or a worktree, that a process or a run pointer names, or that cannot be read, before it unlinks anything", async (f) => {
+    const scratch = f.session("000000000062"), target = path.join(f.at, "target");
+    f.records(62, scratch);
+    f.closed.add(62);
+    write(path.join(target, "keep.txt"));
+    const folders = ["own", "clone", "bare", "tree", "used", "pointed", "unread", "late"].map((name) => {
+      const dir = path.join(scratch, name);
+      write(path.join(dir, "note.txt"));
+      fs.symlinkSync(target, path.join(dir, "out"), LINK);
+      return dir;
+    });
+    const [own, clone, bare, tree, used, pointed, unread, late] = folders;
+    git(own, "init", "-q");
+    git(clone, "clone", "-q", origin, "src");
+    git(bare, "init", "-q", "--bare", "store");
+    git(f.repo, "worktree", "add", "-q", "--detach", path.join(tree, "in"), "origin/main");
+    f.processes.push({ pid: 777, name: "node.exe", cmd: `node probe.mjs "${path.join(used, "note.txt")}"` });
+    const pointer = path.join(f.repo, ".git", "orchestrate-issues", "acme_widget-62.json");
+    const names = (dir) => write(pointer, JSON.stringify({ record: path.join(dir, "run.json") }));
+    names(pointed);
+    await refuses(f, own, /holds a \.git but is not a registered worktree/);
+    await refuses(f, clone, /it holds a \.git at/);
+    await refuses(f, bare, /it holds a repository at/);
+    await refuses(f, tree, /holds another worktree/);
+    await refuses(f, used, /on the command line of pid 777/);
+    await refuses(f, pointed, /the coordinator pointer .* names its run record/);
+    await refuses(f, unread, /could not be read \(out: EACCES\)/, { scan: async (p) => ({ ...await liveDeps.scan(p), unreadable: ["out: EACCES"] }) });
+    let scans = 0;
+    await refuses(f, late, /the coordinator pointer .* names its run record/, { scan: async (p) => {
+      if (p === late && !scans++) names(late);
+      return liveDeps.scan(p);
+    } });
+    assert.equal(scans, 1, "the pointer was not written between the check and the removal");
+    write(pointer, "{");
+    await refuses(f, late, /the coordinator pointer .* could not be read/);
+    for (const dir of folders) assert.ok(fs.existsSync(path.join(dir, "note.txt")) && fs.lstatSync(path.join(dir, "out")).isSymbolicLink(), `${dir} was touched`);
+  });
+
+  await check("--remove refuses a scratch folder while its session may still use it", async (f) => {
+    const recorded = f.session("000000000063"), held = f.session("000000000064"), launched = f.session("000000000065");
+    f.records(63, recorded);
+    f.records(68, recorded);
+    f.dir(63, "writer-63-a", f.repo);
+    write(path.join(held, "writer-64-a", "owner.json"), JSON.stringify({ issue: 64, worktree: f.repo }));
+    write(path.join(launched, "writer-65-a", "owner.json"), JSON.stringify({ issue: 65, worktree: f.repo }));
+    write(path.join(launched, "w", "launch-66-a", "out.jsonl"));
+    write(path.join(launched, "w", "resume-67-a", "out.jsonl"));
+    for (const issue of [63, 65]) f.closed.add(issue);
+    const [a, b, c] = [recorded, held, launched].map((dir) => path.dirname(write(path.join(dir, "notes", "note.txt"))));
+    await refuses(f, a, /issue-68: its issue \S+#68 is open/);
+    await refuses(f, b, /writer-64-a in it stays \(.*#64 is open/);
+    await refuses(f, c, /launch-66-a in it stays \(.*#66 is open/);
+    f.closed.add(66);
+    await refuses(f, c, /resume-67-a in it stays \(.*#67 is open/);
+    for (const issue of [64, 67, 68]) f.closed.add(issue);
+    const unread = write(path.join(f.folder(69), "scratch-a.json"), "{");
+    await refuses(f, a, /issue-69, whose scratch record cannot be read: its issue \S+#69 is open/);
+    fs.rmSync(unread);
+    for (const dir of [a, b, c]) {
+      assert.ok(fs.existsSync(path.join(dir, "note.txt")), `${dir} was touched`);
+      const r = await byName(f, dir);
+      assert.deepEqual([r.status, fs.existsSync(dir)], [0, false], r.out);
+    }
+    const nested = path.join(f.session("000000000066"), "w"), holder = path.join(f.session("000000000067"), "holder");
+    write(path.join(nested, "writer-65-b", "owner.json"), JSON.stringify({ issue: 65, worktree: f.repo }));
+    const beside = path.dirname(write(path.join(nested, "beside", "note.txt")));
+    write(path.join(holder, "inner", "note.txt"));
+    f.records(71, nested);
+    f.records(72, path.join(holder, "inner"));
+    f.records(65, path.dirname(holder));
+    await refuses(f, beside, /issue-71: its issue \S+#71 is open/);
+    await refuses(f, holder, /issue-72: its issue \S+#72 is open/);
+    for (const issue of [71, 72]) f.closed.add(issue);
+    for (const dir of [beside, holder]) assert.equal((await byName(f, dir)).status, 0, dir);
+  });
+
+  await check("--remove refuses whatever in or around a session's scratch directory the dry run does not list as a folder of this checkout", async (f) => {
+    const scratch = f.session("000000000070"), outside = path.join(f.at, "runner", "scratch"), foreign = f.session("000000000071"), repository = f.session("000000000072");
+    f.records(70, scratch);
+    f.records(70, outside, "b");
+    f.records(70, repository, "c");
+    f.closed.add(70);
+    git(repository, "init", "-q");
+    const target = path.dirname(write(path.join(f.at, "target", "note.txt"))), link = path.join(scratch, "link"), alias = path.join(f.at, "alias");
+    fs.symlinkSync(target, link, LINK);
+    const unlisted = /the dry run does not list it/, unknown = /neither git nor this tool's log knows it/;
+    const named = [
+      [scratch, /scratch directory itself/],
+      ...["writer-70-a", "launch-70-a", "resume-70-a", path.join("w", "launch-70-b"), path.join("writer-70-a", "deeper")].map((name) => [path.join(scratch, name), /in a writer, launch or resume directory/]),
+      [path.join(scratch, "w"), unlisted],
+      [path.join(scratch, "listed", "deeper"), unlisted],
+      [path.join(outside, "notes"), /in no session scratch folder this tool reads/],
+      [path.join(foreign, "notes"), unknown],
+      [foreign, unknown],
+      [path.join(repository, "notes"), unlisted],
+      [repository, /scratch directory itself/],
+    ];
+    for (const [dir] of named) write(path.join(dir, "note.txt"));
+    fs.symlinkSync(path.join(scratch, "listed"), alias, LINK);
+    for (const [dir, why] of [...named, [link, /is a link/], [alias, unknown], [path.join(scratch, "absent"), /it does not exist/]]) await refuses(f, dir, why);
+    assert.deepEqual(named.filter(([dir]) => !fs.existsSync(path.join(dir, "note.txt"))), []);
+    assert.ok(fs.existsSync(path.join(target, "note.txt")) && fs.existsSync(link) && fs.existsSync(alias));
+    const dry = await f.dry();
+    for (const label of [path.join("000000000072", "scratchpad"), path.join("scratch", "notes")]) assert.ok(rowsFor(dry, label).length === 1 && !rowsFor(dry, label)[0].includes("--remove"), dry.out);
+  });
+
   await check("a worktree removed by name takes its ticket's folder with it and leaves another ticket's", async (f) => {
     const tree = f.tree("feat/30-named"), scratch = f.session("000000000030");
     f.dir(30, "writer-30-a", f.repo);

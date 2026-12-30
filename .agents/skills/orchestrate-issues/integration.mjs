@@ -8,8 +8,9 @@ import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
 import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
-import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
-import { assertLiveWatch } from "./watch-liveness.mjs";
+import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine, readWriterDefaults } from "./issue-run.mjs";
+import { assertLiveWatch, endWatch } from "./watch-liveness.mjs";
+import { cleanRecordFolder, cleanRun, keptReport } from "./run-cleanup.mjs";
 import { emptyRecordFolder, recordFolderProblem, within } from "../clean-worktrees/record-folder.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch, archiveRun, RETIRING } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
@@ -759,7 +760,7 @@ export function retireBlockers(record, snapshot) {
   return blockers;
 }
 
-export function retireRun(file, { coordinator, expectRevision, evidence, snapshot, save, archive = () => null, removeDir = removeJobDir }) {
+function retirePremises(file, { coordinator, evidence, snapshot }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not retire its run`);
   if (!evidence) throw new Error("--evidence must say why the run is finished");
@@ -776,11 +777,16 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   let named = null;
   try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
   if (named && path.resolve(String(named.record)) !== path.resolve(file)) throw new Error(`The coordinator pointer ${pointer} names ${named.record}, not this record; nothing was changed`);
+  if (!record.retired && !named) throw new Error(`The coordinator pointer ${pointer} is missing, so this record no longer coordinates #${record.issue}; nothing was changed`);
+  return { record, dir, at, linked, pointer, named };
+}
+
+export function retireRun(file, { coordinator, expectRevision, evidence, snapshot, save, archive = () => null, removeDir = removeJobDir, left = null }) {
+  const { record, dir, at, linked, pointer, named } = retirePremises(file, { coordinator, evidence, snapshot });
   let revision = record.revision;
   if (!record.retired) {
-    if (!named) throw new Error(`The coordinator pointer ${pointer} is missing, so this record no longer coordinates #${record.issue}; nothing was changed`);
     revision = updateRecord(file, { expectRevision, coordinator }, (r) => {
-      r.retired = { time: new Date().toISOString(), evidence };
+      r.retired = { time: new Date().toISOString(), evidence, ...left };
       r.log.push({ time: r.retired.time, event: "retired", evidence });
     }).record.revision;
   }
@@ -812,6 +818,38 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   try { emptyRecordFolder(dir, removeDir, [], linkGuard(dir, at, liveDeps)); }
   catch (error) { removed = false; reason = linked() ? error.message : `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
   return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
+}
+
+function checkInLeft(record, removedJob, defaults, now = Date.now()) {
+  const { job, expires, removed } = record.checkIn ?? {};
+  if (removedJob !== undefined && removedJob !== job && removedJob !== removed) throw new Error(`--check-in-removed names ${removedJob}, but the run's check-in job is ${job ?? "none"}; nothing was changed`);
+  if (!job || job === removedJob || (expires && now > Date.parse(expires))) return null;
+  return { job, remove: defaults.orchestrators[record.coordinator.harness]?.checkIn?.remove ?? "your runner's scheduling capability" };
+}
+
+export async function finishRun(file, { coordinator, expectRevision, evidence, snapshot, save, archive, keep, checkInRemoved, left, cleanup = {}, defaults = readWriterDefaults() }) {
+  const { record } = retirePremises(file, { coordinator, evidence, snapshot });
+  if (!record.retired && record.revision !== expectRevision) throw new Error(`The run record is at revision ${record.revision}, not ${expectRevision}; nothing was changed`);
+  const checkIn = record.retired ? null : checkInLeft(record, checkInRemoved, defaults);
+  if (!record.retired && checkInRemoved && record.checkIn.job === checkInRemoved) updateRecord(file, { expectRevision, coordinator }, (r) => {
+    r.checkIn = { ...r.checkIn, job: null, state: "none", none: "removed for the run's retirement", removed: checkInRemoved };
+    r.log.push({ time: new Date().toISOString(), event: "check-in-removed", job: checkInRemoved });
+  });
+  const { cleaned, kept } = record.retired ? { cleaned: [], kept: record.retired.kept ?? [] } : await cleanRun(file, { coordinator, snapshot, left, ...cleanup });
+  const held = kept.length > 0 && !keep && !record.retired;
+  if (held || checkIn) {
+    const next = [
+      ...(held ? ['settle each kept item as its reason says, or accept the list with --keep "<why it stays>"'] : []),
+      ...(checkIn ? [`remove the check-in job ${checkIn.job} (${checkIn.remove}) and pass --check-in-removed ${checkIn.job}`] : []),
+    ];
+    return { retired: false, revision: readRecord(file).revision, cleaned, kept, ...(checkIn && { checkIn }), report: keptReport(kept), next: `Run retire again: ${next.join("; ")}` };
+  }
+  const watch = await endWatch(file, cleanup.watch);
+  const retired = retireRun(file, { coordinator, expectRevision: readRecord(file).revision, evidence, snapshot, save, archive, left: kept.length ? { kept, keep } : null });
+  const folder = await cleanRecordFolder(file, { record, kept, ...cleanup });
+  const stays = [...kept, ...folder.kept];
+  const { reason: _, ...result } = retired;
+  return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, ...(keep && kept.length && { keep }), report: keptReport(stays) };
 }
 
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;
@@ -963,13 +1001,14 @@ export function waitForChecks({ client, pr, seconds, interval = 15, sleep = paus
 }
 const liveScope = (record) => () => readIssueScope({ issue: record.issue, tickets: repositoriesOf(record).tickets, split: repositoriesOf(record).split }, githubClient(record, record.checkout));
 
-export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {}, merge = mergeAdmitted } = {}) {
+export function main(argv, { clientFor = integrationClient, gitFor = integrationGit, github, snapshotFor = liveSnapshot, scopeFor = liveScope, liveness = {}, merge = mergeAdmitted, cleanup } = {}) {
   const { command, o } = parse(argv);
   if (command === "merge") assertLiveWatch(readRecord(abs(o.record, "record")), abs(o.record, "record"), liveness);
   const file = () => abs(o.record, "record");
   const context = () => { const record = readRecord(file()); return { record, client: clientFor(record, record.checkout), git: gitFor(record.checkout), snapshotNow: snapshotFor(record), scopeNow: scopeFor(record) }; };
   const saved = () => ensureSaved(file(), { coordinator: o.coordinator, github });
   const retireSave = () => autoCheckpoint(file(), { coordinator: o.coordinator, transition: RETIRING, github });
+  const finish = async (options) => finishRun(file(), { coordinator: o.coordinator, snapshot: context().snapshotNow(), save: retireSave, archive: (commit) => archiveRun(file(), commit), cleanup, ...options() });
   const checkpointAfter = (transition) => { const c = autoCheckpoint(file(), { coordinator: o.coordinator, transition, github }); return c ? { checkpoint: c } : {}; };
   switch (command) {
     case "gate": {
@@ -1006,8 +1045,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
       const closed = { ...result, leftInScratch: left, ...checkpointAfter(`closing the parent issue (${result.state})`) };
       if (!result.closed || closed.checkpoint?.saved === false) return closed;
-      try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave, archive: (commit) => archiveRun(file(), commit) }) }; }
-      catch (error) { return { ...closed, retire: { retired: false, reason: error.message } }; }
+      return finish(() => ({ expectRevision: result.revision, evidence: closed.evidence, left })).then((retire) => ({ ...closed, retire }), (error) => ({ ...closed, retire: { retired: false, reason: error.message } }));
     }
     case "close-container": {
       const { client, git, snapshotNow, scopeNow } = context(), ticket = int(o.ticket, "ticket");
@@ -1015,8 +1053,8 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       return { ...result, ...checkpointAfter(`closing container #${ticket} (${result.state ?? result.verdict})`) };
     }
     case "retire": {
-      const { snapshotNow } = context(), left = leftInScratch(file());
-      return { ...retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave, archive: (commit) => archiveRun(file(), commit) }), leftInScratch: left };
+      const left = leftInScratch(file());
+      return finish(() => ({ expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, left, keep: o.keep, checkInRemoved: o.checkInRemoved })).then((result) => ({ ...result, leftInScratch: left }));
     }
     default: throw new Error("Usage: integration.mjs gate|merge|criteria|close-container|verify-issue|close-issue|retire --option value ...");
   }
@@ -1024,11 +1062,11 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const output = main(process.argv.slice(2));
+    const output = await main(process.argv.slice(2));
     console.log(JSON.stringify(output, null, 2));
     if (output?.admitted === false) process.exitCode = 2;
     else if (output?.state && output.state !== "confirmed") process.exitCode = 1;
-    if (output?.retire?.retired === false || output?.retire?.removed === false || output?.removed === false) process.exitCode ||= 1;
+    if (output?.retire?.retired === false || output?.retire?.removed === false || output?.retired === false || output?.removed === false) process.exitCode ||= 1;
     if (output?.checkpoint?.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

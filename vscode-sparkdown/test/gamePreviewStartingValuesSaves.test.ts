@@ -135,7 +135,16 @@ const open = async () => {
     await receive({ jsonrpc: "2.0", method, id, params });
     return posted.find((m) => m.id === id && ("result" in m || "error" in m));
   };
-  return { posted, receive: (m: unknown) => receive(m), request };
+  const lastValues = () =>
+    posted.filter((m) => m.method === "preview/setStartingValues").at(-1)
+      ?.params;
+  return {
+    posted,
+    receive: (m: unknown) => receive(m),
+    request,
+    lastValues,
+    workspaceState: context.workspaceState,
+  };
 };
 
 beforeAll(async () => {
@@ -159,7 +168,10 @@ describe("the Game Preview's starting values in the extension", () => {
     expect(
       posted.filter((m) => m.method === "preview/setStartingValues").at(-1)
         ?.params,
-    ).toEqual({ values: { interrogation: { "store:trust": "2" } } });
+    ).toEqual({
+      values: { interrogation: { "store:trust": "2" } },
+      played: {},
+    });
   });
 
   it("sends the kept values to a player that has just mounted", async () => {
@@ -174,7 +186,103 @@ describe("the Game Preview's starting values in the extension", () => {
 
     expect(
       posted.find((m) => m.method === "preview/setStartingValues")?.params,
-    ).toEqual({ values: { interrogation: { "store:trust": "2" } } });
+    ).toEqual({
+      values: { interrogation: { "store:trust": "2" } },
+      played: {},
+    });
+  });
+});
+
+const RUN = {
+  interrogation: {
+    values: { "param:hour": '"nine"', "store:trust": "2" },
+    turn: 2,
+  },
+  market: { values: { "store:gold": "5" }, turn: 1 },
+};
+
+describe("the Game Preview's played values in the extension", () => {
+  it("answers a run's record and sends the kept values back", async () => {
+    const { request, lastValues } = await open();
+
+    const answer = await request("preview/recordPlayedValues", { played: RUN });
+
+    expect(answer).toMatchObject({ result: {} });
+    expect(lastValues()).toEqual({ values: {}, played: RUN });
+  });
+
+  it("forgets the values the player names, and keeps the ones set", async () => {
+    const { request, lastValues } = await open();
+    await request("preview/recordPlayedValues", { played: RUN });
+
+    const answer = await request("preview/changeStartingValues", {
+      start: "interrogation",
+      changes: { "store:trust": "-1" },
+      forget: ["param:hour"],
+    });
+
+    expect(answer).toMatchObject({ result: {} });
+    expect(lastValues()).toEqual({
+      values: { interrogation: { "store:trust": "-1" } },
+      played: {
+        ...RUN,
+        interrogation: { values: { "store:trust": "2" }, turn: 2 },
+      },
+    });
+  });
+
+  it("clears the values set and forgets the scene's played values in one request", async () => {
+    const { posted, request, lastValues } = await open();
+    await request("preview/recordPlayedValues", { played: RUN });
+    await request("preview/changeStartingValues", {
+      start: "interrogation",
+      changes: { "store:trust": "-1" },
+    });
+    posted.length = 0;
+
+    const answer = await request("preview/changeStartingValues", {
+      start: "interrogation",
+      changes: { "store:trust": null },
+      forgetAll: true,
+    });
+
+    expect(answer).toMatchObject({ result: {} });
+    expect(
+      posted.filter((m) => m.method === "preview/setStartingValues").length,
+    ).toBeGreaterThan(0);
+    expect(lastValues()).toEqual({
+      values: {},
+      played: { market: RUN.market },
+    });
+  });
+
+  it("answers a record the workspace could not keep with an error, and sends nothing", async () => {
+    const { posted, request, workspaceState } = await open();
+    workspaceState.update = async () => {
+      throw new Error("The disk is full.");
+    };
+
+    const answer = await request("preview/recordPlayedValues", { played: RUN });
+
+    expect(answer?.error?.message).toBe("The disk is full.");
+    expect(
+      posted.filter((m) => m.method === "preview/setStartingValues"),
+    ).toEqual([]);
+  });
+
+  it("tells a player that has just mounted the option before the kept values", async () => {
+    const { posted, request, receive, lastValues } = await open();
+    await request("preview/recordPlayedValues", { played: RUN });
+    posted.length = 0;
+
+    await receive(CONNECTED);
+
+    const methods = posted.map((m) => m.method);
+    expect(methods).toContain("preview/setRoutePins");
+    expect(methods.indexOf("preview/setRoutePins")).toBeLessThan(
+      methods.indexOf("preview/setStartingValues"),
+    );
+    expect(lastValues()).toEqual({ values: {}, played: RUN });
   });
 });
 

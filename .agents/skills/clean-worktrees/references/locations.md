@@ -19,7 +19,16 @@ A repository with no remote, a linked worktree, a submodule, a bare repository, 
 
 ## Other folders in a session's scratch
 
-Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. `--apply` never removes one. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
+Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. A full run never removes one. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
+
+The row names the command that removes the folder once you have looked at it, `--apply --root <main> --remove <path>`. It refuses, and removes nothing, when:
+
+- the folder is or holds a registered worktree, a Git checkout or a repository, a process names it, or part of it cannot be read;
+- a coordinator pointer names a run record inside it, or a pointer cannot be read;
+- the session may still be using the scratch directory: a ticket whose folder records it, or records a directory in it that holds the folder or lies in it, is open or its state cannot be read, or a writer, launch or resume directory in it is one the full run keeps;
+- the path is anything but a listed folder: the scratch directory itself, a writer, launch or resume directory, a path deeper inside a listed folder, or a folder in a scratch directory the dry run does not list or that is in no session layout.
+
+A scratch directory that no ticket folder records and that holds no writer, launch or resume directory counts as finished. The command reads the whole folder first, then unlinks every link in it without following it, also one that leads outside the folder, such as a `node_modules` junction into a live checkout, and deletes the folder. This differs from the job folders and from worktrees, where a link that leads outside is a refusal. When the last entry of a recorded scratch directory is gone, the next full run removes its [record and the ticket folder](#ticket-folders) that waited for it.
 
 ## Loose files among the worktrees
 
@@ -73,14 +82,14 @@ A review launcher that is killed leaves its machine-wide reviewer slot and, on t
 
 ## Coordinator pointers
 
-An orchestrate-issues run keeps a pointer, `<owner>_<repository>-<N>.json` under the main checkout's `.git/orchestrate-issues/`, naming its run record, its coordinating session, the host and the date. `integration.mjs retire` removes the pointer and empties the record's folder, but only the run's own coordinating session may call it, so a run that finished on another machine, or whose session ended first, leaves both behind. The same run lists every pointer with its parent issue's state (one REST call each), its host and date, whether its record is there, the size of the record's folder and the reason it stays or goes. Under `--apply`:
+An orchestrate-issues run keeps a pointer, `<owner>_<repository>-<N>.json` under the main checkout's `.git/orchestrate-issues/`, naming its run record, its coordinating session, the host and the date. `integration.mjs retire` removes the pointer and the record's folder, but only the run's own coordinating session may call it, so a run that finished on another machine, or whose session ended first, leaves both behind. The same run lists every pointer with its parent issue's state (one REST call each), its host and date, whether its record is there, the size of the record's folder and the reason it stays or goes. Under `--apply`:
 
 - A pointer whose record exists goes once its parent issue has been closed for over 24 hours, the time its session has to retire the run and save the last checkpoint. It stays while a writer process the record lists runs on this host, a process names that writer's launch directory or the record's folder, or a process holds the record's or the pointer's lock. It also stays when the folder has no `owner.json` naming the parent issue, overlaps the checkout or lies inside a worktree (by its real path too), is a link, holds a worktree or a repository, or holds a record another pointer names, and while any pointer cannot be read. A writer the record lists as a session or a task cannot be observed from here and does not keep it.
 - A pointer whose record is gone goes once it was last written over 24 hours ago, whatever its parent's state.
 - A pointer with a record and an open parent stays, and its row says whether the record shows a published handoff.
 - A pointer or record that cannot be read, and one whose parent's state cannot be read, stays.
 
-What goes is what `retire` removes: the pointer and everything in the record's folder but its `owner.json`, links unlinked and never followed. The record and then the pointer go last, so a removal that stops part-way is listed again by the next run. An emptied folder in a [ticket folder](#ticket-folders) or a session's scratch directory then goes in the same run under the rules below. The state branch and its checkpoints are untouched; only `retire` archives them.
+What goes is the pointer and everything in the record's folder but its `owner.json`, links unlinked and never followed. The record and then the pointer go last, so a removal that stops part-way is listed again by the next run. An emptied folder in a [ticket folder](#ticket-folders) or a session's scratch directory then goes in the same run under the rules below. The state branch and its checkpoints are untouched; only `retire` archives them.
 
 ## Ticket folders
 
@@ -94,7 +103,7 @@ Once the ticket is closed and every writer, launch and resume directory in the f
 
 ### A recorded scratch directory
 
-A scratch directory a ticket folder records is judged as a session's scratch of this checkout, once, however many folders record it and whether or not its place would have found it. It is finished once every ticket folder that records it has its ticket closed and has lost its writer, launch and resume directories. Then `--apply` removes the loose files at its top. A writer, launch or resume directory in it goes by the rule for [writer artifact directories](#writer-artifact-directories); every other folder stays, with its own row. Nothing goes from a scratch directory that is a link or has one above it below the system temp directory, and a record that names such a directory stays and says nothing about the one the link leads to. Only a directory in one of the [session layouts](../../references/runner-writing.md) loses anything: one elsewhere, and any one while the system temp directory is not known, is listed and left as it is. No run searches the system temp directory for these: the records say where they are.
+A scratch directory a ticket folder records is judged as a session's scratch of this checkout, once, however many folders record it and whether or not its place would have found it. It is finished once every ticket folder that records it has its ticket closed and has lost its writer, launch and resume directories. Then `--apply` removes the loose files at its top. A writer, launch or resume directory in it goes by the rule for [writer artifact directories](#writer-artifact-directories); every other folder stays, with its own row, until it is [removed by name](#other-folders-in-a-sessions-scratch). Nothing goes from a scratch directory that is a link or has one above it below the system temp directory, and a record that names such a directory stays and says nothing about the one the link leads to. Only a directory in one of the [session layouts](../../references/runner-writing.md) loses anything: one elsewhere, and any one while the system temp directory is not known, is listed and left as it is. No run searches the system temp directory for these: the records say where they are.
 
 ## Writer artifact directories
 
