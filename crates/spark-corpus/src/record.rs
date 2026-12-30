@@ -6,7 +6,8 @@ use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
     Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
-    GlobalError, RunOptions, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
+    GlobalError, RunOptions, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart,
+    SurfaceValue,
 };
 
 use crate::case::Case;
@@ -31,10 +32,41 @@ pub(crate) fn created(declared: &Declared, case: &Case) -> Result<Value, Unplace
     )
 }
 
-/// The record of a `start` step with no preset that placed the story.
-#[must_use]
-pub(crate) fn started() -> Value {
-    json!({ "op": "start", "ok": true })
+/// The record of a `reset` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn reset(declared: &Declared, case: &Case) -> Result<Value, Unplaced> {
+    let diagnostics = declared
+        .diagnostics
+        .iter()
+        .map(|diagnostic| declaration_diagnostic(diagnostic, case));
+    Ok(json!({ "op": "reset", "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }))
+}
+
+/// The record of a `start` step with no preset.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn started(started: &Result<(), StartError>) -> Result<Value, Unplaced> {
+    let failure = match started {
+        Ok(()) => return Ok(json!({ "op": "start", "ok": true })),
+        Err(StartError::UnknownFlow { name }) => json!({ "kind": "unknownFlow", "name": name }),
+        Err(StartError::UnknownAddress { address }) => return Err(Unplaced(*address)),
+    };
+    Ok(json!({ "op": "start", "ok": false, "failure": failure }))
+}
+
+/// The record of a `stack` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn stacked(stack: &[Address], case: &Case) -> Result<Value, Unplaced> {
+    let stack = stack.iter().map(|address| position(*address, case));
+    Ok(json!({ "op": "stack", "stack": stack.collect::<Result<Vec<_>, _>>()? }))
 }
 
 /// The record of a `standing` step.
@@ -205,6 +237,7 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
         } => json!({
             "kind": "ended",
             "ending": ending.map(|ending| match ending {
+                Ending::Fin => "fin",
                 Ending::Out => "out",
                 Ending::Error => "error",
             }),

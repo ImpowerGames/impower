@@ -102,7 +102,7 @@ A thread is named by its place in the list the latest `threads` step returned, c
 
 ### Addresses in steps
 
-A step names an address as a position, which can be the position of several instructions. A breakpoint stands for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A `setProgram` step changes the addresses, so a verdict after one names only a position that a record after it gave. A menu site written `start` stands for `TOP_LEVEL_START`.
+A step names an address as a position, which can be the position of several instructions. A breakpoint and the target of a start stand for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A `setProgram` step changes the addresses, so a verdict after one names only a position that a record after it gave. A menu site written `start` stands for `TOP_LEVEL_START`.
 
 ## Steps
 
@@ -114,11 +114,13 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `setProgram` | `edit`, the name of an edit of the case | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
-| `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
+| `start` | `target`: `{ "kind": "beginning" }`, `{ "kind": "flow", "name": ..., "args": [...] }` or `{ "kind": "address", "address": ..., "args": [...] }` with the address a position, `args` optional in both; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
 | `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history`, `tunnelAtBase`, `recordExecuted`, `recordBeatAddresses`, `breakpoints` (a list of positions), `watches`, `decisions` and `stopAtBeats` | `run(options)`, with each breakpoint's address |
 | `choose` | `index` | `choose(index)` |
 | `call` | `name`, and `args`, a list of [values](#values) | `call(name, args)` |
 | `standing` | none | `standing()` |
+| `stack` | none | `stack()` |
+| `end` | none | `end()` |
 | `global` | `name` | `global(name)` |
 | `setGlobal` | `name`, and `value`, a [value](#values) | `setGlobal(name, value)` |
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
@@ -188,6 +190,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `choose` | `ok` | |
 | `call` | `ok`; on success `values`, a list of values, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds those four as well | |
 | `standing` | `status`, `untouched`, `at`, `previous`, `restsAfter` and `callDepth` | |
+| `stack` | `stack`, a list of positions | |
 | `global` | `ok`; on success `value` | |
 | `setGlobal` | `ok` | |
 | `toSave` | `ok` | `save`, which the runner keeps under the step's name, and `watched` |
@@ -203,7 +206,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `loadSaveValues` | `ok` | |
 | `savedKey` | `found`, whether the VM returned a key | the key, which the runner keeps under the step's name |
 | `placeSavedKey` | `key`, a `place:` key or `null` | |
-| `setWatches`, `setDecisions`, `extendDecisions`, `trackWrites`, `trackChanges`, `restoreChanges` | nothing beside `op` | |
+| `end`, `setWatches`, `setDecisions`, `extendDecisions`, `trackWrites`, `trackChanges`, `restoreChanges` | nothing beside `op` | |
 | `threads` | `threads`, a list with `current` for each thread | each thread's `id` |
 | `frames` | `frames`, a list of frames, or `null` | |
 | `variables` | `variables`, a list of variables, or `null` | |

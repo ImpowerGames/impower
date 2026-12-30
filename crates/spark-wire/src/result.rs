@@ -22,7 +22,9 @@
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
-//! | stop | kind 0 for a beat, then the beat; kind 3 for ended, then ending (0 none, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
+//! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
+//! | stack | a list of addresses |
+//! | stop | kind 0 for a beat, then the beat; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
 //! | beat | list of parts, list of tags as bytes, list of values |
 //! | part | kind 0 for text and 1 for raw text, then the text as bytes; kind 2 for a tag and 3 for a directive, then its fields as a value, which is a map |
 //! | value | kind 0 for nil, 1 for false and 2 for true, each with nothing after; kind 3 for a number, then the eight bytes of its double, where every NaN is the one quiet NaN; kind 4 for a string, then its bytes; kind 5 for a list, then a list of values; kind 6 for a map, then a list of entries, each a key as bytes and a value |
@@ -35,9 +37,10 @@
 
 use alloc::vec::Vec;
 
+use spark_program::Address;
 use spark_vm::{
     Beat, CallError, Called, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending,
-    GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart, SurfaceValue,
+    GlobalError, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::failure::ProgramFailure;
@@ -76,6 +79,33 @@ pub fn declared(declared: &Declared) -> Vec<u8> {
 pub fn standing(standing: &Standing) -> Vec<u8> {
     let mut writer = Writer::default();
     write_standing(&mut writer, standing);
+    writer.finish()
+}
+
+/// The wire form of what a start returned: that it placed the story, or why it did not.
+#[must_use]
+pub fn started(started: &Result<(), StartError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(started.is_ok());
+    match started {
+        Ok(()) => {}
+        Err(StartError::UnknownFlow { name }) => {
+            writer.u8(0);
+            writer.bytes(name.as_bytes());
+        }
+        Err(StartError::UnknownAddress { address }) => {
+            writer.u8(1);
+            writer.address(*address);
+        }
+    }
+    writer.finish()
+}
+
+/// The wire form of the addresses that the frames of a story's call stack go on at.
+#[must_use]
+pub fn stack(stack: &[Address]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(stack, |writer, address| writer.address(*address));
     writer.finish()
 }
 
@@ -190,6 +220,7 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
             writer.u8(3);
             writer.u8(match ending {
                 None => 0,
+                Some(Ending::Fin) => 1,
                 Some(Ending::Out) => 2,
                 Some(Ending::Error) => 3,
             });
@@ -286,11 +317,11 @@ mod tests {
     use spark_program::{Address, ChunkId};
     use spark_vm::{
         Beat, CallError, Called, CompiledTag, ConditionTaken, DeclarationDiagnostic, Declared,
-        Diagnostic, Ending, GlobalError, RunResult, Severity, Standing, Status, Stop, StoryPart,
-        SurfaceValue,
+        Diagnostic, Ending, GlobalError, RunResult, Severity, Standing, StartError, Status, Stop,
+        StoryPart, SurfaceValue,
     };
 
-    use super::{called, declared, diagnostics, global, made, run, standing};
+    use super::{called, declared, diagnostics, global, made, run, stack, standing, started};
     use crate::failure::ProgramFailure;
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
@@ -329,6 +360,20 @@ mod tests {
             standing(&stopped),
             [&[0, 1, 0, 1][..], &AT, &[0, 1, 0, 0, 0]].concat()
         );
+    }
+
+    #[test]
+    fn a_start_is_the_flag_or_why_the_story_was_not_placed_and_a_stack_its_addresses() {
+        let unknown_flow = StartError::UnknownFlow {
+            name: "hi".to_owned(),
+        };
+        let unknown_address = StartError::UnknownAddress { address: at() };
+
+        assert_eq!(started(&Ok(())), [1]);
+        assert_eq!(started(&Err(unknown_flow)), [0, 0, 2, 0, 0, 0, b'h', b'i']);
+        assert_eq!(started(&Err(unknown_address)), [&[0, 1][..], &AT].concat());
+        assert_eq!(stack(&[]), [0, 0, 0, 0]);
+        assert_eq!(stack(&[at(), at()]), [&[2, 0, 0, 0][..], &AT, &AT].concat());
     }
 
     #[test]

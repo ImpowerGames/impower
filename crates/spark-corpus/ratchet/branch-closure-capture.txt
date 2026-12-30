@@ -1,1 +1,15 @@
 a-closure-inside-a-block-calls-the-scene-s-local-named-like-a-s-fcf4c6dc
+a-function-stored-on-a-table-reads-the-scene-s-local
+a-function-value-inside-a-block-reads-the-scene-s-local
+a-function-value-nested-in-a-function-value-reads-the-scene-s-local
+a-function-value-reads-the-scene-s-local
+a-local-function-reads-the-scene-s-local
+inside-a-block-calls-the-scene-s-local-named-like-a-stdlib-namespace
+reads-the-branch-s-own-local-over-the-scene-s
+reads-the-scene-s-local-after-a-divert-from-a-sibling-branch
+reads-the-scene-s-local-named-like-a-stdlib-namespace
+reads-the-scene-s-newest-declaration-of-the-name
+reads-the-scene-s-parameter
+reads-the-scene-s-parameter-and-local-after-a-divert-that-follows-a-line
+writes-the-scene-s-local-the-branch-then-reads
+writes-the-scene-s-local-through-a-tunnel-which-the-scene-reads-after

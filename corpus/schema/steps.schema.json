@@ -277,6 +277,16 @@
                 "name": { "type": "string" },
                 "args": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/literal" } }
               }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "address"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "const": "address" },
+                "address": { "$ref": "#/$defs/position" },
+                "args": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/literal" } }
+              }
             }
           ]
         }
@@ -331,6 +341,18 @@
       "required": ["op"],
       "additionalProperties": false,
       "properties": { "op": { "const": "standing" } }
+    },
+    "stack": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "stack" } }
+    },
+    "end": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "end" } }
     },
     "global": {
       "type": "object",
@@ -505,6 +527,8 @@
             "choose",
             "call",
             "standing",
+            "stack",
+            "end",
             "global",
             "setGlobal",
             "toSave",
@@ -549,6 +573,8 @@
         { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },
         { "if": { "properties": { "op": { "const": "call" } } }, "then": { "$ref": "#/$defs/call" } },
         { "if": { "properties": { "op": { "const": "standing" } } }, "then": { "$ref": "#/$defs/standing" } },
+        { "if": { "properties": { "op": { "const": "stack" } } }, "then": { "$ref": "#/$defs/stack" } },
+        { "if": { "properties": { "op": { "const": "end" } } }, "then": { "$ref": "#/$defs/end" } },
         { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
         { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
         { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },

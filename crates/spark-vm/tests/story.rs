@@ -9,8 +9,8 @@ mod story {
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
     use spark_vm::{
-        Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, Status,
-        Stop, Vm, VmOptions,
+        Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, StartTarget,
+        Status, Stop, Vm, VmOptions,
     };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
@@ -99,7 +99,7 @@ mod story {
             }
         ));
 
-        vm.start();
+        vm.start(&StartTarget::Beginning).unwrap();
 
         assert_eq!(
             vm.standing(),
@@ -119,7 +119,7 @@ mod story {
     fn a_start_touches_a_story_that_has_not_run() {
         let mut vm = vm_of(&plain_line(), CorpusHost::new());
 
-        vm.start();
+        vm.start(&StartTarget::Beginning).unwrap();
 
         assert!(!vm.standing().untouched);
     }
@@ -165,7 +165,7 @@ mod story {
         for _ in 0..256 {
             vm.run(&RunOptions::default());
             vm.run(&RunOptions::default());
-            vm.start();
+            vm.start(&StartTarget::Beginning).unwrap();
         }
 
         assert_eq!(vm.host_mut().heard, [at(2, 0), at(2, 0)]);
@@ -220,7 +220,7 @@ mod story {
         let mut program = plain_line();
         let done = [13, 0, 0, 0, 0, 0, 0, 0];
         let at = program.windows(8).rposition(|words| words == done).unwrap();
-        program[at] = 14;
+        program[at] = 49;
         let program = Arc::new(Program::from_bytes(&program).unwrap());
         let last = program.chunks().last().unwrap();
         let end = last.address(u32::try_from(last.code().len() - 1).unwrap());

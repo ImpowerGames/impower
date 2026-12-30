@@ -1,5 +1,6 @@
 a-complete-opaque-comment-retains-its-closing-line-code-suffix
 a-marked-anonymous-function-retains-multiline-parameters-and-body
+a-marked-divert-value-retains-its-target-and-non-luau-category
 genuine-function-headers-and-bodies-keep-multiline-ownership-fu-02d0336e
 genuine-function-headers-and-bodies-keep-multiline-ownership-fu-0310349a
 genuine-function-headers-and-bodies-keep-multiline-ownership-fu-157020e7

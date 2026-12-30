@@ -261,6 +261,14 @@ impl Case {
         self.positions.get(&address.to_number()).map(String::as_str)
     }
 
+    /// The address a step names by `position`: the first of the program's addresses with that position.
+    #[must_use]
+    pub fn address_at(&self, position: &str) -> Option<Address> {
+        let mut positions = self.positions.iter();
+        let (address, _) = positions.find(|(_, held)| *held == position)?;
+        Address::from_number(*address)
+    }
+
     /// The text a player shows that plays the case's story from its beginning to its end and shows text alone: the text of each beat, one after another.
     ///
     /// `None` when the case's steps are no such play, so that its records do not say what that player shows. They are one when the first step is a `createVm`, every other step is a `standing` or a `run`, no step sets an option, every run but the last stops with a beat whose parts are all text, and the last run ends a story that ran out and left no last beat.

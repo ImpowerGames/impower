@@ -100,7 +100,13 @@ const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void =
 
 const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace"];
 
-const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = ["steps", "callbackSteps", "callDepth", "recordBeatAddresses"];
+const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
+  "steps",
+  "callbackSteps",
+  "callDepth",
+  "recordBeatAddresses",
+  "tunnelAtBase",
+];
 
 const surfaceOf =
   (create: CreateRustVm): CreateVm =>
@@ -110,18 +116,26 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const vm: Pick<Vm, "standing" | "run" | "start" | "call" | "global"> = {
+    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "end" | "reset" | "call" | "global"> = {
       standing: () => created.vm.standing(),
+      stack: () => created.vm.stack(),
+      end: () => created.vm.end(),
+      reset: (seed) => {
+        if (seed !== undefined) {
+          throw new Error("The Rust VM takes no seed yet.");
+        }
+        return created.vm.reset();
+      },
       run: (runOptions = {}) => {
         only(runOptions, RUN_OPTIONS);
         return created.vm.run(runOptions);
       },
       start: (target, preset) => {
-        if (target.kind !== "beginning" || preset) {
-          throw new Error("The Rust VM starts a story at its beginning alone, with no preset.");
+        if (preset) {
+          throw new Error("The Rust VM starts a story with no preset.");
         }
-        created.vm.start();
-        return { ok: true, diagnostics: [], conditions: [], skipped: [] };
+        const started = created.vm.start(target);
+        return started.ok ? { ok: true, diagnostics: [], conditions: [], skipped: [] } : started;
       },
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
@@ -174,7 +188,8 @@ describe.skipIf(!WASM_DIR)(
       if (!created.ok) {
         throw new Error(created.failure.message);
       }
-      return created.vm;
+      const { vm } = created;
+      return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
     };
 
     beforeAll(async () => {

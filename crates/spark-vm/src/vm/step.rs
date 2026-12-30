@@ -15,7 +15,7 @@ use spark_program::{
     NumberIndex, PointerScope, StrForm, StringIndex, SymbolId, TableForm, Truth,
 };
 
-use super::flow::{Next, Position, Standing};
+use super::flow::{Ended, Ending, Next, Position, Standing};
 use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
 use super::{Story, Vm};
@@ -28,15 +28,6 @@ use crate::value::{SymbolRef, Value};
 
 /// The most values a story's stack holds, which is the most Luau's does.
 pub(super) const MOST_VALUES: usize = 1_000_000;
-
-/// How a story came to its end.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ending {
-    /// The story ran out of story.
-    Out,
-    /// The story raised an error.
-    Error,
-}
 
 /// Why a run stopped.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,9 +43,9 @@ pub enum Stop {
         ending: Option<Ending>,
         /// What the story wrote since its last line end, or `None` when it wrote nothing.
         last: Option<Beat>,
-        /// The instruction executed last when the story ran out, and `None` otherwise.
+        /// The statement that ended the story where one did, the instruction executed last where the story ran out, and `None` otherwise.
         address: Option<Address>,
-        /// Whether the story ended at a tunnel's return.
+        /// Whether the story ended at a tunnel's return that had no tunnel to return from, as [`TunnelAtBase::End`] lets it.
         tunnel_return: bool,
     },
     /// The run executed as many instructions as it was given, and the story is paused inside its line.
@@ -93,6 +84,16 @@ pub struct RunResult {
     pub ambient_reads: u32,
 }
 
+/// What a tunnel's return does where no tunnel is open.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TunnelAtBase {
+    /// It raises an error.
+    #[default]
+    Error,
+    /// It ends the flow, or goes to the place it names, as a story needs that was started in the middle of a tunnel's body.
+    End,
+}
+
 /// What one run is asked for: its limits, and what it records. A run with none of them goes on to the next finished line or to the story's end.
 ///
 /// ```
@@ -112,6 +113,8 @@ pub struct RunOptions {
     pub callback_steps: Option<u64>,
     /// How many frames the call stack may hold after an instruction before the run stops with [`Stop::DepthLimit`]. A limit below 1 is taken as 1.
     pub call_depth: Option<u32>,
+    /// What a tunnel's return does where no tunnel is open.
+    pub tunnel_at_base: TunnelAtBase,
     /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
     pub record_beat_addresses: bool,
 }
@@ -146,6 +149,7 @@ impl<H: Host> Vm<H> {
         let mut errors = Vec::new();
         story.begin_operation();
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
+        story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -202,18 +206,14 @@ impl Story {
         loop {
             self.callback_limit = limits.callback_steps;
             self.callback_left = limits.callback_steps;
-            if let Some(ending) = self.step(host, errors) {
-                let address = match ending {
-                    Ending::Out => self.previous,
-                    Ending::Error => None,
-                };
+            if let Some(ended) = self.step(host, errors) {
                 self.release_addresses();
                 let last = self.line.take(&self.heap, self.reading);
                 return Stop::Ended {
-                    ending: Some(ending),
+                    ending: Some(ended.ending),
                     last: last.shows().then_some(last),
-                    address,
-                    tunnel_return: false,
+                    address: ended.address,
+                    tunnel_return: ended.tunnel_return,
                 };
             }
             if self.line.is_over() {
@@ -244,27 +244,32 @@ impl Story {
         }
     }
 
-    /// Executes the story's next instruction, and says how the story ended when that ended it.
-    fn step(&mut self, host: &mut dyn Host, errors: &mut Vec<Diagnostic>) -> Option<Ending> {
-        let next = self.fetch();
-        self.count(host, next.map(|next| next.address));
-        let done = match next {
-            Some(next) => self.perform(host, next),
-            None if self.frames.depth() > 1 => Err(VmAbort::RanOut.into()),
-            None => {
-                self.stop();
-                return Some(Ending::Out);
-            }
-        };
-        match done {
-            Ok(()) => self.has_stopped().then_some(Ending::Out),
+    /// Executes the story's next instruction, and gives the end of the story when that ended it.
+    fn step(&mut self, host: &mut dyn Host, errors: &mut Vec<Diagnostic>) -> Option<Ended> {
+        match self.advance(host) {
+            Ok(()) => self.ended.take(),
             Err(fault) => {
                 errors.push(self.diagnostic_of(&fault));
                 self.stop();
                 self.line.abandon_end();
                 self.previous = None;
-                Some(Ending::Error)
+                Some(Ended {
+                    ending: Ending::Error,
+                    address: None,
+                    tunnel_return: false,
+                })
             }
+        }
+    }
+
+    /// Executes the next instruction of the flow that is running, or ends the flow where it has none left.
+    pub(super) fn advance(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
+        self.count_beginning();
+        let next = self.fetch();
+        self.count(host, next.map(|next| next.address));
+        match next {
+            Some(next) => self.perform(host, next),
+            None => self.run_out(),
         }
     }
 
@@ -276,9 +281,11 @@ impl Story {
         }
     }
 
-    /// Moves the story past `next` and runs its handler, and notes which beat the instruction belongs to.
+    /// Runs the handler of `next` with the story standing right after it, moves the story on to the next statement where that is where it then stands, and notes which beat the instruction belongs to.
     pub(super) fn perform(&mut self, host: &mut dyn Host, next: Next) -> Result<(), Fault> {
-        self.advance(next.address, next.after);
+        let after = Some(next.at.at(next.at.instruction().saturating_add(1)));
+        self.previous = Some(next.address);
+        self.position = after;
         self.executing = Some(next.at);
         self.running = Some(next.address);
         self.note_address(next.address);
@@ -293,6 +300,10 @@ impl Story {
         match done {
             Ok(()) => {
                 self.settle_addresses();
+                if next.last || self.position != after {
+                    self.settle();
+                }
+                self.release_links();
                 Ok(())
             }
             Err(fault) => Err(self.raised_by(host, next.address, fault)),
@@ -472,6 +483,22 @@ impl Story {
             Instruction::EnterBlock(block) => self.enter_block(block),
             Instruction::Leave(to) => self.leave(to),
             Instruction::Done(DoneForm::Always) => self.done(),
+            Instruction::End => self.end_story(),
+            Instruction::JumpSym { symbol, arguments } => self.jump_to_symbol(symbol, arguments),
+            Instruction::JumpVar(name) => self.jump_to_variable(name),
+            Instruction::Tunnel { symbol, arguments } => self.tunnel_to_symbol(symbol, arguments),
+            Instruction::TunnelVar(name) => self.tunnel_to_variable(name),
+            Instruction::TunnelReturn => self.return_from_tunnel(),
+            Instruction::Thread { to } => self.fork_thread(to),
+            Instruction::Visit(symbol) => {
+                self.visit(symbol);
+                Ok(())
+            }
+            Instruction::GetCount(symbol) => {
+                self.push_visits(symbol);
+                Ok(())
+            }
+            Instruction::CountOf(form) => self.count_of(form),
             Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
@@ -482,20 +509,10 @@ impl Story {
                 ..
             }
             | Instruction::SetVar { .. }
-            | Instruction::GetCount(_)
-            | Instruction::CountOf(_)
             | Instruction::VisitIndex(_)
             | Instruction::ShuffleIndex(_)
-            | Instruction::Visit(_)
-            | Instruction::JumpSym { .. }
-            | Instruction::JumpVar(_)
-            | Instruction::Tunnel { .. }
-            | Instruction::TunnelVar(_)
-            | Instruction::TunnelReturn
-            | Instruction::Thread { .. }
             | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait)
-            | Instruction::End => Err(VmAbort::Unlinked.into()),
+            | Instruction::Done(DoneForm::WhenChoicesWait) => Err(VmAbort::Unlinked.into()),
         }
     }
 
@@ -764,16 +781,6 @@ impl Story {
             | Value::Iterator(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => Ok(true),
-        }
-    }
-
-    /// `Done`: stops the story, or ends the function that the VM is waiting for where it runs inside one.
-    fn done(&mut self) -> Result<(), Fault> {
-        if self.waiting.is_empty() {
-            self.stop();
-            Ok(())
-        } else {
-            self.finish_waited()
         }
     }
 
@@ -1593,7 +1600,7 @@ mod tests {
         );
         assert_eq!(
             message(&Packed::of_scene(&[Code::Int(1), Code::Return])),
-            "The instruction closes a scope, leaves a loop or returns from a function where none is open."
+            "Found function return statement (return), when expected end of flow (-> END or choice)"
         );
         assert_eq!(
             message(&Packed::of_scene(&[Code::Leave(LeaveTo::Break)])),

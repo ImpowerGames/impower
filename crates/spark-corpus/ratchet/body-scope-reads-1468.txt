@@ -8,3 +8,4 @@ and-the-builtin-past-a-local-of-another-arm-of-the-if
 and-the-builtin-past-a-local-of-the-block-below-the-call
 and-the-builtin-past-a-local-of-the-statement-whose-value-calls-it
 reads-the-earlier-one-where-the-later-is-in-a-block-of-its-own
+reads-the-value-of-its-own-run-past-a-jump-back-above-it-and-in-27747490

@@ -2,6 +2,7 @@
 1195-a-repeat-nested-directly-in-another-takes-the-first-until-2
 1195-a-repeat-nested-directly-in-another-takes-the-first-until-3
 922-an-until-glued-to-an-operand-closes-its-repeat
+922-do-local-y-1-end-keeps-the-function-s-end
 924-local-x-if-a-then-2-else-3-end-keeps-its-block-s-end
 a-call-queue-a-b-with-a-in-its-string-is-a-call-11ddc0cf
 a-call-queue-a-b-with-a-in-its-string-is-a-call-295de515
@@ -58,3 +59,19 @@ an-inside-a-comment-after-a-complete-declaration-is-not-one-a-note
 an-inside-a-comment-after-a-complete-declaration-is-not-one-not-6e07e0fe
 an-inside-a-comment-after-a-complete-declaration-is-not-one-not-f593ec4b
 and-the-reassigned-one-unindented-too-which-luau-s-linter-warns-about
+return-animation-leaves-the-function-s-end-to-the-function
+return-chain-leaves-the-function-s-end-to-the-function
+return-component-leaves-the-function-s-end-to-the-function
+return-continue-leaves-the-function-s-end-to-the-function
+return-cycle-leaves-the-function-s-end-to-the-function
+return-hp-leaves-the-function-s-end-to-the-function
+return-layout-leaves-the-function-s-end-to-the-function
+return-match-leaves-the-function-s-end-to-the-function
+return-morph-leaves-the-function-s-end-to-the-function
+return-plural-leaves-the-function-s-end-to-the-function
+return-queue-leaves-the-function-s-end-to-the-function
+return-screen-leaves-the-function-s-end-to-the-function
+return-shuffle-leaves-the-function-s-end-to-the-function
+return-style-leaves-the-function-s-end-to-the-function
+return-theme-leaves-the-function-s-end-to-the-function
+return-view-leaves-the-function-s-end-to-the-function

@@ -4,5 +4,7 @@ a-closure-captures-a-fresh-body-local-on-each-iteration-and-the-dc17c323
 a-loop-that-ends-by-its-condition-leaves-the-outer-local-in-place
 break-from-a-nested-block-leaves-the-outer-local-in-place
 continue-skips-the-rest-of-the-body-and-keeps-the-outer-local
+in-a-branch-a-body-local-shadows-an-outer-local-only-inside-the-loop
+in-a-scene-a-body-local-shadows-an-outer-local-only-inside-the-loop
 nested-while-loops-keep-their-own-locals
 return-from-the-body-leaves-the-caller-s-locals-in-place

@@ -78,6 +78,13 @@ export class CallStack {
     );
   }
 
+  public End() {
+    for (const thread of this._threads) {
+      thread.CloseOpenUpvalues(this.cellBarrier);
+    }
+    this.Reset();
+  }
+
   public PushThread() {
     let newThread = this.currentThread.Copy();
     this._threadCounter++;
@@ -102,7 +109,7 @@ export class CallStack {
   }
 
   get canPopThread() {
-    return this._threads.length > 1 && !this.elementIsEvaluateFromGame;
+    return this._threads.length > this.threadFloor;
   }
 
   get elementIsEvaluateFromGame() {
@@ -293,6 +300,7 @@ export class CallStack {
   public _threads!: CallStack.Thread[];
   public cellBarrier: ((cell: VariablePointerValue) => void) | null = null;
   public _threadCounter: number = 0;
+  public threadFloor: number = 1;
 }
 
 export namespace CallStack {

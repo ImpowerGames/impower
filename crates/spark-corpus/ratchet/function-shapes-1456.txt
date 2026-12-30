@@ -32,3 +32,4 @@ in-a-store-s-table
 local-x-false-return-x
 local-y-2-local-x-1-y-return-x
 return-true
+the-function-reads-its-script-s-store-while-the-scene-has-a-loc-b5b3587c
