@@ -34,6 +34,12 @@ export interface AssignedValueType {
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
 
+export const valueTypeOf = (value: unknown): AssignedValueType => ({
+  typeOf: typeof value,
+  holdsNumber: typeof value === "string" && holdsNumber(value),
+  storyText: storyTextOf(value) !== undefined,
+});
+
 const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
   a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
 
@@ -46,12 +52,7 @@ export const WRITTEN_VALUE_TYPE: DerivedTable<
     const value: any = read
       .get(WRITTEN_VALUES, [type, name])
       .findLast((entry) => entry.property === property && entry.written === written)?.value;
-    if (value === undefined) return undefined;
-    return {
-      typeOf: typeof value,
-      holdsNumber: typeof value === "string" && holdsNumber(value),
-      storyText: storyTextOf(value) !== undefined,
-    };
+    return value === undefined ? undefined : valueTypeOf(value);
   },
   equal: sameValueType,
 };
