@@ -41,6 +41,7 @@ import {
   type MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf, pictureZoomReach } from "../../../../spark-dom/src/utils/placePicture";
+import { startPendingAround } from "../../../../spark-dom/src/utils/startPendingAround";
 import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
@@ -56,6 +57,7 @@ import {
   type SliceSourceGeometry,
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
+import { fadeBegun } from "./fadeBegun";
 import { ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
@@ -1414,7 +1416,8 @@ export class MorphPlayback {
     this.holdWaiters();
     if (this.gated || this.told.early) return;
     tickAround(this.startingChanges());
-    for (const layer of this.layers) layer.paintedChanges();
+    const started = [...this.layers].filter((layer) => layer.paintedChanges()).map((layer) => layer.span);
+    startPendingAround(started, this.told.late * 1000);
     this.told.set(undefined);
   }
 
@@ -2881,15 +2884,16 @@ export class MorphLayer {
     this.playback.track(this);
   }
 
-  paintedChanges() {
-    if (this.frozen || this.disposed) return;
+  paintedChanges(): boolean {
+    if (this.frozen || this.disposed) return false;
     const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
-    if (waiting.length === 0 || this.hidden()) return;
-    for (const image of waiting) {
-      if (!this.changeShown(image)) continue;
+    if (waiting.length === 0 || this.hidden()) return false;
+    const shown = waiting.filter((image) => this.changeShown(image));
+    for (const image of shown) {
       for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
     }
     this.finishDepartures();
+    return shown.length > 0;
   }
 
   holdsChange(): boolean {
@@ -2925,7 +2929,7 @@ export class MorphLayer {
     for (let el: Element | null = this.span; el; el = el.parentElement) {
       const style = view.getComputedStyle(el);
       if (style.display === "none") return true;
-      if (style.display !== "contents" && style.opacity !== "" && Number(style.opacity) === 0) return true;
+      if (style.display !== "contents" && style.opacity !== "" && Number(style.opacity) === 0 && !fadeBegun(el)) return true;
     }
     return false;
   }

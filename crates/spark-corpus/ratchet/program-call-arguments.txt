@@ -61,6 +61,7 @@ in-a-top-level-local-passes-nil-for-a-parameter-past-the-arguments
 indexes-by-a-key-that-holds-a-path-after-a-method-call
 indexes-every-part-of-a-link-after-a-method-call
 indexes-what-a-method-call-returns
+is-a-sort-comparator-s-first-value-and-an-lt-handler-s
 is-a-tostring-handler-s-first-value
 is-an-xpcall-handler-s-first-value-or-nil-when-it-returns-none
 is-every-value-an-xpcall-s-function-returns
@@ -75,6 +76,9 @@ is-one-value-as-an-arithmetic-or-concatenation-metamethod-s
 is-one-value-as-an-if-expression-s-arm
 is-one-value-as-an-index-function-s
 is-one-value-as-an-index-function-s-reached-through-an-index-table
+is-the-first-value-a-table-foreach-callback-returns
+is-the-first-value-a-table-foreachi-callback-returns
+is-the-first-value-of-the-eq-table-find-compares-with
 is-what-a-generic-for-loop-s-body-calls-when-a-loop-variable-ha-98989ce6
 is-what-a-numeric-for-loop-s-body-reads-when-its-variable-has-the-name
 is-what-a-repeat-loop-s-until-condition-calls-when-its-body-declares-it
