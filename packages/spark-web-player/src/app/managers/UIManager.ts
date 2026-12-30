@@ -4874,6 +4874,15 @@ export default class UIManager extends Manager {
     }
     if (AnimateElementsMessage.type.isRequest(msg)) {
       const params = msg.params;
+      if (params.settle) {
+        for (const effect of params.effects) {
+          const element = this.getElement(effect.element);
+          if (element) {
+            this._presence.settleFollowed(element);
+          }
+        }
+        return AnimateElementsMessage.type.result([]);
+      }
       const player = new AnimationPlayer(this._theme, this._hold);
       const validEffects: number[] = [];
       const played: ReturnType<AnimationPlayer["add"]> = [];

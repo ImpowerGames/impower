@@ -532,6 +532,21 @@ export class PresenceTimeline {
     return played;
   }
 
+  endAnimations(elements: readonly Element[]): void {
+    if (elements.length === 0) {
+      return;
+    }
+    this._composer.flush();
+    for (const group of grouped(elements, (element) => this._swaps.waitsWith(element))) {
+      void this._port.emitSettled(
+        AnimateElementsMessage.type.request({
+          effects: group.map(({ id }) => ({ element: id, animations: [] })),
+          settle: true,
+        }),
+      );
+    }
+  }
+
   beginRetirement(element: Element, { pins = [], holders, swaps, closes, moves = true }: RetirementOptions = {}): Retirement {
     const turn = moves && !swaps ? this._swaps.leave(element) : undefined;
     const retiring: Retirement = {

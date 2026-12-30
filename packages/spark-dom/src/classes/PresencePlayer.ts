@@ -73,6 +73,8 @@ export interface PresenceTurns {
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
+  protected _followed = new Map<Element, Set<Animation>>();
+
   protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
 
   protected _carried = new Map<Element, Animation[]>();
@@ -286,13 +288,26 @@ export default class PresencePlayer {
     }
     const motion: Motion = { animations: timed, end: () => {} };
     this._motions.set(element, motion);
+    const followed = this._followed.get(element) ?? new Set<Animation>();
+    this._followed.set(element, followed);
+    timed.forEach((animation) => followed.add(animation));
     void Promise.allSettled(timed.map((animation) => animation.finished)).then(
       () => {
+        timed.forEach((animation) => followed.delete(animation));
+        if (followed.size === 0 && this._followed.get(element) === followed) {
+          this._followed.delete(element);
+        }
         if (this._motions.get(element) === motion) {
           this._motions.delete(element);
         }
       },
     );
+  }
+
+  settleFollowed(element: Element): void {
+    for (const animation of this._followed.get(element) ?? []) {
+      animation.finish();
+    }
   }
 
   settle(element: Element): void {
