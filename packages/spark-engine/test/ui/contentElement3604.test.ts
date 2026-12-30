@@ -402,7 +402,7 @@ ${troupe("template { slot }")}layout phone {
     expect(await fully(inCast("", troupe("template { slot }"), `troupe { ${content} }`))).toBe(true);
   });
 
-  test("a class on a content takes no picture, and each entry of a cast is marked for the kind it shows", async () => {
+  test("a class on a content takes no picture", async () => {
     const template = "template #speaker=MARA { portrait.frame { image } content.portrait #kind=dialogue { text } }\n    template.actor #kind=dialogue { text }";
     const source = story(inCast(template), "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nTOM: Two.");
     const happy = { uri: "file:///MARA@happy.png", type: "image", name: "MARA@happy", ext: "png", src: "https://example.com/MARA@happy.png", text: "", version: 1, languageId: "image" };
@@ -413,20 +413,6 @@ ${troupe("template { slot }")}layout phone {
     const pictures = wire(h.messages).filter(({ method, params }) => method === "ui/write-image" && params.target === "portrait");
     expect(pictures.length).toBeGreaterThan(0);
     expect(pictures.filter(({ params }) => params.elements?.includes(id))).toEqual([]);
-    const marked = elementTree.displayTargetElements(phone, "dialogue").map(({ name }) => name);
-    expect(marked).toEqual(expect.arrayContaining(["content portrait", "template actor"]));
-  });
-
-  test("a class on a content in a cast does not mark it as a target of that name", async () => {
-    const source = story("layout phone {\n  cast {\n    template { speakername { text } content.portrait #kind=action { text } }\n  }\n}\n", "[[open phone]]\nMARA: One.");
-    const h = await playTo(await started(source), "One.");
-    const { elementTree } = h.game.module.ui;
-    const phone = elementTree.searchForAll(elementTree.root!, "phone")[0]!;
-    const { id } = elementTree.searchForAll(phone, "content")[0]!;
-    const marks = wire(h.messages).filter(
-      ({ method, params }) => method === "ui/update" && params.element === id && params.attributes?.["data-display-target"],
-    );
-    expect(marks.map(({ params }) => params.attributes["data-display-target"])).toEqual([]);
   });
 
   test("the function that writes to a kind reaches the content", async () => {
@@ -533,28 +519,26 @@ describe("the built-in layouts written with content behave as they do now (I-360
 `;
 
   const EXCHANGE = `replace layout exchange {
-  exchangenames {
-    speakername.exchangename #variant=left { stroke text }
-    speakername.exchangename #variant=right { stroke text }
+  names {
+    speakername #variant=left { stroke text }
+    speakername #variant=right { stroke text }
   }
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left { content { stroke text } }
-    template.exchangeline #kind=dialogue #variant=right { content { stroke text } }
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left { content { stroke text } }
+    template.line #kind=dialogue #variant=right { content { stroke text } }
   }
 }
 `;
 
   const CHAT = `replace layout chat {
-  chatwindow {
-    stream.chatthread #advance=auto #stack=bottom {
-      template.chatmessage #kind=dialogue {
-        chatbody {
-          chatname { speakername { text } }
-          chatbubble { chattext { content { text } } }
-        }
+  stream.thread #advance=auto #stack=bottom {
+    template.message #kind=dialogue {
+      body {
+        name { speakername { text } }
+        bubble { content { text } }
       }
-      template.chatnote #kind=action { content { text } }
     }
+    template.note #kind=action { content { text } }
   }
 }
 `;

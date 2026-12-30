@@ -1,0 +1,69 @@
+function loops(a, b, c)
+  local s = 0
+  for i
+=
+    if a
+    then b
+    else c , 3 do
+    s += i
+  end
+  for i: number
+= -- the first number
+    if a then b else c, 3 do
+    s += i
+  end
+  for i
+= --[[ the
+first ]]
+if a
+then b
+else c, 3 do
+    s += i
+  end
+  return s
+end
+
+function values(a, b)
+  local x
+=
+    if a
+    then b
+    else 2
+  x
+=
+if a
+then b
+else 3
+  local t = {
+    k
+=
+      if a
+      then b
+      else 4,
+  }
+  t.k
+= --[[ why ]]
+    if a then b else 5
+  t["k"]
+=
+    function()
+      return b
+    end
+  local same = x
+==
+    if a then b else 6
+  x
++=
+    if a
+    then b
+    else 7
+  return same
+end
+
+scene start
+  Hello.
+=
+  if x then
+    Bye.
+  end
+end

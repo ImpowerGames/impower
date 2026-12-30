@@ -213,6 +213,29 @@ end
     expect(missing("badge { image }")).toEqual([]);
   });
 
+  test("a picture in a layout's style is checked against that layout's own parts", () => {
+    const text = (badge: string) => `layout gallery {
+  ${badge}
+}
+
+define style.gallery {
+  (> badge) { image = "ui_box" }
+}
+
+override style.textbox {
+  (> background) { image = "ui_box" }
+}
+
+scene start
+  Hello.
+end
+`;
+    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
+    const background = coded("style-image-holder", { target: "textbox > background" });
+    expect(missing("badge")).toEqual([coded("style-image-holder", { target: "gallery > badge" }), background]);
+    expect(missing("badge { image }")).toEqual([background]);
+  });
+
   test("a style's picture is checked again when the slot that lists its element moves or lists another layout", () => {
     const text = (subject: string) => `layout menu {
   panel {
@@ -225,7 +248,7 @@ layout gallery {
 }
 
 layout other {
-  badge
+  badge { image }
 }
 
 define style.${subject} {
@@ -246,11 +269,11 @@ end
     expect(missing(nested.edit(outside, inside))).toEqual([coded("style-image-holder", { target: "panel badge" })]);
     expect(missing(nested.edit(inside, outside))).toEqual([]);
 
-    const listed = project(text("gallery"));
-    expect(missing(listed.compile())).toEqual([coded("style-image-holder", { target: "gallery badge" })]);
+    const listed = project(text("menu"));
+    expect(missing(listed.compile())).toEqual([coded("style-image-holder", { target: "menu badge" })]);
     expect(missing(listed.edit("slot { gallery }", "slot { other }"))).toEqual([]);
     expect(missing(listed.edit("slot { other }", "slot { gallery }"))).toEqual([
-      coded("style-image-holder", { target: "gallery badge" }),
+      coded("style-image-holder", { target: "menu badge" }),
     ]);
   });
 });

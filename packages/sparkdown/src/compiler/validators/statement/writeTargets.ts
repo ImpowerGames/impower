@@ -5,7 +5,7 @@ import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { lineTargetKey } from "../inputTables";
 import { validationDiagnostic } from "../syntax/validationOutcome";
-import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
+import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS, LINE_ELEMENT_NAMED } from "../tables/layoutElements";
 import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
 import diagnostics from "./writeTargets.diagnostics.ts";
 
@@ -116,7 +116,7 @@ function unknownTarget(target: string, writtenAs: keyof typeof UNKNOWN_TARGETS, 
   const declared = read.get(ELEMENT_OF_CLASS, target);
   if (declared) return report(isKind ? entries.kindClass : entries.class, { target, element: declared });
   const leaf = target.split(".").at(-1) ?? "";
-  if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) return report(entries.path, { target, element: leaf });
+  if (leaf !== target && read.get(LINE_ELEMENT_NAMED, leaf)) return report(entries.path, { target, element: leaf });
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
   return match ? report(entries.match, { target, match }) : report(isKind ? entries.kind : entries.unknown, { target });
 }
@@ -174,7 +174,7 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
       emit(target, true);
       emit(lineTargetKey(target), true);
     }
-    if (!target || read.get(ELEMENT_NAMED, target)) return [];
+    if (!target || read.get(LINE_ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
     return [validationDiagnostic(unknownTarget(target, "line", read), from, from + written.length)];
   },

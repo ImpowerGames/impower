@@ -33,7 +33,6 @@ export interface ComposePort {
   inside(element: Element, holders: WeakSet<Element>): boolean;
   showingClaims(settled?: boolean): Map<string, number>;
   settlingElements(beat: BeatWait): SettlingElements;
-  markDisplayTargets(): void;
   startMotions(beat: BeatWait): void;
   settleBeat(beat: BeatWait): void;
   beatSent(beat: BeatWait, waits: boolean): void;
